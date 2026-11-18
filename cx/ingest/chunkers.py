@@ -18,8 +18,6 @@ def _windows(text: str, size: int, overlap: int) -> list[str]:
 
 
 class BaseChunker:
-    applies_to: list[str] = []
-
     def __init__(self, max_chars: int = 1600, overlap: int = 200):
         self.max_chars, self.overlap = max_chars, overlap
 
@@ -44,13 +42,9 @@ class BaseChunker:
 class HeadingChunker(BaseChunker):
     """One chunk per heading section (docs, wikis, runbooks), split with overlap when long."""
 
-    applies_to = ["markdown", "html", "confluence"]
-
 
 class WholeChunker(BaseChunker):
     """The whole document as one unit (tickets, chat threads), split only when very long."""
-
-    applies_to = ["tickets", "threads"]
 
     def __init__(self, max_chars: int = 8000, overlap: int = 400):
         super().__init__(max_chars, overlap)
@@ -62,8 +56,6 @@ class WholeChunker(BaseChunker):
 
 class CodeChunker(BaseChunker):
     """One chunk per top-level definition, headed by its signature."""
-
-    applies_to = ["code"]
 
     def __init__(self, max_chars: int = 2400, overlap: int = 0):
         super().__init__(max_chars, overlap)

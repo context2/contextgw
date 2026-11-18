@@ -385,10 +385,9 @@ Plugins let any implementation swap components without changing the north-bound 
 ```python
 class Connector(Protocol):
     name: str
-    def list_changes(self, since: str | None) -> Iterator[SourceDocument]: ...
+    def list_changes(self) -> Iterator[SourceDocument]: ...
 
 class Parser(Protocol):
-    content_types: list[str]
     def parse(self, doc: SourceDocument) -> dict: ...        # {"title", "sections": [{"heading_path", "text"}]}
 
 class Chunker(Protocol):

@@ -77,16 +77,14 @@ class Chunk:
 
 class Connector(Protocol):
     name: str
-    def list_changes(self, since: str | None = None) -> Iterator[SourceDocument]: ...
+    def list_changes(self) -> Iterator[SourceDocument]: ...
 
 
 class Parser(Protocol):
-    content_types: list[str]
     def parse(self, doc: SourceDocument) -> dict: ...
 
 
 class Chunker(Protocol):
-    applies_to: list[str]
     def chunk(self, parsed: dict, doc: SourceDocument, space_id: str) -> Iterable[Chunk]: ...
 
 

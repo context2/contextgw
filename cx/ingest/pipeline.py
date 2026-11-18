@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from cx.core import plugins
 from cx.core.config import Config, Space
-from cx.core.model import Embedder, SourceDocument
+from cx.core.model import Chunker, Connector, Embedder, Parser, SourceDocument
 from cx.core.schemas import IngestRequest
 from cx.ingest.connectors import FilesConnector, sha256
 from cx.retrieval.stores import BaseStore
@@ -24,14 +24,15 @@ DEFAULT_PARSERS = {"text/csv": "csv", "text/markdown": "markdown", "text/plain":
 class Pipeline:
     def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None):
         self.cfg, self.store, self.embedder = cfg, store, embedder
-        self.parsers = {ct: plugins.load("parser", spec) for ct, spec in {**DEFAULT_PARSERS, **cfg.parsers}.items()}
-        self.chunkers = {sid: plugins.load("chunker", s.chunker) for sid, s in cfg.spaces.items()}
+        self.parsers: dict[str, Parser] = {ct: plugins.load("parser", spec)
+                                           for ct, spec in {**DEFAULT_PARSERS, **cfg.parsers}.items()}
+        self.chunkers: dict[str, Chunker] = {sid: plugins.load("chunker", s.chunker) for sid, s in cfg.spaces.items()}
         self.contextualizer = plugins.load("contextualizer", cfg.contextualizer, cfg=cfg)
         self.extractor = plugins.load("extractor", cfg.extractor, cfg=cfg)
         self.version = json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor], sort_keys=True)
         configure(cfg.analyzer)
 
-    def connectors(self, space: Space) -> list:
+    def connectors(self, space: Space) -> list[Connector]:
         found = [FilesConnector(space.path)] if space.path else []
         return found + [plugins.load("connector", spec) for spec in space.connectors]
 

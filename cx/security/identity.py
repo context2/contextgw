@@ -28,7 +28,8 @@ def _jwks_client(url: str) -> jwt.PyJWKClient:
 
 
 @lru_cache
-def _jwks_file(path: str, mtime: float) -> jwt.PyJWKSet:
+def _jwks_file(path: str, _mtime: float) -> jwt.PyJWKSet:
+    """Cached per file and modification time, so a rotated key file is picked up."""
     return jwt.PyJWKSet.from_json(Path(path).read_text())
 
 

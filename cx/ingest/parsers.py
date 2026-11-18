@@ -37,15 +37,11 @@ def _text(doc: SourceDocument) -> str:
 
 
 class MarkdownParser:
-    content_types = ["text/markdown"]
-
     def parse(self, doc: SourceDocument) -> dict:
         return markdown_sections(_text(doc), doc.title)
 
 
 class TextParser:
-    content_types = ["text/plain", "text/x-code"]
-
     def parse(self, doc: SourceDocument) -> dict:
         text = _text(doc).strip()
         return {"title": doc.title, "sections": [{"heading_path": [doc.title], "text": text}] if text else []}
@@ -58,7 +54,7 @@ class _HtmlToMarkdown(HTMLParser):
         super().__init__()
         self.out, self.skip = [], 0
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, _attrs):
         if tag in ("script", "style"):
             self.skip += 1
         elif re.fullmatch(r"h[1-6]", tag):
@@ -78,8 +74,6 @@ class _HtmlToMarkdown(HTMLParser):
 
 
 class HtmlParser:
-    content_types = ["text/html"]
-
     def parse(self, doc: SourceDocument) -> dict:
         converter = _HtmlToMarkdown()
         converter.feed(_text(doc))
@@ -89,8 +83,6 @@ class HtmlParser:
 
 class CsvParser:
     """Row groups with the column names attached, so tables are searchable as text too."""
-
-    content_types = ["text/csv"]
 
     def __init__(self, rows_per_section: int = 25):
         self.rows = rows_per_section
@@ -111,8 +103,6 @@ class CsvParser:
 
 class DoclingParser:
     """Layout-aware parsing of PDF and Office files (optional `docling` extra)."""
-
-    content_types = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
 
     def parse(self, doc: SourceDocument) -> dict:
         from docling.datamodel.base_models import DocumentStream

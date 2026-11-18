@@ -18,7 +18,7 @@ from pydantic import BaseModel, ValidationError
 from cx.core import plugins, telemetry
 from cx.core.config import Config
 from cx.core.llm import chat
-from cx.core.model import SPEC_VERSION, VERSION, Chunk, CXError, Embedder, Principal, request_id
+from cx.core.model import SPEC_VERSION, VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
 from cx.core.schemas import (
     AugmentRequest,
     DocumentRef,
@@ -35,7 +35,6 @@ from cx.ingest.pipeline import Pipeline
 from cx.retrieval.stores import BaseStore
 from cx.retrieval.stores.base import diversify
 from cx.retrieval.tables import Tables
-from cx.retrieval.tokens import CharTokenizer
 from cx.security.guard import guard
 from cx.security.limits import RateLimiter
 
@@ -61,7 +60,6 @@ def _text(content) -> str:
         return content
     return " ".join(p.get("text", "") for p in content or [] if isinstance(p, dict))
 ISO = "%Y-%m-%dT%H:%M:%SZ"
-estimate_tokens = CharTokenizer().count
 
 
 def _validate(schema: type[BaseModel], req) -> BaseModel:
@@ -103,9 +101,9 @@ class Context:
         self.cfg, self.store, self.embedder, self._lock = cfg, store, embedder, threading.Lock()
         self.pipeline = Pipeline(cfg, store, embedder)
         self.policy = plugins.load("policy", cfg.policy, cfg=cfg)
-        self.guardrails = [plugins.load("guardrail", g) for g in cfg.guardrails]
+        self.guardrails: list[Guardrail] = [plugins.load("guardrail", g) for g in cfg.guardrails]
         self.tokens = plugins.load("tokenizer", cfg.tokenizer)
-        self.reranker = plugins.load("reranker", cfg.reranker)
+        self.reranker: Reranker | None = plugins.load("reranker", cfg.reranker)
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.tables = Tables(cfg, store)
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store)

@@ -46,7 +46,7 @@ flowchart LR
 - **Retrieval that holds up.** Hybrid search, contextual chunks, neighbour expansion, de-duplication, freshness, follow-up question handling, a knowledge graph, and read-only SQL over tables.
 - **Content is untrusted.** Secrets are redacted, prompt injections are flagged, and every read and denial is audited.
 - **Everything is a plug point.** Stores, connectors, parsers, chunkers, models, guardrails and policy are each chosen in `cx.yaml`. SQLite and keyword search work with no other services running.
-- **Proven, not promised.** One isolation contract runs against every backend. The release gate checks leaks and recall, and a black-box conformance kit can test any provider of the standard.
+- **Proven, not promised.** One isolation contract runs against every backend. CI gates every change on leaks and recall.
 
 ## To start using cx
 
@@ -83,7 +83,7 @@ Optional features are install extras: `.[vector]` (semantic search), `.[postgres
 gateways/smoke.sh kong               # a gateway stack end to end
 ```
 
-The repository layout, the live-service test switches and the conformance kit are covered in [docs/development.md](docs/development.md).
+The repository layout and the live-service test switches are covered in [docs/development.md](docs/development.md).
 
 ## Documentation
 

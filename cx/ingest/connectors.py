@@ -62,7 +62,7 @@ class FilesConnector:
         self.root, self.acl = Path(path), acl
         self.patterns = patterns or ["**/*.md", "**/*.txt", "**/*.html", "**/*.csv"]
 
-    def list_changes(self, since: str | None = None) -> Iterator[SourceDocument]:
+    def list_changes(self) -> Iterator[SourceDocument]:
         files = sorted({f for p in self.patterns for f in self.root.glob(p) if f.suffix.lower() in TYPES})
         for f in files:
             raw = f.read_bytes()
@@ -94,7 +94,7 @@ class GitHubConnector(HttpConnector):
         if token:
             self.headers["Authorization"] = f"Bearer {token}"
 
-    def list_changes(self, since: str | None = None) -> Iterator[SourceDocument]:
+    def list_changes(self) -> Iterator[SourceDocument]:
         tree = self.fetch_json(f"{self.api}/repos/{self.repo}/git/trees/{self.ref}?recursive=1")["tree"]
         for item in tree:
             p = item["path"]
@@ -123,7 +123,7 @@ class ConfluenceConnector(HttpConnector):
         elif token:
             self.headers = {"Authorization": f"Bearer {token}"}
 
-    def list_changes(self, since: str | None = None) -> Iterator[SourceDocument]:
+    def list_changes(self) -> Iterator[SourceDocument]:
         query = urllib.parse.urlencode({"spaceKey": self.space_key, "type": "page", "expand": self.EXPAND,
                                         "limit": self.page_size})
         url = f"{self.base}/rest/api/content?{query}"

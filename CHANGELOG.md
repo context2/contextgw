@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- The bundled conformance kit. The test suite already checks the same rules against every backend.
+- Superseded planning documents (`docs/superpowers/`, `docs/context-gateway-design.md`). `CXI.md` and `docs/` replace them.
+- Dead code: an unused token-estimate alias, unused guardrail defaults, unused `content_types` and `applies_to` attributes, and the unused `since` parameter on connectors.
+
+### Changed
+- The plugin protocols are now used as type contracts in the pipeline and the context.
+
 ## [0.0.2] - 2026-11-18
 
 cx now follows CXI 0.2.0, which drops branded names from the wire. These are breaking changes for 0.0.1 clients.

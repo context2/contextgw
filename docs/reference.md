@@ -123,18 +123,13 @@ events:
 
 ## Conformance
 
-`conformance/` is a black-box kit that checks any provider of the standard over REST: capabilities, identity, space isolation, citations, no leaks, token budgets, error codes and injection flags. It runs against cx in CI.
-
-```bash
-CX_URL=http://localhost:8080 CX_SPACE=engineering CX_WRITER_GRANT=agent:dev-assistant \
-CX_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CX_OUTSIDER_TOKEN=$(cx token random-bot) \
-pytest conformance
-```
+cx meets every level of [CXI 0.2.0](../CXI.md#11-conformance). The test suite in `tests/` checks the rules that level demands (isolation, identity, token budgets, error codes, injection flags), and it runs in CI against every storage backend.
 
 | Level | Status |
 |---|---|
 | Core | ✅ every required operation, identity validation, filtering before ranking, citations, audit |
 | Standard | ✅ both bindings, token budget, filters, guardrail flags, hybrid search (with an embedder) |
 | Extended | ✅ get_related, ingest, delete_document, delegated identity |
+| Context | ✅ graph, augment, structured tables |
 
 `capabilities` reports the modes actually available: `keyword` alone, or `keyword`, `vector` and `hybrid` once an embedder is configured.

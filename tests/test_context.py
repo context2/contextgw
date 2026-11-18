@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from cx.core.context import estimate_tokens
 from cx.core.model import CXError
+from cx.retrieval.tokens import CharTokenizer
 
 from .conftest import DEV, OUTSIDER, SECURITY
 
@@ -35,7 +35,7 @@ def test_top_k_is_capped(ctx):
 def test_token_budget_is_never_exceeded(ctx, budget):
     res = ctx.search(DEV, {"query": "deploy canary rollback", "token_budget": budget})
     assert res["results"], "a tight budget truncates rather than returning nothing"
-    total = sum(estimate_tokens(r["content"]) for r in res["results"])
+    total = sum(CharTokenizer().count(r["content"]) for r in res["results"])
     assert total == res["usage"]["tokens_returned"] <= budget
 
 

@@ -71,13 +71,10 @@ class PresidioPii:
         return self.anonymizer.anonymize(text=text, analyzer_results=found).text, ["pii_redacted"]
 
 
-DEFAULT = ["secrets-redaction", "prompt-injection-scan"]
-GUARDRAILS = [SecretsRedaction(), PromptInjectionScan()]
-
-
-def guard(text: str, guardrails: list | None = None) -> tuple[str, list[str]]:
+def guard(text: str, guardrails: list) -> tuple[str, list[str]]:
+    """Run text through each guardrail in order, collecting distinct flags."""
     flags: list[str] = []
-    for g in GUARDRAILS if guardrails is None else guardrails:
+    for g in guardrails:
         text, f = g.apply(text)
         flags += [x for x in f if x not in flags]
     return text, flags
