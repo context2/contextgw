@@ -10,7 +10,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import ToolError
 
-from cx.api.server import build_app
+from cxd.api.server import build_app
 
 TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
          "graph", "ingest", "delete_document"}

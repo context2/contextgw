@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.api.server import build_app
-from cx.core import config
-from cx.core.context import Context
-from cx.core.model import Principal
-from cx.ingest.pipeline import sync
-from cx.retrieval.stores import SqliteStore, terms
-from cx.security import identity
+from cxd.api.server import build_app
+from cxd.core import config
+from cxd.core.context import Context
+from cxd.core.model import Principal
+from cxd.ingest.pipeline import sync
+from cxd.retrieval.stores import SqliteStore, terms
+from cxd.security import identity
 
 ROOT = Path(__file__).resolve().parents[1]
 

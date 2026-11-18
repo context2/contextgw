@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from cx.core.model import CXError
-from cx.retrieval.tokens import CharTokenizer
+from cxd.core.model import CXError
+from cxd.retrieval.tokens import CharTokenizer
 
 from .conftest import DEV, OUTSIDER, SECURITY
 

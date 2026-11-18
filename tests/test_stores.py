@@ -5,11 +5,11 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core.context import Context
-from cx.core.model import Chunk, CXError
-from cx.ingest.pipeline import sync
-from cx.quality.evaluate import evaluate, load_cases
-from cx.retrieval.stores import open_store
+from cxd.core.context import Context
+from cxd.core.model import Chunk, CXError
+from cxd.ingest.pipeline import sync
+from cxd.quality.evaluate import evaluate, load_cases
+from cxd.retrieval.stores import open_store
 
 from .conftest import ROOT, HashEmbedder
 

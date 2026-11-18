@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.api.server import build_app
+from cxd.api.server import build_app
 
 from .conftest import DEV, OUTSIDER
 

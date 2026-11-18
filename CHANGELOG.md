@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The plugin protocols are now used as type contracts in the pipeline and the context.
+- The Python package is now `cxd` (imported as `from cxd.core ...`). The product, the `cx` command, `cx.yaml` and the `/cx/v1` API are unchanged.
 
 ## [0.0.2] - 2026-11-18
 

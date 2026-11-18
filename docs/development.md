@@ -3,7 +3,7 @@
 ## Repository layout
 
 ```
-cx/
+cxd/
   cli.py          serve · reindex · eval · train · token
   core/           model, config, schemas, plugin registry, the operations (context.py), llm, telemetry
   api/            REST + MCP server, A2A, NATS events

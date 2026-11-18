@@ -1,7 +1,7 @@
 FROM python:3.13-slim
 WORKDIR /app
 COPY pyproject.toml README.md ./
-COPY cx ./cx
+COPY cxd ./cxd
 RUN pip install --no-cache-dir .
 COPY cx.yaml ./
 COPY knowledge ./knowledge
