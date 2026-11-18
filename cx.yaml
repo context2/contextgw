@@ -28,7 +28,7 @@ pipeline:
   extractor: links  # links | llm
   rewriter: conversation  # conversation | llm
   freshness_half_life_days: 365  # 0 disables the freshness boost
-  golden: eval/golden.yaml
+  golden: samples/eval/golden.yaml
 
 policy: grants  # grants | {type: opa, url: http://opa:8181/v1/data/cx/allow}
 
@@ -51,14 +51,14 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.r
     description: Service guides, architecture and incident reviews
     read: [group:engineering, agent:dev-assistant]
     write: [group:engineering]
-    path: knowledge/engineering
+    path: samples/knowledge/engineering
     chunker: headings  # headings | whole | code
     connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see docs/reference.md
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone
     read: ["*"]
-    path: knowledge/company
+    path: samples/knowledge/company
   finance:
     name: Finance
     description: Budgets and forecasts

@@ -114,6 +114,6 @@ def test_full_stack_golden_set(backend_cfg):
     store = open_store(backend_cfg, HashEmbedder.dimensions)
     sync(store, backend_cfg, HashEmbedder())
     for mode in ("keyword", "hybrid"):
-        report = evaluate(Context(backend_cfg, store, HashEmbedder()), load_cases(str(ROOT / "eval/golden.yaml")),
+        report = evaluate(Context(backend_cfg, store, HashEmbedder()), load_cases(str(ROOT / "samples/eval/golden.yaml")),
                           mode=mode)
         assert report["leaks"] == [] and report["recall@5"] == 1.0, (mode, report)

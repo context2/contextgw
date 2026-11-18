@@ -11,8 +11,9 @@ cxd/
   ingest/         pipeline, connectors (files, GitHub, Confluence), parsers, chunkers, enrichment
   retrieval/      stores/ (SQLite, Postgres, Qdrant), embeddings, reranking, token budgets, SQL tables
   quality/        golden-set evaluation, embedding fine-tuning
-knowledge/        sample spaces: engineering (guide, incident review, release-log.csv), company
-eval/             golden question set
+samples/          sample data
+  knowledge/      sample spaces: engineering (guide, incident review, release-log.csv), company
+  eval/           golden question set
 gateways/         one compose stack per gateway + smoke.sh
 tests/            unit, contract and live-service tests
 ```
