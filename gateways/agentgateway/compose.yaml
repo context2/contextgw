@@ -1,5 +1,4 @@
-# agentgateway x cx: MCP on http://localhost:3000/mcp, edge JWT check, token passed through.
-# First run `cx token <agent>` once so .cx/jwks.json exists for the gateway to mount.
+# agentgateway x cx: MCP on http://localhost:3000/mcp; run `cx token <agent>` first to create .cx/jwks.json.
 name: cx-agentgateway
 
 services:

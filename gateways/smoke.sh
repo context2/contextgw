@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Starts one gateway stack, proves search works through it and that tokens are enforced, then stops it.
-#   gateways/smoke.sh kong | agentgateway
+# Usage: gateways/smoke.sh kong|agentgateway (starts the stack, checks search and token enforcement, stops it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 gateway=$1 compose="gateways/$gateway/compose.yaml" cx=${CXT:-.venv/bin/cx}

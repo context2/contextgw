@@ -1,6 +1,4 @@
-# cx configuration. Every plug point takes a built-in name or "package.module:Class".
-# Grants: agent:<sub>, user:<sub>, group:<name>, or "*" for any authenticated caller.
-# Document front-matter `acl.read` narrows access within a space.
+# cx configuration: every plug point takes a built-in name or "package.module:Class".
 
 identity:
   issuer: https://dev.local  # your IdP issuer
@@ -8,11 +6,8 @@ identity:
   jwks: .cx/jwks.json  # or https://<idp>/.well-known/jwks.json
 
 storage:
-  backend: sqlite  # sqlite | postgres | qdrant
-  db: .cx/cx.db  # sqlite
-  # dsn: env:CX_PG_DSN  # postgres with pgvector
-  # url: http://localhost:6333  # qdrant
-  # collection: cx  # qdrant
+  backend: sqlite  # sqlite (db) | postgres (dsn: env:CX_PG_DSN) | qdrant (url, collection)
+  db: .cx/cx.db
   audit: .cx/audit.jsonl
 
 limits:
@@ -50,7 +45,7 @@ llm:  # optional: point a gateway's LLM route at cx; context is added, then forw
 
 admin: [group:cx-admins]  # may call POST /cxi/v1/admin/sync
 
-spaces:
+spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.read narrows them further
   engineering:
     name: Engineering
     description: Service guides, architecture and incident reviews
@@ -58,10 +53,7 @@ spaces:
     write: [group:engineering]
     path: knowledge/engineering
     chunker: headings  # headings | whole | code
-    # connectors:
-    #   - {type: github, repo: acme/platform, path: docs, token: env:GITHUB_TOKEN}
-    #   - {type: confluence, base_url: https://acme.atlassian.net/wiki, space_key: ENG,
-    #      user: env:CONFLUENCE_USER, token: env:CONFLUENCE_TOKEN}
+    connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see docs/reference.md
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone
