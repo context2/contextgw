@@ -3,7 +3,7 @@
 ## Repository layout
 
 ```
-src/cxd/
+src/                   the `cxd` package (hatch maps src/ to cxd, so imports read `from cxd...`)
   main.py              CLI: serve · reindex · eval · train · token
   api/                 bindings: mcp.py, a2a.py, events.py (NATS), openapi.py (the FastAPI app)
     v1/                REST at /cx/v1: routes.py, schemas.py, dependencies.py (bearer auth)
