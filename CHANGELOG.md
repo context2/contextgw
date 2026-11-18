@@ -29,7 +29,6 @@ Operations, memory and retrieval features, plus libraries in place of hand-writt
 - Libraries replace hand-written code: `httpx` and `python-frontmatter` in connectors, `joserfc` for development keys, `cachetools` for the OPA decision cache (now bounded), and `ranx` for evaluation metrics (install `.[quality]` to run `cx eval`).
 - LLM-backed plugins share an `LlmPlugin` base in `cxd.core.llm`.
 - `POST /cx/v1/admin/sync` takes `?force=true`.
-- The code moves from `src/cxd/` to `src/`. It still installs and imports as `cxd`, so import paths are unchanged.
 
 ## [0.0.3] - 2026-11-18
 
