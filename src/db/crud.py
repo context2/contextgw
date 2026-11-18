@@ -3,7 +3,7 @@
 
 from cxd.core.config import Config
 
-from .base import BaseStore, terms
+from .models import BaseStore, terms
 from .sqlite import SqliteStore
 
 __all__ = ["BaseStore", "SqliteStore", "open_store", "terms"]

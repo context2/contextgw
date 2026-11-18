@@ -5,7 +5,7 @@ import threading
 
 from cxd.core.model import Chunk
 
-from .base import BaseStore, Scope, bm25, index_text, terms
+from .models import BaseStore, Scope, bm25, index_text, terms
 
 SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS vector;

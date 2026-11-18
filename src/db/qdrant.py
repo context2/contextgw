@@ -5,7 +5,7 @@ import uuid
 
 from cxd.core.model import Chunk
 
-from .base import BaseStore, Scope, bm25, index_text, terms
+from .models import BaseStore, Scope, bm25, index_text, terms
 
 KEYWORDS = ("space_id", "document_id", "chunk_id", "source", "acl")
 PAGE = 1024
