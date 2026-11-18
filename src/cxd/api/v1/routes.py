@@ -2,7 +2,7 @@
 """REST binding at /cx/v1: each route authenticates the caller and passes the request to `Context`."""
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
 from cxd.api.v1 import schemas as rq
@@ -29,7 +29,7 @@ def rest_router(ctx: Context, P) -> APIRouter:
                  ("GET", "/tables", "list_tables", "tables"),
                  ("POST", "/tables/query", "query_table", "table_query", rq.TableQuery),
                  ("POST", "/tables/ask", "ask_table", "table_ask", rq.TableQuestion),
-                 ("POST", "/admin/sync", "sync", "admin_sync"),
+                 ("GET", "/admin/status", "admin_status", "admin_status"), ("GET", "/usage", "usage", "usage"),
                  ("POST", "/memories", "remember", "remember", rq.RememberRequest, 201)):
         route(*spec)
 
@@ -61,6 +61,19 @@ def rest_router(ctx: Context, P) -> APIRouter:
     @api.delete("/memories")
     def forget(p: P, memory_id: str | None = None):
         return ctx.forget(p, {"memory_id": memory_id})
+
+    @api.post("/admin/sync")
+    def admin_sync(p: P, force: bool = False):
+        return ctx.sync(p, {"force": force})
+
+    @api.get("/admin/audit")
+    def admin_audit(p: P, req: Annotated[rq.AuditQuery, Query()]):
+        return ctx.admin_audit(p, req)
+
+    @api.post("/hooks/{space_id}", status_code=202)
+    async def hook(space_id: str, request: Request):
+        """Signed webhook from a source system: re-sync the space now. The HMAC signature replaces a token."""
+        return ctx.webhook(space_id, await request.body(), request.headers.get("x-hub-signature-256"))
 
     @api.get("/health")
     def health():

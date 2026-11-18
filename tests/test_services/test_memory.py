@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Memory: owned by the exact agent and user pair, deduplicated, recalled into augment, and forgettable."""
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -93,8 +94,35 @@ def test_llm_memory_applies_only_operations_on_the_callers_memories(ctx, monkeyp
     bobs = ctx.remember(BOB, {"messages": "I use emacs"})["memories"][0]["memory_id"]
     answer = json.dumps([{"op": "update", "id": mine, "text": "I use neovim"}, {"op": "delete", "id": bobs},
                          {"op": "add", "text": "I write Go"}])
-    monkeypatch.setattr("cxd.services.memory.chat", lambda *a, **k: f"```json\n{answer}\n```")
+    monkeypatch.setattr("cxd.core.llm.chat", lambda *a, **k: f"```json\n{answer}\n```")
     ctx.memory = LlmMemory(ctx.cfg)
     out = ctx.remember(ALICE, {"messages": "I switched to neovim and I write Go"})["memories"]
     assert [(m["op"], m["content"]) for m in out] == [("update", "I use neovim"), ("add", "I write Go")]
     assert contents(ctx.recall(BOB, {})) == ["I use emacs"]  # an id outside the caller's memories is ignored
+
+
+def test_user_scope_shares_memories_across_the_users_agents(cfg):
+    ctx = Context(replace(cfg, memory_scope="user"), SqliteStore(cfg.db))
+    ctx.remember(ALICE, {"messages": "I am vegetarian"})
+    assert contents(ctx.recall(ALICE_ELSEWHERE, {})) == ["I am vegetarian"]
+    assert ctx.recall(BOB, {})["results"] == [] and ctx.recall(DEV, {})["results"] == []
+
+
+def test_expired_memories_are_forgotten(cfg):
+    ctx = Context(replace(cfg, memory_ttl_days=30), SqliteStore(cfg.db))
+    ctx.remember(ALICE, {"messages": "I live in Lisbon"})
+    [old] = ctx.store.chunks(["_memory"], [])
+    old.metadata["last_updated"] = "2020-01-01T00:00:00Z"
+    ctx.store.upsert([old])
+    ctx.remember(ALICE, {"messages": "I moved to Porto"})
+    assert contents(ctx.recall(ALICE, {})) == ["I moved to Porto"]
+    assert len(ctx.store.chunks(["_memory"], [])) == 1
+
+
+def test_importance_lifts_a_memory(ctx, monkeypatch):
+    answer = json.dumps([{"op": "add", "text": "I like tea", "importance": 0.1},
+                         {"op": "add", "text": "I like coffee", "importance": 1.0}])
+    monkeypatch.setattr("cxd.core.llm.chat", lambda *a, **k: answer)
+    ctx.memory = LlmMemory(ctx.cfg)
+    ctx.remember(ALICE, {"messages": "I like tea, but coffee matters more"})
+    assert contents(ctx.recall(ALICE, {"query": "like"}))[0] == "I like coffee"

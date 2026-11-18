@@ -5,14 +5,14 @@
 import base64
 import hashlib
 import json
-import re
 import urllib.parse
-import urllib.request
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-import yaml
+import frontmatter
+import httpx
+from jsonpath_ng.ext import parse as jsonpath
 
 from cxd.core.model import SourceDocument
 
@@ -21,7 +21,6 @@ TYPES = {".csv": "text/csv", ".md": "text/markdown", ".markdown": "text/markdown
          ".html": "text/html", ".htm": "text/html", ".pdf": "application/pdf",
          ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
          **{ext: "text/x-code" for ext in (".py", ".go", ".js", ".ts", ".java", ".rs", ".bal", ".rb", ".cs")}}
-_FRONT = re.compile(rb"\A---\s*\n(.*?)\n---\s*\n", re.S)
 
 
 def sha256(data: bytes) -> str:
@@ -42,8 +41,7 @@ class HttpConnector:
     headers: dict[str, str] = {}
 
     def fetch(self, url: str) -> bytes:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=self.headers), timeout=30) as r:
-            return r.read()
+        return httpx.get(url, headers=self.headers, timeout=30, follow_redirects=True).raise_for_status().content
 
     def fetch_json(self, url: str) -> dict:
         return json.loads(self.fetch(url))
@@ -62,9 +60,8 @@ class FilesConnector:
         files = sorted({f for p in self.patterns for f in self.root.glob(p) if f.suffix.lower() in TYPES})
         for f in files:
             raw = f.read_bytes()
-            body, meta = raw, {}
-            if m := _FRONT.match(raw):
-                meta, body = yaml.safe_load(m.group(1)) or {}, raw[m.end():]
+            meta, text = frontmatter.parse(raw.decode("utf-8", errors="replace"))
+            body = text.encode() if meta else raw  # binary files (PDF, Office) pass through untouched
             doc_id = f.relative_to(self.root).with_suffix("").as_posix()
             yield SourceDocument(
                 document_id=doc_id, title=meta.get("title", _title(f.name)), content=body,
@@ -141,3 +138,26 @@ class ConfluenceConnector(HttpConnector):
         grants = [f"group:{g['name']}" for g in r.get("group", {}).get("results", [])]
         grants += [f"user:{u.get('accountId') or u.get('username')}" for u in r.get("user", {}).get("results", [])]
         return {"read": grants} if grants else (self.acl or PUBLIC)
+
+
+class JsonConnector(HttpConnector):
+    """Any JSON API: `items` is a JSONPath to the records, and `fields` maps id, title, content, url and updated to
+    JSONPaths inside each record. Give each one in a space its own `name`, since sync tracks deletions per name."""
+
+    def __init__(self, url: str, items: str = "$[*]", fields: dict | None = None, headers: dict | None = None,
+                 acl: dict | None = None, content_type: str = "text/markdown", name: str = "json"):
+        self.url, self.items, self.acl, self.content_type, self.name = url, items, acl, content_type, name
+        self.fields = {"id": "id", "title": "title", "content": "content", "url": "url", "updated": "updated",
+                       **(fields or {})}
+        self.headers = headers or {}
+
+    def list_changes(self) -> Iterator[SourceDocument]:
+        for record in (m.value for m in jsonpath(self.items).find(self.fetch_json(self.url))):
+            got = {k: next((m.value for m in jsonpath(path).find(record)), None) for k, path in self.fields.items()}
+            body = str(got["content"] or "").encode()
+            yield SourceDocument(
+                document_id=str(got["id"]), title=str(got["title"] or got["id"]), content=body,
+                content_type=self.content_type, acl=self.acl or PUBLIC,
+                metadata={"source": self.name, "source_url": got["url"] or self.url,
+                          **({"last_updated": str(got["updated"])} if got["updated"] else {})},
+                content_hash=sha256(body + json.dumps(self.acl).encode()))

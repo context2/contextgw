@@ -41,6 +41,8 @@ class Config:
     default_top_k: int = 10
     rate_per_minute: int = 0  # per agent; 0 disables
     rate_store: str | None = None  # valkey:// or redis:// to share limits across replicas
+    tokens_per_day: int = 0  # per agent, counting returned tokens; 0 disables
+    cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
     embedder: Spec = None
     reranker: Spec = None
     tokenizer: Spec = "chars"
@@ -61,13 +63,19 @@ class Config:
     freshness_half_life_days: float = 365.0  # 0 disables the freshness boost
     freshness_weight: float = 0.1
     memory: Spec = "verbatim"  # verbatim | llm: how messages become memories
+    memory_scope: str = "agent"  # agent: the agent and user pair | user: shared by every agent acting for the user
+    memory_ttl_days: float = 0  # forget memories not updated for this long; 0 keeps them
+    summarizer: Spec = None  # llm: index a summary chunk for long documents
+    webhook_secret: str | None = None  # HMAC key for POST /cx/v1/hooks/{space_id}
 
 
 # YAML section -> Config fields it holds ("" is the top level); keys under `llm` get an `llm_` prefix.
 SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", "telemetry": "otlp_endpoint",
-            "limits": "max_top_k default_top_k rate_per_minute rate_store", "llm": "upstream api_key model",
+            "limits": "max_top_k default_top_k rate_per_minute rate_store tokens_per_day cache_ttl",
+            "llm": "upstream api_key model",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
-                        "extractor rewriter freshness_half_life_days freshness_weight memory",
+                        "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
+                        "memory_ttl_days summarizer webhook_secret",
             "": "policy admin"}
 
 

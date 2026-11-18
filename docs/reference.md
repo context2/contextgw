@@ -1,11 +1,12 @@
 # Context Gateway reference
 
-This is the detailed reference for Context Gateway 0.0.3, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.4, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
 - [Access model](#access-model)
 - [Memory](#memory)
+- [Operating it](#operating-it)
 - [Retrieval quality](#retrieval-quality)
 - [Pipelines](#pipelines)
 - [Plug points](#plug-points)
@@ -31,6 +32,7 @@ This is the detailed reference for Context Gateway 0.0.3, which follows [CXI 0.3
 | remember | `remember` | `POST /cx/v1/memories` |
 | recall | `recall` | `GET /cx/v1/memories?query=&top_k=` |
 | forget | `forget` | `DELETE /cx/v1/memories?memory_id=` |
+| usage | | `GET /cx/v1/usage` |
 
 ## Every way in
 
@@ -65,15 +67,29 @@ Agents keep what a user tells them across conversations, in the spirit of mem0. 
 - `remember` takes chat messages (only the user's turns count) or one statement.
 - `recall` returns the most relevant memories for a query, or lists them newest first without one.
 - `forget` deletes one memory by id, or all of them.
+- `recall` ranks by relevance, recency and importance. The `llm` plugin rates each memory's importance from 0 to 1; `verbatim` gives 0.5.
 - `augment` and the chat passthrough add the caller's relevant memories in their own fenced block. Set `retrieval.memory: false` to skip it, and `retrieval.remember: true` to remember the latest user message.
 
 ```yaml
 pipeline:
   memory: verbatim   # keep statements as said, replacing near-duplicates
   # memory: llm      # mem0-style: an LLM (llm.upstream) extracts facts and adds, updates or deletes memories
+  memory_scope: agent   # or user: every agent acting for the same user shares their memories
+  memory_ttl_days: 0    # forget memories untouched for this many days; 0 keeps them
 ```
 
 Memories are one-chunk documents in a reserved space, carrying a single owner grant. Every backend, search mode and guardrail therefore applies to them unchanged.
+
+## Operating it
+
+| Need | How |
+|---|---|
+| Sync status and memory counts | `GET /cx/v1/admin/status` (admins: the `admin` grants in `cx.yaml`) |
+| Audit log | `GET /cx/v1/admin/audit?agent=&user=&op=&limit=`, newest first |
+| Re-index everything | `POST /cx/v1/admin/sync?force=true` |
+| Token quota | `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` shows what remains; past it, calls get `rate_limited` |
+| Result cache | `limits.cache_ttl` seconds. Entries are keyed by the request and the caller's grants, so callers never share one, and any write clears them |
+| Instant re-sync | Set `pipeline.webhook_secret`, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`. Requests must carry `X-Hub-Signature-256: sha256=<HMAC of the body>` (GitHub's format) |
 
 ## Retrieval quality
 
@@ -83,6 +99,10 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 | Contextual chunks | each chunk is indexed and embedded with its document's title and opening lines, so "Rollback" still matches "payments rollback" | `pipeline.contextualizer: lead \| llm \| none` |
 | Neighbour expansion | each hit returns with its surrounding chunks, which are permission-checked and never repeated | request `expand: n` (augment uses 1) |
 | De-duplication and diversity | near-duplicate chunks are dropped, and results per document can be capped | request `max_per_document` |
+| Maximal marginal relevance | trades score for novelty, so the top results cover more distinct content | request `diversity: 0..1` |
+| Highlights | each result lists the character spans of the words that matched the query, for highlighting | always on |
+| Semantic splitting | long sections split at paragraph, then sentence, then word boundaries (`semantic-text-splitter`) | chunker `max_chars`, `overlap` |
+| Document summaries | an LLM-written overview chunk per long document, so broad questions find it | `pipeline.summarizer: llm` |
 | Follow-up questions | "and how do I undo it?" borrows the previous turn in `augment` | `pipeline.rewriter: conversation \| llm` |
 | Freshness | recent content gets a gentle half-life boost, applied before any reranker | `pipeline.freshness_half_life_days` |
 | Multilingual | analyzer per deployment. CJK text is split into character bigrams | `pipeline.analyzer: english \| simple \| snowball:<language>` |
@@ -113,7 +133,7 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Plug point | Default | Built-in options | Install |
 |---|---|---|---|
 | Storage | SQLite file | Postgres + pgvector (HNSW), Qdrant | `.[postgres]`, `.[qdrant]` |
-| Connectors | files (`path:`) | `github`, `confluence` | — |
+| Connectors | files (`path:`) | `github`, `confluence`, `json` (any JSON API: `url`, `items` JSONPath, `fields` map) | — |
 | Parsers | by content type | `markdown`, `text`, `html`, `docling` (PDF, Office) | `.[docling]` |
 | Chunker (per space) | `headings` | `whole` (tickets, threads), `code` (definitions) | — |
 | Embedder | off (keyword) | any sentence-transformers model, or your fine-tuned one | `.[vector]` |
@@ -129,6 +149,7 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Entity extractor | `links` | `llm` | — |
 | Query rewriter | `conversation` | `llm` | — |
 | Memory | `verbatim` | `llm` (mem0-style extraction) | — |
+| Summarizer | off | `llm`: a summary chunk for documents over `min_chars` (4000) | — |
 
 `GET /cx/v1/health` reports each optional component's state (for example `events: connecting | connected`), so orchestrators can wait for readiness.
 

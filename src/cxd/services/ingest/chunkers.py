@@ -4,17 +4,12 @@
 import hashlib
 import re
 
+from semantic_text_splitter import TextSplitter
+
 from cxd.core.model import Chunk, SourceDocument
 
 _DEFINITION = re.compile(r"^(?:async\s+def|def|class|func|function|fn|export\s+\w+|public|private|interface|type)\b",
                          re.M)
-
-
-def _windows(text: str, size: int, overlap: int) -> list[str]:
-    if len(text) <= size:
-        return [text]
-    step = max(size - overlap, 1)
-    return [text[i:i + size] for i in range(0, len(text) - overlap, step)]
 
 
 class BaseChunker:
@@ -25,7 +20,8 @@ class BaseChunker:
         chunks: list[Chunk] = []
         for heading_path, body in self.units(parsed):
             head = " > ".join(heading_path) + "\n\n"
-            for piece in _windows(body, max(self.max_chars - len(head), 200), self.overlap):
+            size = max(self.max_chars - len(head), 200)  # semantic boundaries: paragraphs, then sentences, then words
+            for piece in TextSplitter(size, overlap=min(self.overlap, size // 2)).chunks(body):
                 seq = len(chunks)
                 chunks.append(Chunk(
                     chunk_id="c_" + hashlib.sha1(f"{space_id}/{doc.document_id}/{seq}".encode()).hexdigest()[:12],

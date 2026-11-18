@@ -4,12 +4,13 @@
 import json
 import logging
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from cxd.api.v1.schemas import IngestRequest
 from cxd.core import plugins
 from cxd.core.config import Config, Space
-from cxd.core.model import Chunker, Connector, Embedder, Parser, SourceDocument
+from cxd.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
 from cxd.db.crud import BaseStore
 from cxd.db.models import configure, index_text
 from cxd.services.ingest.connectors import FilesConnector, sha256
@@ -29,15 +30,20 @@ class Pipeline:
         self.chunkers: dict[str, Chunker] = {sid: plugins.load("chunker", s.chunker) for sid, s in cfg.spaces.items()}
         self.contextualizer = plugins.load("contextualizer", cfg.contextualizer, cfg=cfg)
         self.extractor = plugins.load("extractor", cfg.extractor, cfg=cfg)
-        self.version = json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor], sort_keys=True)
+        self.summarizer = plugins.load("summarizer", cfg.summarizer, cfg=cfg)
+        # Anything that changes how a document is indexed; "split-2" marks the semantic text splitter.
+        self.version = json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"],
+                                  sort_keys=True)
+        self.status: dict[str, dict] = {}  # space -> last sync: when, chunks written, failed connectors
+        self.changed: Callable[[], None] = lambda: None  # called after any write, e.g. to drop cached results
         configure(cfg.analyzer)
 
     def connectors(self, space: Space) -> list[Connector]:
         found = [FilesConnector(space.path)] if space.path else []
         return found + [plugins.load("connector", spec) for spec in space.connectors]
 
-    def index(self, doc: SourceDocument, space_id: str) -> int:
-        """Index one document; skipped when content, chunker and model are unchanged. Returns chunks written."""
+    def index(self, doc: SourceDocument, space_id: str, force: bool = False) -> int:
+        """Index one document; skipped when content, chunker and model are unchanged (unless forced)."""
         parser = self.parsers.get(doc.content_type)
         if parser is None:
             log.warning("no parser for %s (%s); skipped", doc.content_type, doc.document_id)
@@ -45,17 +51,23 @@ class Pipeline:
         model = self.embedder.model_id if self.embedder else ""
         key = f"{doc.content_hash}:{model}:{self.cfg.spaces[space_id].chunker}:{self.version}"
         doc.content_hash = sha256(key.encode())
-        if self.store.doc_hash(space_id, doc.document_id) == doc.content_hash:
+        if not force and self.store.doc_hash(space_id, doc.document_id) == doc.content_hash:
             return 0
         parsed = parser.parse(doc)
         chunks = self.chunkers[space_id].chunk(parsed, doc, space_id)
         if not chunks:
             self.store.delete_document(space_id, doc.document_id)
+            self.changed()
             return 0
+        if self.summarizer and (summary := self.summarizer.summary(doc, parsed)):
+            first = chunks[0]
+            chunks.append(Chunk(f"{first.chunk_id}s", doc.document_id, space_id, f"{doc.title} > Summary\n\n{summary}",
+                                {**first.metadata, "heading_path": [doc.title, "Summary"]}, doc.acl, len(chunks)))
         graph = self.extractor.extract(doc, parsed)
         for c in chunks:
             c.metadata.update(graph, context=self.contextualizer.context(doc, parsed, c.text))
         self.store.upsert(chunks, self.embedder.embed([index_text(c) for c in chunks]) if self.embedder else None)
+        self.changed()
         return len(chunks)
 
     def push(self, req: IngestRequest, source: str = "push") -> int:
@@ -67,16 +79,17 @@ class Pipeline:
                              {"read": req.acl.read}, meta, sha256(raw + json.dumps(req.acl.read).encode()))
         return self.index(doc, req.space_id)
 
-    def sync(self) -> int:
-        """Incremental sync of every space. Deletions apply only when every connector of a source succeeded."""
+    def sync(self, force: bool = False, spaces: list[str] | None = None) -> int:
+        """Incremental sync of every space (or the given ones); `force` re-indexes unchanged documents too.
+        Deletions apply only when every connector of a source succeeded."""
         written = 0
-        for space in self.cfg.spaces.values():
-            seen, failed = defaultdict(set), set()
+        for space in (s for s in self.cfg.spaces.values() if spaces is None or s.space_id in spaces):
+            seen, failed, before = defaultdict(set), set(), written
             for connector in self.connectors(space):
                 try:
                     for doc in connector.list_changes():
                         seen[connector.name].add(doc.document_id)
-                        written += self.index(doc, space.space_id)
+                        written += self.index(doc, space.space_id, force)
                 except Exception:
                     failed.add(connector.name)
                     log.exception("connector %s failed for space %s", connector.name, space.space_id)
@@ -84,8 +97,10 @@ class Pipeline:
                 if source not in failed:
                     for gone in self.store.documents(space.space_id, source) - ids:
                         self.store.delete_document(space.space_id, gone)
+                        self.changed()
+            self.status[space.space_id] = {"synced_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                           "chunks_written": written - before, "failed_connectors": sorted(failed)}
         return written
-
 
 def sync(store: BaseStore, cfg: Config, embedder: Embedder | None = None) -> int:
     return Pipeline(cfg, store, embedder).sync()
