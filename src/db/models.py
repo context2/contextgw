@@ -187,14 +187,17 @@ class BaseStore(ABC):
         """Document count and freshness as visible to the caller."""
         return self._stats(self._read(space_id), principals)
 
-    def doc_hash(self, space_id: str, document_id: str) -> str | None:
-        """Content hash of an indexed document, for incremental sync; an internal read, so unscoped."""
-        found = self._chunks([self._view(space_id)], [], document_id)
-        return found[0].metadata.get("content_hash") if found else None
+    def hashes(self, space_id: str) -> dict[str, str | None]:
+        """Each indexed document's content hash, in one query, for incremental sync; an internal read, so unscoped."""
+        return {doc: h for doc, (h, _) in self._docs(self._view(space_id)).items()}
 
     def documents(self, space_id: str, source: str) -> set[str]:
         """Ids of the documents a connector source indexed in a space, so sync can drop the ones gone."""
-        return {c.document_id for c in self._chunks([self._view(space_id)], []) if c.metadata.get("source") == source}
+        return {doc for doc, (_, src) in self._docs(self._view(space_id)).items() if src == source}
+
+    def linked(self, spaces: list[str], principals: list[list[str]], entities: set[str]) -> set[str]:
+        """Documents the caller may read that mention any of `entities`, found by the database, not a scan."""
+        return self._linked([self._read(s) for s in spaces], principals, sorted(entities)) if spaces else set()
 
     # Versions: a sync builds `space@vN+1` from the active version, then activates it only if every connector succeeded
 
@@ -304,3 +307,10 @@ class BaseStore(ABC):
 
     @abstractmethod
     def _stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]: ...
+
+    @abstractmethod
+    def _docs(self, space_id: str) -> dict[str, tuple[str | None, str | None]]:
+        """document id -> (content hash, source), from each document's first chunk."""
+
+    @abstractmethod
+    def _linked(self, spaces: list[str], principals: list[list[str]], entities: list[str]) -> set[str]: ...

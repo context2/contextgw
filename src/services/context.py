@@ -235,8 +235,7 @@ class Context:
         # Knowledge-graph neighbours first: linked documents and documents sharing an entity.
         linked = set(source.metadata.get("links", []))
         if entities := set(source.metadata.get("entities", [])):
-            linked |= {c.document_id for c in self.store.chunks(spaces, p.sets())
-                       if entities & set(c.metadata.get("entities", []))}
+            linked |= self.store.linked(spaces, p.sets(), entities)
         top = hits[0][1] if hits else 1.0
         graph = [(chunks[0], top) for doc in sorted(linked - {source.document_id})
                  if (chunks := self.store.chunks(spaces, p.sets(), document_id=doc))][: (top_k + 1) // 2]
