@@ -1,0 +1,95 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""Request contracts shared by the REST and MCP bindings."""
+from typing import Annotated, Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class Request(BaseModel):
+    # Unknown top-level fields are ignored so newer clients keep working.
+    model_config = ConfigDict(extra="ignore")
+
+
+class Filters(BaseModel):
+    # Unknown filters are rejected rather than silently ignored.
+    model_config = ConfigDict(extra="forbid")
+    source: list[str] | None = None
+    updated_after: AwareDatetime | None = None
+
+
+class SearchRequest(Request):
+    query: Text
+    spaces: list[str] | None = None
+    mode: Literal["keyword", "vector", "hybrid"] | None = None
+    top_k: PositiveInt | None = None
+    token_budget: PositiveInt | None = None
+    filters: Filters = Filters()
+    expand: int = Field(0, ge=0, le=5)  # neighbouring chunks to include around each hit
+    max_per_document: PositiveInt | None = None
+
+
+class AugmentOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    spaces: list[str] | None = None
+    mode: Literal["keyword", "vector", "hybrid"] | None = None
+    top_k: PositiveInt = 5
+    token_budget: PositiveInt = 1500
+    expand: int = Field(1, ge=0, le=5)
+    max_per_document: PositiveInt | None = 2
+
+
+class AugmentRequest(BaseModel):
+    # Any chat-completions request; fields other than `retrieval` pass through untouched.
+    model_config = ConfigDict(extra="allow")
+    messages: list[dict] = Field(min_length=1)
+    retrieval: AugmentOptions = AugmentOptions()
+
+
+class FetchRequest(Request):
+    document_id: Text
+    section: Text | None = None
+    token_budget: PositiveInt | None = None
+
+
+class RelatedRequest(Request):
+    chunk_id: Text
+    top_k: PositiveInt = 5
+    token_budget: PositiveInt | None = None
+
+
+class GraphRequest(Request):
+    spaces: list[str] | None = None
+
+
+class Acl(BaseModel):
+    read: list[str] = Field(default_factory=lambda: ["*"], min_length=1)
+
+
+class IngestRequest(Request):
+    space_id: Text
+    document_id: Text
+    content: Text
+    title: str | None = None
+    content_type: Literal["text/markdown", "text/plain"] = "text/markdown"
+    acl: Acl = Acl()
+    metadata: dict = {}
+
+
+class DocumentRef(Request):
+    document_id: Text
+
+
+class TableQuery(Request):
+    sql: Text
+    max_rows: int = Field(200, ge=1, le=1000)
+
+
+class TableQuestion(Request):
+    question: Text
+    spaces: list[str] | None = None
+
+
+class Empty(Request):
+    pass

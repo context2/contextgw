@@ -67,10 +67,10 @@ curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
 
 | Stack | Command |
 |---|---|
-| Context Gateway alone | `docker compose up --build` |
-| agentgateway × Context Gateway | `docker compose -f gateways/agentgateway/compose.yaml up --build` |
-| Kong × Context Gateway | `docker compose -f gateways/kong/compose.yaml up --build` |
-| WSO2 AI Gateway × Context Gateway | see [gateways/wso2](gateways/wso2/README.md) |
+| Context Gateway alone | `docker compose -f deploy/compose.yaml up --build` |
+| agentgateway × Context Gateway | `docker compose -f deploy/gateways/agentgateway/compose.yaml up --build` |
+| Kong × Context Gateway | `docker compose -f deploy/gateways/kong/compose.yaml up --build` |
+| WSO2 AI Gateway × Context Gateway | see [deploy/gateways/wso2](deploy/gateways/wso2/README.md) |
 
 Optional features are install extras: `.[vector]` (semantic search), `.[postgres]`, `.[qdrant]`, `.[nats]`, `.[otel]`, `.[train]`, or `.[all]`. Without them, Context Gateway falls back to built-in defaults.
 
@@ -80,7 +80,7 @@ Optional features are install extras: `.[vector]` (semantic search), `.[postgres
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest -q                  # unit and contract tests
 .venv/bin/ruff check .
-gateways/smoke.sh kong               # a gateway stack end to end
+scripts/smoke.sh kong                # a gateway stack end to end
 ```
 
 The repository layout and the live-service test switches are covered in [docs/development.md](docs/development.md).

@@ -4,4 +4,4 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 models/
-gateways/wso2/wso2apip-ai-gateway-*
+deploy/gateways/wso2/wso2apip-ai-gateway-*

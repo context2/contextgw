@@ -4,4 +4,5 @@
 **/__pycache__
 tests
 models
-gateways/wso2/wso2apip-ai-gateway-*
+deploy/gateways/wso2/wso2apip-ai-gateway-*
+frontend

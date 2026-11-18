@@ -1,0 +1,120 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""One contract, every backend: isolation and ranking must behave identically."""
+import os
+import uuid
+from dataclasses import replace
+
+import pytest
+
+from cxd.core.model import Chunk, CXError
+from cxd.db.crud import open_store
+from cxd.services.context import Context
+from cxd.services.ingest.pipeline import sync
+from cxd.services.quality.evaluate import evaluate, load_cases
+
+from ..conftest import ROOT, HashEmbedder
+
+PUBLIC = [["agent:x", "*"]]
+BACKENDS = [
+    "sqlite",
+    pytest.param("qdrant", marks=pytest.mark.skipif(not __import__("importlib").util.find_spec("qdrant_client"),
+                                                    reason="qdrant-client not installed")),
+    pytest.param("postgres", marks=pytest.mark.skipif(not os.environ.get("CX_PG_DSN"),
+                                                      reason="set CX_PG_DSN to a database with pgvector")),
+]
+
+
+@pytest.fixture(params=BACKENDS)
+def backend_cfg(request, cfg):
+    name = request.param
+    return replace(cfg, backend=name, url=os.environ.get("CX_QDRANT_URL", ":memory:"),
+                   collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("CX_PG_DSN"))
+
+
+@pytest.fixture
+def store(backend_cfg):
+    s = open_store(backend_cfg, HashEmbedder.dimensions)
+    yield s
+    if backend_cfg.backend == "postgres":
+        s.db.execute("TRUNCATE cx_chunks")
+
+
+def chunk(cid, doc, space, text, read=("*",)):
+    return Chunk(cid, doc, space, text, {"source": "test"}, {"read": list(read)})
+
+
+def put(store, *chunks):
+    store.upsert(list(chunks), HashEmbedder().embed([c.text for c in chunks]))
+
+
+def ids(hits):
+    return [c.chunk_id for c, _ in hits]
+
+
+def test_space_and_acl_isolation(store):
+    put(store, chunk("c1", "d1", "a", "rotate credentials"))
+    put(store, chunk("c2", "d2", "b", "rotate credentials"))
+    put(store, chunk("c3", "d3", "a", "rotate credentials secret", read=["group:x"]))
+    assert ids(store.search("rotate", None, ["a"], PUBLIC, {}, 10)) == ["c1"]
+
+
+def test_every_principal_set_must_match(store):
+    put(store, chunk("c1", "d1", "a", "alpha", read=["user:alice"]))
+    assert store.search("alpha", None, ["a"], [["agent:bot", "*"], ["user:alice", "*"]], {}, 5) == []
+    assert ids(store.search("alpha", None, ["a"], [["user:alice", "*"]], {}, 5)) == ["c1"]
+
+
+def test_hidden_documents_do_not_influence_scores(store):
+    put(store, chunk("c1", "d1", "a", "rotate the vault credentials"), chunk("c2", "d2", "a", "deploy payments"))
+    before = store.search("vault credentials", None, ["a"], PUBLIC, {}, 10)
+    hidden = [chunk(f"h{i}", f"hidden{i}", "a", "vault vault credentials", read=["group:secret"]) for i in range(20)]
+    put(store, *hidden)
+    after = store.search("vault credentials", None, ["a"], PUBLIC, {}, 10)
+    assert [(c.chunk_id, round(s, 6)) for c, s in after] == [(c.chunk_id, round(s, 6)) for c, s in before]
+
+
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+def test_vector_and_hybrid_respect_acl(store, mode):
+    put(store, chunk("pub", "d1", "a", "deploy rollback guide"),
+        chunk("sec", "d2", "a", "deploy rollback guide secret", read=["group:security"]))
+    vector = HashEmbedder().embed(["deploy rollback"])[0]
+    query = "" if mode == "vector" else "deploy rollback"
+    assert ids(store.search(query, vector, ["a"], PUBLIC, {}, 10)) == ["pub"]
+    found = store.search(query, vector, ["a"], [["group:security", "*"]], {}, 10)
+    assert set(ids(found)) == {"pub", "sec"}
+
+
+def test_revocation_and_replacement(store):
+    put(store, chunk("c1", "d1", "a", "alpha", read=["group:x"]))
+    put(store, chunk("c1", "d1", "a", "alpha", read=["group:y"]))
+    assert store.search("alpha", None, ["a"], [["group:x"]], {}, 5) == []
+    assert store.delete_document("a", "d1") == 1
+    assert store.search("alpha", None, ["a"], [["group:y"]], {}, 5) == []
+
+
+def test_reads_are_scoped(store):
+    put(store, chunk("c1", "d1", "a", "one"), chunk("c2", "d1", "a", "two"))
+    put(store, chunk("c3", "d2", "a", "three", read=["group:x"]))
+    assert [c.chunk_id for c in store.chunks(["a"], PUBLIC, document_id="d1")] == ["c1", "c2"]
+    assert store.chunks(["a"], PUBLIC, chunk_id="c3") == []
+    assert store.stats("a", PUBLIC)[0] == 1
+    assert store.documents("a", "test") == {"d1", "d2"}
+
+
+def test_filters_and_hostile_queries(store):
+    put(store, chunk("c1", "d1", "a", "db-creds AND NEAR stuff"))
+    for q in ['db-creds" OR *', "NEAR(a b)", "a AND (", "'; DROP TABLE chunks; --", "x:* & !y | (z)"]:
+        store.search(q, None, ["a"], PUBLIC, {}, 5)
+    assert ids(store.search("creds", None, ["a"], PUBLIC, {"source": ["test"]}, 5)) == ["c1"]
+    assert store.search("creds", None, ["a"], PUBLIC, {"source": ["other"]}, 5) == []
+    with pytest.raises(CXError):
+        store.search("!!!", None, ["a"], PUBLIC, {}, 5)
+
+
+def test_full_stack_golden_set(backend_cfg):
+    store = open_store(backend_cfg, HashEmbedder.dimensions)
+    sync(store, backend_cfg, HashEmbedder())
+    for mode in ("keyword", "hybrid"):
+        cases = load_cases(str(ROOT / "examples/eval/golden.yaml"))
+        report = evaluate(Context(backend_cfg, store, HashEmbedder()), cases, mode=mode)
+        assert report["leaks"] == [] and report["recall@5"] == 1.0, (mode, report)

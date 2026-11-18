@@ -1,0 +1,19 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""Request dependencies: every REST call is authenticated from the bearer token it carries."""
+from typing import Annotated, Any
+
+from fastapi import Security
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from cxd.core.config import Config
+from cxd.core.security import authenticate
+
+
+def caller(cfg: Config) -> Any:
+    """The authenticated `Principal`, as a FastAPI parameter type."""
+    bearer = HTTPBearer(auto_error=False)
+
+    def who(cred: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]):
+        return authenticate(f"Bearer {cred.credentials}" if cred else None, cfg)
+
+    return Annotated[Any, Security(who)]

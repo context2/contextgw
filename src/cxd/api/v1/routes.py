@@ -1,0 +1,60 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""REST binding at /cx/v1: each route authenticates the caller and passes the request to `Context`."""
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+from fastapi.responses import JSONResponse
+
+from cxd.api.v1.schemas import AugmentRequest, IngestRequest, SearchRequest, TableQuery, TableQuestion
+from cxd.services.context import Context
+
+
+def rest_router(ctx: Context, P) -> APIRouter:
+    """`P` is the authenticated-caller parameter type (see dependencies)."""
+    api = APIRouter(prefix="/cx/v1")
+
+    def route(method: str, path: str, op: str, name: str, schema=None, status: int = 200) -> None:
+        """A route straight onto one operation; a request body, if any, is validated by `schema`."""
+        if schema is None:
+            def endpoint(p: P):
+                return getattr(ctx, op)(p)
+        else:
+            def endpoint(p: P, req: schema):
+                return getattr(ctx, op)(p, req)
+        api.add_api_route(path, endpoint, methods=[method], name=name, status_code=status)
+
+    for spec in (("GET", "/capabilities", "capabilities", "capabilities"), ("GET", "/spaces", "list_spaces", "spaces"),
+                 ("POST", "/search", "search", "search", SearchRequest),
+                 ("POST", "/documents", "ingest", "ingest", IngestRequest, 201),
+                 ("GET", "/tables", "list_tables", "tables"),
+                 ("POST", "/tables/query", "query_table", "table_query", TableQuery),
+                 ("POST", "/tables/ask", "ask_table", "table_ask", TableQuestion),
+                 ("POST", "/admin/sync", "sync", "admin_sync")):
+        route(*spec)
+
+    @api.get("/documents/{document_id}")
+    def fetch(p: P, document_id: str, section: str | None = None, token_budget: int | None = None):
+        return ctx.fetch_document(p, {"document_id": document_id, "section": section, "token_budget": token_budget})
+
+    @api.get("/chunks/{chunk_id}/related")
+    def related(p: P, chunk_id: str, top_k: int | None = None):
+        return ctx.get_related(p, {"chunk_id": chunk_id, "top_k": top_k})
+
+    @api.get("/graph")
+    def graph(p: P, space: Annotated[list[str] | None, Query()] = None):
+        return ctx.graph(p, {"spaces": space})
+
+    @api.delete("/documents/{document_id}")
+    def delete(p: P, document_id: str):
+        return ctx.delete_document(p, {"document_id": document_id})
+
+    @api.post("/augment")
+    def augment(p: P, req: AugmentRequest):
+        out = ctx.augment(p, req)
+        return JSONResponse(out["body"], headers={"X-Request-Id": out["request_id"]})
+
+    @api.get("/health")
+    def health():
+        return ctx.health()
+
+    return api

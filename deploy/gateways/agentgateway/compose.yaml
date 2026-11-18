@@ -1,0 +1,17 @@
+# agentgateway x cx: MCP on http://localhost:3000/mcp; run `cx token <agent>` first to create .cx/jwks.json.
+name: cx-agentgateway
+
+services:
+  provider:
+    extends: { file: ../../compose.yaml, service: provider }
+    ports: !reset []
+
+  agentgateway:
+    image: cr.agentgateway.dev/agentgateway:v1.7.0
+    command: ["-f", "/config/config.yaml"]
+    ports: ["3000:3000"]
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - ../../../.cx/jwks.json:/config/jwks.json:ro
+    depends_on:
+      provider: { condition: service_healthy }

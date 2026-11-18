@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `LICENSE` (Apache 2.0, copyright CXT2), a copyright header in every source file, and a `Makefile`.
+
 ### Removed
 - The bundled conformance kit. The test suite already checks the same rules against every backend.
 - Superseded planning documents (`docs/superpowers/`, `docs/context-gateway-design.md`). `CXI.md` and `docs/` replace them.
@@ -15,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The plugin protocols are now used as type contracts in the pipeline and the context.
 - The Python package is now `cxd` (imported as `from cxd.core ...`). The product, the `cx` command, `cx.yaml` and the `/cx/v1` API are unchanged.
+- The repository follows a standard layout: the package lives in `src/cxd/` (`api/`, `core/`, `gateway/`, `services/`, `db/`), deployment files in `deploy/`, sample data in `examples/`, the smoke test in `scripts/`, and tests in `tests/test_api/` and `tests/test_services/`. Imports move accordingly, for example `cxd.services.context`, `cxd.db.crud` and `cxd.core.security`. Plugin names in `cx.yaml` are unchanged.
 - The product is now named Context Gateway, and its distribution package is `context-gateway`. `cx` remains its short name: the `cx` command, `cx.yaml`, `/cx/v1`, `cx://` and the `cx` token audience are unchanged.
 
 ## [0.0.2] - 2026-11-18

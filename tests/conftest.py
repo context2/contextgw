@@ -1,3 +1,4 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import hashlib
 from dataclasses import replace
 from pathlib import Path
@@ -5,13 +6,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cxd.api.server import build_app
-from cxd.core import config
-from cxd.core.context import Context
+from cxd.core import config, security
 from cxd.core.model import Principal
-from cxd.ingest.pipeline import sync
-from cxd.retrieval.stores import SqliteStore, terms
-from cxd.security import identity
+from cxd.db.crud import SqliteStore, terms
+from cxd.gateway.main import build_app
+from cxd.services.context import Context
+from cxd.services.ingest.pipeline import sync
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +23,7 @@ OUTSIDER = Principal("random-bot")
 @pytest.fixture
 def cfg(tmp_path):
     keys = tmp_path / "keys"
-    identity.ensure_dev_keys(keys)
+    security.ensure_dev_keys(keys)
     base = config.load(ROOT / "cx.yaml")
     return replace(base, jwks=str(keys / "jwks.json"), db=str(tmp_path / "cx.db"),
                    audit=str(tmp_path / "audit.jsonl"), embedder=None)  # tests opt into models explicitly
@@ -34,7 +34,7 @@ def token(cfg):
     def make(sub, **kw):
         kw.setdefault("aud", cfg.audience)
         kw.setdefault("iss", cfg.issuer)
-        return identity.mint(Path(cfg.jwks).parent, sub, **kw)
+        return security.mint(Path(cfg.jwks).parent, sub, **kw)
     return make
 
 

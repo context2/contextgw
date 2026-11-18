@@ -48,4 +48,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e .
-      - run: CXT=cx gateways/smoke.sh ${{ matrix.gateway }}
+      - run: CXT=cx scripts/smoke.sh ${{ matrix.gateway }}

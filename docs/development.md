@@ -3,19 +3,27 @@
 ## Repository layout
 
 ```
-cxd/
-  cli.py          serve · reindex · eval · train · token
-  core/           model, config, schemas, plugin registry, the operations (context.py), llm, telemetry
-  api/            REST + MCP server, A2A, NATS events
-  security/       JWT identity, access policy (grants, OPA), guardrails, rate limits
-  ingest/         pipeline, connectors (files, GitHub, Confluence), parsers, chunkers, enrichment
-  retrieval/      stores/ (SQLite, Postgres, Qdrant), embeddings, reranking, token budgets, SQL tables
-  quality/        golden-set evaluation, embedding fine-tuning
-samples/          sample data
-  knowledge/      sample spaces: engineering (guide, incident review, release-log.csv), company
-  eval/           golden question set
-gateways/         one compose stack per gateway + smoke.sh
-tests/            unit, contract and live-service tests
+src/cxd/
+  main.py              CLI: serve · reindex · eval · train · token
+  api/                 bindings: mcp.py, a2a.py, events.py (NATS), openapi.py (the FastAPI app)
+    v1/                REST at /cx/v1: routes.py, schemas.py, dependencies.py (bearer auth)
+  core/                model, config, security (JWT identity, grants/OPA policy), logging (OpenTelemetry), plugins, llm
+  gateway/             main.py (build_app), routes.py (chat passthrough, A2A), middleware.py (rate limits, guardrails)
+  services/            context.py (the operations)
+    ingest/            pipeline, connectors (files, GitHub, Confluence), parsers, chunkers, enrichment
+    retrieval/         embeddings, reranking, token budgets, SQL tables
+    quality/           golden-set evaluation, embedding fine-tuning
+  db/                  models.py (store contract, BM25, fusion), crud.py (open_store), sqlite, postgres, qdrant
+    migrations/        reserved
+tests/
+  test_api/            REST, MCP, A2A, events, identity
+  test_services/       operations, isolation, pipelines, plugins, quality features, stores
+examples/
+  knowledge/           sample spaces: engineering (guide, incident review, release-log.csv), company
+  eval/                golden question set
+deploy/                compose.yaml, gateways/ (one compose stack per gateway), k8s/ (reserved)
+scripts/               smoke.sh: a gateway stack end to end
+frontend/              reserved for the web UI
 ```
 
 ## Tests and checks
@@ -23,7 +31,7 @@ tests/            unit, contract and live-service tests
 ```bash
 .venv/bin/pytest -q                   # unit + contract tests (sqlite, in-memory qdrant)
 .venv/bin/ruff check .
-gateways/smoke.sh kong                # a gateway stack end to end (also: agentgateway)
+scripts/smoke.sh kong                 # a gateway stack end to end (also: agentgateway)
 ```
 
 Live-service tests switch on when their service is reachable. CI runs all of them:
