@@ -1,4 +1,4 @@
-# cx on its own. Gateway stacks live in gateways/<name>/compose.yaml and extend this service.
+# Context Gateway on its own. Gateway stacks live in gateways/<name>/compose.yaml and extend this service.
 name: cx
 
 services:

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to cx are documented in this file.
+All notable changes to Context Gateway are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The plugin protocols are now used as type contracts in the pipeline and the context.
 - The Python package is now `cxd` (imported as `from cxd.core ...`). The product, the `cx` command, `cx.yaml` and the `/cx/v1` API are unchanged.
+- The product is now named Context Gateway, and its distribution package is `context-gateway`. `cx` remains its short name: the `cx` command, `cx.yaml`, `/cx/v1`, `cx://` and the `cx` token audience are unchanged.
 
 ## [0.0.2] - 2026-11-18
 

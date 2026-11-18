@@ -9,7 +9,7 @@ from cxd.core.model import VERSION, CXError, Principal
 
 def card(base_url: str) -> dict:
     return {
-        "protocolVersion": "0.3.0", "name": "cx", "version": VERSION, "url": f"{base_url}/a2a",
+        "protocolVersion": "0.3.0", "name": "Context Gateway", "version": VERSION, "url": f"{base_url}/a2a",
         "description": "Finds permission-filtered, cited knowledge from the organisation's knowledge spaces.",
         "preferredTransport": "JSONRPC", "capabilities": {"streaming": False},
         "defaultInputModes": ["text/plain"], "defaultOutputModes": ["text/plain", "application/json"],

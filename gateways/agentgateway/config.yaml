@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://agentgateway.dev/schema/config
-mcp:  # agentgateway 1.7: exposes cx's MCP tools; cx re-validates every token itself
+mcp:  # agentgateway 1.7: exposes Context Gateway's MCP tools; it re-validates every token itself
   port: 3000
   policies:
     jwtAuth:

@@ -1,4 +1,4 @@
-# Developing cx
+# Developing Context Gateway
 
 ## Repository layout
 

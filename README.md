@@ -1,4 +1,4 @@
-# cx
+# Context Gateway
 
 [![Version](https://img.shields.io/badge/version-0.0.2-blue)](CHANGELOG.md)
 [![CXI](https://img.shields.io/badge/CXI-0.2.0-6f42c1)](CXI.md)
@@ -8,9 +8,9 @@
 
 ----
 
-cx is an open-source **context gateway for AI agents**. Agents ask it for knowledge. cx answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It sits behind any AI gateway (agentgateway, Kong, WSO2 AI Gateway, or none), and connecting one takes configuration only.
+Context Gateway (`cx`) is an open-source **context gateway for AI agents**. Agents ask it for knowledge. It answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It sits behind any AI gateway (agentgateway, Kong, WSO2 AI Gateway, or none), and connecting one takes configuration only.
 
-cx follows the **Context Interface (CXI) 0.2**, a vendor-neutral contract for serving context to agents, specified in [CXI.md](CXI.md). Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
+Context Gateway follows the **Context Interface (CXI) 0.2**, a vendor-neutral contract for serving context to agents, specified in [CXI.md](CXI.md). Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
 
     gw --> cx
 
-    subgraph cx["cx"]
+    subgraph cx["Context Gateway"]
         direction TB
         mcp["/mcp<br/>MCP tools, resources, prompts"]
         rest["/cx/v1<br/>REST + OpenAPI, SQL tables"]
@@ -39,7 +39,7 @@ flowchart LR
 
 ----
 
-## Why cx
+## Why Context Gateway
 
 - **Isolation before ranking.** Access is enforced inside every store query. Ranking statistics come only from what the caller may read, so hidden documents can't change results, their order, or their scores.
 - **Delegation is an intersection.** An agent acting for a user sees only what both of them may read.
@@ -48,7 +48,7 @@ flowchart LR
 - **Everything is a plug point.** Stores, connectors, parsers, chunkers, models, guardrails and policy are each chosen in `cx.yaml`. SQLite and keyword search work with no other services running.
 - **Proven, not promised.** One isolation contract runs against every backend. CI gates every change on leaks and recall.
 
-## To start using cx
+## To start using Context Gateway
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e .
@@ -67,14 +67,14 @@ curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
 
 | Stack | Command |
 |---|---|
-| cx alone | `docker compose up --build` |
-| agentgateway × cx | `docker compose -f gateways/agentgateway/compose.yaml up --build` |
-| Kong × cx | `docker compose -f gateways/kong/compose.yaml up --build` |
-| WSO2 AI Gateway × cx | see [gateways/wso2](gateways/wso2/README.md) |
+| Context Gateway alone | `docker compose up --build` |
+| agentgateway × Context Gateway | `docker compose -f gateways/agentgateway/compose.yaml up --build` |
+| Kong × Context Gateway | `docker compose -f gateways/kong/compose.yaml up --build` |
+| WSO2 AI Gateway × Context Gateway | see [gateways/wso2](gateways/wso2/README.md) |
 
-Optional features are install extras: `.[vector]` (semantic search), `.[postgres]`, `.[qdrant]`, `.[nats]`, `.[otel]`, `.[train]`, or `.[all]`. Without them, cx falls back to built-in defaults.
+Optional features are install extras: `.[vector]` (semantic search), `.[postgres]`, `.[qdrant]`, `.[nats]`, `.[otel]`, `.[train]`, or `.[all]`. Without them, Context Gateway falls back to built-in defaults.
 
-## To start developing cx
+## To start developing Context Gateway
 
 ```bash
 .venv/bin/pip install -e ".[dev]"
@@ -99,7 +99,7 @@ The repository layout and the live-service test switches are covered in [docs/de
 
 ## Project status
 
-cx is at **0.0.1**, an early release. APIs and configuration may change before 1.0.
+Context Gateway is at **0.0.2**, an early release. APIs and configuration may change before 1.0.
 
 - **Verified end to end:** SQLite, Postgres + pgvector, Qdrant, NATS and Valkey (as live services), plus the agentgateway and Kong stacks.
 - **Tested against stand-ins only:** the WSO2 stack, the GitHub and Confluence connectors, and the LLM-backed plugins.
@@ -116,4 +116,4 @@ Code style: small modules, a one-line docstring for each public piece, short sin
 
 ## License
 
-cx is licensed under the Apache License 2.0, as declared in [pyproject.toml](pyproject.toml).
+Context Gateway is licensed under the Apache License 2.0, as declared in [pyproject.toml](pyproject.toml).

@@ -1,6 +1,6 @@
-# cx reference
+# Context Gateway reference
 
-This is the detailed reference for cx 0.0.2, which follows [CXI 0.2.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.2, which follows [CXI 0.2.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
@@ -36,8 +36,8 @@ This is the detailed reference for cx 0.0.2, which follows [CXI 0.2.0](../CXI.md
 | MCP resources and prompts | `cx://{space}/{document}`, prompt `cited_answer` | MCP clients that attach documents or use prompts |
 | REST | `/cx/v1/*` + OpenAPI | services and SDKs |
 | LLM context injection | `POST /cx/v1/augment` | gateways with a request callout: send a chat request, get it back with a cited context message added |
-| Chat passthrough | `POST /v1/chat/completions` (when `llm.upstream` is set) | point any gateway's LLM route at cx: it adds context, then forwards (streaming included) |
-| A2A | `/.well-known/agent-card.json`, JSON-RPC `message/send` at `/a2a` | agents delegating questions to cx |
+| Chat passthrough | `POST /v1/chat/completions` (when `llm.upstream` is set) | point any gateway's LLM route at Context Gateway: it adds context, then forwards (streaming included) |
+| A2A | `/.well-known/agent-card.json`, JSON-RPC `message/send` at `/a2a` | agents delegating questions to Context Gateway |
 
 Context added to LLM requests is permission-filtered for the caller, cited as `[n]`, fenced as reference data, and marked when it looks like prompt injection.
 
@@ -52,7 +52,7 @@ spaces:
     write: [group:engineering]                       # who may ingest or delete
 ```
 
-Front-matter `acl.read` on a document narrows access further inside its space. A grant is one of `agent:<sub>`, `user:<sub>`, `group:<name>` or `"*"`. Tokens are validated by cx itself (signature, issuer, audience, expiry), even behind a gateway. The end user comes from the `act` claim of an RFC 8693 token exchange.
+Front-matter `acl.read` on a document narrows access further inside its space. A grant is one of `agent:<sub>`, `user:<sub>`, `group:<name>` or `"*"`. Tokens are validated by Context Gateway itself (signature, issuer, audience, expiry), even behind a gateway. The end user comes from the `act` claim of an RFC 8693 token exchange.
 
 ## Retrieval quality
 
@@ -123,7 +123,7 @@ events:
 
 ## Conformance
 
-cx meets every level of [CXI 0.2.0](../CXI.md#11-conformance). The test suite in `tests/` checks the rules that level demands (isolation, identity, token budgets, error codes, injection flags), and it runs in CI against every storage backend.
+Context Gateway meets every level of [CXI 0.2.0](../CXI.md#11-conformance). The test suite in `tests/` checks the rules that level demands (isolation, identity, token budgets, error codes, injection flags), and it runs in CI against every storage backend.
 
 | Level | Status |
 |---|---|

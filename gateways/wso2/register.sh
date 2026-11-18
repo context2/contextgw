@@ -1,5 +1,5 @@
 #!/bin/sh
-# Registers cx with the WSO2 gateway controller: one MCP proxy and one REST API.
+# Registers Context Gateway with the WSO2 gateway controller: one MCP proxy and one REST API.
 set -eu
 DIR=${DIR:-/wso2}
 for resource in mcp-proxies:mcp-proxy.json rest-apis:rest-api.json; do

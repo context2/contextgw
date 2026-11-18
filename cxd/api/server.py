@@ -165,7 +165,7 @@ def build_app(cfg: Config) -> FastAPI:
                 with suppress(asyncio.CancelledError):
                     await worker
 
-    app = FastAPI(title="cx", version=VERSION, lifespan=lifespan,
+    app = FastAPI(title="Context Gateway", version=VERSION, lifespan=lifespan,
                   summary="Context provider: permission-aware, guardrailed context for agents.",
                   openapi_url="/cx/v1/openapi.json", docs_url="/cx/v1/docs", redoc_url=None)
     bearer = HTTPBearer(auto_error=False)

@@ -3,7 +3,7 @@
   "kind": "Mcp",
   "metadata": { "name": "cx-mcp-v1" },
   "spec": {
-    "displayName": "cx context",
+    "displayName": "Context Gateway",
     "version": "v1",
     "context": "/cx",
     "specVersions": ["2025-06-18"],
