@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import uuid4
 
-VERSION = "0.0.3"  # this product
+VERSION = "0.0.4"  # this product
 SPEC_VERSION = "0.3.0"  # version of the standard it implements
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,

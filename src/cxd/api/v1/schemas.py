@@ -28,6 +28,7 @@ class SearchRequest(Request):
     filters: Filters = Filters()
     expand: int = Field(0, ge=0, le=5)  # neighbouring chunks to include around each hit
     max_per_document: PositiveInt | None = None
+    diversity: float = Field(0, ge=0, le=1)  # maximal marginal relevance: 0 ranks by score alone
 
 
 class AugmentOptions(BaseModel):
@@ -38,6 +39,7 @@ class AugmentOptions(BaseModel):
     token_budget: PositiveInt = 1500
     expand: int = Field(1, ge=0, le=5)
     max_per_document: PositiveInt | None = 2
+    diversity: float = Field(0, ge=0, le=1)
     memory: bool = True  # add the caller's relevant memories
     remember: bool = False  # remember the user's latest message
 
@@ -105,6 +107,17 @@ class RecallRequest(Request):
 
 class ForgetRequest(Request):
     memory_id: Text | None = None  # omit to forget every memory
+
+
+class AuditQuery(Request):
+    agent: str | None = None
+    user: str | None = None
+    op: str | None = None
+    limit: int = Field(100, ge=1, le=1000)
+
+
+class SyncRequest(Request):
+    force: bool = False  # re-index unchanged documents too
 
 
 class Empty(Request):

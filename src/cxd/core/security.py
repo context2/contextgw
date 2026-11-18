@@ -9,9 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import jwt
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
-from jwt.algorithms import RSAAlgorithm
+from cachetools import TTLCache
+from joserfc.jwk import RSAKey
 
 from cxd.core.config import Config
 from cxd.core.model import CXError, Principal
@@ -63,11 +62,9 @@ def ensure_dev_keys(directory: str | Path) -> Path:
     pem, jwks = d / "private.pem", d / "jwks.json"
     if not pem.exists():
         d.mkdir(parents=True, exist_ok=True)
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        pem.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                          serialization.NoEncryption()))
-        jwk = RSAAlgorithm.to_jwk(key.public_key(), as_dict=True) | {"kid": "dev", "use": "sig", "alg": "RS256"}
-        jwks.write_text(json.dumps({"keys": [jwk]}, indent=2))
+        key = RSAKey.generate_key(2048, {"kid": "dev", "use": "sig", "alg": "RS256"})
+        pem.write_bytes(key.as_pem(private=True))
+        jwks.write_text(json.dumps({"keys": [key.as_dict(private=False)]}, indent=2))
     return jwks
 
 
@@ -100,14 +97,13 @@ class OpaPolicy:
     """Asks an Open Policy Agent decision endpoint; answers are cached briefly per principal and space."""
 
     def __init__(self, url: str, ttl: float = 30.0, timeout: float = 2.0):
-        self.url, self.ttl, self.timeout = url, ttl, timeout
-        self._cache: dict[tuple, tuple[float, bool]] = {}
+        self.url, self.timeout = url, timeout
+        self._cache: TTLCache = TTLCache(maxsize=10_000, ttl=ttl)
 
     def allows(self, p: Principal, space_id: str, action: str) -> bool:
         key = (p, space_id, action)
-        hit = self._cache.get(key)
-        if hit and hit[0] > time.monotonic():
-            return hit[1]
+        if key in self._cache:
+            return self._cache[key]
         body = {"input": {"agent": p.agent, "user": p.user, "groups": list(p.groups), "space": space_id,
                           "action": action}}
         req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
@@ -116,5 +112,5 @@ class OpaPolicy:
                 allowed = json.loads(r.read()).get("result") is True
         except OSError:
             allowed = False  # fail closed
-        self._cache[key] = (time.monotonic() + self.ttl, allowed)
+        self._cache[key] = allowed
         return allowed

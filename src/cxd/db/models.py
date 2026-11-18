@@ -89,6 +89,29 @@ def diversify(hits: list[tuple[Chunk, float]], top_k: int, per_document: int | N
     return kept
 
 
+def highlights(query: str, text: str) -> list[list[int]]:
+    """Character spans of the words in `text` that match a query term once analysed (stemmed)."""
+    wanted = set(terms(query))
+    return [[m.start(), m.end()] for m in _WORD.finditer(text) if wanted & set(terms(m.group()))]
+
+
+def mmr(hits: list[tuple[Chunk, float]], top_k: int, diversity: float) -> list[tuple[Chunk, float]]:
+    """Maximal marginal relevance: each pick trades score for novelty (term-set Jaccard to earlier picks)."""
+    if not diversity or len(hits) < 2:
+        return hits
+    top = hits[0][1] or 1.0
+    pool, picked = [(c, s, set(terms(c.text))) for c, s in hits], []
+
+    def gain(item: tuple) -> float:
+        novelty = max((len(item[2] & p[2]) / (len(item[2] | p[2]) or 1) for p in picked), default=0.0)
+        return (1 - diversity) * item[1] / top - diversity * novelty
+
+    while pool and len(picked) < top_k:
+        picked.append(best := max(pool, key=gain))
+        pool.remove(best)
+    return [(c, s) for c, s, _ in picked]
+
+
 class Scope(NamedTuple):
     spaces: list[str]
     principals: list[list[str]]  # every set must be granted

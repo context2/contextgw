@@ -15,7 +15,7 @@ PARSERS, ENRICH, GUARD, MODELS = ("services.ingest.parsers", "services.ingest.en
                                   "services.retrieval.models")
 BUILTIN: dict[str, dict[str, str]] = {
     "connector": _names("services.ingest.connectors", files="FilesConnector", github="GitHubConnector",
-                        confluence="ConfluenceConnector"),
+                        confluence="ConfluenceConnector", json="JsonConnector"),
     "parser": _names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser",
                      docling="DoclingParser"),
     "contextualizer": _names(ENRICH, lead="LeadContextualizer", none="NoContextualizer", llm="LlmContextualizer"),
@@ -30,6 +30,7 @@ BUILTIN: dict[str, dict[str, str]] = {
     "tokenizer": _names(MODELS, chars="CharTokenizer", tiktoken="TiktokenTokenizer"),
     "policy": _names("core.security", grants="GrantsPolicy", opa="OpaPolicy"),
     "memory": _names("services.memory", verbatim="VerbatimMemory", llm="LlmMemory"),
+    "summarizer": _names(ENRICH, llm="LlmSummarizer"),
 }
 
 

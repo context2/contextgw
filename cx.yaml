@@ -15,6 +15,8 @@ limits:
   default_top_k: 10
   rate_per_minute: 0  # per agent; 0 disables
   # rate_store: valkey://localhost:6379  # share limits across replicas
+  tokens_per_day: 0  # per agent, counting returned tokens; 0 disables
+  cache_ttl: 0  # seconds to cache search results per caller; 0 disables
 
 pipeline:
   sync_interval: 300  # seconds; 0 disables background sync
@@ -29,6 +31,10 @@ pipeline:
   rewriter: conversation  # conversation | llm
   freshness_half_life_days: 365  # 0 disables the freshness boost
   memory: verbatim  # verbatim | llm (mem0-style, needs llm.upstream)
+  memory_scope: agent  # agent (the agent and user pair) | user (shared by the user's agents)
+  memory_ttl_days: 0  # forget memories untouched this long; 0 keeps them
+  summarizer: null  # llm: a summary chunk for long documents
+  webhook_secret: null  # e.g. env:CX_WEBHOOK_SECRET, enables POST /cx/v1/hooks/{space_id}
   golden: examples/eval/golden.yaml
 
 policy: grants  # grants | {type: opa, url: http://opa:8181/v1/data/cx/allow}

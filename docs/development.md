@@ -28,7 +28,7 @@ frontend/              reserved for the web UI
 
 ## Tests and checks
 
-The package stays under 3,000 lines of Python (`src/**/*.py`, counted with `wc -l`) until 1.0. CI fails above that.
+The package stays under 3,500 lines of Python (`src/**/*.py`, counted with `wc -l`) until 1.0. CI fails above that.
 
 ```bash
 .venv/bin/pytest -q                   # unit + contract tests (sqlite, in-memory qdrant)

@@ -60,3 +60,15 @@ def test_memory_over_rest(client, auth):
     assert client.get("/cx/v1/memories", headers=bob).json()["results"] == []
     assert client.delete("/cx/v1/memories", params={"memory_id": mid}, headers=bob).status_code == 404
     assert client.delete("/cx/v1/memories", params={"memory_id": mid}, headers=alice).json()["forgotten"] == [mid]
+
+
+def test_admin_usage_and_webhook_routes(client, auth):
+    admin, dev = auth("ops-bot", groups=["cx-admins"]), auth("dev-assistant", groups=["engineering"])
+    assert client.post("/cx/v1/admin/sync?force=true", headers=admin).json()["chunks"] > 0
+    assert {s["space_id"] for s in client.get("/cx/v1/admin/status", headers=admin).json()["spaces"]} >= {"company"}
+    client.post("/cx/v1/search", json={"query": "deploy"}, headers=dev)
+    records = client.get("/cx/v1/admin/audit", params={"op": "search"}, headers=admin).json()["records"]
+    assert records and records[0]["op"] == "search"
+    assert client.get("/cx/v1/admin/status", headers=dev).status_code == 403
+    assert client.get("/cx/v1/usage", headers=dev).json() == {"agent": "dev-assistant", "tokens_per_day": None}
+    assert client.post("/cx/v1/hooks/engineering", content=b"{}").status_code == 401  # no secret, no webhooks

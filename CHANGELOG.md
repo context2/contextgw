@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-11-18
+
+Operations, memory and retrieval features, plus libraries in place of hand-written code. All changes are additive on the wire. The package grows to about 3,200 lines, and the CI line budget rises to 3,500.
+
+### Added
+- Memory scopes: `pipeline.memory_scope: user` shares a user's memories across every agent acting for them. The default stays `agent`.
+- Memory expiry: `pipeline.memory_ttl_days` forgets memories that went untouched for that long.
+- Memory importance: `recall` ranks by relevance, recency and importance. The `llm` memory plugin rates importance from 0 to 1.
+- Admin API: `GET /cx/v1/admin/status` (per-space documents and last sync, memory counts per owner), `GET /cx/v1/admin/audit` (filter by agent, user and operation) and `POST /cx/v1/admin/sync?force=true` (re-index everything).
+- Token quotas: `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` reports what remains. `augment` now returns `usage` too.
+- A result cache: `limits.cache_ttl` caches search results, keyed by the request and the caller's grants, and clears on every write.
+- Webhooks: `POST /cx/v1/hooks/{space_id}`, signed with an HMAC (`X-Hub-Signature-256`, as GitHub sends it) under `pipeline.webhook_secret`, re-syncs that space at once.
+- Highlights: every search and recall result lists the character spans of the words that matched the query.
+- Maximal marginal relevance: `diversity` (0 to 1) on `search` and `augment` trades score for novelty.
+- Document summaries: `pipeline.summarizer: llm` indexes an overview chunk for long documents.
+- A `json` connector for any JSON API: a URL, a JSONPath to the records, and JSONPaths for each field.
+
+### Changed
+- Long sections split at paragraph, sentence and word boundaries (`semantic-text-splitter`). This change and summaries both re-index each document on its next sync.
+- Libraries replace hand-written code: `httpx` and `python-frontmatter` in connectors, `joserfc` for development keys, `cachetools` for the OPA decision cache (now bounded), and `ranx` for evaluation metrics (install `.[quality]` to run `cx eval`).
+- LLM-backed plugins share an `LlmPlugin` base in `cxd.core.llm`.
+- `POST /cx/v1/admin/sync` takes `?force=true`.
+
 ## [0.0.3] - 2026-11-18
 
 Context Gateway now has a memory layer and follows CXI 0.3.0. CXI 0.3.0 is additive, so 0.0.2 clients keep working. The Python package moves to `src/cxd/`, which changes import paths.
@@ -112,7 +135,8 @@ The first release of cx, a context gateway for AI agents. It implements the Cont
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.3...HEAD
+[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/thev1ndu/cx/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/thev1ndu/cx/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/thev1ndu/cx/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/thev1ndu/cx/releases/tag/v0.0.1

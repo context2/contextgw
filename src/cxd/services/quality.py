@@ -25,25 +25,21 @@ def principal(spec: dict) -> Principal:
 
 
 def evaluate(ctx: Context, cases: list[dict], k: int = 5, mode: str | None = None) -> dict:
-    """Recall@k, MRR and hit@1 over cases with `expect`; leaks over cases with `forbid`."""
-    recall, rr, hits, leaks, misses = [], [], [], [], []
-    for case in cases:
+    """Recall@k, MRR and hit@1 (scored by ranx) over cases with `expect`; leaks over cases with `forbid`."""
+    import ranx
+    qrels, run, leaks, misses = {}, {}, [], []
+    for i, case in enumerate(cases):
         found = ctx.search(principal(case["as"]), {"query": case["query"], "top_k": k, "mode": mode})
         docs = list(dict.fromkeys(r["document_id"] for r in found["results"]))
         leaks += [(case["query"], d) for d in case.get("forbid", []) if d in docs]
         if expect := case.get("expect"):
-            ranks = [docs.index(d) + 1 for d in expect if d in docs]
-            recall.append(len(ranks) / len(expect))
-            rr.append(1 / min(ranks) if ranks else 0.0)
-            hits.append(1.0 if docs[:1] and docs[0] in expect else 0.0)
-            if not ranks:
-                misses.append(case["query"])
-
-    def mean(xs: list[float]) -> float:
-        return round(sum(xs) / len(xs), 4) if xs else 0.0
-
-    return {"cases": len(cases), "k": k, "mode": mode or ctx.modes[-1], f"recall@{k}": mean(recall),
-            "mrr": mean(rr), "hit@1": mean(hits), "leaks": leaks, "misses": misses}
+            qrels[str(i)] = dict.fromkeys(expect, 1)
+            run[str(i)] = {d: 1 / n for n, d in enumerate(docs, 1)} or {"-": 0.0}  # ranx needs a ranking per query
+            misses += [] if set(docs) & set(expect) else [case["query"]]
+    metrics = {f"recall@{k}": f"recall@{k}", "mrr": "mrr", "hit@1": "hit_rate@1"}
+    scores = ranx.evaluate(ranx.Qrels(qrels), ranx.Run(run), list(metrics.values())) if qrels else {}
+    return {"cases": len(cases), "k": k, "mode": mode or ctx.modes[-1], "leaks": leaks, "misses": misses,
+            **{name: round(float(scores.get(m, 0.0)), 4) for name, m in metrics.items()}}
 
 
 def evaluate_with(cfg: Config, embedder: Embedder | None, cases: list[dict], k: int = 5) -> dict:

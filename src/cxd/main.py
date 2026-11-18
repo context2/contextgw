@@ -34,15 +34,19 @@ def serve(host: str = os.environ.get("HOST", "0.0.0.0"), port: int = int(os.envi
     uvicorn.run(build_app(state["cfg"]), host=host, port=port)
 
 
+def synced(embedder=None):
+    """The configured store, synced with the given embedder (none: keyword only)."""
+    from cxd.db.crud import open_store
+    from cxd.services.ingest.pipeline import sync
+    store = open_store(state["cfg"], embedder and embedder.dimensions)
+    return store, sync(store, state["cfg"], embedder)
+
+
 @app.command()
 def reindex():
     """Sync knowledge into the store and exit."""
-    from cxd.db.crud import open_store
-    from cxd.services.ingest.pipeline import sync
     from cxd.services.retrieval.models import load_embedder
-    cfg = state["cfg"]
-    embedder = load_embedder(cfg)
-    print(f"indexed {sync(open_store(cfg, embedder and embedder.dimensions), cfg, embedder)} chunks")
+    print(f"indexed {synced(load_embedder(state['cfg']))[1]} chunks")
 
 
 @app.command("eval")
@@ -60,13 +64,9 @@ def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min
 def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "models/cx-embedder", epochs: int = 1,
           batch_size: int = 16, golden: str | None = None, k: int = 5):
     """Fine-tune the embedding model on your knowledge, then compare."""
-    from cxd.db.crud import open_store
-    from cxd.services.ingest.pipeline import sync
     from cxd.services.quality import evaluate_with, finetune, load_cases, training_pairs
     from cxd.services.retrieval.models import SentenceEmbedder
-    cfg = state["cfg"]
-    store = open_store(cfg)
-    sync(store, cfg)
+    cfg, (store, _) = state["cfg"], synced()
     pairs = training_pairs(store, list(cfg.spaces))
     print(f"training on {len(pairs)} pairs from {len(cfg.spaces)} spaces")
     finetune(pairs, base, out, epochs, batch_size)

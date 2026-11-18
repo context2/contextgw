@@ -19,3 +19,15 @@ def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
         return r.json()["choices"][0]["message"]["content"].strip()
     except (httpx.HTTPError, KeyError, IndexError) as e:
         raise CXError("unavailable", f"LLM call failed: {e}") from None
+
+
+class LlmPlugin:
+    """Base for LLM-backed plugins: the registry passes the config, and `ask` sends the class PROMPT plus text."""
+
+    PROMPT = ""
+
+    def __init__(self, cfg: Config):
+        self.cfg = cfg
+
+    def ask(self, text: str, max_tokens: int = 300) -> str:
+        return chat(self.cfg, self.PROMPT, text, max_tokens)
