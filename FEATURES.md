@@ -83,6 +83,13 @@ This page lists what it can do and what you can build with it. For setup and con
 - **Storage backends**: SQLite (no setup), Postgres with pgvector, or Qdrant. All three pass the same isolation contract.
 - **Every component is a plug point**, selected in `cx.yaml` by name or by any importable `module:Class`.
 
+### Versioned spaces
+
+- **Every changing sync is a version.** A sync builds the next version of a space and switches to it only if every source succeeded, so a broken connector never serves half an update.
+- **Instant rollback.** Serve any kept version again in one call (`cx rollback engineering --to v3`, or the admin API). The space is pinned until you resume syncing.
+- **Snapshots.** Freeze the current content under a label before a risky change. Labelled versions are never pruned.
+- **Bounded history.** Keep the last *n* versions per space (5 by default), or turn versioning off.
+
 ### Quality
 
 - **Evaluation** (`cx eval`): recall@k, MRR and hit@1 over a golden set, run as real users, so it also proves nothing leaked. It exits non-zero on failure, so it can gate CI.
@@ -193,6 +200,14 @@ This page lists what it can do and what you can build with it. For setup and con
 **Why cx.** It needs configuration only, and the content goes through the same pipeline, permissions and guardrails as everything else.
 
 ---
+
+### 13. Rolling back a bad knowledge update
+
+**Situation.** A connector pulls a bulk edit that rewrote half the runbooks, and agents start giving wrong rollback steps.
+
+**How.** Run `cx versions engineering` to see the versions, then `cx rollback engineering --to v12`. Agents get the earlier content at once. Fix the source, then `cx resume engineering`. Before planned migrations, `cx snapshot engineering --label before-migration` keeps a version that is never pruned.
+
+**Why cx.** Versions are complete copies, inside the database, built and switched only when a sync fully succeeded.
 
 ## When it is not the right tool
 

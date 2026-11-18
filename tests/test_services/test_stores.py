@@ -36,7 +36,8 @@ def store(backend_cfg):
     s = open_store(backend_cfg, HashEmbedder.dimensions)
     yield s
     if backend_cfg.backend == "postgres":
-        s.db.execute("TRUNCATE cx_chunks")
+        with s.engine.begin() as cx:
+            cx.exec_driver_sql(f"TRUNCATE cxd_chunks, cxd_grants, {s.v.name}")
 
 
 def chunk(cid, doc, space, text, read=("*",)):
@@ -118,3 +119,52 @@ def test_full_stack_golden_set(backend_cfg):
         cases = load_cases(str(ROOT / "examples/eval/golden.yaml"))
         report = evaluate(Context(backend_cfg, store, HashEmbedder()), cases, mode=mode)
         assert report["leaks"] == [] and report["recall@5"] == 1.0, (mode, report)
+
+
+# Versions: callers name the space, the store serves its active version
+
+def test_versions_build_activate_and_roll_back(store):
+    put(store, chunk("c1", "d1", "a", "first edition"))
+    store.begin("a")
+    assert ids(store.search("first", None, ["a"], PUBLIC, {}, 5)) == ["c1"]
+    put(store, chunk("c2", "d2", "a", "second edition"))  # the first write copies the space into a@v1
+    assert store.search("second", None, ["a"], PUBLIC, {}, 5) == []  # readers keep the old content mid-build
+    assert store.finish("a", ok=True, keep=5) == "v1"
+    hits = store.search("edition", None, ["a"], PUBLIC, {}, 5)
+    assert sorted(ids(hits)) == ["c1", "c2"] and {c.space_id for c, _ in hits} == {"a"}
+    store.begin("a")
+    store.delete_document("a", "d1")
+    assert store.finish("a", ok=True, keep=5) == "v2"
+    assert ids(store.search("edition", None, ["a"], PUBLIC, {}, 5)) == ["c2"]
+    vector = HashEmbedder().embed(["second edition"])[0]
+    assert "c2" in ids(store.search("", vector, ["a"], PUBLIC, {}, 5))  # vectors were copied forward
+    record = store.rollback("a", "v1")
+    assert record["active"] == "v1" and record["pinned"] is True
+    assert sorted(ids(store.search("edition", None, ["a"], PUBLIC, {}, 5))) == ["c1", "c2"]
+    assert store.resume("a")["pinned"] is False
+
+
+def test_failed_builds_are_dropped_and_pruning_keeps_labels(store):
+    put(store, chunk("c1", "d1", "a", "alpha"))
+    store.begin("a")
+    put(store, chunk("c2", "d2", "a", "beta"))
+    assert store.finish("a", ok=False, keep=2) is None
+    assert store.search("beta", None, ["a"], PUBLIC, {}, 5) == [] and store.versions("a")["versions"] == []
+
+    def build(name):
+        store.begin("a")
+        put(store, chunk(name, name, "a", f"gamma {name}"))
+        return store.finish("a", ok=True, keep=2)
+
+    assert [build(f"x{n}") for n in range(4)] == ["v1", "v2", "v3", "v4"]
+    assert [v["version"] for v in store.versions("a")["versions"]] == ["v3", "v4"]
+    snap = store.snapshot("a", "golden")  # freezes v4, work continues on v5
+    assert snap["active"] == "v5" and [v["label"] for v in snap["versions"]] == [None, "golden", None]
+    for n in range(3):
+        build(f"y{n}")
+    kept = store.versions("a")["versions"]
+    assert [v["version"] for v in kept] == ["v4", "v7", "v8"] and kept[0]["label"] == "golden"
+    store.rollback("a", "v4")
+    assert sorted(ids(store.search("gamma", None, ["a"], PUBLIC, {}, 10))) == ["x0", "x1", "x2", "x3"]
+    with pytest.raises(CXError):
+        store.rollback("a", "v3")  # pruned

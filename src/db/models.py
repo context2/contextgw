@@ -5,7 +5,10 @@ caller may see; ranking happens here, so every backend scores alike and hidden c
 import heapq
 import math
 import re
+import time
 from abc import ABC, abstractmethod
+from dataclasses import replace
+from datetime import UTC, datetime
 from typing import NamedTuple
 
 from cxd.core.model import Chunk, CXError
@@ -142,8 +145,18 @@ def fuse(ranked: list[list[tuple[Chunk, float]]], top_k: int) -> list[tuple[Chun
     return [(chunk, score) for _, (chunk, score) in best]
 
 
+VERSIONS = "_versions"  # reserved space: one registry document per versioned space
+
+
+def _logical(chunk: Chunk) -> Chunk:
+    """A chunk as callers see it: in its space (`engineering`), never a version of it (`engineering@v3`)."""
+    return replace(chunk, space_id=chunk.space_id.split("@", 1)[0]) if "@" in chunk.space_id else chunk
+
+
 class BaseStore(ABC):
-    """A store fetches visible candidates; `search` decides keyword, vector or hybrid."""
+    """A store fetches visible candidates; `search` decides keyword, vector or hybrid. Callers always name a space;
+    the store reads its active version (`space@vN`) and writes to the version a sync is building. Backends implement
+    the underscored methods on those physical space ids."""
 
     def search(self, query: str, vector: list[float] | None, spaces: list[str], principals: list[list[str]],
                filters: dict | None, top_k: int) -> list[tuple[Chunk, float]]:
@@ -152,13 +165,121 @@ class BaseStore(ABC):
             raise CXError("invalid_request", "query has no searchable terms")
         if not spaces:
             return []
-        scope = Scope(spaces, principals, {k: v for k, v in (filters or {}).items() if v})
+        scope = Scope([self._read(s) for s in spaces], principals, {k: v for k, v in (filters or {}).items() if v})
         pool = max(top_k * 4, 50) if q and vector is not None else top_k
         ranked = [hits for hits in (self._keyword(q, scope, pool) if q else None,
                                     self._semantic(vector, scope, pool) if vector is not None else None) if hits]
-        if len(ranked) < 2:
-            return ranked[0] if ranked else []
-        return fuse(ranked, top_k)
+        hits = fuse(ranked, top_k) if len(ranked) > 1 else ranked[0] if ranked else []
+        return [(_logical(c), score) for c, score in hits]
+
+    def upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
+        self._upsert([replace(c, space_id=self._write(c.space_id)) for c in chunks], vectors)
+
+    def delete_document(self, space_id: str, document_id: str) -> int:
+        return self._delete(self._write(space_id), document_id)
+
+    def chunks(self, spaces: list[str], principals: list[list[str]], *, document_id: str | None = None,
+               chunk_id: str | None = None) -> list[Chunk]:
+        found = self._chunks([self._read(s) for s in spaces], principals, document_id, chunk_id) if spaces else []
+        return [_logical(c) for c in found]
+
+    def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
+        """Document count and freshness as visible to the caller."""
+        return self._stats(self._read(space_id), principals)
+
+    def doc_hash(self, space_id: str, document_id: str) -> str | None:
+        """Content hash of an indexed document, for incremental sync; an internal read, so unscoped."""
+        found = self._chunks([self._view(space_id)], [], document_id)
+        return found[0].metadata.get("content_hash") if found else None
+
+    def documents(self, space_id: str, source: str) -> set[str]:
+        """Ids of the documents a connector source indexed in a space, so sync can drop the ones gone."""
+        return {c.document_id for c in self._chunks([self._view(space_id)], []) if c.metadata.get("source") == source}
+
+    # Versions: a sync builds `space@vN+1` from the active version, then activates it only if every connector succeeded
+
+    def _state(self) -> dict:
+        """What callers read (reloaded every few seconds, so other replicas' changes arrive), and what a sync builds."""
+        st = self.__dict__.setdefault("_versions", {"active": {}, "building": {}, "pending": {}, "loaded": -60.0})
+        if time.monotonic() - st["loaded"] > 5 and not st["building"] and not st["pending"]:
+            st["active"] = {c.document_id: f"{c.document_id}@{c.metadata['active']}"
+                            for c in self._chunks([VERSIONS], []) if c.metadata.get("active")}
+            st["loaded"] = time.monotonic()
+        return st
+
+    def _read(self, space: str) -> str:
+        return self._state()["active"].get(space, space)
+
+    def _view(self, space: str) -> str:
+        return self._state()["building"].get(space) or self._read(space)
+
+    def _write(self, space: str) -> str:
+        st = self._state()
+        if space in st["pending"]:  # the build's first write: copy the active version forward
+            self._copy(self._read(space), st["pending"][space])
+            st["building"][space] = st["pending"].pop(space)
+        return self._view(space)
+
+    def versions(self, space: str) -> dict:
+        """The space's registry: the active version, whether syncs are paused (`pinned`), and every kept version."""
+        found = self._chunks([VERSIONS], [], space)
+        return found[0].metadata if found else {"active": None, "pinned": False, "versions": []}
+
+    def _save(self, space: str, record: dict) -> dict:
+        self._upsert([Chunk(f"versions:{space}", space, VERSIONS, space, record, {"read": []})])
+        self._state()["active"][space] = f"{space}@{record['active']}" if record["active"] else space
+        return record
+
+    def begin(self, space: str) -> None:
+        """Start the space's next version. Nothing is copied unless the sync writes something."""
+        n = max((int(v["version"][1:]) for v in self.versions(space)["versions"]), default=0)
+        self._state()["pending"][space] = f"{space}@v{n + 1}"
+
+    def finish(self, space: str, ok: bool, keep: int) -> str | None:
+        """Activate the version the sync built (or drop it if a connector failed), then prune to `keep` versions;
+        labelled versions are never pruned. Returns the new version, if one was made."""
+        st = self._state()
+        st["pending"].pop(space, None)
+        if not (built := st["building"].pop(space, None)):
+            return None  # nothing changed, so no new version
+        if not ok:
+            self._delete(built)
+            return None
+        record, before = self.versions(space), self._read(space)
+        record["active"] = built.split("@")[1]
+        record["versions"].append({"version": record["active"], "label": None, "documents": self._stats(built, [])[0],
+                                   "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        unlabeled = [v for v in record["versions"] if not v["label"] and v["version"] != record["active"]]
+        pruned = unlabeled[:max(len(unlabeled) - keep + 1, 0)]
+        record["versions"] = [v for v in record["versions"] if v not in pruned]
+        self._save(space, record)
+        for gone in [before] * (before == space) + [f"{space}@{v['version']}" for v in pruned]:
+            self._delete(gone)  # after activation, so readers never see an empty space
+        return record["active"]
+
+    def snapshot(self, space: str, label: str) -> dict:
+        """Freeze the current content as a labelled version that is never pruned; work continues on a copy."""
+        for _ in range(1 if self.versions(space)["active"] else 2):  # an unversioned space first becomes v1
+            frozen = self.versions(space)["active"]
+            self.begin(space)
+            self._write(space)
+            self.finish(space, ok=True, keep=10**6)
+        record = self.versions(space)
+        next(v for v in record["versions"] if v["version"] == frozen)["label"] = label
+        return self._save(space, record)
+
+    def rollback(self, space: str, version: str) -> dict:
+        """Serve an earlier version again, and pin the space so syncs leave it alone until `resume`."""
+        record = self.versions(space)
+        if version not in {v["version"] for v in record["versions"]}:
+            raise CXError("not_found", f"space '{space}' has no version '{version}'")
+        return self._save(space, record | {"active": version, "pinned": True})
+
+    def resume(self, space: str) -> dict:
+        """Let syncs update a pinned space again; the next one builds on the version being served."""
+        return self._save(space, self.versions(space) | {"pinned": False})
+
+    # Backend operations, on physical space ids
 
     @abstractmethod
     def _keyword(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]: ...
@@ -167,24 +288,19 @@ class BaseStore(ABC):
     def _semantic(self, vector: list[float], scope: Scope, limit: int) -> list[tuple[Chunk, float]]: ...
 
     @abstractmethod
-    def upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None: ...
+    def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None: ...
 
     @abstractmethod
-    def delete_document(self, space_id: str, document_id: str) -> int: ...
+    def _delete(self, space_id: str, document_id: str | None = None) -> int:
+        """Delete one document, or the whole space when no document is given; returns chunks deleted."""
 
     @abstractmethod
-    def chunks(self, spaces: list[str], principals: list[list[str]], *, document_id: str | None = None,
-               chunk_id: str | None = None) -> list[Chunk]: ...
-
-    def doc_hash(self, space_id: str, document_id: str) -> str | None:
-        """Content hash of an indexed document, for incremental sync; an internal read, so unscoped."""
-        found = self.chunks([space_id], [], document_id=document_id)
-        return found[0].metadata.get("content_hash") if found else None
-
-    def documents(self, space_id: str, source: str) -> set[str]:
-        """Ids of the documents a connector source indexed in a space, so sync can drop the ones gone."""
-        return {c.document_id for c in self.chunks([space_id], []) if c.metadata.get("source") == source}
+    def _copy(self, src: str, dst: str) -> None:
+        """Copy every chunk of `src`, with grants and vectors, under the space id `dst`."""
 
     @abstractmethod
-    def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
-        """Document count and freshness as visible to the caller."""
+    def _chunks(self, spaces: list[str], principals: list[list[str]], document_id: str | None = None,
+                chunk_id: str | None = None) -> list[Chunk]: ...
+
+    @abstractmethod
+    def _stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]: ...

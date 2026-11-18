@@ -72,3 +72,16 @@ def test_admin_usage_and_webhook_routes(client, auth):
     assert client.get("/cx/v1/admin/status", headers=dev).status_code == 403
     assert client.get("/cx/v1/usage", headers=dev).json() == {"agent": "dev-assistant", "tokens_per_day": None}
     assert client.post("/cx/v1/hooks/engineering", content=b"{}").status_code == 401  # no secret, no webhooks
+
+
+def test_version_routes(client, auth):
+    admin = auth("ops-bot", groups=["cx-admins"])
+    listed = client.get("/cx/v1/admin/spaces/company/versions", headers=admin).json()
+    assert listed["active"] == "v1"  # the startup sync made the first version
+    snap = client.post("/cx/v1/admin/spaces/company/snapshot", params={"label": "golden"}, headers=admin).json()
+    assert snap["active"] == "v2"
+    rolled = client.post("/cx/v1/admin/spaces/company/rollback", params={"to": "v1"}, headers=admin).json()
+    assert rolled["active"] == "v1" and rolled["pinned"]
+    assert client.post("/cx/v1/admin/spaces/company/rollback", headers=admin).status_code == 400
+    assert client.post("/cx/v1/admin/spaces/company/resume", headers=admin).json()["pinned"] is False
+    assert client.get("/cx/v1/admin/spaces/company/versions", headers=auth("dev-assistant")).status_code == 403

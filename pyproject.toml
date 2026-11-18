@@ -1,6 +1,6 @@
 [project]
 name = "context-gateway"
-version = "0.0.4"
+version = "0.0.5"
 description = "A permission-aware context gateway for AI agents, fronted by any AI gateway"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,12 +20,13 @@ dependencies = [
   "joserfc>=1.0",
   "cachetools>=5.3",
   "jsonpath-ng>=1.6",
+  "sqlalchemy>=2.0",
 ]
 
 [project.optional-dependencies]
 vector = ["sentence-transformers>=3", "numpy>=1.26"]
 train = ["context-gateway[vector]", "datasets>=2.19", "accelerate>=0.30"]
-postgres = ["psycopg[binary]>=3.1"]
+postgres = ["psycopg[binary]>=3.1", "pgvector>=0.3"]
 qdrant = ["qdrant-client>=1.10"]
 nats = ["nats-py>=2.6"]
 valkey = ["redis>=5"]

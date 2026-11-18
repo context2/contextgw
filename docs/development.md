@@ -13,7 +13,8 @@ src/                   the `cxd` package (hatch maps src/ to cxd, so imports rea
     ingest/            pipeline, connectors (files, GitHub, Confluence), parsers, chunkers, enrichment
     retrieval/         embeddings, reranking, token budgets, SQL tables
     quality/           golden-set evaluation, embedding fine-tuning
-  db/                  models.py (store contract, BM25, fusion), crud.py (open_store), sqlite, postgres, qdrant
+  db/                  models.py (store contract, versions, BM25, fusion), crud.py (open_store),
+                       sql.py (SQLite and Postgres on SQLAlchemy Core), qdrant.py
     migrations/        reserved
 tests/
   test_api/            REST, MCP, A2A, events, identity

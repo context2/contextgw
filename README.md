@@ -1,6 +1,6 @@
 # Context Gateway
 
-[![Version](https://img.shields.io/badge/version-0.0.4-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.0.5-blue)](CHANGELOG.md)
 [![CXI](https://img.shields.io/badge/CXI-0.3.0-6f42c1)](CXI.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-black)](docs/reference.md#every-way-in)
@@ -45,6 +45,7 @@ flowchart LR
 - **Delegation is an intersection.** An agent acting for a user sees only what both of them may read.
 - **Retrieval that holds up.** Hybrid search, contextual chunks, neighbour expansion, de-duplication, freshness, follow-up question handling, a knowledge graph, and read-only SQL over tables.
 - **Memory per agent and user.** Agents remember what a user tells them, mem0-style, ranked by relevance, recency and importance. Each memory belongs to one agent acting for one user (or, opt-in, to the user across agents), can expire, and is recalled into LLM requests automatically.
+- **Versioned spaces.** Every sync that changes a space builds a new version and switches to it only if every source succeeded. Roll back in one call (`cx rollback engineering --to v3`), and label snapshots that are never pruned.
 - **Ready to operate.** Admin views of sync status, memories and the audit log; daily token quotas per agent; a permission-safe result cache; and signed webhooks that re-sync a space the moment its source changes.
 - **Content is untrusted.** Secrets are redacted, prompt injections are flagged, and every read and denial is audited.
 - **Everything is a plug point.** Stores, connectors, parsers, chunkers, models, guardrails and policy are each chosen in `cx.yaml`. SQLite and keyword search work with no other services running.
@@ -111,7 +112,7 @@ The repository layout and the live-service test switches are covered in [docs/de
 
 ## Project status
 
-Context Gateway is at **0.0.4**, an early release. APIs and configuration may change before 1.0.
+Context Gateway is at **0.0.5**, an early release. APIs and configuration may change before 1.0.
 
 - **Verified end to end:** SQLite, Postgres + pgvector, Qdrant, NATS and Valkey (as live services), plus the agentgateway and Kong stacks.
 - **Tested against stand-ins only:** the WSO2 stack, the GitHub and Confluence connectors, and the LLM-backed plugins.

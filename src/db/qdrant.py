@@ -5,7 +5,7 @@ import uuid
 
 from cxd.core.model import Chunk
 
-from .base import BaseStore, Scope, bm25, index_text, terms
+from .models import BaseStore, Scope, bm25, index_text, terms
 
 KEYWORDS = ("space_id", "document_id", "chunk_id", "source", "acl")
 PAGE = 1024
@@ -42,19 +42,24 @@ class QdrantStore(BaseStore):
         must += [self._match(k, v) for k, v in exact.items() if v is not None]
         return self.m.Filter(must=must)
 
-    def _scroll(self, flt, limit: int | None = None) -> list:
+    def _scroll(self, flt, limit: int | None = None, vectors: bool = False) -> list:
         points, offset = [], None
         while True:
-            page, offset = self.db.scroll(self.name, scroll_filter=flt, limit=PAGE, offset=offset, with_payload=True)
+            page, offset = self.db.scroll(self.name, scroll_filter=flt, limit=PAGE, offset=offset, with_payload=True,
+                                          with_vectors=vectors)
             points += page
             if offset is None or (limit and len(points) >= limit):
                 return points
 
     # Writes
 
-    def upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
+    @staticmethod
+    def _id(space_id: str, chunk_id: str) -> str:
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{space_id}/{chunk_id}"))  # chunk ids repeat across versions
+
+    def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         for space_id, document_id in {(c.space_id, c.document_id) for c in chunks}:
-            self.delete_document(space_id, document_id)
+            self._delete(space_id, document_id)
         points = []
         for c, v in zip(chunks, vectors or [None] * len(chunks), strict=True):
             t = terms(index_text(c))
@@ -62,15 +67,23 @@ class QdrantStore(BaseStore):
                        "text": c.text, "terms": " ".join(t), "length": len(t), "meta": c.metadata,
                        "acl": c.acl.get("read", []), "source": c.metadata.get("source"),
                        "last_updated": c.metadata.get("last_updated")}
-            points.append(self.m.PointStruct(id=str(uuid.uuid5(uuid.NAMESPACE_URL, c.chunk_id)),
-                                             vector=v if v is not None else {}, payload=payload))
+            points.append(self.m.PointStruct(id=self._id(c.space_id, c.chunk_id), vector=v if v is not None else {},
+                                             payload=payload))
         self.db.upsert(self.name, points)
 
-    def delete_document(self, space_id: str, document_id: str) -> int:
-        flt = self.m.Filter(must=[self._match("space_id", space_id), self._match("document_id", document_id)])
+    def _delete(self, space_id: str, document_id: str | None = None) -> int:
+        flt = self.m.Filter(must=[self._match("space_id", space_id),
+                                  *([self._match("document_id", document_id)] if document_id is not None else [])])
         count = self.db.count(self.name, count_filter=flt).count
         self.db.delete(self.name, points_selector=self.m.FilterSelector(filter=flt))
         return count
+
+    def _copy(self, src: str, dst: str) -> None:
+        old = self._scroll(self.m.Filter(must=[self._match("space_id", src)]), vectors=True)
+        new = [self.m.PointStruct(id=self._id(dst, p.payload["chunk_id"]), vector=p.vector or {},
+                                  payload={**p.payload, "space_id": dst}) for p in old]
+        for i in range(0, len(new), PAGE):
+            self.db.upsert(self.name, new[i:i + PAGE])
 
     # Reads
 
@@ -90,13 +103,11 @@ class QdrantStore(BaseStore):
                                     with_payload=True).points
         return [(self._chunk(p), float(p.score)) for p in hits]
 
-    def chunks(self, spaces, principals, *, document_id=None, chunk_id=None) -> list[Chunk]:
-        if not spaces:
-            return []
+    def _chunks(self, spaces, principals, document_id=None, chunk_id=None) -> list[Chunk]:
         points = self._scroll(self._filter(Scope(spaces, principals, {}), document_id=document_id, chunk_id=chunk_id))
         return sorted((self._chunk(p) for p in points), key=lambda c: (c.space_id, c.document_id, c.seq))
 
-    def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
+    def _stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
         points = self._scroll(self._filter(Scope([space_id], principals, {})))
         stamps = [p.payload["last_updated"] for p in points if p.payload.get("last_updated")]
         return len({p.payload["document_id"] for p in points}), max(stamps, default=None)

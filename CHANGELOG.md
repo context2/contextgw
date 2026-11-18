@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-11-18
+
+Versioned spaces, and one SQLAlchemy Core store for SQLite and Postgres.
+
+### Added
+- Space versions. Each sync that changes a space builds the next version and activates it only if every connector succeeded. Up to `versions.keep` versions are kept per space (5 by default; 0 turns versioning off), plus labelled snapshots, which are never pruned.
+- Rollback, snapshot and resume, through the admin API (`/cx/v1/admin/spaces/{space}/versions`, `.../snapshot`, `.../rollback?to=`, `.../resume`) and the CLI (`cx versions`, `cx snapshot`, `cx rollback --to`, `cx resume`). A rollback pins the space, so syncs skip it until it is resumed.
+- `version` in each space's sync status.
+
+### Changed
+- SQLite and Postgres share one store built on SQLAlchemy Core (`db/sql.py`), which replaces the hand-written SQL in `db/sqlite.py` and `db/postgres.py`. Grants now live in an indexed table on both. Tables are renamed (`cxd_*`), so existing indexes rebuild on first start.
+- Chunk ids are unique per space, not globally, so they stay stable across versions. Qdrant point ids now include the space.
+- Pushes and deletions wait for a running sync of the same space.
+- New dependencies: `sqlalchemy`, and `pgvector` in the `postgres` extra.
+
+### Fixed
+- The stores imported their contract from the removed `db.base` module, so no store could load after the move to `src/`.
+
 ## [0.0.4] - 2026-11-18
 
 Operations, memory and retrieval features, plus libraries in place of hand-written code. All changes are additive on the wire. The package grows to about 3,200 lines, and the CI line budget rises to 3,500.
@@ -136,7 +154,8 @@ The first release of cx, a context gateway for AI agents. It implements the Cont
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.4...HEAD
+[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.5...HEAD
+[0.0.5]: https://github.com/thev1ndu/cx/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/thev1ndu/cx/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/thev1ndu/cx/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/thev1ndu/cx/compare/v0.0.1...v0.0.2

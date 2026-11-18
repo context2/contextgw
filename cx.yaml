@@ -39,6 +39,9 @@ pipeline:
 
 policy: grants  # grants | {type: opa, url: http://opa:8181/v1/data/cx/allow}
 
+versions:
+  keep: 5  # versions kept per space, plus labelled snapshots; 0 turns versioning off
+
 events:
   nats: null  # e.g. nats://localhost:4222
 

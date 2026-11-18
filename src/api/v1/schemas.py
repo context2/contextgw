@@ -120,5 +120,12 @@ class SyncRequest(Request):
     force: bool = False  # re-index unchanged documents too
 
 
+class VersionRequest(Request):
+    space_id: Text
+    action: Literal["list", "snapshot", "rollback", "resume"] = "list"
+    version: Text | None = None  # rollback target, e.g. "v3"
+    label: Text = "snapshot"
+
+
 class Empty(Request):
     pass

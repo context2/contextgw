@@ -3,8 +3,8 @@
 
 from cxd.core.config import Config
 
-from .base import BaseStore, terms
-from .sqlite import SqliteStore
+from .models import BaseStore, terms
+from .sql import SqliteStore
 
 __all__ = ["BaseStore", "SqliteStore", "open_store", "terms"]
 
@@ -13,7 +13,7 @@ def open_store(cfg: Config, dimensions: int | None = None) -> BaseStore:
     if cfg.backend == "sqlite":
         return SqliteStore(cfg.db)
     if cfg.backend == "postgres":
-        from .postgres import PostgresStore
+        from .sql import PostgresStore
         return PostgresStore(cfg.dsn, dimensions)
     if cfg.backend == "qdrant":
         from .qdrant import QdrantStore

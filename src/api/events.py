@@ -24,7 +24,8 @@ def apply(ctx: Context, payload: bytes) -> dict:
         if space_id not in ctx.cfg.spaces:
             raise CXError("invalid_request", f"unknown space '{space_id}'")
         if op == "delete":
-            return {"deleted": ctx.store.delete_document(space_id, data["document_id"]) > 0}
+            with ctx.pipeline.lock:
+                return {"deleted": ctx.store.delete_document(space_id, data["document_id"]) > 0}
         if op != "upsert":
             raise CXError("invalid_request", f"unknown op '{op}'")
         return {"chunks": ctx.pipeline.push(IngestRequest.model_validate(data), source="nats")}
