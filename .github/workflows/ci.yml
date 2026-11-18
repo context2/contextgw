@@ -36,12 +36,12 @@ jobs:
       - run: pytest -q
       - name: Retrieval quality gate
         run: cx eval --min-recall 0.9 --min-mrr 0.8
-      - name: CXI conformance
+      - name: Conformance
         run: |
           cx serve --port 8080 &
-          for i in $(seq 1 50); do curl -sf localhost:8080/cxi/v1/health && break; sleep 0.2; done
-          CXI_URL=http://localhost:8080 CXI_SPACE=engineering CXI_WRITER_GRANT=agent:dev-assistant \
-          CXI_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CXI_OUTSIDER_TOKEN=$(cx token random-bot) \
+          for i in $(seq 1 50); do curl -sf localhost:8080/cx/v1/health && break; sleep 0.2; done
+          CX_URL=http://localhost:8080 CX_SPACE=engineering CX_WRITER_GRANT=agent:dev-assistant \
+          CX_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CX_OUTSIDER_TOKEN=$(cx token random-bot) \
           pytest -q conformance
 
   gateways:

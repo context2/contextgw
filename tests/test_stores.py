@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from cx.core.context import Context
-from cx.core.model import Chunk, CXIError
+from cx.core.model import Chunk, CXError
 from cx.ingest.pipeline import sync
 from cx.quality.evaluate import evaluate, load_cases
 from cx.retrieval.stores import open_store
@@ -106,7 +106,7 @@ def test_filters_and_hostile_queries(store):
         store.search(q, None, ["a"], PUBLIC, {}, 5)
     assert ids(store.search("creds", None, ["a"], PUBLIC, {"source": ["test"]}, 5)) == ["c1"]
     assert store.search("creds", None, ["a"], PUBLIC, {"source": ["other"]}, 5) == []
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         store.search("!!!", None, ["a"], PUBLIC, {}, 5)
 
 

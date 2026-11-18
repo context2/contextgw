@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-18
+
+cx now follows CXI 0.2.0, which drops branded names from the wire. These are breaking changes for 0.0.1 clients.
+
+### Added
+- `CXI.md`: the Context Interface specification, version 0.2.0, kept with the code.
+- `capabilities.rest_base`, so consumers can find the REST base path.
+- `a2a` listed in `capabilities.bindings`.
+
+### Changed
+- REST base path: `/cxi/v1` is now `/cx/v1`.
+- `cxi_version` is now `spec_version`, in `capabilities` and `health`.
+- MCP resource addresses: `cxi://` is now `cx://`.
+- The `augment` options object: `cxi` is now `retrieval`.
+- The request ID response header: `X-CXI-Request-Id` is now `X-Request-Id`.
+- Conformance kit variables: `CXI_*` is now `CX_*`.
+- The default token audience: `cxi-provider` is now `cx`.
+- Gateway route and target names now use `cx`.
+- The error class: `CXIError` is now `CXError`.
+
 ## [0.0.1] - 2026-11-18
 
 The first release of cx, a context gateway for AI agents. It implements the Context Interface (CXI) 0.1.0.
@@ -65,5 +85,6 @@ The first release of cx, a context gateway for AI agents. It implements the Cont
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/thev1ndu/cx/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/thev1ndu/cx/releases/tag/v0.0.1

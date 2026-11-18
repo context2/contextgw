@@ -1,12 +1,12 @@
 {
   "apiVersion": "gateway.api-platform.wso2.com/v1",
   "kind": "RestApi",
-  "metadata": { "name": "cxi-v1" },
+  "metadata": { "name": "cx-v1" },
   "spec": {
-    "displayName": "CXI",
+    "displayName": "cx",
     "version": "v1",
-    "context": "/cxi/v1",
-    "upstream": { "main": { "url": "http://provider:8080/cxi/v1" } },
+    "context": "/cx/v1",
+    "upstream": { "main": { "url": "http://provider:8080/cx/v1" } },
     "operations": [
       { "method": "GET", "path": "/capabilities" },
       { "method": "GET", "path": "/spaces" },

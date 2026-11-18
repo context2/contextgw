@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
 from cx.core.config import Config
-from cx.core.model import CXIError, Principal
+from cx.core.model import CXError, Principal
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]
 
@@ -44,14 +44,14 @@ def _key(jwks: str, kid: str | None):
 
 def authenticate(authorization: str | None, cfg: Config) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise CXIError("unauthenticated", "missing bearer token")
+        raise CXError("unauthenticated", "missing bearer token")
     token = authorization[7:].strip()
     try:
         key = _key(cfg.jwks, jwt.get_unverified_header(token).get("kid"))
         c = jwt.decode(token, key, algorithms=ALGORITHMS, audience=cfg.audience, issuer=cfg.issuer,
                        options={"require": ["exp", "sub", "aud", "iss"]})
     except (jwt.PyJWTError, OSError) as e:
-        raise CXIError("unauthenticated", f"invalid token: {e}") from None
+        raise CXError("unauthenticated", f"invalid token: {e}") from None
     grants = [*c.get("groups", []), *c.get("roles", [])]
     act = c.get("act")
     user = act.get("sub") if isinstance(act, dict) else c.get("on_behalf_of")
@@ -74,7 +74,7 @@ def ensure_dev_keys(directory: str | Path) -> Path:
 
 
 def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
-         aud: str = "cxi-provider", iss: str = "https://dev.local", ttl: int = 3600) -> str:
+         aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600) -> str:
     ensure_dev_keys(directory)
     now = int(time.time())
     claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups)}

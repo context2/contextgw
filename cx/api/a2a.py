@@ -4,7 +4,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from cx.core.context import Context, cite
-from cx.core.model import VERSION, CXIError, Principal
+from cx.core.model import VERSION, CXError, Principal
 
 
 def card(base_url: str) -> dict:
@@ -31,7 +31,7 @@ def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
     options = (rpc.get("params") or {}).get("metadata") or {}
     try:
         found = ctx.search(p, {"query": question, "spaces": options.get("spaces"), "top_k": options.get("top_k", 5)})
-    except CXIError as e:
+    except CXError as e:
         return reply | {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
                                   "data": e.body()}}
     text = cite(found["results"]) or "No accessible knowledge matched."

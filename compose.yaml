@@ -8,6 +8,6 @@ services:
     ports: ["8080:8080"]
     volumes: ["./.cx:/app/.cx"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cxi/v1/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health')"]
       interval: 5s
       retries: 20

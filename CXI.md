@@ -1,0 +1,484 @@
+# Context Interface Specification (CXI)
+
+> CXI is a vendor-neutral contract for serving knowledge context to AI agents, in the spirit of the Container Network Interface (CNI). The specification defines the contract, and any provider or gateway can adopt it. cx is a provider that implements CXI.
+
+---
+
+## 1. Purpose
+
+Container runtimes do not care which network plugin is installed, because every plugin implements the same CNI contract. CXI applies the same idea to context retrieval:
+
+- **Consumers** (agents, AI gateways, API gateways) call a fixed set of operations.
+- **Providers** (context gateways) implement those operations.
+- **Plugins** inside a provider (connectors, parsers, chunkers, embedders, stores, guardrails) implement internal interfaces, so they can be swapped.
+
+Any AI gateway can front a CXI provider without custom integration code. Examples are WSO2 AI Gateway, Kong, Envoy AI Gateway, agentgateway, LiteLLM, or no gateway at all.
+
+### 1.1 Design principles
+
+1. **Protocol-neutral core.** Operations are defined once as JSON schemas, then bound to MCP, REST and other transports.
+2. **Identity travels with the request.** The provider always makes authorization decisions. It never relies only on the gateway in front.
+3. **Pluggable everything.** No component is tied to a specific vendor, model or database.
+4. **Versioned and discoverable.** Consumers can ask a provider which spec version, operations, bindings and limits it supports.
+5. **Safe by default.** Retrieved content is treated as untrusted data.
+6. **No branded names on the wire.** The specification fixes operation names and shapes. Providers choose their own base paths and URI schemes and advertise them.
+
+### 1.2 Conventions
+
+The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119.
+
+---
+
+## 2. Terminology
+
+| Term | Definition |
+|---|---|
+| **Consumer** | Any client calling a CXI provider: an agent, an AI gateway, or an API gateway. |
+| **Provider** | A service implementing this specification (a context gateway). |
+| **Knowledge space** | An isolated, named collection of indexed knowledge. The unit of isolation. |
+| **Document** | A single item from a source system (page, file, ticket, thread, record, table). |
+| **Chunk** | A retrievable fragment of a document, with metadata. |
+| **Principal** | The identity a request is evaluated against: an agent, a user, or both. |
+| **Grant** | A principal string in an access list: `agent:<sub>`, `user:<sub>`, `group:<name>`, or `*`. |
+| **Plugin** | A swappable internal component of a provider (see section 8). |
+
+---
+
+## 3. Architecture
+
+```mermaid
+flowchart LR
+    A[Agent] --> G[Any gateway<br/>WSO2, Kong, Envoy, agentgateway, none]
+    G -->|CXI over MCP, REST or A2A| P
+    subgraph P[CXI provider]
+        direction TB
+        API[Bindings] --> CORE[Retrieval core]
+        CORE --> PL[Plugins:<br/>connector, parser, chunker,<br/>embedder, store, reranker, guardrail]
+    end
+```
+
+There are two contracts:
+
+- **North-bound (sections 4 to 7):** consumer ↔ provider. Gateways and agents depend on this.
+- **South-bound (section 8):** provider ↔ plugins. Implementations swap components through this.
+
+---
+
+## 4. North-bound operations
+
+Every provider **MUST** implement the core operations. Optional operations **MAY** be implemented and **MUST** then be listed in `capabilities.operations`.
+
+| Operation | Required | Purpose |
+|---|---|---|
+| `capabilities` | MUST | Spec version, operations, bindings, base path and limits |
+| `list_spaces` | MUST | Knowledge spaces the principal can read |
+| `search` | MUST | Ranked chunks for a query, within the permitted scope |
+| `fetch_document` | MUST | A document, or one section of it, by ID |
+| `get_related` | MAY | Chunks related to a chunk |
+| `graph` | MAY | The principal's map of spaces, documents, sections, entities and links |
+| `augment` | MAY | Add cited context to a chat-completions request |
+| `list_tables` | MAY | Structured tables the principal can query |
+| `query_table` | MAY | One read-only query over permitted tables |
+| `ask_table` | MAY | Natural-language question answered over permitted tables |
+| `ingest` | MAY | Push content into a space |
+| `delete_document` | MAY | Remove a pushed document |
+| `health` | SHOULD | Liveness, readiness and component states |
+
+### 4.1 `capabilities`
+
+```json
+{
+  "spec_version": "0.2.0",
+  "provider": { "name": "example-provider", "version": "1.2.0" },
+  "operations": ["capabilities", "list_spaces", "search", "fetch_document", "get_related"],
+  "search": {
+    "modes": ["keyword", "vector", "hybrid"],
+    "max_top_k": 50,
+    "supports_token_budget": true,
+    "supports_filters": true,
+    "filters": ["source", "updated_after"]
+  },
+  "bindings": ["mcp", "rest"],
+  "rest_base": "/example/v1"
+}
+```
+
+- `search.modes` **MUST** list only the modes actually available.
+- `rest_base` **MUST** be present when the REST binding is offered.
+
+### 4.2 `list_spaces`
+
+```json
+{
+  "spaces": [
+    { "space_id": "engineering", "name": "Engineering", "description": "Service guides and runbooks",
+      "document_count": 1240, "last_synced": "2026-11-18T06:00:00Z" }
+  ]
+}
+```
+
+- A provider **MUST** return only the spaces the principal is authorised to read, and **MUST NOT** reveal that other spaces exist.
+- `document_count` **MUST** count only documents the principal may read.
+
+### 4.3 `search`
+
+**Request:**
+
+```json
+{
+  "query": "how to rotate database credentials",
+  "spaces": ["engineering", "company"],
+  "mode": "hybrid",
+  "top_k": 10,
+  "token_budget": 4000,
+  "filters": { "source": ["confluence"], "updated_after": "2026-01-01T00:00:00Z" },
+  "expand": 1,
+  "max_per_document": 2
+}
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `query` | Yes | Natural-language or keyword query |
+| `spaces` | No | If omitted, all spaces the principal can read |
+| `mode` | No | One of `capabilities.search.modes`; the provider default if omitted |
+| `top_k` | No | Capped at `max_top_k` |
+| `token_budget` | No | If set, the total content returned **MUST** fit within it |
+| `filters` | No | Unknown keys **MUST** be rejected with `invalid_request` |
+| `expand` | No | Include up to this many neighbouring chunks around each hit |
+| `max_per_document` | No | Cap on results from any one document |
+
+**Response:**
+
+```json
+{
+  "results": [
+    {
+      "chunk_id": "c_8f21",
+      "document_id": "d_1029",
+      "space_id": "engineering",
+      "content": "To rotate credentials, first ...",
+      "score": 0.87,
+      "metadata": {
+        "title": "Database credential rotation",
+        "heading_path": ["Runbooks", "Databases", "Credential rotation"],
+        "source": "confluence",
+        "source_url": "https://wiki.example.com/x/abc",
+        "last_updated": "2026-10-02T09:14:00Z"
+      },
+      "flags": []
+    }
+  ],
+  "usage": { "tokens_returned": 2380 },
+  "request_id": "req_5c1e"
+}
+```
+
+Rules:
+
+- **Isolation before ranking.** Results **MUST** be filtered by authorisation before ranking and truncation. Unauthorised content **MUST NOT** influence results, their order, or their scores. This includes corpus statistics such as document frequencies.
+- Unknown spaces and forbidden spaces **MUST** produce the same error, so that existence is not revealed.
+- Every result **MUST** carry enough metadata to cite its source (`source_url` or `document_id`).
+- `score` **SHOULD** be normalised to the range 0 to 1, and is only comparable within one response.
+- `flags` reports guardrail and assembly markers (section 7.3). `truncated` means the content was cut to fit `token_budget`.
+
+### 4.4 `fetch_document`
+
+**Request:** `{ "document_id": "d_1029", "section": "Credential rotation", "token_budget": 3000 }`
+
+**Response:** the document (or section) content, with the same `metadata` and `flags` shape as `search`. Authorisation rules are the same as for `search`. An unreadable document **MUST** return `not_found`.
+
+### 4.5 `get_related` (optional)
+
+**Request:** `{ "chunk_id": "c_8f21", "top_k": 5 }`. The response has the same shape as `search`. Graph neighbours (linked documents, shared entities) **MAY** be included and **MUST** be readable by the principal.
+
+### 4.6 `graph` (optional)
+
+```json
+{
+  "spaces": [{ "space_id": "engineering", "name": "Engineering",
+               "documents": [{ "document_id": "d_1", "title": "...", "source_url": "...",
+                               "sections": [{ "chunk_id": "c_1", "heading_path": ["..."], "tokens": 120 }] }] }],
+  "entities": [{ "entity": "service:payments", "documents": ["d_1", "d_2"] }],
+  "links": [{ "from": "d_1", "to": "d_2" }]
+}
+```
+
+Only readable documents may appear. Links to unreadable documents **MUST** be omitted.
+
+### 4.7 `augment` (optional)
+
+The request is any chat-completions request, plus an optional `retrieval` object with `spaces`, `mode`, `top_k`, `token_budget`, `expand` and `max_per_document`. The provider returns the same request with one added message containing cited context. All other fields **MUST** pass through unchanged. The context **MUST** be:
+
+- filtered to what the principal may read
+- cited as `[n]`
+- fenced as reference data rather than instructions
+- marked where prompt injection is suspected
+
+Providers **SHOULD** resolve follow-up questions from earlier user turns.
+
+### 4.8 Structured tables (optional)
+
+- `list_tables` returns `{ "tables": [{ "table", "space_id", "document_id", "columns": [{ "name", "example" }] }] }`.
+- `query_table` takes `{ "sql": "SELECT ...", "max_rows": 200 }` and returns `{ "columns", "rows", "truncated", "sources" }`.
+- `ask_table` takes `{ "question": "..." }` and returns the generated `sql` together with the same result shape.
+
+Queries **MUST** be read-only, bounded in time and rows, and limited to tables backed by documents the principal may read.
+
+### 4.9 `ingest` and `delete_document` (optional)
+
+```json
+{
+  "space_id": "team-notes",
+  "document_id": "external-123",
+  "title": "Incident review 2026-11-02",
+  "content": "...",
+  "content_type": "text/markdown",
+  "acl": { "read": ["group:sre-team"] },
+  "metadata": { "source": "push" }
+}
+```
+
+Pushed content **MUST** pass through the same parsing, chunking, embedding and guardrail pipeline as connector content. Writing **MUST** require write access to the space.
+
+### 4.10 `health`
+
+```json
+{ "status": "ok", "version": "1.2.0", "spec_version": "0.2.0", "components": { "store": "postgres", "events": "connected" } }
+```
+
+`components` reports the state of each optional dependency, so orchestrators can wait for readiness.
+
+---
+
+## 5. Bindings
+
+Operations are defined once (section 4) and then bound to transports. A provider **MUST** implement at least one binding and **SHOULD** implement both MCP and REST.
+
+### 5.1 MCP
+
+- Transport: MCP **Streamable HTTP**. Stateless mode is **RECOMMENDED** so that serving survives restarts, scaling and suspended agents.
+- Each operation is a tool **named after the operation** (`search`, `fetch_document`, …), with the schemas above as its input and output schemas.
+- Read-only tools **SHOULD** be annotated `readOnlyHint`.
+- A gateway that aggregates several MCP servers namespaces tool names itself, for example with the target name as a prefix. Providers **MUST NOT** add a branded prefix.
+- Documents **MAY** be exposed as resources under a provider-chosen scheme, `<scheme>://{space_id}/{document_id}`, with the same authorisation as `fetch_document`.
+- Providers **MAY** offer prompts. A `cited_answer` prompt that pre-fills cited context is **RECOMMENDED**.
+- Tool descriptions **SHOULD** be written for agents: what the tool is for and when to use it.
+
+### 5.2 REST
+
+- **Base path:** provider-chosen, versioned (for example `/example/v1`), and advertised as `capabilities.rest_base`. The paths below are relative to it.
+- **Content type:** `application/json`.
+- **OpenAPI:** an OpenAPI 3.1 document **MUST** be served at `{rest_base}/openapi.json`.
+
+| Method | Path | Operation |
+|---|---|---|
+| GET | `/capabilities` | `capabilities` |
+| GET | `/spaces` | `list_spaces` |
+| POST | `/search` | `search` |
+| GET | `/documents/{document_id}` | `fetch_document` |
+| GET | `/chunks/{chunk_id}/related` | `get_related` |
+| GET | `/graph` | `graph` |
+| POST | `/augment` | `augment` |
+| GET | `/tables` | `list_tables` |
+| POST | `/tables/query` | `query_table` |
+| POST | `/tables/ask` | `ask_table` |
+| POST | `/documents` | `ingest` |
+| DELETE | `/documents/{document_id}` | `delete_document` |
+| GET | `/health` | `health` |
+
+### 5.3 Other bindings (optional)
+
+- **A2A:** an agent card at `/.well-known/agent-card.json` and JSON-RPC `message/send`. Each answer contains cited text plus the results as data.
+- **Chat-completions passthrough:** an OpenAI-compatible `/v1/chat/completions` that applies `augment` and then forwards the request to a configured model. Gateways can then point an LLM route at the provider using configuration only.
+
+### 5.4 Errors
+
+All bindings use one error shape:
+
+```json
+{ "error": { "code": "forbidden", "message": "space 'finance' is not accessible", "request_id": "req_5c1e" } }
+```
+
+| Code | HTTP status | Meaning |
+|---|---|---|
+| `invalid_request` | 400 | Malformed request or unknown filter |
+| `unauthenticated` | 401 | Missing or invalid identity token |
+| `forbidden` | 403 | Principal not authorised for the requested scope |
+| `not_found` | 404 | Unknown document or chunk (also used to hide unauthorised items) |
+| `rate_limited` | 429 | Too many requests |
+| `internal` | 500 | Unexpected error |
+| `unavailable` | 503 | A backend or required dependency is unavailable |
+
+- **MCP:** errors come back as tool errors carrying the same JSON body.
+- **REST:** responses **SHOULD** carry the request ID in an `X-Request-Id` header.
+
+---
+
+## 6. Identity and authorisation
+
+### 6.1 Identity contract
+
+This is the part that makes CXI gateway-independent.
+
+- Every request **MUST** carry a bearer token (`Authorization: Bearer <JWT>`), whether it comes from an agent directly or through a gateway. Agent cards and `health` **MAY** be public.
+- The provider **MUST** validate the token itself (signature, issuer, audience, expiry) against a configured identity provider. It **MUST NOT** trust unsigned identity headers.
+
+| Claim | Required | Meaning |
+|---|---|---|
+| `sub` | Yes | The calling agent or client |
+| `aud` | Yes | **MUST** include the provider's audience |
+| `act.sub` / `on_behalf_of` | No | The end user, when the agent acts for a user (RFC 8693 token exchange) |
+| `groups` / `roles` | No | Used for grant matching |
+
+- When a user is present, the provider **MUST** apply the intersection of the agent's and the user's permissions.
+
+### 6.2 Authorisation layers
+
+1. **Space policy:** who may read and write each space. This may be static grants or an external policy engine. An external engine that cannot be reached **MUST** fail closed.
+2. **Document ACLs:** captured from the source system or supplied at ingest, and enforced inside the store query.
+
+Revoked access **MUST** take effect no later than the next sync.
+
+### 6.3 Division of responsibility
+
+| Concern | Gateway in front | CXI provider |
+|---|---|---|
+| Can this agent reach the provider at all? | ✔ | |
+| Rate limiting and quotas | ✔ (coarse) | ✔ (per principal, optional) |
+| Which spaces and documents can be read? | | ✔ **always** |
+| Guardrails on retrieved content | optional | ✔ **always** |
+| Audit of what was read | | ✔ **always** |
+
+---
+
+## 7. Safety and audit
+
+### 7.1 Untrusted content
+
+Providers **MUST** treat retrieved content as untrusted data, and **SHOULD** fence it as reference material wherever it is placed into model input.
+
+### 7.2 Guardrails
+
+- Providers **SHOULD** scan returned content for prompt-injection patterns and flag it rather than silently dropping it.
+- Providers **SHOULD** redact secrets, and **MAY** redact PII.
+
+### 7.3 Flags
+
+| Flag | Meaning |
+|---|---|
+| `possible_prompt_injection` | Content resembles an instruction to the model |
+| `secret_redacted` | Credentials were removed |
+| `pii_redacted` | Personal data was removed |
+| `truncated` | Content was cut to fit `token_budget` |
+
+### 7.4 Audit
+
+Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones.
+
+---
+
+## 8. South-bound plugin interfaces
+
+Plugins let any implementation swap components without changing the north-bound contract. Interfaces are shown as Python protocols for clarity; other languages implement the equivalent.
+
+```python
+class Connector(Protocol):
+    name: str
+    def list_changes(self, since: str | None) -> Iterator[SourceDocument]: ...
+
+class Parser(Protocol):
+    content_types: list[str]
+    def parse(self, doc: SourceDocument) -> dict: ...        # {"title", "sections": [{"heading_path", "text"}]}
+
+class Chunker(Protocol):
+    def chunk(self, parsed: dict, doc: SourceDocument, space_id: str) -> Iterable[Chunk]: ...
+
+class Embedder(Protocol):
+    model_id: str
+    dimensions: int
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+class Store(Protocol):
+    """Every principal set must be granted; isolation is enforced inside the store."""
+    def upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None) -> None: ...
+    def delete_document(self, space_id: str, document_id: str) -> int: ...
+    def search(self, query: str, vector: list[float] | None, spaces: list[str],
+               principals: list[list[str]], filters: dict, top_k: int) -> list[tuple[Chunk, float]]: ...
+
+class Reranker(Protocol):
+    def rerank(self, query: str, candidates: list[Chunk], top_k: int) -> list[tuple[Chunk, float]]: ...
+
+class Guardrail(Protocol):
+    name: str
+    def apply(self, text: str) -> tuple[str, list[str]]: ...  # (content, flags)
+```
+
+Store plugins **MUST** enforce space isolation and ACL filtering inside `search`, not leave it to the caller. Plugins **SHOULD** be selectable by configuration, by built-in name or by an importable path.
+
+---
+
+## 9. Gateway adaptation guide
+
+CXI uses standard MCP and REST, so adopting it in a gateway is configuration, not code.
+
+| Gateway | How to front a CXI provider |
+|---|---|
+| **WSO2 AI Gateway** | Register the MCP endpoint as an MCP proxy, or import `{rest_base}/openapi.json` as a REST API, and forward the caller's JWT. |
+| **Kong** | Route `{rest_base}` and the MCP endpoint to the provider. The `Authorization` header is forwarded by default. |
+| **Envoy AI Gateway** | Register the MCP endpoint as an MCP backend. |
+| **agentgateway** | Add the MCP endpoint as an MCP target with JWT passthrough. |
+| **LiteLLM** | Register the MCP server, or point a model route at the chat-completions passthrough. |
+| **No gateway** | Agents connect directly with their own token. |
+
+In every case, the gateway **MUST** forward (or exchange) a valid token so that the provider can perform its own authorisation.
+
+---
+
+## 10. Versioning and compatibility
+
+- CXI uses semantic versioning. The version is reported in `capabilities.spec_version`, and the major version appears in the REST base path.
+- Before 1.0, a minor version **MAY** contain breaking changes, and they are listed in section 13. From 1.0 on, minor versions **MUST** be backward compatible.
+- Consumers **MUST** ignore unknown response fields.
+
+---
+
+## 11. Conformance
+
+| Level | Requirements |
+|---|---|
+| **Core** | `capabilities`, `list_spaces`, `search`, `fetch_document`; one binding; identity validation; isolation before ranking; citations; audit |
+| **Standard** | Core, plus MCP and REST, `token_budget`, filters, hybrid search, guardrail flags |
+| **Extended** | Standard, plus `get_related`, `ingest`, `delete_document`, delegated identity |
+| **Context** | Extended, plus `graph`, `augment` and structured tables |
+
+A conformance kit **SHOULD** be published alongside each implementation. It should cover:
+
+- schema validation of every operation
+- isolation: a principal never receives content from a space or document it cannot read, including through ranking
+- token-budget enforcement
+- error codes and their hiding behaviour
+- prompt-injection flags on seeded documents
+
+---
+
+## 12. Open questions
+
+- Should `search` support streaming partial results?
+- A standard metadata filter vocabulary beyond `source` and `updated_after`.
+- Usage and cost metadata for gateways to aggregate.
+- A memory operation family (agent write-back of learned context).
+- Governance: where the specification lives and how changes are proposed.
+
+---
+
+## 13. Changes from 0.1.0
+
+| 0.1.0 | 0.2.0 | Why |
+|---|---|---|
+| `cxi_version` | `spec_version` | No branded names on the wire |
+| REST base fixed at `/cxi/v1` | Provider-chosen, advertised as `rest_base` | Providers keep their own namespace; consumers discover it |
+| MCP tools prefixed `cxi_` | Tools named after operations | Aggregating gateways namespace tools themselves |
+| — | `graph`, `augment`, structured tables, A2A and chat passthrough | Context beyond search, and reach into LLM traffic |
+| — | `expand`, `max_per_document`, the `truncated` and `pii_redacted` flags, component health | Context assembly and operational readiness |
+| — | "Context" conformance level | Covers the new optional operations |

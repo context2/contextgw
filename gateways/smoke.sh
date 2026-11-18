@@ -11,10 +11,10 @@ docker compose -f "$compose" up -d --build --wait >/dev/null
 case $gateway in
   kong)
     url=http://localhost:8000
-    for _ in $(seq 1 60); do curl -sf "$url/cxi/v1/health" >/dev/null && break; sleep 1; done
-    curl -sf "$url/cxi/v1/search" -H "Authorization: Bearer $token" "${json[@]}" \
+    for _ in $(seq 1 60); do curl -sf "$url/cx/v1/health" >/dev/null && break; sleep 1; done
+    curl -sf "$url/cx/v1/search" -H "Authorization: Bearer $token" "${json[@]}" \
       -d '{"query": "roll back a deployment", "top_k": 1}' | grep -q service-deployment
-    status=$(curl -s -o /dev/null -w '%{http_code}' "$url/cxi/v1/spaces")
+    status=$(curl -s -o /dev/null -w '%{http_code}' "$url/cx/v1/spaces")
     ;;
   agentgateway)
     url=http://localhost:3000/mcp init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'

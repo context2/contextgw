@@ -15,7 +15,7 @@ import logging
 from pydantic import ValidationError
 
 from cx.core.context import Context
-from cx.core.model import CXIError
+from cx.core.model import CXError
 from cx.core.schemas import IngestRequest
 
 INGEST, AUDIT = "cx.ingest", "cx.audit"
@@ -28,16 +28,16 @@ def apply(ctx: Context, payload: bytes) -> dict:
         data = json.loads(payload)
         space_id, op = data.get("space_id"), data.pop("op", "upsert")
         if space_id not in ctx.cfg.spaces:
-            raise CXIError("invalid_request", f"unknown space '{space_id}'")
+            raise CXError("invalid_request", f"unknown space '{space_id}'")
         if op == "delete":
             return {"deleted": ctx.store.delete_document(space_id, data["document_id"]) > 0}
         if op != "upsert":
-            raise CXIError("invalid_request", f"unknown op '{op}'")
+            raise CXError("invalid_request", f"unknown op '{op}'")
         return {"chunks": ctx.pipeline.push(IngestRequest.model_validate(data), source="nats")}
-    except CXIError as e:
+    except CXError as e:
         return e.body()
     except (ValueError, KeyError, ValidationError) as e:
-        return CXIError("invalid_request", str(e)).body()
+        return CXError("invalid_request", str(e)).body()
 
 
 class NatsEvents:

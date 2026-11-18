@@ -1,4 +1,4 @@
-"""HTTP surface: REST at ``/cxi/v1``, MCP at ``/mcp``, A2A at ``/a2a``, and an optional
+"""HTTP surface: REST at ``/cx/v1``, MCP at ``/mcp``, A2A at ``/a2a``, and an optional
 chat-completions passthrough at ``/v1/chat/completions`` that adds context before the model.
 
 Every binding shares one `Context`, one error shape, and one identity check.
@@ -24,7 +24,7 @@ from cx.api import a2a
 from cx.core import telemetry
 from cx.core.config import Config
 from cx.core.context import PREAMBLE, Context, cite
-from cx.core.model import VERSION, CXIError
+from cx.core.model import VERSION, CXError
 from cx.core.schemas import AugmentRequest, IngestRequest, SearchRequest, TableQuery, TableQuestion
 from cx.retrieval.embed import load_embedder
 from cx.retrieval.stores import open_store
@@ -48,15 +48,15 @@ def build_mcp(ctx: Context) -> FastMCP:
         try:
             p = authenticate(get_http_request().headers.get("authorization"), ctx.cfg)
             return getattr(ctx, op)(p, req)
-        except CXIError as e:
+        except CXError as e:
             raise error(json.dumps(e.body())) from None
 
-    @mcp.resource("cxi://{space_id}/{document_id*}", mime_type="text/markdown")
+    @mcp.resource("cx://{space_id}/{document_id*}", mime_type="text/markdown")
     def document(space_id: str, document_id: str) -> str:
-        """A document you may read, addressed as cxi://<space>/<document>."""
+        """A document you may read, addressed as cx://<space>/<document>."""
         doc = call("fetch_document", ResourceError, document_id=document_id)
         if doc["space_id"] != space_id:
-            raise ResourceError(json.dumps(CXIError("not_found", f"document '{document_id}' not found").body()))
+            raise ResourceError(json.dumps(CXError("not_found", f"document '{document_id}' not found").body()))
         return doc["content"]
 
     @mcp.prompt(name="cited_answer")
@@ -166,8 +166,8 @@ def build_app(cfg: Config) -> FastAPI:
                     await worker
 
     app = FastAPI(title="cx", version=VERSION, lifespan=lifespan,
-                  summary="CXI context provider: permission-aware, guardrailed context for agents.",
-                  openapi_url="/cxi/v1/openapi.json", docs_url="/cxi/v1/docs", redoc_url=None)
+                  summary="Context provider: permission-aware, guardrailed context for agents.",
+                  openapi_url="/cx/v1/openapi.json", docs_url="/cx/v1/docs", redoc_url=None)
     bearer = HTTPBearer(auto_error=False)
 
     def who(cred: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]):
@@ -175,16 +175,16 @@ def build_app(cfg: Config) -> FastAPI:
 
     P = Annotated[Any, Security(who)]
 
-    @app.exception_handler(CXIError)
-    async def cxi_error(_: Request, e: CXIError):
+    @app.exception_handler(CXError)
+    async def api_error(_: Request, e: CXError):
         return JSONResponse(e.body(), status_code=e.status)
 
     @app.exception_handler(RequestValidationError)
     async def bad_request(_: Request, e: RequestValidationError):
         detail = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())
-        return await cxi_error(_, CXIError("invalid_request", detail))
+        return await api_error(_, CXError("invalid_request", detail))
 
-    v1 = "/cxi/v1"
+    v1 = "/cx/v1"
 
     @app.get(f"{v1}/capabilities")
     def capabilities(p: P):
@@ -233,13 +233,13 @@ def build_app(cfg: Config) -> FastAPI:
     @app.post(f"{v1}/augment")
     def augment(p: P, req: AugmentRequest):
         out = ctx.augment(p, req)
-        return JSONResponse(out["body"], headers={"X-CXI-Request-Id": out["request_id"]})
+        return JSONResponse(out["body"], headers={"X-Request-Id": out["request_id"]})
 
     @app.post("/v1/chat/completions", include_in_schema=False)
     async def chat(p: P, req: AugmentRequest):
         """Adds context, then forwards to the configured model endpoint, streaming or not."""
         if not cfg.llm_upstream:
-            raise CXIError("not_found", "chat passthrough is not configured (llm.upstream)")
+            raise CXError("not_found", "chat passthrough is not configured (llm.upstream)")
         out = await asyncio.to_thread(ctx.augment, p, req)
         headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
         client = httpx.AsyncClient(timeout=300)
@@ -255,7 +255,7 @@ def build_app(cfg: Config) -> FastAPI:
 
         return StreamingResponse(relay(), status_code=upstream.status_code,
                                  media_type=upstream.headers.get("content-type"),
-                                 headers={"X-CXI-Request-Id": out["request_id"]})
+                                 headers={"X-Request-Id": out["request_id"]})
 
     @app.get("/.well-known/agent-card.json", include_in_schema=False)
     def agent_card(request: Request):

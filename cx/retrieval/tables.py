@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from cx.core.config import Config
-from cx.core.model import CXIError
+from cx.core.model import CXError
 from cx.retrieval.stores import BaseStore
 
 READ_ONLY = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION}
@@ -77,7 +77,7 @@ class Tables:
             cursor = db.execute(sql)
             rows = cursor.fetchmany(max_rows + 1)
         except (sqlite3.Error, sqlite3.Warning) as e:
-            raise CXIError("invalid_request", f"query failed: {e}") from None
+            raise CXError("invalid_request", f"query failed: {e}") from None
         finally:
             db.close()
         used = [{"space_id": sid, "document_id": doc_id, "table": name}

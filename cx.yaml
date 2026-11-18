@@ -2,7 +2,7 @@
 
 identity:
   issuer: https://dev.local  # your IdP issuer
-  audience: cxi-provider
+  audience: cx
   jwks: .cx/jwks.json  # or https://<idp>/.well-known/jwks.json
 
 storage:
@@ -43,7 +43,7 @@ llm:  # optional: point a gateway's LLM route at cx; context is added, then forw
   api_key: null  # e.g. env:OPENAI_API_KEY
   model: gpt-4o-mini  # for LLM-backed plugins and text-to-SQL
 
-admin: [group:cx-admins]  # may call POST /cxi/v1/admin/sync
+admin: [group:cx-admins]  # may call POST /cx/v1/admin/sync
 
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.read narrows them further
   engineering:

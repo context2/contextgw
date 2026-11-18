@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 
-from cx.core.model import CXIError
+from cx.core.model import CXError
 
 
 class RateLimiter:
@@ -31,4 +31,4 @@ class RateLimiter:
                 self.counts = {k: v for k, v in self.counts.items() if k.endswith(f":{window}")}
                 count = self.counts[key] = self.counts.get(key, 0) + 1
         if count > self.per_minute:
-            raise CXIError("rate_limited", f"more than {self.per_minute} requests per minute")
+            raise CXError("rate_limited", f"more than {self.per_minute} requests per minute")

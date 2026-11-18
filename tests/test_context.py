@@ -4,17 +4,17 @@ from pathlib import Path
 import pytest
 
 from cx.core.context import estimate_tokens
-from cx.core.model import CXIError
+from cx.core.model import CXError
 
 from .conftest import DEV, OUTSIDER, SECURITY
 
 
 def test_capabilities_are_honest(ctx):
     caps = ctx.capabilities(DEV)
-    assert caps["cxi_version"] == "0.1.0" and caps["provider"] == {"name": "cx", "version": "0.0.1"}
+    assert caps["spec_version"] == "0.2.0" and caps["provider"] == {"name": "cx", "version": "0.0.2"}
     assert caps["search"] | {"filters": None} == {"modes": ["keyword"], "max_top_k": 50, "supports_token_budget": True,
                                                   "supports_filters": True, "filters": None}
-    assert set(caps["bindings"]) == {"mcp", "rest"}
+    assert set(caps["bindings"]) == {"mcp", "rest", "a2a"} and caps["rest_base"] == "/cx/v1"
 
 
 def test_search_returns_cited_ranked_results(ctx):
@@ -51,7 +51,7 @@ def test_filters(ctx):
     {"query": "x", "top_k": 0}, {"query": "x", "token_budget": "lots"}, {"query": "x", "spaces": "shared"},
 ])
 def test_invalid_requests(ctx, req):
-    with pytest.raises(CXIError) as e:
+    with pytest.raises(CXError) as e:
         ctx.search(DEV, req)
     assert e.value.code == "invalid_request"
 
@@ -74,7 +74,7 @@ def test_fetch_document_and_section(ctx):
     assert "Prerequisites" in doc["content"] and "Rollback" in doc["content"]
     sec = ctx.fetch_document(DEV, {"document_id": "service-deployment", "section": "rollback"})
     assert "Rollback" in sec["content"] and "Prerequisites" not in sec["content"]
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         ctx.fetch_document(DEV, {"document_id": "service-deployment", "section": "nope"})
 
 
@@ -86,7 +86,7 @@ def test_get_related_excludes_source_chunk(ctx):
 
 def test_ingest_replace_delete_roundtrip(ctx):
     doc = {"space_id": "engineering", "document_id": "n1", "title": "Zebra", "content": "# Zebra\nzebra crossing"}
-    with pytest.raises(CXIError) as e:
+    with pytest.raises(CXError) as e:
         ctx.ingest(OUTSIDER, doc)
     assert e.value.code == "forbidden"
     assert ctx.ingest(DEV, doc)["chunks"] == 1
@@ -107,7 +107,7 @@ def test_ingested_acl_is_enforced(ctx):
 
 def test_audit_records_reads_and_denials(ctx, cfg):
     ok = ctx.search(DEV, {"query": "deploy rollback"})
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         ctx.search(OUTSIDER, {"query": "x", "spaces": ["finance"]})
     lines = [json.loads(line) for line in Path(cfg.audit).read_text().splitlines()]
     read = next(line for line in lines if line["request_id"] == ok["request_id"])

@@ -68,16 +68,16 @@ async def test_missing_token_is_rejected_over_mcp(server_url):
 async def test_documents_are_mcp_resources(server_url, auth):
     async with mcp(server_url, auth("dev-assistant", groups=["engineering"])) as c:
         templates = [t.uriTemplate for t in await c.list_resource_templates()]
-        doc = (await c.read_resource("cxi://engineering/service-deployment"))[0].text
+        doc = (await c.read_resource("cx://engineering/service-deployment"))[0].text
         with pytest.raises(Exception, match="not_found"):
-            await c.read_resource("cxi://company/service-deployment")
-    assert templates == ["cxi://{space_id}/{document_id*}"] and "Rollback" in doc
+            await c.read_resource("cx://company/service-deployment")
+    assert templates == ["cx://{space_id}/{document_id*}"] and "Rollback" in doc
 
 
 async def test_resources_respect_permissions(server_url, auth):
     async with mcp(server_url, auth("random-bot")) as c:
         with pytest.raises(Exception, match="not_found"):
-            await c.read_resource("cxi://engineering/service-deployment")
+            await c.read_resource("cx://engineering/service-deployment")
 
 
 async def test_cited_answer_prompt(server_url, auth):

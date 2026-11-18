@@ -44,8 +44,8 @@ def test_audit_hook_receives_every_record(ctx):
 
 def test_unreachable_nats_does_not_stop_the_service(cfg, auth):
     with TestClient(build_app(replace(cfg, nats="nats://127.0.0.1:1"))) as client:
-        assert client.get("/cxi/v1/spaces", headers=auth("random-bot")).status_code == 200
-        assert client.get("/cxi/v1/health").json()["components"]["events"] == "connecting"
+        assert client.get("/cx/v1/spaces", headers=auth("random-bot")).status_code == 200
+        assert client.get("/cx/v1/health").json()["components"]["events"] == "connecting"
 
 
 @pytest.mark.skipif(not os.environ.get("CX_NATS_URL"), reason="set CX_NATS_URL to a running NATS server")
@@ -65,13 +65,13 @@ def test_live_nats_roundtrip(cfg, auth):
 
     with TestClient(build_app(replace(cfg, nats=url))) as client:
         for _ in range(100):
-            if client.get("/cxi/v1/health").json()["components"].get("events") == "connected":
+            if client.get("/cx/v1/health").json()["components"].get("events") == "connected":
                 break
             time.sleep(0.05)
         loop = asyncio.new_event_loop()
         nc, audit, reply = loop.run_until_complete(scenario())
         assert reply == {"chunks": 1}
-        hits = client.post("/cxi/v1/search", json={"query": "lunch noon"}, headers=auth("random-bot")).json()
+        hits = client.post("/cx/v1/search", json={"query": "lunch noon"}, headers=auth("random-bot")).json()
         assert hits["results"][0]["document_id"] == doc_id
         record = loop.run_until_complete(audit.next_msg(timeout=5))
         assert json.loads(record.data)["op"] == "search"

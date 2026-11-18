@@ -1,6 +1,6 @@
 import pytest
 
-from cx.core.model import CXIError, Principal
+from cx.core.model import CXError, Principal
 from cx.security.identity import authenticate
 
 
@@ -15,14 +15,14 @@ def test_delegated_user_from_act_claim(cfg, token):
 
 @pytest.mark.parametrize("header", [None, "", "Basic abc", "Bearer", "Bearer not-a-jwt"])
 def test_malformed_headers_rejected(cfg, header):
-    with pytest.raises(CXIError) as e:
+    with pytest.raises(CXError) as e:
         authenticate(header, cfg)
     assert e.value.code == "unauthenticated"
 
 
 @pytest.mark.parametrize("claims", [{"aud": "someone-else"}, {"iss": "https://evil"}, {"ttl": -30}])
 def test_wrong_audience_issuer_or_expired_rejected(cfg, token, claims):
-    with pytest.raises(CXIError) as e:
+    with pytest.raises(CXError) as e:
         authenticate(f"Bearer {token('dev-assistant', **claims)}", cfg)
     assert e.value.code == "unauthenticated"
 
@@ -30,5 +30,5 @@ def test_wrong_audience_issuer_or_expired_rejected(cfg, token, claims):
 def test_token_signed_by_unknown_key_rejected(cfg, tmp_path):
     from cx.security.identity import mint
     forged = mint(tmp_path / "attacker", "dev-assistant", aud=cfg.audience, iss=cfg.issuer)
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         authenticate(f"Bearer {forged}", cfg)

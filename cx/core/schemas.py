@@ -40,10 +40,10 @@ class AugmentOptions(BaseModel):
 
 
 class AugmentRequest(BaseModel):
-    # Any chat-completions request; fields other than `cxi` pass through untouched.
+    # Any chat-completions request; fields other than `retrieval` pass through untouched.
     model_config = ConfigDict(extra="allow")
     messages: list[dict] = Field(min_length=1)
-    cxi: AugmentOptions = AugmentOptions()
+    retrieval: AugmentOptions = AugmentOptions()
 
 
 class FetchRequest(Request):

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from cx.core.context import Context
-from cx.core.model import Chunk, CXIError, Principal
+from cx.core.model import Chunk, CXError, Principal
 from cx.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
 from cx.retrieval.embed import load_embedder
 from cx.retrieval.stores import SqliteStore
@@ -241,7 +241,7 @@ def test_tables_follow_document_acls(cfg):
     ctx = fresh(cfg)
     assert [t["table"] for t in ctx.list_tables(DEV)["tables"]] == ["engineering__release_log"]
     assert ctx.list_tables(OUTSIDER)["tables"] == []
-    with pytest.raises(CXIError, match="no such table"):
+    with pytest.raises(CXError, match="no such table"):
         ctx.query_table(OUTSIDER, {"sql": "SELECT * FROM engineering__release_log"})
 
 
@@ -259,7 +259,7 @@ def test_sql_answers_exact_questions(cfg):
                                  "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r) "
                                  "SELECT count(*) FROM r"])
 def test_sql_is_read_only_and_bounded(cfg, sql):
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         fresh(cfg).query_table(DEV, {"sql": sql})
 
 
@@ -295,11 +295,11 @@ def test_text_to_sql(cfg, sql_model):
 
 
 def test_text_to_sql_needs_an_llm(cfg):
-    with pytest.raises(CXIError, match="llm.upstream"):
+    with pytest.raises(CXError, match="llm.upstream"):
         fresh(cfg).ask_table(DEV, {"question": "how many?"})
 
 
 def test_text_to_sql_hides_tables_from_outsiders(cfg, sql_model):
-    with pytest.raises(CXIError) as e:
+    with pytest.raises(CXError) as e:
         fresh(cfg, llm_upstream=sql_model).ask_table(Principal("random-bot"), {"question": "how many?"})
     assert e.value.code == "not_found"

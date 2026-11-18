@@ -65,7 +65,7 @@ def token(cfg: Config, args) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="cx", description="CXI context provider")
+    ap = argparse.ArgumentParser(prog="cx", description="cx context gateway")
     ap.add_argument("-c", "--config", default=os.environ.get("CX_CONFIG", "cx.yaml"))
     sub = ap.add_subparsers(dest="cmd")
 

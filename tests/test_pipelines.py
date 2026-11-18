@@ -54,7 +54,7 @@ def test_background_worker_keeps_index_fresh(live_cfg, auth):
             f.write("# Parking\nVisitor parking is on level two.")
         headers = auth("random-bot")
         for _ in range(40):
-            hits = client.post("/cxi/v1/search", json={"query": "visitor parking"}, headers=headers).json()
+            hits = client.post("/cx/v1/search", json={"query": "visitor parking"}, headers=headers).json()
             if hits["results"]:
                 break
             time.sleep(0.1)

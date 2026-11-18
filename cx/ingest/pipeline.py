@@ -61,7 +61,7 @@ class Pipeline:
         """Index a document pushed by a client or an event, through the same pipeline as connectors."""
         raw = req.content.encode()
         meta = {"source": source, "last_updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "source_url": f"cxi://{req.space_id}/{req.document_id}", **req.metadata}
+                "source_url": f"cx://{req.space_id}/{req.document_id}", **req.metadata}
         doc = SourceDocument(req.document_id, req.title or req.document_id, raw, req.content_type,
                              {"read": req.acl.read}, meta, sha256(raw + json.dumps(req.acl.read).encode()))
         return self.index(doc, req.space_id)

@@ -24,7 +24,7 @@ If the bundle is unpacked somewhere else, set `WSO2_GATEWAY_DIR` to that folder.
 | Resource | File | Gateway URL |
 |---|---|---|
 | MCP proxy | `mcp-proxy.json` | `http://localhost:8080/cx/mcp` |
-| REST API | `rest-api.json` | `http://localhost:8080/cxi/v1/...` |
+| REST API | `rest-api.json` | `http://localhost:8080/cx/v1/...` |
 
 Send the agent's bearer token with every call. cx validates it again and decides what the agent may read. The gateway decides only whether the agent may reach cx at all.
 

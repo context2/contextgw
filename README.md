@@ -1,7 +1,7 @@
 # cx
 
-[![Version](https://img.shields.io/badge/version-0.0.1-blue)](pyproject.toml)
-[![CXI](https://img.shields.io/badge/CXI-0.1.0-6f42c1)](docs/reference.md#conformance)
+[![Version](https://img.shields.io/badge/version-0.0.2-blue)](CHANGELOG.md)
+[![CXI](https://img.shields.io/badge/CXI-0.2.0-6f42c1)](CXI.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-black)](docs/reference.md#every-way-in)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](pyproject.toml)
@@ -10,7 +10,7 @@
 
 cx is an open-source **context gateway for AI agents**. Agents ask it for knowledge. cx answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It sits behind any AI gateway (agentgateway, Kong, WSO2 AI Gateway, or none), and connecting one takes configuration only.
 
-cx implements the **Context Interface (CXI) 0.1**, a vendor-neutral contract for serving context to agents. Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
+cx follows the **Context Interface (CXI) 0.2**, a vendor-neutral contract for serving context to agents, specified in [CXI.md](CXI.md). Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
 
 ```mermaid
 flowchart LR
@@ -28,8 +28,8 @@ flowchart LR
     subgraph cx["cx"]
         direction TB
         mcp["/mcp<br/>MCP tools, resources, prompts"]
-        rest["/cxi/v1<br/>REST + OpenAPI, SQL tables"]
-        augment["/cxi/v1/augment<br/>context for LLM requests"]
+        rest["/cx/v1<br/>REST + OpenAPI, SQL tables"]
+        augment["/cx/v1/augment<br/>context for LLM requests"]
         chat["/v1/chat/completions<br/>chat passthrough (optional)"]
         a2a["/a2a<br/>agent-to-agent"]
     end
@@ -46,7 +46,7 @@ flowchart LR
 - **Retrieval that holds up.** Hybrid search, contextual chunks, neighbour expansion, de-duplication, freshness, follow-up question handling, a knowledge graph, and read-only SQL over tables.
 - **Content is untrusted.** Secrets are redacted, prompt injections are flagged, and every read and denial is audited.
 - **Everything is a plug point.** Stores, connectors, parsers, chunkers, models, guardrails and policy are each chosen in `cx.yaml`. SQLite and keyword search work with no other services running.
-- **Proven, not promised.** One isolation contract runs against every backend. The release gate checks leaks and recall, and a black-box conformance kit can test any CXI provider.
+- **Proven, not promised.** One isolation contract runs against every backend. The release gate checks leaks and recall, and a black-box conformance kit can test any provider of the standard.
 
 ## To start using cx
 
@@ -57,12 +57,12 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 
 ```bash
 TOKEN=$(.venv/bin/cx token dev-assistant --group engineering)   # local development token
-curl -s localhost:8080/cxi/v1/search -H "Authorization: Bearer $TOKEN" \
+curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
 ```
 
 - **MCP clients:** connect to `http://localhost:8080/mcp` with the same bearer token.
-- **API docs:** browse them at `http://localhost:8080/cxi/v1/docs`.
+- **API docs:** browse them at `http://localhost:8080/cx/v1/docs`.
 - **Behind a gateway:** run one of the stacks below.
 
 | Stack | Command |

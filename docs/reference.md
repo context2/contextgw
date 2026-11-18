@@ -1,6 +1,6 @@
 # cx reference
 
-This is the detailed reference for cx 0.0.1, which implements CXI 0.1.0. For a quick start, see the [README](../README.md).
+This is the detailed reference for cx 0.0.2, which follows [CXI 0.2.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
@@ -14,28 +14,28 @@ This is the detailed reference for cx 0.0.1, which implements CXI 0.1.0. For a q
 
 | Operation | MCP tool | REST |
 |---|---|---|
-| capabilities | `capabilities` | `GET /cxi/v1/capabilities` |
-| list_spaces | `list_spaces` | `GET /cxi/v1/spaces` |
-| search | `search` | `POST /cxi/v1/search` |
-| fetch_document | `fetch_document` | `GET /cxi/v1/documents/{id}` |
-| get_related | `get_related` | `GET /cxi/v1/chunks/{id}/related` |
-| graph | `graph` | `GET /cxi/v1/graph` |
-| ingest | `ingest` | `POST /cxi/v1/documents` |
-| delete_document | `delete_document` | `DELETE /cxi/v1/documents/{id}` |
-| augment | | `POST /cxi/v1/augment` |
-| tables | `list_tables` | `GET /cxi/v1/tables` |
-| query_table | `query_table` | `POST /cxi/v1/tables/query` |
-| ask_table (text-to-SQL) | | `POST /cxi/v1/tables/ask` |
-| health | | `GET /cxi/v1/health` |
+| capabilities | `capabilities` | `GET /cx/v1/capabilities` |
+| list_spaces | `list_spaces` | `GET /cx/v1/spaces` |
+| search | `search` | `POST /cx/v1/search` |
+| fetch_document | `fetch_document` | `GET /cx/v1/documents/{id}` |
+| get_related | `get_related` | `GET /cx/v1/chunks/{id}/related` |
+| graph | `graph` | `GET /cx/v1/graph` |
+| ingest | `ingest` | `POST /cx/v1/documents` |
+| delete_document | `delete_document` | `DELETE /cx/v1/documents/{id}` |
+| augment | | `POST /cx/v1/augment` |
+| tables | `list_tables` | `GET /cx/v1/tables` |
+| query_table | `query_table` | `POST /cx/v1/tables/query` |
+| ask_table (text-to-SQL) | | `POST /cx/v1/tables/ask` |
+| health | | `GET /cx/v1/health` |
 
 ## Every way in
 
 | Binding | Endpoint | For |
 |---|---|---|
 | MCP tools | `/mcp` → `search`, `fetch_document`, … | agents that call tools |
-| MCP resources and prompts | `cxi://{space}/{document}`, prompt `cited_answer` | MCP clients that attach documents or use prompts |
-| REST | `/cxi/v1/*` + OpenAPI | services and SDKs |
-| LLM context injection | `POST /cxi/v1/augment` | gateways with a request callout: send a chat request, get it back with a cited context message added |
+| MCP resources and prompts | `cx://{space}/{document}`, prompt `cited_answer` | MCP clients that attach documents or use prompts |
+| REST | `/cx/v1/*` + OpenAPI | services and SDKs |
+| LLM context injection | `POST /cx/v1/augment` | gateways with a request callout: send a chat request, get it back with a cited context message added |
 | Chat passthrough | `POST /v1/chat/completions` (when `llm.upstream` is set) | point any gateway's LLM route at cx: it adds context, then forwards (streaming included) |
 | A2A | `/.well-known/agent-card.json`, JSON-RPC `message/send` at `/a2a` | agents delegating questions to cx |
 
@@ -108,7 +108,7 @@ cx runs on its own with no services. Every other component is opt-in, through `c
 | Entity extractor | `links` | `llm` | — |
 | Query rewriter | `conversation` | `llm` | — |
 
-`GET /cxi/v1/health` reports each optional component's state (for example `events: connecting | connected`), so orchestrators can wait for readiness.
+`GET /cx/v1/health` reports each optional component's state (for example `events: connecting | connected`), so orchestrators can wait for readiness.
 
 ```yaml
 storage:
@@ -123,11 +123,11 @@ events:
 
 ## Conformance
 
-`conformance/` is a black-box kit that checks any CXI provider over REST: capabilities, identity, space isolation, citations, no leaks, token budgets, error codes and injection flags. It runs against cx in CI.
+`conformance/` is a black-box kit that checks any provider of the standard over REST: capabilities, identity, space isolation, citations, no leaks, token budgets, error codes and injection flags. It runs against cx in CI.
 
 ```bash
-CXI_URL=http://localhost:8080 CXI_SPACE=engineering CXI_WRITER_GRANT=agent:dev-assistant \
-CXI_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CXI_OUTSIDER_TOKEN=$(cx token random-bot) \
+CX_URL=http://localhost:8080 CX_SPACE=engineering CX_WRITER_GRANT=agent:dev-assistant \
+CX_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CX_OUTSIDER_TOKEN=$(cx token random-bot) \
 pytest conformance
 ```
 

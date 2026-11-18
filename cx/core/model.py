@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import uuid4
 
-VERSION = "0.0.1"  # this product
-CXI_VERSION = "0.1.0"  # the CXI specification it implements
+VERSION = "0.0.2"  # this product
+SPEC_VERSION = "0.2.0"  # version of the standard it implements
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503}
@@ -21,7 +21,7 @@ def request_id() -> str:
     return f"req_{uuid4().hex[:12]}"
 
 
-class CXIError(Exception):
+class CXError(Exception):
     """An error with a stable code; serialised identically by REST and MCP."""
 
     def __init__(self, code: str, message: str):

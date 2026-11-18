@@ -11,7 +11,7 @@ import re
 from abc import ABC, abstractmethod
 from typing import NamedTuple
 
-from cx.core.model import Chunk, CXIError
+from cx.core.model import Chunk, CXError
 
 K1, B, RRF_K = 1.2, 0.75, 60
 _WORD = re.compile(r"\w+")
@@ -129,7 +129,7 @@ class BaseStore(ABC):
                filters: dict | None, top_k: int) -> list[tuple[Chunk, float]]:
         q = list(dict.fromkeys(terms(query)))
         if not q and vector is None:
-            raise CXIError("invalid_request", "query has no searchable terms")
+            raise CXError("invalid_request", "query has no searchable terms")
         if not spaces:
             return []
         scope = Scope(spaces, principals, {k: v for k, v in (filters or {}).items() if v})

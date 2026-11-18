@@ -8,7 +8,7 @@ import pytest
 
 from cx.core import plugins
 from cx.core.context import Context
-from cx.core.model import CXIError, Principal, SourceDocument
+from cx.core.model import CXError, Principal, SourceDocument
 from cx.ingest.chunkers import CodeChunker, WholeChunker
 from cx.ingest.connectors import ConfluenceConnector, FilesConnector, GitHubConnector
 from cx.ingest.parsers import HtmlParser, TextParser
@@ -160,14 +160,14 @@ def test_rate_limit_per_agent(cfg):
     ctx.list_spaces(DEV)
     ctx.list_spaces(DEV)
     ctx.list_spaces(OUTSIDER)  # separate budget
-    with pytest.raises(CXIError) as e:
+    with pytest.raises(CXError) as e:
         ctx.list_spaces(DEV)
     assert e.value.code == "rate_limited" and e.value.status == 429
 
 
 def test_admin_sync_requires_admin(cfg):
     ctx = Context(replace(cfg, admin=["group:cx-admins"]), SqliteStore(cfg.db))
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         ctx.sync(DEV)
     assert ctx.sync(ADMIN)["chunks"] > 0
 
@@ -199,7 +199,7 @@ def test_opa_policy_decides_spaces(cfg, opa):
     ctx = Context(replace(cfg, policy={"type": "opa", "url": opa}), SqliteStore(cfg.db))
     assert ctx.readable(DEV) == ["engineering", "company"]
     assert ctx.readable(OUTSIDER) == ["company"]
-    with pytest.raises(CXIError):
+    with pytest.raises(CXError):
         ctx.ingest(DEV, {"space_id": "engineering", "document_id": "x", "content": "# X\ny"})
 
 
@@ -227,7 +227,7 @@ def test_rate_limit_is_shared_across_replicas(cfg):
     first, second = Context(shared, SqliteStore(cfg.db)), Context(shared, SqliteStore(cfg.db))
     first.list_spaces(agent)
     second.list_spaces(agent)
-    with pytest.raises(CXIError, match="per minute"):
+    with pytest.raises(CXError, match="per minute"):
         first.list_spaces(agent)
 
 
@@ -248,4 +248,4 @@ def test_operations_emit_spans(ctx):
     finally:
         telemetry._tracer = trace.get_tracer("cx")
     [span] = exporter.get_finished_spans()
-    assert span.name == "cxi.search" and span.attributes["agent"] == "dev-assistant"
+    assert span.name == "cx.search" and span.attributes["agent"] == "dev-assistant"

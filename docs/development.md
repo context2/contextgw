@@ -14,7 +14,7 @@ cx/
 knowledge/        sample spaces: engineering (guide, incident review, release-log.csv), company
 eval/             golden question set
 gateways/         one compose stack per gateway + smoke.sh
-conformance/      black-box CXI conformance kit for any provider
+conformance/      black-box conformance kit for any provider of the standard
 tests/            unit, contract and live-service tests
 ```
 
@@ -38,10 +38,10 @@ Live-service tests switch on when their service is reachable. CI runs all of the
 
 ## Conformance kit
 
-`conformance/` is a black-box kit that checks any CXI provider over REST: capabilities, identity, space isolation, citations, no leaks, token budgets, error codes and injection flags. It runs against cx in CI.
+`conformance/` is a black-box kit that checks any provider of the standard over REST: capabilities, identity, space isolation, citations, no leaks, token budgets, error codes and injection flags. It runs against cx in CI.
 
 ```bash
-CXI_URL=http://localhost:8080 CXI_SPACE=engineering CXI_WRITER_GRANT=agent:dev-assistant \
-CXI_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CXI_OUTSIDER_TOKEN=$(cx token random-bot) \
+CX_URL=http://localhost:8080 CX_SPACE=engineering CX_WRITER_GRANT=agent:dev-assistant \
+CX_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CX_OUTSIDER_TOKEN=$(cx token random-bot) \
 pytest conformance
 ```

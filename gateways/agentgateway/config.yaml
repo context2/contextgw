@@ -5,12 +5,12 @@ mcp:  # agentgateway 1.7: exposes cx's MCP tools; cx re-validates every token it
     jwtAuth:
       mode: strict
       issuer: https://dev.local
-      audiences: [cxi-provider]
+      audiences: [cx]
       jwks:
         file: /config/jwks.json
     backendAuth:
       passthrough: {}
   targets:
-    - name: cxi
+    - name: cx
       mcp:
         host: http://provider:8080/mcp

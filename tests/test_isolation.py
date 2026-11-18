@@ -1,7 +1,7 @@
 """Isolation guarantees: hidden content never leaks, not even through ranking."""
 import pytest
 
-from cx.core.model import CXIError, Principal
+from cx.core.model import CXError, Principal
 
 from .conftest import DEV, OUTSIDER, SECURITY
 
@@ -48,7 +48,7 @@ def test_unauthorised_document_and_chunk_are_not_found(ctx):
     secret = ctx.search(SECURITY, {"query": "leaked deploy token"})["results"][0]
     for call in (lambda: ctx.fetch_document(DEV, {"document_id": secret["document_id"]}),
                  lambda: ctx.get_related(DEV, {"chunk_id": secret["chunk_id"]})):
-        with pytest.raises(CXIError) as e:
+        with pytest.raises(CXError) as e:
             call()
         assert e.value.code == "not_found"
 
@@ -56,7 +56,7 @@ def test_unauthorised_document_and_chunk_are_not_found(ctx):
 def test_unknown_and_forbidden_spaces_are_indistinguishable(ctx):
     errors = []
     for space in ("finance", "does-not-exist"):
-        with pytest.raises(CXIError) as e:
+        with pytest.raises(CXError) as e:
             ctx.search(OUTSIDER, {"query": "budget", "spaces": [space]})
         errors.append((e.value.code, e.value.message.replace(space, "<s>")))
     assert errors[0] == errors[1] == ("forbidden", "space '<s>' is not accessible")

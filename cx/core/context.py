@@ -18,7 +18,7 @@ from pydantic import BaseModel, ValidationError
 from cx.core import plugins, telemetry
 from cx.core.config import Config
 from cx.core.llm import chat
-from cx.core.model import CXI_VERSION, VERSION, Chunk, CXIError, Embedder, Principal, request_id
+from cx.core.model import SPEC_VERSION, VERSION, Chunk, CXError, Embedder, Principal, request_id
 from cx.core.schemas import (
     AugmentRequest,
     DocumentRef,
@@ -71,7 +71,7 @@ def _validate(schema: type[BaseModel], req) -> BaseModel:
         return schema.model_validate({k: v for k, v in (req or {}).items() if v is not None})
     except ValidationError as e:
         detail = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'body'}: {x['msg']}" for x in e.errors())
-        raise CXIError("invalid_request", detail) from None
+        raise CXError("invalid_request", detail) from None
 
 
 def operation(schema: type[BaseModel], audit: bool = True):
@@ -81,10 +81,10 @@ def operation(schema: type[BaseModel], audit: bool = True):
         def run(self: Context, p: Principal, req: dict | BaseModel | None = None) -> dict:
             rid = request_id()
             try:
-                with telemetry.span(f"cxi.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):
+                with telemetry.span(f"cx.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):
                     self.limiter.check(p.agent)
                     out = fn(self, p, _validate(schema, req))
-            except CXIError as e:
+            except CXError as e:
                 e.request_id = rid
                 if audit:
                     self._audit(rid, p, fn.__name__, [], error=e.code)
@@ -126,26 +126,26 @@ class Context:
         # Unknown and unauthorised spaces get the same answer, so existence is never revealed.
         for s in requested:
             if s not in allowed:
-                raise CXIError("forbidden", f"space '{s}' is not accessible")
+                raise CXError("forbidden", f"space '{s}' is not accessible")
         return list(dict.fromkeys(requested))
 
     def _require_write(self, p: Principal, space_id: str) -> None:
         if not self.policy.allows(p, space_id, "write"):
-            raise CXIError("forbidden", f"space '{space_id}' is not writable")
+            raise CXError("forbidden", f"space '{space_id}' is not writable")
 
     def _require_admin(self, p: Principal) -> None:
         if not self.cfg.admin or not p.can(self.cfg.admin):
-            raise CXIError("forbidden", "admin access required")
+            raise CXError("forbidden", "admin access required")
 
     # Operations
 
     @operation(Empty, audit=False)
     def capabilities(self, p, req) -> dict:
-        return {"cxi_version": CXI_VERSION, "provider": {"name": "cx", "version": VERSION},
+        return {"spec_version": SPEC_VERSION, "provider": {"name": "cx", "version": VERSION},
                 "operations": OPERATIONS,
                 "search": {"modes": self.modes, "max_top_k": self.cfg.max_top_k, "supports_token_budget": True,
                            "supports_filters": True, "filters": ["source", "updated_after"]},
-                "bindings": ["mcp", "rest"]}
+                "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1"}
 
     @operation(Empty)
     def list_spaces(self, p, req) -> dict:
@@ -164,12 +164,12 @@ class Context:
     @operation(AugmentRequest)
     def augment(self, p, req: AugmentRequest) -> dict:
         """Add cited, permission-filtered context to a chat-completions request."""
-        body = req.model_dump(exclude={"cxi"})
+        body = req.model_dump(exclude={"retrieval"})
         asked = [q for m in body["messages"] if m.get("role") == "user" and (q := _text(m.get("content")).strip())]
         if not asked:
             return {"body": body, "results": []}
         question = self.rewriter.rewrite(asked)
-        found = self._search(p, SearchRequest(query=question, **req.cxi.model_dump()))["results"]
+        found = self._search(p, SearchRequest(query=question, **req.retrieval.model_dump()))["results"]
         if found:
             at = next((i for i, m in enumerate(body["messages"]) if m.get("role") != "system"), len(body["messages"]))
             body["messages"].insert(at, {"role": "system", "content": f"{PREAMBLE}\n\n{cite(found)}"})
@@ -182,7 +182,7 @@ class Context:
         top_k = min(req.top_k or self.cfg.default_top_k, self.cfg.max_top_k)
         mode = req.mode or self.modes[-1]
         if mode not in self.modes:
-            raise CXIError("invalid_request", f"mode '{mode}' is not supported; available: {self.modes}")
+            raise CXError("invalid_request", f"mode '{mode}' is not supported; available: {self.modes}")
         query = "" if mode == "vector" else req.query
         vector = self._embed(req.query) if mode != "keyword" else None
         pool = max(top_k * 3, top_k + 10)  # headroom for de-duplication and reranking
@@ -202,7 +202,7 @@ class Context:
             wanted = req.section.lower()
             chunks = [c for c in chunks if wanted in (h.lower() for h in c.metadata["heading_path"])]
         if not chunks:
-            raise CXIError("not_found", f"document '{req.document_id}' not found")
+            raise CXError("not_found", f"document '{req.document_id}' not found")
         content, flags = guard("\n\n".join(c.text for c in chunks), self.guardrails)
         content, flags, used = self._fit(content, flags, req.token_budget)
         meta = {k: v for k, v in chunks[0].metadata.items() if k not in ("heading_path", "content_hash")}
@@ -214,7 +214,7 @@ class Context:
         spaces, top_k = self.readable(p), min(req.top_k, self.cfg.max_top_k)
         found = self.store.chunks(spaces, p.sets(), chunk_id=req.chunk_id)
         if not found:
-            raise CXIError("not_found", f"chunk '{req.chunk_id}' not found")
+            raise CXError("not_found", f"chunk '{req.chunk_id}' not found")
         source = found[0]
         body = source.text.split("\n\n", 1)[-1]
         query = " ".join(re.findall(r"\w+", body)[:30]) or source.text
@@ -270,7 +270,7 @@ class Context:
         """Text-to-SQL: an LLM writes the SELECT from the visible schemas, then it runs read-only."""
         visible = self.tables.visible(self._scope(p, req.spaces), p.sets())
         if not visible:
-            raise CXIError("not_found", "no tables are available to you")
+            raise CXError("not_found", "no tables are available to you")
         schema = "\n".join(f"{t['table']}({', '.join(c['name'] for c in t['columns'])})"
                            for t in self.tables.schema(visible))
         sql = chat(self.cfg, "Write one SQLite SELECT statement that answers the question using only these "
@@ -288,7 +288,7 @@ class Context:
     def delete_document(self, p, req: DocumentRef) -> dict:
         found = self.store.chunks(self.readable(p), p.sets(), document_id=req.document_id)
         if not found:
-            raise CXIError("not_found", f"document '{req.document_id}' not found")
+            raise CXError("not_found", f"document '{req.document_id}' not found")
         space_id = found[0].space_id
         self._require_write(p, space_id)
         self.store.delete_document(space_id, req.document_id)
@@ -301,7 +301,7 @@ class Context:
         return {"chunks": self.pipeline.sync()}
 
     def health(self) -> dict:
-        return {"status": "ok", "version": VERSION, "cxi_version": CXI_VERSION,
+        return {"status": "ok", "version": VERSION, "spec_version": SPEC_VERSION,
                 "components": {"store": self.cfg.backend, **{k: state() for k, state in self.components.items()}}}
 
     # Assembly
