@@ -9,7 +9,7 @@ src/cxd/
     v1/                REST at /cx/v1: routes.py, schemas.py, dependencies.py (bearer auth)
   core/                model, config, security (JWT identity, grants/OPA policy), logging (OpenTelemetry), plugins, llm
   gateway/             main.py (build_app), routes.py (chat passthrough, A2A), middleware.py (rate limits, guardrails)
-  services/            context.py (the operations)
+  services/            context.py (the operations), memory.py (memory plugins)
     ingest/            pipeline, connectors (files, GitHub, Confluence), parsers, chunkers, enrichment
     retrieval/         embeddings, reranking, token budgets, SQL tables
     quality/           golden-set evaluation, embedding fine-tuning
@@ -27,6 +27,8 @@ frontend/              reserved for the web UI
 ```
 
 ## Tests and checks
+
+The package stays under 3,000 lines of Python (`src/**/*.py`, counted with `wc -l`) until 1.0. CI fails above that.
 
 ```bash
 .venv/bin/pytest -q                   # unit + contract tests (sqlite, in-memory qdrant)

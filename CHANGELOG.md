@@ -7,19 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- `LICENSE` (Apache 2.0, copyright CXT2), a copyright header in every source file, and a `Makefile`.
+## [0.0.3] - 2026-11-18
 
-### Removed
-- The bundled conformance kit. The test suite already checks the same rules against every backend.
-- Superseded planning documents (`docs/superpowers/`, `docs/context-gateway-design.md`). `CXI.md` and `docs/` replace them.
-- Dead code: an unused token-estimate alias, unused guardrail defaults, unused `content_types` and `applies_to` attributes, and the unused `since` parameter on connectors.
+Context Gateway now has a memory layer and follows CXI 0.3.0. CXI 0.3.0 is additive, so 0.0.2 clients keep working. The Python package moves to `src/cxd/`, which changes import paths.
+
+### Added
+- Memory, in the spirit of mem0: `remember`, `recall` and `forget` over REST (`/cx/v1/memories`), MCP and `capabilities`. A memory belongs to exactly one agent acting for one user. It never appears in knowledge operations.
+- `augment` and the chat passthrough add the caller's relevant memories in their own fenced block. Set `retrieval.memory: false` to skip it, and `retrieval.remember: true` to remember the latest user message.
+- A `memory` plug point (`pipeline.memory`): `verbatim` (the default; it replaces near-duplicates) or `llm` (an LLM extracts facts, then adds, updates or deletes memories).
+- `CXI.md` 0.3.0: the memory operations (section 4.11), their REST paths, and a "Memory" conformance level.
+- `LICENSE` (Apache 2.0, copyright CXT2), a copyright header in every source file, and a `Makefile`.
+- A CI gate that keeps `src/` under 3,000 lines of Python until 1.0.
 
 ### Changed
 - The plugin protocols are now used as type contracts in the pipeline and the context.
 - The Python package is now `cxd` (imported as `from cxd.core ...`). The product, the `cx` command, `cx.yaml` and the `/cx/v1` API are unchanged.
 - The repository follows a standard layout: the package lives in `src/cxd/` (`api/`, `core/`, `gateway/`, `services/`, `db/`), deployment files in `deploy/`, sample data in `examples/`, the smoke test in `scripts/`, and tests in `tests/test_api/` and `tests/test_services/`. Imports move accordingly, for example `cxd.services.context`, `cxd.db.crud` and `cxd.core.security`. Plugin names in `cx.yaml` are unchanged.
 - The product is now named Context Gateway, and its distribution package is `context-gateway`. `cx` remains its short name: the `cx` command, `cx.yaml`, `/cx/v1`, `cx://` and the `cx` token audience are unchanged.
+- The CLI is built on Typer, rate limits on `limits`, and the HTML parser on `markdownify`. HTML emphasis now survives as Markdown (`**bold**`).
+- Plugins receive the configuration when their constructor takes a `cfg` argument. `accepts_context` is no longer needed.
+- A `null` value in `cx.yaml` now falls back to that setting's default.
+- Stores share one implementation of `doc_hash` and `documents`, so each backend implements two methods fewer.
+
+### Removed
+- The bundled conformance kit. The test suite already checks the same rules against every backend.
+- Superseded planning documents (`docs/superpowers/`, `docs/context-gateway-design.md`). `CXI.md` and `docs/` replace them.
+- Dead code: an unused token-estimate alias, unused guardrail defaults, unused `content_types` and `applies_to` attributes, and the unused `since` parameter on connectors.
 
 ## [0.0.2] - 2026-11-18
 
@@ -99,6 +112,7 @@ The first release of cx, a context gateway for AI agents. It implements the Cont
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/thev1ndu/cx/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/thev1ndu/cx/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/thev1ndu/cx/releases/tag/v0.0.1
