@@ -1,0 +1,24 @@
+# Golden set: real questions, who asks them, and what must (or must never) come back.
+cases:
+  - query: how do I roll back a bad release
+    as: {agent: dev-assistant, groups: [engineering]}
+    expect: [service-deployment]
+  - query: what should I check before deploying
+    as: {agent: dev-assistant, groups: [engineering]}
+    expect: [service-deployment]
+  - query: how long should I watch the canary
+    as: {agent: dev-assistant, groups: [engineering]}
+    expect: [service-deployment]
+  - query: what happened with the leaked deploy token
+    as: {agent: sec-assistant, groups: [engineering, security]}
+    expect: [security-incident-review]
+  - query: what happened with the leaked deploy token
+    as: {agent: dev-assistant, groups: [engineering]}
+    forbid: [security-incident-review]
+  - query: how do I get database access as a new hire
+    as: {agent: random-bot}
+    expect: [onboarding]
+    forbid: [service-deployment, security-incident-review]
+  - query: set up the vendor webhook
+    as: {agent: random-bot}
+    expect: [vendor-integrations]

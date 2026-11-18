@@ -1,0 +1,15 @@
+{
+  "apiVersion": "gateway.api-platform.wso2.com/v1",
+  "kind": "Mcp",
+  "metadata": { "name": "cx-mcp-v1" },
+  "spec": {
+    "displayName": "cx context",
+    "version": "v1",
+    "context": "/cx",
+    "specVersions": ["2025-06-18"],
+    "upstream": { "url": "http://provider:8080" },
+    "tools": [],
+    "resources": [],
+    "prompts": []
+  }
+}

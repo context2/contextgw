@@ -1,0 +1,23 @@
+{
+  "apiVersion": "gateway.api-platform.wso2.com/v1",
+  "kind": "RestApi",
+  "metadata": { "name": "cxi-v1" },
+  "spec": {
+    "displayName": "CXI",
+    "version": "v1",
+    "context": "/cxi/v1",
+    "upstream": { "main": { "url": "http://provider:8080/cxi/v1" } },
+    "operations": [
+      { "method": "GET", "path": "/capabilities" },
+      { "method": "GET", "path": "/spaces" },
+      { "method": "POST", "path": "/search" },
+      { "method": "GET", "path": "/graph" },
+      { "method": "GET", "path": "/documents/{document_id}" },
+      { "method": "POST", "path": "/documents" },
+      { "method": "DELETE", "path": "/documents/{document_id}" },
+      { "method": "GET", "path": "/chunks/{chunk_id}/related" },
+      { "method": "GET", "path": "/health" },
+      { "method": "GET", "path": "/openapi.json" }
+    ]
+  }
+}

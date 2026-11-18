@@ -1,0 +1,34 @@
+# WSO2 AI Gateway x cx: MCP on http://localhost:8080/cx/mcp, REST on http://localhost:8080/cxi/v1.
+# Uses WSO2's own release bundle for the gateway services; see README.md for the two setup steps.
+name: cx-wso2
+
+services:
+  provider:
+    extends: { file: ../../compose.yaml, service: provider }
+    ports: !reset []
+    networks: [gateway-network]
+
+  gateway-controller:
+    extends: { file: "${WSO2_GATEWAY_DIR:-./wso2apip-ai-gateway-1.2.0}/docker-compose.yaml", service: gateway-controller }
+
+  gateway-runtime:
+    extends: { file: "${WSO2_GATEWAY_DIR:-./wso2apip-ai-gateway-1.2.0}/docker-compose.yaml", service: gateway-runtime }
+
+  register:
+    image: curlimages/curl:8.10.1
+    entrypoint: ["sh", "/wso2/register.sh"]
+    environment:
+      CONTROLLER: http://gateway-controller:9090/api/management/v1
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?export the admin password printed by WSO2 scripts/setup.sh}
+    volumes: ["./:/wso2:ro"]
+    networks: [gateway-network]
+    depends_on:
+      provider: { condition: service_healthy }
+      gateway-controller: { condition: service_started }
+
+volumes:
+  controller-data: {}
+
+networks:
+  gateway-network: {}

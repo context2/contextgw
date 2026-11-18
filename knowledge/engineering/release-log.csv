@@ -1,0 +1,7 @@
+service,date,status,duration_min,rolled_back
+payments,2026-10-01,success,12,no
+payments,2026-10-08,failed,31,yes
+search,2026-10-09,success,9,no
+payments,2026-10-15,success,14,no
+search,2026-10-20,failed,22,yes
+checkout,2026-10-22,success,11,no

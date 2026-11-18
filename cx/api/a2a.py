@@ -1,0 +1,40 @@
+"""A2A binding: an agent card and JSON-RPC `message/send`, answering with cited search results."""
+from __future__ import annotations
+
+from uuid import uuid4
+
+from cx.core.context import Context, cite
+from cx.core.model import VERSION, CXIError, Principal
+
+
+def card(base_url: str) -> dict:
+    return {
+        "protocolVersion": "0.3.0", "name": "cx", "version": VERSION, "url": f"{base_url}/a2a",
+        "description": "Finds permission-filtered, cited knowledge from the organisation's knowledge spaces.",
+        "preferredTransport": "JSONRPC", "capabilities": {"streaming": False},
+        "defaultInputModes": ["text/plain"], "defaultOutputModes": ["text/plain", "application/json"],
+        "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}},
+        "security": [{"bearer": []}],
+        "skills": [{"id": "search", "name": "Search knowledge", "tags": ["knowledge", "rag"],
+                    "description": "Answers with the most relevant cited passages the caller may read.",
+                    "examples": ["How do I roll back a deployment?"]}],
+    }
+
+
+def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
+    """One JSON-RPC request in, one JSON-RPC response out."""
+    reply = {"jsonrpc": "2.0", "id": rpc.get("id")}
+    if rpc.get("method") != "message/send":
+        return reply | {"error": {"code": -32601, "message": "method not found; supported: message/send"}}
+    message = (rpc.get("params") or {}).get("message") or {}
+    question = " ".join(part.get("text", "") for part in message.get("parts", []) if part.get("kind") == "text")
+    options = (rpc.get("params") or {}).get("metadata") or {}
+    try:
+        found = ctx.search(p, {"query": question, "spaces": options.get("spaces"), "top_k": options.get("top_k", 5)})
+    except CXIError as e:
+        return reply | {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
+                                  "data": e.body()}}
+    text = cite(found["results"]) or "No accessible knowledge matched."
+    return reply | {"result": {"kind": "message", "role": "agent", "messageId": uuid4().hex,
+                               "contextId": message.get("contextId"),
+                               "parts": [{"kind": "text", "text": text}, {"kind": "data", "data": found}]}}

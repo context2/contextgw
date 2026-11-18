@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+# agentgateway 1.7: exposes cx's MCP tools; cx re-validates every token itself.
+mcp:
+  port: 3000
+  policies:
+    jwtAuth:
+      mode: strict
+      issuer: https://dev.local
+      audiences: [cxi-provider]
+      jwks:
+        file: /config/jwks.json
+    backendAuth:
+      passthrough: {}
+  targets:
+    - name: cxi
+      mcp:
+        host: http://provider:8080/mcp

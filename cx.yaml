@@ -1,0 +1,74 @@
+# cx configuration. Every plug point takes a built-in name or "package.module:Class".
+# Grants: agent:<sub>, user:<sub>, group:<name>, or "*" for any authenticated caller.
+# Document front-matter `acl.read` narrows access within a space.
+
+identity:
+  issuer: https://dev.local  # your IdP issuer
+  audience: cxi-provider
+  jwks: .cx/jwks.json  # or https://<idp>/.well-known/jwks.json
+
+storage:
+  backend: sqlite  # sqlite | postgres | qdrant
+  db: .cx/cx.db  # sqlite
+  # dsn: env:CX_PG_DSN  # postgres with pgvector
+  # url: http://localhost:6333  # qdrant
+  # collection: cx  # qdrant
+  audit: .cx/audit.jsonl
+
+limits:
+  max_top_k: 50
+  default_top_k: 10
+  rate_per_minute: 0  # per agent; 0 disables
+  # rate_store: valkey://localhost:6379  # share limits across replicas
+
+pipeline:
+  sync_interval: 300  # seconds; 0 disables background sync
+  embedder: auto  # auto (local MiniLM if installed) | null | a model id | ./models/cx-embedder
+  reranker: null  # e.g. cross-encoder
+  tokenizer: chars  # chars | tiktoken
+  guardrails: [secrets-redaction, prompt-injection-scan]  # + pii-redaction | presidio-pii
+  parsers: {}  # content type -> parser, e.g. {application/pdf: docling}
+  analyzer: english  # english | simple | snowball:<language> (e.g. snowball:spanish)
+  contextualizer: lead  # lead | none | llm
+  extractor: links  # links | llm
+  rewriter: conversation  # conversation | llm
+  freshness_half_life_days: 365  # 0 disables the freshness boost
+  golden: eval/golden.yaml
+
+policy: grants  # grants | {type: opa, url: http://opa:8181/v1/data/cx/allow}
+
+events:
+  nats: null  # e.g. nats://localhost:4222
+
+telemetry:
+  otlp_endpoint: null  # e.g. http://otel-collector:4318
+
+llm:  # optional: point a gateway's LLM route at cx; context is added, then forwarded
+  upstream: null  # e.g. https://api.openai.com/v1
+  api_key: null  # e.g. env:OPENAI_API_KEY
+  model: gpt-4o-mini  # for LLM-backed plugins and text-to-SQL
+
+admin: [group:cx-admins]  # may call POST /cxi/v1/admin/sync
+
+spaces:
+  engineering:
+    name: Engineering
+    description: Service guides, architecture and incident reviews
+    read: [group:engineering, agent:dev-assistant]
+    write: [group:engineering]
+    path: knowledge/engineering
+    chunker: headings  # headings | whole | code
+    # connectors:
+    #   - {type: github, repo: acme/platform, path: docs, token: env:GITHUB_TOKEN}
+    #   - {type: confluence, base_url: https://acme.atlassian.net/wiki, space_key: ENG,
+    #      user: env:CONFLUENCE_USER, token: env:CONFLUENCE_TOKEN}
+  company:
+    name: Company
+    description: Onboarding, policies and vendor notes for everyone
+    read: ["*"]
+    path: knowledge/company
+  finance:
+    name: Finance
+    description: Budgets and forecasts
+    read: [group:finance]
+    write: [group:finance]

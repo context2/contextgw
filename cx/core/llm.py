@@ -1,0 +1,21 @@
+"""Minimal chat-completions client for the optional LLM-backed plugins (llm.upstream)."""
+from __future__ import annotations
+
+import httpx
+
+from cx.core.config import Config
+from cx.core.model import CXIError
+
+
+def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
+    if not cfg.llm_upstream:
+        raise CXIError("unavailable", "this feature needs llm.upstream in cx.yaml")
+    headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
+    body = {"model": cfg.llm_model, "temperature": 0, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    try:
+        r = httpx.post(f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=60)
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"].strip()
+    except (httpx.HTTPError, KeyError, IndexError) as e:
+        raise CXIError("unavailable", f"LLM call failed: {e}") from None

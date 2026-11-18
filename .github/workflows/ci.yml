@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_PASSWORD: cx, POSTGRES_DB: cx }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+      qdrant:
+        image: qdrant/qdrant:v1.15.1
+        ports: ["6333:6333"]
+      nats:
+        image: nats:2.11
+        ports: ["4222:4222"]
+      valkey:
+        image: valkey/valkey:8.1
+        ports: ["6379:6379"]
+    env:
+      CX_PG_DSN: postgresql://postgres:cx@localhost:5432/cx
+      CX_QDRANT_URL: http://localhost:6333
+      CX_NATS_URL: nats://localhost:4222
+      CX_VALKEY_URL: valkey://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e ".[dev,postgres,qdrant,nats,otel,tiktoken,valkey]"
+      - run: ruff check .
+      - run: pytest -q
+      - name: Retrieval quality gate
+        run: cx eval --min-recall 0.9 --min-mrr 0.8
+      - name: CXI conformance
+        run: |
+          cx serve --port 8080 &
+          for i in $(seq 1 50); do curl -sf localhost:8080/cxi/v1/health && break; sleep 0.2; done
+          CXI_URL=http://localhost:8080 CXI_SPACE=engineering CXI_WRITER_GRANT=agent:dev-assistant \
+          CXI_WRITER_TOKEN=$(cx token dev-assistant --group engineering) CXI_OUTSIDER_TOKEN=$(cx token random-bot) \
+          pytest -q conformance
+
+  gateways:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        gateway: [kong, agentgateway]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e .
+      - run: CXT=cx gateways/smoke.sh ${{ matrix.gateway }}

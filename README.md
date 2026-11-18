@@ -1,0 +1,119 @@
+# cx
+
+[![Version](https://img.shields.io/badge/version-0.0.1-blue)](pyproject.toml)
+[![CXI](https://img.shields.io/badge/CXI-0.1.0-6f42c1)](docs/reference.md#conformance)
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](pyproject.toml)
+[![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-black)](docs/reference.md#every-way-in)
+[![License](https://img.shields.io/badge/license-Apache%202.0-green)](pyproject.toml)
+
+----
+
+cx is an open-source **context gateway for AI agents**. Agents ask it for knowledge. cx answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It sits behind any AI gateway (agentgateway, Kong, WSO2 AI Gateway, or none), and connecting one takes configuration only.
+
+cx implements the **Context Interface (CXI) 0.1**, a vendor-neutral contract for serving context to agents. Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
+
+```mermaid
+flowchart LR
+    agent["Agent"] -- "bearer JWT" --> gw
+
+    subgraph gw["Any AI gateway"]
+        direction TB
+        ag["agentgateway"]
+        kong["Kong"]
+        wso2["WSO2 AI Gateway"]
+    end
+
+    gw --> cx
+
+    subgraph cx["cx"]
+        direction TB
+        mcp["/mcp<br/>MCP tools, resources, prompts"]
+        rest["/cxi/v1<br/>REST + OpenAPI, SQL tables"]
+        augment["/cxi/v1/augment<br/>context for LLM requests"]
+        chat["/v1/chat/completions<br/>chat passthrough (optional)"]
+        a2a["/a2a<br/>agent-to-agent"]
+    end
+
+    cx --> store[("Knowledge spaces<br/>SQLite · Postgres · Qdrant")]
+```
+
+----
+
+## Why cx
+
+- **Isolation before ranking.** Access is enforced inside every store query. Ranking statistics come only from what the caller may read, so hidden documents can't change results, their order, or their scores.
+- **Delegation is an intersection.** An agent acting for a user sees only what both of them may read.
+- **Retrieval that holds up.** Hybrid search, contextual chunks, neighbour expansion, de-duplication, freshness, follow-up question handling, a knowledge graph, and read-only SQL over tables.
+- **Content is untrusted.** Secrets are redacted, prompt injections are flagged, and every read and denial is audited.
+- **Everything is a plug point.** Stores, connectors, parsers, chunkers, models, guardrails and policy are each chosen in `cx.yaml`. SQLite and keyword search work with no other services running.
+- **Proven, not promised.** One isolation contract runs against every backend. The release gate checks leaks and recall, and a black-box conformance kit can test any CXI provider.
+
+## To start using cx
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e .
+.venv/bin/cx serve                                        # REST + MCP on :8080
+```
+
+```bash
+TOKEN=$(.venv/bin/cx token dev-assistant --group engineering)   # local development token
+curl -s localhost:8080/cxi/v1/search -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
+```
+
+- **MCP clients:** connect to `http://localhost:8080/mcp` with the same bearer token.
+- **API docs:** browse them at `http://localhost:8080/cxi/v1/docs`.
+- **Behind a gateway:** run one of the stacks below.
+
+| Stack | Command |
+|---|---|
+| cx alone | `docker compose up --build` |
+| agentgateway × cx | `docker compose -f gateways/agentgateway/compose.yaml up --build` |
+| Kong × cx | `docker compose -f gateways/kong/compose.yaml up --build` |
+| WSO2 AI Gateway × cx | see [gateways/wso2](gateways/wso2/README.md) |
+
+Optional features are install extras: `.[vector]` (semantic search), `.[postgres]`, `.[qdrant]`, `.[nats]`, `.[otel]`, `.[train]`, or `.[all]`. Without them, cx falls back to built-in defaults.
+
+## To start developing cx
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -q                  # unit and contract tests
+.venv/bin/ruff check .
+gateways/smoke.sh kong               # a gateway stack end to end
+```
+
+The repository layout, the live-service test switches and the conformance kit are covered in [docs/development.md](docs/development.md).
+
+## Documentation
+
+| Topic | Where |
+|---|---|
+| Operations, bindings, MCP tools | [docs/reference.md](docs/reference.md#operations) |
+| Access model and identity | [docs/reference.md](docs/reference.md#access-model) |
+| Retrieval quality features | [docs/reference.md](docs/reference.md#retrieval-quality) |
+| Ingestion, evaluation and training pipelines | [docs/reference.md](docs/reference.md#pipelines) |
+| Plug points and configuration | [docs/reference.md](docs/reference.md#plug-points), [cx.yaml](cx.yaml) |
+| Conformance | [docs/reference.md](docs/reference.md#conformance) |
+| Development | [docs/development.md](docs/development.md) |
+
+## Project status
+
+cx is at **0.0.1**, an early release. APIs and configuration may change before 1.0.
+
+- **Verified end to end:** SQLite, Postgres + pgvector, Qdrant, NATS and Valkey (as live services), plus the agentgateway and Kong stacks.
+- **Tested against stand-ins only:** the WSO2 stack, the GitHub and Confluence connectors, and the LLM-backed plugins.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a pull request, make sure these pass:
+
+```bash
+ruff check . && pytest -q && cx eval --min-recall 0.9 --min-mrr 0.8
+```
+
+Code style: small modules, a one-line docstring for each public piece, short single-line comments, and a test for every behaviour.
+
+## License
+
+cx is licensed under the Apache License 2.0, as declared in [pyproject.toml](pyproject.toml).

@@ -1,0 +1,13 @@
+# cx on its own. Gateway stacks live in gateways/<name>/compose.yaml and extend this service.
+name: cx
+
+services:
+  provider:
+    build: .
+    image: cx:local
+    ports: ["8080:8080"]
+    volumes: ["./.cx:/app/.cx"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cxi/v1/health')"]
+      interval: 5s
+      retries: 20
