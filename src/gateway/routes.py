@@ -6,10 +6,10 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
-from cxd.api import a2a
-from cxd.api.v1.schemas import AugmentRequest
-from cxd.core.model import CXError
-from cxd.services.context import Context
+from cx.api import a2a
+from cx.api.v1.schemas import AugmentRequest
+from cx.core.model import CXError
+from cx.services.context import Context
 
 
 def gateway_router(ctx: Context, P) -> APIRouter:

@@ -8,16 +8,17 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from cxd.api.v1.schemas import IngestRequest
-from cxd.core import plugins
-from cxd.core.config import Config, Space
-from cxd.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
-from cxd.db.crud import BaseStore
-from cxd.db.models import configure, index_text
-from cxd.services.ingest.connectors import FilesConnector, sha256
+from cx.api.v1.schemas import IngestRequest
+from cx.core import plugins
+from cx.core.config import Config, Space
+from cx.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
+from cx.db.crud import BaseStore
+from cx.db.models import configure, index_text
+from cx.services.ingest.connectors import FilesConnector, sha256
 
 log = logging.getLogger("cx")
 
+BATCH = 256  # chunks per embedding call and write
 DEFAULT_PARSERS = {"text/csv": "csv", "text/markdown": "markdown", "text/plain": "text", "text/x-code": "text",
                    "text/html": "html", "application/pdf": "docling",
                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docling"}
@@ -37,6 +38,7 @@ class Pipeline:
                                   sort_keys=True)
         self.status: dict[str, dict] = {}  # space -> last sync: when, chunks written, failed connectors
         self.changed: Callable[[], None] = lambda: None  # called after any write, e.g. to drop cached results
+        self.buffer: list[Chunk] = []  # indexed chunks waiting for one batched embedding call
         self.lock = threading.RLock()  # one writer at a time, so pushes never land in a version a sync then drops
         configure(cfg.analyzer)
 
@@ -44,8 +46,9 @@ class Pipeline:
         found = [FilesConnector(space.path)] if space.path else []
         return found + [plugins.load("connector", spec) for spec in space.connectors]
 
-    def index(self, doc: SourceDocument, space_id: str, force: bool = False) -> int:
-        """Index one document; skipped when content, chunker and model are unchanged (unless forced)."""
+    def index(self, doc: SourceDocument, space_id: str, force: bool = False, known: dict | None = None) -> int:
+        """Index one document; skipped when content, chunker and model are unchanged (unless forced). `known`
+        holds the space's content hashes, fetched once per sync. Chunks are buffered until `flush`."""
         parser = self.parsers.get(doc.content_type)
         if parser is None:
             log.warning("no parser for %s (%s); skipped", doc.content_type, doc.document_id)
@@ -53,7 +56,8 @@ class Pipeline:
         model = self.embedder.model_id if self.embedder else ""
         key = f"{doc.content_hash}:{model}:{self.cfg.spaces[space_id].chunker}:{self.version}"
         doc.content_hash = sha256(key.encode())
-        if not force and self.store.doc_hash(space_id, doc.document_id) == doc.content_hash:
+        known = self.store.hashes(space_id) if known is None else known
+        if not force and known.get(doc.document_id) == doc.content_hash:
             return 0
         parsed = parser.parse(doc)
         chunks = self.chunkers[space_id].chunk(parsed, doc, space_id)
@@ -68,9 +72,17 @@ class Pipeline:
         graph = self.extractor.extract(doc, parsed)
         for c in chunks:
             c.metadata.update(graph, context=self.contextualizer.context(doc, parsed, c.text))
-        self.store.upsert(chunks, self.embedder.embed([index_text(c) for c in chunks]) if self.embedder else None)
-        self.changed()
+        self.buffer += chunks
+        if len(self.buffer) >= BATCH:
+            self.flush()
         return len(chunks)
+
+    def flush(self) -> None:
+        """Embed and write the buffered chunks: one embedding call per batch, not per document."""
+        if self.buffer:
+            chunks, self.buffer = self.buffer, []
+            self.store.upsert(chunks, self.embedder.embed([index_text(c) for c in chunks]) if self.embedder else None)
+            self.changed()
 
     def push(self, req: IngestRequest, source: str = "push") -> int:
         """Index a document pushed by a client or an event, through the same pipeline as connectors."""
@@ -80,7 +92,9 @@ class Pipeline:
         doc = SourceDocument(req.document_id, req.title or req.document_id, raw, req.content_type,
                              {"read": req.acl.read}, meta, sha256(raw + json.dumps(req.acl.read).encode()))
         with self.lock:
-            return self.index(doc, req.space_id)
+            written = self.index(doc, req.space_id)
+            self.flush()
+            return written
 
     def sync(self, force: bool = False, spaces: list[str] | None = None) -> int:
         """Incremental sync of every space (or the given ones); `force` re-indexes unchanged documents too.
@@ -97,15 +111,16 @@ class Pipeline:
             return 0
         if keep:
             self.store.begin(space.space_id)
-        seen, failed, written = defaultdict(set), set(), 0
+        seen, failed, written, known = defaultdict(set), set(), 0, self.store.hashes(space.space_id)
         for connector in self.connectors(space):
             try:
                 for doc in connector.list_changes():
                     seen[connector.name].add(doc.document_id)
-                    written += self.index(doc, space.space_id, force)
+                    written += self.index(doc, space.space_id, force, known)
             except Exception:
                 failed.add(connector.name)
                 log.exception("connector %s failed for space %s", connector.name, space.space_id)
+        self.flush()
         for source, ids in seen.items():
             if source not in failed:
                 for gone in self.store.documents(space.space_id, source) - ids:

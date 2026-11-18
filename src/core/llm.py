@@ -3,8 +3,8 @@
 
 import httpx
 
-from cxd.core.config import Config
-from cxd.core.model import CXError
+from cx.core.config import Config
+from cx.core.model import CXError
 
 
 def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:

@@ -8,9 +8,9 @@ import logging
 
 from pydantic import ValidationError
 
-from cxd.api.v1.schemas import IngestRequest
-from cxd.core.model import CXError
-from cxd.services.context import Context
+from cx.api.v1.schemas import IngestRequest
+from cx.core.model import CXError
+from cx.services.context import Context
 
 INGEST, AUDIT = "cx.ingest", "cx.audit"
 log = logging.getLogger("cx")

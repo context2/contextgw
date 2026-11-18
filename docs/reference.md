@@ -1,6 +1,6 @@
 # Context Gateway reference
 
-This is the detailed reference for Context Gateway 0.0.5, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.6, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
@@ -94,14 +94,14 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 
 ### Space versions
 
-Each sync that changes a space builds the next version (`v1`, `v2`, …) as a full copy, and switches to it only when every connector of the space succeeded. Readers never see a half-built version. A version is copied from the active one on the sync's first write, inside the database, vectors included, so a sync that changes nothing creates no version.
+Each sync that changes a space builds the next version (`v1`, `v2`, …) and switches to it only when every connector of the space succeeded. Readers never see a half-built version. A version starts as a copy-on-write copy of the active one on the sync's first write: it shares every unchanged chunk, vector and grant, so only the changed documents take new space. A sync that changes nothing creates no version.
 
 - **Rollback** serves an earlier version at once and *pins* the space: syncs skip it until `resume`, then build on the version being served.
 - **Snapshots** freeze the current content as a labelled version that is never pruned; work continues on a copy.
 - **Pruning** keeps `versions.keep` versions per space (5 by default) plus every labelled one. `keep: 0` turns versioning off.
 - Pushes (`ingest`, NATS) and deletions change the active version in place, and wait for any running sync of the space.
 - Other replicas pick up a rollback within about five seconds. Memories are not versioned.
-- Storage: each kept version is a full copy of the space.
+- Storage: one copy of each distinct chunk, plus one small membership row per chunk per version.
 
 ## Retrieval quality
 
@@ -173,6 +173,7 @@ events:
   nats: nats://localhost:4222
 ```
 
+- **Performance.** Reads take no lock. SQLite keeps vectors in memory and scores only the rows the caller may see. Postgres takes the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25. Syncs look up all document hashes in one query and embed chunks in batches of 256. `scripts/bench.py` measures search, versioning and sync at any size.
 - **Ranking is shared.** Backends only return candidates the caller may see, and BM25 and fusion run in one place. Every backend therefore ranks the same way and passes the same isolation contract (`tests/test_services/test_stores.py`).
 - **NATS never blocks.** The connection retries in the background. Search keeps working while NATS is down, and events resume when it returns. Messages on `cx.ingest` look like `{"op": "upsert" | "delete", "space_id", "document_id", "content", "acl"}` and go through the same pipeline as files.
 

@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import pytest
 
-from cxd.core.model import CXError, Principal
-from cxd.db.crud import SqliteStore
-from cxd.services.context import Context
+from cx.core.model import CXError, Principal
+from cx.db.crud import SqliteStore
+from cx.services.context import Context
 
 from ..conftest import DEV, ROOT
 

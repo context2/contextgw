@@ -8,7 +8,7 @@ from limits import RateLimitItemPerDay, RateLimitItemPerMinute
 from limits.storage import storage_from_string
 from limits.strategies import FixedWindowRateLimiter
 
-from cxd.core.model import CXError
+from cx.core.model import CXError
 
 
 class RateLimiter:

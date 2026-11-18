@@ -6,11 +6,11 @@ from dataclasses import replace
 
 import pytest
 
-from cxd.core.model import Chunk, CXError
-from cxd.db.crud import open_store
-from cxd.services.context import Context
-from cxd.services.ingest.pipeline import sync
-from cxd.services.quality import evaluate, load_cases
+from cx.core.model import Chunk, CXError
+from cx.db.crud import open_store
+from cx.services.context import Context
+from cx.services.ingest.pipeline import sync
+from cx.services.quality import evaluate, load_cases
 
 from ..conftest import ROOT, HashEmbedder
 
@@ -37,7 +37,7 @@ def store(backend_cfg):
     yield s
     if backend_cfg.backend == "postgres":
         with s.engine.begin() as cx:
-            cx.exec_driver_sql(f"TRUNCATE cxd_chunks, cxd_grants, {s.v.name}")
+            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {s.v.name}")
 
 
 def chunk(cid, doc, space, text, read=("*",)):
@@ -168,3 +168,31 @@ def test_failed_builds_are_dropped_and_pruning_keeps_labels(store):
     assert sorted(ids(store.search("gamma", None, ["a"], PUBLIC, {}, 10))) == ["x0", "x1", "x2", "x3"]
     with pytest.raises(CXError):
         store.rollback("a", "v3")  # pruned
+
+
+def test_hashes_documents_and_entity_links(store):
+    put(store, Chunk("c1", "d1", "a", "alpha", {"source": "test", "content_hash": "h1", "entities": ["service:pay"]},
+                     {"read": ["*"]}),
+        Chunk("c2", "d2", "a", "beta", {"source": "other", "content_hash": "h2", "entities": ["team:sre"]},
+              {"read": ["group:x"]}))
+    assert store.hashes("a") == {"d1": "h1", "d2": "h2"}
+    assert store.documents("a", "other") == {"d2"}
+    assert store.linked(["a"], PUBLIC, {"service:pay", "team:sre"}) == {"d1"}  # d2 is hidden from this caller
+    assert store.linked(["a"], [["group:x"]], {"team:sre"}) == {"d2"}
+
+
+def test_versions_share_content_rows(cfg):
+    import sqlalchemy as sa
+
+    store = open_store(cfg)
+
+    def rows() -> int:
+        return store._rows(sa.select(sa.func.count().label("n")).select_from(store.t))[0]["n"]
+
+    put(store, chunk("c1", "d1", "a", "one"), chunk("c2", "d2", "a", "two"))
+    store.snapshot("a", "frozen")  # two versions now, still one copy of the content
+    assert rows() == 2 and len(store.versions("a")["versions"]) == 2
+    store.begin("a")
+    put(store, chunk("c3", "d3", "a", "three"))
+    store.finish("a", ok=True, keep=5)
+    assert rows() == 3  # only the new document added content

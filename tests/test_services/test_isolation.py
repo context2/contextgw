@@ -2,7 +2,7 @@
 """Isolation guarantees: hidden content never leaks, not even through ranking."""
 import pytest
 
-from cxd.core.model import CXError, Principal
+from cx.core.model import CXError, Principal
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 

@@ -4,10 +4,10 @@
 import posixpath
 import re
 
-from cxd.core.config import Config
-from cxd.core.llm import LlmPlugin
-from cxd.core.model import SourceDocument
-from cxd.db.models import terms
+from cx.core.config import Config
+from cx.core.llm import LlmPlugin
+from cx.core.model import SourceDocument
+from cx.db.models import terms
 
 _LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+\.md)(?:#[^)]*)?\)|\[\[([^\]|#]+)")
 _FOLLOW_UP = re.compile(r"\b(it|its|that|this|they|them|those|these|there|he|she)\b", re.I)

@@ -8,9 +8,9 @@ from typing import Annotated
 
 import typer
 
-from cxd.core import config, security
-from cxd.core.config import Config
-from cxd.core.model import CXError
+from cx.core import config, security
+from cx.core.config import Config
+from cx.core.model import CXError
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
@@ -31,14 +31,14 @@ def serve(host: str = os.environ.get("HOST", "0.0.0.0"), port: int = int(os.envi
     """Run the REST + MCP server (the default)."""
     import uvicorn
 
-    from cxd.gateway.main import build_app
+    from cx.gateway.main import build_app
     uvicorn.run(build_app(state["cfg"]), host=host, port=port)
 
 
 def synced(embedder=None):
     """The configured store, synced with the given embedder (none: keyword only)."""
-    from cxd.db.crud import open_store
-    from cxd.services.ingest.pipeline import sync
+    from cx.db.crud import open_store
+    from cx.services.ingest.pipeline import sync
     store = open_store(state["cfg"], embedder and embedder.dimensions)
     return store, sync(store, state["cfg"], embedder)
 
@@ -46,15 +46,15 @@ def synced(embedder=None):
 @app.command()
 def reindex():
     """Sync knowledge into the store and exit."""
-    from cxd.services.retrieval.models import load_embedder
+    from cx.services.retrieval.models import load_embedder
     print(f"indexed {synced(load_embedder(state['cfg']))[1]} chunks")
 
 
 @app.command("eval")
 def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min_mrr: float = 0.0):
     """Score retrieval on the golden set; non-zero exit on leaks or low scores."""
-    from cxd.services.quality import evaluate_with, load_cases, passed
-    from cxd.services.retrieval.models import load_embedder
+    from cx.services.quality import evaluate_with, load_cases, passed
+    from cx.services.retrieval.models import load_embedder
     cfg = state["cfg"]
     report = evaluate_with(cfg, load_embedder(cfg), load_cases(golden or cfg.golden), k)
     print(json.dumps(report, indent=2))
@@ -65,8 +65,8 @@ def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min
 def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "models/cx-embedder", epochs: int = 1,
           batch_size: int = 16, golden: str | None = None, k: int = 5):
     """Fine-tune the embedding model on your knowledge, then compare."""
-    from cxd.services.quality import evaluate_with, finetune, load_cases, training_pairs
-    from cxd.services.retrieval.models import SentenceEmbedder
+    from cx.services.quality import evaluate_with, finetune, load_cases, training_pairs
+    from cx.services.retrieval.models import SentenceEmbedder
     cfg, (store, _) = state["cfg"], synced()
     pairs = training_pairs(store, list(cfg.spaces))
     print(f"training on {len(pairs)} pairs from {len(cfg.spaces)} spaces")
@@ -80,8 +80,8 @@ def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "mode
 
 def versioned(space: str, action: str, *args) -> None:
     """Run one version action on a space through the configured store, and print its registry."""
-    from cxd.db.crud import open_store
-    from cxd.services.retrieval.models import load_embedder
+    from cx.db.crud import open_store
+    from cx.services.retrieval.models import load_embedder
     cfg = state["cfg"]
     if space not in cfg.spaces:
         sys.exit(f"unknown space '{space}'")

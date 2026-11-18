@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-11-18
+
+Performance work across the store, sync and tables, and the package is renamed from `cxd` to `cx`.
+
+### Changed
+- **The Python package is now `cx`** (`from cx.core ...`, plugin paths `cx.services...`). No `cxd` name remains.
+- Versions are copy-on-write. SQL content rows are immutable and shared through a membership table, so a version copy writes one small row per chunk, and history costs only the changed documents. Qdrant points list the versions holding them, so copies rewrite payloads, never vectors.
+- Reads take no lock. Only writes are serialized.
+- SQLite vector search keeps all vectors in an in-memory matrix, scores only the caller's visible rows, and then fetches just the top hits.
+- Postgres keyword search takes the top 1,000 candidates by `ts_rank` before BM25. `ts_rank` uses term frequency only, so hidden documents still can't influence ranking.
+- `get_related` finds documents that share an entity with one indexed query instead of scanning every chunk.
+- Sync reads every document's hash and source in one query per space, and embeds chunks in batches of 256 across documents.
+- CSV tables are parsed once per file version.
+- Qdrant `stats` and lookups fetch only the payload fields they need.
+- Tables are renamed `cx_*` (SQL), and Qdrant payloads use `spaces` in place of `space_id`, so existing indexes rebuild on first start.
+
+### Added
+- `scripts/bench.py`: seeds N chunks, then reports p50 and p95 for keyword, vector and hybrid search, an unchanged-sync check, and a version copy, on SQLite or Postgres.
+
 ## [0.0.5] - 2026-11-18
 
 Versioned spaces, and one SQLAlchemy Core store for SQLite and Postgres.
@@ -154,7 +173,8 @@ The first release of cx, a context gateway for AI agents. It implements the Cont
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.5...HEAD
+[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/thev1ndu/cx/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/thev1ndu/cx/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/thev1ndu/cx/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/thev1ndu/cx/compare/v0.0.2...v0.0.3

@@ -6,12 +6,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cxd.core import config, security
-from cxd.core.model import Principal
-from cxd.db.crud import SqliteStore, terms
-from cxd.gateway.main import build_app
-from cxd.services.context import Context
-from cxd.services.ingest.pipeline import sync
+from cx.core import config, security
+from cx.core.model import Principal
+from cx.db.crud import SqliteStore, terms
+from cx.gateway.main import build_app
+from cx.services.context import Context
+from cx.services.ingest.pipeline import sync
 
 ROOT = Path(__file__).resolve().parents[1]
 

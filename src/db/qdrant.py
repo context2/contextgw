@@ -1,13 +1,15 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Qdrant backend (`qdrant` extra): native vector search, filtered on a keyword grants payload before scoring."""
+"""Qdrant backend (`qdrant` extra): native vector search, filtered on a keyword grants payload before scoring. Each
+point lists the space versions holding it (`spaces`), so copying a version rewrites payloads, never vectors."""
 
 import uuid
+from collections import defaultdict
 
-from cxd.core.model import Chunk
+from cx.core.model import Chunk
 
 from .models import BaseStore, Scope, bm25, index_text, terms
 
-KEYWORDS = ("space_id", "document_id", "chunk_id", "source", "acl")
+KEYWORDS = ("spaces", "document_id", "chunk_id", "source", "acl")
 PAGE = 1024
 
 
@@ -33,8 +35,8 @@ class QdrantStore(BaseStore):
         return m.FieldCondition(key=key, match=m.MatchAny(any=list(values)) if isinstance(values, list)
                                 else m.MatchValue(value=values))
 
-    def _filter(self, scope: Scope, **exact) -> object:
-        must = [self._match("space_id", scope.spaces), *(self._match("acl", g) for g in scope.principals)]
+    def _filter(self, scope: Scope, *more, **exact) -> object:
+        must = [self._match("spaces", scope.spaces), *(self._match("acl", g) for g in scope.principals), *more]
         if source := scope.filters.get("source"):
             must.append(self._match("source", source))
         if after := scope.filters.get("updated_after"):
@@ -42,20 +44,27 @@ class QdrantStore(BaseStore):
         must += [self._match(k, v) for k, v in exact.items() if v is not None]
         return self.m.Filter(must=must)
 
-    def _scroll(self, flt, limit: int | None = None, vectors: bool = False) -> list:
+    def _scroll(self, flt, fields: bool | list[str] = True) -> list:
+        """Every matching point, fetching only `fields` of the payload."""
         points, offset = [], None
         while True:
-            page, offset = self.db.scroll(self.name, scroll_filter=flt, limit=PAGE, offset=offset, with_payload=True,
-                                          with_vectors=vectors)
+            page, offset = self.db.scroll(self.name, scroll_filter=flt, limit=PAGE, offset=offset, with_payload=fields)
             points += page
-            if offset is None or (limit and len(points) >= limit):
+            if offset is None:
                 return points
 
-    # Writes
+    def _respace(self, points: list, change) -> None:
+        """Rewrite each point's `spaces` with `change`, one call per resulting list; points left in none are deleted."""
+        groups = defaultdict(list)
+        for p in points:
+            groups[tuple(change(p.payload["spaces"]))].append(p.id)
+        for spaces, ids in groups.items():
+            if spaces:
+                self.db.set_payload(self.name, {"spaces": list(spaces)}, points=ids)
+            else:
+                self.db.delete(self.name, points_selector=self.m.PointIdsList(points=ids))
 
-    @staticmethod
-    def _id(space_id: str, chunk_id: str) -> str:
-        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{space_id}/{chunk_id}"))  # chunk ids repeat across versions
+    # Writes
 
     def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         for space_id, document_id in {(c.space_id, c.document_id) for c in chunks}:
@@ -63,27 +72,24 @@ class QdrantStore(BaseStore):
         points = []
         for c, v in zip(chunks, vectors or [None] * len(chunks), strict=True):
             t = terms(index_text(c))
-            payload = {"chunk_id": c.chunk_id, "space_id": c.space_id, "document_id": c.document_id, "seq": c.seq,
+            payload = {"chunk_id": c.chunk_id, "spaces": [c.space_id], "document_id": c.document_id, "seq": c.seq,
                        "text": c.text, "terms": " ".join(t), "length": len(t), "meta": c.metadata,
                        "acl": c.acl.get("read", []), "source": c.metadata.get("source"),
                        "last_updated": c.metadata.get("last_updated")}
-            points.append(self.m.PointStruct(id=self._id(c.space_id, c.chunk_id), vector=v if v is not None else {},
-                                             payload=payload))
-        self.db.upsert(self.name, points)
+            points.append(self.m.PointStruct(id=str(uuid.uuid4()), vector=v if v is not None else {}, payload=payload))
+        for i in range(0, len(points), PAGE):
+            self.db.upsert(self.name, points[i:i + PAGE])
 
     def _delete(self, space_id: str, document_id: str | None = None) -> int:
-        flt = self.m.Filter(must=[self._match("space_id", space_id),
-                                  *([self._match("document_id", document_id)] if document_id is not None else [])])
-        count = self.db.count(self.name, count_filter=flt).count
-        self.db.delete(self.name, points_selector=self.m.FilterSelector(filter=flt))
-        return count
+        must = [self._match("spaces", space_id),
+                *([self._match("document_id", document_id)] if document_id is not None else [])]
+        points = self._scroll(self.m.Filter(must=must), ["spaces"])
+        self._respace(points, lambda spaces: [s for s in spaces if s != space_id])
+        return len(points)
 
     def _copy(self, src: str, dst: str) -> None:
-        old = self._scroll(self.m.Filter(must=[self._match("space_id", src)]), vectors=True)
-        new = [self.m.PointStruct(id=self._id(dst, p.payload["chunk_id"]), vector=p.vector or {},
-                                  payload={**p.payload, "space_id": dst}) for p in old]
-        for i in range(0, len(new), PAGE):
-            self.db.upsert(self.name, new[i:i + PAGE])
+        self._respace(self._scroll(self.m.Filter(must=[self._match("spaces", src)]), ["spaces"]),
+                      lambda spaces: [*spaces, dst])
 
     # Reads
 
@@ -96,23 +102,33 @@ class QdrantStore(BaseStore):
         avgdl = sum(p.payload["length"] for p in hits) / len(hits) if hits else 1.0
         ranked = bm25(q, [(p, p.payload["chunk_id"], p.payload["terms"], p.payload["length"]) for p in hits],
                       n, avgdl, limit)
-        return [(self._chunk(p), s) for p, s in ranked]
+        return [(self._chunk(p, scope.spaces), s) for p, s in ranked]
 
     def _semantic(self, vector: list[float], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
         hits = self.db.query_points(self.name, query=vector, query_filter=self._filter(scope), limit=limit,
                                     with_payload=True).points
-        return [(self._chunk(p), float(p.score)) for p in hits]
+        return [(self._chunk(p, scope.spaces), float(p.score)) for p in hits]
 
     def _chunks(self, spaces, principals, document_id=None, chunk_id=None) -> list[Chunk]:
         points = self._scroll(self._filter(Scope(spaces, principals, {}), document_id=document_id, chunk_id=chunk_id))
-        return sorted((self._chunk(p) for p in points), key=lambda c: (c.space_id, c.document_id, c.seq))
+        return sorted((self._chunk(p, spaces) for p in points), key=lambda c: (c.space_id, c.document_id, c.seq))
 
     def _stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
-        points = self._scroll(self._filter(Scope([space_id], principals, {})))
+        points = self._scroll(self._filter(Scope([space_id], principals, {})), ["document_id", "last_updated"])
         stamps = [p.payload["last_updated"] for p in points if p.payload.get("last_updated")]
         return len({p.payload["document_id"] for p in points}), max(stamps, default=None)
 
+    def _docs(self, space_id: str) -> dict[str, tuple[str | None, str | None]]:
+        flt = self.m.Filter(must=[self._match("spaces", space_id), self._match("seq", 0)])
+        return {p.payload["document_id"]: (p.payload["meta"].get("content_hash"), p.payload.get("source"))
+                for p in self._scroll(flt, ["document_id", "source", "meta"])}
+
+    def _linked(self, spaces: list[str], principals: list[list[str]], entities: list[str]) -> set[str]:
+        flt = self._filter(Scope(spaces, principals, {}), self._match("meta.entities", entities))
+        return {p.payload["document_id"] for p in self._scroll(flt, ["document_id"])}
+
     @staticmethod
-    def _chunk(p) -> Chunk:
+    def _chunk(p, spaces: list[str]) -> Chunk:
         d = p.payload
-        return Chunk(d["chunk_id"], d["document_id"], d["space_id"], d["text"], d["meta"], {"read": d["acl"]}, d["seq"])
+        space = next(s for s in d["spaces"] if s in spaces)  # the version, among those asked for, holding the point
+        return Chunk(d["chunk_id"], d["document_id"], space, d["text"], d["meta"], {"read": d["acl"]}, d["seq"])

@@ -1,6 +1,6 @@
 # Context Gateway
 
-[![Version](https://img.shields.io/badge/version-0.0.5-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.0.6-blue)](CHANGELOG.md)
 [![CXI](https://img.shields.io/badge/CXI-0.3.0-6f42c1)](CXI.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-black)](docs/reference.md#every-way-in)
@@ -112,7 +112,7 @@ The repository layout and the live-service test switches are covered in [docs/de
 
 ## Project status
 
-Context Gateway is at **0.0.5**, an early release. APIs and configuration may change before 1.0.
+Context Gateway is at **0.0.6**, an early release. APIs and configuration may change before 1.0.
 
 - **Verified end to end:** SQLite, Postgres + pgvector, Qdrant, NATS and Valkey (as live services), plus the agentgateway and Kong stacks.
 - **Tested against stand-ins only:** the WSO2 stack, the GitHub and Confluence connectors, and the LLM-backed plugins.

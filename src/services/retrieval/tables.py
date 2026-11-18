@@ -6,11 +6,12 @@ import csv
 import re
 import sqlite3
 import time
+from functools import lru_cache
 from pathlib import Path
 
-from cxd.core.config import Config
-from cxd.core.model import CXError
-from cxd.db.crud import BaseStore
+from cx.core.config import Config
+from cx.core.model import CXError
+from cx.db.crud import BaseStore
 
 READ_ONLY = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION}
 
@@ -26,6 +27,15 @@ def _value(v: str):
         except ValueError:
             pass
     return v
+
+
+@lru_cache(maxsize=64)
+def _load(path: Path, mtime: float) -> tuple[list[str], list[list]]:
+    """A CSV file's header and typed rows, parsed once per version (modification time) of the file."""
+    with path.open(newline="") as f:
+        rows = list(csv.reader(f))
+    header = rows[0] if rows else []
+    return header, [[_value(v) for v in r] for r in rows[1:] if len(r) == len(header)]
 
 
 def _quote(name: str) -> str:
@@ -61,12 +71,10 @@ class Tables:
     def query(tables: dict, sql: str, max_rows: int = 200, timeout: float = 2.0) -> dict:
         db = sqlite3.connect(":memory:")
         for name, (_, _, path) in tables.items():
-            with path.open(newline="") as f:
-                rows = list(csv.reader(f))
-            if rows:
-                db.execute(f"CREATE TABLE {_quote(name)} ({', '.join(map(_quote, rows[0]))})")
-                db.executemany(f"INSERT INTO {_quote(name)} VALUES ({', '.join('?' * len(rows[0]))})",
-                               [[_value(v) for v in r] for r in rows[1:] if len(r) == len(rows[0])])
+            header, rows = _load(path, path.stat().st_mtime)
+            if header:
+                db.execute(f"CREATE TABLE {_quote(name)} ({', '.join(map(_quote, header))})")
+                db.executemany(f"INSERT INTO {_quote(name)} VALUES ({', '.join('?' * len(header))})", rows)
         db.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READ_ONLY else sqlite3.SQLITE_DENY)
         deadline = time.monotonic() + timeout
         db.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
