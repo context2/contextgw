@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to cx are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.0.1] - 2026-11-18
+
+The first release of cx, a context gateway for AI agents. It implements the Context Interface (CXI) 0.1.0.
+
+### Added
+
+#### Bindings
+- MCP over stateless Streamable HTTP at `/mcp`:
+  - tools: `capabilities`, `list_spaces`, `search`, `fetch_document`, `get_related`, `graph`, `list_tables`, `query_table`, `ingest`, `delete_document`
+  - documents as resources (`cxi://{space}/{document}`)
+  - a `cited_answer` prompt
+- REST API at `/cxi/v1`, with an OpenAPI document and interactive docs.
+- LLM context injection at `POST /cxi/v1/augment`, plus an optional `/v1/chat/completions` passthrough that adds context before forwarding to a model, streaming included.
+- A2A agent card at `/.well-known/agent-card.json`, and JSON-RPC `message/send` at `/a2a`.
+- Read-only SQL over CSV tables, with optional text-to-SQL at `POST /cxi/v1/tables/ask`.
+
+#### Isolation and security
+- Access is enforced inside every store query, before ranking. BM25 statistics and vector candidates come only from content the caller may read.
+- When an agent acts for a user (the `act` claim, RFC 8693), access is the intersection of both.
+- Unknown and forbidden spaces give the same answer, and unreadable documents are `not_found`.
+- JWT validation by cx itself: signature, issuer, audience and expiry, against a JWKS URL or file.
+- Space access by YAML grants or by Open Policy Agent, which fails closed. Document ACLs come from front-matter, connectors or ingest.
+- Guardrails on every response: secret redaction, prompt-injection flags, PII redaction, and optional Presidio.
+- Per-agent rate limits, in-process or shared through Valkey.
+- An append-only audit log of every read and denial, optionally streamed to NATS.
+
+#### Retrieval
+- Keyword (BM25), vector and hybrid search with reciprocal-rank fusion.
+- Storage backends: SQLite (default), Postgres with pgvector and an HNSW index, and Qdrant. All three pass one shared isolation contract.
+- A semantic default: `embedder: auto` uses a local MiniLM model when it's installed.
+- Contextual chunks, neighbour expansion (`expand`), near-duplicate removal, a per-document cap, and a freshness boost.
+- Conversation-aware query rewriting for follow-up questions.
+- Multilingual analyzers: `english`, `simple` (with CJK bigrams), and `snowball:<language>`.
+- A knowledge graph of entities and document links. It never exposes hidden documents.
+- An optional cross-encoder reranker, and exact token budgets with tiktoken.
+
+#### Pipelines
+- Ingestion: connectors (files, GitHub, Confluence with page restrictions as ACLs), parsers (Markdown, text, HTML, CSV, Docling), and chunkers (headings, whole document, code). Incremental sync, with deletions applied safely.
+- Evaluation: `cx eval` runs a golden set as real principals and reports recall@k, MRR, hit@1 and any leaks. It exits non-zero on failure.
+- Training: `cx train` fine-tunes the embedding model on your own knowledge and compares the result before and after.
+
+#### Platform
+- A plugin registry with 18 plug points, each selected in `cx.yaml` by built-in name or `module:Class`.
+- Optional NATS events: `cx.ingest` in, `cx.audit` out. The connection never blocks startup.
+- OpenTelemetry spans for every operation, and component health at `/cxi/v1/health`.
+- Admin sync at `POST /cxi/v1/admin/sync`.
+- CLI: `cx serve`, `cx reindex`, `cx eval`, `cx train`, `cx token`.
+
+#### Tooling
+- Docker image, plus per-gateway compose stacks for agentgateway, Kong and WSO2 AI Gateway, each with a smoke test.
+- A black-box CXI conformance kit for any provider.
+- CI with lint, unit and contract tests, live Postgres, Qdrant, NATS and Valkey, the evaluation gate, conformance, and gateway smoke tests.
+
+### Known limitations
+- The WSO2 stack, the GitHub and Confluence connectors, and the LLM-backed plugins have been tested against stand-ins only.
+- SQL tables cover CSV files in local knowledge folders, with access checked per file.
+- SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
+
+[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/thev1ndu/cx/releases/tag/v0.0.1
