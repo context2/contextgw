@@ -98,6 +98,7 @@ The repository layout and the live-service test switches are covered in [docs/de
 
 | Topic | Where |
 |---|---|
+| Features and use cases | [FEATURES.md](FEATURES.md) |
 | Operations, bindings, MCP tools | [docs/reference.md](docs/reference.md#operations) |
 | Access model and identity | [docs/reference.md](docs/reference.md#access-model) |
 | Memory | [docs/reference.md](docs/reference.md#memory) |
