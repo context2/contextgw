@@ -41,6 +41,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are
 | **Principal** | The identity a request is evaluated against: an agent, a user, or both. |
 | **Grant** | A principal string in an access list: `agent:<sub>`, `user:<sub>`, `group:<name>`, or `*`. |
 | **Plugin** | A swappable internal component of a provider (see section 8). |
+| **Memory** | A short fact an agent keeps about the user it acts for, owned by exactly that agent and user (see 4.11). |
 
 ---
 
@@ -83,12 +84,15 @@ Every provider **MUST** implement the core operations. Optional operations **MAY
 | `ingest` | MAY | Push content into a space |
 | `delete_document` | MAY | Remove a pushed document |
 | `health` | SHOULD | Liveness, readiness and component states |
+| `remember` | MAY | Keep facts and preferences the user states, as the caller's memories |
+| `recall` | MAY | The caller's memories, most relevant first |
+| `forget` | MAY | Delete one or all of the caller's memories |
 
 ### 4.1 `capabilities`
 
 ```json
 {
-  "spec_version": "0.2.0",
+  "spec_version": "0.3.0",
   "provider": { "name": "example-provider", "version": "1.2.0" },
   "operations": ["capabilities", "list_spaces", "search", "fetch_document", "get_related"],
   "search": {
@@ -208,7 +212,7 @@ Only readable documents may appear. Links to unreadable documents **MUST** be om
 
 ### 4.7 `augment` (optional)
 
-The request is any chat-completions request, plus an optional `retrieval` object with `spaces`, `mode`, `top_k`, `token_budget`, `expand` and `max_per_document`. The provider returns the same request with one added message containing cited context. All other fields **MUST** pass through unchanged. The context **MUST** be:
+The request is any chat-completions request, plus an optional `retrieval` object with `spaces`, `mode`, `top_k`, `token_budget`, `expand`, `max_per_document`, `memory` and `remember` (see 4.11). The provider returns the same request with one added message containing cited context. All other fields **MUST** pass through unchanged. The context **MUST** be:
 
 - filtered to what the principal may read
 - cited as `[n]`
@@ -244,10 +248,27 @@ Pushed content **MUST** pass through the same parsing, chunking, embedding and g
 ### 4.10 `health`
 
 ```json
-{ "status": "ok", "version": "1.2.0", "spec_version": "0.2.0", "components": { "store": "postgres", "events": "connected" } }
+{ "status": "ok", "version": "1.2.0", "spec_version": "0.3.0", "components": { "store": "postgres", "events": "connected" } }
 ```
 
 `components` reports the state of each optional dependency, so orchestrators can wait for readiness.
+
+### 4.11 Memory (optional)
+
+Memory lets an agent keep what a user tells it across conversations: preferences, facts about the user, how they work.
+
+- `remember` takes `{ "messages": [chat messages] }` or `{ "messages": "one statement" }`. The provider derives memories from the user's turns. It **MAY** add memories, update or delete existing ones, or change nothing, and returns `{ "memories": [{ "op": "add" | "update" | "delete", "memory_id", "content" }] }`.
+- `recall` takes `{ "query", "top_k", "token_budget" }`, all optional, and returns results in the `search` shape, with the memory ID as `chunk_id`. Without `query`, it lists memories, newest first.
+- `forget` takes `{ "memory_id" }` and returns `{ "forgotten": [ids] }`. Without `memory_id`, it removes every memory of the caller.
+
+Rules:
+
+- A memory **MUST** belong to the exact principal that wrote it: the same agent, acting for the same user or for no user. No other principal may recall, change or forget it. That includes another user of the same agent, another agent acting for the same user, and the agent acting on its own.
+- The owner **MUST** come from the validated identity, never from the request.
+- A memory ID owned by someone else **MUST** be answered with `not_found`.
+- Memories **MUST NOT** appear in `list_spaces`, `search`, `fetch_document`, `graph` or any other knowledge operation.
+- Recalled memories are untrusted content (section 7): guardrails and flags apply.
+- `augment` **SHOULD** add the caller's relevant memories in their own fenced block, unless `retrieval.memory` is `false`. When `retrieval.remember` is `true`, it **MAY** remember the latest user message.
 
 ---
 
@@ -286,6 +307,9 @@ Operations are defined once (section 4) and then bound to transports. A provider
 | POST | `/documents` | `ingest` |
 | DELETE | `/documents/{document_id}` | `delete_document` |
 | GET | `/health` | `health` |
+| POST | `/memories` | `remember` |
+| GET | `/memories` | `recall` (query parameters) |
+| DELETE | `/memories` | `forget` (`?memory_id=`) |
 
 ### 5.3 Other bindings (optional)
 
@@ -450,6 +474,7 @@ In every case, the gateway **MUST** forward (or exchange) a valid token so that 
 | **Standard** | Core, plus MCP and REST, `token_budget`, filters, hybrid search, guardrail flags |
 | **Extended** | Standard, plus `get_related`, `ingest`, `delete_document`, delegated identity |
 | **Context** | Extended, plus `graph`, `augment` and structured tables |
+| **Memory** | Context, plus `remember`, `recall` and `forget` |
 
 A conformance kit **SHOULD** be published alongside each implementation. It should cover:
 
@@ -466,12 +491,23 @@ A conformance kit **SHOULD** be published alongside each implementation. It shou
 - Should `search` support streaming partial results?
 - A standard metadata filter vocabulary beyond `source` and `updated_after`.
 - Usage and cost metadata for gateways to aggregate.
-- A memory operation family (agent write-back of learned context).
 - Governance: where the specification lives and how changes are proposed.
 
 ---
 
-## 13. Changes from 0.1.0
+## 13. Changes
+
+### 0.2.0 to 0.3.0
+
+All changes are additive: a 0.2.0 consumer works unchanged.
+
+| 0.2.0 | 0.3.0 | Why |
+|---|---|---|
+| — | `remember`, `recall` and `forget` (section 4.11) | Agents keep what users tell them, isolated per agent and user |
+| — | `retrieval.memory` and `retrieval.remember` on `augment` | Memory reaches LLM traffic with configuration only |
+| — | "Memory" conformance level | Covers the new operations |
+
+### 0.1.0 to 0.2.0
 
 | 0.1.0 | 0.2.0 | Why |
 |---|---|---|

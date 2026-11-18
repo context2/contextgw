@@ -12,8 +12,7 @@ from cxd.db.crud import SqliteStore
 from cxd.gateway.main import build_app
 from cxd.services.context import Context
 from cxd.services.ingest.pipeline import sync
-from cxd.services.quality.evaluate import evaluate, load_cases, passed
-from cxd.services.quality.train import training_pairs
+from cxd.services.quality import evaluate, load_cases, passed, training_pairs
 
 from ..conftest import DEV, OUTSIDER, ROOT, SECURITY, HashEmbedder
 
@@ -118,8 +117,8 @@ def test_training_pairs_come_from_sections(ctx, cfg):
 
 @pytest.mark.skipif(not os.environ.get("CX_TRAIN_TEST"), reason="downloads a model; set CX_TRAIN_TEST=1")
 def test_finetune_produces_a_loadable_model(ctx, cfg, tmp_path):
-    from cxd.services.quality.train import finetune
-    from cxd.services.retrieval.embed import SentenceEmbedder
+    from cxd.services.quality import finetune
+    from cxd.services.retrieval.models import SentenceEmbedder
 
     out = finetune(training_pairs(ctx.store, list(cfg.spaces)), "sentence-transformers/all-MiniLM-L6-v2",
                    str(tmp_path / "model"), epochs=1, batch_size=4)

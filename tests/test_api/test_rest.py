@@ -48,3 +48,15 @@ def test_error_shape(client, auth, method, path, body, status, code):
     assert r.status_code == status
     err = r.json()["error"]
     assert err["code"] == code and err["request_id"].startswith("req_") and err["message"]
+
+
+def test_memory_over_rest(client, auth):
+    alice, bob = auth("dev-assistant", act="alice"), auth("dev-assistant", act="bob")
+    r = client.post("/cx/v1/memories", json={"messages": "I prefer Postgres"}, headers=alice)
+    assert r.status_code == 201
+    mid = r.json()["memories"][0]["memory_id"]
+    found = client.get("/cx/v1/memories", params={"query": "postgres"}, headers=alice).json()["results"]
+    assert found[0]["chunk_id"] == mid
+    assert client.get("/cx/v1/memories", headers=bob).json()["results"] == []
+    assert client.delete("/cx/v1/memories", params={"memory_id": mid}, headers=bob).status_code == 404
+    assert client.delete("/cx/v1/memories", params={"memory_id": mid}, headers=alice).json()["forgotten"] == [mid]

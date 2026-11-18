@@ -1,106 +1,88 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Command line: serve, reindex, eval, train, token."""
-from __future__ import annotations
-
-import argparse
 import json
 import os
 import sys
 from pathlib import Path
+from typing import Annotated
+
+import typer
 
 from cxd.core import config, security
 from cxd.core.config import Config
 
+app = typer.Typer(help="Context Gateway", add_completion=False)
+state: dict[str, Config] = {}
+ConfigFile = Annotated[str, typer.Option("-c", "--config", envvar="CX_CONFIG")]
 
-def serve(cfg: Config, args) -> None:
+
+@app.callback(invoke_without_command=True)
+def main(ctx: typer.Context, config_path: ConfigFile = "cx.yaml"):
+    cfg = state["cfg"] = config.load(config_path)
+    if "://" not in cfg.jwks and not Path(cfg.jwks).exists():
+        security.ensure_dev_keys(Path(cfg.jwks).parent)
+    if ctx.invoked_subcommand is None:  # bare `cx` serves
+        serve()
+
+
+@app.command()
+def serve(host: str = os.environ.get("HOST", "0.0.0.0"), port: int = int(os.environ.get("PORT", 8080))):
+    """Run the REST + MCP server (the default)."""
     import uvicorn
 
     from cxd.gateway.main import build_app
-    uvicorn.run(build_app(cfg), host=args.host, port=args.port)
+    uvicorn.run(build_app(state["cfg"]), host=host, port=port)
 
 
-def reindex(cfg: Config, args) -> None:
+@app.command()
+def reindex():
+    """Sync knowledge into the store and exit."""
     from cxd.db.crud import open_store
     from cxd.services.ingest.pipeline import sync
-    from cxd.services.retrieval.embed import load_embedder
+    from cxd.services.retrieval.models import load_embedder
+    cfg = state["cfg"]
     embedder = load_embedder(cfg)
     print(f"indexed {sync(open_store(cfg, embedder and embedder.dimensions), cfg, embedder)} chunks")
 
 
-def evaluate(cfg: Config, args) -> None:
-    from cxd.services.quality.evaluate import evaluate_with, load_cases, passed
-    from cxd.services.retrieval.embed import load_embedder
-    report = evaluate_with(cfg, load_embedder(cfg), load_cases(args.golden or cfg.golden), args.k)
+@app.command("eval")
+def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min_mrr: float = 0.0):
+    """Score retrieval on the golden set; non-zero exit on leaks or low scores."""
+    from cxd.services.quality import evaluate_with, load_cases, passed
+    from cxd.services.retrieval.models import load_embedder
+    cfg = state["cfg"]
+    report = evaluate_with(cfg, load_embedder(cfg), load_cases(golden or cfg.golden), k)
     print(json.dumps(report, indent=2))
-    sys.exit(0 if passed(report, args.min_recall, args.min_mrr) else 1)
+    sys.exit(0 if passed(report, min_recall, min_mrr) else 1)
 
 
-def train(cfg: Config, args) -> None:
+@app.command()
+def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "models/cx-embedder", epochs: int = 1,
+          batch_size: int = 16, golden: str | None = None, k: int = 5):
+    """Fine-tune the embedding model on your knowledge, then compare."""
     from cxd.db.crud import open_store
     from cxd.services.ingest.pipeline import sync
-    from cxd.services.quality.evaluate import evaluate_with, load_cases
-    from cxd.services.quality.train import finetune, training_pairs
-    from cxd.services.retrieval.embed import SentenceEmbedder
-
+    from cxd.services.quality import evaluate_with, finetune, load_cases, training_pairs
+    from cxd.services.retrieval.models import SentenceEmbedder
+    cfg = state["cfg"]
     store = open_store(cfg)
     sync(store, cfg)
     pairs = training_pairs(store, list(cfg.spaces))
     print(f"training on {len(pairs)} pairs from {len(cfg.spaces)} spaces")
-    finetune(pairs, args.base, args.out, args.epochs, args.batch_size)
-    if golden := args.golden or cfg.golden:
-        cases, k = load_cases(golden), args.k
-        candidates = {"keyword only": None, args.base: SentenceEmbedder(args.base),
-                      args.out: SentenceEmbedder(args.out)}
-        for name, embedder in candidates.items():
-            r = evaluate_with(cfg, embedder, cases, k)
+    finetune(pairs, base, out, epochs, batch_size)
+    if golden := golden or cfg.golden:
+        for name, embedder in {"keyword only": None, base: SentenceEmbedder(base), out: SentenceEmbedder(out)}.items():
+            r = evaluate_with(cfg, embedder, load_cases(golden), k)
             print(f"{name:<48} recall@{k}={r[f'recall@{k}']:.3f}  mrr={r['mrr']:.3f}  leaks={len(r['leaks'])}")
-    print(f"to use it, set pipeline.embedder: {args.out}")
+    print(f"to use it, set pipeline.embedder: {out}")
 
 
-def token(cfg: Config, args) -> None:
+@app.command()
+def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeatable")] = None,
+          act: Annotated[str | None, typer.Option(help="end user the agent acts for")] = None, ttl: int = 3600):
+    """Mint a development token (local key set only)."""
+    cfg = state["cfg"]
     if "://" in cfg.jwks:
         sys.exit("token minting needs a local JWKS file (identity.jwks)")
-    print(security.mint(Path(cfg.jwks).parent, args.sub, groups=args.group, act=args.act, aud=cfg.audience,
-                        iss=cfg.issuer, ttl=args.ttl))
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(prog="cx", description="Context Gateway")
-    ap.add_argument("-c", "--config", default=os.environ.get("CX_CONFIG", "cx.yaml"))
-    sub = ap.add_subparsers(dest="cmd")
-
-    p = sub.add_parser("serve", help="run the REST + MCP server (default)")
-    p.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
-    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8080)))
-    p.set_defaults(run=serve)
-
-    sub.add_parser("reindex", help="sync knowledge into the store and exit").set_defaults(run=reindex)
-
-    p = sub.add_parser("eval", help="score retrieval on the golden set; non-zero exit on leaks or low scores")
-    p.add_argument("--golden")
-    p.add_argument("--k", type=int, default=5)
-    p.add_argument("--min-recall", type=float, default=0.0)
-    p.add_argument("--min-mrr", type=float, default=0.0)
-    p.set_defaults(run=evaluate)
-
-    p = sub.add_parser("train", help="fine-tune the embedding model on your knowledge, then compare")
-    p.add_argument("--base", default="sentence-transformers/all-MiniLM-L6-v2")
-    p.add_argument("--out", default="models/cx-embedder")
-    p.add_argument("--epochs", type=int, default=1)
-    p.add_argument("--batch-size", type=int, default=16)
-    p.add_argument("--golden")
-    p.add_argument("--k", type=int, default=5)
-    p.set_defaults(run=train)
-
-    p = sub.add_parser("token", help="mint a development token (local key set only)")
-    p.add_argument("sub")
-    p.add_argument("--group", action="append", default=[])
-    p.add_argument("--act", help="end user the agent acts for")
-    p.add_argument("--ttl", type=int, default=3600)
-    p.set_defaults(run=token)
-
-    args = ap.parse_args(sys.argv[1:] or ["serve"])
-    cfg = config.load(args.config)
-    if "://" not in cfg.jwks and not Path(cfg.jwks).exists():
-        security.ensure_dev_keys(Path(cfg.jwks).parent)
-    args.run(cfg, args)
+    print(security.mint(Path(cfg.jwks).parent, sub, groups=group or [], act=act, aud=cfg.audience, iss=cfg.issuer,
+                        ttl=ttl))

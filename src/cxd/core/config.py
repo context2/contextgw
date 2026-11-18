@@ -1,12 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Provider configuration.
-
-One YAML file declares the knowledge spaces (who may read and write each, and where
-their documents come from), the identity provider to trust, and which plugin fills each
-plug point. Values of the form ``env:NAME`` come from the environment, at any depth.
-Relative paths resolve against the YAML file's directory.
-"""
-from __future__ import annotations
+"""Configuration: one YAML file declares the spaces (who may read and write, where documents come from), the identity
+provider and each plug point. ``env:NAME`` values come from the environment; relative paths resolve against the file."""
 
 import os
 from dataclasses import dataclass, field
@@ -66,6 +60,15 @@ class Config:
     rewriter: Spec = "conversation"  # conversation | llm
     freshness_half_life_days: float = 365.0  # 0 disables the freshness boost
     freshness_weight: float = 0.1
+    memory: Spec = "verbatim"  # verbatim | llm: how messages become memories
+
+
+# YAML section -> Config fields it holds ("" is the top level); keys under `llm` get an `llm_` prefix.
+SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", "telemetry": "otlp_endpoint",
+            "limits": "max_top_k default_top_k rate_per_minute rate_store", "llm": "upstream api_key model",
+            "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
+                        "extractor rewriter freshness_half_life_days freshness_weight memory",
+            "": "policy admin"}
 
 
 def _env(value: Any) -> Any:
@@ -93,8 +96,6 @@ def load(path: str | os.PathLike) -> Config:
             spec = {**spec, "model": file(spec["model"])}
         return spec
 
-    ident, storage = raw["identity"], raw.get("storage") or {}
-    pipeline, limits, llm = raw.get("pipeline") or {}, raw.get("limits") or {}, raw.get("llm") or {}
     spaces = {}
     for sid, s in raw["spaces"].items():
         connectors = [{**c, "path": file(c["path"])} if c.get("type") == "files" else c
@@ -102,21 +103,11 @@ def load(path: str | os.PathLike) -> Config:
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"))
 
-    defaults = Config(spaces, ident["issuer"], ident["audience"], file(ident["jwks"]))
-    return Config(
-        spaces, ident["issuer"], ident["audience"], file(ident["jwks"]),
-        db=file(storage.get("db", defaults.db)), audit=file(storage.get("audit", defaults.audit)),
-        backend=storage.get("backend", "sqlite"), dsn=storage.get("dsn"), url=file(storage.get("url")),
-        collection=storage.get("collection", "cx"), nats=(raw.get("events") or {}).get("nats"),
-        max_top_k=limits.get("max_top_k", 50), default_top_k=limits.get("default_top_k", 10),
-        rate_per_minute=limits.get("rate_per_minute", 0), rate_store=limits.get("rate_store"),
-        embedder=model(pipeline.get("embedder")), reranker=pipeline.get("reranker"),
-        tokenizer=pipeline.get("tokenizer", "chars"), policy=raw.get("policy", "grants"),
-        parsers=pipeline.get("parsers") or {}, guardrails=pipeline.get("guardrails", defaults.guardrails),
-        sync_interval=int(pipeline.get("sync_interval", 0)), golden=file(pipeline.get("golden")),
-        admin=raw.get("admin", []), otlp_endpoint=(raw.get("telemetry") or {}).get("otlp_endpoint"),
-        llm_upstream=llm.get("upstream"), llm_api_key=llm.get("api_key"), llm_model=llm.get("model", "gpt-4o-mini"),
-        analyzer=pipeline.get("analyzer", "english"), contextualizer=pipeline.get("contextualizer", "lead"),
-        extractor=pipeline.get("extractor", "links"), rewriter=pipeline.get("rewriter", "conversation"),
-        freshness_half_life_days=pipeline.get("freshness_half_life_days", 365.0),
-        freshness_weight=pipeline.get("freshness_weight", 0.1))
+    given = {("llm_" if section == "llm" else "") + key: value
+             for section, keys in SECTIONS.items() for key in keys.split()
+             if (value := ((raw.get(section) or {}) if section else raw).get(key)) is not None}
+    ident = raw["identity"]
+    cfg = Config(spaces, ident["issuer"], ident["audience"], file(ident["jwks"]), **given)
+    cfg.db, cfg.audit, cfg.url, cfg.golden = file(cfg.db), file(cfg.audit), file(cfg.url), file(cfg.golden)
+    cfg.embedder, cfg.sync_interval = model(cfg.embedder), int(cfg.sync_interval)
+    return cfg

@@ -14,7 +14,7 @@ from fastmcp.exceptions import ToolError
 from cxd.gateway.main import build_app
 
 TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
-         "graph", "ingest", "delete_document"}
+         "graph", "ingest", "delete_document", "remember", "recall", "forget"}
 
 
 @pytest.fixture
@@ -86,3 +86,12 @@ async def test_cited_answer_prompt(server_url, auth):
         prompt = await c.get_prompt("cited_answer", {"question": "how do I roll back?"})
     text = prompt.messages[0].content.text
     assert "[1] Deploying a service" in text and text.endswith("Question: how do I roll back?")
+
+
+async def test_memory_over_mcp_is_per_user(server_url, auth):
+    async with mcp(server_url, auth("dev-assistant", act="alice")) as c:
+        await c.call_tool("remember", {"messages": "I am on the payments team"})
+        mine = (await c.call_tool("recall", {"query": "payments"})).structured_content["results"]
+    async with mcp(server_url, auth("dev-assistant", act="bob")) as c:
+        theirs = (await c.call_tool("recall", {})).structured_content["results"]
+    assert [r["content"] for r in mine] == ["I am on the payments team"] and theirs == []

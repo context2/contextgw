@@ -38,6 +38,8 @@ class AugmentOptions(BaseModel):
     token_budget: PositiveInt = 1500
     expand: int = Field(1, ge=0, le=5)
     max_per_document: PositiveInt | None = 2
+    memory: bool = True  # add the caller's relevant memories
+    remember: bool = False  # remember the user's latest message
 
 
 class AugmentRequest(BaseModel):
@@ -89,6 +91,20 @@ class TableQuery(Request):
 class TableQuestion(Request):
     question: Text
     spaces: list[str] | None = None
+
+
+class RememberRequest(Request):
+    messages: list[dict] | Text  # chat messages (the user's turns are remembered), or one statement
+
+
+class RecallRequest(Request):
+    query: Text | None = None  # omit to list every memory, newest first
+    top_k: PositiveInt = 10
+    token_budget: PositiveInt | None = None
+
+
+class ForgetRequest(Request):
+    memory_id: Text | None = None  # omit to forget every memory
 
 
 class Empty(Request):

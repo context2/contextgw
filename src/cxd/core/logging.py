@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """OpenTelemetry spans for every operation when the API is installed; a no-op otherwise."""
-from __future__ import annotations
 
 from contextlib import nullcontext
 

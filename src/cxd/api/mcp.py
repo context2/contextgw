@@ -45,15 +45,14 @@ def build_mcp(ctx: Context) -> FastMCP:
         found = call("search", query=question, spaces=spaces.split(",") if spaces else None, top_k=5)["results"]
         return f"{PREAMBLE}\n\n{cite(found) or 'No accessible knowledge matched.'}\n\nQuestion: {question}"
 
-    @mcp.tool(annotations=READ_ONLY)
-    def capabilities() -> dict:
-        """Spec version, supported operations, search modes and limits of this context provider."""
-        return call("capabilities")
+    def listing(op: str, doc: str) -> None:
+        def tool() -> dict:
+            return call(op)
+        mcp.tool(tool, name=op, description=doc, annotations=READ_ONLY)
 
-    @mcp.tool(annotations=READ_ONLY)
-    def list_spaces() -> dict:
-        """List the knowledge spaces you may read. Use it to pick `spaces` for search."""
-        return call("list_spaces")
+    listing("capabilities", "Spec version, supported operations, search modes and limits of this context provider.")
+    listing("list_spaces", "List the knowledge spaces you may read. Use it to pick `spaces` for search.")
+    listing("list_tables", "Structured tables you may query with query_table: names, columns, example values.")
 
     @mcp.tool(annotations=READ_ONLY)
     def search(query: Annotated[str, Field(description="Natural-language or keyword query")],
@@ -84,11 +83,6 @@ def build_mcp(ctx: Context) -> FastMCP:
         return call("graph", spaces=spaces)
 
     @mcp.tool(annotations=READ_ONLY)
-    def list_tables() -> dict:
-        """Structured tables you may query with query_table: names, columns, example values."""
-        return call("list_tables")
-
-    @mcp.tool(annotations=READ_ONLY)
     def query_table(sql: Annotated[str, Field(description="One SQLite SELECT statement")],
                     max_rows: Annotated[int | None, Field(ge=1, le=1000)] = None) -> dict:
         """Run a read-only SELECT over your tables (see list_tables) for exact numbers and filters."""
@@ -105,5 +99,21 @@ def build_mcp(ctx: Context) -> FastMCP:
     def delete_document(document_id: str) -> dict:
         """Remove a document from a space you may write to."""
         return call("delete_document", document_id=document_id)
+
+    @mcp.tool
+    def remember(messages: Annotated[list[dict] | str, Field(description="Chat messages, or one statement")]) -> dict:
+        """Remember facts and preferences the user states, for you acting for this user."""
+        return call("remember", messages=messages)
+
+    @mcp.tool(annotations=READ_ONLY)
+    def recall(query: Annotated[str | None, Field(description="Omit to list every memory, newest first")] = None,
+               top_k: Annotated[int | None, Field(ge=1)] = None) -> dict:
+        """Recall what you remember about the user, most relevant first."""
+        return call("recall", query=query, top_k=top_k)
+
+    @mcp.tool(annotations={"destructiveHint": True})
+    def forget(memory_id: Annotated[str | None, Field(description="Omit to forget every memory")] = None) -> dict:
+        """Forget one memory by id, or every memory you hold for this user."""
+        return call("forget", memory_id=memory_id)
 
     return mcp

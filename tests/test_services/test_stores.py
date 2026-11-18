@@ -10,7 +10,7 @@ from cxd.core.model import Chunk, CXError
 from cxd.db.crud import open_store
 from cxd.services.context import Context
 from cxd.services.ingest.pipeline import sync
-from cxd.services.quality.evaluate import evaluate, load_cases
+from cxd.services.quality import evaluate, load_cases
 
 from ..conftest import ROOT, HashEmbedder
 

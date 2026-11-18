@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Chunkers turn parsed sections into retrievable chunks, one strategy per kind of source."""
-from __future__ import annotations
 
 import hashlib
 import re

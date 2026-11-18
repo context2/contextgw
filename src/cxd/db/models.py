@@ -1,10 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Backend-neutral retrieval: tokenising, BM25, rank fusion, and the store contract.
-
-Backends only fetch candidates the caller may see; ranking happens here, so every
-backend scores the same way and hidden content never reaches the scorer.
-"""
-from __future__ import annotations
+"""Backend-neutral retrieval: tokenising, BM25, rank fusion, and the store contract. Backends only fetch candidates the
+caller may see; ranking happens here, so every backend scores alike and hidden content never reaches the scorer."""
 
 import heapq
 import math
@@ -157,11 +153,14 @@ class BaseStore(ABC):
     def chunks(self, spaces: list[str], principals: list[list[str]], *, document_id: str | None = None,
                chunk_id: str | None = None) -> list[Chunk]: ...
 
-    @abstractmethod
-    def doc_hash(self, space_id: str, document_id: str) -> str | None: ...
+    def doc_hash(self, space_id: str, document_id: str) -> str | None:
+        """Content hash of an indexed document, for incremental sync; an internal read, so unscoped."""
+        found = self.chunks([space_id], [], document_id=document_id)
+        return found[0].metadata.get("content_hash") if found else None
 
-    @abstractmethod
-    def documents(self, space_id: str, source: str) -> set[str]: ...
+    def documents(self, space_id: str, source: str) -> set[str]:
+        """Ids of the documents a connector source indexed in a space, so sync can drop the ones gone."""
+        return {c.document_id for c in self.chunks([space_id], []) if c.metadata.get("source") == source}
 
     @abstractmethod
     def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:

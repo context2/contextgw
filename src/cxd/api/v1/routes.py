@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from cxd.api.v1.schemas import AugmentRequest, IngestRequest, SearchRequest, TableQuery, TableQuestion
+from cxd.api.v1 import schemas as rq
 from cxd.services.context import Context
 
 
@@ -24,12 +24,13 @@ def rest_router(ctx: Context, P) -> APIRouter:
         api.add_api_route(path, endpoint, methods=[method], name=name, status_code=status)
 
     for spec in (("GET", "/capabilities", "capabilities", "capabilities"), ("GET", "/spaces", "list_spaces", "spaces"),
-                 ("POST", "/search", "search", "search", SearchRequest),
-                 ("POST", "/documents", "ingest", "ingest", IngestRequest, 201),
+                 ("POST", "/search", "search", "search", rq.SearchRequest),
+                 ("POST", "/documents", "ingest", "ingest", rq.IngestRequest, 201),
                  ("GET", "/tables", "list_tables", "tables"),
-                 ("POST", "/tables/query", "query_table", "table_query", TableQuery),
-                 ("POST", "/tables/ask", "ask_table", "table_ask", TableQuestion),
-                 ("POST", "/admin/sync", "sync", "admin_sync")):
+                 ("POST", "/tables/query", "query_table", "table_query", rq.TableQuery),
+                 ("POST", "/tables/ask", "ask_table", "table_ask", rq.TableQuestion),
+                 ("POST", "/admin/sync", "sync", "admin_sync"),
+                 ("POST", "/memories", "remember", "remember", rq.RememberRequest, 201)):
         route(*spec)
 
     @api.get("/documents/{document_id}")
@@ -49,9 +50,17 @@ def rest_router(ctx: Context, P) -> APIRouter:
         return ctx.delete_document(p, {"document_id": document_id})
 
     @api.post("/augment")
-    def augment(p: P, req: AugmentRequest):
+    def augment(p: P, req: rq.AugmentRequest):
         out = ctx.augment(p, req)
         return JSONResponse(out["body"], headers={"X-Request-Id": out["request_id"]})
+
+    @api.get("/memories")
+    def recall(p: P, req: Annotated[rq.RecallRequest, Query()]):
+        return ctx.recall(p, req)
+
+    @api.delete("/memories")
+    def forget(p: P, memory_id: str | None = None):
+        return ctx.forget(p, {"memory_id": memory_id})
 
     @api.get("/health")
     def health():

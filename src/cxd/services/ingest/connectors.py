@@ -1,11 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Connectors pull documents from source systems.
-
-Every connector yields `SourceDocument`s with an ACL. Where the source has its own
-permissions (Confluence page restrictions), they are mapped into the ACL; otherwise the
-connector's `acl` option applies.
-"""
-from __future__ import annotations
+"""Connectors pull documents from source systems, each with an ACL: the source's own permissions where it has them
+(Confluence page restrictions), otherwise the connector's `acl` option."""
 
 import base64
 import hashlib

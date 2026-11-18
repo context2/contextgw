@@ -1,11 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Caller identity and space-level access policy.
-
-Every request is authenticated here, even when a gateway already checked it: the provider
-verifies signature, issuer, audience and expiry against its own key set and never trusts
-unsigned identity headers. Document ACLs are always enforced by the store on top of the policy.
-"""
-from __future__ import annotations
+"""Caller identity and space-level access policy. Every request is authenticated here, even behind a gateway: signature,
+issuer, audience and expiry against our own key set. Document ACLs are enforced by the store on top of the policy."""
 
 import json
 import time
@@ -90,8 +85,6 @@ def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | 
 
 class GrantsPolicy:
     """Read and write grant lists from the spaces in cx.yaml."""
-
-    accepts_context = ("cfg",)
 
     def __init__(self, cfg: Config):
         self.cfg = cfg

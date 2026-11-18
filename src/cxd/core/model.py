@@ -1,18 +1,13 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Core types: principals, documents, chunks, errors, and the plugin interfaces.
-
-The plugin interfaces are the seams for swapping components (connectors, parsers,
-chunkers, embedders, stores, rerankers, guardrails) without changing the API.
-"""
-from __future__ import annotations
+"""Core types: principals, documents, chunks, errors, and the plugin interfaces that let components be swapped."""
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import uuid4
 
-VERSION = "0.0.2"  # this product
-SPEC_VERSION = "0.2.0"  # version of the standard it implements
+VERSION = "0.0.3"  # this product
+SPEC_VERSION = "0.3.0"  # version of the standard it implements
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503}

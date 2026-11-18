@@ -1,13 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Optional NATS integration (`nats` extra); without a configured url it is simply off.
-
-  cx.ingest  other systems push changes: {"op": "upsert" | "delete", "space_id", "document_id", ...}
-  cx.audit   every audit record is published as JSON, for SIEMs and dashboards
-
-NATS is a trusted connector, like the knowledge folders: publish rights on `cx.ingest`
-are granted through NATS credentials, so messages carry no caller token.
-"""
-from __future__ import annotations
+"""Optional NATS (`nats` extra): `cx.ingest` takes pushed changes ({"op": "upsert" | "delete", "space_id", ...}),
+`cx.audit` publishes every audit record. NATS credentials grant publish rights, so messages carry no caller token."""
 
 import asyncio
 import json

@@ -1,9 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""SQLite backend (default): zero setup, one file, FTS5 candidates, numpy vector scan.
-
-Access is enforced in SQL through an indexed grants table before any scoring.
-"""
-from __future__ import annotations
+"""SQLite backend (default): one file, FTS5 candidates and a numpy vector scan, scoped by an indexed grants table."""
 
 import json
 import math
@@ -152,18 +148,6 @@ class SqliteStore(BaseStore):
             rows = self.db.execute(f"SELECT c.* FROM chunks c WHERE {where} "
                                    "ORDER BY c.space_id, c.document_id, c.seq", args).fetchall()
         return [self._chunk(r) for r in rows]
-
-    def doc_hash(self, space_id: str, document_id: str) -> str | None:
-        with self.lock:
-            row = self.db.execute("SELECT json_extract(meta, '$.content_hash') FROM chunks "
-                                  "WHERE space_id=? AND document_id=? AND seq=0", (space_id, document_id)).fetchone()
-        return row[0] if row else None
-
-    def documents(self, space_id: str, source: str) -> set[str]:
-        with self.lock:
-            rows = self.db.execute("SELECT DISTINCT document_id FROM chunks "
-                                   "WHERE space_id=? AND json_extract(meta, '$.source')=?", (space_id, source))
-            return {r[0] for r in rows}
 
     def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
         where, args = self._where(Scope([space_id], principals, {}))

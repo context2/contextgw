@@ -1,11 +1,11 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Parsers turn raw content into sections: {"title", "sections": [{"heading_path", "text"}]}."""
-from __future__ import annotations
 
 import csv
 import io
 import re
-from html.parser import HTMLParser
+
+from markdownify import markdownify
 
 from cxd.core.model import SourceDocument
 
@@ -48,38 +48,11 @@ class TextParser:
         return {"title": doc.title, "sections": [{"heading_path": [doc.title], "text": text}] if text else []}
 
 
-class _HtmlToMarkdown(HTMLParser):
-    BLOCKS = {"p", "div", "br", "li", "tr", "table", "pre", "blockquote", "section", "article"}
-
-    def __init__(self):
-        super().__init__()
-        self.out, self.skip = [], 0
-
-    def handle_starttag(self, tag, _attrs):
-        if tag in ("script", "style"):
-            self.skip += 1
-        elif re.fullmatch(r"h[1-6]", tag):
-            self.out.append("\n" + "#" * int(tag[1]) + " ")
-        elif tag in self.BLOCKS:
-            self.out.append("\n- " if tag == "li" else "\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style"):
-            self.skip -= 1
-        elif re.fullmatch(r"h[1-6]", tag) or tag in self.BLOCKS:
-            self.out.append("\n")
-
-    def handle_data(self, data):
-        if not self.skip:
-            self.out.append(data)
-
-
 class HtmlParser:
+    """HTML to Markdown (scripts and styles dropped), then split on headings like Markdown."""
+
     def parse(self, doc: SourceDocument) -> dict:
-        converter = _HtmlToMarkdown()
-        converter.feed(_text(doc))
-        lines = (re.sub(r"[ \t]+", " ", line).strip() for line in "".join(converter.out).splitlines())
-        return markdown_sections("\n".join(lines), doc.title)
+        return markdown_sections(markdownify(_text(doc), heading_style="ATX"), doc.title)
 
 
 class CsvParser:

@@ -13,7 +13,7 @@ from cxd.db.crud import SqliteStore
 from cxd.db.models import Analyzer, configure, diversify, terms
 from cxd.services.context import Context
 from cxd.services.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
-from cxd.services.retrieval.embed import load_embedder
+from cxd.services.retrieval.models import load_embedder
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 

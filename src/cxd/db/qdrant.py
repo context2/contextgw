@@ -1,9 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Qdrant backend (optional `qdrant` extra): payload-filtered candidates, native vector search.
-
-Grants are a keyword payload; every query carries them as a filter before scoring.
-"""
-from __future__ import annotations
+"""Qdrant backend (`qdrant` extra): native vector search, filtered on a keyword grants payload before scoring."""
 
 import uuid
 
@@ -99,16 +95,6 @@ class QdrantStore(BaseStore):
             return []
         points = self._scroll(self._filter(Scope(spaces, principals, {}), document_id=document_id, chunk_id=chunk_id))
         return sorted((self._chunk(p) for p in points), key=lambda c: (c.space_id, c.document_id, c.seq))
-
-    def doc_hash(self, space_id: str, document_id: str) -> str | None:
-        flt = self.m.Filter(must=[self._match("space_id", space_id), self._match("document_id", document_id),
-                                  self.m.FieldCondition(key="seq", match=self.m.MatchValue(value=0))])
-        points = self.db.scroll(self.name, scroll_filter=flt, limit=1, with_payload=True)[0]
-        return points[0].payload["meta"].get("content_hash") if points else None
-
-    def documents(self, space_id: str, source: str) -> set[str]:
-        flt = self.m.Filter(must=[self._match("space_id", space_id), self._match("source", source)])
-        return {p.payload["document_id"] for p in self._scroll(flt)}
 
     def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
         points = self._scroll(self._filter(Scope([space_id], principals, {})))

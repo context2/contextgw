@@ -1,9 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""PostgreSQL backend (optional `postgres` extra): full-text candidates, pgvector search.
-
-Grants live in an indexed text[] column; every query filters on it before scoring.
-"""
-from __future__ import annotations
+"""PostgreSQL backend (`postgres` extra): full-text and pgvector search, filtered on an indexed text[] grants column."""
 
 import threading
 
@@ -115,16 +111,6 @@ class PostgresStore(BaseStore):
                 where, args = f"{where} AND {column} = %s", [*args, value]
         return [self._chunk(r) for r in self._rows(
             f"SELECT {COLUMNS} FROM cx_chunks WHERE {where} ORDER BY space_id, document_id, seq", args)]
-
-    def doc_hash(self, space_id: str, document_id: str) -> str | None:
-        rows = self._rows("SELECT meta->>'content_hash' AS h FROM cx_chunks "
-                          "WHERE space_id = %s AND document_id = %s AND seq = 0", [space_id, document_id])
-        return rows[0]["h"] if rows else None
-
-    def documents(self, space_id: str, source: str) -> set[str]:
-        rows = self._rows("SELECT DISTINCT document_id FROM cx_chunks WHERE space_id = %s AND meta->>'source' = %s",
-                          [space_id, source])
-        return {r["document_id"] for r in rows}
 
     def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
         where, args = self._where(Scope([space_id], principals, {}))

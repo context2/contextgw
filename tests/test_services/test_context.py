@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 
 from cxd.core.model import CXError
-from cxd.services.retrieval.tokens import CharTokenizer
+from cxd.services.retrieval.models import CharTokenizer
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 
 
 def test_capabilities_are_honest(ctx):
     caps = ctx.capabilities(DEV)
-    assert caps["spec_version"] == "0.2.0" and caps["provider"] == {"name": "cx", "version": "0.0.2"}
+    assert caps["spec_version"] == "0.3.0" and caps["provider"] == {"name": "cx", "version": "0.0.3"}
     assert caps["search"] | {"filters": None} == {"modes": ["keyword"], "max_top_k": 50, "supports_token_budget": True,
                                                   "supports_filters": True, "filters": None}
     assert set(caps["bindings"]) == {"mcp", "rest", "a2a"} and caps["rest_base"] == "/cx/v1"

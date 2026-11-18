@@ -1,10 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Structured data: CSV files in knowledge folders become read-only SQL tables, scoped to the caller.
-
-A table is visible only when the caller may read its indexed document, so the same ACLs
-apply. Queries run in a throwaway in-memory database that permits SELECT and nothing else.
-"""
-from __future__ import annotations
+"""Structured data: CSV files in knowledge folders become read-only SQL tables, visible only when the caller may read
+their document. Queries run in a throwaway in-memory database that permits SELECT and nothing else."""
 
 import csv
 import re

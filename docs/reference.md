@@ -1,10 +1,11 @@
 # Context Gateway reference
 
-This is the detailed reference for Context Gateway 0.0.2, which follows [CXI 0.2.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.3, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
 - [Access model](#access-model)
+- [Memory](#memory)
 - [Retrieval quality](#retrieval-quality)
 - [Pipelines](#pipelines)
 - [Plug points](#plug-points)
@@ -27,6 +28,9 @@ This is the detailed reference for Context Gateway 0.0.2, which follows [CXI 0.2
 | query_table | `query_table` | `POST /cx/v1/tables/query` |
 | ask_table (text-to-SQL) | | `POST /cx/v1/tables/ask` |
 | health | | `GET /cx/v1/health` |
+| remember | `remember` | `POST /cx/v1/memories` |
+| recall | `recall` | `GET /cx/v1/memories?query=&top_k=` |
+| forget | `forget` | `DELETE /cx/v1/memories?memory_id=` |
 
 ## Every way in
 
@@ -53,6 +57,23 @@ spaces:
 ```
 
 Front-matter `acl.read` on a document narrows access further inside its space. A grant is one of `agent:<sub>`, `user:<sub>`, `group:<name>` or `"*"`. Tokens are validated by Context Gateway itself (signature, issuer, audience, expiry), even behind a gateway. The end user comes from the `act` claim of an RFC 8693 token exchange.
+
+## Memory
+
+Agents keep what a user tells them across conversations, in the spirit of mem0. A memory belongs to the exact agent and user pair in the token: another user, another agent acting for the same user, or the agent acting alone sees nothing. Memories never show up in knowledge operations (`search`, `list_spaces`, `graph`, `fetch_document`).
+
+- `remember` takes chat messages (only the user's turns count) or one statement.
+- `recall` returns the most relevant memories for a query, or lists them newest first without one.
+- `forget` deletes one memory by id, or all of them.
+- `augment` and the chat passthrough add the caller's relevant memories in their own fenced block. Set `retrieval.memory: false` to skip it, and `retrieval.remember: true` to remember the latest user message.
+
+```yaml
+pipeline:
+  memory: verbatim   # keep statements as said, replacing near-duplicates
+  # memory: llm      # mem0-style: an LLM (llm.upstream) extracts facts and adds, updates or deletes memories
+```
+
+Memories are one-chunk documents in a reserved space, carrying a single owner grant. Every backend, search mode and guardrail therefore applies to them unchanged.
 
 ## Retrieval quality
 
@@ -87,7 +108,7 @@ Nothing is trained on the golden set, so evaluation stays honest. Vector candida
 
 ## Plug points
 
-cx runs on its own with no services. Every other component is opt-in, through `cx.yaml` and an install extra. Anything not configured is not loaded. Each slot also accepts any importable `package.module:Class`, so third-party plugins need no registration.
+Context Gateway runs on its own with no services. Every other component is opt-in, through `cx.yaml` and an install extra. Anything not configured is not loaded. Each slot also accepts any importable `package.module:Class`, so third-party plugins need no registration.
 
 | Plug point | Default | Built-in options | Install |
 |---|---|---|---|
@@ -107,6 +128,7 @@ cx runs on its own with no services. Every other component is opt-in, through `c
 | Contextualizer | `lead` | `none`, `llm` | — |
 | Entity extractor | `links` | `llm` | — |
 | Query rewriter | `conversation` | `llm` | — |
+| Memory | `verbatim` | `llm` (mem0-style extraction) | — |
 
 `GET /cx/v1/health` reports each optional component's state (for example `events: connecting | connected`), so orchestrators can wait for readiness.
 
@@ -118,12 +140,12 @@ events:
   nats: nats://localhost:4222
 ```
 
-- **Ranking is shared.** Backends only return candidates the caller may see, and BM25 and fusion run in one place. Every backend therefore ranks the same way and passes the same isolation contract (`tests/test_stores.py`).
+- **Ranking is shared.** Backends only return candidates the caller may see, and BM25 and fusion run in one place. Every backend therefore ranks the same way and passes the same isolation contract (`tests/test_services/test_stores.py`).
 - **NATS never blocks.** The connection retries in the background. Search keeps working while NATS is down, and events resume when it returns. Messages on `cx.ingest` look like `{"op": "upsert" | "delete", "space_id", "document_id", "content", "acl"}` and go through the same pipeline as files.
 
 ## Conformance
 
-Context Gateway meets every level of [CXI 0.2.0](../CXI.md#11-conformance). The test suite in `tests/` checks the rules that level demands (isolation, identity, token budgets, error codes, injection flags), and it runs in CI against every storage backend.
+Context Gateway meets every level of [CXI 0.3.0](../CXI.md#11-conformance). The test suite in `tests/` checks the rules that level demands (isolation, identity, token budgets, error codes, injection flags), and it runs in CI against every storage backend.
 
 | Level | Status |
 |---|---|

@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Enrichment plugins: chunk context, entities and links at indexing time; query rewriting at search time."""
-from __future__ import annotations
 
 import posixpath
 import re
@@ -36,7 +35,6 @@ class NoContextualizer:
 class LlmContextualizer:
     """An LLM writes one or two sentences situating each chunk within its document."""
 
-    accepts_context = ("cfg",)
     PROMPT = ("Write one or two sentences that situate the chunk within the document, to improve search "
               "retrieval of the chunk. Answer with the sentences only.")
 
@@ -72,7 +70,6 @@ class LinkExtractor:
 class LlmExtractor(LinkExtractor):
     """Links as above, plus entities an LLM finds (services, teams, systems, people)."""
 
-    accepts_context = ("cfg",)
     PROMPT = ("List the named services, systems, teams and people in the text, one per line as type:name "
               "in lowercase (types: service, system, team, person). Answer with the list only.")
 
@@ -100,7 +97,6 @@ class ConversationRewriter:
 
 
 class LlmRewriter:
-    accepts_context = ("cfg",)
     PROMPT = "Rewrite the user's last question as one standalone search query. Answer with the query only."
 
     def __init__(self, cfg: Config):

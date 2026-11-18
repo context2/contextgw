@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Write path: connectors → parser (by content type) → chunker (per space) → embedder → store."""
-from __future__ import annotations
 
 import json
 import logging

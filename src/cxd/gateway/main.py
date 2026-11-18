@@ -1,7 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Gateway entrypoint: one `Context` behind REST at /cx/v1, MCP at /mcp, A2A at /a2a, and an optional
-chat-completions passthrough at /v1/chat/completions that adds context before the model.
-"""
+"""Gateway entrypoint: one `Context` behind REST (/cx/v1), MCP (/mcp), A2A (/a2a) and the chat passthrough."""
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
@@ -17,7 +15,7 @@ from cxd.core.config import Config
 from cxd.db.crud import open_store
 from cxd.gateway.routes import gateway_router
 from cxd.services.context import Context
-from cxd.services.retrieval.embed import load_embedder
+from cxd.services.retrieval.models import load_embedder
 
 log = logging.getLogger("cx")
 

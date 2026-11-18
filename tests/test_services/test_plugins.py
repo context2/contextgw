@@ -93,7 +93,7 @@ def test_confluence_connector_maps_page_restrictions(monkeypatch):
 def test_html_parser_keeps_heading_structure():
     parsed = HtmlParser().parse(doc(b"<h1>Guide</h1><script>x()</script><h2>Install</h2><p>run <b>make</b></p>",
                                     "text/html", "Guide"))
-    assert parsed["sections"] == [{"heading_path": ["Guide", "Install"], "text": "run make"}]
+    assert parsed["sections"] == [{"heading_path": ["Guide", "Install"], "text": "run **make**"}]
 
 
 def test_code_chunker_splits_by_definition():

@@ -28,6 +28,7 @@ pipeline:
   extractor: links  # links | llm
   rewriter: conversation  # conversation | llm
   freshness_half_life_days: 365  # 0 disables the freshness boost
+  memory: verbatim  # verbatim | llm (mem0-style, needs llm.upstream)
   golden: examples/eval/golden.yaml
 
 policy: grants  # grants | {type: opa, url: http://opa:8181/v1/data/cx/allow}
