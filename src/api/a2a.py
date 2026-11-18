@@ -3,8 +3,8 @@
 
 from uuid import uuid4
 
-from cxd.core.model import VERSION, CXError, Principal
-from cxd.services.context import Context, cite
+from cx.core.model import VERSION, CXError, Principal
+from cx.services.context import Context, cite
 
 
 def card(base_url: str) -> dict:

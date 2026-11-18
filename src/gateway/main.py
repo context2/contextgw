@@ -6,16 +6,16 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
-import cxd.core.logging as telemetry
-from cxd.api.mcp import build_mcp
-from cxd.api.openapi import create_app
-from cxd.api.v1.dependencies import caller
-from cxd.api.v1.routes import rest_router
-from cxd.core.config import Config
-from cxd.db.crud import open_store
-from cxd.gateway.routes import gateway_router
-from cxd.services.context import Context
-from cxd.services.retrieval.models import load_embedder
+import cx.core.logging as telemetry
+from cx.api.mcp import build_mcp
+from cx.api.openapi import create_app
+from cx.api.v1.dependencies import caller
+from cx.api.v1.routes import rest_router
+from cx.core.config import Config
+from cx.db.crud import open_store
+from cx.gateway.routes import gateway_router
+from cx.services.context import Context
+from cx.services.retrieval.models import load_embedder
 
 log = logging.getLogger("cx")
 
@@ -43,7 +43,7 @@ def build_app(cfg: Config) -> FastAPI:
             worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 else None
             events, connecting = None, None
             if cfg.nats:
-                from cxd.api.events import NatsEvents
+                from cx.api.events import NatsEvents
                 events = NatsEvents(ctx, cfg.nats)
                 connecting = asyncio.create_task(events.start())
             yield

@@ -8,12 +8,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from cxd.core.model import Chunk, CXError, Principal
-from cxd.db.crud import SqliteStore
-from cxd.db.models import Analyzer, configure, diversify, terms
-from cxd.services.context import Context
-from cxd.services.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
-from cxd.services.retrieval.models import load_embedder
+from cx.core.model import Chunk, CXError, Principal
+from cx.db.crud import SqliteStore
+from cx.db.models import Analyzer, configure, diversify, terms
+from cx.services.context import Context
+from cx.services.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
+from cx.services.retrieval.models import load_embedder
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 
@@ -66,7 +66,7 @@ def test_chunks_are_indexed_with_document_context(cfg):
 
 
 def test_lead_contextualizer():
-    from cxd.core.model import SourceDocument
+    from cx.core.model import SourceDocument
     doc = SourceDocument("d", "Guide", b"", "text/markdown", {"read": ["*"]}, {}, "h")
     parsed = {"sections": [{"heading_path": ["Guide"], "text": "**Intro**: the [deploy](x) pipeline ships code."}]}
     assert LeadContextualizer().context(doc, parsed, "") == "Guide. Intro : the deploy x pipeline ships code."
@@ -225,7 +225,7 @@ def test_related_follows_the_graph(graph_cfg):
 
 
 def test_wiki_and_relative_links():
-    from cxd.core.model import SourceDocument
+    from cx.core.model import SourceDocument
     doc = SourceDocument("guides/deploy", "Deploy", b"", "text/markdown", {}, {"related": ["faq"]}, "h")
     parsed = {"sections": [{"heading_path": ["Deploy"], "text": "[a](../ops/oncall.md) [[glossary]] [b](tips.md#x)"}]}
     assert LinkExtractor().extract(doc, parsed)["links"] == ["faq", "glossary", "guides/tips", "ops/oncall"]

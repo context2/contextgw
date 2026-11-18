@@ -1,7 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Opening a store: SQLite is the default; the others load only when configured."""
 
-from cxd.core.config import Config
+from cx.core.config import Config
 
 from .models import BaseStore, terms
 from .sql import SqliteStore

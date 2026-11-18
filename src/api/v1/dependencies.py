@@ -5,8 +5,8 @@ from typing import Annotated, Any
 from fastapi import Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from cxd.core.config import Config
-from cxd.core.security import authenticate
+from cx.core.config import Config
+from cx.core.security import authenticate
 
 
 def caller(cfg: Config) -> Any:

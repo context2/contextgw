@@ -10,11 +10,11 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 
-from cxd.core.model import Chunk
+from cx.core.model import Chunk
 
 from .models import BaseStore, Scope, bm25, index_text, terms
 
-FTS = sa.table("cxd_text", sa.column("rowid"), sa.column("terms"))  # SQLite only: FTS5, keyed by content rid
+FTS = sa.table("cx_text", sa.column("rowid"), sa.column("terms"))  # SQLite only: FTS5, keyed by content rid
 CANDIDATES = 1000  # Postgres keyword candidates, by ts_rank: term frequency only, so hidden rows can't sway it
 
 
@@ -30,31 +30,31 @@ class SqlStore(BaseStore):
         self.engine = sa.create_engine(url, connect_args={} if self.pg else {"check_same_thread": False, "timeout": 30})
         doc, pg = sa.JSON().with_variant(JSONB(), "postgresql"), self.pg
         fulltext = [sa.Column("tsv", TSVECTOR, sa.Computed("to_tsvector('simple', terms)", persisted=True)),
-                    sa.Index("cxd_content_tsv", "tsv", postgresql_using="gin")] if pg else []
-        self.t = sa.Table("cxd_content", md, sa.Column("rid", sa.Integer, primary_key=True), *(
+                    sa.Index("cx_content_tsv", "tsv", postgresql_using="gin")] if pg else []
+        self.t = sa.Table("cx_content", md, sa.Column("rid", sa.Integer, primary_key=True), *(
             sa.Column(name, kind, nullable=False) for name, kind in (
                 ("chunk_id", sa.Text), ("document_id", sa.Text), ("seq", sa.Integer), ("text", sa.Text),
                 ("terms", sa.Text), ("length", sa.Integer), ("meta", doc), ("acl", doc))), *fulltext)
         # Which (physical) space versions hold which content rows; copying a version copies only these rows.
-        self.m = sa.Table("cxd_members", md, sa.Column("space_id", sa.Text, primary_key=True),
+        self.m = sa.Table("cx_members", md, sa.Column("space_id", sa.Text, primary_key=True),
                           sa.Column("rid", sa.Integer, primary_key=True, index=True),
                           sa.Column("document_id", sa.Text, nullable=False),
-                          sa.Index("cxd_members_doc", "space_id", "document_id"))
-        self.g = sa.Table("cxd_access", md, sa.Column("principal", sa.Text, primary_key=True),
+                          sa.Index("cx_members_doc", "space_id", "document_id"))
+        self.g = sa.Table("cx_access", md, sa.Column("principal", sa.Text, primary_key=True),
                           sa.Column("rid", sa.Integer, primary_key=True, index=True))
         if pg and dimensions:  # one vector table per dimension, so a new embedding model starts clean
             from pgvector.sqlalchemy import Vector
-            self.v = sa.Table(f"cxd_vec_{dimensions}", md, sa.Column("rid", sa.Integer, primary_key=True),
+            self.v = sa.Table(f"cx_vec_{dimensions}", md, sa.Column("rid", sa.Integer, primary_key=True),
                               sa.Column("vec", Vector(dimensions), nullable=False),
-                              sa.Index(f"cxd_vec_{dimensions}_hnsw", "vec", postgresql_using="hnsw",
+                              sa.Index(f"cx_vec_{dimensions}_hnsw", "vec", postgresql_using="hnsw",
                                        postgresql_ops={"vec": "vector_cosine_ops"}))
         else:
-            self.v = sa.Table("cxd_vec", md, sa.Column("rid", sa.Integer, primary_key=True),
+            self.v = sa.Table("cx_vec", md, sa.Column("rid", sa.Integer, primary_key=True),
                               sa.Column("vec", sa.LargeBinary, nullable=False))
         with self.engine.begin() as cx:
             cx.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector" if pg else "PRAGMA journal_mode = WAL")
             if not pg:
-                cx.exec_driver_sql("CREATE VIRTUAL TABLE IF NOT EXISTS cxd_text USING fts5(terms)")
+                cx.exec_driver_sql("CREATE VIRTUAL TABLE IF NOT EXISTS cx_text USING fts5(terms)")
         md.create_all(self.engine)
         if pg:
             @sa.event.listens_for(self.engine, "connect")

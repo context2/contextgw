@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from cxd.core.model import Chunk, CXError
+from cx.core.model import Chunk, CXError
 
 K1, B, RRF_K = 1.2, 0.75, 60
 _WORD = re.compile(r"\w+")

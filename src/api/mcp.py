@@ -8,9 +8,9 @@ from fastmcp.exceptions import ResourceError, ToolError
 from fastmcp.server.dependencies import get_http_request
 from pydantic import Field
 
-from cxd.core.model import VERSION, CXError
-from cxd.core.security import authenticate
-from cxd.services.context import PREAMBLE, Context, cite
+from cx.core.model import VERSION, CXError
+from cx.core.security import authenticate
+from cx.services.context import PREAMBLE, Context, cite
 
 INSTRUCTIONS = (
     "Organisational knowledge for agents. Call search before answering questions about internal "

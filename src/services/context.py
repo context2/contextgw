@@ -17,18 +17,18 @@ from uuid import uuid4
 from cachetools import TTLCache
 from pydantic import BaseModel, ValidationError
 
-import cxd.core.logging as telemetry
-from cxd.api.v1 import schemas as rq
-from cxd.core import plugins
-from cxd.core.config import Config
-from cxd.core.llm import chat
-from cxd.core.model import SPEC_VERSION, VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
-from cxd.db.crud import BaseStore
-from cxd.db.models import diversify, highlights, mmr
-from cxd.gateway.middleware import RateLimiter, guard
-from cxd.services import memory
-from cxd.services.ingest.pipeline import Pipeline
-from cxd.services.retrieval.tables import Tables
+import cx.core.logging as telemetry
+from cx.api.v1 import schemas as rq
+from cx.core import plugins
+from cx.core.config import Config
+from cx.core.llm import chat
+from cx.core.model import SPEC_VERSION, VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
+from cx.db.crud import BaseStore
+from cx.db.models import diversify, highlights, mmr
+from cx.gateway.middleware import RateLimiter, guard
+from cx.services import memory
+from cx.services.ingest.pipeline import Pipeline
+from cx.services.retrieval.tables import Tables
 
 OPERATIONS = ["capabilities", "list_spaces", "search", "fetch_document", "get_related", "graph",
               "ingest", "delete_document", "augment", "list_tables", "query_table", "ask_table", "health",

@@ -8,13 +8,13 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from cxd.api.v1.schemas import IngestRequest
-from cxd.core import plugins
-from cxd.core.config import Config, Space
-from cxd.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
-from cxd.db.crud import BaseStore
-from cxd.db.models import configure, index_text
-from cxd.services.ingest.connectors import FilesConnector, sha256
+from cx.api.v1.schemas import IngestRequest
+from cx.core import plugins
+from cx.core.config import Config, Space
+from cx.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
+from cx.db.crud import BaseStore
+from cx.db.models import configure, index_text
+from cx.services.ingest.connectors import FilesConnector, sha256
 
 log = logging.getLogger("cx")
 

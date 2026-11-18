@@ -1,8 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import pytest
 
-from cxd.core.model import CXError, Principal
-from cxd.core.security import authenticate
+from cx.core.model import CXError, Principal
+from cx.core.security import authenticate
 
 
 def test_valid_token_maps_groups(cfg, token):
@@ -29,7 +29,7 @@ def test_wrong_audience_issuer_or_expired_rejected(cfg, token, claims):
 
 
 def test_token_signed_by_unknown_key_rejected(cfg, tmp_path):
-    from cxd.core.security import mint
+    from cx.core.security import mint
     forged = mint(tmp_path / "attacker", "dev-assistant", aud=cfg.audience, iss=cfg.issuer)
     with pytest.raises(CXError):
         authenticate(f"Bearer {forged}", cfg)

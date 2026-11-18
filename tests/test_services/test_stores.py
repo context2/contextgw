@@ -6,11 +6,11 @@ from dataclasses import replace
 
 import pytest
 
-from cxd.core.model import Chunk, CXError
-from cxd.db.crud import open_store
-from cxd.services.context import Context
-from cxd.services.ingest.pipeline import sync
-from cxd.services.quality import evaluate, load_cases
+from cx.core.model import Chunk, CXError
+from cx.db.crud import open_store
+from cx.services.context import Context
+from cx.services.ingest.pipeline import sync
+from cx.services.quality import evaluate, load_cases
 
 from ..conftest import ROOT, HashEmbedder
 
@@ -37,7 +37,7 @@ def store(backend_cfg):
     yield s
     if backend_cfg.backend == "postgres":
         with s.engine.begin() as cx:
-            cx.exec_driver_sql(f"TRUNCATE cxd_content, cxd_members, cxd_access, {s.v.name}")
+            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {s.v.name}")
 
 
 def chunk(cid, doc, space, text, read=("*",)):

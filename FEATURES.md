@@ -207,7 +207,7 @@ This page lists what it can do and what you can build with it. For setup and con
 
 **How.** Run `cx versions engineering` to see the versions, then `cx rollback engineering --to v12`. Agents get the earlier content at once. Fix the source, then `cx resume engineering`. Before planned migrations, `cx snapshot engineering --label before-migration` keeps a version that is never pruned.
 
-**Why cx.** Versions are complete copies, inside the database, built and switched only when a sync fully succeeded.
+**Why cx.** Versions are complete and share unchanged content (copy-on-write), so keeping history costs little. A version is built and switched to only when a sync fully succeeded.
 
 ## When it is not the right tool
 

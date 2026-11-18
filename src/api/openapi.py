@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from cxd.core.model import VERSION, CXError
+from cx.core.model import VERSION, CXError
 
 
 def create_app(lifespan) -> FastAPI:

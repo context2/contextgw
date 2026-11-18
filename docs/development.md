@@ -3,7 +3,7 @@
 ## Repository layout
 
 ```
-src/                   the `cxd` package (hatch maps src/ to cxd, so imports read `from cxd...`)
+src/                   the `cx` package (hatch maps src/ to cx, so imports read `from cx...`)
   main.py              CLI: serve · reindex · eval · train · token
   api/                 bindings: mcp.py, a2a.py, events.py (NATS), openapi.py (the FastAPI app)
     v1/                REST at /cx/v1: routes.py, schemas.py, dependencies.py (bearer auth)
@@ -14,7 +14,7 @@ src/                   the `cxd` package (hatch maps src/ to cxd, so imports rea
     retrieval/         embeddings, reranking, token budgets, SQL tables
     quality/           golden-set evaluation, embedding fine-tuning
   db/                  models.py (store contract, versions, BM25, fusion), crud.py (open_store),
-                       sql.py (SQLite and Postgres on SQLAlchemy Core), qdrant.py
+                       sql.py (SQLite and Postgres on SQLAlchemy Core), qdrant.py; scripts/bench.py measures them
     migrations/        reserved
 tests/
   test_api/            REST, MCP, A2A, events, identity

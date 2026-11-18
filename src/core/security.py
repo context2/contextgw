@@ -12,8 +12,8 @@ import jwt
 from cachetools import TTLCache
 from joserfc.jwk import RSAKey
 
-from cxd.core.config import Config
-from cxd.core.model import CXError, Principal
+from cx.core.config import Config
+from cx.core.model import CXError, Principal
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]
 

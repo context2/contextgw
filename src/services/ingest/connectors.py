@@ -14,7 +14,7 @@ import frontmatter
 import httpx
 from jsonpath_ng.ext import parse as jsonpath
 
-from cxd.core.model import SourceDocument
+from cx.core.model import SourceDocument
 
 PUBLIC = {"read": ["*"]}
 TYPES = {".csv": "text/csv", ".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain",

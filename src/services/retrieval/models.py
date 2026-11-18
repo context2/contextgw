@@ -5,9 +5,9 @@ import importlib.util
 import logging
 import math
 
-from cxd.core import plugins
-from cxd.core.config import Config
-from cxd.core.model import Chunk, Embedder
+from cx.core import plugins
+from cx.core.config import Config
+from cx.core.model import Chunk, Embedder
 
 log = logging.getLogger("cx")
 

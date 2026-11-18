@@ -8,7 +8,7 @@ from typing import Any
 
 def _names(module: str, **classes: str) -> dict[str, str]:
     """Built-in plugin names (underscores read as hyphens) mapped to classes in one module."""
-    return {name.replace("_", "-"): f"cxd.{module}:{cls}" for name, cls in classes.items()}
+    return {name.replace("_", "-"): f"cx.{module}:{cls}" for name, cls in classes.items()}
 
 
 PARSERS, ENRICH, GUARD, MODELS = ("services.ingest.parsers", "services.ingest.enrich", "gateway.middleware",

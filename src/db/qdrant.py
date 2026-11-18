@@ -5,7 +5,7 @@ point lists the space versions holding it (`spaces`), so copying a version rewri
 import uuid
 from collections import defaultdict
 
-from cxd.core.model import Chunk
+from cx.core.model import Chunk
 
 from .models import BaseStore, Scope, bm25, index_text, terms
 

@@ -9,9 +9,9 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from cxd.core.config import Config
-from cxd.core.model import CXError
-from cxd.db.crud import BaseStore
+from cx.core.config import Config
+from cx.core.model import CXError
+from cx.db.crud import BaseStore
 
 READ_ONLY = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION}
 

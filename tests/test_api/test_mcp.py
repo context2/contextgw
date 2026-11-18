@@ -11,7 +11,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import ToolError
 
-from cxd.gateway.main import build_app
+from cx.gateway.main import build_app
 
 TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
          "graph", "ingest", "delete_document", "remember", "recall", "forget"}

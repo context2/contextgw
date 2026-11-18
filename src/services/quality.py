@@ -8,11 +8,11 @@ from pathlib import Path
 
 import yaml
 
-from cxd.core.config import Config
-from cxd.core.model import Embedder, Principal
-from cxd.db.crud import BaseStore, open_store
-from cxd.services.context import Context
-from cxd.services.ingest.pipeline import sync
+from cx.core.config import Config
+from cx.core.model import Embedder, Principal
+from cx.db.crud import BaseStore, open_store
+from cx.services.context import Context
+from cx.services.ingest.pipeline import sync
 
 
 def load_cases(path: str) -> list[dict]:

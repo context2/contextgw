@@ -7,15 +7,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from cxd.core import plugins
-from cxd.core.model import CXError, Principal, SourceDocument
-from cxd.core.security import OpaPolicy
-from cxd.db.crud import SqliteStore
-from cxd.services.context import Context
-from cxd.services.ingest.chunkers import CodeChunker, WholeChunker
-from cxd.services.ingest.connectors import ConfluenceConnector, FilesConnector, GitHubConnector
-from cxd.services.ingest.parsers import HtmlParser, TextParser
-from cxd.services.ingest.pipeline import Pipeline
+from cx.core import plugins
+from cx.core.model import CXError, Principal, SourceDocument
+from cx.core.security import OpaPolicy
+from cx.db.crud import SqliteStore
+from cx.services.context import Context
+from cx.services.ingest.chunkers import CodeChunker, WholeChunker
+from cx.services.ingest.connectors import ConfluenceConnector, FilesConnector, GitHubConnector
+from cx.services.ingest.parsers import HtmlParser, TextParser
+from cx.services.ingest.pipeline import Pipeline
 
 from ..conftest import DEV, OUTSIDER
 
@@ -239,7 +239,7 @@ def test_operations_emit_spans(ctx):
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    import cxd.core.logging as telemetry
+    import cx.core.logging as telemetry
 
     exporter, provider = InMemorySpanExporter(), TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
