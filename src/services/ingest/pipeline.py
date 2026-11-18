@@ -3,6 +3,7 @@
 
 import json
 import logging
+import threading
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -36,6 +37,7 @@ class Pipeline:
                                   sort_keys=True)
         self.status: dict[str, dict] = {}  # space -> last sync: when, chunks written, failed connectors
         self.changed: Callable[[], None] = lambda: None  # called after any write, e.g. to drop cached results
+        self.lock = threading.RLock()  # one writer at a time, so pushes never land in a version a sync then drops
         configure(cfg.analyzer)
 
     def connectors(self, space: Space) -> list[Connector]:
@@ -77,29 +79,41 @@ class Pipeline:
                 "source_url": f"cx://{req.space_id}/{req.document_id}", **req.metadata}
         doc = SourceDocument(req.document_id, req.title or req.document_id, raw, req.content_type,
                              {"read": req.acl.read}, meta, sha256(raw + json.dumps(req.acl.read).encode()))
-        return self.index(doc, req.space_id)
+        with self.lock:
+            return self.index(doc, req.space_id)
 
     def sync(self, force: bool = False, spaces: list[str] | None = None) -> int:
         """Incremental sync of every space (or the given ones); `force` re-indexes unchanged documents too.
-        Deletions apply only when every connector of a source succeeded."""
-        written = 0
-        for space in (s for s in self.cfg.spaces.values() if spaces is None or s.space_id in spaces):
-            seen, failed, before = defaultdict(set), set(), written
-            for connector in self.connectors(space):
-                try:
-                    for doc in connector.list_changes():
-                        seen[connector.name].add(doc.document_id)
-                        written += self.index(doc, space.space_id, force)
-                except Exception:
-                    failed.add(connector.name)
-                    log.exception("connector %s failed for space %s", connector.name, space.space_id)
-            for source, ids in seen.items():
-                if source not in failed:
-                    for gone in self.store.documents(space.space_id, source) - ids:
-                        self.store.delete_document(space.space_id, gone)
-                        self.changed()
-            self.status[space.space_id] = {"synced_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                           "chunks_written": written - before, "failed_connectors": sorted(failed)}
+        Deletions apply only when every connector of a source succeeded. With versioning, changes go to a new
+        version that becomes active only if every connector succeeded; pinned (rolled-back) spaces are skipped."""
+        with self.lock:
+            return sum(self._sync(space, force) for space in self.cfg.spaces.values()
+                       if spaces is None or space.space_id in spaces)
+
+    def _sync(self, space: Space, force: bool) -> int:
+        now, keep = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), self.cfg.versions_keep
+        if self.store.versions(space.space_id)["pinned"]:
+            self.status[space.space_id] = {"synced_at": now, "pinned": True}
+            return 0
+        if keep:
+            self.store.begin(space.space_id)
+        seen, failed, written = defaultdict(set), set(), 0
+        for connector in self.connectors(space):
+            try:
+                for doc in connector.list_changes():
+                    seen[connector.name].add(doc.document_id)
+                    written += self.index(doc, space.space_id, force)
+            except Exception:
+                failed.add(connector.name)
+                log.exception("connector %s failed for space %s", connector.name, space.space_id)
+        for source, ids in seen.items():
+            if source not in failed:
+                for gone in self.store.documents(space.space_id, source) - ids:
+                    self.store.delete_document(space.space_id, gone)
+                    self.changed()
+        version = self.store.finish(space.space_id, ok=not failed, keep=keep) if keep else None
+        self.status[space.space_id] = {"synced_at": now, "chunks_written": written, "failed_connectors": sorted(failed),
+                                       "version": version}
         return written
 
 def sync(store: BaseStore, cfg: Config, embedder: Embedder | None = None) -> int:

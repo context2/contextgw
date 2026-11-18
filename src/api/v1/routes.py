@@ -70,6 +70,15 @@ def rest_router(ctx: Context, P) -> APIRouter:
     def admin_audit(p: P, req: Annotated[rq.AuditQuery, Query()]):
         return ctx.admin_audit(p, req)
 
+    @api.get("/admin/spaces/{space_id}/versions")
+    def versions(p: P, space_id: str):
+        return ctx.admin_versions(p, {"space_id": space_id})
+
+    @api.post("/admin/spaces/{space_id}/{action}")
+    def version_action(p: P, space_id: str, action: str, to: str | None = None, label: str | None = None):
+        """`snapshot` (optional `label`), `rollback` (`to`, e.g. v3; pins the space) or `resume`."""
+        return ctx.admin_versions(p, {"space_id": space_id, "action": action, "version": to, "label": label})
+
     @api.post("/hooks/{space_id}", status_code=202)
     async def hook(space_id: str, request: Request):
         """Signed webhook from a source system: re-sync the space now. The HMAC signature replaces a token."""

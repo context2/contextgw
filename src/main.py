@@ -10,6 +10,7 @@ import typer
 
 from cxd.core import config, security
 from cxd.core.config import Config
+from cxd.core.model import CXError
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
@@ -75,6 +76,44 @@ def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "mode
             r = evaluate_with(cfg, embedder, load_cases(golden), k)
             print(f"{name:<48} recall@{k}={r[f'recall@{k}']:.3f}  mrr={r['mrr']:.3f}  leaks={len(r['leaks'])}")
     print(f"to use it, set pipeline.embedder: {out}")
+
+
+def versioned(space: str, action: str, *args) -> None:
+    """Run one version action on a space through the configured store, and print its registry."""
+    from cxd.db.crud import open_store
+    from cxd.services.retrieval.models import load_embedder
+    cfg = state["cfg"]
+    if space not in cfg.spaces:
+        sys.exit(f"unknown space '{space}'")
+    embedder = load_embedder(cfg)  # for its dimensions: versions copy vectors too
+    try:
+        print(json.dumps(getattr(open_store(cfg, embedder and embedder.dimensions), action)(space, *args), indent=2))
+    except CXError as e:
+        sys.exit(e.message)
+
+
+@app.command()
+def versions(space: str):
+    """List a space's versions and which one is active."""
+    versioned(space, "versions")
+
+
+@app.command()
+def snapshot(space: str, label: str = "snapshot"):
+    """Freeze a space's current content as a labelled version that is never pruned."""
+    versioned(space, "snapshot", label)
+
+
+@app.command()
+def rollback(space: str, to: Annotated[str, typer.Option(help="version to serve, e.g. v3")]):
+    """Serve an earlier version again; the space is pinned (syncs skip it) until `cx resume`."""
+    versioned(space, "rollback", to)
+
+
+@app.command()
+def resume(space: str):
+    """Let syncs update a rolled-back space again."""
+    versioned(space, "resume")
 
 
 @app.command()

@@ -1,6 +1,6 @@
 # Context Gateway reference
 
-This is the detailed reference for Context Gateway 0.0.4, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.5, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
@@ -89,7 +89,19 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 | Re-index everything | `POST /cx/v1/admin/sync?force=true` |
 | Token quota | `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` shows what remains; past it, calls get `rate_limited` |
 | Result cache | `limits.cache_ttl` seconds. Entries are keyed by the request and the caller's grants, so callers never share one, and any write clears them |
+| Space versions | `GET /cx/v1/admin/spaces/{space}/versions`; `POST .../snapshot?label=`, `POST .../rollback?to=v3`, `POST .../resume`. CLI: `cx versions`, `cx snapshot`, `cx rollback --to`, `cx resume` |
 | Instant re-sync | Set `pipeline.webhook_secret`, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`. Requests must carry `X-Hub-Signature-256: sha256=<HMAC of the body>` (GitHub's format) |
+
+### Space versions
+
+Each sync that changes a space builds the next version (`v1`, `v2`, …) as a full copy, and switches to it only when every connector of the space succeeded. Readers never see a half-built version. A version is copied from the active one on the sync's first write, inside the database, vectors included, so a sync that changes nothing creates no version.
+
+- **Rollback** serves an earlier version at once and *pins* the space: syncs skip it until `resume`, then build on the version being served.
+- **Snapshots** freeze the current content as a labelled version that is never pruned; work continues on a copy.
+- **Pruning** keeps `versions.keep` versions per space (5 by default) plus every labelled one. `keep: 0` turns versioning off.
+- Pushes (`ingest`, NATS) and deletions change the active version in place, and wait for any running sync of the space.
+- Other replicas pick up a rollback within about five seconds. Memories are not versioned.
+- Storage: each kept version is a full copy of the space.
 
 ## Retrieval quality
 
@@ -132,7 +144,7 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 
 | Plug point | Default | Built-in options | Install |
 |---|---|---|---|
-| Storage | SQLite file | Postgres + pgvector (HNSW), Qdrant | `.[postgres]`, `.[qdrant]` |
+| Storage | SQLite file | Postgres + pgvector (HNSW), Qdrant. SQLite and Postgres share one SQLAlchemy Core store | `.[postgres]`, `.[qdrant]` |
 | Connectors | files (`path:`) | `github`, `confluence`, `json` (any JSON API: `url`, `items` JSONPath, `fields` map) | — |
 | Parsers | by content type | `markdown`, `text`, `html`, `docling` (PDF, Office) | `.[docling]` |
 | Chunker (per space) | `headings` | `whole` (tickets, threads), `code` (definitions) | — |

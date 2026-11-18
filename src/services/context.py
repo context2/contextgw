@@ -303,7 +303,8 @@ class Context:
             raise CXError("not_found", f"document '{req.document_id}' not found")
         space_id = found[0].space_id
         self._require_write(p, space_id)
-        self.store.delete_document(space_id, req.document_id)
+        with self.pipeline.lock:
+            self.store.delete_document(space_id, req.document_id)
         self._invalidate()
         return {"document_id": req.document_id, "space_id": space_id, "deleted": True}
 
@@ -332,6 +333,20 @@ class Context:
                   for sid in self.cfg.spaces for n, ts in [self.store.stats(sid, [])]]
         return {"spaces": spaces, "memories": [{"owner": json.loads(o.split(":", 1)[1]), "count": n}
                                                for o, n in owners.items()]}
+
+    @operation(rq.VersionRequest)
+    def admin_versions(self, p, req: rq.VersionRequest) -> dict:
+        """Admin: list a space's versions, snapshot it, roll it back (pinning it), or let syncs resume."""
+        self._require_admin(p)
+        if req.space_id not in self.cfg.spaces:
+            raise CXError("not_found", f"space '{req.space_id}' not found")
+        if req.action == "rollback" and not req.version:
+            raise CXError("invalid_request", "rollback needs a version")
+        args = {"snapshot": (req.label,), "rollback": (req.version,)}.get(req.action, ())
+        with self.pipeline.lock:
+            record = getattr(self.store, "versions" if req.action == "list" else req.action)(req.space_id, *args)
+        self._invalidate()
+        return {"space_id": req.space_id, **record}
 
     def usage(self, p: Principal) -> dict:
         """The caller's daily token quota: the allowance, what remains and when it resets. Never blocked by it."""

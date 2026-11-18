@@ -67,16 +67,17 @@ class Config:
     memory_ttl_days: float = 0  # forget memories not updated for this long; 0 keeps them
     summarizer: Spec = None  # llm: index a summary chunk for long documents
     webhook_secret: str | None = None  # HMAC key for POST /cx/v1/hooks/{space_id}
+    versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
 
 
-# YAML section -> Config fields it holds ("" is the top level); keys under `llm` get an `llm_` prefix.
+# YAML section -> Config fields it holds ("" is the top level); keys under `llm` and `versions` get it as a prefix.
 SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute rate_store tokens_per_day cache_ttl",
             "llm": "upstream api_key model",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
                         "memory_ttl_days summarizer webhook_secret",
-            "": "policy admin"}
+            "versions": "keep", "": "policy admin"}
 
 
 def _env(value: Any) -> Any:
@@ -111,7 +112,7 @@ def load(path: str | os.PathLike) -> Config:
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"))
 
-    given = {("llm_" if section == "llm" else "") + key: value
+    given = {(f"{section}_" if section in ("llm", "versions") else "") + key: value
              for section, keys in SECTIONS.items() for key in keys.split()
              if (value := ((raw.get(section) or {}) if section else raw).get(key)) is not None}
     ident = raw["identity"]
