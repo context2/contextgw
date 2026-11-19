@@ -205,7 +205,7 @@ class Context:
         if not self._allows(p, space_id, "write"):
             raise CXError("forbidden", f"space '{space_id}' is not writable")
 
-    def _require_admin(self, p: Principal) -> None:
+    def require_admin(self, p: Principal) -> None:
         if not self.cfg.admin or not p.can(self.cfg.admin):
             self._record(("admin", False))
             raise CXError("forbidden", "admin access required")
@@ -418,13 +418,13 @@ class Context:
     @operation(rq.SyncRequest)
     def sync(self, p, req: rq.SyncRequest) -> dict:
         """Admin: sync every space now; `force` re-indexes unchanged documents too."""
-        self._require_admin(p)
+        self.require_admin(p)
         return {"chunks": self.pipeline.sync(force=req.force)}
 
     @operation(rq.AuditQuery)
     def admin_audit(self, p, req: rq.AuditQuery) -> dict:
         """Admin: the newest audit records, optionally only one agent's, user's or operation's."""
-        self._require_admin(p)
+        self.require_admin(p)
         wanted = {key: getattr(req, key) for key in ("agent", "user", "op") if getattr(req, key)}
 
         def matches(record: dict) -> bool:
@@ -437,7 +437,7 @@ class Context:
     @operation(rq.Empty)
     def admin_status(self, p, req) -> dict:
         """Admin: each space's documents and last sync, and how many memories each owner holds."""
-        self._require_admin(p)
+        self.require_admin(p)
         spaces = []
         for sid in self.cfg.spaces:
             count, updated = self.store.stats(sid, [])
@@ -450,7 +450,7 @@ class Context:
     @operation(rq.VersionRequest)
     def admin_versions(self, p, req: rq.VersionRequest) -> dict:
         """Admin: list a space's versions, snapshot it, roll it back (pinning it), or let syncs resume."""
-        self._require_admin(p)
+        self.require_admin(p)
         if req.space_id not in self.cfg.spaces:
             raise CXError("not_found", f"space '{req.space_id}' not found")
         if req.action == "rollback" and not req.version:

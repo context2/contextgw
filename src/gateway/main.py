@@ -61,6 +61,9 @@ def build_app(cfg: Config) -> FastAPI:
     P = caller(cfg)
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
+    if cfg.console_enabled:  # the web console module: admin endpoints and the UI at /console
+        from cx.extensions import console
+        console.mount(app, ctx, P)
     # Mounted last so REST routes match first; the MCP app serves /mcp.
     app.mount("/", protect(mcp_app, cfg))
     telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace

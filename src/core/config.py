@@ -69,16 +69,20 @@ class Config:
     summarizer: Spec = None  # llm: index a summary chunk for long documents
     webhook_secret: str | None = None  # HMAC key for POST /cx/v1/hooks/{space_id}
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
+    console_enabled: bool = False  # serve the web console at /console
+    console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
+    console_path: str = "console/dist"  # the built console (make console)
 
 
-# YAML section -> Config fields it holds ("" is the top level); keys under `llm` and `versions` get it as a prefix.
+# YAML section -> Config fields it holds ("" is the top level); keys under `llm`, `versions` and `console` get it as a
+# prefix.
 SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute rate_store tokens_per_day cache_ttl",
             "llm": "upstream api_key model",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
                         "memory_ttl_days summarizer webhook_secret",
-            "versions": "keep", "": "policy admin"}
+            "versions": "keep", "console": "enabled allow_install path", "": "policy admin"}
 
 
 def _env(value: Any) -> Any:
@@ -122,7 +126,7 @@ def load(path: str | os.PathLike) -> Config:
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
         values = (raw.get(section) or {}) if section else raw
-        prefix = f"{section}_" if section in ("llm", "versions") else ""
+        prefix = f"{section}_" if section in ("llm", "versions", "console") else ""
         for key in keys.split():
             if values.get(key) is not None:
                 given[prefix + key] = values[key]
@@ -136,6 +140,7 @@ def load(path: str | os.PathLike) -> Config:
     cfg.audit = file(cfg.audit)
     cfg.url = file(cfg.url)
     cfg.golden = file(cfg.golden)
+    cfg.console_path = file(cfg.console_path)
     cfg.embedder = model(cfg.embedder)
     cfg.sync_interval = int(cfg.sync_interval)
     return cfg

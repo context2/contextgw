@@ -42,6 +42,16 @@ jobs:
       - name: Retrieval quality gate
         run: cx eval --min-recall 0.9 --min-mrr 0.8
 
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.12.3 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: console/pnpm-lock.yaml }
+      - run: make console
+
   gateways:
     needs: test
     runs-on: ubuntu-latest
