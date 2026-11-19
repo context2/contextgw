@@ -59,11 +59,20 @@ async def test_isolation_holds_over_mcp(server_url, auth):
     assert json.loads(str(e.value))["error"]["code"] == "forbidden"
 
 
-async def test_missing_token_is_rejected_over_mcp(server_url):
-    async with mcp(server_url, {}) as c:
-        with pytest.raises(ToolError) as e:
-            await c.call_tool("search", {"query": "anything"})
-    assert json.loads(str(e.value))["error"]["code"] == "unauthenticated"
+def test_missing_token_is_rejected_over_mcp(server_url):
+    """MCP authorization: HTTP 401 with a Bearer challenge naming the RFC 9728 resource metadata."""
+    import httpx
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
+    for headers in ({}, {"Authorization": "Bearer not-a-jwt"}):
+        r = httpx.post(server_url, json=init, headers={"Accept": "application/json, text/event-stream", **headers})
+        assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json"
+        assert r.json()["code"] == "unauthenticated"
+        base = server_url.removesuffix("/mcp")
+        expected = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource/mcp"'
+        assert r.headers["www-authenticate"] == expected + (', error="invalid_token"' if headers else "")
+        meta = httpx.get(f"{base}/.well-known/oauth-protected-resource/mcp").json()
+        assert meta["resource"] == server_url and meta["authorization_servers"] == ["https://dev.local"]
 
 
 async def test_documents_are_mcp_resources(server_url, auth):

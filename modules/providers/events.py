@@ -1,6 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Optional NATS (`nats` extra): `cx.ingest` takes pushed changes ({"op": "upsert" | "delete", "space_id", ...}),
-`cx.audit` publishes every audit record. NATS credentials grant publish rights, so messages carry no caller token."""
+`cx.audit` publishes every audit record. Both speak CloudEvents 1.0 over the NATS protocol binding: audit records go
+out in binary mode (`ce-*` headers, the record as data), and ingest accepts plain JSON, binary or structured mode.
+NATS credentials grant publish rights, so messages carry no caller token."""
 
 import asyncio
 import json
@@ -16,10 +18,18 @@ INGEST, AUDIT = "cx.ingest", "cx.audit"
 log = logging.getLogger("cx")
 
 
+def cloudevent(line: dict) -> dict[str, str]:
+    """CloudEvents 1.0 binary-mode attributes for one audit record, as NATS headers."""
+    return {"ce-specversion": "1.0", "ce-type": "cx.audit", "ce-source": "/cx", "ce-id": line["request_id"],
+            "ce-time": line["ts"], "ce-subject": line["op"], "content-type": "application/json"}
+
+
 def apply(ctx: Context, payload: bytes) -> dict:
-    """Apply one pushed change and return the reply body."""
+    """Apply one pushed change and return the reply body. A structured-mode CloudEvent is unwrapped to its data."""
     try:
         data = json.loads(payload)
+        if isinstance(data, dict) and data.get("specversion") == "1.0" and isinstance(data.get("data"), dict):
+            data = data["data"]
         space_id, op = data.get("space_id"), data.pop("op", "upsert")
         if space_id not in ctx.cfg.spaces:
             raise CXError("invalid_request", f"unknown space '{space_id}'")
@@ -53,7 +63,7 @@ class NatsEvents:
         await self.nc.subscribe(INGEST, queue="cx", cb=self._on_ingest)
         # Audit records are written from worker threads; hand them to the event loop.
         self.ctx.on_audit = lambda line: asyncio.run_coroutine_threadsafe(
-            self.nc.publish(AUDIT, json.dumps(line).encode()), loop)
+            self.nc.publish(AUDIT, json.dumps(line).encode(), headers=cloudevent(line)), loop)
         await self.nc.flush()
         self.ready = True
         log.info("NATS connected: %s", self.url)

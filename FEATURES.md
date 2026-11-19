@@ -97,7 +97,8 @@ This page lists what it can do and what you can build with it. For setup and con
 
 ### Standards
 
-- **CXI (Context Interface)**, a vendor-neutral contract for serving context to agents, specified in [CXI.md](CXI.md). Gateways depend on the contract, not on this implementation.
+- **Open standards on every binding:** MCP (with its authorization rules), OpenAPI 3.1, A2A over JSON-RPC 2.0, RFC 9457 problem details, OAuth 2.0 bearer challenges and RFC 9728 resource metadata, OpenID Connect Discovery, `Retry-After`, W3C Trace Context, CloudEvents and Standard Webhooks.
+- **Conformance kit** (`cx conformance`): checks any context provider over HTTP for discovery, schemas, errors, auth challenges, token budgets and isolation.
 
 ---
 
@@ -187,9 +188,9 @@ This page lists what it can do and what you can build with it. For setup and con
 
 **Situation.** You build an AI gateway and want to offer "context" without building retrieval yourself.
 
-**How.** Integrate against the [CXI](CXI.md) contract, and use cx as the reference provider.
+**How.** Front cx with your gateway through MCP or REST (OpenAPI 3.1), and forward the caller's token.
 
-**Why cx.** The contract is vendor-neutral, so any CXI provider can replace cx later.
+**Why cx.** Everything on the wire is an open standard, and `cx conformance` checks any provider, so cx can be swapped later.
 
 ### 12. Knowledge from internal APIs
 

@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """A2A binding: an agent card and JSON-RPC `message/send`, answering with cited search results."""
 
+import json
 from uuid import uuid4
 
 from cx.core.model import VERSION, CXError, Principal
@@ -19,6 +20,22 @@ def card(base_url: str) -> dict:
                     "description": "Answers with the most relevant cited passages the caller may read.",
                     "examples": ["How do I roll back a deployment?"]}],
     }
+
+
+def handle_raw(ctx: Context, p: Principal, body: bytes) -> dict | None:
+    """JSON-RPC 2.0 over HTTP: parse errors are -32700, malformed requests -32600, and notifications (no `id`) get no
+    reply. A2A defines no batches, so a batch is an invalid request."""
+    try:
+        rpc = json.loads(body)
+    except ValueError:
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
+    if not isinstance(rpc, dict) or rpc.get("jsonrpc") != "2.0" or not isinstance(rpc.get("method"), str) or \
+            not isinstance(rpc.get("id", 0), str | int | None) or not isinstance(rpc.get("params", {}), dict):
+        rid = rpc.get("id") if isinstance(rpc, dict) and isinstance(rpc.get("id"), str | int) else None
+        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "invalid request"}}
+    if "id" not in rpc:
+        return None
+    return handle(ctx, p, rpc)
 
 
 def handle(ctx: Context, p: Principal, rpc: dict) -> dict:

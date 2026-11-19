@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cx.gateway.main import build_app
-from cx.providers.events import AUDIT, INGEST, apply
+from cx.providers.events import AUDIT, INGEST, apply, cloudevent
 
 from ..conftest import DEV, SECURITY
 
@@ -34,6 +34,19 @@ def test_upsert_and_delete_through_events(ctx):
                                      msg(op="rename", space_id="company"), msg(space_id="company", document_id="x")])
 def test_bad_messages_get_an_error_reply(ctx, payload):
     assert apply(ctx, payload)["error"]["code"] == "invalid_request"
+
+
+def test_structured_cloudevents_are_unwrapped(ctx):
+    event = {"specversion": "1.0", "type": "com.example.wiki.page.updated", "source": "/wiki", "id": "e1",
+             "datacontenttype": "application/json",
+             "data": {"op": "upsert", "space_id": "company", "document_id": "ce-doc", "content": "# Parking\nlot B"}}
+    assert apply(ctx, json.dumps(event).encode()) == {"chunks": 1}
+
+
+def test_audit_records_carry_cloudevents_attributes():
+    line = {"ts": "2026-11-19T10:00:00.000+00:00", "request_id": "req_1", "op": "search", "agent": "a"}
+    assert cloudevent(line) == {"ce-specversion": "1.0", "ce-type": "cx.audit", "ce-source": "/cx", "ce-id": "req_1",
+                                "ce-time": line["ts"], "ce-subject": "search", "content-type": "application/json"}
 
 
 def test_audit_hook_receives_every_record(ctx):
@@ -75,5 +88,8 @@ def test_live_nats_roundtrip(cfg, auth):
         hits = client.post("/cx/v1/search", json={"query": "lunch noon"}, headers=auth("random-bot")).json()
         assert hits["results"][0]["document_id"] == doc_id
         record = loop.run_until_complete(audit.next_msg(timeout=5))
-        assert json.loads(record.data)["op"] == "search"
+        line = json.loads(record.data)
+        assert line["op"] == "search"
+        assert record.headers["ce-specversion"] == "1.0" and record.headers["ce-type"] == "cx.audit"
+        assert record.headers["ce-id"] == line["request_id"] and record.headers["ce-time"] == line["ts"]
         loop.run_until_complete(nc.drain())

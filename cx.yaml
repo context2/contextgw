@@ -3,7 +3,8 @@
 identity:
   issuer: https://dev.local  # your IdP issuer
   audience: cx
-  jwks: .cx/jwks.json  # or https://<idp>/.well-known/jwks.json
+  jwks: .cx/jwks.json  # or https://<idp>/.well-known/jwks.json, or auto (OpenID Connect Discovery from the issuer)
+  # resource: https://cx.example.com  # public URL for RFC 9728 metadata, when behind a proxy
 
 storage:
   backend: sqlite  # sqlite (db) | postgres (dsn: env:CX_PG_DSN) | qdrant (url, collection)

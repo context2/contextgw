@@ -3,11 +3,14 @@
 import json
 from typing import Annotated, Any
 
+import anyio
 from fastmcp import FastMCP
 from fastmcp.exceptions import ResourceError, ToolError
 from fastmcp.server.dependencies import get_http_request
 from pydantic import Field
+from starlette.requests import Request
 
+from cx.api.openapi import problem
 from cx.core.model import VERSION, CXError
 from cx.guardrails.identity import authenticate
 from cx.services.context import PREAMBLE, Context, cite
@@ -19,6 +22,20 @@ INSTRUCTIONS = (
 )
 
 READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}
+
+
+def protect(app, cfg):
+    """MCP authorization: a request to /mcp without a valid bearer token gets HTTP 401 with a Bearer challenge naming
+    the RFC 9728 resource metadata, so MCP clients can discover how to authenticate. Tools authenticate again."""
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp" and scope["method"] != "OPTIONS":
+            request = Request(scope)
+            try:
+                await anyio.to_thread.run_sync(authenticate, request.headers.get("authorization"), cfg)
+            except CXError as e:
+                return await problem(request, e)(scope, receive, send)
+        await app(scope, receive, send)
+    return guarded
 
 
 def build_mcp(ctx: Context) -> FastMCP:

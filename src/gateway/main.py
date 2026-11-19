@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 import cx.extensions.telemetry as telemetry
-from cx.api.mcp import build_mcp
+from cx.api.mcp import build_mcp, protect
 from cx.api.openapi import create_app
 from cx.api.v1.dependencies import caller
 from cx.api.v1.routes import rest_router
@@ -61,5 +61,6 @@ def build_app(cfg: Config) -> FastAPI:
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
     # Mounted last so REST routes match first; the MCP app serves /mcp.
-    app.mount("/", mcp_app)
+    app.mount("/", protect(mcp_app, cfg))
+    telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace
     return app

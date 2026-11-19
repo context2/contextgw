@@ -1,10 +1,11 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Gateway routes: the chat-completions passthrough to the configured model, and the A2A endpoints."""
+"""Gateway routes: the chat-completions passthrough, the A2A endpoints and RFC 9728 resource metadata."""
 import asyncio
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import StreamingResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from cx.api.v1.schemas import AugmentRequest
 from cx.core.model import CXError
@@ -42,7 +43,23 @@ def gateway_router(ctx: Context, P) -> APIRouter:
         return a2a.card(str(request.base_url).rstrip("/"))
 
     @api.post("/a2a", include_in_schema=False)
-    def a2a_rpc(p: P, rpc: dict):
-        return a2a.handle(ctx, p, rpc)
+    async def a2a_rpc(p: P, request: Request):
+        reply = await run_in_threadpool(a2a.handle_raw, ctx, p, await request.body())
+        return JSONResponse(reply) if reply is not None else Response(status_code=204)
+
+    @api.get("/.well-known/context-provider", include_in_schema=False)
+    def discovery():
+        """Discovery (an RFC 8615 well-known URI): public, and enough to find everything else."""
+        caps = ctx.describe()
+        return {k: caps[k] for k in ("provider", "rest_base", "bindings", "endpoints")}
+
+    @api.get("/.well-known/oauth-protected-resource", include_in_schema=False)
+    @api.get("/.well-known/oauth-protected-resource/{path:path}", include_in_schema=False)
+    def resource_metadata(request: Request, path: str = ""):
+        """RFC 9728 protected resource metadata: which authorization server issues tokens for this resource."""
+        base = (cfg.resource or str(request.base_url)).rstrip("/")
+        return {"resource": f"{base}/{path}".rstrip("/"), "authorization_servers": [cfg.issuer],
+                "bearer_methods_supported": ["header"], "resource_name": "Context Gateway",
+                "resource_documentation": f"{base}/cx/v1/docs"}
 
     return api

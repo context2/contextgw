@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Open standards on every binding:
+  - RFC 9457 problem details for every error (`application/problem+json`), with `code` and `request_id`. The earlier
+    `error` object stays, so existing clients keep working.
+  - MCP authorization: `/mcp` answers a missing or invalid token with HTTP 401 and a `WWW-Authenticate: Bearer
+    resource_metadata=...` challenge (RFC 6750). REST does the same.
+  - OAuth 2.0 protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` and `.../mcp`.
+    `identity.resource` pins the public URL behind a proxy.
+  - `identity.jwks: auto` finds the signing keys from the issuer (OpenID Connect Discovery, then RFC 8414).
+  - `Retry-After` on 429 responses (RFC 9110).
+  - W3C Trace Context: with the `otel` extra, spans join the caller's `traceparent`.
+  - CloudEvents 1.0 on NATS: audit records carry `ce-*` headers (type `cx.audit`), and `cx.ingest` also accepts
+    structured CloudEvents.
+  - Standard Webhooks signatures on `/cx/v1/hooks/{space_id}`, next to GitHub's `X-Hub-Signature-256`.
+  - JSON-RPC 2.0 errors on `/a2a` (`-32700`, `-32600`, `-32601`), and no reply to notifications.
+- Discovery: a public `/.well-known/context-provider` document, and `endpoints` in `capabilities`.
+- A conformance kit, `cx conformance <url> --token ... [--restricted-token ...]` (the `conformance` extra). It checks
+  any context provider over HTTP for discovery, response schemas, errors, auth challenges over REST and MCP, token
+  budgets and isolation, and reports the levels met.
 - Provider resilience (`cx.providers.resilience`). HTTP connectors and the LLM client get timeouts and up to three
   tries on connection errors, timeouts, 429 and 5xx, backing off and honouring `Retry-After` up to 10 seconds. Each
   host has a circuit breaker: after five failures in a row its calls fail fast for 30 seconds, then one trial call
@@ -20,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   status or logs.
 
 ### Changed
+- `capabilities` and `health` no longer report a specification version.
 - Timeouts: 5 seconds for JWKS fetches (was 30), 10 seconds for the Qdrant client, a 10-second connect timeout for
   Postgres (with `pool_pre_ping`) and for the chat passthrough upstream.
 - Citation URLs from connectors (`source_url`) never carry credentials: `user:password@` and query parameters such as
@@ -147,13 +166,13 @@ Operations, memory and retrieval features, plus libraries in place of hand-writt
 
 ## [0.0.3] - 2026-11-18
 
-Context Gateway now has a memory layer and follows CXI 0.3.0. CXI 0.3.0 is additive, so 0.0.2 clients keep working. The Python package moves to `src/cxd/`, which changes import paths.
+Context Gateway now has a memory layer. All changes are additive, so 0.0.2 clients keep working. The Python package moves to `src/cxd/`, which changes import paths.
 
 ### Added
 - Memory, in the spirit of mem0: `remember`, `recall` and `forget` over REST (`/cx/v1/memories`), MCP and `capabilities`. A memory belongs to exactly one agent acting for one user. It never appears in knowledge operations.
 - `augment` and the chat passthrough add the caller's relevant memories in their own fenced block. Set `retrieval.memory: false` to skip it, and `retrieval.remember: true` to remember the latest user message.
 - A `memory` plug point (`pipeline.memory`): `verbatim` (the default; it replaces near-duplicates) or `llm` (an LLM extracts facts, then adds, updates or deletes memories).
-- `CXI.md` 0.3.0: the memory operations (section 4.11), their REST paths, and a "Memory" conformance level.
+- The memory operations, their REST paths, and a "Memory" conformance level.
 - `LICENSE` (Apache 2.0, copyright CXT2), a copyright header in every source file, and a `Makefile`.
 - A CI gate that keeps `src/` under 3,000 lines of Python until 1.0.
 
@@ -169,44 +188,43 @@ Context Gateway now has a memory layer and follows CXI 0.3.0. CXI 0.3.0 is addit
 
 ### Removed
 - The bundled conformance kit. The test suite already checks the same rules against every backend.
-- Superseded planning documents (`docs/superpowers/`, `docs/context-gateway-design.md`). `CXI.md` and `docs/` replace them.
+- Superseded planning documents (`docs/superpowers/`, `docs/context-gateway-design.md`). `docs/` replaces them.
 - Dead code: an unused token-estimate alias, unused guardrail defaults, unused `content_types` and `applies_to` attributes, and the unused `since` parameter on connectors.
 
 ## [0.0.2] - 2026-11-18
 
-cx now follows CXI 0.2.0, which drops branded names from the wire. These are breaking changes for 0.0.1 clients.
+Branded names are gone from the wire. These are breaking changes for 0.0.1 clients.
 
 ### Added
-- `CXI.md`: the Context Interface specification, version 0.2.0, kept with the code.
 - `capabilities.rest_base`, so consumers can find the REST base path.
 - `a2a` listed in `capabilities.bindings`.
 
 ### Changed
-- REST base path: `/cxi/v1` is now `/cx/v1`.
-- `cxi_version` is now `spec_version`, in `capabilities` and `health`.
-- MCP resource addresses: `cxi://` is now `cx://`.
-- The `augment` options object: `cxi` is now `retrieval`.
-- The request ID response header: `X-CXI-Request-Id` is now `X-Request-Id`.
-- Conformance kit variables: `CXI_*` is now `CX_*`.
-- The default token audience: `cxi-provider` is now `cx`.
+- The REST base path is now `/cx/v1`.
+- The version field in `capabilities` and `health` is renamed.
+- MCP resource addresses now use `cx://`.
+- The `augment` options object is now `retrieval`.
+- The request ID response header is now `X-Request-Id`.
+- Conformance kit variables now start with `CX_`.
+- The default token audience is now `cx`.
 - Gateway route and target names now use `cx`.
-- The error class: `CXIError` is now `CXError`.
+- The error class is now `CXError`.
 
 ## [0.0.1] - 2026-11-18
 
-The first release of cx, a context gateway for AI agents. It implements the Context Interface (CXI) 0.1.0.
+The first release of cx, a context gateway for AI agents.
 
 ### Added
 
 #### Bindings
 - MCP over stateless Streamable HTTP at `/mcp`:
   - tools: `capabilities`, `list_spaces`, `search`, `fetch_document`, `get_related`, `graph`, `list_tables`, `query_table`, `ingest`, `delete_document`
-  - documents as resources (`cxi://{space}/{document}`)
+  - documents as resources (`{scheme}://{space}/{document}`)
   - a `cited_answer` prompt
-- REST API at `/cxi/v1`, with an OpenAPI document and interactive docs.
-- LLM context injection at `POST /cxi/v1/augment`, plus an optional `/v1/chat/completions` passthrough that adds context before forwarding to a model, streaming included.
+- REST API with an OpenAPI document and interactive docs.
+- LLM context injection at `POST .../augment`, plus an optional `/v1/chat/completions` passthrough that adds context before forwarding to a model, streaming included.
 - A2A agent card at `/.well-known/agent-card.json`, and JSON-RPC `message/send` at `/a2a`.
-- Read-only SQL over CSV tables, with optional text-to-SQL at `POST /cxi/v1/tables/ask`.
+- Read-only SQL over CSV tables, with optional text-to-SQL.
 
 #### Isolation and security
 - Access is enforced inside every store query, before ranking. BM25 statistics and vector candidates come only from content the caller may read.
@@ -236,13 +254,13 @@ The first release of cx, a context gateway for AI agents. It implements the Cont
 #### Platform
 - A plugin registry with 18 plug points, each selected in `cx.yaml` by built-in name or `module:Class`.
 - Optional NATS events: `cx.ingest` in, `cx.audit` out. The connection never blocks startup.
-- OpenTelemetry spans for every operation, and component health at `/cxi/v1/health`.
-- Admin sync at `POST /cxi/v1/admin/sync`.
+- OpenTelemetry spans for every operation, and component health.
+- Admin sync.
 - CLI: `cx serve`, `cx reindex`, `cx eval`, `cx train`, `cx token`.
 
 #### Tooling
 - Docker image, plus per-gateway compose stacks for agentgateway, Kong and WSO2 AI Gateway, each with a smoke test.
-- A black-box CXI conformance kit for any provider.
+- A black-box conformance kit for any provider.
 - CI with lint, unit and contract tests, live Postgres, Qdrant, NATS and Valkey, the evaluation gate, conformance, and gateway smoke tests.
 
 ### Known limitations
