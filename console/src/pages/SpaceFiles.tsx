@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// A space's uploaded files, as a folder browser: breadcrumbs, new folder, upload (button or drop), and each folder and
-// file with whether it is indexed yet. Uploads are a source of the space, turned on once from here.
 import {
   Alert, Box, Breadcrumbs, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link,
   ListingTable, Skeleton, Stack, TextField, Tooltip, Typography,
@@ -26,7 +24,7 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
   const [folder, setFolder] = useState('');
   const base = `/admin/console/spaces/${encodeURIComponent(space.space_id)}`;
   const view = useApi<Listing>(`${base}/files?folder=${encodeURIComponent(folder)}`);
-  useLive(view.refresh); // a file shows as indexed when the resync after an upload lands
+  useLive(view.refresh);
   const go = useGo();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');

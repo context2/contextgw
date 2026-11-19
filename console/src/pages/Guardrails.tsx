@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Guardrails: the four layers a request meets, one tab each, edited in place; a test panel beside them runs sample
-// text through the saved content chain.
 import {
   Alert, Box, Button, Card, Chip, CircularProgress, CodeBlock, Dialog, DialogActions, DialogContent,
   DialogContentText, DialogTitle, Divider, DrawerPanel, Form, IconButton, ListingTable, MenuItem, SearchBar, Skeleton,
@@ -30,16 +28,11 @@ const CONTENT = {
   description: 'What leaves the gateway. Every response runs through this chain in order: put redaction first and flags after it.',
 };
 
-/** "key_set" or "policy url" as a label: "Key set", "Policy URL". */
 const settingLabel = (key: string) => {
   const words = key.replaceAll('_', ' ').replace(/\burl\b/gi, 'URL');
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/**
- * `id` picks the tab: a layer id (`identity`, `authorization`, `request`, `content`). The older `edit:<layer>` opens
- * that layer's editor and `add` opens the content catalogue, so existing links still work.
- */
 export default function Guardrails({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/guardrails');
   const { notify, element } = useNotice();
@@ -47,7 +40,6 @@ export default function Guardrails({ id }: { id?: string }) {
   const [editing, setEditing] = useState<string | null>(id?.startsWith('edit:') ? id.slice(5) : null);
   const [adding, setAdding] = useState(id === 'add');
 
-  // The content chain is a draft until saved, kept here so it survives switching tabs.
   const saved = view.data?.active ?? [];
   const [chain, setChain] = useState<string[]>([]);
   useEffect(() => setChain(view.data?.active ?? []), [view.data]);
@@ -57,10 +49,8 @@ export default function Guardrails({ id }: { id?: string }) {
   const select = (next: string) => {
     setTab(next);
     setEditing(null);
-    // The tab is part of the link, without a navigation (which would reset the unsaved chain).
     window.history.replaceState(null, '', `#/guardrails/${next}`);
   };
-  /** How many guardrails a layer has on: the tab's count, as the Marketplace's tabs count their parts. */
   const count = (layer: GuardrailLayer) => (layer.id === 'content' ? saved.length
     : layer.guardrails.filter((g) => g.on).length);
 
@@ -116,7 +106,6 @@ export default function Guardrails({ id }: { id?: string }) {
 
 type Notify = <T>(work: Promise<T>, success: string) => Promise<T | undefined>;
 
-/** A panel's top: what the layer does, and its main action. */
 function PanelHeader({ description, action }: { description: string; action?: ReactNode }) {
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}
@@ -127,14 +116,12 @@ function PanelHeader({ description, action }: { description: string; action?: Re
   );
 }
 
-/** A status chip: neutral for "Always on" and "Off", so only a guardrail you can turn on stands out. */
 function StateChip({ on, always }: { on: boolean; always: boolean }) {
   if (always) return <Chip size="small" variant="outlined" icon={<Lock size={12} />} label="Always on" />;
   return on ? <Chip size="small" color="success" variant="outlined" icon={<Check size={12} />} label="On" />
     : <Chip size="small" variant="outlined" label="Off" />;
 }
 
-/** One layer, read-only: each guardrail, whether it is on, and its settings. */
 function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit: () => void }) {
   return (
     <>
@@ -175,7 +162,6 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit: () => voi
   );
 }
 
-/** The content chain: an ordered list to drag, move or remove from, saved together from the bar beneath it. */
 function ContentChain({ chain, setChain, saved, dirty, onAdd, onSaved, notify }: {
   chain: string[]; setChain: (chain: string[]) => void; saved: string[]; dirty: boolean; onAdd: () => void;
   onSaved: () => void; notify: Notify;
@@ -299,7 +285,6 @@ function ContentChain({ chain, setChain, saved, dirty, onAdd, onSaved, notify }:
   );
 }
 
-/** The content guardrails that can join the chain. Adding one puts it at the end of the draft chain. */
 function Catalogue({ open, onClose, available, chain, onAdd }: {
   open: boolean; onClose: () => void; available: View['available']; chain: string[]; onAdd: (name: string) => void;
 }) {
@@ -357,7 +342,6 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
   );
 }
 
-/** Sample text through the saved content chain, kept beside the layers so a change can be checked after saving. */
 function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean }) {
   const [text, setText] = useState(SAMPLE);
   const [running, setRunning] = useState(false);
@@ -426,8 +410,6 @@ const SECRET_REF = /^env:[A-Za-z_][A-Za-z0-9_]*$/;
 const ENV_OR_URL = /^(env:[A-Za-z_][A-Za-z0-9_]*|(https?|valkey|redis|rediss):\/\/\S+)$/;
 const hasPassword = (v: string) => /^[a-z]+:\/\/[^/@]*:[^/@]*@/i.test(v);
 
-/** One layer's settings, edited in place. Saving applies them at once; the gateway refuses a change that would lock
- * you out. */
 function LayerForm({ layer, settings, notify, onDone }: {
   layer: GuardrailLayer; settings: SecuritySettings; notify: Notify; onDone: (changed: boolean) => void;
 }) {

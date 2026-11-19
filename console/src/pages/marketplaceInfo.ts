@@ -1,20 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// What each Marketplace part is, for people choosing one: a summary for its card, what it does, when to pick it, and
-// the setting that turns it on. Keyed by `<kind>/<name>`; a part missing here falls back to the gateway's own line.
 
 export interface PartInfo {
-  /** One or two sentences for the card. */
   summary: string;
-  /** What it does, in a short paragraph, for the details panel. */
   about: string;
-  /** When to pick it. */
   bestFor: string;
-  /** The startup configuration that turns it on, when it is chosen there rather than in the console. */
   setup?: string;
 }
 
 export const PART_INFO: Record<string, PartInfo> = {
-  // Stores
   'store/sqlite': {
     summary: 'A single local database file with full-text and vector search. The default store, with nothing to run.',
     about: 'Keeps every space, version, chunk and embedding in one SQLite file. Keyword search uses SQLite full-text '
@@ -37,7 +30,6 @@ export const PART_INFO: Record<string, PartInfo> = {
     setup: 'storage:\n  backend: qdrant\n  url: http://qdrant:6333\n  collection: cx',
   },
 
-  // Connectors
   'connector/files': {
     summary: 'Indexes documents from a folder on the gateway host, with titles and access rules from front-matter.',
     about: 'Reads every supported file under a folder and re-syncs on a schedule. YAML front-matter can set a '
@@ -80,7 +72,6 @@ export const PART_INFO: Record<string, PartInfo> = {
     setup: 'events:\n  nats: nats://localhost:4222',
   },
 
-  // Parsers and chunking
   'parser/markdown': {
     summary: 'Reads Markdown and splits it into sections at each heading.',
     about: 'Keeps the heading path of every section, so a search result shows where it sits in the document.',
@@ -167,7 +158,6 @@ export const PART_INFO: Record<string, PartInfo> = {
     setup: 'pipeline:\n  extractor: llm',
   },
 
-  // Guardrails
   'guardrail/secrets-redaction': {
     summary: 'Removes API keys, tokens, passwords, private keys and credentials in URLs from every response.',
     about: 'Scans each passage before it leaves the gateway and replaces secrets with a marker, so a key pasted into a '
@@ -212,7 +202,6 @@ export const PART_INFO: Record<string, PartInfo> = {
     setup: 'limits:\n  rate_store: valkey://localhost:6379',
   },
 
-  // Models
   'embedder/sentence-transformers': {
     summary: 'Local sentence-transformers embeddings for vector and hybrid search.',
     about: 'Runs an embedding model on the gateway, MiniLM by default, so search understands meaning as well as '
@@ -274,7 +263,6 @@ export const PART_INFO: Record<string, PartInfo> = {
     setup: 'pipeline:\n  analyzer: snowball:spanish',
   },
 
-  // Extensions
   'telemetry/otel': {
     summary: 'OpenTelemetry tracing for every request. Always on, so every audit record has a trace id.',
     about: 'Each operation runs in a span that joins the caller\'s W3C trace, and each audit record carries its trace '

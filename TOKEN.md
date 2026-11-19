@@ -6,19 +6,13 @@ identity provider instead; `cx token` does not apply there.
 
 Run these from the repository root, after `python3 -m venv .venv && .venv/bin/pip install -e .`.
 
-## Demo: no token needed
-
-With `console.demo: true` in `cx.yaml`, the console opens straight away with no sign-in page. The gateway hands it an
-admin token at `/cx/v1/console/demo-token`. Anyone who can reach the gateway is then an admin, so use it only for
-demos on a trusted machine. It needs a local key set (`identity.jwks` as a file) and an `admin` grant to mint for.
-
 ## Admin token for the web console
 
 ```bash
 .venv/bin/cx token console-admin --group cx-admins
 ```
 
-Open `http://localhost:8080/console/` and paste the printed token into the sign-in page.
+Open `http://localhost:8080/console` and paste the printed token into the sign-in page.
 
 This works because `cx.yaml` names the admins:
 

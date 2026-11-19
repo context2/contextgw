@@ -2,7 +2,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// Served by cx at /console. In development, API calls go to a local `cx serve`.
 export default defineConfig({
   base: '/console/',
   plugins: [react()],

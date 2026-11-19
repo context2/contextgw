@@ -21,9 +21,9 @@ log = logging.getLogger("cx")
 
 
 def build_app(cfg: Config) -> FastAPI:
-    if cfg.console_enabled:  # models chosen in the console replace the starting ones, before any is built
-        from cx.extensions import console_models
-        console_models.preload(cfg)
+    if cfg.console_enabled:  # settings saved in the console replace the starting ones, before anything is built
+        from cx.extensions import console
+        console.preload(cfg)
     embedder = load_embedder(cfg)
     store = open_store(cfg, embedder and embedder.dimensions)
     ctx = Context(cfg, store, embedder)
@@ -32,8 +32,10 @@ def build_app(cfg: Config) -> FastAPI:
     mcp_app = build_mcp(ctx).http_app(path="/mcp", stateless_http=True, json_response=True)
 
     async def resync_forever() -> None:
-        while True:
-            await asyncio.sleep(cfg.sync_interval)
+        while True:  # the interval is read each time, so a change in the console applies without a restart
+            await asyncio.sleep(cfg.sync_interval or 5)
+            if not cfg.sync_interval:
+                continue
             try:
                 if written := await asyncio.to_thread(ctx.pipeline.sync):
                     log.info("sync indexed %d chunks", written)
@@ -43,7 +45,7 @@ def build_app(cfg: Config) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         async with mcp_app.lifespan(app):
-            worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 else None
+            worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 or cfg.console_enabled else None
             events = None  # NATS, when configured; connecting runs in the background so startup never waits
             connecting = None
             if cfg.nats:

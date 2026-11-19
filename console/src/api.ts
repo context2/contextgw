@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Every call to cx goes through here: the admin token from the session, and problem details turned into errors.
 import { useEffect, useRef, useState } from 'react';
 
 const TOKEN = 'cx.console.token';
@@ -11,14 +10,6 @@ export const session = {
     sessionStorage.removeItem(TOKEN);
     window.dispatchEvent(new Event('cx:signout'));
   },
-  /** With `console.demo` set, the gateway hands out an admin token, so no sign-in is needed. True if it did. */
-  demo: async () => {
-    const res = await fetch('/cx/v1/console/demo-token').catch(() => null);
-    if (!res?.ok) return false;
-    const { token } = await res.json();
-    sessionStorage.setItem(TOKEN, token);
-    return true;
-  },
 };
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -28,13 +19,11 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) session.signOut(); // expired or revoked: back to sign-in
+  if (res.status === 401) session.signOut();
   if (!res.ok) throw new Error(data.detail ?? res.statusText);
   return data as T;
 }
 
-/** Load `path` and keep it in state; `reload` fetches it again, and `refresh` does too without showing a loading
- * state (for live updates). A null path loads nothing. */
 export function useApi<T>(path: string | null) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
   const [version, setVersion] = useState(0);
@@ -65,14 +54,10 @@ export function useApi<T>(path: string | null) {
   };
 }
 
-// Live updates
-
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let stream: AbortController | null = null;
 
-/** One server-sent event stream for the whole console, opened while anything listens. EventSource cannot send the
- * bearer token, so this reads the stream with fetch, and reconnects after a drop. */
 function connect() {
   const controller = new AbortController();
   stream = controller;
@@ -96,10 +81,9 @@ function connect() {
       if (events.some((e) => e.split('\n').includes('event: changed'))) listeners.forEach((l) => l());
     }
     retry();
-  }).catch(() => retry()); // a drop, or an abort on leaving: retry only reconnects a stream still wanted
+  }).catch(() => retry());
 }
 
-/** Calls `onChange` whenever cx reports a write or a finished sync, so a page stays current without a button. */
 export function useLive(onChange: () => void) {
   useEffect(() => {
     const listener = () => onChange();
@@ -112,10 +96,8 @@ export function useLive(onChange: () => void) {
         stream = null;
       }
     };
-  }, []); // subscribes once; `refresh` from useApi only bumps a counter, so the first one stays valid
+  }, []);
 }
-
-// Response shapes
 
 export interface SpaceStatus {
   space_id: string;
@@ -162,10 +144,9 @@ export interface GuardrailLayer {
 export interface Guardrails {
   active: string[];
   available: { name: string; extra: string | null; installed: boolean }[];
-  layers: GuardrailLayer[]; // identity, authorization and request limits; content is `active`
+  layers: GuardrailLayer[];
   settings: SecuritySettings;
 }
-/** The guardrails before content, as the console edits them. Secrets appear only as env:NAME references. */
 export interface SecuritySettings {
   issuer: string;
   audience: string;
@@ -176,7 +157,7 @@ export interface SecuritySettings {
   rate_per_minute: number;
   tokens_per_day: number;
   rate_store: string | null;
-  webhook_secret: string | null; // its env reference, when the console set it
+  webhook_secret: string | null;
   webhook_secret_set: boolean;
 }
 export interface Modules {
@@ -200,9 +181,9 @@ export interface AuditRecord {
   document_ids: string[];
   policy?: { allow: string[]; deny: string[] };
   error?: string;
-  trace_id?: string; // the OpenTelemetry trace the request ran in; every record has one since tracing is always on
+  trace_id?: string;
   span_id?: string;
-  [field: string]: unknown; // anything else the gateway records
+  [field: string]: unknown;
 }
 export type SourceConfig =
   | { type: 'upload' }
@@ -218,13 +199,12 @@ export interface SpaceConfig {
   read: string[];
   write: string[];
   chunker: 'headings' | 'whole' | 'code';
-  chunk_size?: number | null; // characters per chunk; none keeps the chunker's own
-  chunk_overlap?: number | null; // characters repeated between neighbouring chunks
+  chunk_size?: number | null;
+  chunk_overlap?: number | null;
   sources: SourceConfig[];
-  inherited?: number[]; // a starting space's original sources to keep, by position
+  inherited?: number[];
 }
 
-/** One document as an admin reads it in the console; content has passed through the guardrails. */
 export interface DocumentDetail {
   space_id: string;
   space_name: string;
@@ -233,27 +213,27 @@ export interface DocumentDetail {
   source: string | null;
   source_url: string | null;
   last_updated: string | null;
-  path: string | null; // an uploaded document's file, within the space's uploads
+  path: string | null;
   read: string[];
   content: string;
   flags: string[];
   chunks: { chunk_id: string; heading_path: string[]; characters: number }[];
-  removable: boolean; // uploaded or pushed; a connector's document would come back on the next sync
+  removable: boolean;
 }
 export interface SpaceDetail extends Versions {
-  managed: 'console' | 'config'; // created in the console, or one the gateway started with
-  overridden: boolean; // a starting space that has been changed since
-  editable_sources: SourceConfig[]; // the sources the console added
-  inherited_sources: { index: number; type: string; target: string | null; kept: boolean }[]; // a starting space's original sources
+  managed: 'console' | 'config';
+  overridden: boolean;
+  editable_sources: SourceConfig[];
+  inherited_sources: { index: number; type: string; target: string | null; kept: boolean }[];
   space_id: string;
   name: string;
   description: string;
   read: string[];
   write: string[];
   chunker: string;
-  chunk_size: number | null; // set in the console; none means the chunker's own
+  chunk_size: number | null;
   chunk_overlap: number | null;
-  chunk_effective: { size: number | null; overlap: number | null }; // the sizes in use
+  chunk_effective: { size: number | null; overlap: number | null };
   sources: { type: string; target: string | null }[];
   last_sync: SpaceStatus['last_sync'];
   documents: {

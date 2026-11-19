@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// How agents and apps use Context Gateway: get a token, then connect over MCP, REST, an AI gateway or A2A. Every
-// example is filled in with this gateway's own address, and with the token once one is issued here.
 import {
   Alert, Autocomplete, Box, Button, Card, Chip, CircularProgress, CodeBlock, IconButton, Link, MenuItem, Stack, Tab,
   Tabs, TextField, Tooltip, Typography,
@@ -85,7 +83,6 @@ function Step({ n, title, text, children }: { n: number; title: string; text: st
   );
 }
 
-/** Issue an agent token here; it is shown once, with how to use it. */
 function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued: Issued | null }) {
   const [subject, setSubject] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
@@ -161,7 +158,6 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
   );
 }
 
-/** Each way in, as a ready-to-copy example for this gateway. */
 function Ways({ origin, token }: { origin: string; token?: string }) {
   const [way, setWay] = useState('mcp');
   const literal = token ?? '<your token>';
@@ -252,7 +248,6 @@ curl -s ${origin}/a2a -H "Authorization: Bearer $CX_TOKEN" -H "Content-Type: app
   );
 }
 
-/** A code example with a copy button. */
 function Snippet({ code, language }: { code: string; language: 'bash' | 'json' }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -261,7 +256,6 @@ function Snippet({ code, language }: { code: string; language: 'bash' | 'json' }
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard blocked: the code is still selectable
     }
   };
   return (

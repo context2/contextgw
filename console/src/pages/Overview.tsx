@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Laid out like Agent Manager's organisation overview: a greeting, resource cards, then lists of what is there.
 import {
   Alert, Box, ButtonBase, Card, Divider, PageContent, Skeleton, Stack, Typography,
 } from '@wso2/oxygen-ui';
@@ -152,7 +151,6 @@ function Row(props: {
   ) : <Box sx={sx}>{content}</Box>;
 }
 
-/** The action link along a card's bottom edge. */
 function Footer({ label, onClick, end }: { label: string; onClick: () => void; end?: boolean }) {
   return (
     <>

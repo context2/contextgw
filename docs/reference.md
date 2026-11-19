@@ -140,7 +140,6 @@ cx token console-admin --group cx-admins   # sign in with a token carrying an ad
 console:
   enabled: true        # serve /console and its admin endpoints
   allow_install: false # let admins install optional modules from the console; runs pip on this host
-  demo: false          # demo only: the console opens with no sign-in, as an admin (needs a local identity.jwks)
   path: console/dist
   spaces_file: .cx/console-spaces.yaml  # spaces created in the console; cx.yaml is never rewritten
   uploads_dir: .cx/uploads  # files uploaded in the console, a folder per space
@@ -152,15 +151,22 @@ Spaces can be created and edited in the console, with data sources: a folder, Gi
 | Page | What it does |
 |---|---|
 | Overview | Spaces, guardrails, modules and recent activity |
-| Spaces | Documents, data sources (connect, disconnect, reconnect), access, and snapshot, roll back and resume versions. Updates live |
+| Spaces | Documents, data sources (connect, disconnect, reconnect), access, snapshot, roll back and resume versions, and sync or re-index on demand. Updates live |
 | Try search | Search as the signed-in principal, permissions and guardrails applied |
+| Tables | The CSV tables the signed-in principal may read, queried with SQL or asked in words (text-to-SQL) |
+| Knowledge graph | Documents, sections, entities and links as the signed-in principal sees them |
+| Quality | The golden-set evaluation against the live spaces (recall, MRR, hit@1, leaks), and the conformance kit run against this gateway |
+| Agents | Every agent seen calling, its daily token usage, and its memories by user, which can be forgotten one at a time or all at once |
 | Guardrails | Order the chain and turn guardrails on or off, saved and applied at once, and try it on sample text |
 | Modules | Optional bundles, whether they are installed and in use, and installing them |
 | Marketplace | Every store, connector, parser, guardrail, model and extension by category, with an action for each where the console has one (add or remove a guardrail, connect a source, install a module) |
 | Audit log | Recent records, filtered by agent or operation |
+| Runtime | Result limits, the result cache, background sync, the keyword language, freshness, memory owner and expiry, versions kept, the golden set, NATS and OpenTelemetry; storage is shown, not changed |
 | Settings | Health, version, addresses (console, API, MCP) and components, plus a per-browser switch for live updates |
 
-The console keeps itself current over server-sent events from `GET /cx/v1/admin/console/events` (admin only): a `changed` event follows every write and every finished sync, so there is no sync button.
+The console keeps itself current over server-sent events from `GET /cx/v1/admin/console/events` (admin only): a `changed` event follows every write and every finished sync. Syncs run on their schedule, on webhooks, and on demand (`POST /cx/v1/admin/console/sync`, one space or all, optionally re-indexing unchanged documents).
+
+The Runtime page edits `GET|PUT /cx/v1/admin/console/runtime`. Its settings are saved to `spaces_file` and replace the starting ones at startup; they apply at once, except NATS and OpenTelemetry, which connect at startup (the page offers a restart). A new keyword language re-indexes every space. Agents come from `GET /cx/v1/admin/console/agents` and memories are forgotten with `POST /cx/v1/admin/console/memories/forget` (`memory_id`, or `agent` and optionally `user`). `POST /cx/v1/admin/console/evaluate` runs the golden set as each case's own principal, without spending agents' rate limits or quotas; `POST /cx/v1/admin/console/conformance` runs the conformance kit over HTTP as the signed-in admin, with a token that may read nothing minted for the isolation checks when the gateway signs its own. `/console` and `/console/` both open the console.
 
 Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant and is audited like any other operation. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is set. For development, `cd console && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
 

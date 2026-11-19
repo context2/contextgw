@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The audit trail, laid out like Agent Manager's audit logs: a time range, search and column filters, rows that open
-// into the full record, and each record's OpenTelemetry trace.
 import {
   Alert, Box, Button, Card, Checkbox, Chip, Divider, DrawerPanel, IconButton, ListItemText, ListingTable, Menu, MenuItem, SearchBar,
   Select, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
@@ -32,11 +30,9 @@ const COLUMNS = {
 };
 type Column = keyof typeof COLUMNS;
 
-/** Every request, including denials: who called what, which spaces and documents it touched, each policy decision,
- * and the trace it ran in. Never content, queries or tokens. */
 export default function Audit() {
   const [range, setRange] = useState('24h');
-  const [anchor, setAnchor] = useState(() => new Date()); // the end of the window; refresh moves it to now
+  const [anchor, setAnchor] = useState(() => new Date());
   const [zone, setZone] = useState<'utc' | 'local'>('utc');
   const [filters, setFilters] = useState<Record<Column, string[]>>({ status: [], agent: [], user: [], op: [] });
   const [open, setOpen] = useState<AuditRecord | null>(null);
@@ -192,7 +188,6 @@ export default function Audit() {
   );
 }
 
-/** `2026-11-19 06:48:29.779`, in UTC or this browser's zone. */
 function stamp(iso: string, zone: 'utc' | 'local'): string {
   const d = new Date(iso);
   const pad = (n: number, width = 2) => String(n).padStart(width, '0');
@@ -231,7 +226,6 @@ function StatusChip({ value }: { value: Status }) {
   return <Chip size="small" variant={value === 'Succeeded' ? 'outlined' : 'filled'} color={color} label={value} />;
 }
 
-/** A column header with a filter menu: tick the values to show. */
 function ColumnFilter({ label, options, chosen, onChange }: {
   label: string; options: string[]; chosen: string[]; onChange: (next: string[]) => void;
 }) {
@@ -264,7 +258,6 @@ function ColumnFilter({ label, options, chosen, onChange }: {
   );
 }
 
-/** The whole record, field by field, with a copy of it as JSON. */
 function Details({ record, time }: { record: AuditRecord; time: (iso: string) => string }) {
   const [copied, setCopied] = useState(false);
   const fields = useMemo(() => {
@@ -280,7 +273,6 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
     ];
     if (record.policy) rows.push(['policy', <Json key="policy" value={record.policy} />]);
     rows.push(['traceId', record.trace_id ?? '— (recorded before tracing was on)'], ['spanId', record.span_id ?? '—']);
-    // Every other field the gateway recorded, so the drawer shows the whole record.
     const shown = new Set(['ts', 'request_id', 'agent', 'user', 'op', 'error', 'spaces', 'document_ids', 'policy',
       'trace_id', 'span_id']);
     for (const [key, value] of Object.entries(record)) {
@@ -296,7 +288,6 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard blocked: the fields are still selectable
     }
   };
   return (
@@ -320,7 +311,6 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
   );
 }
 
-/** A small JSON value, indented, with keys bold and strings in the accent color. */
 function Json({ value }: { value: unknown }) {
   const text = JSON.stringify(value, null, 2);
   const parts = text.split(/("(?:[^"\\]|\\.)*")(\s*:)?/g);

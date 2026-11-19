@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Optional modules (pip extras) as searchable cards that say what each one enables, with install and feedback.
-// Single parts live in the Marketplace, laid out the same way.
 import {
   Alert, Box, Button, Card, Chip, Divider, IconButton, LinearProgress, MenuItem, Stack, TextField, Tooltip, Typography,
 } from '@wso2/oxygen-ui';
@@ -89,7 +87,6 @@ export default function Modules() {
   );
 }
 
-/** "parser:docling" as "Docling", with its kind as a tooltip: the card already says what kind of module it is. */
 function Part({ id }: { id: string }) {
   const [kind, name] = id.includes(':') ? id.split(':', 2) : ['', id];
   return (
@@ -109,7 +106,6 @@ function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; i
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard blocked: the command is still selectable
     }
   };
   return (

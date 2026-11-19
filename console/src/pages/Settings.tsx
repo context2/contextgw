@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Settings, on the same full-width page frame as every other page: a card per section, and label and value rows
-// split by rules inside it.
 import {
   Alert, Box, Button, Chip, Divider, Form, IconButton, Skeleton, Stack, Tooltip, Typography,
 } from '@wso2/oxygen-ui';
@@ -45,7 +43,7 @@ export default function Settings() {
 
 function Section(props: { icon: ReactNode; title: string; description: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <Box sx={{ height: '100%', '& > *': { height: '100%' } }}>{/* side-by-side cards match heights */}
+    <Box sx={{ height: '100%', '& > *': { height: '100%' } }}>
     <Form.Section>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 1 }}>
         <IconTile>{props.icon}</IconTile>
@@ -69,7 +67,6 @@ function Rows({ children }: { children: ReactNode }) {
   return <Stack divider={<Divider />}>{children}</Stack>;
 }
 
-/** A label on the left (with an optional note under it) and its value on the right. */
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.75, sm: 3 }}
@@ -83,7 +80,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-/** A value in monospace, with a copy button when it is worth pasting somewhere. */
 function Code({ value, copy }: { value: string; copy?: boolean }) {
   const [copied, setCopied] = useState(false);
   const write = async () => {
@@ -92,7 +88,6 @@ function Code({ value, copy }: { value: string; copy?: boolean }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard blocked: the value is still selectable
     }
   };
   return (

@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Shared building blocks, laid out like Agent Manager's: the page frame, icon tiles, list shells and notices.
 import {
   alpha, Alert, Box, Card, ListingTable, PageContent, PageTitle, RelativeTime, SearchBar, Skeleton, Snackbar, Stack, StatCard,
   TablePagination, type Theme, Typography,
@@ -7,18 +6,14 @@ import {
 import { Search } from '@wso2/oxygen-ui-icons-react';
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-/** Every icon in the console is drawn in one color, the theme's primary. */
 export const ACCENT = 'primary.main';
 
-/** The primary color, faded, for the tile behind an icon or a hover. Usable as any `sx` value. */
 export const tint = (opacity = 0.12) => (theme: Theme) => alpha(theme.palette.primary.main, opacity);
 
-/** An icon (or illustration) drawn in the accent color. */
 export function Accent({ children }: { children: ReactNode }) {
   return <Box component="span" aria-hidden="true" sx={{ color: ACCENT, display: 'inline-flex', lineHeight: 0 }}>{children}</Box>;
 }
 
-/** The product name as the brand: "CX" in text, in the theme's text color. `size` is its height in pixels. */
 export function Logo({ size = 20 }: { size?: number }) {
   return (
     <Typography component="span" aria-label="CX"
@@ -28,10 +23,6 @@ export function Logo({ size = 20 }: { size?: number }) {
   );
 }
 
-/**
- * Props that make a clickable table row work from the keyboard: Oxygen's `clickable` only styles it. Spread onto a
- * `ListingTable.Row`; Enter or Space on the row itself (not on a button inside it) runs `onClick`.
- */
 export function rowAction(onClick: () => void) {
   return {
     clickable: true, tabIndex: 0, onClick,
@@ -43,18 +34,15 @@ export function rowAction(onClick: () => void) {
   };
 }
 
-/** Moves the shell to another page, or to one item on it: `go('spaces')`, `go('spaces', 'engineering')`. */
 export const Navigation = createContext<(page: string, id?: string) => void>(() => undefined);
 export const useGo = () => useContext(Navigation);
 
-/** Names the browser tab after the page: "Guardrails / CX". */
 export function useTitle(title: string) {
   useEffect(() => {
     document.title = `${title} / CX`;
   }, [title]);
 }
 
-/** A page: full width, with an avatar, title and description on the left and its actions on the right. */
 export function Page(props: {
   title: string; icon: ReactNode; description: string; actions?: ReactNode; children: ReactNode;
   back?: { label: string; onClick: () => void };
@@ -76,7 +64,6 @@ export function Page(props: {
   );
 }
 
-/** A tinted square behind an icon in the accent color. State is told by chips and text beside it, never by its color. */
 export function IconTile({ children, size = 40 }: { children: ReactNode; size?: number }) {
   return (
     <Box aria-hidden="true" sx={{
@@ -88,7 +75,6 @@ export function IconTile({ children, size = 40 }: { children: ReactNode; size?: 
   );
 }
 
-/** A key figure: an icon, the value, and what it counts. Uses Oxygen's StatCard for text and numbers. */
 export function Stat({ label, value, icon }: { label: string; value: ReactNode; icon: ReactNode }) {
   if (typeof value === 'string' || typeof value === 'number') {
     return <StatCard label={label} value={value} icon={icon} iconColor="primary" variant="outlined" sx={{ height: '100%' }} />;
@@ -104,7 +90,6 @@ export function Stat({ label, value, icon }: { label: string; value: ReactNode; 
   );
 }
 
-/** A relative time ("3 minutes ago") with a clock icon, a machine-readable date and the full date on hover. */
 export function TimeAgo({ iso, action, size = 'medium' }: { iso?: string | null; action?: ReactNode; size?: 'small' | 'medium' }) {
   const valid = !!iso && !Number.isNaN(new Date(iso).getTime());
   return (
@@ -116,11 +101,6 @@ export function TimeAgo({ iso, action, size = 'medium' }: { iso?: string | null;
 export interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 export interface EmptyState { illustration: ReactNode; title: string; description: string; action?: ReactNode }
 
-/**
- * A listing: the search bar (standard width) above the list, and the right state in place of the list. A failed
- * load shows only the error; an empty list shows its empty state and hides the search; a search that matches
- * nothing says so and keeps the search bar.
- */
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
   toolbar?: ReactNode; children: ReactNode;
@@ -161,11 +141,6 @@ export function ListShell(props: {
 
 type Key = string | number;
 
-/**
- * A listing's state, as Agent Manager's tables keep it: the search, a sort column and direction, and the page.
- * `sortLabel` renders a sortable column header; `pagination` goes under the table. Shrinking the list (a search, a
- * filter) moves back to a page that exists.
- */
 export function useListing<T>(items: T[], options: {
   search: (item: T) => (string | null | undefined)[];
   sorts: Record<string, (item: T) => Key>;
@@ -182,7 +157,7 @@ export function useListing<T>(items: T[], options: {
     const key = options.sorts[column];
     const order = direction === 'asc' ? 1 : -1;
     return [...found].sort((a, b) => (key(a) < key(b) ? -order : key(a) > key(b) ? order : 0));
-  }, [items, search, column, direction]); // a page's options never change, so they are not dependencies
+  }, [items, search, column, direction]);
   useEffect(() => {
     if (page !== 0 && page * rowsPerPage >= filtered.length) setPage(0);
   }, [filtered.length, page, rowsPerPage]);
@@ -205,11 +180,9 @@ export function useListing<T>(items: T[], options: {
   };
 }
 
-/** Case-insensitive match of `search` against any of `fields`. */
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** A snackbar for action results: `notify(promise, "Synced")` reports success or the error. */
 export function useNotice() {
   const [notice, setNotice] = useState<{ text: string; severity: 'success' | 'error' } | null>(null);
   const notify = async <T,>(work: Promise<T>, success: string): Promise<T | undefined> => {
@@ -230,7 +203,6 @@ export function useNotice() {
   return { notify, element };
 }
 
-/** "3 minutes ago", "2 days ago", or "Never". */
 export function relativeTime(iso?: string | null): string {
   if (!iso || Number.isNaN(new Date(iso).getTime())) return 'Never';
   const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);

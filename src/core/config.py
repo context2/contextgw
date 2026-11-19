@@ -71,7 +71,6 @@ class Config:
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     console_enabled: bool = False  # serve the web console at /console
     console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
-    console_demo: bool = False  # demo only: the console signs itself in as an admin, with no token
     console_path: str = "console/dist"  # the built console (make console)
     console_spaces_file: str = ".cx/console-spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
@@ -86,7 +85,7 @@ SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", 
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
                         "memory_ttl_days summarizer webhook_secret",
-            "versions": "keep", "console": "enabled allow_install demo path spaces_file files_root uploads_dir",
+            "versions": "keep", "console": "enabled allow_install path spaces_file files_root uploads_dir",
             "": "policy admin"}
 
 

@@ -1,22 +1,29 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The console shell: the default Oxygen theme, header, sidebar, and the page for the selected item.
 import {
-  AppShell, Box, CircularProgress, ColorSchemeToggle, Header, OxygenUIThemeProvider, Sidebar, UserMenu, useMediaQuery,
+  AppShell, Box, ColorSchemeToggle, Header, OxygenUIThemeProvider, Sidebar, UserMenu, useMediaQuery,
 } from '@wso2/oxygen-ui';
-import { Boxes, Brain, Database, House, Plug, ScrollText, Search, Settings as Cog, ShieldCheck, Store } from '@wso2/oxygen-ui-icons-react';
+import {
+  Bot, Boxes, Brain, Database, Gauge, House, Network, Plug, ScrollText, Search, Settings as Cog, Sheet, ShieldCheck,
+  SlidersHorizontal, Store,
+} from '@wso2/oxygen-ui-icons-react';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
+import Agents from './pages/Agents';
 import Audit from './pages/Audit';
 import Connect from './pages/Connect';
+import GraphPage from './pages/Graph';
 import Guardrails from './pages/Guardrails';
 import ModelsPage from './pages/Models';
 import Modules from './pages/Modules';
 import Marketplace from './pages/Marketplace';
 import Overview from './pages/Overview';
+import Quality from './pages/Quality';
+import RuntimePage from './pages/Runtime';
 import SearchPage from './pages/Search';
 import Settings from './pages/Settings';
 import SignIn from './pages/SignIn';
 import Spaces from './pages/Spaces';
+import TablesPage from './pages/Tables';
 import { Logo, Navigation, ACCENT } from './ui';
 
 const PAGES: {
@@ -26,37 +33,31 @@ const PAGES: {
   { id: 'connect', label: 'Connect', icon: Plug, page: Connect, group: 'home' },
   { id: 'spaces', label: 'Spaces', icon: Database, page: Spaces, group: 'knowledge' },
   { id: 'search', label: 'Try Search', icon: Search, page: SearchPage, group: 'knowledge' },
+  { id: 'tables', label: 'Tables', icon: Sheet, page: TablesPage, group: 'knowledge' },
+  { id: 'graph', label: 'Knowledge Graph', icon: Network, page: GraphPage, group: 'knowledge' },
+  { id: 'quality', label: 'Quality', icon: Gauge, page: Quality, group: 'knowledge' },
   { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'governance' },
+  { id: 'agents', label: 'Agents', icon: Bot, page: Agents, group: 'governance' },
   { id: 'audit', label: 'Audit Log', icon: ScrollText, page: Audit, group: 'governance' },
   { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'integrations', keep: true },
   { id: 'modules', label: 'Modules', icon: Boxes, page: Modules, group: 'integrations' },
   { id: 'models', label: 'Models', icon: Brain, page: ModelsPage, group: 'admin' },
+  { id: 'runtime', label: 'Runtime', icon: SlidersHorizontal, page: RuntimePage, group: 'admin' },
   { id: 'settings', label: 'Settings', icon: Cog, page: Settings, group: 'admin' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'governance', label: 'Governance' },
   { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'Administration' }];
 
 export default function App() {
-  // 'checking' while asking the gateway for a demo token; a demo console never shows the sign-in page.
-  const [state, setState] = useState<'checking' | 'in' | 'out'>(session.token() ? 'in' : 'checking');
-  const [demo, setDemo] = useState(false);
+  const [signedIn, setSignedIn] = useState(!!session.token());
   useEffect(() => {
-    const tryDemo = () => session.demo().then((ok) => {
-      setDemo(ok);
-      setState(ok ? 'in' : 'out');
-    });
-    if (!session.token()) tryDemo();
-    const out = () => { setState('checking'); tryDemo(); }; // an expired demo token is replaced silently
+    const out = () => setSignedIn(false);
     window.addEventListener('cx:signout', out);
     return () => window.removeEventListener('cx:signout', out);
   }, []);
   return (
-    <OxygenUIThemeProvider>{/* no theme: Oxygen's default */}
-      {state === 'checking' ? (
-        <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <CircularProgress aria-label="Loading the console" />
-        </Box>
-      ) : state === 'in' ? <Console demo={demo} /> : <SignIn onSignedIn={() => setState('in')} />}
+    <OxygenUIThemeProvider>
+      {signedIn ? <Console /> : <SignIn onSignedIn={() => setSignedIn(true)} />}
     </OxygenUIThemeProvider>
   );
 }
@@ -64,8 +65,6 @@ export default function App() {
 type Route = { page: string; id?: string };
 const routeKey = (r: Route) => `${r.page}/${r.id ?? ''}`;
 
-/** The box the page scrolls in: Oxygen's page frame scrolls itself, so it is the first scrolling element inside the
- * page's slot (searched level by level, so a scrolling table or code block further down is never taken for it). */
 function scroller(anchor: HTMLElement | null): HTMLElement | null {
   let level: Element[] = anchor ? [...anchor.children] : [];
   for (let depth = 0; depth < 8 && level.length; depth++) {
@@ -78,9 +77,7 @@ function scroller(anchor: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-/** The route lives in the hash ("#/spaces/engineering") so refresh, back and shared links work. */
 function readRoute(): Route {
-  // Only the first slash separates the page; an id may hold more ("doc:engineering/guides/deploy.md").
   const path = window.location.hash.replace(/^#\/?/, '');
   const cut = path.indexOf('/');
   const [page, id] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
@@ -88,12 +85,12 @@ function readRoute(): Route {
   return { page: known ? page : 'overview', id: known && id ? decodeURIComponent(id) : undefined };
 }
 
-function Console({ demo }: { demo: boolean }) {
+function Console() {
   const small = useMediaQuery('(max-width:900px)');
   const [collapsedByUser, setCollapsed] = useState<boolean | null>(null);
   const collapsed = collapsedByUser ?? small;
   const [route, setRoute] = useState<Route>(readRoute);
-  const byLink = useRef(false); // the next route change came from `go`, not the browser's back or forward
+  const byLink = useRef(false);
   useEffect(() => {
     const sync = () => setRoute(readRoute());
     window.addEventListener('hashchange', sync);
@@ -103,12 +100,9 @@ function Console({ demo }: { demo: boolean }) {
     const hash = `#/${page}${id ? `/${encodeURIComponent(id)}` : ''}`;
     byLink.current = true;
     if (window.location.hash === hash) setRoute({ page, id });
-    else window.location.hash = hash; // the hashchange listener updates the route
+    else window.location.hash = hash;
   }, []);
 
-  // The shell scrolls an inner box, not the window, and replaces that box as routes change, so neither saving nor
-  // restoring holds on to one box. Each route's position is remembered as it scrolls; a new page opens at the top,
-  // and going back (the browser's Back, or a page's back link to its list) returns to where it was.
   const anchor = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   const shown = useRef(route);
@@ -117,7 +111,7 @@ function Console({ demo }: { demo: boolean }) {
       const box = scroller(anchor.current);
       if (box && e.target === box) positions.current.set(routeKey(shown.current), box.scrollTop);
     };
-    document.addEventListener('scroll', save, { capture: true, passive: true }); // scroll does not bubble
+    document.addEventListener('scroll', save, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', save, { capture: true });
   }, []);
   useLayoutEffect(() => {
@@ -127,7 +121,6 @@ function Console({ demo }: { demo: boolean }) {
     const back = !byLink.current || (before.page === route.page && !!before.id && !route.id);
     byLink.current = false;
     const target = back ? positions.current.get(routeKey(route)) ?? 0 : 0;
-    // Keep placing the page until it holds: the box may be replaced, and a page that loads data grows after it renders.
     let frame = 0;
     let settled = 0;
     let id = 0;
@@ -143,7 +136,6 @@ function Console({ demo }: { demo: boolean }) {
       if (settled < 5 && frame++ < 60) id = requestAnimationFrame(place);
     };
     place();
-    // Scrolling by hand wins: stop placing as soon as the user scrolls or presses a key.
     const stop = () => cancelAnimationFrame(id);
     window.addEventListener('wheel', stop, { once: true, passive: true });
     window.addEventListener('touchmove', stop, { once: true, passive: true });
@@ -172,7 +164,7 @@ function Console({ demo }: { demo: boolean }) {
               <ColorSchemeToggle />
               <UserMenu>
                 <UserMenu.Trigger name="Administrator" />
-                {!demo && <UserMenu.Logout label="Sign out" onClick={session.signOut} />}
+                <UserMenu.Logout label="Sign out" onClick={session.signOut} />
               </UserMenu>
             </Header.Actions>
           </Header>
@@ -196,7 +188,6 @@ function Console({ demo }: { demo: boolean }) {
         </AppShell.Sidebar>
         <AppShell.Main>
           <Box ref={anchor} sx={{ display: 'contents' }}>
-            {/* A page that `keeps` stays mounted while one of its items is open, so its list state survives. */}
             <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
           </Box>
         </AppShell.Main>

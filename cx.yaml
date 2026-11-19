@@ -57,9 +57,8 @@ llm:  # optional: point a gateway's LLM route at cx; context is added, then forw
 admin: [group:cx-admins]  # may call the admin API and use the console
 
 console:
-  enabled: false  # serve the web console at /console (build it first: make console)
-  allow_install: false  # let admins install optional modules from the console; runs pip on this host
-  demo: false  # demo only: the console opens with no sign-in, as an admin; anyone who can reach cx is an admin
+  enabled: true  # serve the web console at /console (build it first: make console)
+  allow_install: true  # let admins install optional modules from the console; runs pip on this host
   path: console/dist
 
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.read narrows them further

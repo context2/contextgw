@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- `console.demo` and `/cx/v1/console/demo-token`: the console always signs in with a token. A leftover `demo` key in
+  cx.yaml is ignored.
+
 ### Changed
+- `/console` opens the console without a trailing slash.
+- Background sync can be turned on, off or retimed while the gateway runs.
 - The distribution package is now `cx`, so extras install as `pip install "cx[vector]"`. The product is still
   Context Gateway. Reinstall an editable checkout (`pip install -e .`) to pick up the new name.
 
@@ -16,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing counts as a failure, so it never deletes anything.
 
 ### Added
+- Everything the gateway can do is now in the console. A Runtime page edits result limits, the result cache,
+  background sync, the keyword language, freshness, memory owner and expiry, versions kept, the golden set, NATS and
+  OpenTelemetry (`GET|PUT /cx/v1/admin/console/runtime`). Spaces sync or re-index on demand
+  (`POST /cx/v1/admin/console/sync`). New pages: Tables (SQL and text-to-SQL), Knowledge Graph, Quality (golden-set
+  evaluation and the conformance kit) and Agents (daily token usage, and every agent's memories, which can be
+  forgotten).
 - A Models page in the console: the language model provider (OpenAI-compatible URL, model, and API key as an
   `env:NAME` reference), the embedding model, reranker and token counting, and the indexing and conversation steps
   (passage context, knowledge graph, summaries, follow-up questions, memory). Choices apply at once and are saved;

@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Create or edit a space on its own page (Agent Manager keeps create and edit off drawers); a drawer adds sources.
 import {
   Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Form, Grid, IconButton, ListingTable,
   MenuItem, Skeleton, Stack, TextField, Tooltip, Typography,
@@ -23,7 +22,6 @@ const CHUNKERS = [
   { value: 'whole', label: 'Whole document', hint: 'Tickets and threads', size: 8000, overlap: 400 },
   { value: 'code', label: 'By definition', hint: 'Source code', size: 2400, overlap: 0 },
 ];
-/** A number field's text as a chunk size: empty is "the chunker's own". */
 const sizeOf = (text: string) => (text.trim() === '' ? null : Math.round(Number(text)));
 const EMPTY: SpaceConfig = { space_id: '', name: '', description: '', read: [], write: [], chunker: 'headings', sources: [] };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -37,7 +35,6 @@ export function sourceSummary(s: SourceConfig): string {
   return `${s.name} · ${s.url}`;
 }
 
-/** A space as the console saves it: what it shows, plus the original sources it keeps and the sources it added. */
 export function spaceConfig(space: SpaceDetail): SpaceConfig {
   return {
     space_id: space.space_id, name: space.name, description: space.description, read: space.read, write: space.write,
@@ -47,7 +44,6 @@ export function spaceConfig(space: SpaceDetail): SpaceConfig {
   };
 }
 
-/** `id` is the space to edit, any space at all; without it, a new space is created. */
 export default function SpaceForm({ id }: { id?: string }) {
   const existing = useApi<SpaceDetail>(id ? `/admin/console/spaces/${encodeURIComponent(id)}` : null);
   const go = useGo();
@@ -60,7 +56,6 @@ export default function SpaceForm({ id }: { id?: string }) {
   const [tried, setTried] = useState(false);
   const space = id ? existing.data : undefined;
   const inherited = space?.inherited_sources ?? [];
-  // Uploads are managed on the space's Files tab; they stay in `form.sources` but are not listed as connectors.
   const connectors = form.sources.map((s, i) => ({ s, i })).filter(({ s }) => s.type !== 'upload');
 
   useEffect(() => {
@@ -258,16 +253,11 @@ export default function SpaceForm({ id }: { id?: string }) {
 const KINDS: [string, string][] = [['group:', 'Groups'], ['role:', 'Roles'], ['agent:', 'Agents'], ['user:', 'Users']];
 const kindOf = (grant: string) => (grant === '*' ? 'Everyone' : KINDS.find(([p]) => grant.startsWith(p))?.[1] ?? 'Other');
 const SEEN: Record<string, string> = { space: 'Used by a space', admin: 'An admin grant', activity: 'Seen calling the gateway' };
-/** A typed grant as the gateway reads it: a plain name is a group, as it is in a token's groups claim. */
 const normalize = (v: string) => {
   const t = v.trim();
   return !t || t === '*' || /^(group|role|agent|user):/.test(t) ? t : `group:${t}`;
 };
 
-/**
- * Who may do something, as grants. Identities live in tokens, not in the gateway, so the suggestions are the names it
- * has met: grants spaces and admins already use, and agents and users seen calling. Any other name can be typed.
- */
 export function Grants(props: { label: string; value: string[]; onChange: (v: string[]) => void; placeholder: string; optional?: boolean; required?: boolean; error?: boolean }) {
   const known = useApi<{ grants: { grant: string; from: string }[] }>('/admin/console/grants');
   const seen = new Map((known.data?.grants ?? []).map((g) => [g.grant, g.from]));
@@ -375,7 +365,6 @@ export function AddSource(props: {
       <Box sx={{ p: 2.5 }}>
         {!type ? (
           <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-            {/* Only external systems: uploads (the Files tab) cover local files, so neither they nor a server folder are offered. */}
             {SOURCES.filter((s) => s.type !== 'upload' && s.type !== 'files').map((s) => (
               <Form.CardButton key={s.type} sx={{ width: '100%', justifyContent: 'flex-start' }}
                 onClick={() => setType(s.type)}>

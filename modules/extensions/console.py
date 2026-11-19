@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
@@ -28,6 +28,7 @@ from cx.core.config import Config
 from cx.core.model import CXError
 from cx.extensions import console_documents as documents
 from cx.extensions import console_models as models
+from cx.extensions import console_runtime as runtime
 from cx.extensions import console_security as security
 from cx.extensions import console_spaces as spaces
 from cx.guardrails.content import SecretsRedaction, guard
@@ -465,6 +466,12 @@ async def stream(changes: Changes, request: Request, every: float = 1.0, keepali
 
 # Wiring
 
+def preload(cfg: Config) -> None:
+    """Before the gateway builds anything: the models and runtime settings saved in the console apply."""
+    models.preload(cfg)
+    runtime.preload(cfg)
+
+
 def mount(app: FastAPI, ctx: Context, P) -> None:
     """Add the console's endpoints, and serve its build at /console when there is one."""
     api = APIRouter(prefix="/cx/v1/admin/console")
@@ -582,11 +589,40 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def try_guardrails(p: P, req: GuardrailTry):
         return console_try_guardrails(ctx, p, req)
 
+    @api.get("/runtime")
+    def get_runtime(p: P):
+        return runtime.console_runtime(ctx, p, {})
+
+    @api.put("/runtime")
+    def set_runtime(p: P, req: runtime.RuntimeSettings):
+        return runtime.console_set_runtime(ctx, p, req)
+
+    @api.post("/sync", status_code=202)
+    def sync_now(p: P, req: runtime.SyncNow):
+        return runtime.console_sync(ctx, p, req)
+
+    @api.get("/agents")
+    def agents(p: P):
+        return runtime.console_agents(ctx, p, {})
+
+    @api.post("/memories/forget")
+    def forget(p: P, req: runtime.ForgetMemories):
+        return runtime.console_forget(ctx, p, req)
+
+    @api.post("/evaluate")
+    def evaluate(p: P, req: runtime.EvaluateRequest):
+        return runtime.console_evaluate(ctx, p, req)
+
+    @api.post("/conformance")
+    def conformance(p: P, request: Request):
+        runtime.console_conformance_access(ctx, p, {})
+        token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+        return runtime.conformance(ctx, str(request.base_url), token)
+
     app.include_router(api)
-    if ctx.cfg.console_demo:
-        mount_demo(app, ctx.cfg)
     spaces.load(ctx)  # the spaces created in the console, kept apart from cx.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
+    runtime.started(ctx)  # what NATS and telemetry connected to, so the console knows when to restart
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")
     if saved is not None:  # the chain last saved in the console replaces the starting one
@@ -597,31 +633,11 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             log.warning("saved guardrails not loaded, keeping the starting chain: %s", e)
     dist = Path(ctx.cfg.console_path)
     if (dist / "index.html").exists():
+        @app.get("/console", include_in_schema=False)
+        def console_without_slash():  # the UI is served under /console/, so a typed /console lands there too
+            return RedirectResponse("/console/", status_code=308)
+
         app.mount("/console", StaticFiles(directory=dist, html=True), name="console")
     else:
         log.warning("console.enabled is set, but %s has no build; run `make console`", dist)
 
-
-def mount_demo(app: FastAPI, cfg: Config) -> None:
-    """`console.demo`: anyone who can reach the gateway gets an admin token at /cx/v1/console/demo-token, so the
-    console opens with no sign-in. For demos on a trusted machine only; it needs a local key set to mint with."""
-    from fastapi import HTTPException
-
-    from cx.guardrails import identity
-
-    groups = [g.removeprefix("group:") for g in cfg.admin if g.startswith("group:")]
-    subjects = [g.split(":", 1)[1] for g in cfg.admin if g.startswith(("agent:", "user:"))]
-    usable = local_keys(cfg) and bool(groups or subjects or "*" in cfg.admin)
-    if not usable:
-        log.warning("console.demo is set, but it needs a local identity.jwks and an admin grant; sign in with a token")
-    else:
-        log.warning("console.demo is set: anyone who can reach this gateway is an admin in the console")
-
-    @app.get("/cx/v1/console/demo-token", include_in_schema=False)
-    def demo_token():
-        if not usable:
-            raise HTTPException(404, "demo sign-in is not available")
-        sub = subjects[0] if subjects else "console-demo"
-        token = identity.mint(Path(cfg.jwks).parent, sub, groups=groups, aud=cfg.audience, iss=cfg.issuer,
-                              ttl=12 * 3600)
-        return {"token": token, "subject": sub}

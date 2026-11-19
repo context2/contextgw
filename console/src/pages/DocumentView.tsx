@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// One document, as an admin reads it: what it is and where it came from, its content (after the guardrails, as an
-// agent would get it), and how it was split into chunks. Uploaded documents can be removed here.
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Form, Link, Skeleton, Stack, Tab, Tabs,
   Tooltip, Typography,
@@ -32,7 +30,6 @@ export default function DocumentView({ space, document }: { space: string; docum
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard blocked: the text is still selectable
     }
   };
 

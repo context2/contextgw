@@ -4,7 +4,6 @@ import { type FormEvent, useState } from 'react';
 import { api, session } from '../api';
 import { Logo, useTitle } from '../ui';
 
-/** The console uses the admin API, so it signs in with a bearer token carrying an admin grant. */
 export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
@@ -18,7 +17,7 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     setBusy(true);
     session.signIn(token.trim());
     try {
-      await api('/admin/status'); // proves the token is valid and carries an admin grant
+      await api('/admin/status');
       onSignedIn();
     } catch (err) {
       session.signOut();

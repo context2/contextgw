@@ -8,7 +8,6 @@ takes effect when the gateway restarts (the console can restart it), and every s
 only ever `env:NAME` references."""
 
 import importlib.util
-import json
 import logging
 import os
 import sys
@@ -26,6 +25,7 @@ from cx.core.model import CXError
 from cx.db.models import index_text
 from cx.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
 from cx.services.context import Context, operation
+from cx.services.ingest.pipeline import index_version
 from cx.services.retrieval.models import DEFAULT_MODEL
 
 log = logging.getLogger("cx")
@@ -158,9 +158,7 @@ def _apply(ctx: Context, s: dict) -> bool:
     with pipeline.lock:
         pipeline.contextualizer, pipeline.extractor = built["contextualizer"], built["extractor"]
         pipeline.summarizer = built["summarizer"]
-        # as the pipeline computes it: anything that changes how a document is indexed
-        pipeline.version = json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"],
-                                      sort_keys=True)
+        pipeline.version = index_version(cfg)
     pipeline.changed()  # cached answers came from the old models
     return pipeline.version != before
 

@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// One space, as Agent Manager shows a resource: header with actions, key facts, then tabs inside a card.
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Form, Grid,
   IconButton, Link, ListingTable, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography,
@@ -22,7 +21,7 @@ export default function SpaceView({ id }: { id: string }) {
   const [tab, setTab] = useState('documents');
   const { notify, element } = useNotice();
   const space = view.data;
-  const syncing = !!space && !space.last_sync; // a new space syncs in the background; the event stream says when it is done
+  const syncing = !!space && !space.last_sync;
   useLive(view.refresh);
   const [busy, setBusy] = useState(false);
   const act = async (path: string, success: string) => {
@@ -43,6 +42,20 @@ export default function SpaceView({ id }: { id: string }) {
       description={space?.description || 'A space your agents search.'}
       actions={
         <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<RefreshCw size={16} />} disabled={!space || busy}
+            onClick={async () => {
+              await notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background');
+            }}>
+            Sync Now
+          </Button>
+          <Tooltip title="Re-index every document, even unchanged ones">
+            <span>
+              <Button variant="outlined" disabled={!space || busy}
+                onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id, force: true }), 'Re-indexing in the background')}>
+                Re-index
+              </Button>
+            </span>
+          </Tooltip>
           <Button variant="outlined" startIcon={<Camera size={16} />} disabled={!space || busy}
             onClick={() => act(`/admin/spaces/${encodeURIComponent(id)}/snapshot`, 'Saved a snapshot')}>
             Snapshot
@@ -191,7 +204,7 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
     await notify(api(path(action), 'POST'), success);
     onChange();
   };
-  const list = [...space.versions].reverse(); // newest first
+  const list = [...space.versions].reverse();
   return (
     <Form.Section>
       <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
@@ -247,8 +260,6 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
   );
 }
 
-/** A space's connectors to external systems, original or added later: add, disconnect or reconnect one. Uploads
- * are a source too, but they live on the Files tab. Saving starts a sync, and the event stream shows it land. */
 function Sources({ space, notify, onChange, onReset }: {
   space: SpaceDetail; notify: Notify; onChange: () => void; onReset: () => void;
 }) {
@@ -256,7 +267,6 @@ function Sources({ space, notify, onChange, onReset }: {
   const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
   const failed = space.last_sync?.failed_connectors ?? [];
   const kept = space.inherited_sources.filter((s) => s.kept).map((s) => s.index);
-  // Uploads are managed on the Files tab, so this tab lists only connectors; indexes stay those of the full list.
   const connectors = space.editable_sources.map((s, i) => ({ s, i })).filter(({ s }) => s.type !== 'upload');
   const total = kept.length + connectors.length;
 
@@ -386,7 +396,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
   space: SpaceDetail; onEdit: () => void; onDelete: () => void; onReset: () => void;
 }) {
   const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
-  const original = space.managed === 'config'; // one the gateway started with
+  const original = space.managed === 'config';
   return (
     <Stack spacing={3}>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>

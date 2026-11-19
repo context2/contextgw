@@ -1,6 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The models Context Gateway uses: the language model provider, search models, and the steps of indexing and
-// conversation. Everything applies at once, except the embedding model, which takes effect after a restart.
 import {
   Alert, Box, Button, Card, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
   Divider, MenuItem, Skeleton, Stack, TextField, Typography,
@@ -12,7 +10,7 @@ import { IconTile, Page, useNotice } from '../ui';
 
 interface Models {
   llm_upstream: string | null;
-  llm_api_key: string | null; // its env reference, when the console set it
+  llm_api_key: string | null;
   llm_api_key_set: boolean;
   llm_model: string;
   embedder: 'off' | 'default' | 'custom';
@@ -96,10 +94,9 @@ export default function ModelsPage() {
     try {
       await api('/admin/console/restart', 'POST');
     } catch {
-      // the gateway may already be going down
     }
     await new Promise((r) => setTimeout(r, 1500));
-    for (let i = 0; i < 120; i++) { // up to two minutes, for a model to download and load
+    for (let i = 0; i < 120; i++) {
       const up = await fetch('/cx/v1/health').then((r) => r.ok).catch(() => false);
       if (up) {
         window.location.reload();
@@ -254,7 +251,6 @@ function Grid2({ children }: { children: ReactNode }) {
   return <Box sx={{ display: 'grid', gap: 2.5, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>{children}</Box>;
 }
 
-/** A select whose options can be unavailable, saying why in its help text. */
 function Choice({ label, value, onChange, options, help }: {
   label: string; value: string; onChange: (v: string) => void; options: [string, string, boolean?][]; help: string;
 }) {

@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// A listing page, like Agent Manager's: search above a card table, row actions on hover; a row opens the space.
 import { Alert, Avatar, Box, Button, Chip, ListingTable, Stack, Tooltip, Typography } from '@wso2/oxygen-ui';
-import { Camera, Database, Eye, Plus } from '@wso2/oxygen-ui-icons-react';
+import { Camera, Database, Eye, Plus, RefreshCw } from '@wso2/oxygen-ui-icons-react';
 import { api, type Status, useApi, useLive } from '../api';
 import { ListShell, ACCENT, tint, Page, relativeTime, useGo, useListing, useNotice, rowAction } from '../ui';
 import SpaceForm from './SpaceForm';
@@ -10,12 +9,11 @@ import SpaceView from './SpaceView';
 
 const path = (id: string, action: string) => `/admin/spaces/${encodeURIComponent(id)}/${action}`;
 
-/** `id` routes within Spaces: none for the list, `new` to create, `edit:<space>` to edit, or a space to view. */
 export default function Spaces({ id }: { id?: string }) {
   if (!id) return <SpaceList />;
   if (id === 'new') return <SpaceForm />;
   if (id.startsWith('edit:')) return <SpaceForm id={id.slice(5)} />;
-  if (id.startsWith('doc:')) { // doc:<space>/<document>
+  if (id.startsWith('doc:')) {
     const [space, ...rest] = id.slice(4).split('/');
     return <DocumentView space={space} document={rest.join('/')} />;
   }
@@ -27,7 +25,7 @@ function SpaceList() {
   const go = useGo();
   const { notify, element } = useNotice();
   const removed = useApi<{ spaces: string[] }>('/admin/console/spaces-removed');
-  useLive(status.refresh); // syncs and writes arrive as server-sent events, so the list stays current by itself
+  useLive(status.refresh);
   const restore = async (id: string) => {
     await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}/reset`, 'POST'), `Restored ${id}, syncing now`);
     removed.refresh();
@@ -49,7 +47,15 @@ function SpaceList() {
   return (
     <Page title="Spaces" icon={<Database size={22} />}
       description="The collections your agents search, with their documents, files, connectors and versions. Updates arrive live."
-      actions={<Button variant="contained" startIcon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button>}>
+      actions={
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<RefreshCw size={16} />}
+            onClick={() => notify(api('/admin/console/sync', 'POST', {}), 'Syncing every space in the background')}>
+            Sync All
+          </Button>
+          <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button>
+        </Stack>
+      }>
       {!!removed.data?.spaces.length && (
         <Alert severity="info">
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' } }} useFlexGap>

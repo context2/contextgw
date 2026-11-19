@@ -10,7 +10,6 @@ import { Accent, IconTile, Page } from '../ui';
 
 const TOP_K = [5, 10, 20, 50];
 
-/** Search as the signed-in principal, so it shows exactly what that identity may see, guardrails applied. */
 export default function SearchPage() {
   const caps = useApi<{ search: { modes: string[] } }>('/capabilities');
   const status = useApi<Status>('/admin/status');

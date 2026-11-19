@@ -27,7 +27,8 @@ def dist(tmp_path):
 
 
 def app_for(cfg, dist, **console_options):
-    options = {"console_enabled": True, "console_path": str(dist), **console_options}
+    options = {"console_enabled": True, "console_allow_install": False,  # whatever cx.yaml says
+               "console_path": str(dist), **console_options}
     return TestClient(build_app(replace(cfg, **options)))
 
 
@@ -45,20 +46,10 @@ def test_console_is_off_by_default(cfg, admin):
 def test_console_serves_the_ui_and_needs_admin(cfg, dist, admin, auth):
     with app_for(cfg, dist) as c:
         assert "Context Gateway console" in c.get("/console/").text
+        assert "Context Gateway console" in c.get("/console").text  # no trailing slash needed
         assert c.get(f"{BASE}/modules").status_code == 401
         assert c.get(f"{BASE}/modules", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         assert c.get(f"{BASE}/modules", headers=admin).status_code == 200
-
-
-def test_demo_token_is_off_unless_demo_is_set(cfg, dist):
-    with app_for(cfg, dist, console_demo=False) as c:
-        assert c.get("/cx/v1/console/demo-token").status_code == 404
-
-
-def test_demo_token_signs_the_console_in_as_an_admin(cfg, dist):
-    with app_for(cfg, dist, console_demo=True) as c:
-        token = c.get("/cx/v1/console/demo-token").json()["token"]
-        assert c.get(f"{BASE}/modules", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
 
 def test_admins_issue_agent_tokens_that_work(cfg, dist, admin, auth):

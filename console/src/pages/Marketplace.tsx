@@ -1,7 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The marketplace, laid out like Agent Manager's: key figures, categories, one toolbar (search and status) and a grid
-// of cards. Picking a card opens the part's own page (the URL is `marketplace/<kind>/<name>`, so a part
-// can be linked to). Every part CX knows is here, whether or not it is installed.
 import {
   Alert, Box, Button, Card, CardActionArea, Chip, CodeBlock, Dialog, DialogActions, DialogContent, DialogContentText,
   DialogTitle, Divider, IconButton, LinearProgress, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography,
@@ -17,7 +14,6 @@ import { IconTile, ListShell, Page, Stat, useGo, useListing, useNotice } from '.
 
 type Part = View['modules'][number];
 
-/** The shelves of the marketplace, each holding some kinds of part. */
 const CATEGORIES: { id: string; label: string; kinds: string[] }[] = [
   { id: 'stores', label: 'Stores', kinds: ['store'] },
   { id: 'connectors', label: 'Connectors', kinds: ['connector', 'events'] },
@@ -38,7 +34,6 @@ const KIND_ICONS: Record<string, ReactNode> = {
   conformance: <BadgeCheck size={22} />,
 };
 
-/** Words of a slug that are not simply capitalised. */
 const WORDS: Record<string, string> = {
   pii: 'PII', opa: 'OPA', nats: 'NATS', api: 'API', sql: 'SQL', llm: 'LLM', mcp: 'MCP', rbac: 'RBAC', acl: 'ACL', http: 'HTTP',
   https: 'HTTPS', url: 'URL', ocr: 'OCR', pdf: 'PDF', csv: 'CSV', html: 'HTML', json: 'JSON', xml: 'XML', sdk: 'SDK',
@@ -48,22 +43,16 @@ const WORDS: Record<string, string> = {
   sharepoint: 'SharePoint', onedrive: 'OneDrive', gdrive: 'Google Drive', mongodb: 'MongoDB', mysql: 'MySQL',
   yaml: 'YAML', toml: 'TOML', jira: 'Jira', ocrmypdf: 'OCRmyPDF', rag: 'RAG', cx: 'CX', ml: 'ML', jsonl: 'JSONL',
 };
-/** "presidio-pii" reads as "Presidio PII". */
-/** Short words a title keeps lowercase, unless one starts it. */
 const MINOR = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
-/** A part's slug as a title: "eval-and-train" is "Eval and Train", "pii-redaction" is "PII Redaction". */
 export const partName = (name: string) => name.split(/[-_\s]+/).filter(Boolean)
   .map((w, i) => WORDS[w.toLowerCase()] ?? (i > 0 && MINOR.has(w.toLowerCase())
     ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
-/** What a part is, for people: the curated text, or the gateway's own line when there is none. */
 const info = (m: Part): PartInfo => PART_INFO[`${m.kind}/${m.name}`] ?? {
   summary: m.description || 'A part registered with CX.', about: m.description || '', bestFor: 'See the CX reference.',
 };
 
-/** What turning a part on looks like in the console: an action, or where it is chosen. */
 type Use = { text: string; action?: 'add-guardrail' | 'remove-guardrail' | 'spaces' | 'models' };
-/** Kinds of part chosen on the Models page. */
 const MODEL_KINDS = ['embedder', 'reranker', 'tokenizer', 'contextualizer', 'extractor', 'summarizer', 'rewriter', 'memory'];
 function usage(m: Part): Use {
   if (m.kind === 'guardrail') {
@@ -92,7 +81,6 @@ const status = (m: { active: boolean; installed: boolean }): State =>
   (m.active && !m.installed ? 'needed' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
 const RANK: Record<State, number> = { needed: 0, active: 1, installed: 2, missing: 3 };
 
-/** One status chip for parts and modules: filled for what runs, tinted for what is ready, outlined for the rest. */
 export function StatusChip({ active, installed }: { active: boolean; installed: boolean }) {
   const s = status({ active, installed });
   if (s === 'needed') {
@@ -107,7 +95,6 @@ export function StatusChip({ active, installed }: { active: boolean; installed: 
   return <Chip size="small" variant="outlined" label="Not installed" />;
 }
 
-/** The standard confirmation for an action that changes the gateway. */
 export function ConfirmDialog(props: {
   open: boolean; title: string; text: ReactNode; confirm: string;
   onConfirm: () => void; onClose: () => void;
@@ -129,7 +116,6 @@ export function ConfirmDialog(props: {
 
 type Confirm = { kind: 'install'; part: Part } | { kind: 'remove'; part: Part } | null;
 
-/** The marketplace, with one part's panel open when `id` (`<kind>/<name>`) is set. */
 export default function Marketplace({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/modules');
   const go = useGo();
@@ -185,7 +171,6 @@ export default function Marketplace({ id }: { id?: string }) {
     </>
   );
 
-  // One part's own page: `marketplace/<kind>/<name>`.
   if (id) {
     const part = parts.find((m) => `${m.kind}/${m.name}` === id);
     const back = { label: 'Marketplace', onClick: () => go('marketplace') };
@@ -272,7 +257,6 @@ function PartCard(props: {
       </Button>
     );
   } else if (needsInstall) {
-    // Installing is off here: the part's page shows the command to run on the server.
     action = <Button size="small" variant="outlined" onClick={props.onOpen}>How to install</Button>;
   } else if (use.action === 'add-guardrail') {
     action = <Button size="small" variant="contained" startIcon={<Plus size={14} />} onClick={props.onChain}>Add to guardrails</Button>;
@@ -314,7 +298,6 @@ function PartCard(props: {
   );
 }
 
-/** One part on its own page: what it is and how to turn it on, beside its status and the actions for it. */
 function PartPage(props: {
   part: Part; canInstall: boolean; installing: boolean; busy: boolean; back: { label: string; onClick: () => void };
   onInstall: () => void; onAdd: () => void; onRemove: () => void; onGo: (page: string) => void;
@@ -429,7 +412,6 @@ function Section({ title, first, children }: { title: string; first?: boolean; c
   );
 }
 
-/** A command on one line with a copy button. */
 function CopyLine({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -438,7 +420,6 @@ function CopyLine({ text }: { text: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard blocked: the command is still selectable
     }
   };
   return (

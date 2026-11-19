@@ -27,6 +27,11 @@ DEFAULT_PARSERS = {"text/csv": "csv", "text/markdown": "markdown", "text/plain":
                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docling"}
 
 
+def index_version(cfg: Config) -> str:
+    """Anything that changes how a document is indexed; "split-2" marks the semantic text splitter."""
+    return json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"], sort_keys=True)
+
+
 class Pipeline:
     def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None):
         self.cfg = cfg
@@ -38,9 +43,7 @@ class Pipeline:
         self.contextualizer = plugins.load("contextualizer", cfg.contextualizer, cfg=cfg)
         self.extractor = plugins.load("extractor", cfg.extractor, cfg=cfg)
         self.summarizer = plugins.load("summarizer", cfg.summarizer, cfg=cfg)
-        # Anything that changes how a document is indexed; "split-2" marks the semantic text splitter.
-        self.version = json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"],
-                                  sort_keys=True)
+        self.version = index_version(cfg)
         self.status: dict[str, dict] = {}  # space -> last sync: when, chunks written, failed connectors
         self.changed: Callable[[], None] = lambda: None  # called after any write, e.g. to drop cached results
         self.buffer: list[Chunk] = []  # indexed chunks waiting for one batched embedding call
