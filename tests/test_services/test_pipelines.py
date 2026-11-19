@@ -9,10 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cx.db.crud import SqliteStore
+from cx.extensions.quality import evaluate, load_cases, passed, training_pairs
 from cx.gateway.main import build_app
 from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
-from cx.services.quality import evaluate, load_cases, passed, training_pairs
 
 from ..conftest import DEV, OUTSIDER, ROOT, SECURITY, HashEmbedder
 
@@ -117,8 +117,8 @@ def test_training_pairs_come_from_sections(ctx, cfg):
 
 @pytest.mark.skipif(not os.environ.get("CX_TRAIN_TEST"), reason="downloads a model; set CX_TRAIN_TEST=1")
 def test_finetune_produces_a_loadable_model(ctx, cfg, tmp_path):
-    from cx.services.quality import finetune
-    from cx.services.retrieval.models import SentenceEmbedder
+    from cx.extensions.quality import finetune
+    from cx.models.embedders import SentenceEmbedder
 
     out = finetune(training_pairs(ctx.store, list(cfg.spaces)), "sentence-transformers/all-MiniLM-L6-v2",
                    str(tmp_path / "model"), epochs=1, batch_size=4)

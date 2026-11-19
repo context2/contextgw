@@ -10,8 +10,8 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.api.events import AUDIT, INGEST, apply
 from cx.gateway.main import build_app
+from cx.providers.events import AUDIT, INGEST, apply
 
 from ..conftest import DEV, SECURITY
 

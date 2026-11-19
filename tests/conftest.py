@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.core import config, security
+from cx.core import config
 from cx.core.model import Principal
 from cx.db.crud import SqliteStore, terms
 from cx.gateway.main import build_app
+from cx.guardrails import identity as security
 from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
 

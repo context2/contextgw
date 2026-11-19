@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
-import cx.core.logging as telemetry
+import cx.extensions.telemetry as telemetry
 from cx.api.mcp import build_mcp
 from cx.api.openapi import create_app
 from cx.api.v1.dependencies import caller
@@ -43,7 +43,7 @@ def build_app(cfg: Config) -> FastAPI:
             worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 else None
             events, connecting = None, None
             if cfg.nats:
-                from cx.api.events import NatsEvents
+                from cx.providers.events import NatsEvents
                 events = NatsEvents(ctx, cfg.nats)
                 connecting = asyncio.create_task(events.start())
             yield

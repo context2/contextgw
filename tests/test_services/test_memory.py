@@ -7,8 +7,8 @@ import pytest
 
 from cx.core.model import CXError, Principal
 from cx.db.crud import SqliteStore
+from cx.providers.memory import LlmMemory
 from cx.services.context import Context
-from cx.services.memory import LlmMemory
 
 from ..conftest import DEV, HashEmbedder
 
@@ -46,7 +46,8 @@ def test_repeating_a_statement_updates_it(ctx):
     first = ctx.remember(ALICE, {"messages": "My team owns the billing service"})["memories"][0]
     again = ctx.remember(ALICE, {"messages": "my team owns the billing service!"})["memories"][0]
     assert first["op"] == "add"
-    assert again == {"op": "update", "memory_id": first["memory_id"], "content": "my team owns the billing service!"}
+    assert again == {"op": "update", "memory_id": first["memory_id"], "content": "my team owns the billing service!",
+                     "flags": []}
     assert contents(ctx.recall(ALICE, {})) == ["my team owns the billing service!"]
 
 
@@ -94,7 +95,7 @@ def test_llm_memory_applies_only_operations_on_the_callers_memories(ctx, monkeyp
     bobs = ctx.remember(BOB, {"messages": "I use emacs"})["memories"][0]["memory_id"]
     answer = json.dumps([{"op": "update", "id": mine, "text": "I use neovim"}, {"op": "delete", "id": bobs},
                          {"op": "add", "text": "I write Go"}])
-    monkeypatch.setattr("cx.core.llm.chat", lambda *a, **k: f"```json\n{answer}\n```")
+    monkeypatch.setattr("cx.models.llm.chat", lambda *a, **k: f"```json\n{answer}\n```")
     ctx.memory = LlmMemory(ctx.cfg)
     out = ctx.remember(ALICE, {"messages": "I switched to neovim and I write Go"})["memories"]
     assert [(m["op"], m["content"]) for m in out] == [("update", "I use neovim"), ("add", "I write Go")]
@@ -122,7 +123,7 @@ def test_expired_memories_are_forgotten(cfg):
 def test_importance_lifts_a_memory(ctx, monkeypatch):
     answer = json.dumps([{"op": "add", "text": "I like tea", "importance": 0.1},
                          {"op": "add", "text": "I like coffee", "importance": 1.0}])
-    monkeypatch.setattr("cx.core.llm.chat", lambda *a, **k: answer)
+    monkeypatch.setattr("cx.models.llm.chat", lambda *a, **k: answer)
     ctx.memory = LlmMemory(ctx.cfg)
     ctx.remember(ALICE, {"messages": "I like tea, but coffee matters more"})
     assert contents(ctx.recall(ALICE, {"query": "like"}))[0] == "I like coffee"

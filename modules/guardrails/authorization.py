@@ -1,0 +1,48 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""Authorization guardrails: space-level policy (grants in cx.yaml, or Open Policy Agent). Document ACLs are enforced
+by the store on top, before any ranking. Every policy fails closed."""
+
+import json
+import urllib.request
+
+from cachetools import TTLCache
+
+from cx.core.config import Config
+from cx.core.model import Principal
+
+
+class GrantsPolicy:
+    """Read and write grant lists from the spaces in cx.yaml, read live, so a revoked grant applies at once."""
+
+    def __init__(self, cfg: Config):
+        self.cfg = cfg
+
+    def allows(self, p: Principal, space_id: str, action: str) -> bool:
+        space = self.cfg.spaces.get(space_id)
+        if not space or not p.can(space.read):
+            return False
+        return action == "read" or (action == "write" and p.can(space.write))
+
+
+class OpaPolicy:
+    """Asks an Open Policy Agent decision endpoint. Only a literal `true` allows; an error, timeout or any other answer
+    denies. Answers are cached briefly per principal and space; failures are not cached, so OPA recovers at once."""
+
+    def __init__(self, url: str, ttl: float = 30.0, timeout: float = 2.0):
+        self.url, self.timeout = url, timeout
+        self._cache: TTLCache = TTLCache(maxsize=10_000, ttl=ttl)
+
+    def allows(self, p: Principal, space_id: str, action: str) -> bool:
+        key = (p, space_id, action)
+        if key in self._cache:
+            return self._cache[key]
+        body = {"input": {"agent": p.agent, "user": p.user, "groups": list(p.groups), "space": space_id,
+                          "action": action}}
+        req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                answer = json.loads(r.read())
+        except Exception:  # unreachable, timed out, HTTP error, not JSON: fail closed
+            return False
+        allowed = self._cache[key] = isinstance(answer, dict) and answer.get("result") is True
+        return allowed

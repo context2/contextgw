@@ -4,7 +4,9 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
 
-Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+NO_NUL = r"^[^\x00]*$"  # NUL bytes are rejected up front: Postgres can't store them, so every backend answers alike
+Plain = Annotated[str, StringConstraints(pattern=NO_NUL)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, pattern=NO_NUL)]
 
 
 class Request(BaseModel):
@@ -75,7 +77,7 @@ class IngestRequest(Request):
     space_id: Text
     document_id: Text
     content: Text
-    title: str | None = None
+    title: Plain | None = None
     content_type: Literal["text/markdown", "text/plain"] = "text/markdown"
     acl: Acl = Acl()
     metadata: dict = {}
