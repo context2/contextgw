@@ -33,7 +33,8 @@ class HttpConnector:
     `fetch`. Credentials live in each instance's own `headers`, sent only to its configured hosts: httpx drops
     Authorization on a redirect to another origin."""
 
-    timeout, attempts = 30.0, 3
+    timeout = 30.0  # seconds per request
+    attempts = 3  # tries per request, on connection errors, timeouts, 429 and 5xx
 
     def fetch(self, url: str) -> bytes:
         return request("GET", url, headers=getattr(self, "headers", None) or {}, timeout=self.timeout,

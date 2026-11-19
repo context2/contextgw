@@ -95,8 +95,11 @@ def load(path: str | os.PathLike) -> Config:
     root = Path(path).resolve().parent
     raw = _env(yaml.safe_load(Path(path).read_text()))
 
-    def file(v: str | None) -> str | None:
-        return v if v is None or "://" in v or v == ":memory:" else str((root / v).resolve())
+    def file(value: str | None) -> str | None:
+        """A path relative to the config file, made absolute; URLs, `:memory:` and None pass through."""
+        if value is None or "://" in value or value == ":memory:":
+            return value
+        return str((root / value).resolve())
 
     def model(spec: Spec) -> Spec:
         """A bare model id or local folder means sentence-transformers; `auto` is resolved at startup."""
@@ -108,18 +111,31 @@ def load(path: str | os.PathLike) -> Config:
 
     spaces = {}
     for sid, s in raw["spaces"].items():
-        connectors = [{**c, "path": file(c["path"])} if c.get("type") == "files" else c
-                      for c in s.get("connectors", [])]
+        connectors = []
+        for connector in s.get("connectors", []):
+            if connector.get("type") == "files":
+                connector = {**connector, "path": file(connector["path"])}
+            connectors.append(connector)
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"))
 
-    given = {(f"{section}_" if section in ("llm", "versions") else "") + key: value
-             for section, keys in SECTIONS.items() for key in keys.split()
-             if (value := ((raw.get(section) or {}) if section else raw).get(key)) is not None}
-    ident = raw["identity"]
-    jwks = ident.get("jwks", "auto")
-    cfg = Config(spaces, ident["issuer"], ident["audience"], jwks if jwks == "auto" else file(jwks),
-                 ident.get("resource"), **given)
-    cfg.db, cfg.audit, cfg.url, cfg.golden = file(cfg.db), file(cfg.audit), file(cfg.url), file(cfg.golden)
-    cfg.embedder, cfg.sync_interval = model(cfg.embedder), int(cfg.sync_interval)
+    given = {}  # Config field -> value, for every key the file sets
+    for section, keys in SECTIONS.items():
+        values = (raw.get(section) or {}) if section else raw
+        prefix = f"{section}_" if section in ("llm", "versions") else ""
+        for key in keys.split():
+            if values.get(key) is not None:
+                given[prefix + key] = values[key]
+
+    identity = raw["identity"]
+    jwks = identity.get("jwks", "auto")
+    if jwks != "auto":
+        jwks = file(jwks)
+    cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"), **given)
+    cfg.db = file(cfg.db)
+    cfg.audit = file(cfg.audit)
+    cfg.url = file(cfg.url)
+    cfg.golden = file(cfg.golden)
+    cfg.embedder = model(cfg.embedder)
+    cfg.sync_interval = int(cfg.sync_interval)
     return cfg

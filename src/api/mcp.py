@@ -28,7 +28,8 @@ def protect(app, cfg):
     """MCP authorization: a request to /mcp without a valid bearer token gets HTTP 401 with a Bearer challenge naming
     the RFC 9728 resource metadata, so MCP clients can discover how to authenticate. Tools authenticate again."""
     async def guarded(scope, receive, send):
-        if scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp" and scope["method"] != "OPTIONS":
+        is_mcp = scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp"
+        if is_mcp and scope["method"] != "OPTIONS":  # CORS preflights carry no token
             request = Request(scope)
             try:
                 await anyio.to_thread.run_sync(authenticate, request.headers.get("authorization"), cfg)

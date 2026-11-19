@@ -23,8 +23,11 @@ class CXError(Exception):
 
     def __init__(self, code: str, message: str, headers: dict[str, str] | None = None):
         super().__init__(message)
-        self.code, self.message, self.status = code, message, STATUS[code]
-        self.request_id, self.headers = request_id(), headers or {}
+        self.code = code
+        self.message = message
+        self.status = STATUS[code]
+        self.request_id = request_id()
+        self.headers = headers or {}
 
     def body(self) -> dict:
         """Problem details (`type`, `title`, `status`, `detail`), with `code` and `request_id` as extension members.

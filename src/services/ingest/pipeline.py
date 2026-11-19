@@ -29,9 +29,11 @@ DEFAULT_PARSERS = {"text/csv": "csv", "text/markdown": "markdown", "text/plain":
 
 class Pipeline:
     def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None):
-        self.cfg, self.store, self.embedder = cfg, store, embedder
-        self.parsers: dict[str, Parser] = {ct: plugins.load("parser", spec)
-                                           for ct, spec in {**DEFAULT_PARSERS, **cfg.parsers}.items()}
+        self.cfg = cfg
+        self.store = store
+        self.embedder = embedder
+        parsers = {**DEFAULT_PARSERS, **cfg.parsers}  # content type -> parser spec
+        self.parsers: dict[str, Parser] = {kind: plugins.load("parser", spec) for kind, spec in parsers.items()}
         self.chunkers: dict[str, Chunker] = {sid: plugins.load("chunker", s.chunker) for sid, s in cfg.spaces.items()}
         self.contextualizer = plugins.load("contextualizer", cfg.contextualizer, cfg=cfg)
         self.extractor = plugins.load("extractor", cfg.extractor, cfg=cfg)
@@ -68,10 +70,12 @@ class Pipeline:
             self.store.delete_document(space_id, doc.document_id)
             self.changed()
             return 0
-        if self.summarizer and (summary := self.summarizer.summary(doc, parsed)):
+        summary = self.summarizer.summary(doc, parsed) if self.summarizer else ""
+        if summary:
             first = chunks[0]
+            metadata = {**first.metadata, "heading_path": [doc.title, "Summary"]}
             chunks.append(Chunk(f"{first.chunk_id}s", doc.document_id, space_id, f"{doc.title} > Summary\n\n{summary}",
-                                {**first.metadata, "heading_path": [doc.title, "Summary"]}, doc.acl, len(chunks)))
+                                metadata, doc.acl, len(chunks)))
         graph = self.extractor.extract(doc, parsed)
         for c in chunks:
             c.metadata.update(graph, context=self.contextualizer.context(doc, parsed, c.text))
@@ -82,18 +86,24 @@ class Pipeline:
 
     def flush(self) -> None:
         """Embed and write the buffered chunks: one embedding call per batch, not per document."""
-        if self.buffer:
-            chunks, self.buffer = self.buffer, []
-            self.store.upsert(chunks, self.embedder.embed([index_text(c) for c in chunks]) if self.embedder else None)
-            self.changed()
+        if not self.buffer:
+            return
+        chunks = self.buffer
+        self.buffer = []
+        vectors = self.embedder.embed([index_text(c) for c in chunks]) if self.embedder else None
+        self.store.upsert(chunks, vectors)
+        self.changed()
 
     def push(self, req: IngestRequest, source: str = "push") -> int:
         """Index a document pushed by a client or an event, through the same pipeline as connectors."""
         raw = req.content.encode()
-        meta = {"last_updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **req.metadata,  # provenance last:
-                "source": source, "source_url": f"cx://{req.space_id}/{req.document_id}"}  # a writer cannot forge it
+        metadata = {"last_updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **req.metadata}
+        # Provenance is set last, so a writer's metadata cannot forge it.
+        metadata["source"] = source
+        metadata["source_url"] = f"cx://{req.space_id}/{req.document_id}"
+        content_hash = sha256(raw + json.dumps(req.acl.read).encode())  # an ACL change alone re-indexes too
         doc = SourceDocument(req.document_id, req.title or req.document_id, raw, req.content_type,
-                             {"read": req.acl.read}, meta, sha256(raw + json.dumps(req.acl.read).encode()))
+                             {"read": req.acl.read}, metadata, content_hash)
         with self.lock:
             written = self.index(doc, req.space_id)
             self.flush()
@@ -103,18 +113,22 @@ class Pipeline:
         """Incremental sync of every space (or the given ones); `force` re-indexes unchanged documents too.
         Deletions apply only when every connector of a source succeeded. With versioning, changes go to a new
         version that becomes active only if every connector succeeded; pinned (rolled-back) spaces are skipped."""
+        chosen = [s for s in self.cfg.spaces.values() if spaces is None or s.space_id in spaces]
         with self.lock:
-            return sum(self._sync(space, force) for space in self.cfg.spaces.values()
-                       if spaces is None or space.space_id in spaces)
+            return sum(self._sync(space, force) for space in chosen)
 
     def _sync(self, space: Space, force: bool) -> int:
-        now, keep = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), self.cfg.versions_keep
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        keep = self.cfg.versions_keep
         if self.store.versions(space.space_id)["pinned"]:
             self.status[space.space_id] = {"synced_at": now, "pinned": True}
             return 0
         if keep:
             self.store.begin(space.space_id)
-        seen, failed, written, known = defaultdict(set), set(), 0, self.store.hashes(space.space_id)
+        seen: dict[str, set[str]] = defaultdict(set)  # connector -> document ids it listed
+        failed: set[str] = set()
+        written = 0
+        known = self.store.hashes(space.space_id)
         for connector in self.connectors(space):
             try:
                 for doc in connector.list_changes():
@@ -122,15 +136,18 @@ class Pipeline:
                     written += self.index(doc, space.space_id, force, known)
             except Exception as e:  # logged redacted: a provider error can quote a credentialed URL or header
                 failed.add(connector.name)
-                log.error("connector %s failed for space %s: %s", connector.name, space.space_id,
-                          SecretsRedaction().apply(public_url(f"{type(e).__name__}: {e}"))[0])
+                reason, _ = SecretsRedaction().apply(public_url(f"{type(e).__name__}: {e}"))
+                log.error("connector %s failed for space %s: %s", connector.name, space.space_id, reason)
         self.flush()
-        for source, ids in seen.items():
-            if source not in failed:
-                for gone in self.store.documents(space.space_id, source) - ids:
-                    self.store.delete_document(space.space_id, gone)
-                    self.changed()
-        version = self.store.finish(space.space_id, ok=not failed, keep=keep) if keep else None
+        for source, listed in seen.items():
+            if source in failed:
+                continue  # a partial listing must never delete documents
+            for gone in self.store.documents(space.space_id, source) - listed:
+                self.store.delete_document(space.space_id, gone)
+                self.changed()
+        version = None
+        if keep:
+            version = self.store.finish(space.space_id, ok=not failed, keep=keep)
         self.status[space.space_id] = {"synced_at": now, "chunks_written": written, "failed_connectors": sorted(failed),
                                        "version": version}
         return written

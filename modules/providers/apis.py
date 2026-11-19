@@ -17,14 +17,20 @@ class JsonConnector(HttpConnector):
 
     def __init__(self, url: str, items: str = "$[*]", fields: dict | None = None, headers: dict | None = None,
                  acl: dict | None = None, content_type: str = "text/markdown", name: str = "json"):
-        self.url, self.items, self.acl, self.content_type, self.name = url, items, acl, content_type, name
+        self.url = url
+        self.items = items
+        self.acl = acl
+        self.content_type = content_type
+        self.name = name
         self.fields = {"id": "id", "title": "title", "content": "content", "url": "url", "updated": "updated",
                        **(fields or {})}
         self.headers = headers or {}
 
     def list_changes(self) -> Iterator[SourceDocument]:
-        for record in (m.value for m in jsonpath(self.items).find(self.fetch_json(self.url))):
-            got = {k: next((m.value for m in jsonpath(path).find(record)), None) for k, path in self.fields.items()}
+        response = self.fetch_json(self.url)
+        for match in jsonpath(self.items).find(response):
+            record = match.value
+            got = {field: self._first(path, record) for field, path in self.fields.items()}
             body = str(got["content"] or "").encode()
             yield SourceDocument(
                 document_id=str(got["id"]), title=str(got["title"] or got["id"]), content=body,
@@ -32,3 +38,9 @@ class JsonConnector(HttpConnector):
                 metadata={"source": self.name, "source_url": public_url(str(got["url"] or self.url)),
                           **({"last_updated": str(got["updated"])} if got["updated"] else {})},
                 content_hash=sha256(body + json.dumps(self.acl).encode()))
+
+    @staticmethod
+    def _first(path: str, record) -> object:
+        """The first value `path` finds in `record`, or None."""
+        found = jsonpath(path).find(record)
+        return found[0].value if found else None

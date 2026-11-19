@@ -14,7 +14,8 @@ from cx.services.context import Context
 
 
 def gateway_router(ctx: Context, P) -> APIRouter:
-    cfg, api = ctx.cfg, APIRouter()
+    cfg = ctx.cfg
+    api = APIRouter()
 
     @api.post("/v1/chat/completions", include_in_schema=False)
     async def chat(p: P, req: AugmentRequest):

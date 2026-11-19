@@ -70,14 +70,18 @@ def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "mode
     """Fine-tune the embedding model on your knowledge, then compare."""
     from cx.extensions.quality import evaluate_with, finetune, load_cases, training_pairs
     from cx.models.embedders import SentenceEmbedder
-    cfg, (store, _) = state["cfg"], synced()
+    cfg = state["cfg"]
+    store, _ = synced()
     pairs = training_pairs(store, list(cfg.spaces))
     print(f"training on {len(pairs)} pairs from {len(cfg.spaces)} spaces")
     finetune(pairs, base, out, epochs, batch_size)
-    if golden := golden or cfg.golden:
-        for name, embedder in {"keyword only": None, base: SentenceEmbedder(base), out: SentenceEmbedder(out)}.items():
-            r = evaluate_with(cfg, embedder, load_cases(golden), k)
-            print(f"{name:<48} recall@{k}={r[f'recall@{k}']:.3f}  mrr={r['mrr']:.3f}  leaks={len(r['leaks'])}")
+    golden = golden or cfg.golden
+    if not golden:
+        return
+    compared = {"keyword only": None, base: SentenceEmbedder(base), out: SentenceEmbedder(out)}
+    for name, embedder in compared.items():
+        r = evaluate_with(cfg, embedder, load_cases(golden), k)
+        print(f"{name:<48} recall@{k}={r[f'recall@{k}']:.3f}  mrr={r['mrr']:.3f}  leaks={len(r['leaks'])}")
     print(f"to use it, set pipeline.embedder: {out}")
 
 

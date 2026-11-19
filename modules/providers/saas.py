@@ -20,7 +20,12 @@ class GitHubConnector(HttpConnector):
     def __init__(self, repo: str, path: str = "", ref: str = "main", token: str | None = None,
                  extensions: list[str] | None = None, acl: dict | None = None,
                  api: str = "https://api.github.com", raw: str = "https://raw.githubusercontent.com"):
-        self.repo, self.path, self.ref, self.acl, self.api, self.raw = repo, path.strip("/"), ref, acl, api, raw
+        self.repo = repo
+        self.path = path.strip("/")
+        self.ref = ref
+        self.acl = acl
+        self.api = api
+        self.raw = raw
         self.extensions = set(extensions or [".md", ".txt", ".html"])
         self.headers = {"Accept": "application/vnd.github+json"}
         if token:
@@ -49,7 +54,11 @@ class ConfluenceConnector(HttpConnector):
 
     def __init__(self, base_url: str, space_key: str, user: str | None = None, token: str | None = None,
                  acl: dict | None = None, page_size: int = 50):
-        self.base, self.space_key, self.acl, self.page_size = base_url.rstrip("/"), space_key, acl, page_size
+        self.base = base_url.rstrip("/")
+        self.space_key = space_key
+        self.acl = acl
+        self.page_size = page_size
+        self.headers = {}
         if user and token:
             self.headers = {"Authorization": "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()}
         elif token:

@@ -24,7 +24,9 @@ class Breaker:
     seconds. Then one trial call is let through (half-open): success closes the circuit, failure opens it again."""
 
     def __init__(self, threshold: int = 5, cooldown: float = 30.0, clock: Callable[[], float] = time.monotonic):
-        self.threshold, self.cooldown, self.clock = threshold, cooldown, clock
+        self.threshold = threshold
+        self.cooldown = cooldown
+        self.clock = clock
         self._failures: dict[str, int] = {}
         self._opened: dict[str, float] = {}
         self._lock = threading.Lock()
@@ -72,7 +74,8 @@ def request(method: str, url: str, *, attempts: int = 3, backoff: float = 0.5, t
             breaker: Breaker | None = None, **kwargs) -> httpx.Response:
     """An HTTP call with a timeout, up to `attempts` tries on connection errors, timeouts, 429 and 5xx (backing off,
     honouring Retry-After up to MAX_WAIT), and the host's circuit breaker. Other 4xx answers are not retried."""
-    breaker, key = breaker or BREAKER, host(url)
+    breaker = breaker or BREAKER
+    key = host(url)
     for attempt in range(attempts):
         breaker.check(key)
         response = None

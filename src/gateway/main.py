@@ -41,7 +41,8 @@ def build_app(cfg: Config) -> FastAPI:
     async def lifespan(app: FastAPI):
         async with mcp_app.lifespan(app):
             worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 else None
-            events, connecting = None, None
+            events = None  # NATS, when configured; connecting runs in the background so startup never waits
+            connecting = None
             if cfg.nats:
                 from cx.providers.events import NatsEvents
                 events = NatsEvents(ctx, cfg.nats)

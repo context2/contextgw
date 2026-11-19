@@ -12,8 +12,10 @@ _FOLLOW_UP = re.compile(r"\b(it|its|that|this|they|them|those|these|there|he|she
 
 
 def _lead(parsed: dict, size: int = 160) -> str:
+    """The document's opening text, without Markdown punctuation, cut to `size` characters."""
     first = next((s["text"] for s in parsed["sections"] if s["text"].strip()), "")
-    return re.sub(r"\s+", " ", re.sub(r"[#*_`>\[\]()-]+", " ", first)).strip()[:size]
+    plain = re.sub(r"[#*_`>\[\]()-]+", " ", first)
+    return re.sub(r"\s+", " ", plain).strip()[:size]
 
 
 # Contextualizers: one short context string per chunk, indexed and embedded with it.
@@ -39,17 +41,26 @@ class LinkExtractor:
 
     def extract(self, doc: SourceDocument, parsed: dict) -> dict:
         declared = doc.metadata.get("entities") or {}
-        if isinstance(declared, dict):
-            declared = [f"{kind}:{name}" for kind, names in declared.items()
-                        for name in (names if isinstance(names, list) else [names])]
+        if isinstance(declared, dict):  # {"service": ["billing"], "team": "sre"} -> ["service:billing", "team:sre"]
+            pairs = []
+            for kind, names in declared.items():
+                for name in names if isinstance(names, list) else [names]:
+                    pairs.append(f"{kind}:{name}")
+            declared = pairs
         text = "\n".join(s["text"] for s in parsed["sections"])
         here = posixpath.dirname(doc.document_id)
         links = list(doc.metadata.get("related") or [])
-        for md, wiki in _LINK.findall(text):
-            target = wiki.strip() if wiki else posixpath.normpath(posixpath.join(here, md))[:-3]
-            links.append(posixpath.basename(target) if target.startswith("..") else target)
-        return {"entities": sorted({e.lower() for e in declared}),
-                "links": sorted({link for link in links if link != doc.document_id})}
+        for markdown_link, wiki_link in _LINK.findall(text):
+            if wiki_link:
+                target = wiki_link.strip()
+            else:  # a relative .md path, resolved against this document and stripped of its extension
+                target = posixpath.normpath(posixpath.join(here, markdown_link))[:-3]
+            if target.startswith(".."):  # outside the space's folder: keep the bare name
+                target = posixpath.basename(target)
+            links.append(target)
+        entities = sorted({entity.lower() for entity in declared})
+        links = sorted({link for link in links if link != doc.document_id})
+        return {"entities": entities, "links": links}
 
 
 
@@ -61,7 +72,8 @@ class ConversationRewriter:
 
     def rewrite(self, questions: list[str]) -> str:
         last = questions[-1]
-        if len(questions) > 1 and (len(terms(last)) < 6 or _FOLLOW_UP.search(last)):
+        follow_up = len(terms(last)) < 6 or _FOLLOW_UP.search(last)
+        if len(questions) > 1 and follow_up:
             return f"{questions[-2]} {last}"
         return last
 
