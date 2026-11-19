@@ -3,12 +3,13 @@
 import {
   AppShell, Box, CircularProgress, ColorSchemeToggle, Header, OxygenUIThemeProvider, Sidebar, UserMenu, useMediaQuery,
 } from '@wso2/oxygen-ui';
-import { Boxes, Database, House, Plug, ScrollText, Search, Settings as Cog, ShieldCheck, Store } from '@wso2/oxygen-ui-icons-react';
+import { Boxes, Brain, Database, House, Plug, ScrollText, Search, Settings as Cog, ShieldCheck, Store } from '@wso2/oxygen-ui-icons-react';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
 import Audit from './pages/Audit';
 import Connect from './pages/Connect';
 import Guardrails from './pages/Guardrails';
+import ModelsPage from './pages/Models';
 import Modules from './pages/Modules';
 import Marketplace from './pages/Marketplace';
 import Overview from './pages/Overview';
@@ -29,6 +30,7 @@ const PAGES: {
   { id: 'audit', label: 'Audit Log', icon: ScrollText, page: Audit, group: 'governance' },
   { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'integrations', keep: true },
   { id: 'modules', label: 'Modules', icon: Boxes, page: Modules, group: 'integrations' },
+  { id: 'models', label: 'Models', icon: Brain, page: ModelsPage, group: 'admin' },
   { id: 'settings', label: 'Settings', icon: Cog, page: Settings, group: 'admin' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'governance', label: 'Governance' },

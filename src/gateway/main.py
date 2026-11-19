@@ -21,6 +21,9 @@ log = logging.getLogger("cx")
 
 
 def build_app(cfg: Config) -> FastAPI:
+    if cfg.console_enabled:  # models chosen in the console replace the starting ones, before any is built
+        from cx.extensions import console_models
+        console_models.preload(cfg)
     embedder = load_embedder(cfg)
     store = open_store(cfg, embedder and embedder.dimensions)
     ctx = Context(cfg, store, embedder)

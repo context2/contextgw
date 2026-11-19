@@ -1,0 +1,242 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""The models Context Gateway uses, chosen from the console: the LLM provider, the embedding model, the reranker,
+token counting, and the LLM-backed or built-in steps of indexing and conversation.
+
+The startup configuration only gives their starting values. A choice is saved with the console's other settings and
+outlasts a restart. Everything applies at once except the embedding model, which the store is opened for: a new one
+takes effect when the gateway restarts (the console can restart it), and every space is then re-embedded. Secrets are
+only ever `env:NAME` references."""
+
+import importlib.util
+import json
+import logging
+import os
+import sys
+import threading
+import time
+from dataclasses import replace
+from typing import Annotated, Literal
+
+from pydantic import StringConstraints, model_validator
+
+from cx.api.v1 import schemas as rq
+from cx.core import plugins
+from cx.core.config import Config, resolve_env
+from cx.core.model import CXError
+from cx.db.models import index_text
+from cx.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
+from cx.services.context import Context, operation
+from cx.services.retrieval.models import DEFAULT_MODEL
+
+log = logging.getLogger("cx")
+KEY = "models"
+KEEP = "keep"  # the API key field's value for "leave it as it is", since the console never sees it
+DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+ModelId = Annotated[str, StringConstraints(pattern=r"^[\w.\-/]{1,200}$")]  # a model hub id or a local folder
+
+
+class ModelSettings(rq.Request):
+    llm_upstream: WebUrl | None = None  # an OpenAI-compatible base URL, such as https://api.openai.com/v1
+    llm_api_key: Secret | Literal["keep"] | None = KEEP
+    llm_model: Annotated[str, StringConstraints(min_length=1, max_length=200)] = "gpt-4o-mini"
+    embedder: Literal["off", "default", "custom"] = "default"
+    embedder_model: ModelId | None = None  # for "custom"
+    reranker: Literal["off", "default", "custom"] = "off"
+    reranker_model: ModelId | None = None
+    tokenizer: Literal["chars", "tiktoken"] = "chars"
+    contextualizer: Literal["lead", "none", "llm"] = "lead"
+    extractor: Literal["links", "llm"] = "links"
+    summarizer: Literal["off", "llm"] = "off"
+    rewriter: Literal["conversation", "llm"] = "conversation"
+    memory: Literal["verbatim", "llm"] = "verbatim"
+
+    @model_validator(mode="after")
+    def _consistent(self):
+        if self.embedder == "custom" and not self.embedder_model:
+            raise ValueError("name the embedding model")
+        if self.reranker == "custom" and not self.reranker_model:
+            raise ValueError("name the reranker model")
+        uses_llm = [name for name, value in (("contextualizer", self.contextualizer), ("extractor", self.extractor),
+                    ("summarizer", self.summarizer), ("rewriter", self.rewriter), ("memory", self.memory))
+                    if value == "llm"]
+        if uses_llm and not self.llm_upstream:
+            raise ValueError(f"set the language model provider first; {', '.join(uses_llm)} use it")
+        return self
+
+
+# Settings <-> the gateway's configuration
+
+def _embedder_spec(s: dict):
+    if s["embedder"] == "off":
+        return None
+    model = s.get("embedder_model") if s["embedder"] == "custom" else DEFAULT_MODEL
+    return {"type": "sentence-transformers", "model": model}
+
+
+def _reranker_spec(s: dict):
+    if s["reranker"] == "off":
+        return None
+    model = s.get("reranker_model") if s["reranker"] == "custom" else DEFAULT_RERANKER
+    return {"type": "cross-encoder", "model": model}
+
+
+def _model(spec) -> str | None:
+    """The model a spec names: "auto" is the default embedding model when it can run, else none."""
+    if spec == "auto":
+        return DEFAULT_MODEL if importlib.util.find_spec("sentence_transformers") else None
+    if isinstance(spec, dict):
+        return spec.get("model")
+    return None
+
+
+def _choice(spec, default_model: str) -> tuple[str, str | None]:
+    model = _model(spec)
+    if not model:
+        return "off", None
+    return ("default", None) if model == default_model else ("custom", model)
+
+
+def _plain(spec, default: str) -> str:
+    return spec.get("type", default) if isinstance(spec, dict) else (spec or default)
+
+
+def current(ctx: Context) -> dict:
+    """The settings as the console edits them, with what is running and what each choice needs."""
+    cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
+    embedder, embedder_model = _choice(cfg.embedder, DEFAULT_MODEL)
+    reranker, reranker_model = _choice(cfg.reranker, DEFAULT_RERANKER)
+    running = ctx.embedder.model_id if ctx.embedder else None
+    return {
+        "llm_upstream": cfg.llm_upstream, "llm_api_key": saved.get("llm_api_key"),
+        "llm_api_key_set": bool(cfg.llm_api_key), "llm_model": cfg.llm_model,
+        "embedder": embedder, "embedder_model": embedder_model, "reranker": reranker, "reranker_model": reranker_model,
+        "tokenizer": _plain(cfg.tokenizer, "chars"), "contextualizer": _plain(cfg.contextualizer, "lead"),
+        "extractor": _plain(cfg.extractor, "links"), "summarizer": _plain(cfg.summarizer, "off") or "off",
+        "rewriter": _plain(cfg.rewriter, "conversation"), "memory": _plain(cfg.memory, "verbatim"),
+        "running_embedder": running, "restart_needed": _model(cfg.embedder) != running,
+        "installed": {"vector": bool(importlib.util.find_spec("sentence_transformers")),
+                      "tiktoken": bool(importlib.util.find_spec("tiktoken"))},
+    }
+
+
+def _configure(cfg: Config, s: dict) -> None:
+    """Put settings into a configuration: the API key resolved from its env reference."""
+    cfg.llm_upstream, cfg.llm_model = s.get("llm_upstream"), s["llm_model"]
+    if s.get("llm_api_key", KEEP) != KEEP:
+        cfg.llm_api_key = resolve_env(s["llm_api_key"]) if s["llm_api_key"] else None
+    cfg.embedder, cfg.reranker = _embedder_spec(s), _reranker_spec(s)
+    cfg.tokenizer = s["tokenizer"]
+    cfg.contextualizer, cfg.extractor = s["contextualizer"], s["extractor"]
+    cfg.summarizer = None if s["summarizer"] == "off" else s["summarizer"]
+    cfg.rewriter, cfg.memory = s["rewriter"], s["memory"]
+
+
+def _needs(s: dict) -> None:
+    if (s["embedder"] != "off" or s["reranker"] != "off") and not importlib.util.find_spec("sentence_transformers"):
+        raise CXError("invalid_request", "embedding models and rerankers need the vector module; install it first")
+    if s["tokenizer"] == "tiktoken" and not importlib.util.find_spec("tiktoken"):
+        raise CXError("invalid_request", "exact token counts need the tiktoken module; install it first")
+
+
+def _apply(ctx: Context, s: dict) -> bool:
+    """Make settings live, except the embedding model (see the module). Everything that can fail is built first, so a
+    failure changes nothing. True when indexing changed, so spaces should re-index."""
+    _needs(s)
+    trial = replace(ctx.cfg)
+    _configure(trial, s)
+    try:
+        built = {kind: plugins.load(kind, getattr(trial, kind), cfg=ctx.cfg)
+                 for kind in ("reranker", "tokenizer", "rewriter", "memory", "contextualizer", "extractor",
+                              "summarizer")}
+    except Exception as e:  # a model that will not load, or a missing extra
+        raise CXError("invalid_request", f"cannot use these models: {type(e).__name__}: {e}"[:300]) from None
+    pipeline, cfg = ctx.pipeline, ctx.cfg
+    before = pipeline.version
+    _configure(cfg, s)
+    ctx.reranker, ctx.tokens = built["reranker"], built["tokenizer"]
+    ctx.rewriter, ctx.memory = built["rewriter"], built["memory"]
+    with pipeline.lock:
+        pipeline.contextualizer, pipeline.extractor = built["contextualizer"], built["extractor"]
+        pipeline.summarizer = built["summarizer"]
+        # as the pipeline computes it: anything that changes how a document is indexed
+        pipeline.version = json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"],
+                                      sort_keys=True)
+    pipeline.changed()  # cached answers came from the old models
+    return pipeline.version != before
+
+
+@operation(rq.Empty)
+def console_models(ctx: Context, p, req) -> dict:
+    """The models in use, as the console edits them."""
+    ctx.require_admin(p)
+    return current(ctx)
+
+
+@operation(ModelSettings)
+def console_set_models(ctx: Context, p, req: ModelSettings) -> dict:
+    """Choose the models. They apply at once (the embedding model at the next restart) and are saved."""
+    ctx.require_admin(p)
+    s = req.model_dump()
+    previous = setting(ctx, KEY) or {}
+    if s["llm_api_key"] == KEEP:  # keep what there is: a reference saved earlier, or the starting key
+        s.pop("llm_api_key")
+        if "llm_api_key" in previous:
+            s["llm_api_key"] = previous["llm_api_key"]
+    reindex = _apply(ctx, s)
+    save_setting(ctx, KEY, s)
+    if reindex:  # how documents are indexed changed: every space re-indexes in the background
+        threading.Thread(target=ctx.pipeline.sync, kwargs={"force": True}, daemon=True).start()
+    return current(ctx) | {"reindexing": reindex}
+
+
+@operation(rq.Empty)
+def console_restart(ctx: Context, p, req) -> dict:
+    """Restart this gateway process, so a new embedding model takes effect. The console waits for it to return."""
+    ctx.require_admin(p)
+
+    def again() -> None:
+        time.sleep(0.5)  # let the response reach the console first
+        log.warning("restarting at an admin's request from the console")
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+
+    threading.Thread(target=again, daemon=True).start()
+    return {"restarting": True}
+
+
+# Startup
+
+def preload(cfg: Config) -> None:
+    """Before the gateway builds its models: models chosen in the console replace the starting ones. If they no longer
+    apply, the starting ones stay, so a bad save never stops the gateway."""
+    saved = read_file(cfg.console_spaces_file).get("settings", {}).get(KEY)
+    if not saved:
+        return
+    try:
+        _needs(saved)
+        _configure(cfg, saved)
+    except CXError as e:
+        log.warning("saved model settings not applied: %s", e.message)
+
+
+def reembed(ctx: Context) -> None:
+    """After the embedding model changed: embed every stored chunk again, a whole document at a time, so documents
+    pushed through the API get new vectors too, not only those a sync reads again."""
+    if not ctx.embedder:
+        return
+    model, before = ctx.embedder.model_id, setting(ctx, "embedded_with")
+    if before is None:  # first start with this record: the stored vectors are taken to be this model's
+        save_setting(ctx, "embedded_with", model)
+        return
+    if before == model:
+        return
+    log.info("re-embedding every space with %s", model)
+    for space_id in list(ctx.cfg.spaces):
+        documents: dict[str, list] = {}
+        for chunk in ctx.store.chunks([space_id], []):  # no grant filter: every chunk
+            documents.setdefault(chunk.document_id, []).append(chunk)
+        for chunks in documents.values():
+            with ctx.pipeline.lock:
+                ctx.store.upsert(chunks, ctx.embedder.embed([index_text(c) for c in chunks]))
+    ctx.pipeline.changed()
+    save_setting(ctx, "embedded_with", model)
+    log.info("re-embedded every space with %s", model)

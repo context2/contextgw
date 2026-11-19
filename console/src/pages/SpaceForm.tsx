@@ -19,10 +19,12 @@ const SOURCES: { type: SourceConfig['type']; label: string; icon: ReactNode; des
   { type: 'json', label: 'JSON API', icon: <Braces size={20} />, description: 'Records from any JSON API, mapped to documents.' },
 ];
 const CHUNKERS = [
-  { value: 'headings', label: 'By heading', hint: 'Docs, wikis and runbooks' },
-  { value: 'whole', label: 'Whole document', hint: 'Tickets and threads' },
-  { value: 'code', label: 'By definition', hint: 'Source code' },
+  { value: 'headings', label: 'By heading', hint: 'Docs, wikis and runbooks', size: 1600, overlap: 200 },
+  { value: 'whole', label: 'Whole document', hint: 'Tickets and threads', size: 8000, overlap: 400 },
+  { value: 'code', label: 'By definition', hint: 'Source code', size: 2400, overlap: 0 },
 ];
+/** A number field's text as a chunk size: empty is "the chunker's own". */
+const sizeOf = (text: string) => (text.trim() === '' ? null : Math.round(Number(text)));
 const EMPTY: SpaceConfig = { space_id: '', name: '', description: '', read: [], write: [], chunker: 'headings', sources: [] };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
@@ -39,7 +41,8 @@ export function sourceSummary(s: SourceConfig): string {
 export function spaceConfig(space: SpaceDetail): SpaceConfig {
   return {
     space_id: space.space_id, name: space.name, description: space.description, read: space.read, write: space.write,
-    chunker: space.chunker as SpaceConfig['chunker'], sources: space.editable_sources,
+    chunker: space.chunker as SpaceConfig['chunker'], chunk_size: space.chunk_size, chunk_overlap: space.chunk_overlap,
+    sources: space.editable_sources,
     inherited: space.inherited_sources.filter((s) => s.kept).map((s) => s.index),
   };
 }
@@ -67,7 +70,17 @@ export default function SpaceForm({ id }: { id?: string }) {
 
   const set = <K extends keyof SpaceConfig>(key: K, value: SpaceConfig[K]) => setForm((f) => ({ ...f, [key]: value }));
   const back = () => go('spaces', id);
-  const valid = !!(form.name.trim() && form.space_id && form.read.length > 0);
+  const chunking = CHUNKERS.find((c) => c.value === form.chunker) ?? CHUNKERS[0];
+  const size = form.chunk_size ?? chunking.size;
+  const problems: { chunk_size?: string; chunk_overlap?: string } = {};
+  if (form.chunk_size != null && (form.chunk_size < 200 || form.chunk_size > 20000 || Number.isNaN(form.chunk_size))) {
+    problems.chunk_size = 'Between 200 and 20,000 characters.';
+  }
+  if (form.chunk_overlap != null && (form.chunk_overlap < 0 || form.chunk_overlap > Math.min(5000, size / 2)
+    || Number.isNaN(form.chunk_overlap))) {
+    problems.chunk_overlap = `Between 0 and ${Math.min(5000, Math.floor(size / 2)).toLocaleString()} (half the chunk size).`;
+  }
+  const valid = !!(form.name.trim() && form.space_id && form.read.length > 0) && !problems.chunk_size && !problems.chunk_overlap;
 
   const save = async () => {
     setTried(true);
@@ -115,9 +128,24 @@ export default function SpaceForm({ id }: { id?: string }) {
           </Grid>
           <Grid size={{ xs: 12, md: 6, xl: 4 }}>
             <TextField label="Chunking" labelPlacement="top" select fullWidth value={form.chunker}
-              onChange={(e) => set('chunker', e.target.value as SpaceConfig['chunker'])}>
+              onChange={(e) => set('chunker', e.target.value as SpaceConfig['chunker'])}
+              helperText="How documents are split into passages for search.">
               {CHUNKERS.map((c) => <MenuItem key={c.value} value={c.value}>{c.label} · {c.hint}</MenuItem>)}
             </TextField>
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 3, xl: 2 }}>
+            <TextField label="Chunk Size" labelPlacement="top" optional fullWidth type="number"
+              placeholder={chunking.size.toLocaleString()} value={form.chunk_size ?? ''}
+              onChange={(e) => set('chunk_size', sizeOf(e.target.value))} error={!!problems.chunk_size}
+              helperText={problems.chunk_size ?? 'Characters per passage. Empty uses the default.'}
+              slotProps={{ htmlInput: { min: 200, max: 20000, step: 100 } }} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 3, xl: 2 }}>
+            <TextField label="Overlap" labelPlacement="top" optional fullWidth type="number"
+              placeholder={chunking.overlap.toLocaleString()} value={form.chunk_overlap ?? ''}
+              onChange={(e) => set('chunk_overlap', sizeOf(e.target.value))} error={!!problems.chunk_overlap}
+              helperText={problems.chunk_overlap ?? 'Characters shared by neighbouring passages.'}
+              slotProps={{ htmlInput: { min: 0, max: 5000, step: 50 } }} />
           </Grid>
         </Grid>
       </Form.Section>

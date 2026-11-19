@@ -218,6 +218,8 @@ export interface SpaceConfig {
   read: string[];
   write: string[];
   chunker: 'headings' | 'whole' | 'code';
+  chunk_size?: number | null; // characters per chunk; none keeps the chunker's own
+  chunk_overlap?: number | null; // characters repeated between neighbouring chunks
   sources: SourceConfig[];
   inherited?: number[]; // a starting space's original sources to keep, by position
 }
@@ -249,6 +251,9 @@ export interface SpaceDetail extends Versions {
   read: string[];
   write: string[];
   chunker: string;
+  chunk_size: number | null; // set in the console; none means the chunker's own
+  chunk_overlap: number | null;
+  chunk_effective: { size: number | null; overlap: number | null }; // the sizes in use
   sources: { type: string; target: string | null }[];
   last_sync: SpaceStatus['last_sync'];
   documents: {

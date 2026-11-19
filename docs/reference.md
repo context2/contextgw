@@ -122,6 +122,11 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 
 The console is an optional module with an admin web UI at `/console`, built with React and WSO2's Oxygen UI.
 
+Its Models page chooses the models (`GET|PUT /cx/v1/admin/console/models`): the LLM provider, embedding model,
+reranker, tokenizer, contextualizer, extractor, summarizer, rewriter and memory. They apply at once and are saved,
+except the embedding model, which applies after a restart (`POST /cx/v1/admin/console/restart`); every stored chunk is
+then re-embedded. A space's chunk size and overlap are set with its chunking (`chunk_size`, `chunk_overlap`).
+
 Its Connect page shows how agents use the gateway and issues agent tokens (`GET /cx/v1/admin/console/connect`,
 `POST /cx/v1/admin/console/tokens`: admin-only and audited, only with a local `identity.jwks`; the token is returned
 once and never stored).

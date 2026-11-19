@@ -425,7 +425,13 @@ function Access({ space, onEdit, onDelete, onReset }: {
         </Grid>
         <Grid size={{ xs: 12, md: 4 }}>
           <Fact icon={<Layers size={18} />} title="Chunking" hint="How documents are split for search">
-            <Chip size="small" label={space.chunker} />
+            <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              <Chip size="small" label={{ headings: 'By heading', whole: 'Whole document', code: 'By definition' }[space.chunker] ?? space.chunker} />
+              {space.chunk_effective.size != null && (
+                <Chip size="small" variant="outlined"
+                  label={`${space.chunk_effective.size.toLocaleString()} chars · ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap${space.chunk_size == null && space.chunk_overlap == null ? ' (default)' : ''}`} />
+              )}
+            </Stack>
           </Fact>
         </Grid>
       </Grid>

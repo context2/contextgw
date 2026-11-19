@@ -188,8 +188,9 @@ class SqlStore(BaseStore):
 
         content = self.content
         visible = [row["rid"] for row in self._rows(self._select(content.c.rid).where(*self._where(scope)))]
-        if self._matrix is None or not np.isin(visible, self._matrix[0]).all():
-            self._matrix = self._load_matrix()
+        size = len(vector)
+        if self._matrix is None or self._matrix[1].shape[1] != size or not np.isin(visible, self._matrix[0]).all():
+            self._matrix = self._load_matrix(size)
         if self._matrix is None:
             return []
         ids, unit_vectors = self._matrix
@@ -215,11 +216,13 @@ class SqlStore(BaseStore):
                  .limit(limit))
         return [(self._chunk(row), float(row["score"])) for row in self._rows(query)]
 
-    def _load_matrix(self):
-        """Every stored vector as (row ids, float32 matrix), or None when there are none."""
+    def _load_matrix(self, size: int):
+        """Every stored vector of `size` dimensions as (row ids, float32 matrix), or None when there are none.
+        Vectors of another size, left by an earlier embedding model until re-embedded, are skipped."""
         import numpy as np
 
-        rows = self._rows(sa.select(self.vector_table.c.rid, self.vector_table.c.vec))
+        rows = [row for row in self._rows(sa.select(self.vector_table.c.rid, self.vector_table.c.vec))
+                if len(row["vec"]) == size * 4]  # packed float32
         if not rows:
             return None
         ids = np.array([row["rid"] for row in rows], dtype=np.int64)

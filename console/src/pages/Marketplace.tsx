@@ -62,7 +62,9 @@ const info = (m: Part): PartInfo => PART_INFO[`${m.kind}/${m.name}`] ?? {
 };
 
 /** What turning a part on looks like in the console: an action, or where it is chosen. */
-type Use = { text: string; action?: 'add-guardrail' | 'remove-guardrail' | 'spaces' };
+type Use = { text: string; action?: 'add-guardrail' | 'remove-guardrail' | 'spaces' | 'models' };
+/** Kinds of part chosen on the Models page. */
+const MODEL_KINDS = ['embedder', 'reranker', 'tokenizer', 'contextualizer', 'extractor', 'summarizer', 'rewriter', 'memory'];
 function usage(m: Part): Use {
   if (m.kind === 'guardrail') {
     return m.active ? { text: 'It is in the guardrail chain, so every response passes through it.', action: 'remove-guardrail' }
@@ -76,7 +78,10 @@ function usage(m: Part): Use {
       + 'a space\'s Files tab.' };
   }
   if (m.kind === 'connector') return { text: 'Add it to a space from the space\'s Connectors tab.', action: 'spaces' };
-  if (m.kind === 'chunker') return { text: 'Choose it as the chunking for a space when you create or edit one.', action: 'spaces' };
+  if (m.kind === 'chunker') {
+    return { text: 'Choose it as the chunking for a space when you create or edit one, with its chunk size and overlap.', action: 'spaces' };
+  }
+  if (MODEL_KINDS.includes(m.kind)) return { text: 'Choose it on the Models page. It applies to the whole gateway.', action: 'models' };
   if (m.kind === 'quality') return { text: 'A command line tool. Run cx eval to score retrieval, and cx train to fine-tune.' };
   if (m.kind === 'conformance') return { text: 'A command line tool. Run cx conformance against any context provider.' };
   return { text: 'Chosen when the gateway starts, for the whole gateway.' };
@@ -240,7 +245,7 @@ export default function Marketplace({ id }: { id?: string }) {
             {list.rows.map((m) => (
               <PartCard key={`${m.kind}/${m.name}`} part={m} canInstall={canInstall} busy={!!installing}
                 onOpen={() => open(m)} onInstall={() => setConfirm({ kind: 'install', part: m })}
-                onChain={() => chain(m, true)} onSpaces={() => go('spaces')} />
+                onChain={() => chain(m, true)} onSpaces={() => go('spaces')} onModels={() => go('models')} />
             ))}
           </Box>
           {list.pagination}
@@ -254,7 +259,7 @@ export default function Marketplace({ id }: { id?: string }) {
 
 function PartCard(props: {
   part: Part; canInstall: boolean; busy: boolean; onOpen: () => void; onInstall: () => void; onChain: () => void;
-  onSpaces: () => void;
+  onSpaces: () => void; onModels: () => void;
 }) {
   const m = props.part;
   const use = usage(m);
@@ -272,7 +277,9 @@ function PartCard(props: {
   } else if (use.action === 'add-guardrail') {
     action = <Button size="small" variant="contained" startIcon={<Plus size={14} />} onClick={props.onChain}>Add to guardrails</Button>;
   } else if (use.action === 'spaces') {
-    action = <Button size="small" variant="outlined" onClick={props.onSpaces}>Open spaces</Button>;
+    action = <Button size="small" variant="outlined" onClick={props.onSpaces}>Open Spaces</Button>;
+  } else if (use.action === 'models') {
+    action = <Button size="small" variant="outlined" onClick={props.onModels}>Open Models</Button>;
   } else {
     action = <Button size="small" variant="text" onClick={props.onOpen}>View details</Button>;
   }
@@ -338,7 +345,10 @@ function PartPage(props: {
     );
   }
   if (use.action === 'spaces' && usable) {
-    actions.push(<Button key="spaces" variant="outlined" onClick={() => props.onGo('spaces')}>Open spaces</Button>);
+    actions.push(<Button key="spaces" variant="outlined" onClick={() => props.onGo('spaces')}>Open Spaces</Button>);
+  }
+  if (use.action === 'models' && usable) {
+    actions.push(<Button key="models" variant="outlined" onClick={() => props.onGo('models')}>Open Models</Button>);
   }
 
   const facts: [string, ReactNode][] = [
