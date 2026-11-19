@@ -7,13 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A source whose listing comes back empty now has its old documents pruned; a folder source whose folder is
+  missing counts as a failure, so it never deletes anything.
+
 ### Added
 - A web console (`console/`, React and WSO2's Oxygen UI), served at `/console` when `console.enabled` is set in
-  cx.yaml. Build it with `make console`. Its pages: overview, spaces (sync, snapshot, roll back, resume), search as the
-  signed-in principal, guardrails (switch them on or off live and try them on sample text), modules (what is installed
-  and in use, and installing optional ones) and the audit log. Its backend is the `cx.extensions.console` module, and
+  cx.yaml. Build it with `make console`. Its pages: overview, spaces (snapshot, roll back, resume), search as the
+  signed-in principal, guardrails (all four layers in request order, each edited on its own page and applied live: identity, authorization and request limits, whose cx.yaml values are only the starting point, and the content chain to reorder and try on sample text; a change that would lock out the admin making it is refused, and secrets are env:NAME references only), modules (installing optional
+  ones), a marketplace of every part by category, the audit log and settings (health, version, components). Pages stay
+  current over server-sent events (`/cx/v1/admin/console/events`) instead of a sync button. Its backend is the `cx.extensions.console` module, and
   every endpoint is admin-only and audited. Installing modules runs pip with an extra's own requirements, only when
   `console.allow_install` is set.
+- Spaces and data sources managed from the console: create, edit and delete spaces (access grants, chunking, and
+  folder, GitHub, Confluence or JSON API sources with a connection test), view each space's documents, versions and
+  access, with search, filters, sorting and pagination. Console spaces live in `console.spaces_file`, never in
+  cx.yaml. Spaces from cx.yaml are editable too, as overrides in the same file, with a reset back to cx.yaml. Secrets are `env:NAME` references only, and folders must sit inside `console.files_root`.
+- Uploads as a data source, with folders: connect an Upload source to a space, then create folders and upload
+  Markdown, text, CSV, HTML, and PDF or Word (with the docling module) into them from the space's Files tab, up to
+  10 MB each. Files live in the space's own folder under `console.uploads_dir`, are indexed like any other source,
+  and deleting a file or folder removes its documents. Any document can be opened to read its content as an agent
+  would receive it, after the guardrails, and to see how it was chunked.
+- Audit records join OpenTelemetry: each one carries the `trace_id` and `span_id` of the request's span (the caller's
+  trace when it sends `traceparent`), and with the `otel` extra goes out over OTLP as a `cx.audit` log event in that
+  trace. `GET /cx/v1/admin/audit` takes a time range (`since`, `until`). The console's audit log shows it all: a time
+  range, search, column filters, UTC or local time, download as JSON lines, and rows that open into the full record.
 - Open standards on every binding:
   - RFC 9457 problem details for every error (`application/problem+json`), with `code` and `request_id`. The earlier
     `error` object stays, so existing clients keep working.

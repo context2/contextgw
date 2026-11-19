@@ -123,30 +123,39 @@ def _validate(schema: type[BaseModel], req) -> BaseModel:
         raise CXError("invalid_request", "; ".join(problems)) from None
 
 
+# Admin and console operations are not agent traffic, so per-agent rate limits and quotas do not apply to them: a
+# limit set for agents must never lock the admin out of the console that changes it.
+UNLIMITED = ("admin_", "console_")
+
+
 def operation(schema: type[BaseModel], audit: bool = True):
     """Validates the request, assigns a request id, and audits the call, including denials."""
     def deco(fn):
+        limited = not fn.__name__.startswith(UNLIMITED)
+
         @wraps(fn)
         def run(self: "Context", p: Principal, req: dict | BaseModel | None = None) -> dict:
             rid = request_id()
-            decided = DECISIONS.set([])
-            try:
-                with telemetry.span(f"cx.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):
-                    self.limiter.check(p.agent)
+            with telemetry.span(f"cx.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):  # audit in its trace
+                decided = DECISIONS.set([])
+                try:
+                    if limited:
+                        self.limiter.check(p.agent)
                     out = fn(self, p, _validate(schema, req))
-                    self.limiter.spend(p.agent, out.get("usage", {}).get("tokens_returned", 0))
-            except CXError as e:
-                e.request_id = rid
+                    if limited:
+                        self.limiter.spend(p.agent, out.get("usage", {}).get("tokens_returned", 0))
+                except CXError as e:
+                    e.request_id = rid
+                    if audit:
+                        self._audit(rid, p, fn.__name__, [], error=e.code, decisions=DECISIONS.get())
+                    raise
+                finally:
+                    decisions = DECISIONS.get()
+                    DECISIONS.reset(decided)
+                out["request_id"] = rid
                 if audit:
-                    self._audit(rid, p, fn.__name__, [], error=e.code, decisions=DECISIONS.get())
-                raise
-            finally:
-                decisions = DECISIONS.get()
-                DECISIONS.reset(decided)
-            out["request_id"] = rid
-            if audit:
-                self._audit(rid, p, fn.__name__, _audited_items(out), decisions=decisions)
-            return out
+                    self._audit(rid, p, fn.__name__, _audited_items(out), decisions=decisions)
+                return out
         return run
     return deco
 
@@ -423,11 +432,14 @@ class Context:
 
     @operation(rq.AuditQuery)
     def admin_audit(self, p, req: rq.AuditQuery) -> dict:
-        """Admin: the newest audit records, optionally only one agent's, user's or operation's."""
+        """Admin: the newest audit records, optionally only one agent's, user's or operation's, or a time range's."""
         self.require_admin(p)
         wanted = {key: getattr(req, key) for key in ("agent", "user", "op") if getattr(req, key)}
 
         def matches(record: dict) -> bool:
+            when = datetime.fromisoformat(record["ts"])
+            if (req.since and when < req.since) or (req.until and when > req.until):
+                return False
             return all(record.get(key) == value for key, value in wanted.items())
 
         with self._lock, open(self.cfg.audit) as f:
@@ -441,8 +453,11 @@ class Context:
         spaces = []
         for sid in self.cfg.spaces:
             count, updated = self.store.stats(sid, [])
-            spaces.append({"space_id": sid, "document_count": count, "last_updated": updated,
-                           "last_sync": self.pipeline.status.get(sid)})
+            space = self.cfg.spaces[sid]
+            registry = self.store.versions(sid)
+            spaces.append({"space_id": sid, "name": space.name, "description": space.description,
+                           "document_count": count, "last_updated": updated, "version": registry["active"],
+                           "pinned": registry["pinned"], "last_sync": self.pipeline.status.get(sid)})
         owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], []))  # one owner grant each
         memories = [{"owner": json.loads(grant.split(":", 1)[1]), "count": count} for grant, count in owners.items()]
         return {"spaces": spaces, "memories": memories}
@@ -682,7 +697,9 @@ class Context:
             line["policy"] = {"allow": allowed, "deny": denied}
         if error:
             line["error"] = error
+        line |= telemetry.ids()  # the OTel trace this request ran in, when there is one
         with self._lock, open(self.cfg.audit, "a") as f:
             f.write(json.dumps(line) + "\n")
+        telemetry.audit(line)
         if self.on_audit:
             self.on_audit(line)

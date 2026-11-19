@@ -1,0 +1,346 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""Spaces and data sources managed from the console. They are kept in their own file (`console.spaces_file`), never
+in cx.yaml, and loaded at startup; changes apply at once and sync in the background. A space from cx.yaml can be
+changed here too: the change is saved as an override in the same file, and cx.yaml itself is never rewritten. Its own
+sources are kept by index (`inherited`), so their credentials never pass through the console. Secrets are only ever
+`env:NAME` references, and folders must sit inside `console.files_root`."""
+
+import logging
+import os
+import threading
+from copy import deepcopy
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from cx.api.v1 import schemas as rq
+from cx.core import plugins
+from cx.core.config import Space, resolve_env
+from cx.core.model import CXError
+from cx.guardrails.content import SecretsRedaction
+from cx.providers.resilience import public_url
+from cx.services import memory
+from cx.services.context import Context, operation
+
+RESERVED = {memory.SPACE, "_versions"}
+SpaceId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
+Grant = Annotated[str, StringConstraints(pattern=r"^(\*|(agent|user|group|role):[\w.@:-]+)$")]
+Secret = Annotated[str, StringConstraints(pattern=r"^env:[A-Za-z_][A-Za-z0-9_]*$")]  # a variable name, never a value
+WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]
+_lock = threading.Lock()
+
+
+class Source(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class UploadSource(Source):
+    """Files uploaded in the console into this space's own folder, organised in folders there."""
+    type: Literal["upload"]
+
+
+class FilesSource(Source):
+    type: Literal["files"]
+    path: Annotated[str, StringConstraints(min_length=1)]
+
+
+class GitHubSource(Source):
+    type: Literal["github"]
+    repo: Annotated[str, StringConstraints(pattern=r"^[\w.-]+/[\w.-]+$")]
+    path: str = ""
+    ref: Annotated[str, StringConstraints(min_length=1)] = "main"
+    token: Secret | None = None
+
+
+class ConfluenceSource(Source):
+    type: Literal["confluence"]
+    base_url: WebUrl
+    space_key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_~-]+$")]
+    user: str | None = None
+    token: Secret | None = None
+
+
+class JsonSource(Source):
+    type: Literal["json"]
+    name: SpaceId  # sync tracks deletions per source name, so each JSON source in a space needs its own
+    url: WebUrl
+    items: str = "$[*]"
+    fields: dict[str, str] = {}
+    headers: dict[str, Secret] = {}
+
+
+AnySource = Annotated[UploadSource | FilesSource | GitHubSource | ConfluenceSource | JsonSource,
+                     Field(discriminator="type")]
+
+
+class SpaceConfig(rq.Request):
+    space_id: SpaceId
+    name: rq.Text
+    description: str = ""
+    read: list[Grant] = Field(min_length=1)
+    write: list[Grant] = []
+    chunker: Literal["headings", "whole", "code"] = "headings"
+    sources: list[AnySource] = []
+    inherited: list[int] = []  # for a cx.yaml space: which of its own sources to keep, by position
+
+
+class SourceTest(rq.Request):
+    source: AnySource
+
+
+# The console's own spaces file
+
+def _file(ctx: Context) -> dict:
+    """Everything the console has saved: its spaces, and settings such as the guardrail chain."""
+    path = Path(ctx.cfg.console_spaces_file)
+    if not path.exists():
+        return {}
+    return yaml.safe_load(path.read_text()) or {}
+
+
+def _save(ctx: Context, data: dict) -> None:
+    path = Path(ctx.cfg.console_spaces_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(yaml.safe_dump(data, sort_keys=False))
+    os.replace(temporary, path)  # readers never see half a file
+
+
+def _read(ctx: Context) -> dict[str, dict]:
+    return _file(ctx).get("spaces", {})
+
+
+def _write(ctx: Context, spaces: dict[str, dict]) -> None:
+    _save(ctx, {**_file(ctx), "spaces": spaces})
+
+
+def setting(ctx: Context, key: str, default=None):
+    """A console setting saved earlier, such as `guardrails`; `default` when it was never changed."""
+    return _file(ctx).get("settings", {}).get(key, default)
+
+
+def save_setting(ctx: Context, key: str, value) -> None:
+    with _lock:
+        data = _file(ctx)
+        _save(ctx, {**data, "settings": {**data.get("settings", {}), key: value}})
+
+
+def removed(ctx: Context) -> list[str]:
+    """Starting spaces deleted in the console, which can be restored."""
+    return sorted(sid for sid, config in _read(ctx).items() if config.get("deleted") and sid in _yaml(ctx))
+
+
+def managed(ctx: Context) -> set[str]:
+    """Ids of the spaces the console created (not cx.yaml spaces it overrides)."""
+    return {sid for sid in _read(ctx) if sid not in _yaml(ctx)}
+
+
+def _yaml(ctx: Context) -> dict[str, Space]:
+    """The spaces exactly as cx.yaml defines them, captured before any console override applies."""
+    if not hasattr(ctx, "_yaml_spaces"):
+        ctx._yaml_spaces = {sid: deepcopy(space) for sid, space in ctx.cfg.spaces.items()}
+    return ctx._yaml_spaces
+
+
+def yaml_sources(space: Space) -> list[dict]:
+    """A cx.yaml space's own sources in order: its folder first, then its connectors (as loaded, so never shown)."""
+    return ([{"type": "files", "path": space.path}] if space.path else []) + list(space.connectors)
+
+
+def _source_name(spec: dict) -> str:
+    """The name sync files a source's documents under: the type, or a JSON source's own name."""
+    return spec.get("name") if spec.get("type") == "json" else spec.get("type")
+
+
+# Applying a space
+
+def _folder(ctx: Context, path: str) -> str:
+    """A source folder, resolved inside `console.files_root`; anything outside it is refused."""
+    root = Path(ctx.cfg.console_files_root).resolve()
+    folder = (root / path).resolve()
+    if not folder.is_relative_to(root):
+        raise CXError("invalid_request", f"folders must be inside {root}")
+    if not folder.is_dir():
+        raise CXError("invalid_request", f"no folder at {path}")
+    return str(folder)
+
+
+def uploads(ctx: Context, space_id: str) -> Path:
+    """The folder that holds a space's uploaded files."""
+    return Path(ctx.cfg.console_uploads_dir) / space_id
+
+
+def _connector(ctx: Context, source: dict, space_id: str | None = None) -> dict:
+    """A source as the pipeline's connector spec: env references resolved, folders made absolute, and an upload
+    source pointed at the space's own uploads folder."""
+    spec = resolve_env(dict(source))
+    if spec["type"] == "files":
+        spec["path"] = _folder(ctx, source["path"])
+    if spec["type"] == "upload":
+        folder = uploads(ctx, space_id or "_test")
+        folder.mkdir(parents=True, exist_ok=True)
+        spec.update(path=str(folder), space_id=space_id or "")
+    return spec
+
+
+def _check(ctx: Context, config: SpaceConfig) -> None:
+    """One source per kind, except JSON sources with distinct names: sync tracks deletions per source name."""
+    original = _yaml(ctx).get(config.space_id)
+    own = yaml_sources(original) if original else []
+    if any(i < 0 or i >= len(own) for i in config.inherited):
+        raise CXError("invalid_request", "inherited names a source this space did not start with")
+    names = [_source_name(own[i]) for i in sorted(set(config.inherited))]
+    names += [s.name if isinstance(s, JsonSource) else s.type for s in config.sources]
+    if len(names) != len(set(names)):
+        raise CXError("invalid_request", "each source in a space needs its own name; JSON sources need distinct names")
+
+
+def _apply(ctx: Context, config: dict) -> None:
+    """Make a space live: configuration, chunker, then a background sync."""
+    sid = config["space_id"]
+    original = _yaml(ctx).get(sid)
+    own = yaml_sources(original) if original else []
+    kept = sorted(set(config.get("inherited", [])))
+    path = original.path if original and original.path and 0 in kept else None  # the folder is always first
+    connectors = [own[i] for i in kept if not (path and i == 0)]
+    connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
+    before = ctx.cfg.spaces.get(sid)
+    ctx.cfg.spaces[sid] = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
+                                list(config.get("write", [])), path, connectors, config.get("chunker", "headings"))
+    if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
+        now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
+        with ctx.pipeline.lock:
+            for gone in {_source_name(s) for s in yaml_sources(before)} - now:
+                for document_id in ctx.store.documents(sid, gone):
+                    ctx.store.delete_document(sid, document_id)
+    ctx.pipeline.chunkers[sid] = plugins.load("chunker", config.get("chunker", "headings"))
+    ctx.pipeline.changed()
+    threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [sid]}, daemon=True).start()
+
+
+def load(ctx: Context) -> None:
+    """At startup: bring back the spaces the console created or changed, and drop the cx.yaml spaces it removed. One
+    that no longer applies is skipped, not fatal."""
+    _yaml(ctx)  # capture cx.yaml before anything overrides it
+    for config in _read(ctx).values():
+        try:
+            if config.get("deleted"):
+                ctx.cfg.spaces.pop(config["space_id"], None)
+                ctx.pipeline.chunkers.pop(config["space_id"], None)
+                continue
+            _apply(ctx, config)
+        except CXError as e:
+            logging.getLogger("cx").warning("console space %s not loaded: %s", config.get("space_id"), e.message)
+
+
+# Operations
+
+@operation(SpaceConfig)
+def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
+    ctx.require_admin(p)
+    req = req.model_copy(update={"inherited": []})  # a new space has no cx.yaml sources to keep
+    _check(ctx, req)
+    with _lock:
+        if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
+            raise CXError("invalid_request", f"a space '{req.space_id}' already exists")
+        config = req.model_dump()
+        _apply(ctx, config)
+        _write(ctx, {**_read(ctx), req.space_id: config})
+    return {"space_id": req.space_id, "created": True}
+
+
+@operation(SpaceConfig)
+def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
+    """Change a space. For a cx.yaml space the change is saved as an override; cx.yaml is left as it is."""
+    ctx.require_admin(p)
+    _check(ctx, req)
+    with _lock:
+        stored = _read(ctx)
+        if req.space_id not in ctx.cfg.spaces:
+            raise CXError("not_found", f"space '{req.space_id}' not found")
+        config = req.model_dump()
+        _apply(ctx, config)
+        _write(ctx, {**stored, req.space_id: config})
+    return {"space_id": req.space_id, "updated": True}
+
+
+class SpaceRef(rq.Request):
+    space_id: rq.Text
+
+
+@operation(SpaceRef)
+def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
+    """Remove a console space and every document in it."""
+    ctx.require_admin(p)
+    with _lock:
+        stored = _read(ctx)
+        if req.space_id not in ctx.cfg.spaces:
+            raise CXError("not_found", f"space '{req.space_id}' not found")
+        with ctx.pipeline.lock:
+            for document_id in ctx.store.hashes(req.space_id):
+                ctx.store.delete_document(req.space_id, document_id)
+        ctx.cfg.spaces.pop(req.space_id, None)
+        ctx.pipeline.chunkers.pop(req.space_id, None)
+        stored.pop(req.space_id, None)
+        if req.space_id in _yaml(ctx):  # cx.yaml still lists it, so remember that it was removed
+            stored[req.space_id] = {"space_id": req.space_id, "deleted": True}
+        _write(ctx, stored)
+    ctx.pipeline.changed()
+    return {"space_id": req.space_id, "deleted": True}
+
+
+@operation(SpaceRef)
+def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
+    """Undo the console's changes to a cx.yaml space: it goes back to exactly what cx.yaml says, and syncs."""
+    ctx.require_admin(p)
+    with _lock:
+        original = _yaml(ctx).get(req.space_id)
+        if original is None:
+            raise CXError("invalid_request",
+                          f"space '{req.space_id}' was created in the console, so it has no starting setup to reset to")
+        stored = _read(ctx)
+        stored.pop(req.space_id, None)
+        _write(ctx, stored)
+        ctx.cfg.spaces[req.space_id] = deepcopy(original)
+        ctx.pipeline.chunkers[req.space_id] = plugins.load("chunker", original.chunker)
+    ctx.pipeline.changed()
+    threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [req.space_id]}, daemon=True).start()
+    return {"space_id": req.space_id, "reset": True}
+
+
+@operation(SourceTest)
+def console_test_source(ctx: Context, p, req: SourceTest) -> dict:
+    """Try a source without saving it: the first few documents it lists, or why it failed."""
+    ctx.require_admin(p)
+    try:
+        connector = plugins.load("connector", _connector(ctx, req.source.model_dump()))
+        found = []
+        for doc in connector.list_changes():
+            found.append({"document_id": doc.document_id, "title": doc.title})
+            if len(found) == 5:
+                break
+    except CXError:
+        raise
+    except Exception as e:  # a source's error can quote a credentialed URL, so it is redacted
+        reason = SecretsRedaction().apply(public_url(f"{type(e).__name__}: {e}"))[0]
+        return {"ok": False, "error": reason, "documents": []}
+    return {"ok": True, "documents": found}
+
+
+def stored_sources(ctx: Context, space_id: str) -> list[dict]:
+    """The sources the console added to a space, as saved (env references, never secrets), for editing."""
+    return (_read(ctx).get(space_id) or {}).get("sources", [])
+
+
+def inherited(ctx: Context, space_id: str) -> tuple[list[dict], list[int], bool]:
+    """For a cx.yaml space: its own sources, which of them are kept, and whether the console has changed it."""
+    original = _yaml(ctx).get(space_id)
+    if original is None:
+        return [], [], False
+    own = yaml_sources(original)
+    config = _read(ctx).get(space_id)
+    if config is None:
+        return own, list(range(len(own))), False
+    return own, sorted(set(config.get("inherited", []))), True

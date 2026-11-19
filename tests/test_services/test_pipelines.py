@@ -48,6 +48,22 @@ def test_sync_picks_up_new_and_deleted_files(live_cfg):
     assert "holidays" in docs and "vendor-integrations" not in docs
 
 
+def test_an_emptied_source_is_pruned_but_a_missing_one_is_not(live_cfg):
+    store = SqliteStore(live_cfg.db)
+    sync(store, live_cfg)
+    folder = live_cfg.spaces["company"].path
+    assert store.documents("company", "files")
+    moved = f"{folder}-moved"
+    os.rename(folder, moved)
+    sync(store, live_cfg)  # the folder is gone: a failure, so nothing is deleted
+    assert store.documents("company", "files")
+    os.rename(moved, folder)
+    for name in os.listdir(folder):
+        os.remove(f"{folder}/{name}")
+    sync(store, live_cfg)  # the folder is there and empty: every document it held goes
+    assert store.documents("company", "files") == set()
+
+
 def test_background_worker_keeps_index_fresh(live_cfg, auth):
     with TestClient(build_app(replace(live_cfg, sync_interval=1))) as client:
         with open(f"{live_cfg.spaces['company'].path}/parking.md", "w") as f:

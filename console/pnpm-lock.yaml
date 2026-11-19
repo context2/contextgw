@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@wso2/oxygen-ui':
-        specifier: 0.20.0
-        version: 0.20.0(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(@wso2/oxygen-ui-icons-react@0.20.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        specifier: 0.26.0
+        version: 0.26.0(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(@wso2/oxygen-ui-icons-react@0.26.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@wso2/oxygen-ui-icons-react':
-        specifier: 0.20.0
-        version: 0.20.0(react@19.2.3)
+        specifier: 0.26.0
+        version: 0.26.0(react@19.2.3)
       react:
         specifier: 19.2.3
         version: 19.2.3
@@ -515,13 +515,13 @@ packages:
       oxc-transform-react:
         optional: true
 
-  '@wso2/oxygen-ui-icons-react@0.20.0':
-    resolution: {integrity: sha512-hQbXELqdvto4fnLGuBklAIaUTx7KfKrPFZ8+GLM9X5+Bqr0JPoE+aGvOrTUCVf4OifR70OQ642He5I+z1CBgFQ==}
+  '@wso2/oxygen-ui-icons-react@0.26.0':
+    resolution: {integrity: sha512-Y7Xfdd9PxIPw+CryNzxldcnQApbfW0hxqCbs8ADS8OAPhHfd+RbB6KcqyE1DZGEuKVmp269trFcZg/HrjHbW6A==}
     peerDependencies:
       react: 19.2.3
 
-  '@wso2/oxygen-ui@0.20.0':
-    resolution: {integrity: sha512-QHgnR0CjcmTnIi23uImb1//FpgNc2jVxjG4Vagequ8tHb//oAEs/74LWehBKTy0Hb5tovS6eA0LmIooVAYNseA==}
+  '@wso2/oxygen-ui@0.26.0':
+    resolution: {integrity: sha512-rFrYPfeb8bBPsZSqWmlD5m/TONRCvWma7r2jpGE3JAWa9KX977Kmts/5SDyzME6ycH0g9Tgd2ySSZggA5A0xKw==}
     hasBin: true
     peerDependencies:
       '@wso2/oxygen-ui-icons-react': '>=0.1.0'
@@ -1341,12 +1341,12 @@ snapshots:
       '@rolldown/pluginutils': 1.1.1
       vite: 8.3.5
 
-  '@wso2/oxygen-ui-icons-react@0.20.0(react@19.2.3)':
+  '@wso2/oxygen-ui-icons-react@0.26.0(react@19.2.3)':
     dependencies:
       lucide-react: 1.16.0(react@19.2.3)
       react: 19.2.3
 
-  '@wso2/oxygen-ui@0.20.0(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(@wso2/oxygen-ui-icons-react@0.20.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
+  '@wso2/oxygen-ui@0.26.0(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(@wso2/oxygen-ui-icons-react@0.26.0(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
     dependencies:
       '@emotion/cache': 11.14.0
       '@emotion/react': 11.14.0(@types/react@19.3.0)(react@19.2.3)
@@ -1358,7 +1358,7 @@ snapshots:
       '@mui/x-data-grid': 8.16.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@mui/material@7.3.4(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@mui/x-date-pickers': 8.16.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@mui/material@7.3.4(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(date-fns@4.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@mui/x-tree-view': 8.14.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@mui/material@7.3.4(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@mui/system@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react@19.2.3))(@types/react@19.3.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      '@wso2/oxygen-ui-icons-react': 0.20.0(react@19.2.3)
+      '@wso2/oxygen-ui-icons-react': 0.26.0(react@19.2.3)
       date-fns: 4.1.0
       prismjs: 1.30.0
       react: 19.2.3

@@ -115,6 +115,8 @@ class AuditQuery(Request):
     agent: str | None = None
     user: str | None = None
     op: str | None = None
+    since: AwareDatetime | None = None  # a time range, inclusive; ISO 8601 with a time zone
+    until: AwareDatetime | None = None
     limit: int = Field(100, ge=1, le=1000)
 
 

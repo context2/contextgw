@@ -130,9 +130,10 @@ class Pipeline:
         written = 0
         known = self.store.hashes(space.space_id)
         for connector in self.connectors(space):
+            listed = seen[connector.name]  # an empty listing counts too, so a source emptied out is pruned
             try:
                 for doc in connector.list_changes():
-                    seen[connector.name].add(doc.document_id)
+                    listed.add(doc.document_id)
                     written += self.index(doc, space.space_id, force, known)
             except Exception as e:  # logged redacted: a provider error can quote a credentialed URL or header
                 failed.add(connector.name)
