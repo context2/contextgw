@@ -13,10 +13,12 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import Field
 
 from cx.api.v1 import schemas as rq
 from cx.core import plugins
@@ -135,6 +137,16 @@ class GuardrailTry(rq.Request):
 
 class Install(rq.Request):
     extra: rq.Text
+
+
+NAME = r"^[A-Za-z0-9._@-]{1,128}$"  # a token's subject, user or group
+
+
+class TokenRequest(rq.Request):
+    subject: str = Field(pattern=NAME)  # who the token is for: an agent's name
+    groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
+    act: str | None = Field(None, pattern=NAME)  # the user the agent acts for, if any
+    ttl_hours: int = Field(24, ge=1, le=720)
 
 
 class SpaceRef(rq.Request):
@@ -303,6 +315,32 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
     return _guardrails(ctx)
 
 
+def local_keys(cfg: Config) -> bool:
+    """Whether this gateway signs its own tokens (a local identity.jwks file), so the console can issue them."""
+    return cfg.jwks not in (None, "auto") and "://" not in cfg.jwks
+
+
+@operation(rq.Empty)
+def console_connect(ctx: Context, p, req) -> dict:
+    """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
+    ctx.require_admin(p)
+    return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
+
+
+@operation(TokenRequest)
+def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
+    """An agent token signed with the local key set. The audit record names the operation, never the token."""
+    ctx.require_admin(p)
+    if not local_keys(ctx.cfg):
+        raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; issue them there")
+    from cx.guardrails import identity
+
+    ttl = req.ttl_hours * 3600
+    token = identity.mint(Path(ctx.cfg.jwks).parent, req.subject, groups=req.groups, act=req.act,
+                          aud=ctx.cfg.audience, iss=ctx.cfg.issuer, ttl=ttl)
+    return {"token": token, "subject": req.subject, "groups": req.groups, "act": req.act, "expires_in": ttl}
+
+
 @operation(GuardrailTry)
 def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
     """Run text through the active chain, as retrieved content would be."""
@@ -409,6 +447,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def install(p: P, req: Install):
         return console_install(ctx, p, req)
 
+    @api.get("/connect")
+    def connect(p: P):
+        return console_connect(ctx, p)
+
+    @api.post("/tokens", status_code=201)
+    def create_token(p: P, req: TokenRequest):
+        return console_create_token(ctx, p, req)
+
     @api.get("/guardrails")
     def guardrails(p: P):
         return console_guardrails(ctx, p)
@@ -511,7 +557,7 @@ def mount_demo(app: FastAPI, cfg: Config) -> None:
 
     groups = [g.removeprefix("group:") for g in cfg.admin if g.startswith("group:")]
     subjects = [g.split(":", 1)[1] for g in cfg.admin if g.startswith(("agent:", "user:"))]
-    usable = cfg.jwks not in (None, "auto") and "://" not in cfg.jwks and (groups or subjects or "*" in cfg.admin)
+    usable = local_keys(cfg) and bool(groups or subjects or "*" in cfg.admin)
     if not usable:
         log.warning("console.demo is set, but it needs a local identity.jwks and an admin grant; sign in with a token")
     else:

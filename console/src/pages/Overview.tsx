@@ -29,7 +29,7 @@ export default function Overview() {
             Hello, <Box component="span" sx={{ color: ACCENT }}>admin</Box>
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Serve permission-aware, cited context to your agents, behind any AI gateway.
+            Serve permission-aware, cited context to your agents over MCP, REST or A2A, directly or behind any AI gateway.
           </Typography>
         </Stack>
 

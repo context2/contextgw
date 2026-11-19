@@ -111,6 +111,10 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 
 The console is an optional module with an admin web UI at `/console`, built with React and WSO2's Oxygen UI.
 
+Its Connect page shows how agents use the gateway and issues agent tokens (`GET /cx/v1/admin/console/connect`,
+`POST /cx/v1/admin/console/tokens`: admin-only and audited, only with a local `identity.jwks`; the token is returned
+once and never stored).
+
 ```bash
 make console                     # build it into console/dist (needs Node and pnpm)
 cx token console-admin --group cx-admins   # sign in with a token carrying an admin grant

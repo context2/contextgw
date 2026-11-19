@@ -61,6 +61,19 @@ def test_demo_token_signs_the_console_in_as_an_admin(cfg, dist):
         assert c.get(f"{BASE}/modules", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
 
+def test_admins_issue_agent_tokens_that_work(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        assert c.get(f"{BASE}/connect", headers=admin).json()["mint"] is True
+        body = {"subject": "support-bot", "groups": ["engineering"], "ttl_hours": 1}
+        agent_token = auth("dev-assistant", groups=["engineering"])
+        assert c.post(f"{BASE}/tokens", json=body, headers=agent_token).status_code == 403
+        made = c.post(f"{BASE}/tokens", json=body, headers=admin)
+        assert made.status_code == 201 and made.json()["expires_in"] == 3600
+        agent = {"Authorization": f"Bearer {made.json()['token']}"}
+        assert c.get("/cx/v1/spaces", headers=agent).status_code == 200
+        assert c.post(f"{BASE}/tokens", json={"subject": "bad name!"}, headers=admin).status_code == 400
+
+
 def test_modules_list_every_part_and_its_status(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/modules", headers=admin).json()

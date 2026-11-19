@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing counts as a failure, so it never deletes anything.
 
 ### Added
+- A Connect page in the console: issue an agent token (name, groups, the user it acts for, and how long it lasts),
+  then copy ready-made examples for MCP clients, the REST API, an AI gateway (`augment` or the chat passthrough) and
+  A2A, filled in with this gateway's address and the new token. Tokens are issued only when the gateway signs its own
+  (a local `identity.jwks`), by `POST /cx/v1/admin/console/tokens`; they are shown once and never stored.
 - A web console (`console/`, React and WSO2's Oxygen UI), served at `/console` when `console.enabled` is set in
   cx.yaml. Build it with `make console`. Its pages: overview, spaces (snapshot, roll back, resume), search as the
   signed-in principal, guardrails (all four layers in request order, each edited on its own page and applied live: identity, authorization and request limits, whose cx.yaml values are only the starting point, and the content chain to reorder and try on sample text; a change that would lock out the admin making it is refused, and secrets are env:NAME references only), modules (installing optional

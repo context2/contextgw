@@ -1,5 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""cx: a small, permission-aware context provider for AI agents, behind any AI gateway."""
+"""cx: a small, permission-aware context provider for AI agents.
+
+Agents reach it over MCP, REST or A2A, directly or behind any AI gateway."""
 from pathlib import Path
 
 # modules/ (cx.providers, cx.guardrails) installs into cx; from a checkout it sits beside src/.
