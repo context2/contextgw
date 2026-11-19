@@ -48,7 +48,7 @@ export default function DocumentView({ space, document }: { space: string; docum
           )}
           <Tooltip title={d.removable ? '' : `It comes from the ${d.source} source; a sync would bring it back. Remove it there.`}>
             <span>
-              <Button variant="outlined" color="error" startIcon={<Trash size={16} />} disabled={!d.removable}
+              <Button variant="outlined" startIcon={<Trash size={16} />} disabled={!d.removable}
                 onClick={() => setConfirm(true)}>
                 Remove
               </Button>
@@ -136,7 +136,7 @@ export default function DocumentView({ space, document }: { space: string; docum
           <Typography variant="body2">{d?.path ? 'Its file is deleted too, and agents' : 'Agents'} can no longer find it in {d?.space_name ?? space}.</Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2 }}>
-          <Button variant="contained" color="error" onClick={remove}>Remove</Button>
+          <Button variant="contained" onClick={remove}>Remove</Button>
           <Button variant="outlined" onClick={() => setConfirm(false)}>Cancel</Button>
         </DialogActions>
       </Dialog>

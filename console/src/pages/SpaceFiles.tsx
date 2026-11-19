@@ -215,7 +215,7 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2 }}>
-          <Button variant="contained" color="error" onClick={remove}>Delete</Button>
+          <Button variant="contained" onClick={remove}>Delete</Button>
           <Button variant="outlined" onClick={() => setRemoving(null)}>Cancel</Button>
         </DialogActions>
       </Dialog>

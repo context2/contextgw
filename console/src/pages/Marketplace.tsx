@@ -100,7 +100,7 @@ export function StatusChip({ active, installed }: { active: boolean; installed: 
 
 /** The standard confirmation for an action that changes the gateway. */
 export function ConfirmDialog(props: {
-  open: boolean; title: string; text: ReactNode; confirm: string; color?: 'primary' | 'error';
+  open: boolean; title: string; text: ReactNode; confirm: string;
   onConfirm: () => void; onClose: () => void;
 }) {
   return (
@@ -109,7 +109,7 @@ export function ConfirmDialog(props: {
       <DialogContent><DialogContentText>{props.text}</DialogContentText></DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={props.onClose}>Cancel</Button>
-        <Button variant="contained" color={props.color ?? 'primary'} autoFocus
+        <Button variant="contained" autoFocus
           onClick={() => { props.onConfirm(); props.onClose(); }}>
           {props.confirm}
         </Button>
@@ -170,7 +170,7 @@ export default function Marketplace({ id }: { id?: string }) {
         onConfirm={() => confirm?.part.extra && install(confirm.part.extra)} />
       <ConfirmDialog open={confirm?.kind === 'remove'} title={`Remove ${confirm ? partName(confirm.part.name) : ''} from the guardrails?`}
         text="Responses will no longer pass through it. You can add it back at any time."
-        confirm="Remove" color="error" onClose={() => setConfirm(null)}
+        confirm="Remove" onClose={() => setConfirm(null)}
         onConfirm={() => confirm && chain(confirm.part, false)} />
       {element}
     </>
@@ -329,7 +329,7 @@ function PartPage(props: {
   }
   if (use.action === 'remove-guardrail') {
     actions.push(
-      <Button key="remove" variant="outlined" color="error" onClick={props.onRemove}>Remove from guardrails</Button>,
+      <Button key="remove" variant="outlined" onClick={props.onRemove}>Remove from guardrails</Button>,
       <Button key="open" variant="outlined" onClick={() => props.onGo('guardrails')}>Open guardrails</Button>,
     );
   }

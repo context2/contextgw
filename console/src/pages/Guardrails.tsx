@@ -296,7 +296,7 @@ function ContentChain({ chain, setChain, saved, dirty, onAdd, onSaved, notify }:
         </DialogContent>
         <DialogActions>
           <Button variant="outlined" onClick={() => setConfirming(false)}>Cancel</Button>
-          <Button variant="contained" color="error" onClick={save}>Save anyway</Button>
+          <Button variant="contained" onClick={save}>Save anyway</Button>
         </DialogActions>
       </Dialog>
     </>
