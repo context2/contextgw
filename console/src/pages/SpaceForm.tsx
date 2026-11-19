@@ -58,6 +58,8 @@ export default function SpaceForm({ id }: { id?: string }) {
   const [tried, setTried] = useState(false);
   const space = id ? existing.data : undefined;
   const inherited = space?.inherited_sources ?? [];
+  // Uploads are managed on the space's Files tab; they stay in `form.sources` but are not listed as connectors.
+  const connectors = form.sources.map((s, i) => ({ s, i })).filter(({ s }) => s.type !== 'upload');
 
   useEffect(() => {
     if (!space) return;
@@ -89,7 +91,7 @@ export default function SpaceForm({ id }: { id?: string }) {
   return (
     <Page title={id ? `Edit ${space?.name ?? id}` : 'Create space'} icon={<Database size={22} />}
       description={id ? 'Change who may use this space and where its documents come from.'
-        : 'A space is a collection your agents search, with its own access rules and data sources.'}
+        : 'A space is a collection your agents search, with its own access rules, files and connectors.'}
       back={{ label: id ? space?.name ?? id : 'Spaces', onClick: back }}>
       {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
 
@@ -141,13 +143,14 @@ export default function SpaceForm({ id }: { id?: string }) {
       <Form.Section>
         <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <Stack spacing={0.5}>
-            <Form.Subheader>Data sources</Form.Subheader>
+            <Form.Subheader>Connectors</Form.Subheader>
             <Typography variant="body2" color="text.secondary">
-              Where documents come from. Syncs read every source; a version is served only if all of them succeed.
+              External systems this space syncs documents from. A version is served only if every connector succeeds.
+              To add your own files, use the space's Files tab.
             </Typography>
           </Stack>
           <Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
-            Add data source
+            Add connector
           </Button>
         </Stack>
         {inherited.length > 0 && (
@@ -184,14 +187,14 @@ export default function SpaceForm({ id }: { id?: string }) {
             })}
           </Stack>
         )}
-        {adding && form.sources.length === 0 && inherited.length === 0 ? null : form.sources.length === 0 && inherited.length === 0 ? (
+        {adding && connectors.length === 0 && inherited.length === 0 ? null : connectors.length === 0 && inherited.length === 0 ? (
           <Box sx={{ mt: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-            <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No data sources yet"
-              description="Without a source, documents arrive only when agents or events push them." />
+            <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No connectors yet"
+              description="Without one, documents arrive from uploads on the Files tab, or when agents or events push them." />
           </Box>
-        ) : form.sources.length > 0 && (
+        ) : connectors.length > 0 && (
           <Stack spacing={1.25} sx={{ mt: 2 }}>
-            {form.sources.map((s, i) => (
+            {connectors.map(({ s, i }) => (
               <Card key={i} variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1.25 }}>
                 <IconTile size={36}>{sourceInfo(s.type).icon}</IconTile>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -298,13 +301,13 @@ export function AddSource(props: {
 
   if (!props.open) return null;
   return (
-    <Card variant="outlined" component="section" aria-label="Add data source" sx={{ mt: 2, borderColor: ACCENT, borderWidth: 1.5 }}>
+    <Card variant="outlined" component="section" aria-label="Add connector" sx={{ mt: 2, borderColor: ACCENT, borderWidth: 1.5 }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', px: 2.5, py: 1.75, borderBottom: 1, borderColor: 'divider' }}>
         <IconTile size={36}>{type ? sourceInfo(type).icon : <Plug size={18} />}</IconTile>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="body2" fontWeight={600}>{type ? `Add a ${sourceInfo(type).label} source` : 'Add a data source'}</Typography>
+          <Typography variant="body2" fontWeight={600}>{type ? `Add a ${sourceInfo(type).label} connector` : 'Add a connector'}</Typography>
           <Typography variant="caption" color="text.secondary">
-            {type ? sourceInfo(type).description : 'Choose where the documents come from.'}
+            {type ? sourceInfo(type).description : 'Choose the external system to sync documents from.'}
           </Typography>
         </Box>
         <Tooltip title="Close" placement="top" arrow>
@@ -314,9 +317,9 @@ export function AddSource(props: {
       <Box sx={{ p: 2.5 }}>
         {!type ? (
           <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-            {SOURCES.map((s) => (
+            {SOURCES.filter((s) => s.type !== 'upload').map((s) => ( // uploads are turned on from the Files tab
               <Form.CardButton key={s.type} sx={{ width: '100%', justifyContent: 'flex-start' }}
-                onClick={() => (s.type === 'upload' ? (props.onAdd({ type: 'upload' }), close()) : setType(s.type))}>
+                onClick={() => setType(s.type)}>
                 <CardContent>
                   <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                     <IconTile>{s.icon}</IconTile>

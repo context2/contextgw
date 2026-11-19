@@ -48,7 +48,7 @@ function SpaceList() {
 
   return (
     <Page title="Spaces" icon={<Database size={22} />}
-      description="The collections your agents search, with their documents, data sources and versions. Updates arrive live."
+      description="The collections your agents search, with their documents, files, connectors and versions. Updates arrive live."
       actions={<Button variant="contained" startIcon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button>}>
       {!!removed.data?.spaces.length && (
         <Alert severity="info">
@@ -63,7 +63,7 @@ function SpaceList() {
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         empty={{ illustration: <Database size={64} />, title: 'No spaces yet',
-          description: 'Create a space, connect its data sources and choose who may read it.',
+          description: 'Create a space, add files or connectors, and choose who may read it.',
           action: <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button> }}>
         <ListingTable.Container disablePaper>
           <ListingTable variant="card">

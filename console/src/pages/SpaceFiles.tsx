@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 // A space's uploaded files, as a folder browser: breadcrumbs, new folder, upload (button or drop), and each folder and
-// file with whether it is indexed yet. Uploading is the space's Upload data source, so this needs one connected.
+// file with whether it is indexed yet. Uploads are a source of the space, turned on once from here.
 import {
   Alert, Box, Breadcrumbs, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link,
   ListingTable, Skeleton, Stack, TextField, Tooltip, Typography,
@@ -40,9 +40,9 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
   if (data && !data.connected) {
     return (
       <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-        <ListingTable.EmptyState illustration={<Accent><Upload size={56} /></Accent>} title="No uploads yet"
-          description="Connect an Upload source to this space, then create folders and upload Markdown, text, CSV, HTML, PDF or Word files into them."
-          action={<Button variant="contained" startIcon={<Upload size={16} />} onClick={onConnect}>Connect an Upload source</Button>} />
+        <ListingTable.EmptyState illustration={<Accent><Upload size={56} /></Accent>} title="Add your own files"
+          description="Upload Markdown, text, CSV, HTML, PDF or Word files, organised in folders. They are indexed into this space like any connector's documents."
+          action={<Button variant="contained" startIcon={<Upload size={16} />} onClick={onConnect}>Enable uploads</Button>} />
       </Box>
     );
   }

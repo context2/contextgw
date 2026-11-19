@@ -5,7 +5,7 @@ import {
   IconButton, Link, ListingTable, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography,
 } from '@wso2/oxygen-ui';
 import {
-  Camera, Database, FileText, Folder, History, Layers, Lock, Pencil, Plug, Plus, RefreshCw, RotateCcw, Trash, Users,
+  Camera, Database, FileText, History, Layers, Lock, Pencil, Plug, Plus, RefreshCw, RotateCcw, Trash, Users,
 } from '@wso2/oxygen-ui-icons-react';
 import { type ReactNode, useState } from 'react';
 import { api, type SourceConfig, type SpaceDetail, useApi, useLive } from '../api';
@@ -88,15 +88,14 @@ export default function SpaceView({ id }: { id: string }) {
             <Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}>
               <Tab value="documents" label={`Documents (${space.documents.length})`} />
               <Tab value="files" label="Files" />
-              <Tab value="sources" label={`Data sources (${space.sources.length})`} />
+              <Tab value="sources" label={`Connectors (${space.sources.filter((s) => s.type !== 'upload').length})`} />
               <Tab value="versions" label={`Versions (${space.versions.length})`} />
               <Tab value="access" label="Access" />
             </Tabs>
             <CardContent sx={{ p: 3 }}>
               {tab === 'documents' && <Documents space={space} />}
               {tab === 'files' && <SpaceFiles space={space} notify={notify} onConnect={connectUploads} />}
-              {tab === 'sources' && <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset}
-                onFiles={() => setTab('files')} />}
+              {tab === 'sources' && <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset} />}
               {tab === 'versions' && <Versions space={space} notify={notify} onChange={view.reload} />}
               {tab === 'access' && <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
                 onDelete={async () => {
@@ -126,7 +125,7 @@ function Documents({ space }: { space: SpaceDetail }) {
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
       search={list.search} onSearch={list.setSearch} placeholder="Search documents"
       empty={{ illustration: <FileText size={64} />, title: 'No documents yet',
-        description: 'Upload files from the Files tab, or connect a data source; documents appear here as soon as they are indexed.' }}
+        description: 'Upload files from the Files tab, or add a connector; documents appear here as soon as they are indexed.' }}
       toolbar={
         <Stack direction="row" spacing={1}>
           <TextField select size="small" value={source} onChange={(e) => setSource(e.target.value)}
@@ -248,16 +247,18 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
   );
 }
 
-/** A space's data sources, original or added later: connect, disconnect or reconnect one. Saving
- * starts a sync, and the event stream shows it land. */
-function Sources({ space, notify, onChange, onReset, onFiles }: {
-  space: SpaceDetail; notify: Notify; onChange: () => void; onReset: () => void; onFiles: () => void;
+/** A space's connectors to external systems, original or added later: add, disconnect or reconnect one. Uploads
+ * are a source too, but they live on the Files tab. Saving starts a sync, and the event stream shows it land. */
+function Sources({ space, notify, onChange, onReset }: {
+  space: SpaceDetail; notify: Notify; onChange: () => void; onReset: () => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
   const failed = space.last_sync?.failed_connectors ?? [];
   const kept = space.inherited_sources.filter((s) => s.kept).map((s) => s.index);
-  const total = kept.length + space.editable_sources.length;
+  // Uploads are managed on the Files tab, so this tab lists only connectors; indexes stay those of the full list.
+  const connectors = space.editable_sources.map((s, i) => ({ s, i })).filter(({ s }) => s.type !== 'upload');
+  const total = kept.length + connectors.length;
 
   const save = async (change: { inherited?: number[]; sources?: SourceConfig[] }, success: string) => {
     const config = { ...spaceConfig(space), inherited: kept, sources: space.editable_sources, ...change };
@@ -273,10 +274,10 @@ function Sources({ space, notify, onChange, onReset, onFiles }: {
     <Form.Section>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
         <Stack spacing={0.5}>
-          <Form.Subheader>Data sources</Form.Subheader>
+          <Form.Subheader>Connectors</Form.Subheader>
           <Typography variant="body2" color="text.secondary">
-            Where this space gets its documents. Each change syncs the space, and a version is served only when every
-            source succeeds.
+            External systems this space syncs documents from: a folder, GitHub, Confluence or a JSON API. Each change
+            syncs the space, and a version is served only when every connector succeeds.
           </Typography>
         </Stack>
         <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
@@ -289,7 +290,7 @@ function Sources({ space, notify, onChange, onReset, onFiles }: {
             </Button>
           )}
           <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
-            Connect data source
+            Add connector
           </Button>
         </Stack>
       </Stack>
@@ -302,9 +303,9 @@ function Sources({ space, notify, onChange, onReset, onFiles }: {
       )}
       {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
         <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-          <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No data sources yet"
-            description="Connect a folder, GitHub repository, Confluence space or JSON API. Until then, documents arrive only when agents or events push them."
-            action={<Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setAdding(true)}>Connect data source</Button>} />
+          <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No connectors yet"
+            description="Connect a folder, GitHub repository, Confluence space or JSON API. To add your own files instead, use the Files tab."
+            action={<Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setAdding(true)}>Add connector</Button>} />
         </Box>
       )) : (
         <Stack spacing={1.25}>
@@ -315,9 +316,8 @@ function Sources({ space, notify, onChange, onReset, onFiles }: {
                 save({ inherited: kept.filter((i) => i !== s.index) }, 'Disconnected, syncing now'))}
               onReconnect={() => save({ inherited: [...kept, s.index] }, 'Reconnected, syncing now')} />
           ))}
-          {space.editable_sources.map((s, i) => (
+          {connectors.map(({ s, i }) => (
             <SourceRow key={`console-${i}`} type={s.type} target={sourceSummary(s)} origin="Added"
-              action={s.type === 'upload' ? <Button size="small" variant="outlined" startIcon={<Folder size={14} />} onClick={onFiles}>Manage files</Button> : undefined}
               failed={failed.includes(s.type === 'json' ? s.name : s.type)}
               onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
                 save({ sources: space.editable_sources.filter((_, j) => j !== i) }, 'Disconnected, syncing now'))} />
@@ -441,7 +441,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
             </Box>
             <Button variant="outlined" color="error" startIcon={<Trash size={16} />} onClick={() => setConfirm({
               title: `Delete ${space.name}?`, label: 'Delete space', run: onDelete,
-              body: `Its ${space.documents.length} documents are removed from CX. The data sources themselves are not touched.${
+              body: `Its ${space.documents.length} documents are removed from CX. The connected systems themselves are not touched.${
                 original ? ' You can restore it later from the Spaces page.' : ''}`,
             })}>
               Delete space

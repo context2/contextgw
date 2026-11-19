@@ -64,7 +64,7 @@ function usage(m: Part): Use {
     return m.active ? { text: 'It is in the guardrail chain, so every response passes through it.', action: 'remove-guardrail' }
       : { text: 'Add it to the end of the guardrail chain. It applies to every response at once.', action: 'add-guardrail' };
   }
-  if (m.kind === 'connector') return { text: 'Connect it to a space from the space\'s Data sources tab.', action: 'spaces' };
+  if (m.kind === 'connector') return { text: 'Connect it to a space from the space\'s Connectors tab.', action: 'spaces' };
   if (m.kind === 'chunker') return { text: 'Choose it as the chunking for a space when you create or edit one.', action: 'spaces' };
   if (m.kind === 'quality') return { text: 'A command line tool. Run cx eval to score retrieval, and cx train to fine-tune.' };
   if (m.kind === 'conformance') return { text: 'A command line tool. Run cx conformance against any context provider.' };
