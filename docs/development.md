@@ -33,7 +33,7 @@ examples/
   eval/                golden question set
 deploy/                compose.yaml, gateways/ (one compose stack per gateway), k8s/ (reserved)
 scripts/               smoke.sh: a gateway stack end to end; bench.py measures the stores
-frontend/              reserved for the web UI
+console/               the web console: React and Oxygen UI, served at /console (make console)
 ```
 
 `src/` holds what every deployment runs and nothing optional. Anything that is swapped, optional or backed by a

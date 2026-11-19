@@ -107,6 +107,33 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 | Space versions | `GET /cx/v1/admin/spaces/{space}/versions`; `POST .../snapshot?label=`, `POST .../rollback?to=v3`, `POST .../resume`. CLI: `cx versions`, `cx snapshot`, `cx rollback --to`, `cx resume` |
 | Instant re-sync | Set `pipeline.webhook_secret`, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`. Requests must be signed as Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`; a `whsec_` secret is base64) or GitHub-style (`X-Hub-Signature-256: sha256=<HMAC of the body>`) |
 
+### Web console
+
+The console is an optional module with an admin web UI at `/console`, built with React and WSO2's Oxygen UI.
+
+```bash
+make console                     # build it into console/dist (needs Node and pnpm)
+cx token console-admin --group cx-admins   # sign in with a token carrying an admin grant
+```
+
+```yaml
+console:
+  enabled: true        # serve /console and its admin endpoints
+  allow_install: false # let admins install optional modules from the console; runs pip on this host
+  path: console/dist
+```
+
+| Page | What it does |
+|---|---|
+| Overview | Health, spaces, documents and memories |
+| Spaces | Sync now; snapshot, roll back and resume versions |
+| Try search | Search as the signed-in principal, permissions and guardrails applied |
+| Guardrails | Turn guardrails on or off live (until restart), and try the chain on sample text |
+| Modules | Each provider, guardrail, model and extension: whether it is installed and in use; install optional ones |
+| Audit log | Recent records, filtered by agent or operation |
+
+Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant and is audited like any other operation. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is set. For development, `cd console && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
+
 ### Space versions
 
 Each sync that changes a space builds the next version (`v1`, `v2`, …) and switches to it only when every connector of the space succeeded. Readers never see a half-built version. A version starts as a copy-on-write copy of the active one on the sync's first write: it shares every unchanged chunk, vector and grant, so only the changed documents take new space. A sync that changes nothing creates no version.

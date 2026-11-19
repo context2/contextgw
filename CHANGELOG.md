@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A web console (`console/`, React and WSO2's Oxygen UI), served at `/console` when `console.enabled` is set in
+  cx.yaml. Build it with `make console`. Its pages: overview, spaces (sync, snapshot, roll back, resume), search as the
+  signed-in principal, guardrails (switch them on or off live and try them on sample text), modules (what is installed
+  and in use, and installing optional ones) and the audit log. Its backend is the `cx.extensions.console` module, and
+  every endpoint is admin-only and audited. Installing modules runs pip with an extra's own requirements, only when
+  `console.allow_install` is set.
 - Open standards on every binding:
   - RFC 9457 problem details for every error (`application/problem+json`), with `code` and `request_id`. The earlier
     `error` object stays, so existing clients keep working.
