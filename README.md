@@ -1,7 +1,6 @@
 # Context Gateway
 
 [![Version](https://img.shields.io/badge/version-0.0.7-blue)](CHANGELOG.md)
-[![CXI](https://img.shields.io/badge/CXI-0.3.0-6f42c1)](CXI.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-black)](docs/reference.md#every-way-in)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](pyproject.toml)
@@ -10,7 +9,7 @@
 
 Context Gateway (`cx`) is an open-source **context gateway for AI agents**. Agents ask it for knowledge. It answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It sits behind any AI gateway (agentgateway, Kong, WSO2 AI Gateway, or none), and connecting one takes configuration only.
 
-Context Gateway follows the **Context Interface (CXI) 0.3**, a vendor-neutral contract for serving context to agents, specified in [CXI.md](CXI.md). Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
+Every binding speaks an open standard: MCP, OpenAPI 3.1, A2A, RFC 9457 errors, OAuth 2.0 bearer tokens with RFC 9728 metadata, OpenID Connect Discovery, W3C Trace Context and CloudEvents. `cx conformance` checks any context provider, Context Gateway included, for discovery, schemas, errors, auth and isolation.
 
 ----
 

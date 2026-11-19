@@ -3,10 +3,8 @@
 are live HTTP stand-ins that record every request they receive."""
 import json
 import logging
-import threading
 import time
 from dataclasses import replace
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -21,70 +19,11 @@ from cx.providers.apis import JsonConnector
 from cx.providers.resilience import Breaker, CircuitOpen, public_url, request
 from cx.providers.saas import ConfluenceConnector, GitHubConnector
 
-from ..conftest import OUTSIDER
+from ..conftest import OUTSIDER, Stub
 from .conftest import make_context
 
 GH_TOKEN, FEED_TOKEN, URL_KEY, RECORD_TOKEN = "ghp_" + "G" * 36, "feedtoken-F1F2F3F4F5", "urlkey-K1K2K3K4", "rec-R1R2R3"
 CREDENTIALS = [GH_TOKEN, FEED_TOKEN, URL_KEY, RECORD_TOKEN]
-
-
-class Stub:
-    """A local HTTP source: `routes[path]` returns (status, headers, body) or is a list consumed one reply per call."""
-
-    def __init__(self):
-        self.routes: dict = {}
-        self.seen: list[tuple[str, dict]] = []
-        self.delay = 0.0
-        stub = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def _serve(self):
-                stub.seen.append((self.path, {k.lower(): v for k, v in self.headers.items()}))
-                if n := int(self.headers.get("Content-Length") or 0):
-                    self.rfile.read(n)
-                time.sleep(stub.delay)
-                route = stub.routes.get(self.path.split("?")[0], (404, {}, b"{}"))
-                status, headers, body = route.pop(0) if isinstance(route, list) else route
-                self.send_response(status)
-                for k, v in headers.items():
-                    self.send_header(k, v)
-                self.end_headers()
-                self.wfile.write(body if isinstance(body, bytes) else json.dumps(body).encode())
-
-            do_GET = do_POST = _serve  # noqa: N815
-
-            def log_message(self, *args):
-                pass
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_port}"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def hits(self, path: str) -> int:
-        return sum(1 for p, _ in self.seen if p.split("?")[0] == path)
-
-
-@pytest.fixture
-def stub():
-    s = Stub()
-    yield s
-    s.server.shutdown()
-
-
-@pytest.fixture
-def other():
-    s = Stub()
-    yield s
-    s.server.shutdown()
-
-
-@pytest.fixture(autouse=True)
-def fresh_breaker(monkeypatch):
-    """Each test gets its own breaker, and backoff sleeps are recorded instead of slept."""
-    waits: list[float] = []
-    monkeypatch.setattr(resilience, "BREAKER", Breaker())
-    monkeypatch.setattr(resilience, "sleep", waits.append)
-    return waits
 
 
 def serve_sources(stub: Stub) -> None:

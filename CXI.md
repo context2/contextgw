@@ -2,6 +2,13 @@
 
 > CXI is a vendor-neutral contract for serving knowledge context to AI agents, in the spirit of the Container Network Interface (CNI). The specification defines the contract, and any provider or gateway can adopt it. Context Gateway (`cx`) is a provider that implements CXI.
 
+| | |
+|---|---|
+| **Version** | 0.4.0 (draft; see section 10) |
+| **Machine-readable** | [`spec/cxi.openapi.yaml`](spec/cxi.openapi.yaml): OpenAPI 3.1, with JSON Schema 2020-12 for every message |
+| **Conformance kit** | `cx conformance <url>` checks any provider (section 11) |
+| **License** | Apache License 2.0, for the text and the schemas (section 14) |
+
 ---
 
 ## 1. Purpose
@@ -19,13 +26,17 @@ Any AI gateway can front a CXI provider without custom integration code. Example
 1. **Protocol-neutral core.** Operations are defined once as JSON schemas, then bound to MCP, REST and other transports.
 2. **Identity travels with the request.** The provider always makes authorization decisions. It never relies only on the gateway in front.
 3. **Pluggable everything.** No component is tied to a specific vendor, model or database.
-4. **Versioned and discoverable.** Consumers can ask a provider which spec version, operations, bindings and limits it supports.
+4. **Versioned and discoverable.** The specification is versioned. Consumers can ask a provider which operations, bindings and limits it supports.
 5. **Safe by default.** Retrieved content is treated as untrusted data.
 6. **No branded names on the wire.** The specification fixes operation names and shapes. Providers choose their own base paths and URI schemes and advertise them.
 
 ### 1.2 Conventions
 
-The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119.
+The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **SHOULD**, **SHOULD NOT**, **RECOMMENDED**, **NOT RECOMMENDED**, **MAY** and **OPTIONAL** are to be interpreted as described in BCP 14 [RFC 2119] [RFC 8174] when, and only when, they appear in all capitals, as shown here.
+
+- Messages are JSON [RFC 8259], encoded as UTF-8. Timestamps are RFC 3339 date-times. URIs follow RFC 3986.
+- Message shapes are defined normatively by the JSON Schemas in `spec/cxi.openapi.yaml`. The examples in this document are informative. Where the two disagree, this document is corrected to match the schemas.
+- Consumers **MUST** ignore unknown members, and providers **MUST NOT** rely on consumers understanding them.
 
 ---
 
@@ -92,7 +103,6 @@ Every provider **MUST** implement the core operations. Optional operations **MAY
 
 ```json
 {
-  "spec_version": "0.3.0",
   "provider": { "name": "example-provider", "version": "1.2.0" },
   "operations": ["capabilities", "list_spaces", "search", "fetch_document", "get_related"],
   "search": {
@@ -103,12 +113,16 @@ Every provider **MUST** implement the core operations. Optional operations **MAY
     "filters": ["source", "updated_after"]
   },
   "bindings": ["mcp", "rest"],
-  "rest_base": "/example/v1"
+  "rest_base": "/example/v1",
+  "endpoints": { "rest": "/example/v1", "mcp": "/mcp", "discovery": "/.well-known/context-provider",
+                 "resource_metadata": "/.well-known/oauth-protected-resource" }
 }
 ```
 
+- `spec_version` is **OPTIONAL**. A provider **MAY** report the version of this specification it follows. Consumers learn what a provider supports from `operations`, `search` and `bindings`, not from a version.
 - `search.modes` **MUST** list only the modes actually available.
 - `rest_base` **MUST** be present when the REST binding is offered.
+- `endpoints` **SHOULD** give the path of each binding and discovery document, relative to the provider's origin.
 
 ### 4.2 `list_spaces`
 
@@ -248,7 +262,7 @@ Pushed content **MUST** pass through the same parsing, chunking, embedding and g
 ### 4.10 `health`
 
 ```json
-{ "status": "ok", "version": "1.2.0", "spec_version": "0.3.0", "components": { "store": "postgres", "events": "connected" } }
+{ "status": "ok", "version": "1.2.0", "components": { "store": "postgres", "events": "connected" } }
 ```
 
 `components` reports the state of each optional dependency, so orchestrators can wait for readiness.
@@ -276,6 +290,16 @@ Rules:
 
 Operations are defined once (section 4) and then bound to transports. A provider **MUST** implement at least one binding and **SHOULD** implement both MCP and REST.
 
+### 5.0 Discovery
+
+A provider **SHOULD** serve a discovery document at the well-known URI `/.well-known/context-provider` [RFC 8615] on its origin. It is public, and it names everything a consumer needs to find the rest:
+
+```json
+{ "provider": { "name": "example-provider", "version": "1.2.0" }, "rest_base": "/example/v1", "bindings": ["mcp", "rest"],
+  "endpoints": { "mcp": "/mcp", "openapi": "/example/v1/openapi.json",
+                 "resource_metadata": "/.well-known/oauth-protected-resource" } }
+```
+
 ### 5.1 MCP
 
 - Transport: MCP **Streamable HTTP**. Stateless mode is **RECOMMENDED** so that serving survives restarts, scaling and suspended agents.
@@ -285,12 +309,15 @@ Operations are defined once (section 4) and then bound to transports. A provider
 - Documents **MAY** be exposed as resources under a provider-chosen scheme, `<scheme>://{space_id}/{document_id}`, with the same authorisation as `fetch_document`.
 - Providers **MAY** offer prompts. A `cited_answer` prompt that pre-fills cited context is **RECOMMENDED**.
 - Tool descriptions **SHOULD** be written for agents: what the tool is for and when to use it.
+- **Authorization** follows the MCP authorization specification. A request without a valid token **MUST** get HTTP 401 with a `WWW-Authenticate: Bearer` challenge [RFC 6750] carrying a `resource_metadata` URL, and the provider **MUST** serve OAuth 2.0 Protected Resource Metadata [RFC 9728] there, naming its authorization servers.
 
 ### 5.2 REST
 
 - **Base path:** provider-chosen, versioned (for example `/example/v1`), and advertised as `capabilities.rest_base`. The paths below are relative to it.
-- **Content type:** `application/json`.
-- **OpenAPI:** an OpenAPI 3.1 document **MUST** be served at `{rest_base}/openapi.json`.
+- **Content type:** `application/json`; errors are `application/problem+json` (section 5.4).
+- **OpenAPI:** an OpenAPI 3.1 document **MUST** be served at `{rest_base}/openapi.json`. The CXI operations in it **MUST** be compatible with `spec/cxi.openapi.yaml`.
+- **Rate limits:** a `rate_limited` response **SHOULD** carry `Retry-After` [RFC 9110] with the seconds until the caller may retry.
+- **Tracing:** providers **SHOULD** accept W3C Trace Context (`traceparent`, `tracestate`) and continue the caller's trace.
 
 | Method | Path | Operation |
 |---|---|---|
@@ -313,16 +340,23 @@ Operations are defined once (section 4) and then bound to transports. A provider
 
 ### 5.3 Other bindings (optional)
 
-- **A2A:** an agent card at `/.well-known/agent-card.json` and JSON-RPC `message/send`. Each answer contains cited text plus the results as data.
+- **A2A:** an agent card at `/.well-known/agent-card.json` and JSON-RPC 2.0 `message/send`. Each answer contains cited text plus the results as data. Malformed requests get JSON-RPC errors (`-32700` parse error, `-32600` invalid request, `-32601` method not found), and notifications get no reply.
+- **Events:** event bindings (for example NATS) **SHOULD** use CloudEvents 1.0: audit records as events of a provider-named type (for example `example.audit`), and pushed changes accepted as plain JSON or as structured or binary CloudEvents.
+- **Webhooks:** a provider that accepts webhooks from source systems **SHOULD** verify Standard Webhooks signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature`), and **MAY** also accept a source's own scheme, such as GitHub's `X-Hub-Signature-256`.
 - **Chat-completions passthrough:** an OpenAI-compatible `/v1/chat/completions` that applies `augment` and then forwards the request to a configured model. Gateways can then point an LLM route at the provider using configuration only.
 
 ### 5.4 Errors
 
-All bindings use one error shape:
+All bindings use one error shape: problem details [RFC 9457], with the CXI error `code` and the `request_id` as extension members. Over HTTP the media type is `application/problem+json`.
 
 ```json
-{ "error": { "code": "forbidden", "message": "space 'finance' is not accessible", "request_id": "req_5c1e" } }
+{ "type": "about:blank", "title": "Forbidden", "status": 403,
+  "detail": "space 'finance' is not accessible", "code": "forbidden", "request_id": "req_5c1e",
+  "error": { "code": "forbidden", "message": "space 'finance' is not accessible", "request_id": "req_5c1e" } }
 ```
+
+- `type` is `about:blank` (the title is then the HTTP status phrase), unless a provider documents its own problem types. Consumers **SHOULD** branch on `code`, which is the same in every binding.
+- `error` repeats the CXI 0.3 shape for older consumers. It is deprecated, and 1.0 removes it.
 
 | Code | HTTP status | Meaning |
 |---|---|---|
@@ -334,7 +368,8 @@ All bindings use one error shape:
 | `internal` | 500 | Unexpected error |
 | `unavailable` | 503 | A backend or required dependency is unavailable |
 
-- **MCP:** errors come back as tool errors carrying the same JSON body.
+- **MCP:** errors come back as tool errors carrying the same JSON body, except authentication, which fails at the HTTP layer (section 5.1).
+- **HTTP 401** responses **MUST** carry a `WWW-Authenticate: Bearer` challenge [RFC 6750] with `resource_metadata` [RFC 9728], and `error="invalid_token"` when a token was sent.
 - **REST:** responses **SHOULD** carry the request ID in an `X-Request-Id` header.
 
 ---
@@ -347,6 +382,8 @@ This is the part that makes CXI gateway-independent.
 
 - Every request **MUST** carry a bearer token (`Authorization: Bearer <JWT>`), whether it comes from an agent directly or through a gateway. Agent cards and `health` **MAY** be public.
 - The provider **MUST** validate the token itself (signature, issuer, audience, expiry) against a configured identity provider. It **MUST NOT** trust unsigned identity headers.
+- Tokens are JWTs [RFC 7519] signed with an asymmetric algorithm. Keys come from a JWK Set [RFC 7517], configured directly or found through OpenID Connect Discovery or OAuth 2.0 Authorization Server Metadata [RFC 8414]. Discovery metadata **MUST** name the configured issuer exactly.
+- The token's audience **MUST** identify the provider. With resource indicators [RFC 8707], as MCP clients use them, that is the provider's resource URL from its protected resource metadata.
 
 | Claim | Required | Meaning |
 |---|---|---|
@@ -398,7 +435,7 @@ Providers **MUST** treat retrieved content as untrusted data, and **SHOULD** fen
 
 ### 7.4 Audit
 
-Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones.
+Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones. They **SHOULD** record each policy decision, and **MUST NOT** log content, queries or tokens. Streamed audit records **SHOULD** be CloudEvents (section 5.3).
 
 ---
 
@@ -460,7 +497,7 @@ In every case, the gateway **MUST** forward (or exchange) a valid token so that 
 
 ## 10. Versioning and compatibility
 
-- CXI uses semantic versioning. The version is reported in `capabilities.spec_version`, and the major version appears in the REST base path.
+- CXI uses Semantic Versioning 2.0.0. This document and `spec/cxi.openapi.yaml` carry the version. Providers **MAY** report it as `spec_version`, and **MAY** put a major version in their REST base path.
 - Before 1.0, a minor version **MAY** contain breaking changes, and they are listed in section 13. From 1.0 on, minor versions **MUST** be backward compatible.
 - Consumers **MUST** ignore unknown response fields.
 
@@ -476,13 +513,22 @@ In every case, the gateway **MUST** forward (or exchange) a valid token so that 
 | **Context** | Extended, plus `graph`, `augment` and structured tables |
 | **Memory** | Context, plus `remember`, `recall` and `forget` |
 
-A conformance kit **SHOULD** be published alongside each implementation. It should cover:
+The reference conformance kit checks any provider over HTTP. It works through discovery and validates every response against the spec's schemas:
 
-- schema validation of every operation
-- isolation: a principal never receives content from a space or document it cannot read, including through ranking
+```bash
+pip install "context-gateway[conformance]"
+cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
+```
+
+It covers:
+- discovery and `capabilities`
+- schema validation of every read operation
+- error codes, problem details, and existence hiding (unknown and unreadable are indistinguishable)
+- bearer challenges and RFC 9728 metadata, over REST and MCP
 - token-budget enforcement
-- error codes and their hiding behaviour
-- prompt-injection flags on seeded documents
+- isolation: with a second, narrower token, the kit checks that it sees a subset of spaces and never receives their content
+
+It reports the highest level met. Isolation through ranking, and prompt-injection flags, need seeded data, so implementations **SHOULD** test them in their own suites, as `cx` does on every storage backend.
 
 ---
 
@@ -491,11 +537,25 @@ A conformance kit **SHOULD** be published alongside each implementation. It shou
 - Should `search` support streaming partial results?
 - A standard metadata filter vocabulary beyond `source` and `updated_after`.
 - Usage and cost metadata for gateways to aggregate.
-- Governance: where the specification lives and how changes are proposed.
+- Registering `context-provider` as a well-known URI suffix with IANA [RFC 8615]. Until then it is provisional.
 
 ---
 
 ## 13. Changes
+
+### 0.3.0 to 0.4.0
+
+Open standards on the wire. All changes are additive for consumers: the CXI 0.3 `error` object is still present.
+
+| 0.3.0 | 0.4.0 | Why |
+|---|---|---|
+| `{"error": {...}}` | RFC 9457 problem details, keeping `error` | A standard error format any HTTP client understands |
+| Tool error for a missing token over MCP | HTTP 401, `WWW-Authenticate`, RFC 9728 metadata | Required by the MCP authorization specification |
+| — | `/.well-known/context-provider` and `capabilities.endpoints` | Consumers find every binding from the origin alone |
+| `spec_version` required | `spec_version` optional | Capabilities, not version numbers, say what a provider supports |
+| — | `Retry-After`, W3C Trace Context, CloudEvents, Standard Webhooks, JSON-RPC 2.0 errors | One standard per concern instead of local conventions |
+| — | OpenID Connect Discovery and RFC 8414 for keys; RFC 8707 audiences | Point a provider at an issuer and nothing else |
+| — | `spec/cxi.openapi.yaml`, the conformance kit, BCP 14, references, license and governance | A specification others can implement and test against |
 
 ### 0.2.0 to 0.3.0
 
@@ -517,3 +577,41 @@ All changes are additive: a 0.2.0 consumer works unchanged.
 | — | `graph`, `augment`, structured tables, A2A and chat passthrough | Context beyond search, and reach into LLM traffic |
 | — | `expand`, `max_per_document`, the `truncated` and `pii_redacted` flags, component health | Context assembly and operational readiness |
 | — | "Context" conformance level | Covers the new optional operations |
+
+---
+
+## 14. Governance and license
+
+- **License:** the specification text and `spec/cxi.openapi.yaml` are published under the Apache License 2.0. Anyone may implement CXI, in any language and under any license, without asking.
+- **Where it lives:** `CXI.md` and `spec/` in this repository. The specification evolves separately from `cx`, which is one implementation. Every release of either says which CXI version it targets.
+- **Proposing changes:** open an issue or pull request that changes `CXI.md` and, when message shapes change, `spec/cxi.openapi.yaml`, plus an entry in section 13. A change to a **MUST** needs a conformance check, or a reason why none is possible.
+- **Compatibility:** section 10. Before 1.0, a breaking change needs a minor version and a migration note. From 1.0 on, it needs a major version.
+- **Names:** following design principle 6, nothing on the wire carries this specification's name. Providers name their own event types and base paths.
+
+## 15. References
+
+### Normative
+
+- BCP 14: RFC 2119 and RFC 8174, requirement key words
+- RFC 3339, date and time on the Internet; RFC 3986, URI generic syntax; RFC 8259, JSON
+- RFC 6750, OAuth 2.0 bearer token usage
+- RFC 7517, JSON Web Key; RFC 7519, JSON Web Token
+- RFC 8615, well-known URIs
+- RFC 8693, OAuth 2.0 token exchange (the `act` claim)
+- RFC 9110, HTTP semantics (`Retry-After`)
+- RFC 9457, problem details for HTTP APIs
+- RFC 9728, OAuth 2.0 protected resource metadata
+- OpenAPI Specification 3.1; JSON Schema 2020-12
+- Model Context Protocol, including its authorization specification
+- Semantic Versioning 2.0.0
+
+### Informative
+
+- RFC 8414, OAuth 2.0 authorization server metadata; OpenID Connect Discovery 1.0
+- RFC 8707, resource indicators for OAuth 2.0
+- W3C Trace Context
+- CloudEvents 1.0 and its NATS protocol binding
+- Standard Webhooks
+- JSON-RPC 2.0; Agent2Agent (A2A) protocol
+- Container Network Interface (CNI), the model for this specification
+

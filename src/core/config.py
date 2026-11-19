@@ -29,7 +29,8 @@ class Config:
     spaces: dict[str, Space]
     issuer: str
     audience: str
-    jwks: str  # JWKS URL or local file
+    jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
+    resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
     db: str = ".cx/cx.db"  # sqlite file
     audit: str = ".cx/audit.jsonl"
     backend: str = "sqlite"  # sqlite | postgres | qdrant
@@ -116,7 +117,9 @@ def load(path: str | os.PathLike) -> Config:
              for section, keys in SECTIONS.items() for key in keys.split()
              if (value := ((raw.get(section) or {}) if section else raw).get(key)) is not None}
     ident = raw["identity"]
-    cfg = Config(spaces, ident["issuer"], ident["audience"], file(ident["jwks"]), **given)
+    jwks = ident.get("jwks", "auto")
+    cfg = Config(spaces, ident["issuer"], ident["audience"], jwks if jwks == "auto" else file(jwks),
+                 ident.get("resource"), **given)
     cfg.db, cfg.audit, cfg.url, cfg.golden = file(cfg.db), file(cfg.audit), file(cfg.url), file(cfg.golden)
     cfg.embedder, cfg.sync_interval = model(cfg.embedder), int(cfg.sync_interval)
     return cfg

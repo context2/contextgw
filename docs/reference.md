@@ -1,6 +1,6 @@
 # Context Gateway reference
 
-This is the detailed reference for Context Gateway 0.0.7, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.7. For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)
@@ -44,6 +44,21 @@ This is the detailed reference for Context Gateway 0.0.7, which follows [CXI 0.3
 | LLM context injection | `POST /cx/v1/augment` | gateways with a request callout: send a chat request, get it back with a cited context message added |
 | Chat passthrough | `POST /v1/chat/completions` (when `llm.upstream` is set) | point any gateway's LLM route at Context Gateway: it adds context, then forwards (streaming included) |
 | A2A | `/.well-known/agent-card.json`, JSON-RPC `message/send` at `/a2a` | agents delegating questions to Context Gateway |
+| Discovery | `/.well-known/context-provider` (public) | consumers finding every binding from the origin alone |
+
+Every binding speaks an open standard:
+
+| Concern | Standard |
+|---|---|
+| Errors | RFC 9457 problem details (`application/problem+json`), with a stable `code` and the `request_id` |
+| Authentication | JWT and JWKS (RFC 7519, 7517). Keys come from a file, a URL, or the issuer (`identity.jwks: auto`, using OpenID Connect Discovery or RFC 8414). Delegation uses RFC 8693 `act` |
+| Auth challenges | HTTP 401 with `WWW-Authenticate: Bearer resource_metadata=...` (RFC 6750), on REST and MCP alike, and OAuth 2.0 protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` (and `/mcp`). Set `identity.resource` to the public URL when behind a proxy |
+| Rate limits | `Retry-After` on 429 (RFC 9110) |
+| Tracing | W3C Trace Context: spans join the caller's `traceparent` (with the `otel` extra) |
+| Events | CloudEvents 1.0 on NATS: `cx.audit` events in binary mode, and ingest accepts plain JSON or CloudEvents |
+| Webhooks | Standard Webhooks signatures, or GitHub's `X-Hub-Signature-256` |
+| A2A | JSON-RPC 2.0 error codes, and no reply to notifications |
+| API description | OpenAPI 3.1 at `/cx/v1/openapi.json` |
 
 Context added to LLM requests is permission-filtered for the caller, cited as `[n]`, fenced as reference data, and marked when it looks like prompt injection.
 
@@ -90,7 +105,7 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 | Token quota | `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` shows what remains; past it, calls get `rate_limited` |
 | Result cache | `limits.cache_ttl` seconds. Entries are keyed by the request and the caller's grants, so callers never share one, and any write clears them |
 | Space versions | `GET /cx/v1/admin/spaces/{space}/versions`; `POST .../snapshot?label=`, `POST .../rollback?to=v3`, `POST .../resume`. CLI: `cx versions`, `cx snapshot`, `cx rollback --to`, `cx resume` |
-| Instant re-sync | Set `pipeline.webhook_secret`, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`. Requests must carry `X-Hub-Signature-256: sha256=<HMAC of the body>` (GitHub's format) |
+| Instant re-sync | Set `pipeline.webhook_secret`, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`. Requests must be signed as Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`; a `whsec_` secret is base64) or GitHub-style (`X-Hub-Signature-256: sha256=<HMAC of the body>`) |
 
 ### Space versions
 
@@ -179,7 +194,12 @@ events:
 
 ## Conformance
 
-Context Gateway meets every level of [CXI 0.3.0](../CXI.md#11-conformance). The test suite in `tests/` checks the rules that level demands (isolation, identity, token budgets, error codes, injection flags), and it runs in CI against every storage backend.
+Context Gateway meets every conformance level below. The test suite in `tests/` checks the rules each level demands (isolation, identity, token budgets, error codes, injection flags), and CI runs it against every storage backend. CI also runs the conformance kit against a live server. The kit can check any context provider:
+
+```bash
+pip install "context-gateway[conformance]"
+cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
+```
 
 | Level | Status |
 |---|---|
@@ -187,5 +207,6 @@ Context Gateway meets every level of [CXI 0.3.0](../CXI.md#11-conformance). The 
 | Standard | ✅ both bindings, token budget, filters, guardrail flags, hybrid search (with an embedder) |
 | Extended | ✅ get_related, ingest, delete_document, delegated identity |
 | Context | ✅ graph, augment, structured tables |
+| Memory | ✅ remember, recall, forget |
 
 `capabilities` reports the modes actually available: `keyword` alone, or `keyword`, `vector` and `hybrid` once an embedder is configured.

@@ -3,11 +3,11 @@
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from http import HTTPStatus
 from typing import Protocol
 from uuid import uuid4
 
 VERSION = "0.0.7"  # this product
-SPEC_VERSION = "0.3.0"  # version of the standard it implements
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503}
@@ -18,15 +18,20 @@ def request_id() -> str:
 
 
 class CXError(Exception):
-    """An error with a stable code; serialised identically by REST and MCP."""
+    """An error with a stable code, serialised identically by every binding as RFC 9457 problem details. `headers`
+    carries HTTP headers the error implies, such as Retry-After."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, headers: dict[str, str] | None = None):
         super().__init__(message)
         self.code, self.message, self.status = code, message, STATUS[code]
-        self.request_id = request_id()
+        self.request_id, self.headers = request_id(), headers or {}
 
     def body(self) -> dict:
-        return {"error": {"code": self.code, "message": self.message, "request_id": self.request_id}}
+        """Problem details (`type`, `title`, `status`, `detail`), with `code` and `request_id` as extension members.
+        The `error` member repeats them in the earlier shape, for older clients."""
+        return {"type": "about:blank", "title": HTTPStatus(self.status).phrase,
+                "status": self.status, "detail": self.message, "code": self.code, "request_id": self.request_id,
+                "error": {"code": self.code, "message": self.message, "request_id": self.request_id}}
 
 
 @dataclass(frozen=True)

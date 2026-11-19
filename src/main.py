@@ -20,8 +20,10 @@ ConfigFile = Annotated[str, typer.Option("-c", "--config", envvar="CX_CONFIG")]
 
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, config_path: ConfigFile = "cx.yaml"):
+    if ctx.invoked_subcommand == "conformance":  # checks a remote provider: no local configuration
+        return
     cfg = state["cfg"] = config.load(config_path)
-    if "://" not in cfg.jwks and not Path(cfg.jwks).exists():
+    if cfg.jwks not in (None, "auto") and "://" not in cfg.jwks and not Path(cfg.jwks).exists():
         security.ensure_dev_keys(Path(cfg.jwks).parent)
     if ctx.invoked_subcommand is None:  # bare `cx` serves
         serve()
@@ -126,3 +128,14 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
         sys.exit("token minting needs a local JWKS file (identity.jwks)")
     print(security.mint(Path(cfg.jwks).parent, sub, groups=group or [], act=act, aud=cfg.audience, iss=cfg.issuer,
                         ttl=ttl))
+
+
+@app.command()
+def conformance(url: str, token: Annotated[str, typer.Option(envvar="CX_TOKEN")],
+                restricted_token: Annotated[str | None, typer.Option(envvar="CX_RESTRICTED_TOKEN")] = None):
+    """Check a context provider at URL: discovery, schemas, errors, auth and isolation (`conformance` extra)."""
+    from cx.extensions.conformance import report, run
+
+    checks = run(url, token, restricted_token)
+    print(report(checks))
+    raise typer.Exit(0 if all(c.passed for c in checks) else 1)

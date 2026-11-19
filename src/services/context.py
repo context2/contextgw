@@ -2,13 +2,11 @@
 """The operations agents call. `Context` implements each once; REST, MCP and A2A only authenticate and pass through."""
 
 import copy
-import hashlib
-import hmac
 import json
 import re
 import threading
 from collections import Counter, deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache, wraps
@@ -22,11 +20,11 @@ import cx.extensions.telemetry as telemetry
 from cx.api.v1 import schemas as rq
 from cx.core import plugins
 from cx.core.config import Config
-from cx.core.model import SPEC_VERSION, VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
+from cx.core.model import VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
 from cx.db.crud import BaseStore
 from cx.db.models import diversify, highlights, mmr
 from cx.guardrails.content import guard
-from cx.guardrails.request import RateLimiter
+from cx.guardrails.request import RateLimiter, verify_webhook
 from cx.models.llm import chat
 from cx.services import memory
 from cx.services.ingest.pipeline import Pipeline
@@ -156,11 +154,19 @@ class Context:
 
     @operation(rq.Empty, audit=False)
     def capabilities(self, p, req) -> dict:
-        return {"spec_version": SPEC_VERSION, "provider": {"name": "cx", "version": VERSION},
+        return self.describe()
+
+    def describe(self) -> dict:
+        """What this provider supports; the public discovery document is a subset."""
+        return {"provider": {"name": "cx", "version": VERSION},
                 "operations": OPERATIONS,
                 "search": {"modes": self.modes, "max_top_k": self.cfg.max_top_k, "supports_token_budget": True,
                            "supports_filters": True, "filters": ["source", "updated_after"]},
-                "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1"}
+                "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1",
+                "endpoints": {"rest": "/cx/v1", "openapi": "/cx/v1/openapi.json", "mcp": "/mcp", "a2a": "/a2a",
+                              "agent_card": "/.well-known/agent-card.json",
+                              "discovery": "/.well-known/context-provider",
+                              "resource_metadata": "/.well-known/oauth-protected-resource"}}
 
     @operation(rq.Empty)
     def list_spaces(self, p, req) -> dict:
@@ -372,11 +378,11 @@ class Context:
         """The caller's daily token quota: the allowance, what remains and when it resets. Never blocked by it."""
         return {"agent": p.agent, **self.limiter.usage(p.agent)}
 
-    def webhook(self, space_id: str, body: bytes, signature: str | None) -> dict:
-        """A signed push from a source system (GitHub style, `sha256=<hex HMAC>`): sync that space in the background."""
-        secret = self.cfg.webhook_secret
-        expected = secret and "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-        if not expected or not hmac.compare_digest(expected, signature or "") or space_id not in self.cfg.spaces:
+    def webhook(self, space_id: str, body: bytes, headers: Mapping[str, str] | str | None) -> dict:
+        """A signed push from a source system (Standard Webhooks, or GitHub's signature header, which may be passed
+        alone): sync that space in the background."""
+        headers = {"x-hub-signature-256": headers or ""} if not isinstance(headers, Mapping) else headers
+        if not verify_webhook(self.cfg.webhook_secret, body, headers) or space_id not in self.cfg.spaces:
             raise CXError("unauthenticated", "invalid webhook signature")
         threading.Thread(target=self.pipeline.sync, kwargs={"spaces": [space_id]}, daemon=True).start()
         return {"space_id": space_id, "accepted": True}
@@ -429,7 +435,7 @@ class Context:
         return {"forgotten": [c.chunk_id for c in mine]}
 
     def health(self) -> dict:
-        return {"status": "ok", "version": VERSION, "spec_version": SPEC_VERSION,
+        return {"status": "ok", "version": VERSION,
                 "components": {"store": self.cfg.backend, **{k: state() for k, state in self.components.items()}}}
 
     # Assembly

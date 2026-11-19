@@ -12,11 +12,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
-from fastmcp.exceptions import ToolError
 from joserfc.jwk import RSAKey
 
 from cx.core.model import CXError, Principal
@@ -199,7 +199,7 @@ def test_an_audience_list_naming_this_provider_is_accepted(cfg, claims_token):
     assert authenticate(f"Bearer {claims_token(aud=['other', cfg.audience])}", cfg).agent == "dev-assistant"
 
 
-# Delegated identity (RFC 8693 `act`; CXI 6.1: `sub` is the agent, `act.sub` the user)
+# Delegated identity (RFC 8693 `act`: `sub` is the agent, `act.sub` the user it acts for)
 
 def test_act_claim_makes_the_user_the_delegating_party(cfg, claims_token):
     p = authenticate(f"Bearer {claims_token(act={'sub': 'alice'}, groups=['engineering'])}", cfg)
@@ -257,9 +257,11 @@ def test_identity_headers_never_change_the_token_identity(client, auth):
 
 
 async def test_mcp_ignores_identity_headers(server_url, auth):  # noqa: F811
-    async with mcp(server_url, SPOOF) as c:
-        with pytest.raises(ToolError, match="unauthenticated"):
-            await c.call_tool("list_spaces", {})
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
+    async with httpx.AsyncClient() as http:  # rejected at the HTTP layer before any MCP session starts
+        r = await http.post(server_url, json=init, headers={**SPOOF, "Accept": "application/json, text/event-stream"})
+    assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Bearer resource_metadata=")
     async with mcp(server_url, {**SPOOF, **auth("random-bot")}) as c:
         spaces = (await c.call_tool("list_spaces", {})).structured_content["spaces"]
         assert [s["space_id"] for s in spaces] == ["company"]
