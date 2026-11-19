@@ -2,6 +2,7 @@
 """0.0.7 · 4. Security auditing: successes and denials, agent and user attribution, policy decisions, and no
 sensitive data in the log. Each test runs on every available storage backend."""
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -127,3 +128,49 @@ def test_tokens_never_reach_the_audit_log(cfg, auth):
     log = Path(cfg.audit).read_text()
     token = headers["Authorization"].split()[1]
     assert token not in log and token.split(".")[1] not in log and "Bearer" not in log
+
+
+def test_audit_records_join_their_otel_trace(sctx, monkeypatch):
+    """Each record names the trace it ran in, and goes out as an OTel log event in that trace."""
+    sdk = pytest.importorskip("opentelemetry.sdk.trace")
+    from opentelemetry.sdk._logs import LoggerProvider
+    from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    import cx.extensions.telemetry as telemetry
+
+    spans, events = InMemorySpanExporter(), InMemoryLogRecordExporter()
+    tracing = sdk.TracerProvider()
+    tracing.add_span_processor(SimpleSpanProcessor(spans))
+    logging = LoggerProvider()
+    logging.add_log_record_processor(SimpleLogRecordProcessor(events))
+    monkeypatch.setattr(telemetry, "_tracer", tracing.get_tracer("cx"))
+    monkeypatch.setattr(telemetry, "_events", logging.get_logger("cx.audit"))
+
+    out = sctx.search(DEV, {"query": "deploy rollback"})
+    with pytest.raises(CXError):
+        sctx.search(OUTSIDER, {"query": "budget", "spaces": ["finance"]})
+
+    span = next(s for s in spans.get_finished_spans() if s.name == "cx.search")
+    line = [r for r in audit_lines(sctx) if r["request_id"] == out["request_id"]][0]
+    assert line["trace_id"] == format(span.context.trace_id, "032x")
+    assert line["span_id"] == format(span.context.span_id, "016x")
+
+    ok, denied = [e.log_record for e in events.get_finished_logs()][-2:]
+    assert ok.event_name == "cx.audit" and ok.body == "search" and ok.severity_text == "INFO"
+    assert ok.trace_id == span.context.trace_id and ok.attributes["cx.request_id"] == out["request_id"]
+    assert list(ok.attributes["cx.document_ids"]) == line["document_ids"]
+    assert denied.severity_text == "WARN" and denied.attributes["cx.error"] == "forbidden"
+    attributes = {key: list(v) if isinstance(v, tuple) else v for key, v in ok.attributes.items()}
+    assert "deploy rollback" not in json.dumps(attributes)  # never the query
+
+
+def test_audit_records_filter_by_time_range(sctx):
+    sctx.search(DEV, {"query": "deploy rollback"})
+    now = datetime.now(UTC)
+    recent = sctx.admin_audit(ADMIN, {"since": (now - timedelta(minutes=1)).isoformat()})["records"]
+    assert recent and all(datetime.fromisoformat(r["ts"]) >= now - timedelta(minutes=1) for r in recent)
+    assert sctx.admin_audit(ADMIN, {"until": (now - timedelta(days=1)).isoformat()})["records"] == []
+    with pytest.raises(CXError):  # a time without a zone is ambiguous
+        sctx.admin_audit(ADMIN, {"since": "2026-01-01T00:00:00"})

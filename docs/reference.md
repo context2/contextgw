@@ -54,7 +54,7 @@ Every binding speaks an open standard:
 | Authentication | JWT and JWKS (RFC 7519, 7517). Keys come from a file, a URL, or the issuer (`identity.jwks: auto`, using OpenID Connect Discovery or RFC 8414). Delegation uses RFC 8693 `act` |
 | Auth challenges | HTTP 401 with `WWW-Authenticate: Bearer resource_metadata=...` (RFC 6750), on REST and MCP alike, and OAuth 2.0 protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` (and `/mcp`). Set `identity.resource` to the public URL when behind a proxy |
 | Rate limits | `Retry-After` on 429 (RFC 9110) |
-| Tracing | W3C Trace Context: spans join the caller's `traceparent` (with the `otel` extra) |
+| Tracing | W3C Trace Context: spans join the caller's `traceparent`, and each audit record carries its `trace_id` and `span_id` and is exported as an OTel log event (`cx.audit`) beside the spans (with the `otel` extra) |
 | Events | CloudEvents 1.0 on NATS: `cx.audit` events in binary mode, and ingest accepts plain JSON or CloudEvents |
 | Webhooks | Standard Webhooks signatures, or GitHub's `X-Hub-Signature-256` |
 | A2A | JSON-RPC 2.0 error codes, and no reply to notifications |
@@ -100,7 +100,7 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 | Need | How |
 |---|---|
 | Sync status and memory counts | `GET /cx/v1/admin/status` (admins: the `admin` grants in `cx.yaml`) |
-| Audit log | `GET /cx/v1/admin/audit?agent=&user=&op=&limit=`, newest first |
+| Audit log | `GET /cx/v1/admin/audit?agent=&user=&op=&since=&until=&limit=`, newest first; `since` and `until` are ISO 8601 times with a zone |
 | Re-index everything | `POST /cx/v1/admin/sync?force=true` |
 | Token quota | `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` shows what remains; past it, calls get `rate_limited` |
 | Result cache | `limits.cache_ttl` seconds. Entries are keyed by the request and the caller's grants, so callers never share one, and any write clears them |
@@ -120,17 +120,27 @@ cx token console-admin --group cx-admins   # sign in with a token carrying an ad
 console:
   enabled: true        # serve /console and its admin endpoints
   allow_install: false # let admins install optional modules from the console; runs pip on this host
+  demo: false          # demo only: the console opens with no sign-in, as an admin (needs a local identity.jwks)
   path: console/dist
+  spaces_file: .cx/console-spaces.yaml  # spaces created in the console; cx.yaml is never rewritten
+  uploads_dir: .cx/uploads  # files uploaded in the console, a folder per space
+  files_root: .        # folder sources must be inside this folder
 ```
+
+Spaces can be created and edited in the console, with data sources: a folder, GitHub, Confluence or any JSON API, each with a connection test. They are saved to `spaces_file`, loaded at startup, applied at once and synced in the background. Spaces from cx.yaml can be edited too: the change is saved as an override in `spaces_file` (cx.yaml is never rewritten), their own sources are kept or disconnected by position so their credentials never pass through the console, and `POST /cx/v1/admin/console/spaces/{id}/reset` returns one to exactly what cx.yaml says. Disconnecting a source removes the documents it brought in. Deleting a cx.yaml space is remembered across restarts, and the Spaces page offers to restore it (`GET /cx/v1/admin/console/spaces-removed` lists them). Uploads are a data source (`{type: upload}`): each space that connects one gets a folder under `uploads_dir`, managed from the console (`GET|POST|DELETE /cx/v1/admin/console/spaces/{id}/files`, `POST …/folders`), and indexed like a folder source under the source name `upload`. Any document can be read (`GET …/documents/{document_id}`, content after the guardrails, audited) and an uploaded or pushed one removed (`DELETE …/documents/{document_id}`). The guardrail chain set in the console is saved to the same file and replaces `pipeline.guardrails` at startup. So do the other guardrail layers edited in the console (`PUT /cx/v1/admin/console/guardrails/settings`): identity (`auth.issuer`, `audience`, `jwks`), authorization (`policy`, `admin`) and request limits (`rate_per_minute`, `tokens_per_day`, `rate_store`, `webhook_secret`). A change that would refuse the admin making it, by their token or their admin grant, is rejected; URLs with passwords and secrets are only accepted as `env:NAME` references. The console itself never shows cx.yaml: it is the starting configuration, and everything the console can change is changed there. Tokens and auth headers are only accepted as `env:NAME` references, so no secret is ever written to the file.
 
 | Page | What it does |
 |---|---|
-| Overview | Health, spaces, documents and memories |
-| Spaces | Sync now; snapshot, roll back and resume versions |
+| Overview | Spaces, guardrails, modules and recent activity |
+| Spaces | Documents, data sources (connect, disconnect, reconnect), access, and snapshot, roll back and resume versions. Updates live |
 | Try search | Search as the signed-in principal, permissions and guardrails applied |
-| Guardrails | Turn guardrails on or off live (until restart), and try the chain on sample text |
-| Modules | Each provider, guardrail, model and extension: whether it is installed and in use; install optional ones |
+| Guardrails | Order the chain and turn guardrails on or off, saved and applied at once, and try it on sample text |
+| Modules | Optional bundles, whether they are installed and in use, and installing them |
+| Marketplace | Every store, connector, parser, guardrail, model and extension by category, with an action for each where the console has one (add or remove a guardrail, connect a source, install a module) |
 | Audit log | Recent records, filtered by agent or operation |
+| Settings | Health, version, addresses (console, API, MCP) and components, plus a per-browser switch for live updates |
+
+The console keeps itself current over server-sent events from `GET /cx/v1/admin/console/events` (admin only): a `changed` event follows every write and every finished sync, so there is no sync button.
 
 Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant and is audited like any other operation. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is set. For development, `cd console && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
 
@@ -197,7 +207,7 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Access policy | `grants` (YAML) | `opa` (fails closed) | — |
 | Rate limits | off | per agent, in-process or shared through Valkey | `.[valkey]` |
 | Events | off | NATS: `cx.ingest` in, `cx.audit` out | `.[nats]` |
-| Telemetry | off | OpenTelemetry spans over OTLP | `.[otel]` |
+| Telemetry | off | OpenTelemetry spans and audit events over OTLP | `.[otel]` |
 | Analyzer | `english` | `simple`, `snowball:<language>` | `.[multilingual]` |
 | Contextualizer | `lead` | `none`, `llm` | — |
 | Entity extractor | `links` | `llm` | — |
@@ -224,7 +234,7 @@ events:
 Context Gateway meets every conformance level below. The test suite in `tests/` checks the rules each level demands (isolation, identity, token budgets, error codes, injection flags), and CI runs it against every storage backend. CI also runs the conformance kit against a live server. The kit can check any context provider:
 
 ```bash
-pip install "context-gateway[conformance]"
+pip install "cx[conformance]"
 cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
 ```
 

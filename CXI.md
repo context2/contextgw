@@ -516,7 +516,7 @@ In every case, the gateway **MUST** forward (or exchange) a valid token so that 
 The reference conformance kit checks any provider over HTTP. It works through discovery and validates every response against the spec's schemas:
 
 ```bash
-pip install "context-gateway[conformance]"
+pip install "cx[conformance]"
 cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
 ```
 

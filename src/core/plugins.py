@@ -14,7 +14,8 @@ def _names(module: str, **classes: str) -> dict[str, str]:
 
 PARSERS, ENRICH, LLM = "services.ingest.parsers", "services.ingest.enrich", "models.enrich"
 BUILTIN: dict[str, dict[str, str]] = {
-    "connector": {**_names("providers.files", files="FilesConnector"), **_names("providers.apis", json="JsonConnector"),
+    "connector": {**_names("providers.files", files="FilesConnector", upload="UploadsConnector"),
+                  **_names("providers.apis", json="JsonConnector"),
                   **_names("providers.saas", github="GitHubConnector", confluence="ConfluenceConnector")},
     "parser": {**_names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser"),
                **_names("models.docling", docling="DoclingParser")},

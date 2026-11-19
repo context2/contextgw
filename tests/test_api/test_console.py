@@ -6,10 +6,14 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from cx.extensions import console
+from cx.extensions import console_spaces as spaces
 from cx.gateway.main import build_app
+
+from ..conftest import ROOT
 
 BASE = "/cx/v1/admin/console"
 
@@ -32,9 +36,10 @@ def admin(auth):
     return auth("ops-bot", groups=["cx-admins"])
 
 
-def test_console_is_off_by_default(client, admin):
-    assert client.get(f"{BASE}/modules", headers=admin).status_code == 404
-    assert "console" not in client.get("/console/").text.lower()
+def test_console_is_off_by_default(cfg, admin):
+    with TestClient(build_app(replace(cfg, console_enabled=False))) as client:
+        assert client.get(f"{BASE}/modules", headers=admin).status_code == 404
+        assert "console" not in client.get("/console/").text.lower()
 
 
 def test_console_serves_the_ui_and_needs_admin(cfg, dist, admin, auth):
@@ -45,18 +50,32 @@ def test_console_serves_the_ui_and_needs_admin(cfg, dist, admin, auth):
         assert c.get(f"{BASE}/modules", headers=admin).status_code == 200
 
 
+def test_demo_token_is_off_unless_demo_is_set(cfg, dist):
+    with app_for(cfg, dist, console_demo=False) as c:
+        assert c.get("/cx/v1/console/demo-token").status_code == 404
+
+
+def test_demo_token_signs_the_console_in_as_an_admin(cfg, dist):
+    with app_for(cfg, dist, console_demo=True) as c:
+        token = c.get("/cx/v1/console/demo-token").json()["token"]
+        assert c.get(f"{BASE}/modules", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
 def test_modules_list_every_part_and_its_status(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/modules", headers=admin).json()
     parts = {(m["module"], m["kind"], m["name"]): m for m in view["modules"]}
     assert parts[("guardrails", "guardrail", "secrets-redaction")]["active"] is True
     assert parts[("guardrails", "guardrail", "pii-redaction")]["active"] is False
-    assert parts[("providers", "store", "sqlite")] == {"module": "providers", "kind": "store", "name": "sqlite",
-                                                           "extra": None, "installed": True, "active": True}
+    sqlite = parts[("providers", "store", "sqlite")]
+    assert (sqlite["extra"], sqlite["installed"], sqlite["active"]) == (None, True, True) and sqlite["description"]
+    assert all(m["description"] for m in view["modules"])  # every part says what it does
     assert parts[("models", "embedder", "sentence-transformers")]["extra"] == "vector"
     assert {m["module"] for m in view["modules"]} == {"providers", "guardrails", "models", "extensions", "core"}
     extras = {x["name"] for x in view["extras"]}
     assert {"vector", "postgres", "presidio"} <= extras and not {"all", "dev"} & extras
+    presidio = next(x for x in view["extras"] if x["name"] == "presidio")
+    assert presidio["title"] == "Presidio PII detection" and presidio["enables"] == ["guardrail: presidio-pii"]
     assert view["install_enabled"] is False
 
 
@@ -65,7 +84,7 @@ def test_installing_is_off_unless_allowed(cfg, dist, admin, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or None)
     with app_for(cfg, dist) as c:
         r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
-    assert r.status_code == 403 and "allow_install" in r.json()["detail"] and calls == []
+    assert r.status_code == 403 and "turned off" in r.json()["detail"] and calls == []
 
 
 def test_installing_runs_pip_for_the_extras_own_requirements(cfg, dist, admin, monkeypatch):
@@ -111,6 +130,24 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
         assert bad.status_code == 400
         engineer = auth("dev-assistant", groups=["engineering"])
         assert c.put(f"{BASE}/guardrails", json={"guardrails": []}, headers=engineer).status_code == 403
+    with app_for(cfg, dist) as c:  # a restart keeps the chain saved in the console
+        assert c.get(f"{BASE}/guardrails", headers=admin).json()["active"] == chain
+
+
+def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
+    cfg = replace(cfg, rate_per_minute=60, webhook_secret="whsec_topsecret",
+                  policy={"type": "opa", "url": "https://bot:pa55@opa:8181/v1/data/cx/allow"})
+    with app_for(cfg, dist) as c:
+        cfg.rate_store = "valkey://:hunter2@cache:6379/0"  # after start: the limiter would connect to it
+        view = c.get(f"{BASE}/guardrails", headers=admin).json()
+    layers = {layer["id"]: {g["name"]: g for g in layer["guardrails"]} for layer in view["layers"]}
+    assert list(layers) == ["identity", "authorization", "request"]  # request order; content is the chain
+    assert layers["identity"]["token-verification"]["settings"]["audience"] == cfg.audience
+    assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Open Policy Agent"
+    assert layers["request"]["rate-limit"]["on"] and not layers["request"]["token-quota"]["on"]
+    assert layers["request"]["webhook-signatures"]["on"]
+    shown = json.dumps(view)
+    assert "hunter2" not in shown and "pa55" not in shown and "whsec_topsecret" not in shown
 
 
 def test_console_actions_are_audited_without_content(cfg, dist, admin):
@@ -127,3 +164,345 @@ def test_a_missing_build_does_not_stop_the_server(cfg, tmp_path, admin):
     with app_for(cfg, tmp_path / "not-built") as c:
         assert c.get("/console/").status_code != 200
         assert c.get(f"{BASE}/modules", headers=admin).status_code == 200
+
+
+def test_a_space_shows_its_documents_access_and_sources(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
+        missing = c.get(f"{BASE}/spaces/nope", headers=admin)
+        engineer = c.get(f"{BASE}/spaces/engineering", headers=auth("dev-assistant", groups=["engineering"]))
+    docs = {d["document_id"]: d for d in view["documents"]}
+    assert view["name"] == "Engineering" and view["read"] == ["group:engineering", "agent:dev-assistant"]
+    assert docs["security-incident-review"]["read"] == ["group:security"]  # admins see restricted documents too
+    assert all("content" not in d and "text" not in d for d in view["documents"])
+    assert view["sources"][0]["type"] == "files" and view["active"]
+    assert missing.status_code == 404 and engineer.status_code == 403
+
+
+def test_sources_never_show_credentials():
+    token = "ghp_" + "S" * 36
+    assert console._source({"type": "github", "repo": "acme/docs", "token": token}) == {"type": "github",
+                                                                                         "target": "acme/docs"}
+    feed = console._source({"type": "json", "url": "https://api.example.com/items?api_key=k3y&page=1"})
+    assert feed == {"type": "json", "target": "https://api.example.com/items?page=1"}
+    wiki = console._source({"type": "confluence", "base_url": "https://bot:pw@wiki.example.com", "space_key": "ENG"})
+    assert "pw" not in json.dumps(wiki) and "wiki.example.com" in wiki["target"]
+
+
+# Spaces and data sources managed from the console
+
+@pytest.fixture
+def docs_root(tmp_path):
+    root = tmp_path / "sources"
+    (root / "handbook").mkdir(parents=True)
+    (root / "handbook" / "leave.md").write_text("# Leave policy\n\nStaff get twenty days of zebraquokka leave.")
+    return root
+
+
+def console_app(cfg, dist, root, **more):
+    return app_for(cfg, dist, console_files_root=str(root), console_spaces_file=str(root.parent / "spaces.yaml"),
+                   **more)
+
+
+def wait_for(check, seconds=5.0):
+    import time
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+HANDBOOK = {"space_id": "handbook", "name": "Handbook", "description": "People policies", "read": ["*"],
+            "write": ["group:cx-admins"], "chunker": "headings", "sources": [{"type": "files", "path": "handbook"}]}
+
+
+def test_create_a_space_with_a_folder_source(cfg, dist, docs_root, admin, auth):
+    with console_app(cfg, dist, docs_root) as c:
+        assert c.post(f"{BASE}/spaces", json=HANDBOOK, headers=admin).status_code == 201
+
+        def found():
+            r = c.post("/cx/v1/search", json={"query": "zebraquokka", "mode": "keyword"}, headers=auth("random-bot"))
+            return [x["document_id"] for x in r.json()["results"]] == ["leave"]
+
+        assert wait_for(found)  # synced in the background, readable by everyone as configured
+        view = c.get(f"{BASE}/spaces/handbook", headers=admin).json()
+        assert view["managed"] == "console" and view["editable_sources"] == [{"type": "files", "path": "handbook"}]
+        assert c.get(f"{BASE}/spaces/engineering", headers=admin).json()["managed"] == "config"
+    saved = yaml.safe_load((docs_root.parent / "spaces.yaml").read_text())
+    assert saved["spaces"]["handbook"]["name"] == "Handbook"
+    assert "handbook" not in yaml.safe_load(Path(ROOT / "cx.yaml").read_text())["spaces"]  # cx.yaml untouched
+    with console_app(cfg, dist, docs_root) as c:  # a restart brings it back
+        assert wait_for(lambda: c.get(f"{BASE}/spaces/handbook", headers=admin).status_code == 200)
+
+
+def test_spaces_are_validated(cfg, dist, docs_root, admin):
+    bad = [
+        {**HANDBOOK, "sources": [{"type": "files", "path": "../../.."}]},  # outside the folder root
+        {**HANDBOOK, "sources": [{"type": "files", "path": "/etc"}]},
+        {**HANDBOOK, "sources": [{"type": "github", "repo": "acme/docs", "token": "ghp_" + "x" * 36}]},  # a raw secret
+        {**HANDBOOK, "sources": [{"type": "json", "name": "feed", "url": "https://x.example",
+                                  "headers": {"Authorization": "Bearer abc"}}]},  # a raw header value
+        {**HANDBOOK, "space_id": "Bad Id"}, {**HANDBOOK, "space_id": "_memory"},
+        {**HANDBOOK, "space_id": "engineering"},
+        {**HANDBOOK, "read": ["everyone"]}, {**HANDBOOK, "read": []},
+        {**HANDBOOK, "sources": [{"type": "files", "path": "handbook"}, {"type": "files", "path": "handbook"}]},
+    ]
+    with console_app(cfg, dist, docs_root) as c:
+        for body in bad:
+            r = c.post(f"{BASE}/spaces", json=body, headers=admin)
+            assert r.status_code == 400, (body, r.json())
+    # An env reference is accepted (checked offline: creating the space would sync from GitHub).
+    github = {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}
+    assert spaces.SpaceConfig.model_validate({**HANDBOOK, "space_id": "code", "sources": [github]})
+
+
+def test_console_spaces_change_and_deleting_removes_documents(cfg, dist, docs_root, admin, auth):
+    with console_app(cfg, dist, docs_root) as c:
+        missing = {**HANDBOOK, "space_id": "nope", "sources": []}
+        assert c.put(f"{BASE}/spaces/nope", json=missing, headers=admin).status_code == 404
+        c.post(f"{BASE}/spaces", json=HANDBOOK, headers=admin)
+        assert wait_for(lambda: c.get(f"{BASE}/spaces/handbook", headers=admin).json()["documents"])
+        narrowed = {**HANDBOOK, "read": ["group:hr"]}
+        assert c.put(f"{BASE}/spaces/handbook", json=narrowed, headers=admin).status_code == 200
+        r = c.post("/cx/v1/search", json={"query": "zebraquokka", "mode": "keyword"}, headers=auth("random-bot"))
+        assert r.json()["results"] == []  # the narrower access applies at once
+        assert c.post(f"{BASE}/spaces", json=HANDBOOK, headers=auth("dev-assistant")).status_code == 403
+        assert c.delete(f"{BASE}/spaces/handbook", headers=admin).json()["deleted"] is True
+        assert c.get(f"{BASE}/spaces/handbook", headers=admin).status_code == 404
+        hr = auth("hr-bot", groups=["hr"])
+        r = c.post("/cx/v1/search", json={"query": "zebraquokka", "mode": "keyword"}, headers=hr)
+        assert r.json()["results"] == []
+    ops = [json.loads(line)["op"] for line in Path(cfg.audit).read_text().splitlines()]
+    assert {"console_create_space", "console_update_space", "console_delete_space"} <= set(ops)
+
+
+def test_trying_a_source(cfg, dist, docs_root, admin):
+    with console_app(cfg, dist, docs_root) as c:
+        folder = {"source": {"type": "files", "path": "handbook"}}
+        ok = c.post(f"{BASE}/sources/test", json=folder, headers=admin).json()
+        assert ok["ok"] is True and ok["documents"] == [{"document_id": "leave", "title": "Leave"}]
+        failing = {"type": "json", "name": "feed", "url": "http://127.0.0.1:9/items?api_key=s3cr3tkey"}
+        bad = c.post(f"{BASE}/sources/test", json={"source": failing}, headers=admin).json()
+        assert bad["ok"] is False and "s3cr3tkey" not in bad["error"]
+
+
+def test_the_event_stream_is_admin_only(cfg, dist, auth):
+    with app_for(cfg, dist) as c:
+        engineer = c.get(f"{BASE}/events", headers=auth("dev-assistant", groups=["engineering"]))
+    assert engineer.status_code == 403
+
+
+def test_the_event_stream_announces_writes_and_syncs():
+    import asyncio
+    from types import SimpleNamespace
+
+    pipeline = SimpleNamespace(changed=lambda: None, status={})
+    changes = console.Changes(SimpleNamespace(pipeline=pipeline))
+    ticks = iter([False, False, False, True])
+
+    class Browser:
+        async def is_disconnected(self):
+            disconnected = next(ticks)
+            if not disconnected:
+                pipeline.changed() if pipeline.status else pipeline.status.update(a={"synced_at": "now"})
+            return disconnected
+
+    async def collect():
+        return [event async for event in console.stream(changes, Browser(), every=0, keepalive=99)]
+
+    events = asyncio.run(collect())
+    assert events[0].startswith("retry:") and "event: ready" in events[0]
+    assert [e.split("\n")[0] for e in events[1:]] == ["event: changed"] * 3
+    assert json.loads(events[-1].split("data: ")[1]) == {"version": 2}
+
+
+def test_cx_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs_root, admin, auth):
+    from copy import deepcopy
+    original = yaml.safe_load(Path(ROOT / "cx.yaml").read_text())
+    fresh = lambda: deepcopy(cfg.spaces)  # noqa: E731 -- each start reads cx.yaml afresh
+    with console_app(cfg, dist, docs_root, spaces=fresh()) as c:
+        view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
+        assert view["managed"] == "config" and view["overridden"] is False
+        assert view["inherited_sources"][0] == {"index": 0, "type": "files", "target": view["sources"][0]["target"],
+                                                "kept": True}
+        assert view["documents"]
+        engineer = auth("dev-assistant", groups=["engineering"])
+
+        # Narrow access, keep its own folder, and connect a JSON API from the console.
+        changed = {"space_id": "engineering", "name": "Engineering", "read": ["group:engineering"],
+                   "write": [], "chunker": "headings", "inherited": [0], "sources": [{"type": "json", "name": "feed",
+                   "url": "http://127.0.0.1:9/items"}]}
+        assert c.put(f"{BASE}/spaces/engineering", json=changed, headers=admin).status_code == 200
+        view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
+        assert view["overridden"] is True and view["read"] == ["group:engineering"]
+        assert [s["type"] for s in view["sources"]] == ["files", "json"]
+        assert view["editable_sources"][0]["name"] == "feed"
+        assert c.get(f"{BASE}/spaces/engineering", headers=engineer).status_code == 403  # still admin-only view
+
+        # Disconnecting its cx.yaml folder removes the documents that came from it.
+        assert c.put(f"{BASE}/spaces/engineering", json={**changed, "inherited": [], "sources": []},
+                     headers=admin).status_code == 200
+        view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
+        assert view["documents"] == [] and view["inherited_sources"][0]["kept"] is False
+
+        # Reset brings back exactly what cx.yaml says.
+        assert c.post(f"{BASE}/spaces/engineering/reset", headers=admin).json()["reset"] is True
+        assert wait_for(lambda: c.get(f"{BASE}/spaces/engineering", headers=admin).json()["documents"])
+        view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
+        assert view["overridden"] is False and view["read"] == original["spaces"]["engineering"]["read"]
+        assert c.post(f"{BASE}/spaces/handbook/reset", headers=admin).status_code == 400  # not in cx.yaml
+
+        # Deleting a cx.yaml space sticks across restarts, though cx.yaml still lists it.
+        assert c.delete(f"{BASE}/spaces/engineering", headers=admin).json()["deleted"] is True
+    with console_app(cfg, dist, docs_root, spaces=fresh()) as c:
+        assert c.get(f"{BASE}/spaces/engineering", headers=admin).status_code == 404
+        assert c.get(f"{BASE}/spaces-removed", headers=admin).json()["spaces"] == ["engineering"]
+        assert c.post(f"{BASE}/spaces/engineering/reset", headers=admin).json()["reset"] is True
+        assert c.get(f"{BASE}/spaces/engineering", headers=admin).status_code == 200
+        assert c.get(f"{BASE}/spaces-removed", headers=admin).json()["spaces"] == []
+
+
+def test_inherited_sources_must_exist():
+    from types import SimpleNamespace
+
+    from cx.core.config import Space
+    ctx = SimpleNamespace(_yaml_spaces={"eng": Space("eng", "Eng", path="/docs")})
+    config = spaces.SpaceConfig.model_validate({**HANDBOOK, "space_id": "eng", "inherited": [3], "sources": []})
+    with pytest.raises(Exception, match="inherited"):
+        spaces._check(ctx, config)
+    clash = spaces.SpaceConfig.model_validate({**HANDBOOK, "space_id": "eng", "inherited": [0]})
+    with pytest.raises(Exception, match="own name"):
+        spaces._check(ctx, clash)  # its cx.yaml folder and a console folder would both be "files"
+
+
+EDITABLE = ("issuer", "audience", "jwks", "policy", "admin")
+
+
+def security_of(c, headers) -> dict:
+    return c.get(f"{BASE}/guardrails", headers=headers).json()["settings"]
+
+
+def test_identity_authorization_and_limits_change_live_and_persist(cfg, dist, admin, auth, monkeypatch):
+    monkeypatch.setenv("CX_TEST_HOOK", "whsec_live_value")
+    engineer = auth("dev-assistant", groups=["engineering"])
+    with app_for(cfg, dist) as c:
+        start = security_of(c, admin)
+        assert start["admin"] == cfg.admin and start["webhook_secret"] is None
+        change = {**{k: start[k] for k in EDITABLE}, "rate_per_minute": 2, "webhook_secret": "env:CX_TEST_HOOK",
+                  "admin": [*start["admin"], "group:security"]}
+        out = c.put(f"{BASE}/guardrails/settings", json=change, headers=admin)
+        assert out.status_code == 200, out.text
+        assert out.json()["rate_per_minute"] == 2 and out.json()["webhook_secret"] == "env:CX_TEST_HOOK"
+        codes = [c.post("/cx/v1/search", json={"query": "deploy"}, headers=engineer).status_code for _ in range(3)]
+        assert codes == [200, 200, 429]  # the new limit applies at once
+        assert c.put(f"{BASE}/guardrails/settings", json=change, headers=engineer).status_code == 403
+    saved = Path(replace(cfg).console_spaces_file).read_text()
+    assert "env:CX_TEST_HOOK" in saved and "whsec_live_value" not in saved  # a reference, never the secret
+    with app_for(cfg, dist) as c:  # a restart keeps them
+        after = security_of(c, admin)
+        assert after["rate_per_minute"] == 2 and "group:security" in after["admin"] and after["webhook_secret_set"]
+        layers = {g["name"]: g for layer in c.get(f"{BASE}/guardrails", headers=admin).json()["layers"]
+                  for g in layer["guardrails"]}
+        assert layers["rate-limit"]["on"] and layers["webhook-signatures"]["on"]
+
+
+def test_settings_that_would_lock_out_or_leak_are_refused(cfg, dist, admin):
+    with app_for(cfg, dist) as c:
+        start = security_of(c, admin)
+        base = {k: start[k] for k in EDITABLE}
+        for change in ({"audience": "another-gateway"}, {"issuer": "https://elsewhere.example"},
+                       {"admin": ["group:nobody"]}):
+            refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
+            assert refused.status_code == 400, change
+        for change in ({"policy": "opa"}, {"policy": "opa", "opa_url": "https://bot:pw@opa:8181/v1/data/cx/allow"},
+                       {"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
+            refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
+            assert refused.status_code in (400, 422), change
+        assert security_of(c, admin) == start  # nothing changed
+
+
+def test_key_sets_are_named_briefly(tmp_path, monkeypatch):
+    from cx.extensions.console_security import key_set
+    monkeypatch.chdir(tmp_path)
+    assert key_set(str(tmp_path / ".cx" / "jwks.json")) == ("Key file", ".cx/jwks.json")  # relative to where cx runs
+    assert key_set("/etc/cx/jwks.json") == ("Key file", "/etc/cx/jwks.json")
+    assert key_set("https://bot:pw@idp.example/jwks.json") == ("JWKS URL", "https://idp.example/jwks.json")
+    assert key_set("auto") == ("Discovered from the issuer", None)
+
+
+def b64(text: str) -> str:
+    import base64
+    return base64.b64encode(text.encode()).decode()
+
+
+def uploads_app(cfg, dist, tmp_path):
+    return app_for(cfg, dist, console_uploads_dir=str(tmp_path / "uploads"))
+
+
+def with_uploads(c, admin, space_id="handbook"):
+    space = {"space_id": space_id, "name": "Handbook", "read": ["group:engineering"], "sources": [{"type": "upload"}]}
+    assert c.post(f"{BASE}/spaces", json=space, headers=admin).status_code == 201
+
+
+def test_folders_and_uploads_through_an_upload_source(cfg, dist, admin, auth, tmp_path):
+    engineer = auth("dev-assistant", groups=["engineering"])
+    with uploads_app(cfg, dist, tmp_path) as c:
+        assert c.get(f"{BASE}/spaces/engineering/files", headers=admin).json()["connected"] is False
+        refused = c.post(f"{BASE}/spaces/engineering/folders", json={"name": "x"}, headers=admin)
+        assert refused.status_code == 400  # uploading needs an Upload source
+        with_uploads(c, admin)
+        empty = c.get(f"{BASE}/spaces/handbook/files", headers=admin).json()
+        assert (empty["connected"], empty["folders"], empty["files"]) == (True, [], [])
+        assert c.post(f"{BASE}/spaces/handbook/folders", json={"name": "Runbooks"}, headers=admin).status_code == 201
+        assert c.post(f"{BASE}/spaces/handbook/folders", json={"name": "Runbooks"}, headers=admin).status_code == 400
+        files = [{"name": "release.md", "data": b64("# Release checklist\n\nTag, build, then canary for an hour.")},
+                 {"name": "notes.exe", "data": b64("nope")}]
+        out = c.post(f"{BASE}/spaces/handbook/files", json={"folder": "Runbooks", "files": files}, headers=admin)
+        assert out.status_code == 201, out.text
+        assert [r["ok"] for r in out.json()["files"]] == [True, False]
+
+        def found():
+            hits = c.post("/cx/v1/search", json={"query": "canary for an hour"}, headers=engineer).json()["results"]
+            return any(h["document_id"] == "Runbooks/release" for h in hits)
+        assert wait_for(found)  # indexed by the resync that follows an upload
+        root = c.get(f"{BASE}/spaces/handbook/files", headers=admin).json()
+        assert root["folders"] == [{**root["folders"][0], "name": "Runbooks", "path": "Runbooks", "files": 1}]
+        inside = c.get(f"{BASE}/spaces/handbook/files", params={"folder": "Runbooks"}, headers=admin).json()
+        assert inside["files"][0]["name"] == "release.md" and inside["files"][0]["indexed"]
+
+        doc = c.get(f"{BASE}/spaces/handbook/documents/Runbooks/release", headers=admin).json()
+        assert doc["source"] == "upload" and doc["path"] == "Runbooks/release.md" and doc["removable"]
+        assert doc["source_url"] == "cx://handbook/Runbooks/release.md"  # never a path on the server
+        assert "canary for an hour" in doc["content"]
+
+        assert c.delete(f"{BASE}/spaces/handbook/files", params={"path": "Runbooks"}, headers=admin).status_code == 200
+        assert wait_for(lambda: not found())  # deleting the folder removes its documents on the resync
+        assert c.get(f"{BASE}/spaces/handbook/files", headers=engineer).status_code == 403
+
+
+@pytest.mark.parametrize("path", ["../outside", "Runbooks/../../x", ".hidden", "a/.git", "/etc"])
+def test_upload_paths_stay_inside_the_space(cfg, dist, admin, tmp_path, path):
+    with uploads_app(cfg, dist, tmp_path) as c:
+        with_uploads(c, admin)
+        inside = c.post(f"{BASE}/spaces/handbook/folders", json={"folder": path, "name": "x"}, headers=admin)
+        assert inside.status_code in (400, 404)  # an absolute path is read inside the uploads, where it does not exist
+        assert c.post(f"{BASE}/spaces/handbook/folders", json={"name": path}, headers=admin).status_code == 400
+        sent = c.post(f"{BASE}/spaces/handbook/files", headers=admin,
+                      json={"files": [{"name": f"{path}.md", "data": b64("hi")}]}).json()
+        assert not sent["files"][0]["ok"]
+        assert c.delete(f"{BASE}/spaces/handbook/files", params={"path": path}, headers=admin).status_code in (400, 404)
+    assert not (tmp_path / "outside.md").exists() and not (tmp_path / "x").exists()
+
+
+def test_viewing_a_document_redacts_secrets(cfg, dist, admin, tmp_path):
+    secret = "AKIAIOSFODNN7EXAMPLE"
+    with uploads_app(cfg, dist, tmp_path) as c:
+        with_uploads(c, admin)
+        c.post(f"{BASE}/spaces/handbook/files", headers=admin,
+               json={"files": [{"name": "keys.md", "data": b64(f"# Keys\n\nThe deploy key is {secret}.")}]})
+        url = f"{BASE}/spaces/handbook/documents/keys"
+        assert wait_for(lambda: c.get(url, headers=admin).status_code == 200)
+        doc = c.get(url, headers=admin).json()
+    assert secret not in doc["content"] and "secret_redacted" in doc["flags"]

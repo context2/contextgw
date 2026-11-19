@@ -33,7 +33,8 @@ def cfg(tmp_path):
     security.ensure_dev_keys(keys)
     base = config.load(ROOT / "cx.yaml")
     return replace(base, jwks=str(keys / "jwks.json"), db=str(tmp_path / "cx.db"),
-                   audit=str(tmp_path / "audit.jsonl"), embedder=None)  # tests opt into models explicitly
+                   audit=str(tmp_path / "audit.jsonl"), embedder=None,  # tests opt into models explicitly
+                   console_spaces_file=str(tmp_path / "console.yaml"))  # never the repository's .cx
 
 
 @pytest.fixture

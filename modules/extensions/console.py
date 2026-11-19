@@ -3,30 +3,37 @@
 guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is validated, rate-limited, audited and
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
+import asyncio
 import importlib
 import importlib.metadata
 import importlib.util
+import json
 import logging
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from cx.api.v1 import schemas as rq
 from cx.core import plugins
 from cx.core.config import Config
 from cx.core.model import CXError
+from cx.extensions import console_documents as documents
+from cx.extensions import console_security as security
+from cx.extensions import console_spaces as spaces
 from cx.guardrails.content import SecretsRedaction, guard
+from cx.providers.resilience import public_url
 from cx.services.context import Context, operation
 from cx.services.ingest.pipeline import DEFAULT_PARSERS
 
 log = logging.getLogger("cx")
 
-PACKAGE = "context-gateway"
-HIDDEN_EXTRAS = ("all", "dev")  # bundles for people, not modules
+PACKAGE = "cx"  # the distribution name: pip install "cx[<extra>]"
+HIDDEN_EXTRAS = ("all", "dev", "otel")  # bundles for people, and otel, which is always installed now
 # Built-in plugins that need an optional extra installed.
 NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "tiktoken": "tiktoken",
          "presidio-pii": "presidio", "docling": "docling"}
@@ -34,9 +41,73 @@ NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "tiktoken
 OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", "postgres", "postgres"),
                  ("providers", "store", "qdrant", "qdrant"), ("providers", "events", "nats", "nats"),
                  ("guardrails", "limits", "shared-rate-limits", "valkey"),
-                 ("core", "analyzer", "snowball", "multilingual"), ("extensions", "telemetry", "otel", "otel"),
+                 ("core", "analyzer", "snowball", "multilingual"), ("extensions", "telemetry", "otel", None),
                  ("extensions", "quality", "eval-and-train", "quality"),
                  ("extensions", "conformance", "conformance-kit", "conformance")]
+# What each optional module is for: (title, description).
+EXTRA_INFO = {
+    "vector": ("Vector search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
+               "reranker."),
+    "train": ("Embedding fine-tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
+    "postgres": ("PostgreSQL store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
+    "qdrant": ("Qdrant store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
+    "nats": ("NATS events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
+    "valkey": ("Shared rate limits", "Share per-agent rate limits and token quotas across replicas through Valkey."),
+    "otel": ("OpenTelemetry", "Export a trace of every operation over OTLP, joined to the caller's trace."),
+    "tiktoken": ("Exact token counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
+    "multilingual": ("Multilingual search", "Snowball stemming, so keyword search works beyond English."),
+    "docling": ("PDF and Office parsing", "Layout-aware parsing of PDF and Word files with Docling."),
+    "presidio": ("Presidio PII detection", "Find names, addresses and other personal data with Microsoft Presidio, "
+                 "then redact it."),
+    "quality": ("Retrieval evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
+    "conformance": ("Conformance kit", "Check any context provider for discovery, schemas, errors, auth and "
+                    "isolation."),
+}
+# What each part does, by (kind, name).
+PART_INFO = {
+    ("connector", "files"): "Documents in a local folder, with front-matter for titles and access.",
+    ("connector", "upload"): "Files uploaded in the console, organised in folders inside each space.",
+    ("connector", "json"): "Records from any JSON API, mapped to documents with JSONPath.",
+    ("connector", "github"): "Files from a GitHub repository.",
+    ("connector", "confluence"): "Pages from a Confluence space, keeping their read restrictions.",
+    ("parser", "markdown"): "Markdown, split into sections by heading.",
+    ("parser", "text"): "Plain text, as one section.",
+    ("parser", "html"): "HTML converted to Markdown, then split by heading.",
+    ("parser", "csv"): "CSV rows as searchable text, and as tables for SQL.",
+    ("parser", "docling"): "PDF and Office files, with their layout.",
+    ("contextualizer", "lead"): "Adds the document's title and opening to each chunk before indexing.",
+    ("contextualizer", "none"): "Indexes chunks as they are.",
+    ("contextualizer", "llm"): "An LLM writes a sentence placing each chunk in its document.",
+    ("extractor", "links"): "Links between documents, and entities declared in front-matter.",
+    ("extractor", "llm"): "Links, plus services, teams and people an LLM finds.",
+    ("rewriter", "conversation"): "Turns a short follow-up into a standalone query.",
+    ("rewriter", "llm"): "An LLM rewrites the conversation as one search query.",
+    ("chunker", "headings"): "One chunk per heading section, split when long.",
+    ("chunker", "whole"): "The whole document as one chunk, for tickets and threads.",
+    ("chunker", "code"): "One chunk per function or class.",
+    ("guardrail", "secrets-redaction"): "Removes API keys, tokens, passwords and private keys.",
+    ("guardrail", "pii-redaction"): "Removes email addresses, phone and card numbers.",
+    ("guardrail", "prompt-injection-scan"): "Flags text that tries to instruct the model.",
+    ("guardrail", "presidio-pii"): "Finds and removes personal data with Presidio models.",
+    ("embedder", "sentence-transformers"): "Embeds text for vector and hybrid search.",
+    ("reranker", "cross-encoder"): "Re-orders the top results with a cross-encoder.",
+    ("tokenizer", "chars"): "Estimates tokens as four characters each.",
+    ("tokenizer", "tiktoken"): "Counts tokens exactly, as OpenAI models do.",
+    ("policy", "grants"): "Space access from each space's read and write grants.",
+    ("policy", "opa"): "Space access decided by Open Policy Agent; denies when it is down.",
+    ("memory", "verbatim"): "Keeps what users say as memories, replacing near-duplicates.",
+    ("memory", "llm"): "An LLM extracts facts and updates or deletes old ones.",
+    ("summarizer", "llm"): "An LLM adds a summary chunk to long documents.",
+    ("store", "sqlite"): "One local file, with full-text and vector search. The default.",
+    ("store", "postgres"): "PostgreSQL with pgvector and HNSW, for production.",
+    ("store", "qdrant"): "Qdrant, for large vector collections.",
+    ("events", "nats"): "Ingest over NATS, and the audit stream out.",
+    ("limits", "shared-rate-limits"): "Rate limits and quotas shared across replicas.",
+    ("analyzer", "snowball"): "Stemming for keyword search in other languages.",
+    ("telemetry", "otel"): "OpenTelemetry traces for every operation.",
+    ("quality", "eval-and-train"): "`cx eval` and `cx train`.",
+    ("conformance", "conformance-kit"): "`cx conformance` against any provider.",
+}
 # One import per extra that tells whether it is installed.
 PROBES = {"vector": "sentence_transformers", "train": "datasets", "postgres": "psycopg", "qdrant": "qdrant_client",
           "nats": "nats", "valkey": "redis", "otel": "opentelemetry.sdk", "tiktoken": "tiktoken",
@@ -48,12 +119,26 @@ class GuardrailUpdate(rq.Request):
     guardrails: list[str]
 
 
+class UploadBody(rq.Request):
+    folder: documents.Folder = ""
+    files: list[documents.FileData]
+
+
+class FolderBody(rq.Request):
+    folder: documents.Folder = ""
+    name: str
+
+
 class GuardrailTry(rq.Request):
     text: rq.Text
 
 
 class Install(rq.Request):
     extra: rq.Text
+
+
+class SpaceRef(rq.Request):
+    space_id: rq.Text
 
 
 # What is available, installed and in use
@@ -104,10 +189,54 @@ def in_use(cfg: Config) -> set[tuple[str, str]]:
     return used
 
 
+def _guard(name: str, title: str, description: str, on: bool, setting: str, always: bool = False, **shown) -> dict:
+    """A guardrail as the console shows it: on or off, where it is set, and its settings (never secrets)."""
+    return {"name": name, "title": title, "description": description, "on": on, "always": always, "setting": setting,
+            "settings": {key.replace("_", " "): str(value) for key, value in shown.items() if value not in (None, "")}}
+
+
+def _layers(cfg) -> list[dict]:
+    """The guardrails before content, one layer per stage in request order. Each fails closed; they are set in
+    cx.yaml, so the console shows them as they are."""
+    policy = cfg.policy if isinstance(cfg.policy, dict) else {"type": cfg.policy or "grants"}
+    key_source, key_location = security.key_set(cfg.jwks)
+    return [
+        {"id": "identity", "title": "Identity", "description": "Who is calling. Every request is authenticated here, "
+         "even behind a gateway.", "guardrails": [
+            _guard("token-verification", "Signed Token Verification", "Checks the bearer token's signature, issuer, "
+                   "audience and expiry against this gateway's key set. Identity comes only from the signed token, "
+                   "never from headers.", True, "auth", always=True, issuer=cfg.issuer, audience=cfg.audience,
+                   key_source=key_source, key_set=key_location)]},
+        {"id": "authorization", "title": "Authorization", "description": "What the caller may read and change. "
+         "Decided per space, then per document, before anything is ranked.", "guardrails": [
+            _guard("space-policy", "Space Policy", "Allows or denies each space for the caller: by each space's read "
+                   "and write grants, or by asking Open Policy Agent. A policy that cannot answer denies.",
+                   True, "policy", always=True, engine="Open Policy Agent" if policy["type"] == "opa" else "grants",
+                   policy_url=public_url(policy["url"]) if policy.get("url") else None),
+            _guard("document-acls", "Document Access Lists", "Documents that carry their own readers are filtered "
+                   "by the store, so a search never ranks what the caller cannot see.", True, "spaces", always=True),
+            _guard("admin-grants", "Admin Grants", "Only these grants may call the admin API and use this console.",
+                   bool(cfg.admin), "admin", grants=", ".join(cfg.admin) or "none: admin is closed")]},
+        {"id": "request", "title": "Request Limits", "description": "How much each agent may ask for, and which "
+         "incoming webhooks are trusted.", "guardrails": [
+            _guard("rate-limit", "Rate Limit", "Caps the requests each agent makes per minute.",
+                   cfg.rate_per_minute > 0, "rate_per_minute",
+                   per_agent=f"{cfg.rate_per_minute} a minute" if cfg.rate_per_minute > 0 else None,
+                   shared_through=public_url(cfg.rate_store) if cfg.rate_store else "this process"),
+            _guard("token-quota", "Daily Token Quota", "Caps the tokens of content each agent receives per day.",
+                   cfg.tokens_per_day > 0, "tokens_per_day",
+                   per_agent=f"{cfg.tokens_per_day} a day" if cfg.tokens_per_day > 0 else None),
+            _guard("webhook-signatures", "Webhook Signatures", "Accepts a push to /cx/v1/hooks only with a valid "
+                   "Standard Webhooks or GitHub signature, and refuses replays.", bool(cfg.webhook_secret),
+                   "webhook_secret", secret="set (env reference)" if cfg.webhook_secret else None)]},
+    ]
+
+
 def _guardrails(ctx: Context) -> dict:
     available = [{"name": name, "extra": NEEDS.get(name), "installed": installed(NEEDS.get(name))}
                  for name in plugins.BUILTIN["guardrail"]]
-    return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available}
+    return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
+            "settings": security.current(ctx)}
 
 
 # Operations
@@ -122,10 +251,16 @@ def console_modules(ctx: Context, p, req) -> dict:
         for name, target in names.items():
             module = target.split(".")[1]  # cx.<module>.<file>:Class
             parts.append(("core" if module == "services" else module, kind, name, NEEDS.get(name)))
-    modules = [{"module": module, "kind": kind, "name": name, "extra": extra, "installed": installed(extra),
-                "active": (kind, name) in used} for module, kind, name, extra in parts + OTHER_MODULES]
-    bundles = [{"name": name, "packages": packages, "installed": installed(name)}
-               for name, packages in sorted(extras().items())]
+    modules = [{"module": module, "kind": kind, "name": name, "description": PART_INFO.get((kind, name), ""),
+                "extra": extra, "installed": installed(extra), "active": (kind, name) in used}
+               for module, kind, name, extra in parts + OTHER_MODULES]
+    bundles = []
+    for name, packages in sorted(extras().items()):
+        title, description = EXTRA_INFO.get(name, (name, ""))
+        enables = [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == name]
+        bundles.append({"name": name, "title": title, "description": description, "packages": packages,
+                        "enables": enables, "installed": installed(name),
+                        "active": any(m["active"] for m in modules if m["extra"] == name)})
     return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install}
 
 
@@ -134,7 +269,7 @@ def console_install(ctx: Context, p, req: Install) -> dict:
     """Install one optional extra's requirements into this server's environment with pip."""
     ctx.require_admin(p)
     if not ctx.cfg.console_allow_install:
-        raise CXError("forbidden", "installing modules is off; set console.allow_install in cx.yaml")
+        raise CXError("forbidden", "installing modules from the console is turned off on this gateway")
     packages = extras().get(req.extra)
     if not packages:
         raise CXError("not_found", f"no optional module '{req.extra}'")
@@ -155,7 +290,7 @@ def console_guardrails(ctx: Context, p, req) -> dict:
 
 @operation(GuardrailUpdate)
 def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
-    """Replace the guardrail chain, in order, until the next restart."""
+    """Replace the guardrail chain, in order. It applies at once and is saved, so it outlasts a restart."""
     ctx.require_admin(p)
     try:
         chain = [plugins.load("guardrail", name) for name in req.guardrails]
@@ -163,6 +298,7 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
         raise CXError("invalid_request", f"cannot load guardrail: {e}") from None
     ctx.guardrails = chain
     ctx.cfg.guardrails = list(req.guardrails)
+    spaces.save_setting(ctx, "guardrails", list(req.guardrails))
     ctx.pipeline.changed()  # cached results went through the old chain
     return _guardrails(ctx)
 
@@ -175,11 +311,95 @@ def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
     return {"text": text, "flags": flags}
 
 
+def _source(connector: dict) -> dict:
+    """A connector as the console shows it: its type and where it reads from, never its credentials."""
+    target = {"github": lambda c: c.get("repo"), "confluence": lambda c: f"{c.get('base_url')} ({c.get('space_key')})",
+              "json": lambda c: c.get("url"), "files": lambda c: c.get("path"),
+              "upload": lambda c: "Uploaded in the console"}
+    where = target.get(_name(connector), lambda c: None)(connector)
+    return {"type": _name(connector), "target": public_url(str(where)) if where else None}
+
+
+@operation(SpaceRef)
+def console_space(ctx: Context, p, req: SpaceRef) -> dict:
+    """One space for admins: its access rules and sources, versions, last sync and every document (titles, sources
+    and access lists, never content)."""
+    ctx.require_admin(p)
+    space = ctx.cfg.spaces.get(req.space_id)
+    if space is None:
+        raise CXError("not_found", f"space '{req.space_id}' not found")
+    documents: dict[str, dict] = {}
+    for chunk in ctx.store.chunks([space.space_id], []):  # no grant filter: admins see every document
+        meta = chunk.metadata
+        doc = documents.setdefault(chunk.document_id, {
+            "document_id": chunk.document_id, "title": meta.get("title") or chunk.document_id,
+            "source": meta.get("source"), "source_url": meta.get("source_url"),
+            "last_updated": meta.get("last_updated"), "read": chunk.acl.get("read", []), "chunks": 0})
+        doc["chunks"] += 1
+    sources = [{"type": "files", "target": space.path}] if space.path else []
+    sources += [_source(c) for c in space.connectors]
+    own, kept, overridden = spaces.inherited(ctx, space.space_id)
+    return {"space_id": space.space_id, "name": space.name, "description": space.description,
+            "read": space.read, "write": space.write, "chunker": _name(space.chunker), "sources": sources,
+            **ctx.store.versions(space.space_id), "last_sync": ctx.pipeline.status.get(space.space_id),
+            "managed": "console" if space.space_id in spaces.managed(ctx) else "config",
+            "overridden": overridden, "editable_sources": spaces.stored_sources(ctx, space.space_id),
+            "inherited_sources": [{"index": i, **_source(s), "kept": i in kept} for i, s in enumerate(own)],
+            "documents": sorted(documents.values(), key=lambda d: d["title"].lower())}
+
+
+# Live updates
+
+class Changes:
+    """Counts writes to the store, so the console's event stream can tell when anything it shows is out of date."""
+
+    def __init__(self, ctx: Context):
+        self.ctx = ctx
+        self.count = 0
+        previous = ctx.pipeline.changed
+
+        def changed() -> None:
+            previous()
+            self.count += 1
+
+        ctx.pipeline.changed = changed
+
+    def fingerprint(self) -> str:
+        """Changes whenever a write lands or a sync finishes, whether or not the sync wrote anything."""
+        return json.dumps([self.count, self.ctx.pipeline.status], sort_keys=True, default=str)
+
+
+async def stream(changes: Changes, request: Request, every: float = 1.0, keepalive: float = 15.0):
+    """Server-sent events: `changed` each time the store or sync state moves, and a comment now and then so proxies
+    keep the connection open. Ends when the browser goes away."""
+    seen = changes.fingerprint()
+    yield "retry: 3000\nevent: ready\ndata: {}\n\n"
+    quiet = 0.0
+    while not await request.is_disconnected():
+        await asyncio.sleep(every)
+        now = changes.fingerprint()
+        if now != seen:
+            seen, quiet = now, 0.0
+            yield f"event: changed\ndata: {json.dumps({'version': changes.count})}\n\n"
+        else:
+            quiet += every
+            if quiet >= keepalive:
+                quiet = 0.0
+                yield ": keepalive\n\n"
+
+
 # Wiring
 
 def mount(app: FastAPI, ctx: Context, P) -> None:
     """Add the console's endpoints, and serve its build at /console when there is one."""
     api = APIRouter(prefix="/cx/v1/admin/console")
+    changes = Changes(ctx)
+
+    @api.get("/events")
+    def events(p: P, request: Request):
+        ctx.require_admin(p)
+        return StreamingResponse(stream(changes, request), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @api.get("/modules")
     def modules(p: P):
@@ -197,13 +417,111 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def set_guardrails(p: P, req: GuardrailUpdate):
         return console_set_guardrails(ctx, p, req)
 
+    @api.get("/spaces/{space_id}")
+    def space(p: P, space_id: str):
+        return console_space(ctx, p, {"space_id": space_id})
+
+    @api.post("/spaces", status_code=201)
+    def create_space(p: P, req: spaces.SpaceConfig):
+        return spaces.console_create_space(ctx, p, req)
+
+    @api.put("/spaces/{space_id}")
+    def update_space(p: P, space_id: str, req: spaces.SpaceConfig):
+        if req.space_id != space_id:
+            raise CXError("invalid_request", "the space id in the path and the body differ")
+        return spaces.console_update_space(ctx, p, req)
+
+    @api.delete("/spaces/{space_id}")
+    def delete_space(p: P, space_id: str):
+        return spaces.console_delete_space(ctx, p, {"space_id": space_id})
+
+    @api.get("/spaces-removed")
+    def removed_spaces(p: P):
+        ctx.require_admin(p)
+        return {"spaces": spaces.removed(ctx)}
+
+    @api.post("/spaces/{space_id}/reset")
+    def reset_space(p: P, space_id: str):
+        return spaces.console_reset_space(ctx, p, {"space_id": space_id})
+
+    @api.get("/spaces/{space_id}/files")
+    def files(p: P, space_id: str, folder: str = ""):
+        return documents.console_files(ctx, p, {"space_id": space_id, "folder": folder})
+
+    @api.post("/spaces/{space_id}/files", status_code=201)
+    def upload(p: P, space_id: str, req: UploadBody):
+        files = [f.model_dump() for f in req.files]
+        return documents.console_upload(ctx, p, {"space_id": space_id, "folder": req.folder, "files": files})
+
+    @api.post("/spaces/{space_id}/folders", status_code=201)
+    def new_folder(p: P, space_id: str, req: FolderBody):
+        return documents.console_new_folder(ctx, p, {"space_id": space_id, "folder": req.folder, "name": req.name})
+
+    @api.delete("/spaces/{space_id}/files")
+    def delete_file(p: P, space_id: str, path: str):
+        return documents.console_delete_file(ctx, p, {"space_id": space_id, "path": path})
+
+    @api.get("/spaces/{space_id}/documents/{document_id:path}")
+    def document(p: P, space_id: str, document_id: str):
+        return documents.console_document(ctx, p, {"space_id": space_id, "document_id": document_id})
+
+    @api.delete("/spaces/{space_id}/documents/{document_id:path}")
+    def remove_document(p: P, space_id: str, document_id: str):
+        return documents.console_remove_document(ctx, p, {"space_id": space_id, "document_id": document_id})
+
+    @api.post("/sources/test")
+    def test_source(p: P, req: spaces.SourceTest):
+        return spaces.console_test_source(ctx, p, req)
+
+    @api.put("/guardrails/settings")
+    def set_security(p: P, req: security.SecuritySettings, request: Request):
+        ctx.require_admin(p)
+        security.check_lockout(ctx, req, request.headers.get("authorization"))
+        return security.console_set_security(ctx, p, req)
+
     @api.post("/guardrails/try")
     def try_guardrails(p: P, req: GuardrailTry):
         return console_try_guardrails(ctx, p, req)
 
     app.include_router(api)
+    if ctx.cfg.console_demo:
+        mount_demo(app, ctx.cfg)
+    spaces.load(ctx)  # the spaces created in the console, kept apart from cx.yaml
+    security.load(ctx)  # identity, authorization and limits as last saved in the console
+    saved = spaces.setting(ctx, "guardrails")
+    if saved is not None:  # the chain last saved in the console replaces the starting one
+        try:
+            ctx.guardrails = [plugins.load("guardrail", name) for name in saved]
+            ctx.cfg.guardrails = list(saved)
+        except (ImportError, ValueError) as e:
+            log.warning("saved guardrails not loaded, keeping the starting chain: %s", e)
     dist = Path(ctx.cfg.console_path)
     if (dist / "index.html").exists():
         app.mount("/console", StaticFiles(directory=dist, html=True), name="console")
     else:
         log.warning("console.enabled is set, but %s has no build; run `make console`", dist)
+
+
+def mount_demo(app: FastAPI, cfg: Config) -> None:
+    """`console.demo`: anyone who can reach the gateway gets an admin token at /cx/v1/console/demo-token, so the
+    console opens with no sign-in. For demos on a trusted machine only; it needs a local key set to mint with."""
+    from fastapi import HTTPException
+
+    from cx.guardrails import identity
+
+    groups = [g.removeprefix("group:") for g in cfg.admin if g.startswith("group:")]
+    subjects = [g.split(":", 1)[1] for g in cfg.admin if g.startswith(("agent:", "user:"))]
+    usable = cfg.jwks not in (None, "auto") and "://" not in cfg.jwks and (groups or subjects or "*" in cfg.admin)
+    if not usable:
+        log.warning("console.demo is set, but it needs a local identity.jwks and an admin grant; sign in with a token")
+    else:
+        log.warning("console.demo is set: anyone who can reach this gateway is an admin in the console")
+
+    @app.get("/cx/v1/console/demo-token", include_in_schema=False)
+    def demo_token():
+        if not usable:
+            raise HTTPException(404, "demo sign-in is not available")
+        sub = subjects[0] if subjects else "console-demo"
+        token = identity.mint(Path(cfg.jwks).parent, sub, groups=groups, aud=cfg.audience, iss=cfg.issuer,
+                              ttl=12 * 3600)
+        return {"token": token, "subject": sub}

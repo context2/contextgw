@@ -71,7 +71,11 @@ class Config:
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     console_enabled: bool = False  # serve the web console at /console
     console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
+    console_demo: bool = False  # demo only: the console signs itself in as an admin, with no token
     console_path: str = "console/dist"  # the built console (make console)
+    console_spaces_file: str = ".cx/console-spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
+    console_files_root: str = "."  # folders the console may index as sources must be inside this one
+    console_uploads_dir: str = ".cx/uploads"  # files uploaded in the console, a folder per space
 
 
 # YAML section -> Config fields it holds ("" is the top level); keys under `llm`, `versions` and `console` get it as a
@@ -82,22 +86,23 @@ SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", 
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
                         "memory_ttl_days summarizer webhook_secret",
-            "versions": "keep", "console": "enabled allow_install path", "": "policy admin"}
+            "versions": "keep", "console": "enabled allow_install demo path spaces_file files_root uploads_dir",
+            "": "policy admin"}
 
 
-def _env(value: Any) -> Any:
+def resolve_env(value: Any) -> Any:
     if isinstance(value, str) and value.startswith("env:"):
         return os.environ.get(value[4:])
     if isinstance(value, dict):
-        return {k: _env(v) for k, v in value.items()}
+        return {k: resolve_env(v) for k, v in value.items()}
     if isinstance(value, list):
-        return [_env(v) for v in value]
+        return [resolve_env(v) for v in value]
     return value
 
 
 def load(path: str | os.PathLike) -> Config:
     root = Path(path).resolve().parent
-    raw = _env(yaml.safe_load(Path(path).read_text()))
+    raw = resolve_env(yaml.safe_load(Path(path).read_text()))
 
     def file(value: str | None) -> str | None:
         """A path relative to the config file, made absolute; URLs, `:memory:` and None pass through."""
@@ -141,6 +146,9 @@ def load(path: str | os.PathLike) -> Config:
     cfg.url = file(cfg.url)
     cfg.golden = file(cfg.golden)
     cfg.console_path = file(cfg.console_path)
+    cfg.console_spaces_file = file(cfg.console_spaces_file)
+    cfg.console_files_root = file(cfg.console_files_root)
+    cfg.console_uploads_dir = file(cfg.console_uploads_dir)
     cfg.embedder = model(cfg.embedder)
     cfg.sync_interval = int(cfg.sync_interval)
     return cfg
