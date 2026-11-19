@@ -53,7 +53,7 @@ export default function Modules() {
       {view.data && !view.data.install_enabled && (
         <Alert severity="info">
           Installing from the console is turned off on this gateway. Modules can still be installed on the server with
-          <code> pip install "context-gateway[name]"</code>.
+          <code> pip install "cx[name]"</code>.
         </Alert>
       )}
       {installing && <LinearProgress aria-label={`Installing the ${installing} module`} />}
@@ -101,7 +101,7 @@ function Part({ id }: { id: string }) {
 
 function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; installing: boolean; onInstall: () => void }) {
   const x = props.extra;
-  const command = `pip install "context-gateway[${x.name}]"`;
+  const command = `pip install "cx[${x.name}]"`;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The distribution package is now `cx`, so extras install as `pip install "cx[vector]"`. The product is still
+  Context Gateway. Reinstall an editable checkout (`pip install -e .`) to pick up the new name.
+
 ### Fixed
 - A source whose listing comes back empty now has its old documents pruned; a folder source whose folder is
   missing counts as a failure, so it never deletes anything.

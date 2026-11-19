@@ -306,7 +306,7 @@ function PartPage(props: {
   const use = usage(m);
   const usable = m.installed || !m.extra;
   const category = CATEGORIES.find((c) => c.id === categoryOf(m.kind))?.label ?? '';
-  const command = m.extra ? `pip install "context-gateway[${m.extra}]"` : '';
+  const command = m.extra ? `pip install "cx[${m.extra}]"` : '';
 
   const actions: ReactNode[] = [];
   if (m.extra && !m.installed && props.canInstall) {

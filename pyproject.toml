@@ -1,5 +1,5 @@
 [project]
-name = "context-gateway"
+name = "cx"
 version = "0.0.7"
 description = "A permission-aware context gateway for AI agents, fronted by any AI gateway"
 readme = "README.md"
@@ -28,19 +28,19 @@ dependencies = [
 
 [project.optional-dependencies]
 vector = ["sentence-transformers>=3", "numpy>=1.26"]
-train = ["context-gateway[vector]", "datasets>=2.19", "accelerate>=0.30"]
+train = ["cx[vector]", "datasets>=2.19", "accelerate>=0.30"]
 postgres = ["psycopg[binary]>=3.1", "pgvector>=0.3"]
 qdrant = ["qdrant-client>=1.10"]
 nats = ["nats-py>=2.6"]
 valkey = ["redis>=5"]
-otel = []  # OpenTelemetry is now always installed; kept so `.[otel]` still resolves
+otel = []  # OpenTelemetry is now always installed; kept so `cx[otel]` still resolves
 tiktoken = ["tiktoken>=0.7"]
 multilingual = ["snowballstemmer>=2.2"]
 docling = ["docling>=2"]
 presidio = ["presidio-analyzer>=2.2", "presidio-anonymizer>=2.2"]
 quality = ["ranx>=0.3.19"]
 conformance = ["jsonschema>=4.18"]
-all = ["context-gateway[train,postgres,qdrant,nats,valkey,otel,tiktoken,multilingual,quality,conformance]"]
+all = ["cx[train,postgres,qdrant,nats,valkey,otel,tiktoken,multilingual,quality,conformance]"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "numpy>=1.26", "qdrant-client>=1.10", "ranx>=0.3.19",
        "jsonschema>=4.18"]
 

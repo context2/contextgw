@@ -234,7 +234,7 @@ events:
 Context Gateway meets every conformance level below. The test suite in `tests/` checks the rules each level demands (isolation, identity, token budgets, error codes, injection flags), and CI runs it against every storage backend. CI also runs the conformance kit against a live server. The kit can check any context provider:
 
 ```bash
-pip install "context-gateway[conformance]"
+pip install "cx[conformance]"
 cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
 ```
 

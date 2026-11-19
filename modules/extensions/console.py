@@ -32,7 +32,7 @@ from cx.services.ingest.pipeline import DEFAULT_PARSERS
 
 log = logging.getLogger("cx")
 
-PACKAGE = "context-gateway"
+PACKAGE = "cx"  # the distribution name: pip install "cx[<extra>]"
 HIDDEN_EXTRAS = ("all", "dev", "otel")  # bundles for people, and otel, which is always installed now
 # Built-in plugins that need an optional extra installed.
 NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "tiktoken": "tiktoken",
