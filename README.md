@@ -12,31 +12,6 @@ Context Gateway (`cx`) is an open-source **context gateway for AI agents**. Agen
 
 Context Gateway follows the **Context Interface (CXI) 0.3**, a vendor-neutral contract for serving context to agents, specified in [CXI.md](CXI.md). Gateways depend on the contract, and providers implement it, in the same way container runtimes depend on CNI.
 
-```mermaid
-flowchart LR
-    agent["Agent"] -- "bearer JWT" --> gw
-
-    subgraph gw["Any AI gateway"]
-        direction TB
-        ag["agentgateway"]
-        kong["Kong"]
-        wso2["WSO2 AI Gateway"]
-    end
-
-    gw --> cx
-
-    subgraph cx["Context Gateway"]
-        direction TB
-        mcp["/mcp<br/>MCP tools, resources, prompts"]
-        rest["/cx/v1<br/>REST + OpenAPI, SQL tables, memory"]
-        augment["/cx/v1/augment<br/>context for LLM requests"]
-        chat["/v1/chat/completions<br/>chat passthrough (optional)"]
-        a2a["/a2a<br/>agent-to-agent"]
-    end
-
-    cx --> store[("Knowledge spaces<br/>SQLite · Postgres · Qdrant")]
-```
-
 ----
 
 ## Why Context Gateway
