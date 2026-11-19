@@ -29,7 +29,7 @@ export default function Overview() {
             Hello, <Box component="span" sx={{ color: ACCENT }}>admin</Box>
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Serve permission-aware, cited context to your agents, behind any AI gateway.
+            Serve permission-aware, cited context to your agents over MCP, REST or A2A, directly or behind any AI gateway.
           </Typography>
         </Stack>
 
@@ -51,14 +51,14 @@ export default function Overview() {
 
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' } }}>
           <ListCard title="Spaces" count={status.data?.spaces.length} loading={status.loading} error={status.error}
-            empty="No spaces are configured." footer="All spaces" onFooter={() => go('spaces')}>
+            empty="No spaces are configured." footer="All Spaces" onFooter={() => go('spaces')}>
             {spaces.slice(0, 4).map((space) => (
               <Row key={space.space_id} icon={<Database size={20} />} title={space.name ?? space.space_id}
                 subtitle={`${space.document_count} documents`} time={space.last_sync?.synced_at}
                 onClick={() => go('spaces', space.space_id)} />
             ))}
           </ListCard>
-          <ListCard title="Recent activity" loading={audit.loading} error={audit.error}
+          <ListCard title="Recent Activity" loading={audit.loading} error={audit.error}
             empty="Nothing has happened yet." footer="Audit Log" onFooter={() => go('audit')}>
             {(audit.data?.records ?? []).map((record) => (
               <Row key={record.request_id} icon={<ScrollText size={20} />}

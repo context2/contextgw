@@ -9,7 +9,7 @@ export interface PartInfo {
   about: string;
   /** When to pick it. */
   bestFor: string;
-  /** The cx.yaml setting that turns it on, when it is chosen in configuration. */
+  /** The startup configuration that turns it on, when it is chosen there rather than in the console. */
   setup?: string;
 }
 

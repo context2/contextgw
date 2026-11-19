@@ -370,13 +370,12 @@ function SourceRow(props: {
 function Confirm({ state, onClose }: {
   state: { title: string; body: string; label: string; run: () => void } | null; onClose: () => void;
 }) {
-  const destructive = !state?.label.startsWith('Roll');
   return (
     <Dialog open={!!state} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{state?.title}</DialogTitle>
       <DialogContent><Typography variant="body2">{state?.body}</Typography></DialogContent>
       <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2 }}>
-        <Button variant="contained" color={destructive ? 'error' : 'primary'} onClick={() => { onClose(); state?.run(); }}>{state?.label}</Button>
+        <Button variant="contained" onClick={() => { onClose(); state?.run(); }}>{state?.label}</Button>
         <Button variant="outlined" onClick={onClose}>Cancel</Button>
       </DialogActions>
     </Dialog>
@@ -413,13 +412,13 @@ function Access({ space, onEdit, onDelete, onReset }: {
       </Stack>
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}>
-          <Fact icon={<Users size={18} />} title="Who may read" hint="Documents can narrow this further">
+          <Fact icon={<Users size={18} />} title="Who May Read" hint="Documents can narrow this further">
             {space.read.length ? space.read.map((g) => <Chip key={g} size="small" label={grant(g)} />)
               : <Typography variant="body2" color="text.secondary">No one</Typography>}
           </Fact>
         </Grid>
         <Grid size={{ xs: 12, md: 4 }}>
-          <Fact icon={<Lock size={18} />} title="Who may write" hint="Ingest and delete documents">
+          <Fact icon={<Lock size={18} />} title="Who May Write" hint="Ingest and delete documents">
             {space.write.length ? space.write.map((g) => <Chip key={g} size="small" label={grant(g)} />)
               : <Typography variant="body2" color="text.secondary">No one, so it only changes through sync</Typography>}
           </Fact>
@@ -430,16 +429,16 @@ function Access({ space, onEdit, onDelete, onReset }: {
           </Fact>
         </Grid>
       </Grid>
-      <Card variant="outlined" sx={{ borderColor: 'error.main' }}>
+      <Card variant="outlined">
         <CardContent>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
             <Box>
-              <Typography variant="subtitle2" fontWeight={600} color="error.main">Delete this space</Typography>
+              <Typography variant="subtitle2" fontWeight={600}>Delete This Space</Typography>
               <Typography variant="body2" color="text.secondary">
                 Removes the space and every document in it. Agents lose access at once.
               </Typography>
             </Box>
-            <Button variant="outlined" color="error" startIcon={<Trash size={16} />} onClick={() => setConfirm({
+            <Button variant="outlined" startIcon={<Trash size={16} />} onClick={() => setConfirm({
               title: `Delete ${space.name}?`, label: 'Delete space', run: onDelete,
               body: `Its ${space.documents.length} documents are removed from CX. The connected systems themselves are not touched.${
                 original ? ' You can restore it later from the Spaces page.' : ''}`,

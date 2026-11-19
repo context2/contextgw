@@ -3,10 +3,11 @@
 import {
   AppShell, Box, CircularProgress, ColorSchemeToggle, Header, OxygenUIThemeProvider, Sidebar, UserMenu, useMediaQuery,
 } from '@wso2/oxygen-ui';
-import { Boxes, Database, House, ScrollText, Search, Settings as Cog, ShieldCheck, Store } from '@wso2/oxygen-ui-icons-react';
+import { Boxes, Database, House, Plug, ScrollText, Search, Settings as Cog, ShieldCheck, Store } from '@wso2/oxygen-ui-icons-react';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
 import Audit from './pages/Audit';
+import Connect from './pages/Connect';
 import Guardrails from './pages/Guardrails';
 import Modules from './pages/Modules';
 import Marketplace from './pages/Marketplace';
@@ -21,8 +22,9 @@ const PAGES: {
   id: string; label: string; icon: typeof House; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
 }[] = [
   { id: 'overview', label: 'Overview', icon: House, page: Overview, group: 'home' },
+  { id: 'connect', label: 'Connect', icon: Plug, page: Connect, group: 'home' },
   { id: 'spaces', label: 'Spaces', icon: Database, page: Spaces, group: 'knowledge' },
-  { id: 'search', label: 'Try search', icon: Search, page: SearchPage, group: 'knowledge' },
+  { id: 'search', label: 'Try Search', icon: Search, page: SearchPage, group: 'knowledge' },
   { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'governance' },
   { id: 'audit', label: 'Audit Log', icon: ScrollText, page: Audit, group: 'governance' },
   { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'integrations', keep: true },

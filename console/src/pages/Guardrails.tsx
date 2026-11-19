@@ -30,10 +30,6 @@ const CONTENT = {
   description: 'What leaves the gateway. Every response runs through this chain in order: put redaction first and flags after it.',
 };
 
-/** "Signed Token Verification" as "Signed token verification"; acronyms such as "PII" stay as they are. */
-const sentence = (text: string) => text.split(' ')
-  .map((w, i) => (i === 0 || /^[A-Z0-9]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
-
 /** "key_set" or "policy url" as a label: "Key set", "Policy URL". */
 const settingLabel = (key: string) => {
   const words = key.replaceAll('_', ' ').replace(/\burl\b/gi, 'URL');
@@ -84,7 +80,7 @@ export default function Guardrails({ id }: { id?: string }) {
           <Tabs value={tab} onChange={(_e, v: string) => select(v)} variant="scrollable" scrollButtons="auto"
             aria-label="Guardrail layers" sx={{ borderBottom: 1, borderColor: 'divider' }}>
             {layers.map((layer) => (
-              <Tab key={layer.id} value={layer.id} label={`${sentence(layer.title)} (${count(layer)})`} />
+              <Tab key={layer.id} value={layer.id} label={`${layer.title} (${count(layer)})`} />
             ))}
           </Tabs>
           {tab === 'content' ? (
@@ -153,7 +149,7 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit: () => voi
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography variant="subtitle2">{sentence(g.title)}</Typography>
+                <Typography variant="subtitle2">{g.title}</Typography>
                 <StateChip on={g.on} always={g.always} />
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{g.description}</Typography>
@@ -296,7 +292,7 @@ function ContentChain({ chain, setChain, saved, dirty, onAdd, onSaved, notify }:
         </DialogContent>
         <DialogActions>
           <Button variant="outlined" onClick={() => setConfirming(false)}>Cancel</Button>
-          <Button variant="contained" color="error" onClick={save}>Save anyway</Button>
+          <Button variant="contained" onClick={save}>Save anyway</Button>
         </DialogActions>
       </Dialog>
     </>
@@ -312,7 +308,7 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
   return (
     <DrawerPanel open={open} onClose={onClose} width={480} aria-label="Add a content guardrail">
       <DrawerPanel.Header>
-        <DrawerPanel.Title icon={<ShieldCheck size={20} />}>Add a content guardrail</DrawerPanel.Title>
+        <DrawerPanel.Title icon={<ShieldCheck size={20} />}>Add a Content Guardrail</DrawerPanel.Title>
         <DrawerPanel.Actions><DrawerPanel.CloseButton /></DrawerPanel.Actions>
       </DrawerPanel.Header>
       <DrawerPanel.Body>
@@ -384,7 +380,7 @@ function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean })
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <IconTile size={36}><Play size={18} /></IconTile>
           <Box>
-            <Typography variant="subtitle1" component="h2" fontWeight={600}>Test content guardrails</Typography>
+            <Typography variant="subtitle1" component="h2" fontWeight={600}>Test Content Guardrails</Typography>
             <Typography variant="caption" color="text.secondary">
               Uses the saved chain ({chainSaved === 1 ? '1 guardrail' : `${chainSaved} guardrails`})
             </Typography>
@@ -466,7 +462,7 @@ function LayerForm({ layer, settings, notify, onDone }: {
       rate_per_minute: Number(d.rate_per_minute) || 0,
       tokens_per_day: Number(d.tokens_per_day) || 0,
       webhook_secret: !webhook_on ? null : webhook_ref || 'keep',
-    }), `${sentence(layer.title)} settings saved`);
+    }), `${layer.title} settings saved`);
     setSaving(false);
     if (done !== undefined) onDone(true);
   };
@@ -482,7 +478,7 @@ function LayerForm({ layer, settings, notify, onDone }: {
       <Stack spacing={4} sx={{ px: 3, py: 3, maxWidth: 720 }}>
         {layer.id === 'identity' && (
           <Stack spacing={2.5}>
-            <Form.Subheader>Token verification</Form.Subheader>
+            <Form.Subheader>Token Verification</Form.Subheader>
             {field('issuer', 'Issuer', 'e.g. https://login.example.com', 'The iss every token must carry.')}
             {field('audience', 'Audience', 'e.g. cx', 'The aud every token must carry.')}
             {field('jwks', 'Key set', 'e.g. https://login.example.com/.well-known/jwks.json',
@@ -495,7 +491,7 @@ function LayerForm({ layer, settings, notify, onDone }: {
         {layer.id === 'authorization' && (
           <>
             <Stack spacing={2.5}>
-              <Form.Subheader>Space policy</Form.Subheader>
+              <Form.Subheader>Space Policy</Form.Subheader>
               <TextField select label="Decided by" labelPlacement="top" fullWidth value={d.policy}
                 onChange={(e) => set('policy', e.target.value as Draft['policy'])}
                 helperText="Grants use each space's read and write lists. Open Policy Agent asks your policy; no answer denies.">
@@ -506,7 +502,7 @@ function LayerForm({ layer, settings, notify, onDone }: {
                 'Or env:NAME, when the URL carries a password.')}
             </Stack>
             <Stack spacing={2.5}>
-              <Form.Subheader>Admin access</Form.Subheader>
+              <Form.Subheader>Admin Access</Form.Subheader>
               <Box>
                 <Grants label="Admin grants" value={d.admin} onChange={(v) => set('admin', v)} placeholder="e.g. group:cx-admins"
                   required error={!!shown('admin')} />
@@ -521,7 +517,7 @@ function LayerForm({ layer, settings, notify, onDone }: {
         {layer.id === 'request' && (
           <>
             <Stack spacing={2.5}>
-              <Form.Subheader>Limits per agent</Form.Subheader>
+              <Form.Subheader>Limits per Agent</Form.Subheader>
               {field('rate_per_minute', 'Requests per minute', '0', '0 turns the rate limit off.',
                 { type: 'number', slotProps: { htmlInput: { min: 0 } } })}
               {field('tokens_per_day', 'Tokens per day', '0', 'Tokens of content returned. 0 turns the quota off.',
@@ -532,7 +528,7 @@ function LayerForm({ layer, settings, notify, onDone }: {
             <Stack spacing={2.5}>
               <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
-                  <Form.Subheader>Webhook signatures</Form.Subheader>
+                  <Form.Subheader>Webhook Signatures</Form.Subheader>
                   <Typography variant="body2" color="text.secondary">
                     Accept pushes to /cx/v1/hooks only with a valid Standard Webhooks or GitHub signature.
                   </Typography>

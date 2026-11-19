@@ -12,11 +12,14 @@ import logging
 import re
 import subprocess
 import sys
+from collections import deque
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import Field
 
 from cx.api.v1 import schemas as rq
 from cx.core import plugins
@@ -46,21 +49,21 @@ OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", 
                  ("extensions", "conformance", "conformance-kit", "conformance")]
 # What each optional module is for: (title, description).
 EXTRA_INFO = {
-    "vector": ("Vector search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
+    "vector": ("Vector Search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
                "reranker."),
-    "train": ("Embedding fine-tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
-    "postgres": ("PostgreSQL store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
-    "qdrant": ("Qdrant store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
-    "nats": ("NATS events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
-    "valkey": ("Shared rate limits", "Share per-agent rate limits and token quotas across replicas through Valkey."),
+    "train": ("Embedding Fine-Tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
+    "postgres": ("PostgreSQL Store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
+    "qdrant": ("Qdrant Store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
+    "nats": ("NATS Events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
+    "valkey": ("Shared Rate Limits", "Share per-agent rate limits and token quotas across replicas through Valkey."),
     "otel": ("OpenTelemetry", "Export a trace of every operation over OTLP, joined to the caller's trace."),
-    "tiktoken": ("Exact token counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
-    "multilingual": ("Multilingual search", "Snowball stemming, so keyword search works beyond English."),
-    "docling": ("PDF and Office parsing", "Layout-aware parsing of PDF and Word files with Docling."),
-    "presidio": ("Presidio PII detection", "Find names, addresses and other personal data with Microsoft Presidio, "
+    "tiktoken": ("Exact Token Counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
+    "multilingual": ("Multilingual Search", "Snowball stemming, so keyword search works beyond English."),
+    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling."),
+    "presidio": ("Presidio PII Detection", "Find names, addresses and other personal data with Microsoft Presidio, "
                  "then redact it."),
-    "quality": ("Retrieval evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
-    "conformance": ("Conformance kit", "Check any context provider for discovery, schemas, errors, auth and "
+    "quality": ("Retrieval Evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
+    "conformance": ("Conformance Kit", "Check any context provider for discovery, schemas, errors, auth and "
                     "isolation."),
 }
 # What each part does, by (kind, name).
@@ -135,6 +138,16 @@ class GuardrailTry(rq.Request):
 
 class Install(rq.Request):
     extra: rq.Text
+
+
+NAME = r"^[A-Za-z0-9._@-]{1,128}$"  # a token's subject, user or group
+
+
+class TokenRequest(rq.Request):
+    subject: str = Field(pattern=NAME)  # who the token is for: an agent's name
+    groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
+    act: str | None = Field(None, pattern=NAME)  # the user the agent acts for, if any
+    ttl_hours: int = Field(24, ge=1, le=720)
 
 
 class SpaceRef(rq.Request):
@@ -303,6 +316,57 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
     return _guardrails(ctx)
 
 
+def local_keys(cfg: Config) -> bool:
+    """Whether this gateway signs its own tokens (a local identity.jwks file), so the console can issue them."""
+    return cfg.jwks not in (None, "auto") and "://" not in cfg.jwks
+
+
+@operation(rq.Empty)
+def console_connect(ctx: Context, p, req) -> dict:
+    """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
+    ctx.require_admin(p)
+    return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
+
+
+@operation(rq.Empty)
+def console_grants(ctx: Context, p, req) -> dict:
+    """Grants to suggest when editing access: those spaces and admins already use, and the agents and users seen
+    calling lately. Identities live in tokens, not here, so this is who the gateway has met, not a directory."""
+    ctx.require_admin(p)
+    found: dict[str, str] = {}
+    for space in ctx.cfg.spaces.values():
+        for grant in (*space.read, *space.write):
+            found.setdefault(grant, "space")
+    for grant in ctx.cfg.admin:
+        found.setdefault(grant, "admin")
+    audit = Path(ctx.cfg.audit)
+    if audit.exists():
+        with ctx._lock, open(audit) as f:
+            recent = deque(f, maxlen=2000)
+        for record in map(json.loads, recent):
+            if record["op"].startswith(("admin_", "console_")):  # the console's own calls are not agents at work
+                continue
+            found.setdefault(f"agent:{record['agent']}", "activity")
+            if record.get("user"):
+                found.setdefault(f"user:{record['user']}", "activity")
+    found.pop("*", None)  # the console offers "everyone" itself
+    return {"grants": [{"grant": grant, "from": source} for grant, source in sorted(found.items())]}
+
+
+@operation(TokenRequest)
+def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
+    """An agent token signed with the local key set. The audit record names the operation, never the token."""
+    ctx.require_admin(p)
+    if not local_keys(ctx.cfg):
+        raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; issue them there")
+    from cx.guardrails import identity
+
+    ttl = req.ttl_hours * 3600
+    token = identity.mint(Path(ctx.cfg.jwks).parent, req.subject, groups=req.groups, act=req.act,
+                          aud=ctx.cfg.audience, iss=ctx.cfg.issuer, ttl=ttl)
+    return {"token": token, "subject": req.subject, "groups": req.groups, "act": req.act, "expires_in": ttl}
+
+
 @operation(GuardrailTry)
 def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
     """Run text through the active chain, as retrieved content would be."""
@@ -409,6 +473,18 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def install(p: P, req: Install):
         return console_install(ctx, p, req)
 
+    @api.get("/connect")
+    def connect(p: P):
+        return console_connect(ctx, p)
+
+    @api.get("/grants")
+    def grants(p: P):
+        return console_grants(ctx, p)
+
+    @api.post("/tokens", status_code=201)
+    def create_token(p: P, req: TokenRequest):
+        return console_create_token(ctx, p, req)
+
     @api.get("/guardrails")
     def guardrails(p: P):
         return console_guardrails(ctx, p)
@@ -511,7 +587,7 @@ def mount_demo(app: FastAPI, cfg: Config) -> None:
 
     groups = [g.removeprefix("group:") for g in cfg.admin if g.startswith("group:")]
     subjects = [g.split(":", 1)[1] for g in cfg.admin if g.startswith(("agent:", "user:"))]
-    usable = cfg.jwks not in (None, "auto") and "://" not in cfg.jwks and (groups or subjects or "*" in cfg.admin)
+    usable = local_keys(cfg) and bool(groups or subjects or "*" in cfg.admin)
     if not usable:
         log.warning("console.demo is set, but it needs a local identity.jwks and an admin grant; sign in with a token")
     else:
