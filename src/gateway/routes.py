@@ -22,7 +22,7 @@ def gateway_router(ctx: Context, P) -> APIRouter:
             raise CXError("not_found", "chat passthrough is not configured (llm.upstream)")
         out = await asyncio.to_thread(ctx.augment, p, req)
         headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
-        client = httpx.AsyncClient(timeout=300)
+        client = httpx.AsyncClient(timeout=httpx.Timeout(300, connect=10))
         upstream = await client.send(client.build_request(
             "POST", f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=out["body"], headers=headers),
             stream=True)

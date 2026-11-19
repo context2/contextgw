@@ -17,7 +17,7 @@ class QdrantStore(BaseStore):
         from qdrant_client import QdrantClient, models
 
         self.m, self.name = models, collection
-        self.db = QdrantClient(location=url) if url == ":memory:" else QdrantClient(url=url)
+        self.db = QdrantClient(location=url) if url == ":memory:" else QdrantClient(url=url, timeout=10)
         if not self.db.collection_exists(collection):
             vectors = models.VectorParams(size=dimensions, distance=models.Distance.COSINE) if dimensions else {}
             self.db.create_collection(collection, vectors_config=vectors)

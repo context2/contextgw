@@ -9,6 +9,7 @@ from cachetools import TTLCache
 
 from cx.core.config import Config
 from cx.core.model import Principal
+from cx.providers.resilience import Breaker, CircuitOpen
 
 
 class GrantsPolicy:
@@ -26,11 +27,13 @@ class GrantsPolicy:
 
 class OpaPolicy:
     """Asks an Open Policy Agent decision endpoint. Only a literal `true` allows; an error, timeout or any other answer
-    denies. Answers are cached briefly per principal and space; failures are not cached, so OPA recovers at once."""
+    denies. Answers are cached briefly per principal and space; failures are not cached, so OPA recovers at once.
+    After `threshold` failures in a row the circuit opens and requests are denied without waiting on OPA."""
 
-    def __init__(self, url: str, ttl: float = 30.0, timeout: float = 2.0):
+    def __init__(self, url: str, ttl: float = 30.0, timeout: float = 2.0, threshold: int = 3, cooldown: float = 10.0):
         self.url, self.timeout = url, timeout
         self._cache: TTLCache = TTLCache(maxsize=10_000, ttl=ttl)
+        self.breaker = Breaker(threshold, cooldown)  # while OPA is down, deny at once instead of waiting each time
 
     def allows(self, p: Principal, space_id: str, action: str) -> bool:
         key = (p, space_id, action)
@@ -40,9 +43,14 @@ class OpaPolicy:
                           "action": action}}
         req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
+            self.breaker.check(self.url)
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 answer = json.loads(r.read())
-        except Exception:  # unreachable, timed out, HTTP error, not JSON: fail closed
+        except CircuitOpen:
             return False
+        except Exception:  # unreachable, timed out, HTTP error, not JSON: fail closed
+            self.breaker.failure(self.url)
+            return False
+        self.breaker.success(self.url)
         allowed = self._cache[key] = isinstance(answer, dict) and answer.get("result") is True
         return allowed

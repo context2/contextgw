@@ -26,7 +26,8 @@ def _pack(vector: list[float]) -> bytes:
 class SqlStore(BaseStore):
     def __init__(self, url: str, dimensions: int | None = None):
         self.pg, self.lock, self._vectors, md = url.startswith("postgresql"), threading.Lock(), None, sa.MetaData()
-        self.engine = sa.create_engine(url, connect_args={} if self.pg else {"check_same_thread": False, "timeout": 30})
+        connect = {"connect_timeout": 10} if self.pg else {"check_same_thread": False, "timeout": 30}
+        self.engine = sa.create_engine(url, connect_args=connect, pool_pre_ping=self.pg, pool_timeout=30)
         doc, pg = sa.JSON().with_variant(JSONB(), "postgresql"), self.pg
         fulltext = [sa.Column("tsv", TSVECTOR, sa.Computed("to_tsvector('simple', terms)", persisted=True)),
                     sa.Index("cx_content_tsv", "tsv", postgresql_using="gin")] if pg else []
