@@ -1,10 +1,12 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Minimal chat-completions client for the optional LLM-backed plugins (llm.upstream)."""
+"""Minimal chat-completions client for the optional LLM-backed plugins (llm.upstream), with a timeout, bounded
+retries and a circuit breaker."""
 
 import httpx
 
 from cx.core.config import Config
 from cx.core.model import CXError
+from cx.providers.resilience import CircuitOpen, request
 
 
 def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
@@ -13,12 +15,13 @@ def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
     headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
     body = {"model": cfg.llm_model, "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    try:
-        r = httpx.post(f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=60)
-        r.raise_for_status()
+    try:  # bounded retries on 429, 5xx and timeouts; the upstream's circuit breaker fails fast while it is down
+        r = request("POST", f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=60)
         return r.json()["choices"][0]["message"]["content"].strip()
-    except (httpx.HTTPError, KeyError, IndexError) as e:
-        raise CXError("unavailable", f"LLM call failed: {e}") from None
+    except CircuitOpen as e:
+        raise CXError("unavailable", f"LLM call skipped: {e}") from None
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise CXError("unavailable", f"LLM call failed: {type(e).__name__}") from None
 
 
 class LlmPlugin:

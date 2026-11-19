@@ -8,6 +8,7 @@ from jsonpath_ng.ext import parse as jsonpath
 
 from cx.core.model import SourceDocument
 from cx.providers.base import PUBLIC, HttpConnector, sha256
+from cx.providers.resilience import public_url
 
 
 class JsonConnector(HttpConnector):
@@ -28,6 +29,6 @@ class JsonConnector(HttpConnector):
             yield SourceDocument(
                 document_id=str(got["id"]), title=str(got["title"] or got["id"]), content=body,
                 content_type=self.content_type, acl=self.acl or PUBLIC,
-                metadata={"source": self.name, "source_url": got["url"] or self.url,
+                metadata={"source": self.name, "source_url": public_url(str(got["url"] or self.url)),
                           **({"last_updated": str(got["updated"])} if got["updated"] else {})},
                 content_hash=sha256(body + json.dumps(self.acl).encode()))

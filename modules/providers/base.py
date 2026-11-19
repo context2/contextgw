@@ -7,7 +7,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
+from cx.providers.resilience import request
 
 PUBLIC = {"read": ["*"]}
 TYPES = {".csv": "text/csv", ".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain",
@@ -29,12 +29,15 @@ def title(name: str) -> str:
 
 
 class HttpConnector:
-    """Shared JSON/bytes fetching; tests replace `fetch`."""
+    """Shared JSON/bytes fetching, with a timeout, bounded retries and the host's circuit breaker; tests replace
+    `fetch`. Credentials live in each instance's own `headers`, sent only to its configured hosts: httpx drops
+    Authorization on a redirect to another origin."""
 
-    headers: dict[str, str] = {}
+    timeout, attempts = 30.0, 3
 
     def fetch(self, url: str) -> bytes:
-        return httpx.get(url, headers=self.headers, timeout=30, follow_redirects=True).raise_for_status().content
+        return request("GET", url, headers=getattr(self, "headers", None) or {}, timeout=self.timeout,
+                       attempts=self.attempts, follow_redirects=True).content
 
     def fetch_json(self, url: str) -> dict:
         return json.loads(self.fetch(url))

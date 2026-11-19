@@ -16,7 +16,8 @@ src/                   the core `cx` package: contracts, operations and bindings
 modules/               plug-ins, installed as cx.<module>; swap them, or write your own as "package.module:Class"
   providers/           where context comes from and lives:
                        sql.py (SQLite, Postgres) · qdrant.py (vector) · files.py · saas.py (GitHub, Confluence) ·
-                       apis.py (any JSON API) · events.py (NATS) · memory.py (verbatim, LLM) · base.py (shared helpers)
+                       apis.py (any JSON API) · events.py (NATS) · memory.py (verbatim, LLM) · base.py (shared helpers) ·
+                       resilience.py (timeouts, bounded retries, circuit breakers, credential-free URLs)
   guardrails/          enforcement layers, in request order:
                        identity.py (JWT, JWKS, delegation) · authorization.py (grants, OPA; fail closed) ·
                        request.py (rate limits, token quotas) · content.py (secrets, PII, prompt injection)

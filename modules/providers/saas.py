@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cx.core.model import SourceDocument
 from cx.providers.base import PUBLIC, TYPES, HttpConnector, sha256, title
+from cx.providers.resilience import public_url
 
 
 class GitHubConnector(HttpConnector):
@@ -65,7 +66,7 @@ class ConfluenceConnector(HttpConnector):
                 yield SourceDocument(
                     document_id=f"confluence-{item['id']}", title=item["title"], content=body,
                     content_type="text/html", acl=self._acl(item),
-                    metadata={"source": self.name, "source_url": self.base + item["_links"]["webui"],
+                    metadata={"source": self.name, "source_url": public_url(self.base + item["_links"]["webui"]),
                               "last_updated": item["version"]["when"]},
                     content_hash=sha256(body + json.dumps(self._acl(item)).encode()))
             nxt = page.get("_links", {}).get("next")

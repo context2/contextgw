@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Provider resilience (`cx.providers.resilience`). HTTP connectors and the LLM client get timeouts and up to three
+  tries on connection errors, timeouts, 429 and 5xx, backing off and honouring `Retry-After` up to 10 seconds. Each
+  host has a circuit breaker: after five failures in a row its calls fail fast for 30 seconds, then one trial call
+  decides. A sync whose provider is failing changes nothing and keeps serving the active version, and providers on
+  other hosts are unaffected.
+- An OPA circuit breaker: after three failures in a row, requests are denied at once for 10 seconds instead of
+  waiting on OPA each time.
+- Tests for connector credential isolation (`tests/test_security/test_providers.py`). Each credential reaches only
+  its own source, is dropped on cross-origin redirects, and never appears in results, citations, the audit log, sync
+  status or logs.
+
+### Changed
+- Timeouts: 5 seconds for JWKS fetches (was 30), 10 seconds for the Qdrant client, a 10-second connect timeout for
+  Postgres (with `pool_pre_ping`) and for the chat passthrough upstream.
+- Citation URLs from connectors (`source_url`) never carry credentials: `user:password@` and query parameters such as
+  `api_key`, `token` or `sig` are removed.
+- Connector failures are logged as one redacted line instead of a traceback, since provider errors can quote
+  credentialed URLs.
+- LLM errors no longer echo the upstream's error text.
+
 ## [0.0.7] - 2026-11-19
 
 Security and guardrails: a security suite that runs on every storage backend, the fixes it found, and a core that

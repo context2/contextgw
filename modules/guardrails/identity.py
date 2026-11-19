@@ -21,7 +21,7 @@ GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and ro
 def _jwks_client(url: str) -> jwt.PyJWKClient:
     # The key set is cached for 5 minutes and refetched on an unknown kid. Keys are not cached one by one, so a key
     # the identity provider removes stops verifying tokens within that window.
-    return jwt.PyJWKClient(url, cache_keys=False, lifespan=300)
+    return jwt.PyJWKClient(url, cache_keys=False, lifespan=300, timeout=5)
 
 
 @lru_cache

@@ -14,8 +14,10 @@ from cx.core.config import Config, Space
 from cx.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
 from cx.db.crud import BaseStore
 from cx.db.models import configure, index_text
+from cx.guardrails.content import SecretsRedaction
 from cx.providers.base import sha256
 from cx.providers.files import FilesConnector
+from cx.providers.resilience import public_url
 
 log = logging.getLogger("cx")
 
@@ -118,9 +120,10 @@ class Pipeline:
                 for doc in connector.list_changes():
                     seen[connector.name].add(doc.document_id)
                     written += self.index(doc, space.space_id, force, known)
-            except Exception:
+            except Exception as e:  # logged redacted: a provider error can quote a credentialed URL or header
                 failed.add(connector.name)
-                log.exception("connector %s failed for space %s", connector.name, space.space_id)
+                log.error("connector %s failed for space %s: %s", connector.name, space.space_id,
+                          SecretsRedaction().apply(public_url(f"{type(e).__name__}: {e}"))[0])
         self.flush()
         for source, ids in seen.items():
             if source not in failed:
