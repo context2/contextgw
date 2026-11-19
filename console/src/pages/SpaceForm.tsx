@@ -317,7 +317,8 @@ export function AddSource(props: {
       <Box sx={{ p: 2.5 }}>
         {!type ? (
           <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-            {SOURCES.filter((s) => s.type !== 'upload').map((s) => ( // uploads are turned on from the Files tab
+            {/* Only external systems: uploads (the Files tab) cover local files, so neither they nor a server folder are offered. */}
+            {SOURCES.filter((s) => s.type !== 'upload' && s.type !== 'files').map((s) => (
               <Form.CardButton key={s.type} sx={{ width: '100%', justifyContent: 'flex-start' }}
                 onClick={() => setType(s.type)}>
                 <CardContent>

@@ -276,7 +276,7 @@ function Sources({ space, notify, onChange, onReset }: {
         <Stack spacing={0.5}>
           <Form.Subheader>Connectors</Form.Subheader>
           <Typography variant="body2" color="text.secondary">
-            External systems this space syncs documents from: a folder, GitHub, Confluence or a JSON API. Each change
+            External systems this space syncs documents from: GitHub, Confluence or a JSON API. Each change
             syncs the space, and a version is served only when every connector succeeds.
           </Typography>
         </Stack>
@@ -304,7 +304,7 @@ function Sources({ space, notify, onChange, onReset }: {
       {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
         <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
           <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No connectors yet"
-            description="Connect a folder, GitHub repository, Confluence space or JSON API. To add your own files instead, use the Files tab."
+            description="Connect a GitHub repository, Confluence space or JSON API. To add your own files, use the Files tab."
             action={<Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setAdding(true)}>Add connector</Button>} />
         </Box>
       )) : (
