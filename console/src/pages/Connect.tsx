@@ -24,7 +24,7 @@ export default function Connect() {
   return (
     <Page title="Connect" icon={<Plug size={22} />}
       description="Give your agents permission-aware, cited knowledge. Get a token, then connect over MCP, REST, your AI gateway or A2A.">
-      <Step n={1} title="Get a token"
+      <Step n={1} title="Get a Token"
         text="Every call carries a bearer token. Its name and groups decide which spaces the agent may read, by each space's access grants.">
         {info.error ? <Alert severity="error">{info.error}</Alert> : !info.data ? null : info.data.mint ? (
           <TokenForm onIssued={setIssued} issued={issued} />
@@ -36,12 +36,12 @@ export default function Connect() {
         )}
       </Step>
 
-      <Step n={2} title="Connect your agent"
+      <Step n={2} title="Connect Your Agent"
         text="Pick how your agent or app reaches the gateway. Each way returns the same permission-filtered, cited results.">
         <Ways origin={origin} token={token} />
       </Step>
 
-      <Step n={3} title="What agents can do"
+      <Step n={3} title="What Agents Can Do"
         text="Every operation shows only what the token may read, and each call is audited.">
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' } }}>
           {[
@@ -224,8 +224,8 @@ curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $CX_TO
   -H "Authorization: Bearer $CX_TOKEN" -H "Content-Type: application/json" \\
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
           <Typography variant="body2" color="text.secondary">
-            Or route the gateway's LLM traffic through Context Gateway. When <code>llm.upstream</code> is set in
-            cx.yaml, it adds context and forwards to your provider, streaming included. Use it as an OpenAI base URL:
+            Or route the gateway's LLM traffic through Context Gateway. When this gateway has an upstream LLM provider
+            set, it adds context and forwards to that provider, streaming included. Use it as an OpenAI base URL:
           </Typography>
           <Snippet language="bash" code={`OPENAI_BASE_URL=${origin}/v1
 OPENAI_API_KEY=$CX_TOKEN`} />

@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing counts as a failure, so it never deletes anything.
 
 ### Added
+- Context Gateway runs with no configuration file: it starts with local development sign-in (keys made on first
+  run), no spaces, admins in group `cx-admins` and the console on, so everything else can be set up in the console.
+  A file that leaves out `identity` or `spaces` loads too; a file named with `-c` that does not exist is still an error.
+- Access editing in the console suggests the grants spaces and admins already use, and the agents and users seen
+  calling (`GET /cx/v1/admin/console/grants`). A plain name typed there is a group, as in a token's `groups` claim.
 - A Connect page in the console: issue an agent token (name, groups, the user it acts for, and how long it lasts),
   then copy ready-made examples for MCP clients, the REST API, an AI gateway (`augment` or the chat passthrough) and
   A2A, filled in with this gateway's address and the new token. Tokens are issued only when the gateway signs its own

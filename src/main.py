@@ -15,11 +15,11 @@ from cx.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
-ConfigFile = Annotated[str, typer.Option("-c", "--config", envvar="CX_CONFIG")]
+ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="CX_CONFIG")]
 
 
 @app.callback(invoke_without_command=True)
-def main(ctx: typer.Context, config_path: ConfigFile = "cx.yaml"):
+def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./cx.yaml if present, else built-in defaults
     if ctx.invoked_subcommand == "conformance":  # checks a remote provider: no local configuration
         return
     cfg = state["cfg"] = config.load(config_path)

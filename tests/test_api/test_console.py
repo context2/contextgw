@@ -74,6 +74,15 @@ def test_admins_issue_agent_tokens_that_work(cfg, dist, admin, auth):
         assert c.post(f"{BASE}/tokens", json={"subject": "bad name!"}, headers=admin).status_code == 400
 
 
+def test_grants_suggest_what_spaces_admins_and_callers_use(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        c.get("/cx/v1/spaces", headers=auth("helper-bot", act="alice"))  # an agent acting for a user calls
+        grants = {g["grant"]: g["from"] for g in c.get(f"{BASE}/grants", headers=admin).json()["grants"]}
+        assert c.get(f"{BASE}/grants", headers=auth("helper-bot")).status_code == 403
+    assert grants["group:engineering"] == "space" and grants["group:cx-admins"] == "admin"
+    assert grants["agent:helper-bot"] == "activity" and grants["user:alice"] == "activity" and "*" not in grants
+
+
 def test_modules_list_every_part_and_its_status(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/modules", headers=admin).json()
@@ -88,7 +97,7 @@ def test_modules_list_every_part_and_its_status(cfg, dist, admin):
     extras = {x["name"] for x in view["extras"]}
     assert {"vector", "postgres", "presidio"} <= extras and not {"all", "dev"} & extras
     presidio = next(x for x in view["extras"] if x["name"] == "presidio")
-    assert presidio["title"] == "Presidio PII detection" and presidio["enables"] == ["guardrail: presidio-pii"]
+    assert presidio["title"] == "Presidio PII Detection" and presidio["enables"] == ["guardrail: presidio-pii"]
     assert view["install_enabled"] is False
 
 

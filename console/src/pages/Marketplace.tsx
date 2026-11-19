@@ -21,7 +21,7 @@ type Part = View['modules'][number];
 const CATEGORIES: { id: string; label: string; kinds: string[] }[] = [
   { id: 'stores', label: 'Stores', kinds: ['store'] },
   { id: 'connectors', label: 'Connectors', kinds: ['connector', 'events'] },
-  { id: 'processing', label: 'Parsers and chunking', kinds: ['parser', 'chunker', 'contextualizer', 'summarizer', 'extractor'] },
+  { id: 'processing', label: 'Parsers and Chunking', kinds: ['parser', 'chunker', 'contextualizer', 'summarizer', 'extractor'] },
   { id: 'guardrails', label: 'Guardrails', kinds: ['guardrail', 'policy', 'limits'] },
   { id: 'models', label: 'Models', kinds: ['embedder', 'reranker', 'tokenizer', 'rewriter', 'memory', 'analyzer'] },
   { id: 'extensions', label: 'Extensions', kinds: ['telemetry', 'quality', 'conformance'] },
@@ -49,8 +49,12 @@ const WORDS: Record<string, string> = {
   yaml: 'YAML', toml: 'TOML', jira: 'Jira', ocrmypdf: 'OCRmyPDF', rag: 'RAG', cx: 'CX', ml: 'ML', jsonl: 'JSONL',
 };
 /** "presidio-pii" reads as "Presidio PII". */
+/** Short words a title keeps lowercase, unless one starts it. */
+const MINOR = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+/** A part's slug as a title: "eval-and-train" is "Eval and Train", "pii-redaction" is "PII Redaction". */
 export const partName = (name: string) => name.split(/[-_\s]+/).filter(Boolean)
-  .map((w) => WORDS[w.toLowerCase()] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  .map((w, i) => WORDS[w.toLowerCase()] ?? (i > 0 && MINOR.has(w.toLowerCase())
+    ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 /** What a part is, for people: the curated text, or the gateway's own line when there is none. */
 const info = (m: Part): PartInfo => PART_INFO[`${m.kind}/${m.name}`] ?? {
@@ -68,7 +72,7 @@ function usage(m: Part): Use {
     return { text: 'Open a space, go to its Files tab and choose Enable uploads.', action: 'spaces' };
   }
   if (m.kind === 'connector' && m.name === 'files') {
-    return { text: 'Set as a space\'s path in cx.yaml. The console does not offer it: to add files from the console, use '
+    return { text: 'Chosen in the gateway\'s startup configuration as a space\'s folder. To add files from the console, use '
       + 'a space\'s Files tab.' };
   }
   if (m.kind === 'connector') return { text: 'Add it to a space from the space\'s Connectors tab.', action: 'spaces' };
@@ -358,13 +362,13 @@ function PartPage(props: {
         gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 340px' } }}>
         <Card variant="outlined">
           <Stack spacing={3} sx={{ p: 3 }}>
-            <Section title="What it does" first>
+            <Section title="What It Does" first>
               <Typography variant="body2" color="text.secondary">{about.about}</Typography>
             </Section>
-            <Section title="Best for">
+            <Section title="Best For">
               <Typography variant="body2" color="text.secondary">{about.bestFor}</Typography>
             </Section>
-            <Section title="How to use it">
+            <Section title="How to Use It">
               <Stack spacing={1.5}>
                 {!usable && (
                   <Typography variant="body2" color="text.secondary">
@@ -376,7 +380,7 @@ function PartPage(props: {
                 <Typography variant="body2" color="text.secondary">{!usable && '2. '}{use.text}</Typography>
                 {about.setup && (
                   <>
-                    <Typography variant="body2" color="text.secondary">In cx.yaml:</Typography>
+                    <Typography variant="body2" color="text.secondary">Or set it in the gateway's startup configuration:</Typography>
                     <CodeBlock language="bash" code={about.setup} />
                   </>
                 )}

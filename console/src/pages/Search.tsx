@@ -42,7 +42,7 @@ export default function SearchPage() {
   const spaceNames = new Map((status.data?.spaces ?? []).map((s) => [s.space_id, s.name || s.space_id]));
 
   return (
-    <Page title="Try search" icon={<Search size={22} />}
+    <Page title="Try Search" icon={<Search size={22} />}
       description="Run a query as the signed-in principal, with its permissions and guardrails applied.">
       <Card variant="outlined">
         <CardContent>

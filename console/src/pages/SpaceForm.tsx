@@ -23,7 +23,6 @@ const CHUNKERS = [
   { value: 'whole', label: 'Whole document', hint: 'Tickets and threads' },
   { value: 'code', label: 'By definition', hint: 'Source code' },
 ];
-const GRANT_HINTS = ['*', 'group:engineering', 'group:cx-admins', 'agent:dev-assistant', 'user:alice', 'role:sre'];
 const EMPTY: SpaceConfig = { space_id: '', name: '', description: '', read: [], write: [], chunker: 'headings', sources: [] };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
@@ -86,10 +85,10 @@ export default function SpaceForm({ id }: { id?: string }) {
     }
   };
 
-  if (id && existing.loading && !space) return <Page title="Edit space" icon={<Database size={22} />} description=""><Skeleton variant="rounded" height={400} /></Page>;
+  if (id && existing.loading && !space) return <Page title="Edit Space" icon={<Database size={22} />} description=""><Skeleton variant="rounded" height={400} /></Page>;
 
   return (
-    <Page title={id ? `Edit ${space?.name ?? id}` : 'Create space'} icon={<Database size={22} />}
+    <Page title={id ? `Edit ${space?.name ?? id}` : 'Create Space'} icon={<Database size={22} />}
       description={id ? 'Change who may use this space and where its documents come from.'
         : 'A space is a collection your agents search, with its own access rules, files and connectors.'}
       back={{ label: id ? space?.name ?? id : 'Spaces', onClick: back }}>
@@ -149,7 +148,8 @@ export default function SpaceForm({ id }: { id?: string }) {
               To add your own files, use the space's Files tab.
             </Typography>
           </Stack>
-          <Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
+          <Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}
+            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
             Add connector
           </Button>
         </Stack>
@@ -227,17 +227,47 @@ export default function SpaceForm({ id }: { id?: string }) {
   );
 }
 
+const KINDS: [string, string][] = [['group:', 'Groups'], ['role:', 'Roles'], ['agent:', 'Agents'], ['user:', 'Users']];
+const kindOf = (grant: string) => (grant === '*' ? 'Everyone' : KINDS.find(([p]) => grant.startsWith(p))?.[1] ?? 'Other');
+const SEEN: Record<string, string> = { space: 'Used by a space', admin: 'An admin grant', activity: 'Seen calling the gateway' };
+/** A typed grant as the gateway reads it: a plain name is a group, as it is in a token's groups claim. */
+const normalize = (v: string) => {
+  const t = v.trim();
+  return !t || t === '*' || /^(group|role|agent|user):/.test(t) ? t : `group:${t}`;
+};
+
+/**
+ * Who may do something, as grants. Identities live in tokens, not in the gateway, so the suggestions are the names it
+ * has met: grants spaces and admins already use, and agents and users seen calling. Any other name can be typed.
+ */
 export function Grants(props: { label: string; value: string[]; onChange: (v: string[]) => void; placeholder: string; optional?: boolean; required?: boolean; error?: boolean }) {
+  const known = useApi<{ grants: { grant: string; from: string }[] }>('/admin/console/grants');
+  const seen = new Map((known.data?.grants ?? []).map((g) => [g.grant, g.from]));
+  const order = ['Everyone', ...KINDS.map(([, k]) => k), 'Other'];
+  const options = ['*', ...seen.keys()].sort((a, b) => order.indexOf(kindOf(a)) - order.indexOf(kindOf(b)) || a.localeCompare(b));
   return (
-    <Autocomplete multiple freeSolo options={GRANT_HINTS} value={props.value}
-      onChange={(_e, value) => props.onChange((value as string[]).map((v) => v.trim()).filter(Boolean))}
+    <Autocomplete multiple freeSolo options={options} value={props.value} groupBy={kindOf} filterSelectedOptions
+      onChange={(_e, value) => props.onChange([...new Set((value as string[]).map(normalize).filter(Boolean))])}
+      renderOption={(optionProps, option) => {
+        const { key, ...rest } = optionProps as typeof optionProps & { key: string };
+        return (
+          <li key={key} {...rest}>
+            <Box>
+              <Typography variant="body2">{option === '*' ? 'Everyone with a valid token (*)' : option}</Typography>
+              {seen.has(option) && <Typography variant="caption" color="text.secondary">{SEEN[seen.get(option)!]}</Typography>}
+            </Box>
+          </li>
+        );
+      }}
       renderValue={(value, getItemProps) => value.map((option, index) => {
         const { key, ...rest } = getItemProps({ index });
         return <Chip key={key} size="small" label={option === '*' ? 'Everyone (*)' : option} {...rest} />;
       })}
       renderInput={(params) => (
         <TextField {...params} label={props.label} labelPlacement="top" optional={props.optional} required={props.required} error={props.error}
-          placeholder={props.value.length ? '' : props.placeholder} helperText={props.error ? 'Add at least one grant, such as * for everyone.' : 'Type a grant and press Enter.'} />
+          placeholder={props.value.length ? '' : props.placeholder}
+          helperText={props.error ? 'Add at least one grant, such as * for everyone.'
+            : 'Pick a known name, or type group:, role:, agent: or user: and a name, then press Enter. A plain name is a group.'} />
       )} />
   );
 }

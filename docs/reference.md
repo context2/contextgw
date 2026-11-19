@@ -73,7 +73,18 @@ spaces:
     write: [group:engineering]                       # who may ingest or delete
 ```
 
-Front-matter `acl.read` on a document narrows access further inside its space. A grant is one of `agent:<sub>`, `user:<sub>`, `group:<name>` or `"*"`. Tokens are validated by Context Gateway itself (signature, issuer, audience, expiry), even behind a gateway. The end user comes from the `act` claim of an RFC 8693 token exchange.
+Front-matter `acl.read` on a document narrows access further inside its space. A grant is one of `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `"*"`. Tokens are validated by Context Gateway itself (signature, issuer, audience, expiry), even behind a gateway.
+
+Context Gateway keeps no directory of agents, users or groups: every identity comes from the caller's token, so they are managed wherever tokens are issued (your identity provider, or the console's Connect page and `cx token` when the gateway signs its own).
+
+| Grant | Token claim |
+|---|---|
+| `agent:<name>` | `sub` |
+| `user:<name>` | `act.sub` (RFC 8693 token exchange), or `on_behalf_of` |
+| `group:<name>` | each entry of `groups`, and each plain entry of `roles` |
+| `role:<name>` | each entry of `roles` written as `role:<name>` |
+
+An agent acting for a user must pass two checks: the agent's own (`agent:<name>` or `"*"`), and the user's (`user:<name>`, the token's groups and roles, or `"*"`). When editing access, the console suggests the grants spaces and admins already use and the agents and users seen calling (`GET /cx/v1/admin/console/grants`).
 
 ## Memory
 

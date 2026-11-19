@@ -100,9 +100,18 @@ def resolve_env(value: Any) -> Any:
     return value
 
 
-def load(path: str | os.PathLike) -> Config:
-    root = Path(path).resolve().parent
-    raw = resolve_env(yaml.safe_load(Path(path).read_text()))
+# With no configuration file at all: local development sign-in (keys made on first run), no spaces yet (create them
+# in the console), admins in group cx-admins, and the console on.
+DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".cx/jwks.json"},
+            "admin": ["group:cx-admins"], "console": {"enabled": True}}
+
+
+def load(path: str | os.PathLike | None = None) -> Config:
+    """The configuration in `path`; with none, ./cx.yaml when it exists, else the built-in defaults."""
+    if path is None and Path("cx.yaml").exists():
+        path = "cx.yaml"
+    root = Path(path).resolve().parent if path else Path.cwd()
+    raw = resolve_env(yaml.safe_load(Path(path).read_text()) or {}) if path else DEFAULTS
 
     def file(value: str | None) -> str | None:
         """A path relative to the config file, made absolute; URLs, `:memory:` and None pass through."""
@@ -119,7 +128,7 @@ def load(path: str | os.PathLike) -> Config:
         return spec
 
     spaces = {}
-    for sid, s in raw["spaces"].items():
+    for sid, s in (raw.get("spaces") or {}).items():
         connectors = []
         for connector in s.get("connectors", []):
             if connector.get("type") == "files":
@@ -136,7 +145,7 @@ def load(path: str | os.PathLike) -> Config:
             if values.get(key) is not None:
                 given[prefix + key] = values[key]
 
-    identity = raw["identity"]
+    identity = raw.get("identity") or DEFAULTS["identity"]  # a file's own identity is taken as it is
     jwks = identity.get("jwks", "auto")
     if jwks != "auto":
         jwks = file(jwks)

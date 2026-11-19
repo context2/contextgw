@@ -412,13 +412,13 @@ function Access({ space, onEdit, onDelete, onReset }: {
       </Stack>
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}>
-          <Fact icon={<Users size={18} />} title="Who may read" hint="Documents can narrow this further">
+          <Fact icon={<Users size={18} />} title="Who May Read" hint="Documents can narrow this further">
             {space.read.length ? space.read.map((g) => <Chip key={g} size="small" label={grant(g)} />)
               : <Typography variant="body2" color="text.secondary">No one</Typography>}
           </Fact>
         </Grid>
         <Grid size={{ xs: 12, md: 4 }}>
-          <Fact icon={<Lock size={18} />} title="Who may write" hint="Ingest and delete documents">
+          <Fact icon={<Lock size={18} />} title="Who May Write" hint="Ingest and delete documents">
             {space.write.length ? space.write.map((g) => <Chip key={g} size="small" label={grant(g)} />)
               : <Typography variant="body2" color="text.secondary">No one, so it only changes through sync</Typography>}
           </Fact>
@@ -433,7 +433,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
         <CardContent>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
             <Box>
-              <Typography variant="subtitle2" fontWeight={600}>Delete this space</Typography>
+              <Typography variant="subtitle2" fontWeight={600}>Delete This Space</Typography>
               <Typography variant="body2" color="text.secondary">
                 Removes the space and every document in it. Agents lose access at once.
               </Typography>

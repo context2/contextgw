@@ -12,6 +12,7 @@ import logging
 import re
 import subprocess
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Annotated
 
@@ -48,21 +49,21 @@ OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", 
                  ("extensions", "conformance", "conformance-kit", "conformance")]
 # What each optional module is for: (title, description).
 EXTRA_INFO = {
-    "vector": ("Vector search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
+    "vector": ("Vector Search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
                "reranker."),
-    "train": ("Embedding fine-tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
-    "postgres": ("PostgreSQL store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
-    "qdrant": ("Qdrant store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
-    "nats": ("NATS events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
-    "valkey": ("Shared rate limits", "Share per-agent rate limits and token quotas across replicas through Valkey."),
+    "train": ("Embedding Fine-Tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
+    "postgres": ("PostgreSQL Store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
+    "qdrant": ("Qdrant Store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
+    "nats": ("NATS Events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
+    "valkey": ("Shared Rate Limits", "Share per-agent rate limits and token quotas across replicas through Valkey."),
     "otel": ("OpenTelemetry", "Export a trace of every operation over OTLP, joined to the caller's trace."),
-    "tiktoken": ("Exact token counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
-    "multilingual": ("Multilingual search", "Snowball stemming, so keyword search works beyond English."),
-    "docling": ("PDF and Office parsing", "Layout-aware parsing of PDF and Word files with Docling."),
-    "presidio": ("Presidio PII detection", "Find names, addresses and other personal data with Microsoft Presidio, "
+    "tiktoken": ("Exact Token Counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
+    "multilingual": ("Multilingual Search", "Snowball stemming, so keyword search works beyond English."),
+    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling."),
+    "presidio": ("Presidio PII Detection", "Find names, addresses and other personal data with Microsoft Presidio, "
                  "then redact it."),
-    "quality": ("Retrieval evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
-    "conformance": ("Conformance kit", "Check any context provider for discovery, schemas, errors, auth and "
+    "quality": ("Retrieval Evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
+    "conformance": ("Conformance Kit", "Check any context provider for discovery, schemas, errors, auth and "
                     "isolation."),
 }
 # What each part does, by (kind, name).
@@ -327,6 +328,31 @@ def console_connect(ctx: Context, p, req) -> dict:
     return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
 
 
+@operation(rq.Empty)
+def console_grants(ctx: Context, p, req) -> dict:
+    """Grants to suggest when editing access: those spaces and admins already use, and the agents and users seen
+    calling lately. Identities live in tokens, not here, so this is who the gateway has met, not a directory."""
+    ctx.require_admin(p)
+    found: dict[str, str] = {}
+    for space in ctx.cfg.spaces.values():
+        for grant in (*space.read, *space.write):
+            found.setdefault(grant, "space")
+    for grant in ctx.cfg.admin:
+        found.setdefault(grant, "admin")
+    audit = Path(ctx.cfg.audit)
+    if audit.exists():
+        with ctx._lock, open(audit) as f:
+            recent = deque(f, maxlen=2000)
+        for record in map(json.loads, recent):
+            if record["op"].startswith(("admin_", "console_")):  # the console's own calls are not agents at work
+                continue
+            found.setdefault(f"agent:{record['agent']}", "activity")
+            if record.get("user"):
+                found.setdefault(f"user:{record['user']}", "activity")
+    found.pop("*", None)  # the console offers "everyone" itself
+    return {"grants": [{"grant": grant, "from": source} for grant, source in sorted(found.items())]}
+
+
 @operation(TokenRequest)
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token signed with the local key set. The audit record names the operation, never the token."""
@@ -450,6 +476,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/connect")
     def connect(p: P):
         return console_connect(ctx, p)
+
+    @api.get("/grants")
+    def grants(p: P):
+        return console_grants(ctx, p)
 
     @api.post("/tokens", status_code=201)
     def create_token(p: P, req: TokenRequest):
