@@ -23,7 +23,7 @@ export default function Connect() {
 
   return (
     <Page title="Connect" icon={<Plug size={22} />}
-      description="Give your agents permission-aware, cited knowledge: get a token, then connect over MCP, REST, your AI gateway or A2A.">
+      description="Give your agents permission-aware, cited knowledge. Get a token, then connect over MCP, REST, your AI gateway or A2A.">
       <Step n={1} title="Get a token"
         text="Every call carries a bearer token. Its name and groups decide which spaces the agent may read, by each space's access grants.">
         {info.error ? <Alert severity="error">{info.error}</Alert> : !info.data ? null : info.data.mint ? (
