@@ -82,6 +82,8 @@ class SpaceConfig(rq.Request):
     read: list[Grant] = Field(min_length=1)
     write: list[Grant] = []
     chunker: Literal["headings", "whole", "code"] = "headings"
+    chunk_size: int | None = Field(None, ge=200, le=20000)  # characters per chunk; none keeps the chunker's own
+    chunk_overlap: int | None = Field(None, ge=0, le=5000)  # characters repeated between neighbouring chunks
     sources: list[AnySource] = []
     inherited: list[int] = []  # for a cx.yaml space: which of its own sources to keep, by position
 
@@ -92,12 +94,15 @@ class SourceTest(rq.Request):
 
 # The console's own spaces file
 
+def read_file(path: str) -> dict:
+    """Everything the console has saved in `path`; readable before the gateway is built (see console_models)."""
+    file = Path(path)
+    return (yaml.safe_load(file.read_text()) or {}) if file.exists() else {}
+
+
 def _file(ctx: Context) -> dict:
     """Everything the console has saved: its spaces, and settings such as the guardrail chain."""
-    path = Path(ctx.cfg.console_spaces_file)
-    if not path.exists():
-        return {}
-    return yaml.safe_load(path.read_text()) or {}
+    return read_file(ctx.cfg.console_spaces_file)
 
 
 def _save(ctx: Context, data: dict) -> None:
@@ -197,6 +202,14 @@ def _check(ctx: Context, config: SpaceConfig) -> None:
         raise CXError("invalid_request", "each source in a space needs its own name; JSON sources need distinct names")
 
 
+def chunker_spec(config: dict):
+    """A space's chunker as a plugin spec: its name, or with its sizes when the console set them."""
+    sizes = {key: config[field] for key, field in (("max_chars", "chunk_size"), ("overlap", "chunk_overlap"))
+             if config.get(field) is not None}
+    name = config.get("chunker", "headings")
+    return {"type": name, **sizes} if sizes else name
+
+
 def _apply(ctx: Context, config: dict) -> None:
     """Make a space live: configuration, chunker, then a background sync."""
     sid = config["space_id"]
@@ -208,14 +221,14 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     ctx.cfg.spaces[sid] = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
-                                list(config.get("write", [])), path, connectors, config.get("chunker", "headings"))
+                                list(config.get("write", [])), path, connectors, chunker_spec(config))
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
         with ctx.pipeline.lock:
             for gone in {_source_name(s) for s in yaml_sources(before)} - now:
                 for document_id in ctx.store.documents(sid, gone):
                     ctx.store.delete_document(sid, document_id)
-    ctx.pipeline.chunkers[sid] = plugins.load("chunker", config.get("chunker", "headings"))
+    ctx.pipeline.chunkers[sid] = plugins.load("chunker", ctx.cfg.spaces[sid].chunker)
     ctx.pipeline.changed()
     threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [sid]}, daemon=True).start()
 

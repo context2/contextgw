@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing counts as a failure, so it never deletes anything.
 
 ### Added
+- A Models page in the console: the language model provider (OpenAI-compatible URL, model, and API key as an
+  `env:NAME` reference), the embedding model, reranker and token counting, and the indexing and conversation steps
+  (passage context, knowledge graph, summaries, follow-up questions, memory). Choices apply at once and are saved;
+  a change to indexing re-indexes every space. The embedding model changes when the gateway restarts, which the
+  console can do (`POST /cx/v1/admin/console/restart`); every stored passage is then re-embedded, including pushed
+  documents, and vector search skips vectors left by an earlier model until then.
+- Chunk size and overlap per space, set in the console alongside the chunking strategy.
 - Context Gateway runs with no configuration file: it starts with local development sign-in (keys made on first
   run), no spaces, admins in group `cx-admins` and the console on, so everything else can be set up in the console.
   A file that leaves out `identity` or `spaces` loads too; a file named with `-c` that does not exist is still an error.

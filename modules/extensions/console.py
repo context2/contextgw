@@ -12,6 +12,7 @@ import logging
 import re
 import subprocess
 import sys
+import threading
 from collections import deque
 from pathlib import Path
 from typing import Annotated
@@ -26,6 +27,7 @@ from cx.core import plugins
 from cx.core.config import Config
 from cx.core.model import CXError
 from cx.extensions import console_documents as documents
+from cx.extensions import console_models as models
 from cx.extensions import console_security as security
 from cx.extensions import console_spaces as spaces
 from cx.guardrails.content import SecretsRedaction, guard
@@ -174,6 +176,14 @@ def installed(extra: str | None) -> bool:
         return probe is not None and importlib.util.find_spec(probe) is not None
     except ModuleNotFoundError:  # a missing parent package, for a dotted probe
         return False
+
+
+def _chunking(ctx: Context, space) -> dict:
+    """A space's chunk sizes: those the console set (none means the chunker's own), and the ones in effect."""
+    spec = space.chunker if isinstance(space.chunker, dict) else {}
+    chunker = ctx.pipeline.chunkers.get(space.space_id)
+    effective = {"size": getattr(chunker, "max_chars", None), "overlap": getattr(chunker, "overlap", None)}
+    return {"chunk_size": spec.get("max_chars"), "chunk_overlap": spec.get("overlap"), "chunk_effective": effective}
 
 
 def _name(spec) -> str | None:
@@ -404,7 +414,8 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     sources += [_source(c) for c in space.connectors]
     own, kept, overridden = spaces.inherited(ctx, space.space_id)
     return {"space_id": space.space_id, "name": space.name, "description": space.description,
-            "read": space.read, "write": space.write, "chunker": _name(space.chunker), "sources": sources,
+            "read": space.read, "write": space.write, "chunker": _name(space.chunker), **_chunking(ctx, space),
+            "sources": sources,
             **ctx.store.versions(space.space_id), "last_sync": ctx.pipeline.status.get(space.space_id),
             "managed": "console" if space.space_id in spaces.managed(ctx) else "config",
             "overridden": overridden, "editable_sources": spaces.stored_sources(ctx, space.space_id),
@@ -476,6 +487,18 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/connect")
     def connect(p: P):
         return console_connect(ctx, p)
+
+    @api.get("/models")
+    def get_models(p: P):
+        return models.console_models(ctx, p)
+
+    @api.put("/models")
+    def set_models(p: P, req: models.ModelSettings):
+        return models.console_set_models(ctx, p, req)
+
+    @api.post("/restart", status_code=202)
+    def restart(p: P):
+        return models.console_restart(ctx, p)
 
     @api.get("/grants")
     def grants(p: P):
@@ -564,6 +587,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         mount_demo(app, ctx.cfg)
     spaces.load(ctx)  # the spaces created in the console, kept apart from cx.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
+    threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")
     if saved is not None:  # the chain last saved in the console replaces the starting one
         try:

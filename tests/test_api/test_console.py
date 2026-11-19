@@ -528,3 +528,67 @@ def test_viewing_a_document_redacts_secrets(cfg, dist, admin, tmp_path):
         assert wait_for(lambda: c.get(url, headers=admin).status_code == 200)
         doc = c.get(url, headers=admin).json()
     assert secret not in doc["content"] and "secret_redacted" in doc["flags"]
+
+
+MODELS = {"llm_model": "gpt-4o-mini", "embedder": "off", "reranker": "off", "tokenizer": "chars",
+          "contextualizer": "lead", "extractor": "links", "summarizer": "off", "rewriter": "conversation",
+          "memory": "verbatim"}
+
+
+def test_models_apply_at_once_and_are_saved_for_the_next_start(cfg, dist, admin, auth):
+    from cx.extensions import console_models
+
+    llm = {"llm_upstream": "https://llm.example/v1", "llm_api_key": "env:CX_TEST_LLM_KEY"}
+    with app_for(cfg, dist) as c:
+        view = c.get(f"{BASE}/models", headers=admin).json()
+        assert view["contextualizer"] == "lead" and view["restart_needed"] is False
+        assert c.get(f"{BASE}/models", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
+        assert c.post(f"{BASE}/restart", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
+        # an LLM-backed step needs a provider first
+        assert c.put(f"{BASE}/models", json=MODELS | {"contextualizer": "llm"}, headers=admin).status_code == 400
+        changed = c.put(f"{BASE}/models", json=MODELS | llm | {"contextualizer": "llm"}, headers=admin).json()
+        assert changed["reindexing"] is True and changed["contextualizer"] == "llm"
+        assert changed["llm_api_key"] == "env:CX_TEST_LLM_KEY"  # the reference, never a value
+        kept = c.put(f"{BASE}/models", json=MODELS | {"llm_upstream": llm["llm_upstream"]}, headers=admin).json()
+        assert kept["llm_api_key"] == "env:CX_TEST_LLM_KEY" and kept["reindexing"] is True  # key kept; back to lead
+        secret = MODELS | {"llm_api_key": "sk-real-secret"}  # a value, not a reference
+        assert c.put(f"{BASE}/models", json=secret, headers=admin).status_code == 400
+    starting = replace(cfg, console_enabled=True)
+    console_models.preload(starting)  # the next start uses what was saved
+    assert starting.llm_upstream == llm["llm_upstream"] and starting.contextualizer == "lead"
+
+
+def test_models_that_need_a_module_say_so(cfg, dist, admin):
+    import importlib.util
+
+    with app_for(cfg, dist) as c:
+        needs = (({"tokenizer": "tiktoken"}, "tiktoken"), ({"embedder": "default"}, "sentence_transformers"))
+        for choice, module in needs:
+            status = c.put(f"{BASE}/models", json=MODELS | choice, headers=admin).status_code
+            assert status == (200 if importlib.util.find_spec(module) else 400)
+
+
+def test_a_space_can_set_its_chunk_size_and_overlap(cfg, dist, docs_root, admin):
+    with console_app(cfg, dist, docs_root) as c:
+        sized = HANDBOOK | {"chunk_size": 600, "chunk_overlap": 60}
+        assert c.post(f"{BASE}/spaces", json=sized, headers=admin).status_code == 201
+        view = c.get(f"{BASE}/spaces/handbook", headers=admin).json()
+        assert (view["chunk_size"], view["chunk_overlap"]) == (600, 60)
+        assert view["chunk_effective"] == {"size": 600, "overlap": 60}
+        assert c.post(f"{BASE}/spaces", json=HANDBOOK | {"space_id": "tiny", "chunk_size": 10},
+                      headers=admin).status_code == 400
+        engineering = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
+        assert engineering["chunk_size"] is None and engineering["chunk_effective"] == {"size": 1600, "overlap": 200}
+
+
+def test_vectors_from_an_earlier_model_are_skipped_not_fatal(tmp_path):
+    from cx.core.model import Chunk
+    from cx.providers.sql import SqliteStore
+
+    store = SqliteStore(str(tmp_path / "mixed.db"))
+    old = Chunk("s:old:0", "old", "s", "written with the old model", {"title": "old"})
+    new = Chunk("s:new:0", "new", "s", "written with the new model", {"title": "new"})
+    store.upsert([old], [[1.0, 0.0, 0.0, 0.0]])  # four dimensions
+    store.upsert([new], [[1.0, 0.0, 0.0]])  # three
+    hits = store.search("", [1.0, 0.0, 0.0], ["s"], [["*"]], None, 5)
+    assert [chunk.document_id for chunk, _ in hits] == ["new"]
