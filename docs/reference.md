@@ -1,6 +1,6 @@
 # Context Gateway reference
 
-This is the detailed reference for Context Gateway 0.0.6, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
+This is the detailed reference for Context Gateway 0.0.7, which follows [CXI 0.3.0](../CXI.md). For a quick start, see the [README](../README.md).
 
 - [Operations](#operations)
 - [Every way in](#every-way-in)

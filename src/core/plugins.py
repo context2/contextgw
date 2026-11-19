@@ -6,31 +6,33 @@ import importlib
 import inspect
 from typing import Any
 
+
 def _names(module: str, **classes: str) -> dict[str, str]:
     """Built-in plugin names (underscores read as hyphens) mapped to classes in one module."""
     return {name.replace("_", "-"): f"cx.{module}:{cls}" for name, cls in classes.items()}
 
 
-PARSERS, ENRICH, GUARD, MODELS = ("services.ingest.parsers", "services.ingest.enrich", "gateway.middleware",
-                                  "services.retrieval.models")
+PARSERS, ENRICH, LLM = "services.ingest.parsers", "services.ingest.enrich", "models.enrich"
 BUILTIN: dict[str, dict[str, str]] = {
-    "connector": _names("services.ingest.connectors", files="FilesConnector", github="GitHubConnector",
-                        confluence="ConfluenceConnector", json="JsonConnector"),
-    "parser": _names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser",
-                     docling="DoclingParser"),
-    "contextualizer": _names(ENRICH, lead="LeadContextualizer", none="NoContextualizer", llm="LlmContextualizer"),
-    "extractor": _names(ENRICH, links="LinkExtractor", llm="LlmExtractor"),
-    "rewriter": _names(ENRICH, conversation="ConversationRewriter", llm="LlmRewriter"),
+    "connector": {**_names("providers.files", files="FilesConnector"), **_names("providers.apis", json="JsonConnector"),
+                  **_names("providers.saas", github="GitHubConnector", confluence="ConfluenceConnector")},
+    "parser": {**_names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser"),
+               **_names("models.docling", docling="DoclingParser")},
+    "contextualizer": {**_names(ENRICH, lead="LeadContextualizer", none="NoContextualizer"),
+                       **_names(LLM, llm="LlmContextualizer")},
+    "extractor": {**_names(ENRICH, links="LinkExtractor"), **_names(LLM, llm="LlmExtractor")},
+    "rewriter": {**_names(ENRICH, conversation="ConversationRewriter"), **_names(LLM, llm="LlmRewriter")},
     "chunker": _names("services.ingest.chunkers", headings="HeadingChunker", whole="WholeChunker",
                       code="CodeChunker"),
-    "guardrail": _names(GUARD, secrets_redaction="SecretsRedaction", prompt_injection_scan="PromptInjectionScan",
-                        pii_redaction="PiiRedaction", presidio_pii="PresidioPii"),
-    "embedder": _names(MODELS, sentence_transformers="SentenceEmbedder"),
-    "reranker": _names(MODELS, cross_encoder="CrossEncoderReranker"),
-    "tokenizer": _names(MODELS, chars="CharTokenizer", tiktoken="TiktokenTokenizer"),
-    "policy": _names("core.security", grants="GrantsPolicy", opa="OpaPolicy"),
-    "memory": _names("services.memory", verbatim="VerbatimMemory", llm="LlmMemory"),
-    "summarizer": _names(ENRICH, llm="LlmSummarizer"),
+    "guardrail": _names("guardrails.content", secrets_redaction="SecretsRedaction", pii_redaction="PiiRedaction",
+                        prompt_injection_scan="PromptInjectionScan", presidio_pii="PresidioPii"),
+    "embedder": _names("models.embedders", sentence_transformers="SentenceEmbedder"),
+    "reranker": _names("models.embedders", cross_encoder="CrossEncoderReranker"),
+    "tokenizer": {**_names("services.retrieval.models", chars="CharTokenizer"),
+                  **_names("models.embedders", tiktoken="TiktokenTokenizer")},
+    "policy": _names("guardrails.authorization", grants="GrantsPolicy", opa="OpaPolicy"),
+    "memory": _names("providers.memory", verbatim="VerbatimMemory", llm="LlmMemory"),
+    "summarizer": _names(LLM, llm="LlmSummarizer"),
 }
 
 

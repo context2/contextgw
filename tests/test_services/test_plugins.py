@@ -9,11 +9,12 @@ import pytest
 
 from cx.core import plugins
 from cx.core.model import CXError, Principal, SourceDocument
-from cx.core.security import OpaPolicy
 from cx.db.crud import SqliteStore
+from cx.guardrails.authorization import OpaPolicy
+from cx.providers.files import FilesConnector
+from cx.providers.saas import ConfluenceConnector, GitHubConnector
 from cx.services.context import Context
 from cx.services.ingest.chunkers import CodeChunker, WholeChunker
-from cx.services.ingest.connectors import ConfluenceConnector, FilesConnector, GitHubConnector
 from cx.services.ingest.parsers import HtmlParser, TextParser
 from cx.services.ingest.pipeline import Pipeline
 
@@ -40,7 +41,8 @@ class ReverseReranker:
 
 def test_registry_loads_builtins_and_dotted_paths():
     assert type(plugins.load("chunker", "whole")).__name__ == "WholeChunker"
-    assert plugins.load("reranker", {"type": "tests.test_plugins:ReverseReranker", "label": "y"}).label == "y"
+    spec = {"type": "tests.test_services.test_plugins:ReverseReranker", "label": "y"}
+    assert plugins.load("reranker", spec).label == "y"
     assert plugins.load("reranker", None) is None
     with pytest.raises(ValueError, match="unknown chunker"):
         plugins.load("chunker", "nope")
@@ -149,7 +151,7 @@ def test_configured_guardrails_apply(cfg):
 def test_reranker_plugin_reorders(cfg):
     plain = Context(cfg, SqliteStore(cfg.db))
     plain.pipeline.sync()
-    reranked = Context(replace(cfg, reranker="tests.test_plugins:ReverseReranker"), plain.store)
+    reranked = Context(replace(cfg, reranker="tests.test_services.test_plugins:ReverseReranker"), plain.store)
     query = {"query": "deploy rollback canary", "top_k": 3}
     pool = plain.store.search("deploy rollback canary", None, plain.readable(DEV), DEV.sets(), {}, 13)
     first = reranked.search(DEV, query)["results"][0]["chunk_id"]
@@ -239,7 +241,7 @@ def test_operations_emit_spans(ctx):
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    import cx.core.logging as telemetry
+    import cx.extensions.telemetry as telemetry
 
     exporter, provider = InMemorySpanExporter(), TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))

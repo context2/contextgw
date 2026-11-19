@@ -1,0 +1,33 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""API providers: any JSON API, mapped to documents with JSONPath."""
+
+import json
+from collections.abc import Iterator
+
+from jsonpath_ng.ext import parse as jsonpath
+
+from cx.core.model import SourceDocument
+from cx.providers.base import PUBLIC, HttpConnector, sha256
+
+
+class JsonConnector(HttpConnector):
+    """Any JSON API: `items` is a JSONPath to the records, and `fields` maps id, title, content, url and updated to
+    JSONPaths inside each record. Give each one in a space its own `name`, since sync tracks deletions per name."""
+
+    def __init__(self, url: str, items: str = "$[*]", fields: dict | None = None, headers: dict | None = None,
+                 acl: dict | None = None, content_type: str = "text/markdown", name: str = "json"):
+        self.url, self.items, self.acl, self.content_type, self.name = url, items, acl, content_type, name
+        self.fields = {"id": "id", "title": "title", "content": "content", "url": "url", "updated": "updated",
+                       **(fields or {})}
+        self.headers = headers or {}
+
+    def list_changes(self) -> Iterator[SourceDocument]:
+        for record in (m.value for m in jsonpath(self.items).find(self.fetch_json(self.url))):
+            got = {k: next((m.value for m in jsonpath(path).find(record)), None) for k, path in self.fields.items()}
+            body = str(got["content"] or "").encode()
+            yield SourceDocument(
+                document_id=str(got["id"]), title=str(got["title"] or got["id"]), content=body,
+                content_type=self.content_type, acl=self.acl or PUBLIC,
+                metadata={"source": self.name, "source_url": got["url"] or self.url,
+                          **({"last_updated": str(got["updated"])} if got["updated"] else {})},
+                content_hash=sha256(body + json.dumps(self.acl).encode()))

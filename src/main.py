@@ -8,9 +8,10 @@ from typing import Annotated
 
 import typer
 
-from cx.core import config, security
+from cx.core import config
 from cx.core.config import Config
 from cx.core.model import CXError
+from cx.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
@@ -53,7 +54,7 @@ def reindex():
 @app.command("eval")
 def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min_mrr: float = 0.0):
     """Score retrieval on the golden set; non-zero exit on leaks or low scores."""
-    from cx.services.quality import evaluate_with, load_cases, passed
+    from cx.extensions.quality import evaluate_with, load_cases, passed
     from cx.services.retrieval.models import load_embedder
     cfg = state["cfg"]
     report = evaluate_with(cfg, load_embedder(cfg), load_cases(golden or cfg.golden), k)
@@ -65,8 +66,8 @@ def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min
 def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "models/cx-embedder", epochs: int = 1,
           batch_size: int = 16, golden: str | None = None, k: int = 5):
     """Fine-tune the embedding model on your knowledge, then compare."""
-    from cx.services.quality import evaluate_with, finetune, load_cases, training_pairs
-    from cx.services.retrieval.models import SentenceEmbedder
+    from cx.extensions.quality import evaluate_with, finetune, load_cases, training_pairs
+    from cx.models.embedders import SentenceEmbedder
     cfg, (store, _) = state["cfg"], synced()
     pairs = training_pairs(store, list(cfg.spaces))
     print(f"training on {len(pairs)} pairs from {len(cfg.spaces)} spaces")

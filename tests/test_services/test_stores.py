@@ -8,9 +8,9 @@ import pytest
 
 from cx.core.model import Chunk, CXError
 from cx.db.crud import open_store
+from cx.extensions.quality import evaluate, load_cases
 from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
-from cx.services.quality import evaluate, load_cases
 
 from ..conftest import ROOT, HashEmbedder
 
@@ -187,7 +187,9 @@ def test_versions_share_content_rows(cfg):
     store = open_store(cfg)
 
     def rows() -> int:
-        return store._rows(sa.select(sa.func.count().label("n")).select_from(store.t))[0]["n"]
+        t = store.t
+        content = sa.select(sa.func.count().label("n")).select_from(t).where(~t.c.chunk_id.like("versions:%"))
+        return store._rows(content)[0]["n"]  # content rows, not the version registry
 
     put(store, chunk("c1", "d1", "a", "one"), chunk("c2", "d2", "a", "two"))
     store.snapshot("a", "frozen")  # two versions now, still one copy of the content

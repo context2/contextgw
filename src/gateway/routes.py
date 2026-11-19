@@ -6,9 +6,9 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
-from cx.api import a2a
 from cx.api.v1.schemas import AugmentRequest
 from cx.core.model import CXError
+from cx.extensions import a2a
 from cx.services.context import Context
 
 

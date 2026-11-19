@@ -1,6 +1,6 @@
 # Context Gateway
 
-[![Version](https://img.shields.io/badge/version-0.0.6-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.0.7-blue)](CHANGELOG.md)
 [![CXI](https://img.shields.io/badge/CXI-0.3.0-6f42c1)](CXI.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](pyproject.toml)
 [![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-black)](docs/reference.md#every-way-in)
@@ -50,7 +50,7 @@ flowchart LR
 - **Content is untrusted.** Secrets are redacted, prompt injections are flagged, and every read and denial is audited.
 - **Everything is a plug point.** Stores, connectors, parsers, chunkers, models, guardrails and policy are each chosen in `cx.yaml`. SQLite and keyword search work with no other services running.
 - **Proven, not promised.** One isolation contract runs against every backend. CI gates every change on leaks and recall.
-- **Small on purpose.** Under 3,500 lines of Python until 1.0, enforced in CI. Libraries do the heavy lifting.
+- **Small on purpose.** The core (`src/`) stays under 3,000 lines of Python until 1.0, enforced in CI. Providers, guardrails, models and extensions are modules (`modules/`) you swap or leave out. Libraries do the heavy lifting.
 
 ## To start using Context Gateway
 
@@ -112,7 +112,7 @@ The repository layout and the live-service test switches are covered in [docs/de
 
 ## Project status
 
-Context Gateway is at **0.0.6**, an early release. APIs and configuration may change before 1.0.
+Context Gateway is at **0.0.7**, an early release. APIs and configuration may change before 1.0.
 
 - **Verified end to end:** SQLite, Postgres + pgvector, Qdrant, NATS and Valkey (as live services), plus the agentgateway and Kong stacks.
 - **Tested against stand-ins only:** the WSO2 stack, the GitHub and Confluence connectors, and the LLM-backed plugins.

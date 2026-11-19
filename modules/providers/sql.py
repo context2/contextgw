@@ -11,8 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 
 from cx.core.model import Chunk
-
-from .models import BaseStore, Scope, bm25, index_text, terms
+from cx.db.models import BaseStore, Scope, bm25, index_text, terms
 
 FTS = sa.table("cx_text", sa.column("rowid"), sa.column("terms"))  # SQLite only: FTS5, keyed by content rid
 CANDIDATES = 1000  # Postgres keyword candidates, by ts_rank: term frequency only, so hidden rows can't sway it

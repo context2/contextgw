@@ -6,8 +6,7 @@ import uuid
 from collections import defaultdict
 
 from cx.core.model import Chunk
-
-from .models import BaseStore, Scope, bm25, index_text, terms
+from cx.db.models import BaseStore, Scope, bm25, index_text, terms
 
 KEYWORDS = ("spaces", "document_id", "chunk_id", "source", "acl")
 PAGE = 1024
@@ -111,7 +110,8 @@ class QdrantStore(BaseStore):
 
     def _chunks(self, spaces, principals, document_id=None, chunk_id=None) -> list[Chunk]:
         points = self._scroll(self._filter(Scope(spaces, principals, {}), document_id=document_id, chunk_id=chunk_id))
-        return sorted((self._chunk(p, spaces) for p in points), key=lambda c: (c.space_id, c.document_id, c.seq))
+        found = (self._chunk(p, spaces) for p in points)
+        return sorted(found, key=lambda c: (c.space_id, c.document_id, c.seq, c.chunk_id))
 
     def _stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
         points = self._scroll(self._filter(Scope([space_id], principals, {})), ["document_id", "last_updated"])

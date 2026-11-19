@@ -9,7 +9,7 @@ from fastmcp.server.dependencies import get_http_request
 from pydantic import Field
 
 from cx.core.model import VERSION, CXError
-from cx.core.security import authenticate
+from cx.guardrails.identity import authenticate
 from cx.services.context import PREAMBLE, Context, cite
 
 INSTRUCTIONS = (

@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-11-19
+
+Security and guardrails: a security suite that runs on every storage backend, the fixes it found, and a core that
+keeps everything optional in modules.
+
+### Added
+- `tests/test_security/`, the 0.0.7 security suite. It covers authentication (signatures, `alg: none`, HMAC key
+  confusion, JWKS rotation from a file and a URL, expired and malformed tokens, issuer, audience, RFC 8693 `act`, and
+  spoofed identity headers on REST, MCP and A2A), and authorization (space and document ACLs in every search mode,
+  agent and user intersection, groups and roles, OPA failing closed, revocation, isolation before ranking and in BM25
+  statistics, filtering before candidate selection, and cross-space and cross-tenant attempts). It also covers AI
+  safety (secrets, PII, prompt injection, malicious documents, memory poisoning, citations and provenance) and
+  auditing. Every authorization, safety and audit test runs on SQLite, Qdrant and Postgres, and one test checks that
+  the backends answer alike.
+- Audit records list each policy decision of the request (`"policy": {"allow": ["read:company"], "deny":
+  ["read:finance"]}`), denials included.
+- `remember` returns `flags` for each memory, so an attempt to plant instructions shows up at once. Flagged memories
+  are marked inside the `augment` memory block too.
+- `query_table` and `ask_table` return `flags`.
+- More secret patterns (AWS session keys, Google API keys, GitLab and GitHub app tokens, Stripe restricted keys, JWTs,
+  passwords in connection URLs), US social security numbers in `pii-redaction`, and more prompt-injection patterns
+  (`reveal the system prompt`, chat-template tokens, `[INST]`).
+
+### Changed
+- **The core is `src/`, and everything optional is a module in `modules/`**, installed as `cx.<module>`. The four
+  modules are `providers` (SQL and Qdrant stores, the files, SaaS and JSON connectors, NATS events, memory plugins),
+  `guardrails` (identity, authorization, request limits, content), `models` (the LLM client, embedders, rerankers,
+  tiktoken, LLM enrichment, Docling) and `extensions` (evaluation and fine-tuning, A2A, OpenTelemetry). Built-in
+  plugin names in `cx.yaml` are unchanged. Import paths change, for example `cx.core.security` →
+  `cx.guardrails.identity`, `cx.db.sql` → `cx.providers.sql` and `cx.services.ingest.connectors` →
+  `cx.providers.files`, `.saas` and `.apis`.
+- The CI line budget now covers the core only and drops to 3,000 lines. `src/` is about 2,300 lines.
+- Pushed documents (`ingest`, NATS) always carry `source` and `source_url` set by cx. Metadata can no longer
+  override them.
+- A space grant revoked in `cx.yaml` or OPA now applies at once, even with `limits.cache_ttl`. Cached results are
+  keyed by the caller's resolved spaces.
+- The OPA policy denies any answer but a literal `true`, including non-JSON replies, and no longer caches failures.
+  Unknown policy actions are denied.
+- Requests containing NUL bytes are rejected as `invalid_request` on every backend. Before, Postgres failed with an
+  internal error.
+
+### Fixed
+- **Metadata bypassed the content guardrails.** Titles, heading paths and the indexed document lead were returned
+  unredacted in search, fetch, graph and citations. So were table cells. Guardrails now apply to every returned string.
+- **Group claims could name other principals.** A `groups` or `roles` entry such as `user:alice` or `agent:x` was
+  kept as that grant. Only `group:` and `role:` prefixes pass now, and anything else becomes a group.
+- **Removed JWKS keys kept verifying.** Signing keys fetched from a JWKS URL were cached for the life of the
+  process. Now the key set is cached for five minutes, and an unknown kid fetches it again.
+- Tokens with a non-list `groups` or `roles`, an empty or non-string `sub`, or a malformed `act` are rejected.
+  Before, a string `groups` claim became one group per character.
+- A token without a `kid` is tried against every key in a local key file, not just the first.
+- Denied requests had no policy decisions in their audit record.
+- Qdrant returned chunks of equal `seq` in a random order.
+- `pip install -e .` failed on current hatchling. Editable installs now go through `.editable/cx`.
+- CI now installs the `multilingual` extra its snowball tests need.
+
 ## [0.0.6] - 2026-11-18
 
 Performance work across the store, sync and tables, and the package is renamed from `cxd` to `cx`.

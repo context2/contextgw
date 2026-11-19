@@ -6,7 +6,7 @@ from fastapi import Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from cx.core.config import Config
-from cx.core.security import authenticate
+from cx.guardrails.identity import authenticate
 
 
 def caller(cfg: Config) -> Any:

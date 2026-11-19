@@ -4,8 +4,6 @@
 import posixpath
 import re
 
-from cx.core.config import Config
-from cx.core.llm import LlmPlugin
 from cx.core.model import SourceDocument
 from cx.db.models import terms
 
@@ -32,20 +30,6 @@ class NoContextualizer:
         return ""
 
 
-class LlmContextualizer(LlmPlugin):
-    """An LLM writes one or two sentences situating each chunk within its document."""
-
-    PROMPT = ("Write one or two sentences that situate the chunk within the document, to improve search "
-              "retrieval of the chunk. Answer with the sentences only.")
-
-    def __init__(self, cfg: Config, max_document_chars: int = 6000):
-        super().__init__(cfg)
-        self.max_chars = max_document_chars
-
-    def context(self, doc: SourceDocument, parsed: dict, chunk_text: str) -> str:
-        document = "\n\n".join(s["text"] for s in parsed["sections"])[: self.max_chars]
-        return self.ask(f"<document title='{doc.title}'>\n{document}\n</document>\n"
-                        f"<chunk>\n{chunk_text}\n</chunk>", 120)
 
 
 # Extractors: entities ("type:name") and links to other documents, for the knowledge graph.
@@ -68,18 +52,6 @@ class LinkExtractor:
                 "links": sorted({link for link in links if link != doc.document_id})}
 
 
-class LlmExtractor(LinkExtractor, LlmPlugin):
-    """Links as above, plus entities an LLM finds (services, teams, systems, people)."""
-
-    PROMPT = ("List the named services, systems, teams and people in the text, one per line as type:name "
-              "in lowercase (types: service, system, team, person). Answer with the list only.")
-
-    def extract(self, doc: SourceDocument, parsed: dict) -> dict:
-        found = super().extract(doc, parsed)
-        text = "\n\n".join(s["text"] for s in parsed["sections"])[:6000]
-        lines = self.ask(text, 200).splitlines()
-        named = {line.strip().lower() for line in lines if re.fullmatch(r"\s*\w+:[\w .-]+\s*", line)}
-        return found | {"entities": sorted(set(found["entities"]) | named)}
 
 
 # Rewriters: turn a conversation into one standalone search query.
@@ -94,25 +66,7 @@ class ConversationRewriter:
         return last
 
 
-class LlmRewriter(LlmPlugin):
-    PROMPT = "Rewrite the user's last question as one standalone search query. Answer with the query only."
-
-    def rewrite(self, questions: list[str]) -> str:
-        history = "\n".join(f"- {q}" for q in questions[-6:])
-        return self.ask(f"User questions, oldest first:\n{history}", 60)
 
 
 # Summarizers: one overview chunk for long documents, so broad questions find it.
 
-class LlmSummarizer(LlmPlugin):
-    PROMPT = "Summarise the document in at most five sentences: its purpose, main steps and key terms."
-
-    def __init__(self, cfg: Config, min_chars: int = 4000):
-        super().__init__(cfg)
-        self.min_chars = min_chars
-
-    def summary(self, doc: SourceDocument, parsed: dict) -> str:
-        text = "\n\n".join(s["text"] for s in parsed["sections"])
-        if len(text) < self.min_chars:
-            return ""
-        return self.ask(f"<document title='{doc.title}'>\n{text[:12000]}\n</document>")

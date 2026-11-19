@@ -11,8 +11,8 @@ import pytest
 from cx.core.model import Chunk, CXError, Principal
 from cx.db.crud import SqliteStore
 from cx.db.models import mmr
+from cx.providers.apis import JsonConnector
 from cx.services.context import Context
-from cx.services.ingest.connectors import JsonConnector
 
 from ..conftest import DEV, OUTSIDER
 
@@ -103,7 +103,7 @@ def test_diversity_keeps_the_best_hit_first(ctx):
 
 
 def test_long_documents_get_a_summary_chunk(cfg, monkeypatch):
-    monkeypatch.setattr("cx.core.llm.chat", lambda *a, **k: "How services ship: build, canary, then roll back.")
+    monkeypatch.setattr("cx.models.llm.chat", lambda *a, **k: "How services ship: build, canary, then roll back.")
     ctx = fresh(cfg, summarizer={"type": "llm", "min_chars": 200})
     doc = ctx.fetch_document(DEV, {"document_id": "service-deployment", "section": "Summary"})
     assert "How services ship" in doc["content"]

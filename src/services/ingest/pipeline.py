@@ -14,7 +14,8 @@ from cx.core.config import Config, Space
 from cx.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
 from cx.db.crud import BaseStore
 from cx.db.models import configure, index_text
-from cx.services.ingest.connectors import FilesConnector, sha256
+from cx.providers.base import sha256
+from cx.providers.files import FilesConnector
 
 log = logging.getLogger("cx")
 
@@ -87,8 +88,8 @@ class Pipeline:
     def push(self, req: IngestRequest, source: str = "push") -> int:
         """Index a document pushed by a client or an event, through the same pipeline as connectors."""
         raw = req.content.encode()
-        meta = {"source": source, "last_updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "source_url": f"cx://{req.space_id}/{req.document_id}", **req.metadata}
+        meta = {"last_updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **req.metadata,  # provenance last:
+                "source": source, "source_url": f"cx://{req.space_id}/{req.document_id}"}  # a writer cannot forge it
         doc = SourceDocument(req.document_id, req.title or req.document_id, raw, req.content_type,
                              {"read": req.acl.read}, meta, sha256(raw + json.dumps(req.acl.read).encode()))
         with self.lock:
