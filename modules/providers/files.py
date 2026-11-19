@@ -16,21 +16,26 @@ class FilesConnector:
     name = "files"
 
     def __init__(self, path: str, patterns: list[str] | None = None, acl: dict | None = None):
-        self.root, self.acl = Path(path), acl
+        self.root = Path(path)
+        self.acl = acl
         self.patterns = patterns or ["**/*.md", "**/*.txt", "**/*.html", "**/*.csv"]
 
     def list_changes(self) -> Iterator[SourceDocument]:
-        files = sorted({f for p in self.patterns for f in self.root.glob(p) if f.suffix.lower() in TYPES})
-        for f in files:
+        files = set()
+        for pattern in self.patterns:
+            files |= {f for f in self.root.glob(pattern) if f.suffix.lower() in TYPES}
+        for f in sorted(files):
             raw = f.read_bytes()
             meta, text = frontmatter.parse(raw.decode("utf-8", errors="replace"))
             body = text.encode() if meta else raw  # binary files (PDF, Office) pass through untouched
-            doc_id = f.relative_to(self.root).with_suffix("").as_posix()
+            relative = f.relative_to(self.root)
+            metadata = {"source": self.name, "source_url": meta.get("source_url", f.resolve().as_uri()),
+                        "last_updated": str(meta.get("last_updated", iso(f.stat().st_mtime))),
+                        "path": relative.as_posix()}
+            for key in ("entities", "related"):  # knowledge-graph hints from front-matter
+                if key in meta:
+                    metadata[key] = meta[key]
             yield SourceDocument(
-                document_id=doc_id, title=meta.get("title", title(f.name)), content=body,
-                content_type=TYPES[f.suffix.lower()], acl=meta.get("acl", self.acl or PUBLIC),
-                metadata={"source": self.name, "source_url": meta.get("source_url", f.resolve().as_uri()),
-                          "last_updated": str(meta.get("last_updated", iso(f.stat().st_mtime))),
-                          "path": f.relative_to(self.root).as_posix(),
-                          **{k: meta[k] for k in ("entities", "related") if k in meta}},
+                document_id=relative.with_suffix("").as_posix(), title=meta.get("title", title(f.name)), content=body,
+                content_type=TYPES[f.suffix.lower()], acl=meta.get("acl", self.acl or PUBLIC), metadata=metadata,
                 content_hash=sha256(raw))

@@ -14,21 +14,27 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 
 def markdown_sections(text: str, title: str) -> dict:
     """Split on headings, tracking the heading path; headings inside code fences are ignored."""
-    sections, path, body, fenced = [], [], [], False
+    sections: list[dict] = []
+    path: list[str] = []  # the headings above the current line, outermost first
+    body: list[str] = []  # the current section's lines
+    fenced = False
 
     def flush():
-        if "".join(body).strip():
-            sections.append({"heading_path": path[:] or [title], "text": "\n".join(body).strip()})
+        content = "\n".join(body).strip()
+        if content:
+            sections.append({"heading_path": path[:] or [title], "text": content})
 
     for line in text.splitlines():
         if line.lstrip().startswith(("```", "~~~")):
             fenced = not fenced
-        if not fenced and (m := _HEADING.match(line)):
+        heading = None if fenced else _HEADING.match(line)
+        if heading:
             flush()
-            body, level = [], len(m.group(1))
-            path = path[: level - 1] + [m.group(2)]
-            continue
-        body.append(line)
+            body = []
+            level = len(heading.group(1))
+            path = path[: level - 1] + [heading.group(2)]
+        else:
+            body.append(line)
     flush()
     return {"title": title, "sections": sections}
 
@@ -45,7 +51,8 @@ class MarkdownParser:
 class TextParser:
     def parse(self, doc: SourceDocument) -> dict:
         text = _text(doc).strip()
-        return {"title": doc.title, "sections": [{"heading_path": [doc.title], "text": text}] if text else []}
+        sections = [{"heading_path": [doc.title], "text": text}] if text else []
+        return {"title": doc.title, "sections": sections}
 
 
 class HtmlParser:

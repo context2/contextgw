@@ -47,7 +47,10 @@ def apply(ctx: Context, payload: bytes) -> dict:
 
 class NatsEvents:
     def __init__(self, ctx: Context, url: str):
-        self.ctx, self.url, self.nc, self.ready = ctx, url, None, False
+        self.ctx = ctx
+        self.url = url
+        self.nc = None  # the NATS connection, once made
+        self.ready = False
         ctx.components["events"] = lambda: "connected" if self.ready and self.nc.is_connected else "connecting"
 
     async def start(self) -> None:

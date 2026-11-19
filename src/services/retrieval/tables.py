@@ -34,8 +34,11 @@ def _load(path: Path, mtime: float) -> tuple[list[str], list[list]]:
     """A CSV file's header and typed rows, parsed once per version (modification time) of the file."""
     with path.open(newline="") as f:
         rows = list(csv.reader(f))
-    header = rows[0] if rows else []
-    return header, [[_value(v) for v in r] for r in rows[1:] if len(r) == len(header)]
+    if not rows:
+        return [], []
+    header = rows[0]
+    complete = [row for row in rows[1:] if len(row) == len(header)]  # ragged rows cannot be inserted
+    return header, [[_value(v) for v in row] for row in complete]
 
 
 def _quote(name: str) -> str:
@@ -44,16 +47,20 @@ def _quote(name: str) -> str:
 
 class Tables:
     def __init__(self, cfg: Config, store: BaseStore):
-        self.cfg, self.store = cfg, store
+        self.cfg = cfg
+        self.store = store
 
     def visible(self, spaces: list[str], principals: list[list[str]]) -> dict[str, tuple[str, str, Path]]:
+        """Table name -> (space, document, file), for each CSV file whose document the caller may read."""
         found = {}
         for sid in spaces:
-            if root := self.cfg.spaces[sid].path:
-                for f in sorted(Path(root).glob("**/*.csv")):
-                    doc_id = f.relative_to(root).with_suffix("").as_posix()
-                    if self.store.chunks([sid], principals, document_id=doc_id):
-                        found[table_name(sid, doc_id)] = (sid, doc_id, f)
+            root = self.cfg.spaces[sid].path
+            if not root:
+                continue
+            for f in sorted(Path(root).glob("**/*.csv")):
+                doc_id = f.relative_to(root).with_suffix("").as_posix()
+                if self.store.chunks([sid], principals, document_id=doc_id):
+                    found[table_name(sid, doc_id)] = (sid, doc_id, f)
         return found
 
     @staticmethod
@@ -62,9 +69,10 @@ class Tables:
         for name, (sid, doc_id, path) in tables.items():
             with path.open(newline="") as f:
                 rows = csv.reader(f)
-                header, sample = next(rows, []), next(rows, [])
-            out.append({"table": name, "space_id": sid, "document_id": doc_id,
-                        "columns": [{"name": h, "example": s} for h, s in zip(header, sample, strict=False)]})
+                header = next(rows, [])
+                sample = next(rows, [])
+            columns = [{"name": h, "example": s} for h, s in zip(header, sample, strict=False)]
+            out.append({"table": name, "space_id": sid, "document_id": doc_id, "columns": columns})
         return out
 
     @staticmethod
@@ -72,12 +80,23 @@ class Tables:
         db = sqlite3.connect(":memory:")
         for name, (_, _, path) in tables.items():
             header, rows = _load(path, path.stat().st_mtime)
-            if header:
-                db.execute(f"CREATE TABLE {_quote(name)} ({', '.join(map(_quote, header))})")
-                db.executemany(f"INSERT INTO {_quote(name)} VALUES ({', '.join('?' * len(header))})", rows)
-        db.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READ_ONLY else sqlite3.SQLITE_DENY)
+            if not header:
+                continue
+            columns = ", ".join(map(_quote, header))
+            placeholders = ", ".join("?" * len(header))
+            db.execute(f"CREATE TABLE {_quote(name)} ({columns})")
+            db.executemany(f"INSERT INTO {_quote(name)} VALUES ({placeholders})", rows)
+
+        def read_only(action: int, *_) -> int:
+            return sqlite3.SQLITE_OK if action in READ_ONLY else sqlite3.SQLITE_DENY
+
         deadline = time.monotonic() + timeout
-        db.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
+
+        def too_slow() -> int:  # a non-zero answer aborts the query
+            return int(time.monotonic() > deadline)
+
+        db.set_authorizer(read_only)
+        db.set_progress_handler(too_slow, 10_000)
         try:
             cursor = db.execute(sql)
             rows = cursor.fetchmany(max_rows + 1)
@@ -85,7 +104,10 @@ class Tables:
             raise CXError("invalid_request", f"query failed: {e}") from None
         finally:
             db.close()
-        used = [{"space_id": sid, "document_id": doc_id, "table": name}
-                for name, (sid, doc_id, _) in tables.items() if re.search(rf"\b{name}\b", sql, re.I)]
-        return {"columns": [c[0] for c in cursor.description or []], "rows": [list(r) for r in rows[:max_rows]],
-                "truncated": len(rows) > max_rows, "sources": used}
+        sources = []  # the tables the query names, for citations and the audit record
+        for name, (sid, doc_id, _) in tables.items():
+            if re.search(rf"\b{name}\b", sql, re.I):
+                sources.append({"space_id": sid, "document_id": doc_id, "table": name})
+        columns = [column[0] for column in cursor.description or []]
+        return {"columns": columns, "rows": [list(row) for row in rows[:max_rows]],
+                "truncated": len(rows) > max_rows, "sources": sources}

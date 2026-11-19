@@ -31,7 +31,8 @@ class OpaPolicy:
     After `threshold` failures in a row the circuit opens and requests are denied without waiting on OPA."""
 
     def __init__(self, url: str, ttl: float = 30.0, timeout: float = 2.0, threshold: int = 3, cooldown: float = 10.0):
-        self.url, self.timeout = url, timeout
+        self.url = url
+        self.timeout = timeout
         self._cache: TTLCache = TTLCache(maxsize=10_000, ttl=ttl)
         self.breaker = Breaker(threshold, cooldown)  # while OPA is down, deny at once instead of waiting each time
 

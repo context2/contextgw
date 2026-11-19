@@ -12,23 +12,28 @@ _DEFINITION = re.compile(r"^(?:async\s+def|def|class|func|function|fn|export\s+\
                          re.M)
 
 
+def chunk_id(space_id: str, document_id: str, seq: int) -> str:
+    """Stable per space, document and position, so ids survive re-indexing and version copies."""
+    return "c_" + hashlib.sha1(f"{space_id}/{document_id}/{seq}".encode()).hexdigest()[:12]
+
+
 class BaseChunker:
     def __init__(self, max_chars: int = 1600, overlap: int = 200):
-        self.max_chars, self.overlap = max_chars, overlap
+        self.max_chars = max_chars
+        self.overlap = overlap
 
     def chunk(self, parsed: dict, doc: SourceDocument, space_id: str) -> list[Chunk]:
         chunks: list[Chunk] = []
         for heading_path, body in self.units(parsed):
             head = " > ".join(heading_path) + "\n\n"
-            size = max(self.max_chars - len(head), 200)  # semantic boundaries: paragraphs, then sentences, then words
-            for piece in TextSplitter(size, overlap=min(self.overlap, size // 2)).chunks(body):
+            size = max(self.max_chars - len(head), 200)
+            splitter = TextSplitter(size, overlap=min(self.overlap, size // 2))  # paragraphs, sentences, then words
+            for piece in splitter.chunks(body):
                 seq = len(chunks)
-                chunks.append(Chunk(
-                    chunk_id="c_" + hashlib.sha1(f"{space_id}/{doc.document_id}/{seq}".encode()).hexdigest()[:12],
-                    document_id=doc.document_id, space_id=space_id, text=head + piece,
-                    metadata={**doc.metadata, "title": doc.title, "heading_path": heading_path,
-                              "content_hash": doc.content_hash},
-                    acl=doc.acl, seq=seq))
+                metadata = {**doc.metadata, "title": doc.title, "heading_path": heading_path,
+                            "content_hash": doc.content_hash}
+                chunks.append(Chunk(chunk_id(space_id, doc.document_id, seq), doc.document_id, space_id,
+                                    head + piece, metadata, doc.acl, seq))
         return chunks
 
     def units(self, parsed: dict) -> list[tuple[list[str], str]]:
@@ -47,7 +52,9 @@ class WholeChunker(BaseChunker):
 
     def units(self, parsed: dict) -> list[tuple[list[str], str]]:
         text = "\n\n".join(s["text"] for s in parsed["sections"])
-        return [([parsed["title"]], text)] if text else []
+        if not text:
+            return []
+        return [([parsed["title"]], text)]
 
 
 class CodeChunker(BaseChunker):
@@ -60,10 +67,12 @@ class CodeChunker(BaseChunker):
         units = []
         for section in parsed["sections"]:
             text = section["text"]
-            starts = [m.start() for m in _DEFINITION.finditer(text)] or [0]
-            if starts[0] != 0:
-                starts.insert(0, 0)
-            for begin, end in zip(starts, [*starts[1:], len(text)], strict=True):
-                if block := text[begin:end].strip():
-                    units.append(([*section["heading_path"], block.splitlines()[0][:80]], block))
+            starts = sorted({0, *(m.start() for m in _DEFINITION.finditer(text))})  # anything before the first too
+            ends = [*starts[1:], len(text)]
+            for begin, end in zip(starts, ends, strict=True):
+                block = text[begin:end].strip()
+                if not block:
+                    continue
+                signature = block.splitlines()[0][:80]
+                units.append(([*section["heading_path"], signature], block))
         return units

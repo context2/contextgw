@@ -424,7 +424,8 @@ class Schemas:
         from referencing import Registry, Resource
         from referencing.jsonschema import DRAFT202012
 
-        self.uri, self.validator = "urn:x-context-provider:schemas", Draft202012Validator
+        self.uri = "urn:x-context-provider:schemas"
+        self.validator = Draft202012Validator
         self.registry = Registry().with_resource(self.uri, Resource.from_contents(document, DRAFT202012))
 
     def errors(self, name: str, instance) -> list[str]:
@@ -522,8 +523,11 @@ class Kit:
     def _capabilities(self) -> str | None:
         """Discovery first: the public well-known document names the REST base; then the caller's capabilities."""
         found = self.call("GET", DISCOVERY, None)
-        if found.status_code != 200 or (errors := self.schemas.errors("Discovery", found.json())):
-            return f"{DISCOVERY}: HTTP {found.status_code} {'; '.join(errors) if found.status_code == 200 else ''}"
+        if found.status_code != 200:
+            return f"{DISCOVERY}: HTTP {found.status_code}"
+        errors = self.schemas.errors("Discovery", found.json())
+        if errors:
+            return f"{DISCOVERY}: {'; '.join(errors)}"
         r = self.call("GET", f"{found.json()['rest_base']}/capabilities")
         if problem := self.valid(r, 200, "Capabilities"):
             return problem
@@ -625,8 +629,11 @@ def run(base_url: str, token: str, restricted_token: str | None = None,
 
 
 def report(checks: list[Check]) -> str:
-    lines = [f"{'PASS' if c.passed else 'FAIL'}  {c.level:<8}  {c.name}" + (f"\n        {c.detail}" if c.detail else "")
-             for c in checks]
+    lines = []
+    for c in checks:
+        lines.append(f"{'PASS' if c.passed else 'FAIL'}  {c.level:<8}  {c.name}")
+        if c.detail:
+            lines.append(f"        {c.detail}")
     failed = [c for c in checks if not c.passed]
     levels = []
     for level in ("core", "standard", "extended", "context", "memory"):  # each level includes the ones before it

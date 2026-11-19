@@ -3,7 +3,8 @@
 from pathlib import Path
 
 # modules/ (cx.providers, cx.guardrails) installs into cx; from a checkout it sits beside src/.
-if (_modules := Path(__file__).resolve().parent.parent / "modules").is_dir():
+_modules = Path(__file__).resolve().parent.parent / "modules"
+if _modules.is_dir():
     __path__.append(str(_modules))
 
 from cx.core.model import VERSION as __version__  # noqa: E402

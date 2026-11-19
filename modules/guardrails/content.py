@@ -6,7 +6,9 @@ import re
 
 
 class SecretsRedaction:
-    name, flag, R = "secrets-redaction", "secret_redacted", "[REDACTED]"
+    name = "secrets-redaction"
+    flag = "secret_redacted"
+    R = "[REDACTED]"
     patterns = [(re.compile(p), r) for p, r in (
         (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----", R),
         (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", R),  # AWS access keys
@@ -41,7 +43,8 @@ class PromptInjectionScan:
 class PiiRedaction(SecretsRedaction):
     """Emails, phone numbers, card-like numbers and US social security numbers, by pattern."""
 
-    name, flag = "pii-redaction", "pii_redacted"
+    name = "pii-redaction"
+    flag = "pii_redacted"
     patterns = [(re.compile(p), SecretsRedaction.R) for p in (
         r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b", r"(?<!\w)\+?\d[\d\s().-]{8,}\d\b", r"\b(?:\d[ -]?){13,16}\b",
         r"\b\d{3}-\d{2}-\d{4}\b")]
@@ -56,8 +59,10 @@ class PresidioPii:
         from presidio_analyzer import AnalyzerEngine
         from presidio_anonymizer import AnonymizerEngine
 
-        self.analyzer, self.anonymizer = AnalyzerEngine(), AnonymizerEngine()
-        self.entities, self.language = entities, language
+        self.analyzer = AnalyzerEngine()
+        self.anonymizer = AnonymizerEngine()
+        self.entities = entities
+        self.language = language
 
     def apply(self, text: str) -> tuple[str, list[str]]:
         found = self.analyzer.analyze(text=text, entities=self.entities, language=self.language)

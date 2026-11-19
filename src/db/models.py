@@ -77,7 +77,9 @@ def index_text(chunk: Chunk) -> str:
 def diversify(hits: list[tuple[Chunk, float]], top_k: int, per_document: int | None = None,
               threshold: float = 0.8) -> list[tuple[Chunk, float]]:
     """Drop near-duplicates (term-set Jaccard >= threshold) and cap results per document."""
-    kept, seen, per_doc = [], [], {}
+    kept = []
+    seen = []  # the term sets of kept chunks
+    per_doc: dict[str, int] = {}
     for chunk, score in hits:
         words = set(terms(chunk.text.partition("\n\n")[2] or chunk.text))
         if per_document and per_doc.get(chunk.document_id, 0) >= per_document:
@@ -103,16 +105,22 @@ def mmr(hits: list[tuple[Chunk, float]], top_k: int, diversity: float) -> list[t
     if not diversity or len(hits) < 2:
         return hits
     top = hits[0][1] or 1.0
-    pool, picked = [(c, s, set(terms(c.text))) for c, s in hits], []
+    pool = [(chunk, score, set(terms(chunk.text))) for chunk, score in hits]
+    picked = []
+
+    def similarity(a: set, b: set) -> float:
+        return len(a & b) / (len(a | b) or 1)
 
     def gain(item: tuple) -> float:
-        novelty = max((len(item[2] & p[2]) / (len(item[2] | p[2]) or 1) for p in picked), default=0.0)
-        return (1 - diversity) * item[1] / top - diversity * novelty
+        _, score, words = item
+        novelty = max((similarity(words, earlier[2]) for earlier in picked), default=0.0)
+        return (1 - diversity) * score / top - diversity * novelty
 
     while pool and len(picked) < top_k:
-        picked.append(best := max(pool, key=gain))
+        best = max(pool, key=gain)
+        picked.append(best)
         pool.remove(best)
-    return [(c, s) for c, s, _ in picked]
+    return [(chunk, score) for chunk, score, _ in picked]
 
 
 class Scope(NamedTuple):
@@ -123,15 +131,25 @@ class Scope(NamedTuple):
 
 def bm25(q: list[str], candidates: list[tuple[object, str, str, int]], n: int, avgdl: float,
          limit: int) -> list[tuple[object, float]]:
-    """Rank (item, tiebreak, terms, length) candidates; df is counted over the candidates themselves."""
-    tf = [[f" {terms_} ".count(f" {t} ") for t in q] for _, _, terms_, _ in candidates]
-    idf = [math.log(1 + (n - d + 0.5) / (d + 0.5)) for d in (sum(1 for f in tf if f[i]) for i in range(len(q)))]
+    """Rank (item, tiebreak, terms, length) candidates against query terms `q`. `n` and `avgdl` describe the corpus
+    the caller may see; document frequency is counted over the candidates themselves."""
+    # Term frequencies: freqs[c][i] is how often query term i occurs in candidate c.
+    freqs = []
+    for _, _, indexed, _ in candidates:
+        padded = f" {indexed} "
+        freqs.append([padded.count(f" {term} ") for term in q])
+    idf = []
+    for i in range(len(q)):
+        df = sum(1 for counts in freqs if counts[i])
+        idf.append(math.log(1 + (n - df + 0.5) / (df + 0.5)))
     scored = []
-    for (item, tiebreak, _, length), freqs in zip(candidates, tf, strict=True):
+    for (item, tiebreak, _, length), counts in zip(candidates, freqs, strict=True):
         norm = K1 * (1 - B + B * length / (avgdl or 1.0))
-        if score := sum(idf[i] * f * (K1 + 1) / (f + norm) for i, f in enumerate(freqs) if f):
+        score = sum(idf[i] * tf * (K1 + 1) / (tf + norm) for i, tf in enumerate(counts) if tf)
+        if score:
             scored.append((score, tiebreak, item))
-    return [(item, s) for s, _, item in heapq.nsmallest(limit, scored, key=lambda x: (-x[0], x[1]))]
+    best = heapq.nsmallest(limit, scored, key=lambda entry: (-entry[0], entry[1]))  # by score, then tiebreak
+    return [(item, score) for score, _, item in best]
 
 
 def fuse(ranked: list[list[tuple[Chunk, float]]], top_k: int) -> list[tuple[Chunk, float]]:
@@ -150,7 +168,9 @@ VERSIONS = "_versions"  # reserved space: one registry document per versioned sp
 
 def _logical(chunk: Chunk) -> Chunk:
     """A chunk as callers see it: in its space (`engineering`), never a version of it (`engineering@v3`)."""
-    return replace(chunk, space_id=chunk.space_id.split("@", 1)[0]) if "@" in chunk.space_id else chunk
+    if "@" not in chunk.space_id:
+        return chunk
+    return replace(chunk, space_id=chunk.space_id.split("@", 1)[0])
 
 
 class BaseStore(ABC):
@@ -165,12 +185,23 @@ class BaseStore(ABC):
             raise CXError("invalid_request", "query has no searchable terms")
         if not spaces:
             return []
-        scope = Scope([self._read(s) for s in spaces], principals, {k: v for k, v in (filters or {}).items() if v})
-        pool = max(top_k * 4, 50) if q and vector is not None else top_k
-        ranked = [hits for hits in (self._keyword(q, scope, pool) if q else None,
-                                    self._semantic(vector, scope, pool) if vector is not None else None) if hits]
-        hits = fuse(ranked, top_k) if len(ranked) > 1 else ranked[0] if ranked else []
-        return [(_logical(c), score) for c, score in hits]
+        active = {k: v for k, v in (filters or {}).items() if v}
+        scope = Scope([self._read(s) for s in spaces], principals, active)
+        hybrid = bool(q) and vector is not None
+        pool = max(top_k * 4, 50) if hybrid else top_k  # fusion needs a deeper list from each side
+        ranked = []
+        if q:
+            ranked.append(self._keyword(q, scope, pool))
+        if vector is not None:
+            ranked.append(self._semantic(vector, scope, pool))
+        ranked = [hits for hits in ranked if hits]
+        if len(ranked) > 1:
+            hits = fuse(ranked, top_k)
+        elif ranked:
+            hits = ranked[0]
+        else:
+            hits = []
+        return [(_logical(chunk), score) for chunk, score in hits]
 
     def upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         self._upsert([replace(c, space_id=self._write(c.space_id)) for c in chunks], vectors)
@@ -180,7 +211,9 @@ class BaseStore(ABC):
 
     def chunks(self, spaces: list[str], principals: list[list[str]], *, document_id: str | None = None,
                chunk_id: str | None = None) -> list[Chunk]:
-        found = self._chunks([self._read(s) for s in spaces], principals, document_id, chunk_id) if spaces else []
+        if not spaces:
+            return []
+        found = self._chunks([self._read(s) for s in spaces], principals, document_id, chunk_id)
         return [_logical(c) for c in found]
 
     def stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]:
@@ -197,16 +230,24 @@ class BaseStore(ABC):
 
     def linked(self, spaces: list[str], principals: list[list[str]], entities: set[str]) -> set[str]:
         """Documents the caller may read that mention any of `entities`, found by the database, not a scan."""
-        return self._linked([self._read(s) for s in spaces], principals, sorted(entities)) if spaces else set()
+        if not spaces:
+            return set()
+        return self._linked([self._read(s) for s in spaces], principals, sorted(entities))
 
     # Versions: a sync builds `space@vN+1` from the active version, then activates it only if every connector succeeded
 
     def _state(self) -> dict:
         """What callers read (reloaded every few seconds, so other replicas' changes arrive), and what a sync builds."""
-        st = self.__dict__.setdefault("_versions", {"active": {}, "building": {}, "pending": {}, "loaded": -60.0})
-        if time.monotonic() - st["loaded"] > 5 and not st["building"] and not st["pending"]:
-            st["active"] = {c.document_id: f"{c.document_id}@{c.metadata['active']}"
-                            for c in self._chunks([VERSIONS], []) if c.metadata.get("active")}
+        if "_versions" not in self.__dict__:
+            self._versions = {"active": {}, "building": {}, "pending": {}, "loaded": -60.0}
+        st = self._versions
+        stale = time.monotonic() - st["loaded"] > 5
+        if stale and not st["building"] and not st["pending"]:
+            st["active"] = {}
+            for registry in self._chunks([VERSIONS], []):
+                space, version = registry.document_id, registry.metadata.get("active")
+                if version:
+                    st["active"][space] = f"{space}@{version}"
             st["loaded"] = time.monotonic()
         return st
 
@@ -230,7 +271,7 @@ class BaseStore(ABC):
 
     def _save(self, space: str, record: dict) -> dict:
         self._upsert([Chunk(f"versions:{space}", space, VERSIONS, space, record, {"read": []})])
-        self._state()["active"][space] = f"{space}@{record['active']}" if record["active"] else space
+        self._state()["active"][space] = f"{space}@{record['active']}" if record["active"] else space  # or unversioned
         return record
 
     def begin(self, space: str) -> None:
@@ -243,26 +284,36 @@ class BaseStore(ABC):
         labelled versions are never pruned. Returns the new version, if one was made."""
         st = self._state()
         st["pending"].pop(space, None)
-        if not (built := st["building"].pop(space, None)):
+        built = st["building"].pop(space, None)
+        if not built:
             return None  # nothing changed, so no new version
         if not ok:
             self._delete(built)
             return None
-        record, before = self.versions(space), self._read(space)
+        record = self.versions(space)
+        before = self._read(space)
         record["active"] = built.split("@")[1]
         record["versions"].append({"version": record["active"], "label": None, "documents": self._stats(built, [])[0],
                                    "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        # Keep `keep` versions counting the new one; older unlabelled ones go, oldest first. Labels are never pruned.
         unlabeled = [v for v in record["versions"] if not v["label"] and v["version"] != record["active"]]
-        pruned = unlabeled[:max(len(unlabeled) - keep + 1, 0)]
+        excess = max(len(unlabeled) - keep + 1, 0)
+        pruned = unlabeled[:excess]
         record["versions"] = [v for v in record["versions"] if v not in pruned]
         self._save(space, record)
-        for gone in [before] * (before == space) + [f"{space}@{v['version']}" for v in pruned]:
-            self._delete(gone)  # after activation, so readers never see an empty space
+        # Delete only after activation, so readers never see an empty space.
+        gone = [f"{space}@{v['version']}" for v in pruned]
+        if before == space:  # the space was unversioned until now; its rows were copied into the first version
+            gone.insert(0, before)
+        for physical in gone:
+            self._delete(physical)
         return record["active"]
 
     def snapshot(self, space: str, label: str) -> dict:
         """Freeze the current content as a labelled version that is never pruned; work continues on a copy."""
-        for _ in range(1 if self.versions(space)["active"] else 2):  # an unversioned space first becomes v1
+        # An unversioned space first becomes v1, which is then the version frozen; so it takes two builds.
+        builds = 1 if self.versions(space)["active"] else 2
+        for _ in range(builds):
             frozen = self.versions(space)["active"]
             self.begin(space)
             self._write(space)

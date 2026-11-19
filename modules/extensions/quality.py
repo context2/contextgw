@@ -27,15 +27,21 @@ def principal(spec: dict) -> Principal:
 def evaluate(ctx: Context, cases: list[dict], k: int = 5, mode: str | None = None) -> dict:
     """Recall@k, MRR and hit@1 (scored by ranx) over cases with `expect`; leaks over cases with `forbid`."""
     import ranx
-    qrels, run, leaks, misses = {}, {}, [], []
+    qrels: dict[str, dict] = {}  # case -> the documents it expects
+    run: dict[str, dict] = {}  # case -> the documents found, scored by rank
+    leaks: list[tuple[str, str]] = []
+    misses: list[str] = []
     for i, case in enumerate(cases):
         found = ctx.search(principal(case["as"]), {"query": case["query"], "top_k": k, "mode": mode})
         docs = list(dict.fromkeys(r["document_id"] for r in found["results"]))
-        leaks += [(case["query"], d) for d in case.get("forbid", []) if d in docs]
-        if expect := case.get("expect"):
-            qrels[str(i)] = dict.fromkeys(expect, 1)
-            run[str(i)] = {d: 1 / n for n, d in enumerate(docs, 1)} or {"-": 0.0}  # ranx needs a ranking per query
-            misses += [] if set(docs) & set(expect) else [case["query"]]
+        leaks += [(case["query"], doc) for doc in case.get("forbid", []) if doc in docs]
+        expect = case.get("expect")
+        if not expect:
+            continue
+        qrels[str(i)] = dict.fromkeys(expect, 1)
+        run[str(i)] = {doc: 1 / rank for rank, doc in enumerate(docs, 1)} or {"-": 0.0}  # ranx needs one per query
+        if not set(docs) & set(expect):
+            misses.append(case["query"])
     metrics = {f"recall@{k}": f"recall@{k}", "mrr": "mrr", "hit@1": "hit_rate@1"}
     scores = ranx.evaluate(ranx.Qrels(qrels), ranx.Run(run), list(metrics.values())) if qrels else {}
     return {"cases": len(cases), "k": k, "mode": mode or ctx.modes[-1], "leaks": leaks, "misses": misses,

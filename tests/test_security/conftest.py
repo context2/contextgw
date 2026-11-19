@@ -34,7 +34,7 @@ def make_context(cfg, backend: str, **changes) -> Context:
     store = open_store(cfg, HashEmbedder.dimensions)
     if backend == "postgres":
         with store.engine.begin() as cx:
-            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {store.v.name}")
+            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {store.vector_table.name}")
     sync(store, cfg, HashEmbedder())
     return Context(cfg, store, HashEmbedder())
 

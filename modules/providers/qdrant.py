@@ -16,7 +16,8 @@ class QdrantStore(BaseStore):
     def __init__(self, url: str, collection: str = "cx", dimensions: int | None = None):
         from qdrant_client import QdrantClient, models
 
-        self.m, self.name = models, collection
+        self.models = models  # qdrant_client.models: filters, conditions and point types
+        self.name = collection
         self.db = QdrantClient(location=url) if url == ":memory:" else QdrantClient(url=url, timeout=10)
         if not self.db.collection_exists(collection):
             vectors = models.VectorParams(size=dimensions, distance=models.Distance.COSINE) if dimensions else {}
@@ -30,22 +31,30 @@ class QdrantStore(BaseStore):
     # Filters
 
     def _match(self, key: str, values) -> object:
-        m = self.m
-        return m.FieldCondition(key=key, match=m.MatchAny(any=list(values)) if isinstance(values, list)
-                                else m.MatchValue(value=values))
+        """`key` equals the value, or any of the values when given a list."""
+        if isinstance(values, list):
+            match = self.models.MatchAny(any=list(values))
+        else:
+            match = self.models.MatchValue(value=values)
+        return self.models.FieldCondition(key=key, match=match)
 
     def _filter(self, scope: Scope, *more, **exact) -> object:
-        must = [self._match("spaces", scope.spaces), *(self._match("acl", g) for g in scope.principals), *more]
+        """Every read's filter, applied by Qdrant before scoring: the space versions, each grant set (all must
+        match), the caller's filters, then any extra conditions and exact field values."""
+        must = [self._match("spaces", scope.spaces)]
+        must += [self._match("acl", grants) for grants in scope.principals]
+        must += more
         if source := scope.filters.get("source"):
             must.append(self._match("source", source))
         if after := scope.filters.get("updated_after"):
-            must.append(self.m.FieldCondition(key="last_updated", range=self.m.DatetimeRange(gt=after)))
+            must.append(self.models.FieldCondition(key="last_updated", range=self.models.DatetimeRange(gt=after)))
         must += [self._match(k, v) for k, v in exact.items() if v is not None]
-        return self.m.Filter(must=must)
+        return self.models.Filter(must=must)
 
     def _scroll(self, flt, fields: bool | list[str] = True) -> list:
         """Every matching point, fetching only `fields` of the payload."""
-        points, offset = [], None
+        points = []
+        offset = None  # Qdrant's paging cursor; None again after the last page
         while True:
             page, offset = self.db.scroll(self.name, scroll_filter=flt, limit=PAGE, offset=offset, with_payload=fields)
             points += page
@@ -61,33 +70,35 @@ class QdrantStore(BaseStore):
             if spaces:
                 self.db.set_payload(self.name, {"spaces": list(spaces)}, points=ids)
             else:
-                self.db.delete(self.name, points_selector=self.m.PointIdsList(points=ids))
+                self.db.delete(self.name, points_selector=self.models.PointIdsList(points=ids))
 
     # Writes
 
     def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         for space_id, document_id in {(c.space_id, c.document_id) for c in chunks}:
-            self._delete(space_id, document_id)
+            self._delete(space_id, document_id)  # an upsert replaces the whole document
+        vectors = vectors or [None] * len(chunks)
         points = []
-        for c, v in zip(chunks, vectors or [None] * len(chunks), strict=True):
-            t = terms(index_text(c))
-            payload = {"chunk_id": c.chunk_id, "spaces": [c.space_id], "document_id": c.document_id, "seq": c.seq,
-                       "text": c.text, "terms": " ".join(t), "length": len(t), "meta": c.metadata,
-                       "acl": c.acl.get("read", []), "source": c.metadata.get("source"),
-                       "last_updated": c.metadata.get("last_updated")}
-            points.append(self.m.PointStruct(id=str(uuid.uuid4()), vector=v if v is not None else {}, payload=payload))
+        for chunk, vector in zip(chunks, vectors, strict=True):
+            words = terms(index_text(chunk))
+            payload = {"chunk_id": chunk.chunk_id, "spaces": [chunk.space_id], "document_id": chunk.document_id,
+                       "seq": chunk.seq, "text": chunk.text, "terms": " ".join(words), "length": len(words),
+                       "meta": chunk.metadata, "acl": chunk.acl.get("read", []),
+                       "source": chunk.metadata.get("source"), "last_updated": chunk.metadata.get("last_updated")}
+            stored = vector if vector is not None else {}  # Qdrant takes {} for a point without a vector
+            points.append(self.models.PointStruct(id=str(uuid.uuid4()), vector=stored, payload=payload))
         for i in range(0, len(points), PAGE):
             self.db.upsert(self.name, points[i:i + PAGE])
 
     def _delete(self, space_id: str, document_id: str | None = None) -> int:
         must = [self._match("spaces", space_id),
                 *([self._match("document_id", document_id)] if document_id is not None else [])]
-        points = self._scroll(self.m.Filter(must=must), ["spaces"])
+        points = self._scroll(self.models.Filter(must=must), ["spaces"])
         self._respace(points, lambda spaces: [s for s in spaces if s != space_id])
         return len(points)
 
     def _copy(self, src: str, dst: str) -> None:
-        self._respace(self._scroll(self.m.Filter(must=[self._match("spaces", src)]), ["spaces"]),
+        self._respace(self._scroll(self.models.Filter(must=[self._match("spaces", src)]), ["spaces"]),
                       lambda spaces: [*spaces, dst])
 
     # Reads
@@ -95,7 +106,7 @@ class QdrantStore(BaseStore):
     def _keyword(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
         flt = self._filter(scope)
         n = self.db.count(self.name, count_filter=flt).count
-        flt.should = [self.m.FieldCondition(key="terms", match=self.m.MatchText(text=t)) for t in q]
+        flt.should = [self.models.FieldCondition(key="terms", match=self.models.MatchText(text=t)) for t in q]
         hits = self._scroll(flt)
         # Average length is taken over the visible matches, since Qdrant has no aggregate query.
         avgdl = sum(p.payload["length"] for p in hits) / len(hits) if hits else 1.0
@@ -119,7 +130,7 @@ class QdrantStore(BaseStore):
         return len({p.payload["document_id"] for p in points}), max(stamps, default=None)
 
     def _docs(self, space_id: str) -> dict[str, tuple[str | None, str | None]]:
-        flt = self.m.Filter(must=[self._match("spaces", space_id), self._match("seq", 0)])
+        flt = self.models.Filter(must=[self._match("spaces", space_id), self._match("seq", 0)])
         return {p.payload["document_id"]: (p.payload["meta"].get("content_hash"), p.payload.get("source"))
                 for p in self._scroll(flt, ["document_id", "source", "meta"])}
 

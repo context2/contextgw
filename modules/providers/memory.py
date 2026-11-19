@@ -14,11 +14,22 @@ class VerbatimMemory:
     def plan(self, said: list[str], known: dict[str, str]) -> list[dict]:
         ops = []
         for text in said:
-            new = set(terms(text))
-            same = next((i for i, t in known.items()
-                         if len(new & (old := set(terms(t)))) >= 0.8 * len(new | old)), None)
-            ops.append({"op": "update", "id": same, "text": text} if same else {"op": "add", "text": text})
+            same = self._near_duplicate(text, known)
+            if same:
+                ops.append({"op": "update", "id": same, "text": text})
+            else:
+                ops.append({"op": "add", "text": text})
         return ops
+
+    @staticmethod
+    def _near_duplicate(text: str, known: dict[str, str]) -> str | None:
+        """The id of a known memory sharing at least 80% of its terms with `text`, if any."""
+        new = set(terms(text))
+        for memory_id, existing in known.items():
+            old = set(terms(existing))
+            if len(new & old) >= 0.8 * len(new | old):
+                return memory_id
+        return None
 
 
 class LlmMemory(LlmPlugin):

@@ -37,7 +37,7 @@ def store(backend_cfg):
     yield s
     if backend_cfg.backend == "postgres":
         with s.engine.begin() as cx:
-            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {s.v.name}")
+            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {s.vector_table.name}")
 
 
 def chunk(cid, doc, space, text, read=("*",)):
@@ -187,7 +187,7 @@ def test_versions_share_content_rows(cfg):
     store = open_store(cfg)
 
     def rows() -> int:
-        t = store.t
+        t = store.content
         content = sa.select(sa.func.count().label("n")).select_from(t).where(~t.c.chunk_id.like("versions:%"))
         return store._rows(content)[0]["n"]  # content rows, not the version registry
 

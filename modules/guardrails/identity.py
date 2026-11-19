@@ -88,23 +88,53 @@ def _grant(name: str) -> str:
     return name if name.startswith(GRANT_PREFIXES) else f"group:{name}"
 
 
+def _nonempty(value) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _agent(claims: dict) -> str:
+    """`sub`: the calling agent. Required, a non-empty string."""
+    if not _nonempty(claims["sub"]):
+        raise jwt.InvalidTokenError("malformed sub claim")
+    return claims["sub"]
+
+
+def _user(claims: dict) -> str | None:
+    """The user the agent acts for: `act.sub` (RFC 8693), else `on_behalf_of`, else nobody. Present means valid."""
+    act = claims.get("act")
+    if act is None:
+        user = claims.get("on_behalf_of")
+    elif isinstance(act, dict):
+        user = act.get("sub")  # a nested act inside it names earlier actors; only the current one matters
+    else:
+        raise jwt.InvalidTokenError("malformed act claim")
+    if act is not None and not _nonempty(user):
+        raise jwt.InvalidTokenError("malformed act claim")
+    if user is not None and not _nonempty(user):
+        raise jwt.InvalidTokenError("malformed on_behalf_of claim")
+    return user
+
+
+def _grants(claims: dict) -> tuple[str, ...]:
+    """`groups` and `roles`: lists of non-empty strings, each namespaced as a grant, duplicates dropped."""
+    grants = []
+    for claim in ("groups", "roles"):
+        names = claims.get(claim, [])
+        if not isinstance(names, list) or not all(_nonempty(name) for name in names):
+            raise jwt.InvalidTokenError(f"malformed {claim} claim")
+        grants += [_grant(name) for name in names]
+    return tuple(dict.fromkeys(grants))
+
+
 def authenticate(authorization: str | None, cfg: Config) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise CXError("unauthenticated", "missing bearer token")
     token = authorization[7:].strip()
     try:
-        c = _decode(token, cfg)
-        act = c.get("act")  # RFC 8693: the agent (sub) acts for the user named in act.sub
-        user = act.get("sub") if isinstance(act, dict) else c.get("on_behalf_of") if act is None else None
-        listed = [c.get("groups", []), c.get("roles", [])]
-        grants = [g for names in listed if isinstance(names, list) for g in names]
-        if not isinstance(c["sub"], str) or not c["sub"] or (act is not None or user is not None) and (
-                not isinstance(user, str) or not user) or not all(isinstance(names, list) for names in listed) or \
-                not all(isinstance(g, str) and g for g in grants):
-            raise jwt.InvalidTokenError("malformed sub, act, groups or roles claim")
+        claims = _decode(token, cfg)
+        return Principal(_agent(claims), _user(claims), _grants(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise CXError("unauthenticated", f"invalid token: {e}") from None
-    return Principal(c["sub"], user, tuple(dict.fromkeys(_grant(g) for g in grants)))
 
 
 # Development identity provider: a local RSA key and JWKS for offline use.
