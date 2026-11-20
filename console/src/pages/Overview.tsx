@@ -1,9 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import {
-  Alert, Box, ButtonBase, Card, Divider, PageContent, Skeleton, Stack, Typography,
-} from '@wso2/oxygen-ui';
-import { ArrowRight, Boxes, Database, ScrollText, ShieldCheck, Store } from '@wso2/oxygen-ui-icons-react';
-import type { ReactNode } from 'react';
+import { Alert, Card, Divider, Grid, Skeleton, Space, Typography } from '@arco-design/web-react';
+import { ArrowRight, Boxes, Database, ScrollText, ShieldCheck, Store } from '../icons';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { type AuditRecord, type Guardrails, type Modules, type Status, useApi, useLive } from '../api';
 import { IconTile, ACCENT, tint, Accent, TimeAgo, useGo, useTitle } from '../ui';
 
@@ -21,74 +19,89 @@ export default function Overview() {
   const spaces = status.data?.spaces ?? [];
 
   return (
-    <PageContent fullWidth>
-      <Stack spacing={{ xs: 3, md: 4 }}>
-        <Stack spacing={1}>
-          <Typography variant="h1" component="h1" sx={{ fontWeight: 600 }}>
-            Hello, <Box component="span" sx={{ color: ACCENT }}>admin</Box>
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
+    <div className="cx-page">
+      <Space direction="vertical" size={32} style={{ width: '100%' }}>
+        <div>
+          <Typography.Title heading={3} style={{ margin: 0, fontWeight: 600 }}>
+            Hello, <span style={{ color: ACCENT }}>admin</span>
+          </Typography.Title>
+          <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
             Serve permission-aware, cited context to your agents over MCP, REST or A2A, directly or behind any AI gateway.
-          </Typography>
-        </Stack>
+          </Typography.Paragraph>
+        </div>
 
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' } }}>
-          <ResourceCard icon={<Database size={26} />} title="Spaces" count={status.data?.spaces.length}
-            description="Collections your agents search, each with its own access rules and versions."
-            action="Manage spaces" onClick={() => go('spaces')} />
-          <ResourceCard icon={<ShieldCheck size={26} />} title="Guardrails" count={guardrails.data?.active.length}
-            description="Checks every response passes through before an agent sees it."
-            action="Configure guardrails" onClick={() => go('guardrails')} />
-          <ResourceCard icon={<Boxes size={26} />} title="Modules"
-            count={modules.data?.extras.filter((x) => x.installed).length}
-            description="Providers, models and extensions installed on this gateway."
-            action="Browse modules" onClick={() => go('modules')} />
-          <ResourceCard icon={<Store size={26} />} title="Marketplace" count={modules.data?.modules.length}
-            description="Every store, connector, parser, guardrail, model and extension CX can run."
-            action="Open the marketplace" onClick={() => go('marketplace')} />
-        </Box>
+        <Grid.Row gutter={[16, 16]}>
+          <Grid.Col xs={24} md={12} xl={6}>
+            <ResourceCard icon={<Database size={26} />} title="Spaces" count={status.data?.spaces.length}
+              description="Collections your agents search, each with its own access rules and versions."
+              action="Manage spaces" onClick={() => go('spaces')} />
+          </Grid.Col>
+          <Grid.Col xs={24} md={12} xl={6}>
+            <ResourceCard icon={<ShieldCheck size={26} />} title="Guardrails" count={guardrails.data?.active.length}
+              description="Checks every response passes through before an agent sees it."
+              action="Configure guardrails" onClick={() => go('guardrails')} />
+          </Grid.Col>
+          <Grid.Col xs={24} md={12} xl={6}>
+            <ResourceCard icon={<Boxes size={26} />} title="Modules"
+              count={modules.data?.extras.filter((x) => x.installed).length}
+              description="Providers, models and extensions installed on this gateway."
+              action="Browse modules" onClick={() => go('marketplace', 'modules')} />
+          </Grid.Col>
+          <Grid.Col xs={24} md={12} xl={6}>
+            <ResourceCard icon={<Store size={26} />} title="Marketplace" count={modules.data?.modules.length}
+              description="Every store, connector, parser, guardrail, model and extension CX can run."
+              action="Open the marketplace" onClick={() => go('marketplace')} />
+          </Grid.Col>
+        </Grid.Row>
 
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' } }}>
-          <ListCard title="Spaces" count={status.data?.spaces.length} loading={status.loading} error={status.error}
-            empty="No spaces are configured." footer="All Spaces" onFooter={() => go('spaces')}>
-            {spaces.slice(0, 4).map((space) => (
-              <Row key={space.space_id} icon={<Database size={20} />} title={space.name ?? space.space_id}
-                subtitle={`${space.document_count} documents`} time={space.last_sync?.synced_at}
-                onClick={() => go('spaces', space.space_id)} />
-            ))}
-          </ListCard>
-          <ListCard title="Recent Activity" loading={audit.loading} error={audit.error}
-            empty="Nothing has happened yet." footer="Audit Log" onFooter={() => go('audit')}>
-            {(audit.data?.records ?? []).map((record) => (
-              <Row key={record.request_id} icon={<ScrollText size={20} />}
-                title={`${record.agent} called ${record.op}`}
-                subtitle={record.error ? `Failed with ${record.error.replaceAll("_", " ")}` : record.spaces.join(', ') || 'No spaces touched'}
-                time={record.ts} />
-            ))}
-          </ListCard>
-        </Box>
-      </Stack>
-    </PageContent>
+        <Grid.Row gutter={[16, 16]}>
+          <Grid.Col xs={24} lg={12}>
+            <ListCard title="Spaces" count={status.data?.spaces.length} loading={status.loading} error={status.error}
+              empty="No spaces are configured." footer="All Spaces" onFooter={() => go('spaces')}>
+              {spaces.slice(0, 4).map((space) => (
+                <Row key={space.space_id} icon={<Database size={20} />} title={space.name ?? space.space_id}
+                  subtitle={`${space.document_count} documents`} time={space.last_sync?.synced_at}
+                  onClick={() => go('spaces', space.space_id)} />
+              ))}
+            </ListCard>
+          </Grid.Col>
+          <Grid.Col xs={24} lg={12}>
+            <ListCard title="Recent Activity" loading={audit.loading} error={audit.error}
+              empty="Nothing has happened yet." footer="Audit Log" onFooter={() => go('audit')}>
+              {(audit.data?.records ?? []).map((record) => (
+                <Row key={record.request_id} icon={<ScrollText size={20} />}
+                  title={`${record.agent} called ${record.op}`}
+                  subtitle={record.error ? `Failed with ${record.error.replaceAll("_", " ")}` : record.spaces.join(', ') || 'No spaces touched'}
+                  time={record.ts} />
+              ))}
+            </ListCard>
+          </Grid.Col>
+        </Grid.Row>
+      </Space>
+    </div>
   );
 }
+
+const cardStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%' };
+const cardBody: CSSProperties = { padding: 0, display: 'flex', flexDirection: 'column', flex: 1 };
 
 function ResourceCard(props: {
   icon: ReactNode; title: string; count?: number; description: string; action: string; onClick: () => void;
 }) {
   return (
-    <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column', minHeight: { md: 170 } }}>
-      <Stack direction="row" spacing={2} sx={{ p: { xs: 2, md: 2.5 }, flex: 1 }}>
+    <Card bordered style={{ ...cardStyle, minHeight: 170 }} bodyStyle={cardBody}>
+      <div style={{ display: 'flex', gap: 16, padding: 20, flex: 1 }}>
         <IconTile size={52}>{props.icon}</IconTile>
-        <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 0.5 }}>
-            <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>{props.title}</Typography>
-            <Divider orientation="vertical" flexItem />
-            {props.count === undefined ? <Skeleton variant="text" width={20} />
-              : <Typography color="text.secondary">{props.count}</Typography>}
-          </Stack>
-          <Typography variant="body2" color="text.secondary">{props.description}</Typography>
-        </Box>
-      </Stack>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+            <Typography.Title heading={6} style={{ margin: 0, fontWeight: 600 }}>{props.title}</Typography.Title>
+            <Divider type="vertical" style={{ margin: 0 }} />
+            {props.count === undefined ? <Skeleton animation text={{ rows: 1, width: 20 }} style={{ width: 20 }} />
+              : <Typography.Text type="secondary">{props.count}</Typography.Text>}
+          </div>
+          <Typography.Text type="secondary" style={{ fontSize: 14 }}>{props.description}</Typography.Text>
+        </div>
+      </div>
       <Footer label={props.action} onClick={props.onClick} />
     </Card>
   );
@@ -99,31 +112,31 @@ function ListCard(props: {
   children: ReactNode[];
 }) {
   return (
-    <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column', minHeight: { md: 360 } }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', px: { xs: 2, md: 2.5 }, py: 2 }}>
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>{props.title}</Typography>
+    <Card bordered style={{ ...cardStyle, minHeight: 360 }} bodyStyle={cardBody}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 20px' }}>
+        <Typography.Title heading={5} style={{ margin: 0, fontWeight: 600 }}>{props.title}</Typography.Title>
         {props.count !== undefined && (
           <>
-            <Divider orientation="vertical" flexItem />
-            <Typography color="text.secondary">{props.count}</Typography>
+            <Divider type="vertical" style={{ margin: 0 }} />
+            <Typography.Text type="secondary">{props.count}</Typography.Text>
           </>
         )}
-      </Stack>
-      <Divider />
+      </div>
+      <Divider style={{ margin: 0 }} />
       {props.error ? (
-        <Box sx={{ p: 2 }}><Alert severity="error">{props.error}</Alert></Box>
+        <div style={{ padding: 16 }}><Alert type="error" content={props.error} /></div>
       ) : props.loading ? (
-        <Stack spacing={1} sx={{ p: 2.5 }}>{[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={48} />)}</Stack>
+        <div style={{ padding: 20 }}><Skeleton animation text={{ rows: 3, width: '100%' }} /></div>
       ) : props.children.length === 0 ? (
-        <Stack sx={{ alignItems: 'center', justifyContent: 'center', py: 6, flex: 1 }}>
-          <Typography variant="body2" color="text.secondary">{props.empty}</Typography>
-        </Stack>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 0', flex: 1 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 14 }}>{props.empty}</Typography.Text>
+        </div>
       ) : (
         props.children
       )}
-      <Box sx={{ mt: 'auto' }}>
+      <div style={{ marginTop: 'auto' }}>
         <Footer label={props.footer} onClick={props.onFooter} end />
-      </Box>
+      </div>
     </Card>
   );
 }
@@ -131,39 +144,43 @@ function ListCard(props: {
 function Row(props: {
   icon: ReactNode; title: string; subtitle: string; time?: string | null; onClick?: () => void;
 }) {
+  const [hover, setHover] = useState(false);
   const content = (
     <>
       <IconTile>{props.icon}</IconTile>
-      <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-        <Typography variant="subtitle2" noWrap>{props.title}</Typography>
-        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{props.subtitle}</Typography>
-      </Box>
-      <Box sx={{ display: { xs: 'none', sm: 'block' }, color: 'text.secondary', flexShrink: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+        <Typography.Text bold ellipsis style={{ display: 'block', margin: 0 }}>{props.title}</Typography.Text>
+        <Typography.Text type="secondary" ellipsis style={{ display: 'block', fontSize: 12, margin: 0 }}>{props.subtitle}</Typography.Text>
+      </div>
+      <div style={{ color: 'var(--color-text-2)', flexShrink: 0 }}>
         <TimeAgo iso={props.time} />
-      </Box>
+      </div>
     </>
   );
-  const sx = { display: 'flex', alignItems: 'center', gap: 2, px: { xs: 2, md: 2.5 }, py: 1.5, width: '100%' };
+  const style: CSSProperties = { display: 'flex', alignItems: 'center', gap: 16, padding: '12px 20px', width: '100%', boxSizing: 'border-box' };
   return props.onClick ? (
-    <ButtonBase onClick={props.onClick} sx={{ ...sx, justifyContent: 'flex-start', '&:hover': { bgcolor: 'action.hover' } }}>
+    <button type="button" onClick={props.onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      style={{ ...style, justifyContent: 'flex-start', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer',
+        background: hover ? 'var(--color-fill-2)' : 'transparent' }}>
       {content}
-    </ButtonBase>
-  ) : <Box sx={sx}>{content}</Box>;
+    </button>
+  ) : <div style={style}>{content}</div>;
 }
 
 function Footer({ label, onClick, end }: { label: string; onClick: () => void; end?: boolean }) {
+  const [hover, setHover] = useState(false);
   return (
     <>
-      <Divider />
-      <Stack component="button" type="button" onClick={onClick} direction="row" spacing={1}
-        sx={{
-          alignItems: 'center', justifyContent: end ? 'flex-end' : 'space-between', px: { xs: 2, md: 2.5 }, py: 1.5,
-          width: '100%', border: 0, bgcolor: 'transparent', color: ACCENT, cursor: 'pointer', font: 'inherit',
-          '&:hover': { bgcolor: tint(0.06) },
+      <Divider style={{ margin: 0 }} />
+      <button type="button" onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 8, justifyContent: end ? 'flex-end' : 'space-between',
+          padding: '12px 20px', width: '100%', boxSizing: 'border-box', border: 0, background: hover ? tint(0.06) : 'transparent',
+          color: ACCENT, cursor: 'pointer', font: 'inherit', fontWeight: 500,
         }}>
-        <Typography variant="subtitle2" color="inherit">{label}</Typography>
+        <span>{label}</span>
         <Accent><ArrowRight size={16} /></Accent>
-      </Stack>
+      </button>
     </>
   );
 }

@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Breadcrumbs, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link,
-  ListingTable, Skeleton, Stack, TextField, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
-import { ChevronRight, FileText, Folder, FolderPlus, Trash, Upload } from '@wso2/oxygen-ui-icons-react';
-import { useRef, useState } from 'react';
+  Alert, Breadcrumb, Button, Card, Empty, Input, Link, Modal, Skeleton, Space, Table, Tag, Tooltip, Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table';
+import { ChevronRight, FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
+import { type ReactNode, useRef, useState } from 'react';
 import { api, type SpaceDetail, useApi, useLive } from '../api';
 import { ACCENT, Accent, IconTile, relativeTime, tint, useGo, useNotice, rowAction } from '../ui';
 
@@ -16,9 +16,26 @@ interface Listing {
   folders: (Entry & { files: number })[];
   files: (Entry & { size: number; document_id: string; indexed: boolean; supported: boolean })[];
 }
+type Row = ({ kind: 'folder' } & Listing['folders'][number]) | ({ kind: 'file' } & Listing['files'][number]);
 const ACCEPT = '.md,.markdown,.txt,.csv,.html,.htm,.pdf,.docx';
 const MAX_MB = 10;
 const NAME = /^[\w][\w .()+,'&-]{0,99}$/;
+
+function DashedEmpty({ illustration, title, description, action }: {
+  illustration: ReactNode; title: string; description: string; action?: ReactNode;
+}) {
+  return (
+    <div style={{ border: '1px dashed var(--color-border-2)', borderRadius: 4 }}>
+      <Empty icon={<Accent>{illustration}</Accent>} description={
+        <Space direction="vertical" size={4} align="center">
+          <Typography.Text bold>{title}</Typography.Text>
+          <Typography.Text type="secondary">{description}</Typography.Text>
+          {action && <div style={{ marginTop: 8 }}>{action}</div>}
+        </Space>
+      } />
+    </div>
+  );
+}
 
 export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceDetail; notify: Notify; onConnect: () => void }) {
   const [folder, setFolder] = useState('');
@@ -37,11 +54,9 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
 
   if (data && !data.connected) {
     return (
-      <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-        <ListingTable.EmptyState illustration={<Accent><Upload size={56} /></Accent>} title="Add your own files"
-          description="Upload Markdown, text, CSV, HTML, PDF or Word files, organised in folders. They are indexed into this space like any connector's documents."
-          action={<Button variant="contained" startIcon={<Upload size={16} />} onClick={onConnect}>Enable uploads</Button>} />
-      </Box>
+      <DashedEmpty illustration={<Upload size={56} />} title="Add your own files"
+        description="Upload Markdown, text, CSV, HTML, PDF or Word files, organised in folders. They are indexed into this space like any connector's documents."
+        action={<Button type="primary" icon={<Upload size={16} />} onClick={onConnect}>Enable uploads</Button>} />
     );
   }
 
@@ -84,153 +99,158 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
     view.refresh();
   };
   const trail = folder ? folder.split('/') : [];
+  const nameBad = !!name.trim() && !NAME.test(name.trim());
+  const crumb = (label: string, to: string) => (
+    <Link href="#" onClick={(e) => { e.preventDefault(); setFolder(to); }}>{label}</Link>
+  );
+
+  const rows: Row[] = data ? [
+    ...data.folders.map((f) => ({ ...f, kind: 'folder' as const })),
+    ...data.files.map((f) => ({ ...f, kind: 'file' as const })),
+  ] : [];
+  const columns: ColumnProps<Row>[] = [
+    {
+      title: 'Name', key: 'name', width: '50%',
+      render: (_, f) => (f.kind === 'folder' ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <IconTile><Folder size={18} /></IconTile>
+          <Typography.Text style={{ fontWeight: 500 }}>{f.name}</Typography.Text>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <IconTile><FileText size={18} /></IconTile>
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text style={{
+              display: 'block', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            }}>{f.name}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12, fontFamily: 'var(--cx-mono)' }}>{f.document_id}</Typography.Text>
+          </div>
+        </div>
+      )),
+    },
+    {
+      title: 'Status', key: 'status',
+      render: (_, f) => (f.kind === 'folder' ? <Typography.Text type="secondary">Folder</Typography.Text>
+        : !f.supported ? <Tag size="small" bordered>Not indexed: unsupported type</Tag>
+          : f.indexed ? <Tag size="small" style={{ color: ACCENT, background: tint(0.12) }}>Indexed</Tag>
+            : <Tag size="small" bordered>Indexing</Tag>),
+    },
+    {
+      title: 'Size', key: 'size',
+      render: (_, f) => (f.kind === 'folder' ? (f.files === 1 ? '1 file' : `${f.files} files`) : size(f.size)),
+    },
+    {
+      title: 'Modified', key: 'modified',
+      render: (_, f) => (f.kind === 'folder' ? relativeTime(f.modified)
+        : <Tooltip content={new Date(f.modified).toLocaleString()}><span>{relativeTime(f.modified)}</span></Tooltip>),
+    },
+    {
+      title: <span hidden>Actions</span>, key: 'actions', align: 'right',
+      render: (_, f) => (f.kind === 'folder'
+        ? <Remove label={`Delete folder ${f.name}`} onClick={() => setRemoving({ path: f.path, folder: true })} />
+        : <Remove label={`Delete ${f.name}`} onClick={() => setRemoving({ path: f.path, folder: false })} />),
+    },
+  ];
 
   return (
-    <Stack spacing={2}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between' }}>
-        <Breadcrumbs separator={<ChevronRight size={14} />} aria-label="Folder">
-          <Link component="button" variant="body2" underline="hover" onClick={() => setFolder('')}
-            sx={{ fontWeight: folder ? 400 : 600, color: folder ? 'primary.main' : 'text.primary' }}>
-            Uploads
-          </Link>
-          {trail.map((part, i) => {
-            const path = trail.slice(0, i + 1).join('/');
-            const last = i === trail.length - 1;
-            return last ? <Typography key={path} variant="body2" fontWeight={600}>{part}</Typography> : (
-              <Link key={path} component="button" variant="body2" underline="hover" onClick={() => setFolder(path)}>{part}</Link>
-            );
-          })}
-        </Breadcrumbs>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" size="small" startIcon={<FolderPlus size={16} />} onClick={() => setNaming(true)} disabled={naming}>
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <nav aria-label="Folder">
+          <Breadcrumb separator={<ChevronRight size={14} />}>
+            <Breadcrumb.Item>
+              {folder ? crumb('Uploads', '') : <Typography.Text bold>Uploads</Typography.Text>}
+            </Breadcrumb.Item>
+            {trail.map((part, i) => {
+              const path = trail.slice(0, i + 1).join('/');
+              const last = i === trail.length - 1;
+              return (
+                <Breadcrumb.Item key={path}>
+                  {last ? <Typography.Text bold>{part}</Typography.Text> : crumb(part, path)}
+                </Breadcrumb.Item>
+              );
+            })}
+          </Breadcrumb>
+        </nav>
+        <Space size={8}>
+          <Button type="outline" size="small" icon={<FolderPlus size={16} />} onClick={() => setNaming(true)} disabled={naming}>
             New folder
           </Button>
-          <Button variant="contained" size="small" startIcon={<Upload size={16} />} onClick={() => picker.current?.click()} disabled={busy}>
+          <Button type="primary" size="small" icon={<Upload size={16} />} onClick={() => picker.current?.click()} disabled={busy}>
             {busy ? 'Uploading…' : 'Upload files'}
           </Button>
           <input ref={picker} type="file" multiple accept={ACCEPT} hidden aria-label="Upload files"
             onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
-        </Stack>
-      </Stack>
+        </Space>
+      </div>
 
       {naming && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', p: 1.5, border: 1, borderColor: ACCENT, borderRadius: 1 }}>
-          <Accent><Folder size={18} /></Accent>
-          <TextField size="small" autoFocus fullWidth placeholder="Folder name, e.g. Runbooks" value={name}
-            onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && NAME.test(name.trim()) && createFolder()}
-            error={!!name.trim() && !NAME.test(name.trim())}
-            helperText={name.trim() && !NAME.test(name.trim()) ? 'Use letters, numbers, spaces and - _ . ( ), not starting with a dot.' : undefined} />
-          <Button variant="contained" size="small" disabled={!NAME.test(name.trim())} onClick={createFolder}>Create</Button>
-          <Button variant="outlined" size="small" onClick={() => { setNaming(false); setName(''); }}>Cancel</Button>
-        </Stack>
+        <div style={{
+          display: 'flex', alignItems: 'flex-start', gap: 8, padding: 12, border: `1px solid ${ACCENT}`, borderRadius: 4,
+        }}>
+          <span style={{ paddingTop: 6 }}><Accent><Folder size={18} /></Accent></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Input size="small" autoFocus placeholder="Folder name, e.g. Runbooks" value={name} error={nameBad}
+              aria-label="Folder name" onChange={setName}
+              onPressEnter={() => { if (NAME.test(name.trim())) createFolder(); }} />
+            {nameBad && (
+              <Typography.Text type="error" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>
+                Use letters, numbers, spaces and - _ . ( ), not starting with a dot.
+              </Typography.Text>
+            )}
+          </div>
+          <Button type="primary" size="small" disabled={!NAME.test(name.trim())} onClick={createFolder}>Create</Button>
+          <Button type="secondary" size="small" onClick={() => { setNaming(false); setName(''); }}>Cancel</Button>
+        </div>
       )}
 
       {failed.length > 0 && (
-        <Alert severity="error" onClose={() => setFailed([])}>
-          {failed.length === 1 ? 'One file was not uploaded' : `${failed.length} files were not uploaded`}:{' '}
-          {failed.map((f) => `${f.name} (${f.error})`).join('; ')}
-        </Alert>
+        <Alert type="error" closable onClose={() => setFailed([])} content={
+          <>
+            {failed.length === 1 ? 'One file was not uploaded' : `${failed.length} files were not uploaded`}:{' '}
+            {failed.map((f) => `${f.name} (${f.error})`).join('; ')}
+          </>
+        } />
       )}
 
-      <Box onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
-        sx={{ borderRadius: 1, outline: over ? `2px dashed` : 'none', outlineColor: ACCENT, bgcolor: over ? tint(0.05) : 'transparent' }}>
-        {view.error ? <Alert severity="error">{view.error}</Alert> : !data ? (
-          <Stack spacing={1}>{[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={52} />)}</Stack>
+        style={{
+          borderRadius: 4, outline: over ? `2px dashed ${ACCENT}` : 'none', background: over ? tint(0.05) : 'transparent',
+        }}>
+        {view.error ? <Alert type="error" content={view.error} /> : !data ? (
+          <Card bordered><Skeleton animation text={{ rows: 3 }} /></Card>
         ) : data.folders.length === 0 && data.files.length === 0 ? (
-          <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-            <ListingTable.EmptyState illustration={<Accent><Folder size={56} /></Accent>}
-              title={folder ? 'This folder is empty' : 'Nothing uploaded yet'}
-              description={`Drop files here, or upload them: Markdown, text, CSV, HTML, PDF or Word, up to ${MAX_MB} MB each. Create folders to keep them organised.`} />
-          </Box>
+          <DashedEmpty illustration={<Folder size={56} />}
+            title={folder ? 'This folder is empty' : 'Nothing uploaded yet'}
+            description={`Drop files here, or upload them: Markdown, text, CSV, HTML, PDF or Word, up to ${MAX_MB} MB each. Create folders to keep them organised.`} />
         ) : (
-          <ListingTable.Container disablePaper>
-            <ListingTable variant="card">
-              <ListingTable.Head>
-                <ListingTable.Row>
-                  <ListingTable.Cell width="50%">Name</ListingTable.Cell>
-                  <ListingTable.Cell>Status</ListingTable.Cell>
-                  <ListingTable.Cell>Size</ListingTable.Cell>
-                  <ListingTable.Cell>Modified</ListingTable.Cell>
-                  <ListingTable.Cell align="right"><span hidden>Actions</span></ListingTable.Cell>
-                </ListingTable.Row>
-              </ListingTable.Head>
-              <ListingTable.Body>
-                {data.folders.map((f) => (
-                  <ListingTable.Row key={f.path} variant="card" hover {...rowAction(() => setFolder(f.path))}>
-                    <ListingTable.Cell>
-                      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                        <IconTile><Folder size={18} /></IconTile>
-                        <Typography variant="body2" fontWeight={500}>{f.name}</Typography>
-                      </Stack>
-                    </ListingTable.Cell>
-                    <ListingTable.Cell><Typography variant="body2" color="text.secondary">Folder</Typography></ListingTable.Cell>
-                    <ListingTable.Cell>{f.files === 1 ? '1 file' : `${f.files} files`}</ListingTable.Cell>
-                    <ListingTable.Cell>{relativeTime(f.modified)}</ListingTable.Cell>
-                    <ListingTable.Cell align="right">
-                      <Remove label={`Delete folder ${f.name}`} onClick={() => setRemoving({ path: f.path, folder: true })} />
-                    </ListingTable.Cell>
-                  </ListingTable.Row>
-                ))}
-                {data.files.map((f) => (
-                  <ListingTable.Row key={f.path} variant="card" hover
-                    {...(f.indexed ? rowAction(() => go('spaces', `doc:${space.space_id}/${f.document_id}`)) : {})}>
-                    <ListingTable.Cell>
-                      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                        <IconTile><FileText size={18} /></IconTile>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" fontWeight={500} noWrap>{f.name}</Typography>
-                          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>{f.document_id}</Typography>
-                        </Box>
-                      </Stack>
-                    </ListingTable.Cell>
-                    <ListingTable.Cell>
-                      {!f.supported ? <Chip size="small" variant="outlined" label="Not indexed: unsupported type" />
-                        : f.indexed ? <Chip size="small" color="primary" label="Indexed" />
-                          : <Chip size="small" variant="outlined" label="Indexing" />}
-                    </ListingTable.Cell>
-                    <ListingTable.Cell>{size(f.size)}</ListingTable.Cell>
-                    <ListingTable.Cell>
-                      <Tooltip title={new Date(f.modified).toLocaleString()}><span>{relativeTime(f.modified)}</span></Tooltip>
-                    </ListingTable.Cell>
-                    <ListingTable.Cell align="right">
-                      <Remove label={`Delete ${f.name}`} onClick={() => setRemoving({ path: f.path, folder: false })} />
-                    </ListingTable.Cell>
-                  </ListingTable.Row>
-                ))}
-              </ListingTable.Body>
-            </ListingTable>
-          </ListingTable.Container>
+          <Table rowKey="path" columns={columns} data={rows} pagination={false}
+            onRow={(f) => (f.kind === 'folder' ? rowAction(() => setFolder(f.path))
+              : f.indexed ? rowAction(() => go('spaces', `doc:${space.space_id}/${f.document_id}`)) : {})} />
         )}
-      </Box>
+      </div>
 
-      <Dialog open={!!removing} onClose={() => setRemoving(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>{removing?.folder ? 'Delete this folder?' : 'Delete this file?'}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {removing?.folder ? `Everything in ${removing.path} is deleted, and its documents leave this space.`
-              : 'The file is deleted, and its document leaves this space.'} Agents can no longer find {removing?.folder ? 'them' : 'it'}.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2 }}>
-          <Button variant="contained" onClick={remove}>Delete</Button>
-          <Button variant="outlined" onClick={() => setRemoving(null)}>Cancel</Button>
-        </DialogActions>
-      </Dialog>
-    </Stack>
+      <Modal visible={!!removing} onCancel={() => setRemoving(null)} onOk={remove} style={{ width: 440 }}
+        title={removing?.folder ? 'Delete this folder?' : 'Delete this file?'}
+        okText="Delete" cancelText="Cancel" okButtonProps={{ status: 'danger' }}>
+        <Typography.Paragraph style={{ margin: 0 }}>
+          {removing?.folder ? `Everything in ${removing.path} is deleted, and its documents leave this space.`
+            : 'The file is deleted, and its document leaves this space.'} Agents can no longer find {removing?.folder ? 'them' : 'it'}.
+        </Typography.Paragraph>
+      </Modal>
+    </Space>
   );
 }
 
 function Remove({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Tooltip title="Delete" placement="top" arrow>
-      <IconButton size="small" aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }}>
-        <Accent><Trash size={14} /></Accent>
-      </IconButton>
+    <Tooltip content="Delete" position="top">
+      <Button size="small" type="text" aria-label={label} icon={<Trash size={14} />}
+        onClick={(e) => { e.stopPropagation(); onClick(); }}
+        onKeyDown={(e) => e.stopPropagation()} />
     </Tooltip>
   );
 }
 
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB`
   : `${(bytes / 1048576).toFixed(1)} MB`);
-

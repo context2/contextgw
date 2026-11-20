@@ -1,12 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Form, Link, Skeleton, Stack, Tab, Tabs,
-  Tooltip, Typography,
-} from '@wso2/oxygen-ui';
-import { Copy, ExternalLink, FileText, Lock, Trash } from '@wso2/oxygen-ui-icons-react';
+  Alert, Button, Card, Link, Modal, Skeleton, Space, Tabs, Tag, Tooltip, Typography,
+} from '@arco-design/web-react';
+import { Copy, ExternalLink, FileText, Lock, Trash } from '../icons';
 import { Fragment, type ReactNode, useState } from 'react';
 import { api, type DocumentDetail, useApi } from '../api';
-import { Accent, Page, relativeTime, useGo, useNotice } from '../ui';
+import { Accent, ACCENT, Page, relativeTime, useGo, useNotice, Meta } from '../ui';
+
+const mono = { fontFamily: 'var(--cx-mono)' } as const;
+const muted = { color: 'var(--color-text-2)' } as const;
 
 export default function DocumentView({ space, document }: { space: string; document: string }) {
   const view = useApi<DocumentDetail>(`/admin/console/spaces/${encodeURIComponent(space)}/documents/${encodeURIComponent(document)}`);
@@ -37,106 +39,103 @@ export default function DocumentView({ space, document }: { space: string; docum
     <Page title={d?.title ?? document} icon={<FileText size={22} />} back={{ label: d?.space_name ?? space, onClick: back }}
       description={d ? `${d.document_id} in ${d.space_name}` : 'Loading the document'}
       actions={d && (
-        <Stack direction="row" spacing={1}>
+        <Space size={8}>
           {d.source_url?.startsWith('http') && (
-            <Button variant="outlined" startIcon={<ExternalLink size={16} />} href={d.source_url} target="_blank" rel="noreferrer">
+            <Button type="secondary" icon={<ExternalLink size={16} />} href={d.source_url} target="_blank" rel="noreferrer">
               Open source
             </Button>
           )}
-          <Tooltip title={d.removable ? '' : `It comes from the ${d.source} source; a sync would bring it back. Remove it there.`}>
+          <Tooltip disabled={d.removable} content={`It comes from the ${d.source} source; a sync would bring it back. Remove it there.`}>
             <span>
-              <Button variant="outlined" startIcon={<Trash size={16} />} disabled={!d.removable}
+              <Button type="secondary" icon={<Trash size={16} />} disabled={!d.removable}
                 onClick={() => setConfirm(true)}>
                 Remove
               </Button>
             </span>
           </Tooltip>
-        </Stack>
+        </Space>
       )}>
-      {view.error && <Alert severity="error">{view.error}</Alert>}
-      {!d && !view.error && <Skeleton variant="rounded" height={360} />}
+      {view.error && <Alert type="error" content={view.error} />}
+      {!d && !view.error && <Card bordered><Skeleton animation text={{ rows: 8 }} /></Card>}
       {d && (
         <>
-          <Form.Section>
-            <Form.Subheader>About</Form.Subheader>
-            <Box sx={{ mt: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '160px minmax(0, 1fr)' }, rowGap: 1.25, columnGap: 2 }}>
-              <Fact label="Source"><Chip size="small" variant="outlined" label={d.source ?? 'unknown'} /></Fact>
-              {d.path && <Fact label="File"><Typography variant="body2" sx={{ fontFamily: 'monospace' }}>Uploads / {d.path.split('/').join(' / ')}</Typography></Fact>}
+          <Card bordered title="About">
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 160px) minmax(0, 1fr)', rowGap: 10, columnGap: 16, fontSize: 14 }}>
+              <Fact label="Source"><Tag bordered size="small">{d.source ?? 'unknown'}</Tag></Fact>
+              {d.path && <Fact label="File"><span style={mono}>Uploads / {d.path.split('/').join(' / ')}</span></Fact>}
               {d.source_url && (
                 <Fact label="Location">
                   {d.source_url.startsWith('http')
-                    ? <Link href={d.source_url} target="_blank" rel="noreferrer" variant="body2" sx={{ wordBreak: 'break-all' }}>{d.source_url}</Link>
-                    : <Typography variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{d.source_url}</Typography>}
+                    ? <Link href={d.source_url} target="_blank" rel="noreferrer" style={{ wordBreak: 'break-all' }}>{d.source_url}</Link>
+                    : <span style={{ ...mono, wordBreak: 'break-all' }}>{d.source_url}</span>}
                 </Fact>
               )}
               <Fact label="Who may read">
-                <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                  {d.read.includes('*') ? <Chip size="small" label="Everyone who can read the space" />
-                    : d.read.map((g) => <Chip key={g} size="small" variant="outlined" icon={<Lock size={12} />} label={g} />)}
-                </Stack>
+                <Space size={4} wrap>
+                  {d.read.includes('*') ? <Tag size="small">Everyone who can read the space</Tag>
+                    : d.read.map((g) => <Tag key={g} bordered size="small" icon={<Lock size={12} />}>{g}</Tag>)}
+                </Space>
               </Fact>
               <Fact label="Updated">
-                <Tooltip title={d.last_updated ? new Date(d.last_updated).toLocaleString() : ''}>
-                  <Typography variant="body2" component="span">{relativeTime(d.last_updated)}</Typography>
+                <Tooltip content={d.last_updated ? new Date(d.last_updated).toLocaleString() : ''} disabled={!d.last_updated}>
+                  <span>{relativeTime(d.last_updated)}</span>
                 </Tooltip>
               </Fact>
-              <Fact label="Size"><Typography variant="body2">{d.chunks.length} chunks · {d.content.length.toLocaleString()} characters</Typography></Fact>
-            </Box>
-          </Form.Section>
+              <Fact label="Size"><Meta items={[`${d.chunks.length} chunks`, `${d.content.length.toLocaleString()} characters`]} /></Fact>
+            </div>
+          </Card>
 
           {d.flags.length > 0 && (
-            <Alert severity="info" icon={<Accent><Lock size={18} /></Accent>}>
-              Shown as an agent would receive it: the guardrails flagged {d.flags.map((f) => f.replaceAll('_', ' ')).join(', ')}.
-            </Alert>
+            <Alert type="info" icon={<Accent><Lock size={18} /></Accent>}
+              content={`Shown as an agent would receive it: the guardrails flagged ${d.flags.map((f) => f.replaceAll('_', ' ')).join(', ')}.`} />
           )}
 
-          <Form.Section>
-            <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', borderBottom: 1, borderColor: 'divider' }}>
-              <Tabs value={tab} onChange={(_e, next) => setTab(next)}>
-                <Tab value="content" label="Content" />
-                <Tab value="chunks" label={`Chunks (${d.chunks.length})`} />
-              </Tabs>
-              {tab === 'content' && (
-                <Button size="small" variant="text" startIcon={<Copy size={14} />} onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
-              )}
-            </Stack>
-            {tab === 'content' ? (
-              <Box component="pre" sx={{ m: 0, mt: 2, p: 2.5, borderRadius: 1, bgcolor: 'action.hover', maxHeight: 640, overflow: 'auto',
-                whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'monospace', fontSize: 13, lineHeight: 1.7 }}>
-                {d.content}
-              </Box>
-            ) : (
-              <Stack spacing={1} sx={{ mt: 2 }}>
-                {d.chunks.map((c, i) => (
-                  <Stack key={c.chunk_id} direction="row" spacing={2} sx={{ alignItems: 'center', px: 2, py: 1.25, border: 1,
-                    borderColor: 'divider', borderRadius: 1 }}>
-                    <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'primary.main', minWidth: 28 }}>#{i + 1}</Typography>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="body2" noWrap>
-                        {c.heading_path.length ? c.heading_path.map((h, j) => (
-                          <Fragment key={j}>{j > 0 && <Box component="span" sx={{ color: 'text.secondary' }}> › </Box>}{h}</Fragment>
-                        )) : <Box component="span" sx={{ color: 'text.secondary' }}>No heading</Box>}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>{c.chunk_id}</Typography>
-                    </Box>
-                    <Typography variant="caption" color="text.secondary">{c.characters.toLocaleString()} characters</Typography>
-                  </Stack>
-                ))}
-              </Stack>
-            )}
-          </Form.Section>
+          <Card bordered>
+            <Tabs activeTab={tab} onChange={setTab}
+              extra={tab === 'content' && (
+                <Button size="small" type="text" icon={<Copy size={14} />} onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
+              )}>
+              <Tabs.TabPane key="content" title="Content">
+                <pre style={{ margin: '8px 0 0', padding: 20, borderRadius: 4, background: 'var(--color-fill-2)',
+                  color: 'var(--color-text-1)', maxHeight: 640, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                  ...mono, fontSize: 13, lineHeight: 1.7 }}>
+                  {d.content}
+                </pre>
+              </Tabs.TabPane>
+              <Tabs.TabPane key="chunks" title={`Chunks (${d.chunks.length})`}>
+                <Space direction="vertical" size={8} style={{ width: '100%', marginTop: 8 }}>
+                  {d.chunks.map((c, i) => (
+                    <div key={c.chunk_id} style={{ display: 'flex', gap: 16, alignItems: 'center', padding: '10px 16px',
+                      border: '1px solid var(--color-border-2)', borderRadius: 4 }}>
+                      <span style={{ ...mono, fontSize: 12, color: ACCENT, minWidth: 28 }}>#{i + 1}</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <Typography.Text ellipsis style={{ display: 'block', margin: 0, fontSize: 14 }}>
+                          {c.heading_path.length ? c.heading_path.map((h, j) => (
+                            <Fragment key={j}>{j > 0 && <span style={muted}> › </span>}{h}</Fragment>
+                          )) : <span style={muted}>No heading</span>}
+                        </Typography.Text>
+                        <span style={{ ...mono, ...muted, fontSize: 12 }}>{c.chunk_id}</span>
+                      </div>
+                      <span style={{ ...muted, fontSize: 12 }}>{c.characters.toLocaleString()} characters</span>
+                    </div>
+                  ))}
+                </Space>
+              </Tabs.TabPane>
+            </Tabs>
+          </Card>
         </>
       )}
-      <Dialog open={confirm} onClose={() => setConfirm(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Remove this document?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">{d?.path ? 'Its file is deleted too, and agents' : 'Agents'} can no longer find it in {d?.space_name ?? space}.</Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2 }}>
-          <Button variant="contained" onClick={remove}>Remove</Button>
-          <Button variant="outlined" onClick={() => setConfirm(false)}>Cancel</Button>
-        </DialogActions>
-      </Dialog>
+      <Modal visible={confirm} onCancel={() => setConfirm(false)} title="Remove this document?" style={{ width: 400 }}
+        footer={(
+          <Space style={{ width: '100%', justifyContent: 'flex-start' }}>
+            <Button type="primary" onClick={remove}>Remove</Button>
+            <Button type="secondary" onClick={() => setConfirm(false)}>Cancel</Button>
+          </Space>
+        )}>
+        <Typography.Paragraph style={{ margin: 0 }}>
+          {d?.path ? 'Its file is deleted too, and agents' : 'Agents'} can no longer find it in {d?.space_name ?? space}.
+        </Typography.Paragraph>
+      </Modal>
       {element}
     </Page>
   );
@@ -145,8 +144,8 @@ export default function DocumentView({ space, document }: { space: string; docum
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <Typography variant="body2" color="text.secondary">{label}</Typography>
-      <Box sx={{ minWidth: 0 }}>{children}</Box>
+      <span style={muted}>{label}</span>
+      <div style={{ minWidth: 0 }}>{children}</div>
     </>
   );
 }

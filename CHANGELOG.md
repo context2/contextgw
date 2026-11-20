@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cx.yaml is ignored.
 
 ### Changed
+- The console is built on Arco Design, in Context Gateway's colours, with dark mode, Arco icons and English text
+  throughout. Modules is now a view of the Marketplace (`#/modules` still works), Knowledge Graph is now Graph, Try
+  Search sits under Connect, and the Guardrails page shows the four layers as a request pipeline.
 - `/console` opens the console without a trailing slash.
 - Background sync can be turned on, off or retimed while the gateway runs.
 - The distribution package is now `cx`, so extras install as `pip install "cx[vector]"`. The product is still
@@ -22,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing counts as a failure, so it never deletes anything.
 
 ### Added
+- Token management on the console's Settings page: every token the gateway signs, from the console or `cx token`,
+  carries a `jti` and is recorded (never the token itself) in `tokens.json` next to the key set. Admins list them
+  with their status (`GET /cx/v1/admin/console/tokens`), revoke one so it is refused from its next request
+  (`POST .../tokens/{id}/revoke`), or renew one, which issues the same access for a new lifetime and revokes the
+  old token (`POST .../tokens/{id}/renew`). Tokens from an identity provider are managed there.
 - Everything the gateway can do is now in the console. A Runtime page edits result limits, the result cache,
   background sync, the keyword language, freshness, memory owner and expiry, versions kept, the golden set, NATS and
   OpenTelemetry (`GET|PUT /cx/v1/admin/console/runtime`). Spaces sync or re-index on demand
@@ -44,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   then copy ready-made examples for MCP clients, the REST API, an AI gateway (`augment` or the chat passthrough) and
   A2A, filled in with this gateway's address and the new token. Tokens are issued only when the gateway signs its own
   (a local `identity.jwks`), by `POST /cx/v1/admin/console/tokens`; they are shown once and never stored.
-- A web console (`console/`, React and WSO2's Oxygen UI), served at `/console` when `console.enabled` is set in
+- A web console (`console/`, React and Arco Design), served at `/console` when `console.enabled` is set in
   cx.yaml. Build it with `make console`. Its pages: overview, spaces (snapshot, roll back, resume), search as the
   signed-in principal, guardrails (all four layers in request order, each edited on its own page and applied live: identity, authorization and request limits, whose cx.yaml values are only the starting point, and the content chain to reorder and try on sample text; a change that would lock out the admin making it is refused, and secrets are env:NAME references only), modules (installing optional
   ones), a marketplace of every part by category, the audit log and settings (health, version, components). Pages stay

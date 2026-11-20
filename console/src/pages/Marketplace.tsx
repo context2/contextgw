@@ -1,16 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Card, CardActionArea, Chip, CodeBlock, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, Divider, IconButton, LinearProgress, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
+  Alert, Button, Card, Divider, Grid, Modal, Pagination, Progress, Radio, Select, Skeleton, Tabs, Tag, Tooltip, Typography,
+} from '@arco-design/web-react';
 import {
   Activity, BadgeCheck, Brain, Braces, Check, Copy, Database, Download, FileText, Gauge, Languages, Layers, MessageSquare, Plug,
-  Plus, Radio, Scale, ScrollText, Search, ShieldCheck, Sparkles, Store, Wand,
-} from '@wso2/oxygen-ui-icons-react';
-import { Fragment, type ReactNode, useState } from 'react';
+  Plus, Radio as Broadcast, Scale, ScrollText, Search, ShieldCheck, Sparkles, Store, Wand,
+} from '../icons';
+import { type CSSProperties, Fragment, type KeyboardEvent, type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PART_INFO, type PartInfo } from './marketplaceInfo';
-import { IconTile, ListShell, Page, Stat, useGo, useListing, useNotice } from '../ui';
+import { ACCENT, CodeBlock, IconTile, ListShell, Page, Stat, tint, useGo, useListing, useNotice } from '../ui';
+import { ModulesPanel } from './Modules';
 
 type Part = View['modules'][number];
 
@@ -25,7 +25,7 @@ const CATEGORIES: { id: string; label: string; kinds: string[] }[] = [
 const categoryOf = (kind: string) => CATEGORIES.find((c) => c.kinds.includes(kind))?.id ?? 'extensions';
 
 const KIND_ICONS: Record<string, ReactNode> = {
-  store: <Database size={22} />, connector: <Plug size={22} />, events: <Radio size={22} />, parser: <FileText size={22} />,
+  store: <Database size={22} />, connector: <Plug size={22} />, events: <Broadcast size={22} />, parser: <FileText size={22} />,
   chunker: <Layers size={22} />, contextualizer: <Sparkles size={22} />, summarizer: <ScrollText size={22} />,
   extractor: <Braces size={22} />, guardrail: <ShieldCheck size={22} />, policy: <Scale size={22} />,
   limits: <Gauge size={22} />, embedder: <Brain size={22} />, reranker: <Search size={22} />,
@@ -81,18 +81,32 @@ const status = (m: { active: boolean; installed: boolean }): State =>
   (m.active && !m.installed ? 'needed' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
 const RANK: Record<State, number> = { needed: 0, active: 1, installed: 2, missing: 3 };
 
+const ELLIPSIS: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const HEADING: CSSProperties = { margin: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.5, color: 'var(--color-text-1)' };
+const SECONDARY: CSSProperties = { fontSize: 14, color: 'var(--color-text-2)', margin: 0 };
+const CAPTION: CSSProperties = { fontSize: 12, color: 'var(--color-text-3)' };
+
 export function StatusChip({ active, installed }: { active: boolean; installed: boolean }) {
   const s = status({ active, installed });
   if (s === 'needed') {
     return (
-      <Tooltip title="The configuration uses it, but it is not installed, so it cannot run.">
-        <Chip size="small" color="warning" label="Needed, not installed" />
+      <Tooltip content="The configuration uses it, but it is not installed, so it cannot run.">
+        <Tag size="small" color="gold" bordered style={{ flexShrink: 0 }}>Needed, not installed</Tag>
       </Tooltip>
     );
   }
-  if (s === 'active') return <Chip size="small" color="primary" label="In use" />;
-  if (s === 'installed') return <Chip size="small" color="primary" variant="outlined" label="Installed" />;
-  return <Chip size="small" variant="outlined" label="Not installed" />;
+  if (s === 'active') {
+    return <Tag size="small" style={{ flexShrink: 0, color: '#fff', background: ACCENT, borderColor: ACCENT }}>In use</Tag>;
+  }
+  if (s === 'installed') {
+    return (
+      <Tag size="small" bordered style={{ flexShrink: 0, color: ACCENT, background: tint(0.1), borderColor: tint(0.4) }}>
+        Installed
+      </Tag>
+    );
+  }
+  return <Tag size="small" bordered style={{ flexShrink: 0 }}>Not installed</Tag>;
 }
 
 export function ConfirmDialog(props: {
@@ -100,21 +114,20 @@ export function ConfirmDialog(props: {
   onConfirm: () => void; onClose: () => void;
 }) {
   return (
-    <Dialog open={props.open} onClose={props.onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{props.title}</DialogTitle>
-      <DialogContent><DialogContentText>{props.text}</DialogContentText></DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={props.onClose}>Cancel</Button>
-        <Button variant="contained" autoFocus
-          onClick={() => { props.onConfirm(); props.onClose(); }}>
-          {props.confirm}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <Modal visible={props.open} title={props.title} onCancel={props.onClose} style={{ width: 444, maxWidth: 'calc(100vw - 32px)' }}
+      okText={props.confirm} cancelText="Cancel" autoFocus
+      onOk={() => { props.onConfirm(); props.onClose(); }}>
+      <div style={SECONDARY}>{props.text}</div>
+    </Modal>
   );
 }
 
 type Confirm = { kind: 'install'; part: Part } | { kind: 'remove'; part: Part } | null;
+
+function Paging({ pagination }: { pagination: false | Parameters<typeof Pagination>[0] }) {
+  if (!pagination) return null;
+  return <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Pagination {...pagination} /></div>;
+}
 
 export default function Marketplace({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/modules');
@@ -171,15 +184,15 @@ export default function Marketplace({ id }: { id?: string }) {
     </>
   );
 
-  if (id) {
+  if (id && id !== 'modules') {
     const part = parts.find((m) => `${m.kind}/${m.name}` === id);
     const back = { label: 'Marketplace', onClick: () => go('marketplace') };
     if (!part) {
       return (
         <Page title="Marketplace" icon={<Store size={22} />} description="Every part that can run in CX." back={back}>
-          {view.error ? <Alert severity="error">{view.error}</Alert>
-            : !view.data ? <Skeleton variant="rounded" height={360} />
-              : <Alert severity="error">CX has no part called {id}.</Alert>}
+          {view.error ? <Alert type="error" content={view.error} />
+            : !view.data ? <Card bordered><Skeleton animation text={{ rows: 8 }} /></Card>
+              : <Alert type="error" content={`CX has no part called ${id}.`} />}
         </Page>
       );
     }
@@ -194,48 +207,77 @@ export default function Marketplace({ id }: { id?: string }) {
   }
 
   const figure = (n: number) => (view.data ? n : '—');
+  const showing = id === 'modules' ? 'modules' : 'parts';
+  const switcher = (
+    <Radio.Group type="button" size="large" value={showing} aria-label="Marketplace view"
+      onChange={(value: string) => (value === 'modules' ? go('marketplace', 'modules') : go('marketplace'))}>
+      <Radio value="parts">Parts</Radio>
+      <Radio value="modules">Modules</Radio>
+    </Radio.Group>
+  );
+  if (showing === 'modules') {
+    return (
+      <Page title="Marketplace" icon={<Store size={22} />} actions={switcher}
+        description="Optional modules add stores, connectors, guardrails, models and extensions to CX. Each one is a pip extra.">
+        <ModulesPanel />
+      </Page>
+    );
+  }
   return (
-    <Page title="Marketplace" icon={<Store size={22} />}
+    <Page title="Marketplace" icon={<Store size={22} />} actions={switcher}
       description="Every store, connector, parser, guardrail, model and extension that can run in CX, and which ones are in use.">
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
-        <Stat label="Parts available" value={figure(parts.length)} icon={<Store size={22} />} />
-        <Stat label="In use" value={figure(parts.filter((m) => m.active).length)} icon={<BadgeCheck size={22} />} />
-        <Stat label="Installed" value={figure(parts.filter((m) => m.installed).length)} icon={<Download size={22} />} />
-        <Stat label="Guardrails" value={figure(parts.filter((m) => m.kind === 'guardrail').length)}
-          icon={<ShieldCheck size={22} />} />
-      </Box>
+      <Grid.Row gutter={[16, 16]}>
+        <Grid.Col xs={24} sm={12} lg={6}>
+          <Stat label="Parts available" value={figure(parts.length)} icon={<Store size={22} />} />
+        </Grid.Col>
+        <Grid.Col xs={24} sm={12} lg={6}>
+          <Stat label="In use" value={figure(parts.filter((m) => m.active).length)} icon={<BadgeCheck size={22} />} />
+        </Grid.Col>
+        <Grid.Col xs={24} sm={12} lg={6}>
+          <Stat label="Installed" value={figure(parts.filter((m) => m.installed).length)} icon={<Download size={22} />} />
+        </Grid.Col>
+        <Grid.Col xs={24} sm={12} lg={6}>
+          <Stat label="Guardrails" value={figure(parts.filter((m) => m.kind === 'guardrail').length)}
+            icon={<ShieldCheck size={22} />} />
+        </Grid.Col>
+      </Grid.Row>
 
-      {installing && <LinearProgress aria-label={`Installing the ${installing} module`} />}
+      {installing && (
+        <div role="progressbar" aria-label={`Installing the ${installing} module`}>
+          <Progress percent={100} animation showText={false} />
+        </div>
+      )}
 
-      <Stack spacing={2}>
-        <Tabs value={category} onChange={(_e, value) => { setCategory(value); list.setSearch(list.search); }}
-          variant="scrollable" scrollButtons="auto" aria-label="Categories" sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <Tab value="all" label={`All (${parts.length})`} />
-          {CATEGORIES.map((c) => <Tab key={c.id} value={c.id} label={`${c.label} (${count(c.id)})`} />)}
+      <div>
+        <Tabs activeTab={category} onChange={(value) => { setCategory(value); list.setSearch(list.search); }}
+          aria-label="Categories" style={{ marginBottom: 16 }}>
+          <Tabs.TabPane key="all" title={`All (${parts.length})`} />
+          {CATEGORIES.map((c) => <Tabs.TabPane key={c.id} title={`${c.label} (${count(c.id)})`} />)}
         </Tabs>
         <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: parts.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search the marketplace"
           empty={{ illustration: <Store size={64} />, title: 'The marketplace is empty', description: 'CX reports no parts.' }}
           toolbar={
-            <TextField select size="small" value={state} onChange={(e) => setState(e.target.value)}
-              slotProps={{ htmlInput: { 'aria-label': 'Status' } }} sx={{ minWidth: 190 }}>
-              <MenuItem value="all">Any status</MenuItem>
-              <MenuItem value="active">In use</MenuItem>
-              <MenuItem value="installed">Installed</MenuItem>
-              <MenuItem value="missing">Not installed</MenuItem>
-              <MenuItem value="needed">Needed, not installed</MenuItem>
-            </TextField>
+            <Select value={state} onChange={(value: string) => setState(value)} aria-label="Status" style={{ width: 210 }}>
+              <Select.Option value="all">Any status</Select.Option>
+              <Select.Option value="active">In use</Select.Option>
+              <Select.Option value="installed">Installed</Select.Option>
+              <Select.Option value="missing">Not installed</Select.Option>
+              <Select.Option value="needed">Needed, not installed</Select.Option>
+            </Select>
           }>
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' } }}>
+          <Grid.Row gutter={[16, 16]}>
             {list.rows.map((m) => (
-              <PartCard key={`${m.kind}/${m.name}`} part={m} canInstall={canInstall} busy={!!installing}
-                onOpen={() => open(m)} onInstall={() => setConfirm({ kind: 'install', part: m })}
-                onChain={() => chain(m, true)} onSpaces={() => go('spaces')} onModels={() => go('models')} />
+              <Grid.Col key={`${m.kind}/${m.name}`} xs={24} md={12} xxl={8}>
+                <PartCard part={m} canInstall={canInstall} busy={!!installing}
+                  onOpen={() => open(m)} onInstall={() => setConfirm({ kind: 'install', part: m })}
+                  onChain={() => chain(m, true)} onSpaces={() => go('spaces')} onModels={() => go('models')} />
+              </Grid.Col>
             ))}
-          </Box>
-          {list.pagination}
+          </Grid.Row>
+          <Paging pagination={list.tableProps.pagination} />
         </ListShell>
-      </Stack>
+      </div>
 
       {dialogs}
     </Page>
@@ -252,48 +294,51 @@ function PartCard(props: {
   let action: ReactNode;
   if (needsInstall && props.canInstall) {
     action = (
-      <Button size="small" variant="contained" startIcon={<Download size={14} />} disabled={props.busy} onClick={props.onInstall}>
+      <Button size="small" type="primary" icon={<Download size={14} />} disabled={props.busy} onClick={props.onInstall}>
         Install
       </Button>
     );
   } else if (needsInstall) {
-    action = <Button size="small" variant="outlined" onClick={props.onOpen}>How to install</Button>;
+    action = <Button size="small" type="outline" onClick={props.onOpen}>How to install</Button>;
   } else if (use.action === 'add-guardrail') {
-    action = <Button size="small" variant="contained" startIcon={<Plus size={14} />} onClick={props.onChain}>Add to guardrails</Button>;
+    action = <Button size="small" type="primary" icon={<Plus size={14} />} onClick={props.onChain}>Add to guardrails</Button>;
   } else if (use.action === 'spaces') {
-    action = <Button size="small" variant="outlined" onClick={props.onSpaces}>Open Spaces</Button>;
+    action = <Button size="small" type="outline" onClick={props.onSpaces}>Open Spaces</Button>;
   } else if (use.action === 'models') {
-    action = <Button size="small" variant="outlined" onClick={props.onModels}>Open Models</Button>;
+    action = <Button size="small" type="outline" onClick={props.onModels}>Open Models</Button>;
   } else {
-    action = <Button size="small" variant="text" onClick={props.onOpen}>View details</Button>;
+    action = <Button size="small" type="text" onClick={props.onOpen}>View details</Button>;
   }
+  const keyOpen = (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    props.onOpen();
+  };
   return (
-    <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column', height: '100%',
-      '&:hover, &:focus-within': { borderColor: 'primary.main' } }}>
-      <CardActionArea onClick={props.onOpen} aria-label={`View details of ${partName(m.name)}`}
-        sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
-        <Stack spacing={1.5} sx={{ p: 2.5 }}>
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-start' }}>
-            <IconTile size={44}>{KIND_ICONS[m.kind] ?? <Store size={22} />}</IconTile>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }} noWrap>{partName(m.name)}</Typography>
-              <Typography variant="caption" color="text.secondary">{kindLabel(m.kind)}</Typography>
-            </Box>
-            <StatusChip active={m.active} installed={m.installed} />
-          </Stack>
-          <Typography variant="body2" color="text.secondary"
-            sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            {info(m).summary}
-          </Typography>
-        </Stack>
-      </CardActionArea>
-      <Divider />
-      <Stack direction="row" spacing={1} sx={{ px: 2.5, py: 1.25, alignItems: 'center', justifyContent: 'space-between', minHeight: 52 }}>
-        <Typography variant="caption" color="text.secondary" noWrap>
+    <Card bordered hoverable style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
+      bodyStyle={{ padding: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div role="button" tabIndex={0} aria-label={`View details of ${partName(m.name)}`} className="cx-row-clickable"
+        onClick={props.onOpen} onKeyDown={keyOpen}
+        style={{ flex: 1, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+          <IconTile size={44}>{KIND_ICONS[m.kind] ?? <Store size={22} />}</IconTile>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h3 style={{ ...HEADING, fontSize: 16, ...ELLIPSIS }}>{partName(m.name)}</h3>
+            <span style={CAPTION}>{kindLabel(m.kind)}</span>
+          </div>
+          <StatusChip active={m.active} installed={m.installed} />
+        </div>
+        <p style={{ ...SECONDARY, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {info(m).summary}
+        </p>
+      </div>
+      <Divider style={{ margin: 0 }} />
+      <div style={{ display: 'flex', gap: 8, padding: '10px 20px', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 }}>
+        <span style={{ ...CAPTION, ...ELLIPSIS, minWidth: 0 }}>
           {m.extra ? `Needs the ${m.extra} module` : 'Built in'}
-        </Typography>
+        </span>
         {action}
-      </Stack>
+      </div>
     </Card>
   );
 }
@@ -312,26 +357,26 @@ function PartPage(props: {
   const actions: ReactNode[] = [];
   if (m.extra && !m.installed && props.canInstall) {
     actions.push(
-      <Button key="install" variant="contained" startIcon={<Download size={16} />} loading={props.installing}
-        disabled={props.busy} onClick={props.onInstall}>
+      <Button key="install" type="primary" icon={<Download size={16} />} loading={props.installing}
+        disabled={props.busy && !props.installing} onClick={props.onInstall}>
         Install the {m.extra} module
       </Button>,
     );
   }
   if (use.action === 'add-guardrail' && usable) {
-    actions.push(<Button key="add" variant="contained" startIcon={<Plus size={16} />} onClick={props.onAdd}>Add to guardrails</Button>);
+    actions.push(<Button key="add" type="primary" icon={<Plus size={16} />} onClick={props.onAdd}>Add to guardrails</Button>);
   }
   if (use.action === 'remove-guardrail') {
     actions.push(
-      <Button key="remove" variant="outlined" onClick={props.onRemove}>Remove from guardrails</Button>,
-      <Button key="open" variant="outlined" onClick={() => props.onGo('guardrails')}>Open guardrails</Button>,
+      <Button key="remove" type="outline" onClick={props.onRemove}>Remove from guardrails</Button>,
+      <Button key="open" type="outline" onClick={() => props.onGo('guardrails')}>Open guardrails</Button>,
     );
   }
   if (use.action === 'spaces' && usable) {
-    actions.push(<Button key="spaces" variant="outlined" onClick={() => props.onGo('spaces')}>Open Spaces</Button>);
+    actions.push(<Button key="spaces" type="outline" onClick={() => props.onGo('spaces')}>Open Spaces</Button>);
   }
   if (use.action === 'models' && usable) {
-    actions.push(<Button key="models" variant="outlined" onClick={() => props.onGo('models')}>Open Models</Button>);
+    actions.push(<Button key="models" type="outline" onClick={() => props.onGo('models')}>Open Models</Button>);
   }
 
   const facts: [string, ReactNode][] = [
@@ -339,76 +384,75 @@ function PartPage(props: {
     ['Kind', kindLabel(m.kind)],
     ['Category', category],
     ['Comes with', m.extra ? `The ${m.extra} module` : 'CX, built in'],
-    ['Name', <Typography key="n" variant="body2" sx={{ fontFamily: 'monospace' }}>{m.name}</Typography>],
+    ['Name', <span key="n" style={{ fontSize: 14, fontFamily: MONO }}>{m.name}</span>],
   ];
 
   return (
     <Page title={partName(m.name)} icon={KIND_ICONS[m.kind] ?? <Store size={22} />} description={about.summary}
-      back={props.back} actions={actions.length ? <Stack direction="row" spacing={1}>{actions}</Stack> : undefined}>
+      back={props.back} actions={actions.length ? <>{actions}</> : undefined}>
       {m.active && !m.installed && (
-        <Alert severity="warning">
+        <Alert type="warning" content={<>
           This gateway is configured to use {partName(m.name)}, but the {m.extra} module is not installed, so it cannot
           run. Install it to fix this.
-        </Alert>
+        </>} />
       )}
-      <Box sx={{ display: 'grid', gap: 3, alignItems: 'start',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 340px' } }}>
-        <Card variant="outlined">
-          <Stack spacing={3} sx={{ p: 3 }}>
-            <Section title="What It Does" first>
-              <Typography variant="body2" color="text.secondary">{about.about}</Typography>
-            </Section>
-            <Section title="Best For">
-              <Typography variant="body2" color="text.secondary">{about.bestFor}</Typography>
-            </Section>
-            <Section title="How to Use It">
-              <Stack spacing={1.5}>
-                {!usable && (
-                  <Typography variant="body2" color="text.secondary">
-                    1. Install the {m.extra} module
-                    {props.canInstall ? ' with the button at the top of this page.' : ' on the gateway server:'}
-                  </Typography>
-                )}
-                {!usable && !props.canInstall && <CopyLine text={command} />}
-                <Typography variant="body2" color="text.secondary">{!usable && '2. '}{use.text}</Typography>
-                {about.setup && (
-                  <>
-                    <Typography variant="body2" color="text.secondary">Or set it in the gateway's startup configuration:</Typography>
-                    <CodeBlock language="bash" code={about.setup} />
-                  </>
-                )}
-              </Stack>
-            </Section>
-          </Stack>
-        </Card>
-        <Card variant="outlined">
-          <Stack spacing={2} sx={{ p: 3 }}>
-            <Typography variant="subtitle2" component="h2">Details</Typography>
-            <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: '100px minmax(0, 1fr)', rowGap: 1.5,
-              columnGap: 2, alignItems: 'center' }}>
+      <Grid.Row gutter={[24, 24]} align="start">
+        <Grid.Col xs={24} lg={16}>
+          <Card bordered bodyStyle={{ padding: 24 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+              <Section title="What It Does" first>
+                <p style={SECONDARY}>{about.about}</p>
+              </Section>
+              <Section title="Best For">
+                <p style={SECONDARY}>{about.bestFor}</p>
+              </Section>
+              <Section title="How to Use It">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {!usable && (
+                    <p style={SECONDARY}>
+                      1. Install the {m.extra} module
+                      {props.canInstall ? ' with the button at the top of this page.' : ' on the gateway server:'}
+                    </p>
+                  )}
+                  {!usable && !props.canInstall && <CopyLine text={command} />}
+                  <p style={SECONDARY}>{!usable && '2. '}{use.text}</p>
+                  {about.setup && (
+                    <>
+                      <p style={SECONDARY}>Or set it in the gateway's startup configuration:</p>
+                      <CodeBlock language="bash" code={about.setup} />
+                    </>
+                  )}
+                </div>
+              </Section>
+            </div>
+          </Card>
+        </Grid.Col>
+        <Grid.Col xs={24} lg={8}>
+          <Card bordered bodyStyle={{ padding: 24 }}>
+            <h2 style={{ ...HEADING, marginBottom: 16 }}>Details</h2>
+            <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '100px minmax(0, 1fr)', rowGap: 12, columnGap: 16,
+              alignItems: 'center' }}>
               {facts.map(([term, value]) => (
                 <Fragment key={term}>
-                  <Typography component="dt" variant="body2" color="text.secondary">{term}</Typography>
-                  <Box component="dd" sx={{ m: 0, minWidth: 0 }}>
-                    {typeof value === 'string' ? <Typography variant="body2">{value}</Typography> : value}
-                  </Box>
+                  <dt style={SECONDARY}>{term}</dt>
+                  <dd style={{ margin: 0, minWidth: 0, fontSize: 14, color: 'var(--color-text-1)' }}>{value}</dd>
                 </Fragment>
               ))}
-            </Box>
-          </Stack>
-        </Card>
-      </Box>
+            </dl>
+          </Card>
+        </Grid.Col>
+      </Grid.Row>
     </Page>
   );
 }
 
 function Section({ title, first, children }: { title: string; first?: boolean; children: ReactNode }) {
   return (
-    <Stack spacing={1}>
-      {!first && <Divider sx={{ mb: 1 }} />}
-      <Typography variant="subtitle2" component="h2">{title}</Typography>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {!first && <Divider style={{ margin: '0 0 8px' }} />}
+      <h2 style={HEADING}>{title}</h2>
       {children}
-    </Stack>
+    </div>
   );
 }
 
@@ -423,14 +467,13 @@ function CopyLine({ text }: { text: string }) {
     }
   };
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', px: 1.5, py: 1, borderRadius: 1, border: 1,
-      borderColor: 'divider' }}>
-      <Typography variant="body2" sx={{ fontFamily: 'monospace', flex: 1, minWidth: 0, wordBreak: 'break-all' }}>{text}</Typography>
-      <Tooltip title={copied ? 'Copied' : 'Copy'}>
-        <IconButton size="small" aria-label="Copy the install command" onClick={copy}>
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-        </IconButton>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px', borderRadius: 4,
+      border: '1px solid var(--color-border-2)', background: 'var(--color-fill-1)' }}>
+      <Typography.Text style={{ fontFamily: MONO, flex: 1, minWidth: 0, wordBreak: 'break-all' }}>{text}</Typography.Text>
+      <Tooltip content={copied ? 'Copied' : 'Copy'}>
+        <Button size="small" type="text" aria-label="Copy the install command" onClick={copy}
+          icon={copied ? <Check size={16} /> : <Copy size={16} />} />
       </Tooltip>
-    </Stack>
+    </div>
   );
 }
