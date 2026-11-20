@@ -1,19 +1,54 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Form, Grid,
-  IconButton, Link, ListingTable, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
+  Alert, Button, Card, Empty, Grid, Link, Modal, Select, Skeleton, Space, Table, Tabs, Tag, Tooltip, Typography,
+} from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table';
 import {
   Camera, Database, FileText, History, Layers, Lock, Pencil, Plug, Plus, RefreshCw, RotateCcw, Trash, Users,
-} from '@wso2/oxygen-ui-icons-react';
-import { type ReactNode, useState } from 'react';
+} from '../icons';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { api, type SourceConfig, type SpaceDetail, useApi, useLive } from '../api';
-import { IconTile, ListShell, Accent, Page, relativeTime, Stat, useGo, useListing, useNotice } from '../ui';
+import { ACCENT, IconTile, ListShell, Accent, Page, relativeTime, Stat, tint, useGo, useListing, useNotice, rowAction, Meta } from '../ui';
 import { AddSource, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
 
 type Notify = ReturnType<typeof useNotice>['notify'];
+type Doc = SpaceDetail['documents'][number];
+type ConfirmState = { title: string; body: string; label: string; run: () => void; danger?: boolean };
 const grant = (g: string) => (g === '*' ? 'Everyone' : g);
+const CAPTION: CSSProperties = { fontSize: 12 };
+const MONO_LINE: CSSProperties = {
+  display: 'block', fontSize: 12, fontFamily: 'var(--cx-mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+};
+const PRIMARY_TAG: CSSProperties = { color: ACCENT, background: tint(0.12) };
+
+function Heading({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+      <div style={{ flex: 1, minWidth: 240 }}>
+        <Typography.Title heading={6} style={{ margin: '0 0 4px' }}>{title}</Typography.Title>
+        <Typography.Text type="secondary">{children}</Typography.Text>
+      </div>
+      {actions && <div className="cx-actions" style={{ flexShrink: 0 }}>{actions}</div>}
+    </div>
+  );
+}
+
+function DashedEmpty({ illustration, title, description, action }: {
+  illustration: ReactNode; title: string; description: string; action?: ReactNode;
+}) {
+  return (
+    <div style={{ border: '1px dashed var(--color-border-2)', borderRadius: 4 }}>
+      <Empty icon={<Accent>{illustration}</Accent>} description={
+        <Space direction="vertical" size={4} align="center">
+          <Typography.Text bold>{title}</Typography.Text>
+          <Typography.Text type="secondary">{description}</Typography.Text>
+          {action && <div style={{ marginTop: 8 }}>{action}</div>}
+        </Space>
+      } />
+    </div>
+  );
+}
 
 export default function SpaceView({ id }: { id: string }) {
   const view = useApi<SpaceDetail>(`/admin/console/spaces/${encodeURIComponent(id)}`);
@@ -41,80 +76,79 @@ export default function SpaceView({ id }: { id: string }) {
     <Page title={space?.name ?? id} icon={<Database size={22} />} back={{ label: 'Spaces', onClick: () => go('spaces') }}
       description={space?.description || 'A space your agents search.'}
       actions={
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<RefreshCw size={16} />} disabled={!space || busy}
+        <>
+          <Button type="secondary" icon={<RefreshCw size={16} />} disabled={!space || busy}
             onClick={async () => {
               await notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background');
             }}>
             Sync Now
           </Button>
-          <Tooltip title="Re-index every document, even unchanged ones">
+          <Tooltip content="Re-index every document, even unchanged ones">
             <span>
-              <Button variant="outlined" disabled={!space || busy}
+              <Button type="secondary" disabled={!space || busy}
                 onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id, force: true }), 'Re-indexing in the background')}>
                 Re-index
               </Button>
             </span>
           </Tooltip>
-          <Button variant="outlined" startIcon={<Camera size={16} />} disabled={!space || busy}
+          <Button type="secondary" icon={<Camera size={16} />} disabled={!space || busy}
             onClick={() => act(`/admin/spaces/${encodeURIComponent(id)}/snapshot`, 'Saved a snapshot')}>
             Snapshot
           </Button>
-          <Button variant="contained" startIcon={<Pencil size={16} />} disabled={!space}
+          <Button type="primary" icon={<Pencil size={16} />} disabled={!space}
             onClick={() => go('spaces', `edit:${id}`)}>
             Edit
           </Button>
-        </Stack>
+        </>
       }>
-      {view.error && <Alert severity="error">{view.error}</Alert>}
-      {!space && !view.error && <Skeleton variant="rounded" height={320} />}
+      {view.error && <Alert type="error" content={view.error} />}
+      {!space && !view.error && <Card bordered><Skeleton animation text={{ rows: 6 }} /></Card>}
       {space && (
         <>
           {syncing && (
-            <Alert severity="info" icon={<Accent><RefreshCw size={18} /></Accent>}>
-              Syncing this space for the first time. Documents appear here as soon as it finishes.
-            </Alert>
+            <Alert type="info" icon={<Accent><RefreshCw size={18} /></Accent>}
+              content="Syncing this space for the first time. Documents appear here as soon as it finishes." />
           )}
           {space.pinned && (
-            <Alert severity="warning">
-              This space is pinned to {space.active} after a rollback, so syncs leave it alone. Resume syncs from the
-              Versions tab.
-            </Alert>
+            <Alert type="warning" content={`This space is pinned to ${space.active} after a rollback, so syncs leave it alone. Resume syncs from the Versions tab.`} />
           )}
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+          <Grid.Row gutter={[16, 16]}>
+            <Grid.Col xs={24} sm={12} lg={6}>
               <Stat label="Documents" value={space.documents.length} icon={<FileText size={22} />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+            </Grid.Col>
+            <Grid.Col xs={24} sm={12} lg={6}>
               <Stat label="Chunks" value={space.documents.reduce((n, d) => n + d.chunks, 0)} icon={<Layers size={22} />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+            </Grid.Col>
+            <Grid.Col xs={24} sm={12} lg={6}>
               <Stat label={space.pinned ? 'Serving version (pinned)' : 'Serving version'} value={space.active ?? 'Unversioned'}
                 icon={<History size={22} />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+            </Grid.Col>
+            <Grid.Col xs={24} sm={12} lg={6}>
               <Stat label={space.last_sync?.failed_connectors?.length ? 'Last sync (a source failed)' : 'Last sync'}
                 value={relativeTime(space.last_sync?.synced_at)} icon={<RefreshCw size={22} />} />
-            </Grid>
-          </Grid>
-          <Card variant="outlined">
-            <Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}>
-              <Tab value="documents" label={`Documents (${space.documents.length})`} />
-              <Tab value="files" label="Files" />
-              <Tab value="sources" label={`Connectors (${space.sources.filter((s) => s.type !== 'upload').length})`} />
-              <Tab value="versions" label={`Versions (${space.versions.length})`} />
-              <Tab value="access" label="Access" />
+            </Grid.Col>
+          </Grid.Row>
+          <Card bordered bodyStyle={{ padding: '4px 24px 24px' }}>
+            <Tabs activeTab={tab} onChange={setTab} destroyOnHide>
+              <Tabs.TabPane key="documents" title={`Documents (${space.documents.length})`}>
+                <Documents space={space} />
+              </Tabs.TabPane>
+              <Tabs.TabPane key="files" title="Files">
+                <SpaceFiles space={space} notify={notify} onConnect={connectUploads} />
+              </Tabs.TabPane>
+              <Tabs.TabPane key="sources" title={`Connectors (${space.sources.filter((s) => s.type !== 'upload').length})`}>
+                <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset} />
+              </Tabs.TabPane>
+              <Tabs.TabPane key="versions" title={`Versions (${space.versions.length})`}>
+                <Versions space={space} notify={notify} onChange={view.reload} />
+              </Tabs.TabPane>
+              <Tabs.TabPane key="access" title="Access">
+                <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
+                  onDelete={async () => {
+                    if (await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'DELETE'), `Deleted ${space.name}`)) go('spaces');
+                  }} />
+              </Tabs.TabPane>
             </Tabs>
-            <CardContent sx={{ p: 3 }}>
-              {tab === 'documents' && <Documents space={space} />}
-              {tab === 'files' && <SpaceFiles space={space} notify={notify} onConnect={connectUploads} />}
-              {tab === 'sources' && <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset} />}
-              {tab === 'versions' && <Versions space={space} notify={notify} onChange={view.reload} />}
-              {tab === 'access' && <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
-                onDelete={async () => {
-                  if (await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'DELETE'), `Deleted ${space.name}`)) go('spaces');
-                }} />}
-            </CardContent>
           </Card>
         </>
       )}
@@ -134,71 +168,60 @@ function Documents({ space }: { space: SpaceDetail }) {
     sort: ['title', 'asc'],
   });
   const open = (d: { document_id: string }) => go('spaces', `doc:${space.space_id}/${d.document_id}`);
+  const columns: ColumnProps<Doc>[] = [
+    {
+      title: 'Document', key: 'title', dataIndex: 'title', width: '40%', ...list.sortable('title'),
+      render: (_, d) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <IconTile><FileText size={18} /></IconTile>
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text style={{ display: 'block', fontWeight: 500 }}>{d.title}</Typography.Text>
+            {d.source_url?.startsWith('http')
+              ? <Link href={d.source_url} target="_blank" rel="noreferrer" style={{ ...CAPTION, padding: 0 }}
+                onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{d.document_id}</Link>
+              : <Typography.Text type="secondary" style={CAPTION}>{d.document_id}</Typography.Text>}
+          </div>
+        </div>
+      ),
+    },
+    { title: 'Source', key: 'source', render: (_, d) => <Tag size="small" bordered>{d.source ?? 'unknown'}</Tag> },
+    {
+      title: 'Who may read', key: 'read',
+      render: (_, d) => (
+        <Space size={4} wrap>
+          {d.read.includes('*') ? <Tag size="small">Everyone</Tag>
+            : d.read.map((g) => <Tag key={g} size="small" color="orange" bordered icon={<Lock size={12} />}>{g}</Tag>)}
+        </Space>
+      ),
+    },
+    { title: 'Chunks', key: 'chunks', dataIndex: 'chunks', ...list.sortable('chunks') },
+    {
+      title: 'Updated', key: 'updated', dataIndex: 'updated', align: 'right', ...list.sortable('updated'),
+      render: (_, d) => (
+        <Tooltip content={d.last_updated ? new Date(d.last_updated).toLocaleString() : ''}>
+          <span>{relativeTime(d.last_updated)}</span>
+        </Tooltip>
+      ),
+    },
+  ];
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
       search={list.search} onSearch={list.setSearch} placeholder="Search documents"
       empty={{ illustration: <FileText size={64} />, title: 'No documents yet',
         description: 'Upload files from the Files tab, or add a connector; documents appear here as soon as they are indexed.' }}
       toolbar={
-        <Stack direction="row" spacing={1}>
-          <TextField select size="small" value={source} onChange={(e) => setSource(e.target.value)}
-            slotProps={{ htmlInput: { 'aria-label': 'Source' } }} sx={{ minWidth: 160 }}>
-            <MenuItem value="all">All sources</MenuItem>
-            {sources.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
-          </TextField>
-        </Stack>
+        <Select value={source} onChange={setSource} aria-label="Source" style={{ width: 200 }}>
+          <Select.Option value="all">All sources</Select.Option>
+          {sources.map((s) => <Select.Option key={s} value={s}>{s}</Select.Option>)}
+        </Select>
       }>
-      <ListingTable.Container disablePaper>
-        <ListingTable variant="card">
-          <ListingTable.Head>
-            <ListingTable.Row>
-              <ListingTable.Cell width="40%">{list.sortLabel('title', 'Document')}</ListingTable.Cell>
-              <ListingTable.Cell>Source</ListingTable.Cell>
-              <ListingTable.Cell>Who may read</ListingTable.Cell>
-              <ListingTable.Cell>{list.sortLabel('chunks', 'Chunks')}</ListingTable.Cell>
-              <ListingTable.Cell align="right">{list.sortLabel('updated', 'Updated')}</ListingTable.Cell>
-            </ListingTable.Row>
-          </ListingTable.Head>
-          <ListingTable.Body>
-            {list.rows.map((d) => (
-              <ListingTable.Row key={d.document_id} variant="card" hover onClick={() => open(d)} sx={{ cursor: 'pointer' }}>
-                <ListingTable.Cell>
-                  <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                    <IconTile><FileText size={18} /></IconTile>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" fontWeight={500}>{d.title}</Typography>
-                      {d.source_url?.startsWith('http')
-                        ? <Link href={d.source_url} target="_blank" rel="noreferrer" variant="caption"
-                          onClick={(e) => e.stopPropagation()}>{d.document_id}</Link>
-                        : <Typography variant="caption" color="text.secondary">{d.document_id}</Typography>}
-                    </Box>
-                  </Stack>
-                </ListingTable.Cell>
-                <ListingTable.Cell><Chip size="small" variant="outlined" label={d.source ?? 'unknown'} /></ListingTable.Cell>
-                <ListingTable.Cell>
-                  <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                    {d.read.includes('*') ? <Chip size="small" label="Everyone" />
-                      : d.read.map((g) => <Chip key={g} size="small" color="warning" variant="outlined" icon={<Lock size={12} />} label={g} />)}
-                  </Stack>
-                </ListingTable.Cell>
-                <ListingTable.Cell>{d.chunks}</ListingTable.Cell>
-                <ListingTable.Cell align="right">
-                  <Tooltip title={d.last_updated ? new Date(d.last_updated).toLocaleString() : ''}>
-                    <span>{relativeTime(d.last_updated)}</span>
-                  </Tooltip>
-                </ListingTable.Cell>
-              </ListingTable.Row>
-            ))}
-          </ListingTable.Body>
-        </ListingTable>
-      </ListingTable.Container>
-      {list.pagination}
+      <Table rowKey="document_id" columns={columns} {...list.tableProps} onRow={(d) => rowAction(() => open(d))} />
     </ListShell>
   );
 }
 
 function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Notify; onChange: () => void }) {
-  const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const path = (action: string) => `/admin/spaces/${encodeURIComponent(space.space_id)}/${action}`;
   const act = async (action: string, success: string) => {
     await notify(api(path(action), 'POST'), success);
@@ -206,42 +229,35 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
   };
   const list = [...space.versions].reverse();
   return (
-    <Form.Section>
-      <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-        <Stack spacing={0.5}>
-          <Form.Subheader>Versions</Form.Subheader>
-          <Typography variant="body2" color="text.secondary">
-            Each sync that changes the space builds a version, served only if every source succeeded. Rolling back
-            serves an earlier one and pauses syncs. Labelled snapshots are never pruned.
-          </Typography>
-        </Stack>
-        {space.pinned && <Button variant="contained" size="small" onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}
-      </Stack>
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Heading title="Versions"
+        actions={space.pinned && <Button type="primary" size="small" onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
+        Each sync that changes the space builds a version, served only if every source succeeded. Rolling back
+        serves an earlier one and pauses syncs. Labelled snapshots are never pruned.
+      </Heading>
       {list.length === 0 ? (
-        <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-          <ListingTable.EmptyState illustration={<Accent><History size={48} /></Accent>} title="No versions yet"
-            description="The next sync that changes this space creates the first version." />
-        </Box>
+        <DashedEmpty illustration={<History size={48} />} title="No versions yet"
+          description="The next sync that changes this space creates the first version." />
       ) : (
-        <Stack spacing={1.25}>
+        <Space direction="vertical" size={10} style={{ width: '100%' }}>
           {list.map((v) => {
             const serving = v.version === space.active;
             return (
-              <Card key={v.version} variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1.5,
-                borderColor: serving ? 'primary.main' : undefined }}>
+              <Card key={v.version} bordered style={{ borderColor: serving ? ACCENT : undefined }}
+                bodyStyle={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px' }}>
                 <IconTile><History size={18} /></IconTile>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Typography variant="body2" fontWeight={600}>{v.version}</Typography>
-                    {v.label && <Chip size="small" label={v.label} />}
-                    {serving && <Chip size="small" color="primary" label="Serving" />}
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary">
-                    {v.documents} documents · created {relativeTime(v.created)}
-                  </Typography>
-                </Box>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Space size={8} align="center">
+                    <Typography.Text bold>{v.version}</Typography.Text>
+                    {v.label && <Tag size="small">{v.label}</Tag>}
+                    {serving && <Tag size="small" style={PRIMARY_TAG}>Serving</Tag>}
+                  </Space>
+                  <Typography.Text type="secondary" style={{ ...CAPTION, display: 'block' }}>
+                    <Meta items={[`${v.documents} documents`, `Created ${relativeTime(v.created)}`]} />
+                  </Typography.Text>
+                </div>
                 {!serving && (
-                  <Button size="small" variant="outlined" startIcon={<RotateCcw size={14} />}
+                  <Button size="small" type="outline" icon={<RotateCcw size={14} />}
                     onClick={() => setConfirm({
                       title: `Roll back to ${v.version}?`, label: 'Roll back',
                       body: 'Agents are served this version at once, and syncs pause until you resume them.',
@@ -253,10 +269,10 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
               </Card>
             );
           })}
-        </Stack>
+        </Space>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Form.Section>
+    </Space>
   );
 }
 
@@ -264,7 +280,7 @@ function Sources({ space, notify, onChange, onReset }: {
   space: SpaceDetail; notify: Notify; onChange: () => void; onReset: () => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const failed = space.last_sync?.failed_connectors ?? [];
   const kept = space.inherited_sources.filter((s) => s.kept).map((s) => s.index);
   const connectors = space.editable_sources.map((s, i) => ({ s, i })).filter(({ s }) => s.type !== 'upload');
@@ -276,49 +292,45 @@ function Sources({ space, notify, onChange, onReset }: {
     onChange();
   };
   const disconnect = (label: string, run: () => void) => setConfirm({
-    title: `Disconnect ${label}?`, label: 'Disconnect', run,
+    title: `Disconnect ${label}?`, label: 'Disconnect', run, danger: true,
     body: 'The documents that came from it are removed from this space at once. The source itself is not touched.',
   });
 
   return (
-    <Form.Section>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-        <Stack spacing={0.5}>
-          <Form.Subheader>Connectors</Form.Subheader>
-          <Typography variant="body2" color="text.secondary">
-            External systems this space syncs documents from: GitHub, Confluence or a JSON API. Each change
-            syncs the space, and a version is served only when every connector succeeds.
-          </Typography>
-        </Stack>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Heading title="Connectors" actions={
+        <>
           {space.overridden && (
-            <Button variant="outlined" size="small" startIcon={<RotateCcw size={16} />} onClick={() => setConfirm({
+            <Button type="outline" size="small" icon={<RotateCcw size={16} />} onClick={() => setConfirm({
               title: 'Reset to the original setup?', label: 'Reset', run: onReset,
               body: 'Access, chunking and sources go back to how this space started, and it syncs again.',
             })}>
               Reset to original
             </Button>
           )}
-          <Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
+          <Button type="primary" size="small" icon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
             Add connector
           </Button>
-        </Stack>
-      </Stack>
-      <Box sx={{ mb: adding ? 2 : 0, '& > section': { mt: 0 } }}>
-        <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
-          onAdd={(s) => { setAdding(false); save({ sources: [...space.editable_sources, s] }, `Connected ${sourceInfo(s.type).label}, syncing now`); }} />
-      </Box>
+        </>
+      }>
+        External systems this space syncs documents from: GitHub, Confluence or a JSON API. Each change
+        syncs the space, and a version is served only when every connector succeeds.
+      </Heading>
+      {adding && (
+        <div style={{ marginTop: -16 }}>
+          <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
+            onAdd={(s) => { setAdding(false); save({ sources: [...space.editable_sources, s] }, `Connected ${sourceInfo(s.type).label}, syncing now`); }} />
+        </div>
+      )}
       {failed.length > 0 && (
-        <Alert severity="error" sx={{ mb: 2 }}>The last sync could not read {failed.join(', ')}.</Alert>
+        <Alert type="error" content={`The last sync could not read ${failed.join(', ')}.`} />
       )}
       {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
-        <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-          <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No connectors yet"
-            description="Connect a GitHub repository, Confluence space or JSON API. To add your own files, use the Files tab."
-            action={<Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setAdding(true)}>Add connector</Button>} />
-        </Box>
+        <DashedEmpty illustration={<Plug size={48} />} title="No connectors yet"
+          description="Connect a GitHub repository, Confluence space or JSON API. To add your own files, use the Files tab."
+          action={<Button type="primary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add connector</Button>} />
       )) : (
-        <Stack spacing={1.25}>
+        <Space direction="vertical" size={10} style={{ width: '100%' }}>
           {space.inherited_sources.map((s) => (
             <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin="Original"
               failed={failed.includes(s.type)} disconnected={!s.kept}
@@ -332,10 +344,10 @@ function Sources({ space, notify, onChange, onReset }: {
               onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
                 save({ sources: space.editable_sources.filter((_, j) => j !== i) }, 'Disconnected, syncing now'))} />
           ))}
-        </Stack>
+        </Space>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Form.Section>
+    </Space>
   );
 }
 
@@ -345,31 +357,28 @@ function SourceRow(props: {
 }) {
   const info = sourceInfo(props.type);
   return (
-    <Card variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.5,
-      opacity: props.disconnected ? 0.6 : 1 }}>
+    <Card bordered style={{ opacity: props.disconnected ? 0.6 : 1 }}
+      bodyStyle={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
       <IconTile size={36}>{info.icon}</IconTile>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <Typography variant="body2" fontWeight={600}>{info.label}</Typography>
-          <Chip size="small" variant="outlined" label={props.origin} />
-        </Stack>
-        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontFamily: 'monospace' }}>
-          {props.target}
-        </Typography>
-      </Box>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <Space size={8} align="center">
+          <Typography.Text bold>{info.label}</Typography.Text>
+          <Tag size="small" bordered>{props.origin}</Tag>
+        </Space>
+        <Typography.Text type="secondary" style={MONO_LINE}>{props.target}</Typography.Text>
+      </div>
       {props.disconnected ? (
         <>
-          <Chip size="small" variant="outlined" label="Disconnected" />
-          <Button size="small" variant="outlined" onClick={props.onReconnect}>Reconnect</Button>
+          <Tag size="small" bordered>Disconnected</Tag>
+          <Button size="small" type="outline" onClick={props.onReconnect}>Reconnect</Button>
         </>
       ) : (
         <>
           {props.action}
-          <Chip size="small" variant="outlined" color={props.failed ? 'error' : 'default'} label={props.failed ? 'Failed' : 'Connected'} />
-          <Tooltip title="Disconnect" placement="top" arrow>
-            <IconButton size="small" aria-label={`Disconnect ${info.label} source`} onClick={props.onDisconnect}>
-              <Accent><Trash size={14} /></Accent>
-            </IconButton>
+          <Tag size="small" bordered color={props.failed ? 'red' : undefined}>{props.failed ? 'Failed' : 'Connected'}</Tag>
+          <Tooltip content="Disconnect" position="top">
+            <Button size="small" type="text" aria-label={`Disconnect ${info.label} source`} icon={<Trash size={14} />}
+              onClick={props.onDisconnect} />
           </Tooltip>
         </>
       )}
@@ -377,111 +386,99 @@ function SourceRow(props: {
   );
 }
 
-function Confirm({ state, onClose }: {
-  state: { title: string; body: string; label: string; run: () => void } | null; onClose: () => void;
-}) {
+function Confirm({ state, onClose }: { state: ConfirmState | null; onClose: () => void }) {
   return (
-    <Dialog open={!!state} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{state?.title}</DialogTitle>
-      <DialogContent><Typography variant="body2">{state?.body}</Typography></DialogContent>
-      <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2 }}>
-        <Button variant="contained" onClick={() => { onClose(); state?.run(); }}>{state?.label}</Button>
-        <Button variant="outlined" onClick={onClose}>Cancel</Button>
-      </DialogActions>
-    </Dialog>
+    <Modal visible={!!state} title={state?.title} onCancel={onClose} style={{ width: 440 }}
+      onOk={() => { onClose(); state?.run(); }} okText={state?.label} cancelText="Cancel"
+      okButtonProps={state?.danger ? { status: 'danger' } : undefined}>
+      <Typography.Paragraph style={{ margin: 0 }}>{state?.body}</Typography.Paragraph>
+    </Modal>
   );
 }
 
 function Access({ space, onEdit, onDelete, onReset }: {
   space: SpaceDetail; onEdit: () => void; onDelete: () => void; onReset: () => void;
 }) {
-  const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const original = space.managed === 'config';
+  const none = (text: string) => <Typography.Text type="secondary">{text}</Typography.Text>;
   return (
-    <Stack spacing={3}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <Stack spacing={0.5}>
-          <Form.Subheader>Access</Form.Subheader>
-          <Typography variant="body2" color="text.secondary">
-            {original && space.overridden
-              ? 'Changed since the gateway started. Changes apply at once, and you can reset to the original setup at any time.'
-              : 'Changes apply at once.'}
-          </Typography>
-        </Stack>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+    <Space direction="vertical" size={24} style={{ width: '100%' }}>
+      <Heading title="Access" actions={
+        <>
           {space.overridden && (
-            <Button variant="outlined" size="small" startIcon={<RotateCcw size={16} />} onClick={() => setConfirm({
+            <Button type="outline" size="small" icon={<RotateCcw size={16} />} onClick={() => setConfirm({
               title: 'Reset to the original setup?', label: 'Reset', run: onReset,
               body: 'Access, chunking and sources go back to how this space started, and it syncs again.',
             })}>
               Reset to original
             </Button>
           )}
-          <Button variant="contained" size="small" startIcon={<Pencil size={16} />} onClick={onEdit}>Edit access</Button>
-        </Stack>
-      </Stack>
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, md: 4 }}>
+          <Button type="primary" size="small" icon={<Pencil size={16} />} onClick={onEdit}>Edit access</Button>
+        </>
+      }>
+        {original && space.overridden
+          ? 'Changed since the gateway started. Changes apply at once, and you can reset to the original setup at any time.'
+          : 'Changes apply at once.'}
+      </Heading>
+      <Grid.Row gutter={[16, 16]}>
+        <Grid.Col xs={24} md={8}>
           <Fact icon={<Users size={18} />} title="Who May Read" hint="Documents can narrow this further">
-            {space.read.length ? space.read.map((g) => <Chip key={g} size="small" label={grant(g)} />)
-              : <Typography variant="body2" color="text.secondary">No one</Typography>}
+            {space.read.length ? space.read.map((g) => <Tag key={g} size="small">{grant(g)}</Tag>) : none('No one')}
           </Fact>
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
+        </Grid.Col>
+        <Grid.Col xs={24} md={8}>
           <Fact icon={<Lock size={18} />} title="Who May Write" hint="Ingest and delete documents">
-            {space.write.length ? space.write.map((g) => <Chip key={g} size="small" label={grant(g)} />)
-              : <Typography variant="body2" color="text.secondary">No one, so it only changes through sync</Typography>}
+            {space.write.length ? space.write.map((g) => <Tag key={g} size="small">{grant(g)}</Tag>)
+              : none('No one, so it only changes through sync')}
           </Fact>
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
+        </Grid.Col>
+        <Grid.Col xs={24} md={8}>
           <Fact icon={<Layers size={18} />} title="Chunking" hint="How documents are split for search">
-            <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              <Chip size="small" label={{ headings: 'By heading', whole: 'Whole document', code: 'By definition' }[space.chunker] ?? space.chunker} />
-              {space.chunk_effective.size != null && (
-                <Chip size="small" variant="outlined"
-                  label={`${space.chunk_effective.size.toLocaleString()} chars · ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap${space.chunk_size == null && space.chunk_overlap == null ? ' (default)' : ''}`} />
-              )}
-            </Stack>
+            <Tag size="small">
+              {{ headings: 'By heading', whole: 'Whole document', code: 'By definition' }[space.chunker] ?? space.chunker}
+            </Tag>
+            {space.chunk_effective.size != null && (
+              <Tag size="small" bordered>
+                {`${space.chunk_effective.size.toLocaleString()} characters, ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap${space.chunk_size == null && space.chunk_overlap == null ? ' (default)' : ''}`}
+              </Tag>
+            )}
           </Fact>
-        </Grid>
-      </Grid>
-      <Card variant="outlined">
-        <CardContent>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-            <Box>
-              <Typography variant="subtitle2" fontWeight={600}>Delete This Space</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Removes the space and every document in it. Agents lose access at once.
-              </Typography>
-            </Box>
-            <Button variant="outlined" startIcon={<Trash size={16} />} onClick={() => setConfirm({
-              title: `Delete ${space.name}?`, label: 'Delete space', run: onDelete,
-              body: `Its ${space.documents.length} documents are removed from CX. The connected systems themselves are not touched.${
-                original ? ' You can restore it later from the Spaces page.' : ''}`,
-            })}>
-              Delete space
-            </Button>
-          </Stack>
-        </CardContent>
+        </Grid.Col>
+      </Grid.Row>
+      <Card bordered>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <Typography.Text bold style={{ display: 'block' }}>Delete This Space</Typography.Text>
+            <Typography.Text type="secondary">
+              Removes the space and every document in it. Agents lose access at once.
+            </Typography.Text>
+          </div>
+          <Button type="outline" status="danger" icon={<Trash size={16} />} onClick={() => setConfirm({
+            title: `Delete ${space.name}?`, label: 'Delete space', run: onDelete, danger: true,
+            body: `Its ${space.documents.length} documents are removed from CX. The connected systems themselves are not touched.${
+              original ? ' You can restore it later from the Spaces page.' : ''}`,
+          })}>
+            Delete space
+          </Button>
+        </div>
       </Card>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Stack>
+    </Space>
   );
 }
 
-function Fact(props: { icon: React.ReactNode; title: string; hint: string; children: React.ReactNode }) {
+function Fact(props: { icon: ReactNode; title: string; hint: string; children: ReactNode }) {
   return (
-    <Card variant="outlined" sx={{ height: '100%' }}>
-      <CardContent>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
-          <IconTile size={32}>{props.icon}</IconTile>
-          <Box>
-            <Typography variant="subtitle2" fontWeight={600}>{props.title}</Typography>
-            <Typography variant="caption" color="text.secondary">{props.hint}</Typography>
-          </Box>
-        </Stack>
-        <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>{props.children}</Stack>
-      </CardContent>
+    <Card bordered style={{ height: '100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <IconTile size={32}>{props.icon}</IconTile>
+        <div>
+          <Typography.Text bold style={{ display: 'block' }}>{props.title}</Typography.Text>
+          <Typography.Text type="secondary" style={CAPTION}>{props.hint}</Typography.Text>
+        </div>
+      </div>
+      <Space size={6} wrap>{props.children}</Space>
     </Card>
   );
 }

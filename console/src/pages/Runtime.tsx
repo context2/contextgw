@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Card, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  Divider, MenuItem, Skeleton, Stack, TextField, Typography,
-} from '@wso2/oxygen-ui';
-import { RefreshCw, RotateCcw, SlidersHorizontal } from '@wso2/oxygen-ui-icons-react';
-import { type ReactNode, useEffect, useState } from 'react';
+  Alert, Button, Card, Divider, Form, Grid, Input, InputNumber, Modal, Select, Skeleton, Spin, Typography,
+} from '@arco-design/web-react';
+import {
+  Activity, Database, FlaskConical, Layers, MessageSquare, RefreshCw, RotateCcw, Search, SlidersHorizontal,
+} from '../icons';
+import { Children, type ReactNode, isValidElement, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { IconTile, Page, useNotice } from '../ui';
 
@@ -51,13 +52,13 @@ export default function RuntimePage() {
   if (!view.data || !d) {
     return (
       <Page title={title} icon={<SlidersHorizontal size={22} />} description={description}>
-        {view.error ? <Alert severity="error">{view.error}</Alert> : <Skeleton variant="rounded" height={480} />}
+        {view.error ? <Alert type="error" content={view.error} /> : <Card bordered><Skeleton animation text={{ rows: 10 }} /></Card>}
       </Page>
     );
   }
   const r = view.data;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });
-  const num = (key: keyof Draft) => (e: { target: { value: string } }) => set(key, Number(e.target.value) as never);
+  const num = (key: keyof Draft) => (value: number | undefined) => set(key, Number(value ?? 0) as never);
   const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(r));
 
   const problems: Partial<Record<keyof Draft, string>> = {};
@@ -93,147 +94,176 @@ export default function RuntimePage() {
     setRestart(null);
     notify(Promise.reject(new Error('The gateway did not come back within a minute. Check its logs.')), '');
   };
-  const field = (key: keyof Draft, label: string, help: string, extra: object = {}) => (
-    <TextField label={label} labelPlacement="top" fullWidth type="number" value={d[key] ?? 0} onChange={num(key)}
-      error={!!problems[key]} helperText={problems[key] ?? help} {...extra} />
+  const field = (key: keyof Draft, label: string, help: string, extra: { min?: number; max?: number; step?: number } = {}) => (
+    <Field label={label} error={problems[key]} help={help}>
+      <InputNumber aria-label={label} value={Number(d[key] ?? 0)} onChange={num(key)} {...extra} style={{ width: '100%' }} />
+    </Field>
   );
 
   return (
     <Page title={title} icon={<SlidersHorizontal size={22} />} description={description}
       actions={dirty ? (
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<RotateCcw size={14} />} disabled={saving} onClick={() => setD(draftOf(r))}>Discard</Button>
-          <Button variant="contained" disabled={saving || !ready} onClick={save}
-            startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}>
+        <>
+          <Button type="secondary" icon={<RotateCcw size={14} />} disabled={saving} onClick={() => setD(draftOf(r))}>Discard</Button>
+          <Button type="primary" loading={saving} disabled={!ready} onClick={save}>
             {saving ? 'Saving' : 'Save Changes'}
           </Button>
-        </Stack>
+        </>
       ) : undefined}>
       {r.restart_needed && (
-        <Alert severity="warning" action={
-          <Button size="small" variant="contained" startIcon={<RefreshCw size={14} />} onClick={() => setRestart('ask')}>Restart Gateway</Button>}>
-          The event stream or telemetry endpoint changed. They connect when the gateway starts, so restart it to switch.
-        </Alert>
+        <Alert type="warning" action={
+          <Button size="small" type="primary" icon={<RefreshCw size={14} />} onClick={() => setRestart('ask')}>Restart Gateway</Button>}
+          content="The event stream or telemetry endpoint changed. They connect when the gateway starts, so restart it to switch." />
       )}
 
-      <Section title="Results" text="How many passages a search returns, and how long answers are cached.">
+      <Section title="Results" icon={<Search size={20} />} text="How many passages a search returns, and how long answers are cached.">
         <Grid2>
-          {field('max_top_k', 'Maximum Results', 'The most any caller can ask for.', { slotProps: { htmlInput: { min: 1, max: 500 } } })}
-          {field('default_top_k', 'Default Results', 'When a caller does not say.', { slotProps: { htmlInput: { min: 1, max: 500 } } })}
-          {field('cache_ttl', 'Result Cache (seconds)', '0 turns caching off. Cached per caller, so permissions still hold.', { slotProps: { htmlInput: { min: 0 } } })}
+          {field('max_top_k', 'Maximum Results', 'The most any caller can ask for.', { min: 1, max: 500 })}
+          {field('default_top_k', 'Default Results', 'When a caller does not say.', { min: 1, max: 500 })}
+          {field('cache_ttl', 'Result Cache (seconds)', '0 turns caching off. Cached per caller, so permissions still hold.', { min: 0 })}
         </Grid2>
       </Section>
 
-      <Section title="Indexing and Ranking" text="How often sources are synced, how keywords are matched, and how much recent content is favoured.">
+      <Section title="Indexing and Ranking" icon={<Layers size={20} />} text="How often sources are synced, how keywords are matched, and how much recent content is favoured.">
         <Grid2>
-          {field('sync_interval', 'Background Sync (seconds)', '0 turns it off; spaces still sync on changes, webhooks and Sync Now.', { slotProps: { htmlInput: { min: 0 } } })}
-          <TextField select label="Keyword Language" labelPlacement="top" fullWidth value={d.analyzer}
-            onChange={(e) => set('analyzer', e.target.value)}
-            helperText={r.installed.multilingual ? 'How words are stemmed for keyword search. A change re-indexes every space.'
+          {field('sync_interval', 'Background Sync (seconds)', '0 turns it off; spaces still sync on changes, webhooks and Sync Now.', { min: 0 })}
+          <Field label="Keyword Language"
+            help={r.installed.multilingual ? 'How words are stemmed for keyword search. A change re-indexes every space.'
               : 'Install the multilingual module for other languages.'}>
-            <MenuItem value="english">English</MenuItem>
-            <MenuItem value="simple">Simple · No stemming</MenuItem>
-            {LANGUAGES.map((l) => (
-              <MenuItem key={l} value={`snowball:${l}`} disabled={!r.installed.multilingual}>{l[0].toUpperCase() + l.slice(1)}</MenuItem>
-            ))}
-          </TextField>
-          {field('freshness_half_life_days', 'Freshness Half-Life (days)', 'How fast the boost for recent content fades. 0 turns it off.', { slotProps: { htmlInput: { min: 0 } } })}
-          {field('freshness_weight', 'Freshness Weight', 'How much the boost counts, from 0 to 1.', { slotProps: { htmlInput: { min: 0, max: 1, step: 0.05 } } })}
-          {field('versions_keep', 'Versions Kept', 'Per space; labelled snapshots are extra. 0 turns versioning off.', { slotProps: { htmlInput: { min: 0, max: 100 } } })}
+            <Select aria-label="Keyword Language" value={d.analyzer} onChange={(v: string) => set('analyzer', v)}>
+              <Select.Option value="english">English</Select.Option>
+              <Select.Option value="simple">Simple (no stemming)</Select.Option>
+              {LANGUAGES.map((l) => (
+                <Select.Option key={l} value={`snowball:${l}`} disabled={!r.installed.multilingual}>
+                  {l[0].toUpperCase() + l.slice(1)}
+                </Select.Option>
+              ))}
+            </Select>
+          </Field>
+          {field('freshness_half_life_days', 'Freshness Half-Life (days)', 'How fast the boost for recent content fades. 0 turns it off.', { min: 0 })}
+          {field('freshness_weight', 'Freshness Weight', 'How much the boost counts, from 0 to 1.', { min: 0, max: 1, step: 0.05 })}
+          {field('versions_keep', 'Versions Kept', 'Per space; labelled snapshots are extra. 0 turns versioning off.', { min: 0, max: 100 })}
         </Grid2>
       </Section>
 
-      <Section title="Memory" text="Who shares an agent's memories, and when they are forgotten.">
+      <Section title="Memory" icon={<MessageSquare size={20} />} text="Who shares an agent's memories, and when they are forgotten.">
         <Grid2>
-          <TextField select label="Memory Owner" labelPlacement="top" fullWidth value={d.memory_scope}
-            onChange={(e) => set('memory_scope', e.target.value as Draft['memory_scope'])}
-            helperText="Whose memories an agent sees when it acts for a user.">
-            <MenuItem value="agent">Each agent and user pair</MenuItem>
-            <MenuItem value="user">The user, across all of their agents</MenuItem>
-          </TextField>
-          {field('memory_ttl_days', 'Forget After (days)', 'Memories untouched this long are forgotten. 0 keeps them.', { slotProps: { htmlInput: { min: 0 } } })}
+          <Field label="Memory Owner" help="Whose memories an agent sees when it acts for a user.">
+            <Select aria-label="Memory Owner" value={d.memory_scope}
+              onChange={(v: string) => set('memory_scope', v as Draft['memory_scope'])}>
+              <Select.Option value="agent">Each agent and user pair</Select.Option>
+              <Select.Option value="user">The user, across all of their agents</Select.Option>
+            </Select>
+          </Field>
+          {field('memory_ttl_days', 'Forget After (days)', 'Memories untouched this long are forgotten. 0 keeps them.', { min: 0 })}
         </Grid2>
       </Section>
 
-      <Section title="Evaluation" text="The golden question set the Quality page scores retrieval against.">
+      <Section title="Evaluation" icon={<FlaskConical size={20} />} text="The golden question set the Quality page scores retrieval against.">
         <Grid2>
-          <TextField label="Golden Set" labelPlacement="top" fullWidth optional placeholder="e.g. examples/eval/golden.yaml"
-            value={d.golden ?? ''} onChange={(e) => set('golden', e.target.value.trim() || null)}
-            helperText={d.golden && d.golden === r.golden && !r.golden_exists ? 'This file does not exist on the gateway host.'
-              : 'A YAML file on the gateway host.'} />
+          <Field label="Golden Set" optional
+            help={d.golden && d.golden === r.golden && !r.golden_exists ? 'This file does not exist on the gateway host.'
+              : 'A YAML file on the gateway host.'}>
+            <Input aria-label="Golden Set" placeholder="e.g. examples/eval/golden.yaml"
+              value={d.golden ?? ''} onChange={(v) => set('golden', v.trim() || null)} />
+          </Field>
         </Grid2>
       </Section>
 
-      <Section title="Events and Telemetry" text="Where document events and the audit stream go, and where traces are exported. Changes take effect after a restart.">
+      <Section title="Events and Telemetry" icon={<Activity size={20} />} text="Where document events and the audit stream go, and where traces are exported. Changes take effect after a restart.">
         <Grid2>
-          <TextField label="NATS Server" labelPlacement="top" fullWidth optional placeholder="e.g. nats://localhost:4222"
-            value={d.nats === 'set' ? '' : d.nats ?? ''} onChange={(e) => set('nats', e.target.value.trim() || null)}
-            error={!!problems.nats}
-            helperText={problems.nats ?? (d.nats === 'set' ? 'A server is set. Leave this to keep it, or enter another.'
-              : r.installed.nats ? 'Empty turns events off.' : 'Install the NATS module to use events.')} />
-          <TextField label="OpenTelemetry Collector" labelPlacement="top" fullWidth optional placeholder="e.g. http://otel-collector:4318"
-            value={d.otlp_endpoint ?? ''} onChange={(e) => set('otlp_endpoint', e.target.value.trim() || null)}
-            error={!!problems.otlp_endpoint} helperText={problems.otlp_endpoint ?? 'Empty turns trace export off.'} />
+          <Field label="NATS Server" optional error={problems.nats}
+            help={d.nats === 'set' ? 'A server is set. Leave this to keep it, or enter another.'
+              : r.installed.nats ? 'Empty turns events off.' : 'Install the NATS module to use events.'}>
+            <Input aria-label="NATS Server" placeholder="e.g. nats://localhost:4222"
+              value={d.nats === 'set' ? '' : d.nats ?? ''} onChange={(v) => set('nats', v.trim() || null)} />
+          </Field>
+          <Field label="OpenTelemetry Collector" optional error={problems.otlp_endpoint} help="Empty turns trace export off.">
+            <Input aria-label="OpenTelemetry Collector" placeholder="e.g. http://otel-collector:4318"
+              value={d.otlp_endpoint ?? ''} onChange={(v) => set('otlp_endpoint', v.trim() || null)} />
+          </Field>
         </Grid2>
       </Section>
 
-      <Section title="Storage" text="Where spaces and the audit log are kept. Chosen when the gateway is deployed, so it is shown here, not changed.">
-        <Stack divider={<Divider />}>
+      <Section title="Storage" icon={<Database size={20} />} text="Where spaces and the audit log are kept. Chosen when the gateway is deployed, so it is shown here, not changed.">
+        <div>
           <Row label="Store" value={r.storage.backend} />
+          <Divider style={{ margin: 0 }} />
           <Row label="Location" value={r.storage.location} />
+          <Divider style={{ margin: 0 }} />
           <Row label="Audit log" value={r.storage.audit} />
-        </Stack>
+        </div>
       </Section>
 
-      <Dialog open={restart !== null} onClose={() => restart === 'ask' && setRestart(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>{restart === 'waiting' ? 'Restarting the Gateway' : 'Restart the Gateway?'}</DialogTitle>
-        <DialogContent>
-          {restart === 'waiting' ? (
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-              <CircularProgress size={20} />
-              <DialogContentText>Waiting for it to come back.</DialogContentText>
-            </Stack>
-          ) : (
-            <DialogContentText>Agents get errors for a few seconds while it restarts.</DialogContentText>
-          )}
-        </DialogContent>
-        {restart === 'ask' && (
-          <DialogActions>
-            <Button variant="outlined" onClick={() => setRestart(null)}>Cancel</Button>
-            <Button variant="contained" onClick={restartNow}>Restart</Button>
-          </DialogActions>
+      <Modal visible={restart !== null} title={restart === 'waiting' ? 'Restarting the Gateway' : 'Restart the Gateway?'}
+        onCancel={() => restart === 'ask' && setRestart(null)} closable={restart === 'ask'} maskClosable={restart === 'ask'}
+        style={{ width: 444, maxWidth: 'calc(100vw - 32px)' }}
+        footer={restart === 'ask' ? (
+          <>
+            <Button type="secondary" onClick={() => setRestart(null)}>Cancel</Button>
+            <Button type="primary" onClick={restartNow}>Restart</Button>
+          </>
+        ) : null}>
+        {restart === 'waiting' ? (
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+            <Spin size={20} />
+            <Typography.Text type="secondary">Waiting for it to come back.</Typography.Text>
+          </div>
+        ) : (
+          <Typography.Text type="secondary">Agents get errors for a few seconds while it restarts.</Typography.Text>
         )}
-      </Dialog>
+      </Modal>
       {element}
     </Page>
   );
 }
 
-function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+function Section({ title, text, icon, children }: { title: string; text: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <Card variant="outlined">
-      <Stack direction="row" spacing={2} sx={{ p: 3, pb: 2, alignItems: 'flex-start' }}>
-        <IconTile size={36}><SlidersHorizontal size={18} /></IconTile>
-        <Box>
-          <Typography variant="h6" component="h2">{title}</Typography>
-          <Typography variant="body2" color="text.secondary">{text}</Typography>
-        </Box>
-      </Stack>
-      <Divider />
-      <Box sx={{ p: 3 }}>{children}</Box>
+    <Card bordered bodyStyle={{ padding: 0 }}>
+      <div style={{ display: 'flex', gap: 16, padding: '24px 24px 16px', alignItems: 'flex-start' }}>
+        <IconTile size={40}>{icon}</IconTile>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.5, color: 'var(--color-text-1)' }}>{title}</h2>
+          <Typography.Text type="secondary">{text}</Typography.Text>
+        </div>
+      </div>
+      <Divider style={{ margin: 0 }} />
+      <div style={{ padding: 24 }}>{children}</div>
     </Card>
   );
 }
 
 function Grid2({ children }: { children: ReactNode }) {
-  return <Box sx={{ display: 'grid', gap: 2.5, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>{children}</Box>;
+  return (
+    <Form layout="vertical" onSubmit={() => undefined}>
+      <Grid.Row gutter={[20, 20]} align="start">
+        {Children.toArray(children).filter(isValidElement).map((child) => (
+          <Grid.Col key={child.key} xs={24} md={12}>{child}</Grid.Col>
+        ))}
+      </Grid.Row>
+    </Form>
+  );
+}
+
+function Field({ label, optional, help, error, children }: {
+  label: string; optional?: boolean; help: string; error?: string; children: ReactNode;
+}) {
+  return (
+    <Form.Item style={{ marginBottom: 0 }} validateStatus={error ? 'error' : undefined} help={error}
+      extra={error ? undefined : help}
+      label={<>{label}{optional && <span style={{ color: 'var(--color-text-3)', fontWeight: 400 }}> (optional)</span>}</>}>
+      {children}
+    </Form.Item>
+  );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ py: 1.5, justifyContent: 'space-between' }}>
-      <Typography variant="body2" sx={{ fontWeight: 500 }}>{label}</Typography>
-      <Typography variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{value}</Typography>
-    </Stack>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '12px 0', justifyContent: 'space-between' }}>
+      <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-1)' }}>{label}</span>
+      <span style={{ fontSize: 14, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', wordBreak: 'break-all',
+        color: 'var(--color-text-1)' }}>{value}</span>
+    </div>
   );
 }

@@ -1,18 +1,17 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, CodeBlock, Dialog, DialogActions, DialogContent,
-  DialogContentText, DialogTitle, Divider, DrawerPanel, Form, IconButton, ListingTable, MenuItem, SearchBar, Skeleton,
-  Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
+  Alert, Button, Card, Divider, Drawer, Form, Grid, Input, Modal, Select, Skeleton, Space, Switch, Tag, Tooltip,
+  Typography,
+} from '@arco-design/web-react';
 import {
-  Check, ChevronDown, ChevronUp, Circle, Fingerprint, GripVertical, Lock, Pencil, Play, Plus, RotateCcw,
-  ShieldCheck, Trash,
-} from '@wso2/oxygen-ui-icons-react';
+  ArrowRight, Check, ChevronDown, ChevronUp, Circle, Fingerprint, Gauge, GripVertical, Lock, Pencil, Play, Plus,
+  RotateCcw, ScrollText, ShieldCheck, Trash,
+} from '../icons';
 import { type DragEvent, Fragment, type ReactNode, useEffect, useState } from 'react';
 import { api, type GuardrailLayer, type Guardrails as View, type SecuritySettings, useApi } from '../api';
 import { partName } from './Marketplace';
 import { Grants } from './SpaceForm';
-import { matches, ACCENT, tint, Accent, IconTile, Page, useNotice } from '../ui';
+import { matches, ACCENT, tint, Accent, CodeBlock, EmptyBlock, IconTile, Page, useNotice } from '../ui';
 
 const ABOUT: Record<string, string> = {
   'secrets-redaction': 'Removes API keys, tokens, passwords, private keys and credentials in URLs.',
@@ -28,10 +27,19 @@ const CONTENT = {
   description: 'What leaves the gateway. Every response runs through this chain in order: put redaction first and flags after it.',
 };
 
+const STYLES = `
+.cx-chain-item:hover { background: var(--color-fill-1); }
+.cx-chain-item .cx-grip { opacity: 0.5; transition: opacity 120ms; }
+.cx-chain-item:hover .cx-grip { opacity: 1; }
+`;
+
 const settingLabel = (key: string) => {
   const words = key.replaceAll('_', ' ').replace(/\burl\b/gi, 'URL');
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+const panel = { overflow: 'hidden' } as const;
+const secondary = { color: 'var(--color-text-2)' } as const;
 
 export default function Guardrails({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/guardrails');
@@ -57,36 +65,37 @@ export default function Guardrails({ id }: { id?: string }) {
   return (
     <Page title="Guardrails" icon={<ShieldCheck size={22} />}
       description="Every request passes four layers in order. Each one fails closed: if a check cannot run, the request is denied.">
-      {view.error && <Alert severity="error">{view.error}</Alert>}
+      <style>{STYLES}</style>
+      {view.error && <Alert type="error" content={view.error} />}
       {!view.data ? (
         !view.error && (
-          <Stack spacing={2}>
-            <Skeleton variant="rounded" height={48} />
-            <Skeleton variant="rounded" height={280} />
-          </Stack>
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Card bordered><Skeleton animation text={{ rows: 1 }} /></Card>
+            <Card bordered><Skeleton animation text={{ rows: 6 }} /></Card>
+          </Space>
         )
       ) : (
         <>
-          <Tabs value={tab} onChange={(_e, v: string) => select(v)} variant="scrollable" scrollButtons="auto"
-            aria-label="Guardrail layers" sx={{ borderBottom: 1, borderColor: 'divider' }}>
-            {layers.map((layer) => (
-              <Tab key={layer.id} value={layer.id} label={`${layer.title} (${count(layer)})`} />
-            ))}
-          </Tabs>
+          <Overview active={layers.reduce((n, l) => n + count(l), 0)} layers={layers.length} />
+          <Pipeline layers={layers} current={tab} onSelect={select} count={count}
+            total={(layer) => (layer.id === 'content' ? Math.max(view.data!.available.length, saved.length) : layer.guardrails.length)} />
           {tab === 'content' ? (
-            <Box sx={{ display: 'grid', gap: 3, alignItems: 'start',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 380px' } }}>
-              <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-                <ContentChain chain={chain} setChain={setChain} saved={saved} dirty={dirty} onAdd={() => setAdding(true)}
-                  onSaved={view.reload} notify={notify} />
-              </Card>
-              <TryPanel chainSaved={saved.length} dirty={dirty} />
-            </Box>
+            <Grid.Row gutter={[24, 24]} align="start">
+              <Grid.Col xs={24} lg={15} xxl={17}>
+                <Card bordered style={panel} bodyStyle={{ padding: 0 }}>
+                  <ContentChain chain={chain} setChain={setChain} saved={saved} dirty={dirty} onAdd={() => setAdding(true)}
+                    onSaved={view.reload} notify={notify} />
+                </Card>
+              </Grid.Col>
+              <Grid.Col xs={24} lg={9} xxl={7} style={{ position: 'sticky', top: 16 }}>
+                <TryPanel chainSaved={saved.length} dirty={dirty} />
+              </Grid.Col>
+            </Grid.Row>
           ) : (
-            <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+            <Card bordered style={panel} bodyStyle={{ padding: 0 }} className="cx-layer-panel">
               {(() => {
                 const layer = view.data.layers.find((l) => l.id === tab);
-                if (!layer) return <Alert severity="error" sx={{ m: 3 }}>There is no layer called {tab}.</Alert>;
+                if (!layer) return <Alert type="error" style={{ margin: 24, width: 'auto' }} content={`There is no layer called ${tab}.`} />;
                 return editing === layer.id ? (
                   <LayerForm layer={layer} settings={view.data.settings} notify={notify}
                     onDone={(changed) => { setEditing(null); if (changed) view.reload(); }} />
@@ -108,57 +117,131 @@ type Notify = <T>(work: Promise<T>, success: string) => Promise<T | undefined>;
 
 function PanelHeader({ description, action }: { description: string; action?: ReactNode }) {
   return (
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}
-      sx={{ px: 3, py: 2.5, alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 640 }}>{description}</Typography>
-      {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
-    </Stack>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, padding: '20px 24px', alignItems: 'center',
+      justifyContent: 'space-between' }}>
+      <Typography.Text type="secondary" style={{ maxWidth: 640 }}>{description}</Typography.Text>
+      {action && <div style={{ flexShrink: 0 }}>{action}</div>}
+    </div>
   );
 }
 
+const rule = { margin: 0 } as const;
+
 function StateChip({ on, always }: { on: boolean; always: boolean }) {
-  if (always) return <Chip size="small" variant="outlined" icon={<Lock size={12} />} label="Always on" />;
-  return on ? <Chip size="small" color="success" variant="outlined" icon={<Check size={12} />} label="On" />
-    : <Chip size="small" variant="outlined" label="Off" />;
+  if (always) return <Tag size="small" bordered icon={<Lock size={12} />}>Always on</Tag>;
+  return on ? <Tag size="small" color="green" bordered icon={<Check size={12} />}>On</Tag>
+    : <Tag size="small" bordered>Off</Tag>;
 }
 
 function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit: () => void }) {
+  const on = layer.guardrails.filter((g) => g.on).length;
   return (
     <>
-      <PanelHeader description={layer.description}
-        action={<Button variant="outlined" size="small" startIcon={<Pencil size={14} />} onClick={onEdit}>Edit settings</Button>} />
-      <Divider />
-      <Stack divider={<Divider />}>
+      <div className="cx-layer-head">
+        <IconTile size={44}>{LAYER_ICONS[layer.id] ?? <ShieldCheck size={22} />}</IconTile>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Typography.Title heading={6} style={{ margin: 0 }}>{layer.title}</Typography.Title>
+            <Tag size="small" bordered>{on} of {layer.guardrails.length} on</Tag>
+          </div>
+          <Typography.Text type="secondary">{layer.description}</Typography.Text>
+        </div>
+        <Button type="outline" icon={<Pencil size={14} />} onClick={onEdit}>Edit settings</Button>
+      </div>
+      <Divider style={rule} />
+      <div className="cx-guard-grid">
         {layer.guardrails.map((g) => (
-          <Stack key={g.name} direction="row" spacing={2} sx={{ px: 3, py: 2, alignItems: 'flex-start' }}>
-            <Box aria-hidden="true" sx={{ pt: 0.25, display: 'flex', color: g.on ? ACCENT : 'text.disabled' }}>
-              {g.on ? <ShieldCheck size={18} /> : <Circle size={18} />}
-            </Box>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography variant="subtitle2">{g.title}</Typography>
-                <StateChip on={g.on} always={g.always} />
-              </Stack>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{g.description}</Typography>
-              {Object.keys(g.settings).length > 0 && (
-                <Box component="dl" sx={{ m: 0, mt: 1.5, display: 'grid', columnGap: 3, rowGap: 0.75,
-                  gridTemplateColumns: { xs: '1fr', sm: '140px minmax(0, 1fr)' } }}>
-                  {Object.entries(g.settings).map(([key, value]) => (
-                    <Fragment key={key}>
-                      <Typography component="dt" variant="caption" color="text.secondary">{settingLabel(key)}</Typography>
-                      <Typography component="dd" variant="caption" noWrap title={value}
-                        sx={{ m: 0, minWidth: 0, fontFamily: value.includes(' ') ? undefined : 'monospace' }}>
-                        {value}
-                      </Typography>
-                    </Fragment>
-                  ))}
-                </Box>
-              )}
-            </Box>
-          </Stack>
+          <div key={g.name} className={`cx-guard${g.on ? ' cx-guard-on' : ''}`}>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+              <div className="cx-guard-icon" aria-hidden="true">{g.on ? <ShieldCheck size={20} /> : <Circle size={20} />}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Typography.Text bold style={{ fontSize: 15 }}>{g.title}</Typography.Text>
+                  <StateChip on={g.on} always={g.always} />
+                </div>
+                <div style={{ ...secondary, marginTop: 4, fontSize: 13, lineHeight: 1.6 }}>{g.description}</div>
+              </div>
+            </div>
+            {Object.keys(g.settings).length > 0 && (
+              <dl className="cx-guard-settings">
+                {Object.entries(g.settings).map(([key, value]) => (
+                  <Fragment key={key}>
+                    <dt>{settingLabel(key)}</dt>
+                    <dd title={value} style={{ fontFamily: value.includes(' ') ? undefined : 'var(--cx-mono)' }}>{value}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            )}
+          </div>
         ))}
-      </Stack>
+      </div>
     </>
+  );
+}
+
+const LAYER_ICONS: Record<string, ReactNode> = {
+  identity: <Fingerprint size={22} />, authorization: <Lock size={22} />, request: <Gauge size={22} />,
+  content: <ShieldCheck size={22} />,
+};
+
+function Overview({ active, layers }: { active: number; layers: number }) {
+  const promises: [ReactNode, string, string][] = [
+    [<Lock size={16} />, 'Fails closed', 'A check that cannot run denies the request.'],
+    [<ScrollText size={16} />, 'Every decision audited', 'Reads and denials land in the Audit Log.'],
+    [<Fingerprint size={16} />, 'Signed identity only', 'Who is calling comes from the token, never from headers.'],
+  ];
+  return (
+    <div className="cx-guard-hero">
+      <div style={{ minWidth: 220 }}>
+        <div className="cx-guard-hero-figure">{active}</div>
+        <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--color-text-1)' }}>protections active</div>
+        <div style={{ ...secondary, fontSize: 13 }}>across {layers} layers, on every request</div>
+      </div>
+      <div className="cx-guard-promises">
+        {promises.map(([icon, title, text]) => (
+          <div key={title} className="cx-guard-promise">
+            <IconTile size={32}>{icon}</IconTile>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-text-1)' }}>{title}</div>
+              <div style={{ ...secondary, fontSize: 13 }}>{text}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Pipeline({ layers, current, onSelect, count, total }: {
+  layers: GuardrailLayer[]; current: string; onSelect: (id: string) => void; count: (l: GuardrailLayer) => number;
+  total: (l: GuardrailLayer) => number;
+}) {
+  return (
+    <div className="cx-pipeline" role="tablist" aria-label="Guardrail layers">
+      {layers.map((layer, i) => {
+        const on = count(layer);
+        const all = Math.max(total(layer), on);
+        const selected = layer.id === current;
+        return (
+          <Fragment key={layer.id}>
+            {i > 0 && <div className="cx-pipeline-arrow" aria-hidden="true"><ArrowRight size={18} /></div>}
+            <button type="button" role="tab" aria-selected={selected}
+              className={`cx-pipeline-step${selected ? ' cx-pipeline-selected' : ''}`} onClick={() => onSelect(layer.id)}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                <IconTile size={40}>{LAYER_ICONS[layer.id] ?? <ShieldCheck size={20} />}</IconTile>
+                <span className="cx-pipeline-n">{String(i + 1).padStart(2, '0')}</span>
+              </div>
+              <div className="cx-pipeline-title">{layer.title}</div>
+              <div className="cx-pipeline-text">{layer.description.split('. ')[0].replace(/\.$/, '')}.</div>
+              <div className="cx-pipeline-meter" aria-label={`${on} of ${all} on`}>
+                <span style={{ width: `${all ? (on / all) * 100 : 0}%` }} />
+              </div>
+              <div className="cx-pipeline-count">{on} of {all} on</div>
+            </button>
+          </Fragment>
+        );
+      })}
+    </div>
   );
 }
 
@@ -192,95 +275,104 @@ function ContentChain({ chain, setChain, saved, dirty, onAdd, onSaved, notify }:
 
   return (
     <>
-      <PanelHeader description={CONTENT.description}
-        action={<Button variant="contained" size="small" startIcon={<Plus size={16} />} onClick={onAdd}>Add guardrail</Button>} />
-      <Divider />
+      <div className="cx-layer-head">
+        <IconTile size={44}><ShieldCheck size={22} /></IconTile>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Typography.Title heading={6} style={{ margin: 0 }}>{CONTENT.title}</Typography.Title>
+            <Tag size="small" bordered>{saved.length} in the chain</Tag>
+          </div>
+          <Typography.Text type="secondary">{CONTENT.description}</Typography.Text>
+        </div>
+        <Button type="primary" icon={<Plus size={16} />} onClick={onAdd}>Add guardrail</Button>
+      </div>
+      <Divider style={rule} />
       {chain.length === 0 ? (
-        <Box sx={{ py: 2 }}>
-          <ListingTable.EmptyState illustration={<Accent><ShieldCheck size={48} /></Accent>} title="No content guardrails"
+        <div style={{ padding: 16 }}>
+          <EmptyBlock illustration={<ShieldCheck size={48} />} title="No content guardrails"
             description="Responses leave the gateway unchecked. Add secrets redaction at least."
-            action={<Button variant="outlined" startIcon={<Plus size={16} />} onClick={onAdd}>Add guardrail</Button>} />
-        </Box>
+            action={<Button type="outline" icon={<Plus size={16} />} onClick={onAdd}>Add guardrail</Button>} />
+        </div>
       ) : (
-        <Stack component="ol" divider={<Divider component="li" aria-hidden="true" />} sx={{ m: 0, p: 0, listStyle: 'none' }}>
+        <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
           {chain.map((name, index) => (
-            <Stack component="li" key={name} direction="row" spacing={1.5} draggable
+            <li key={name} className="cx-chain-item" draggable
               onDragStart={() => setDragging(index)} onDragOver={(e) => { e.preventDefault(); setOver(index); }}
               onDrop={drop(index)} onDragEnd={() => { setDragging(null); setOver(null); }}
-              sx={{ alignItems: 'center', px: 2, py: 1.5, opacity: dragging === index ? 0.4 : 1,
-                bgcolor: over === index && dragging !== null && dragging !== index ? tint(0.06) : undefined,
-                '&:hover': { bgcolor: 'action.hover' }, '&:hover .grip': { opacity: 1 } }}>
-              <Tooltip title="Drag to reorder" placement="top">
-                <Box className="grip" aria-hidden="true"
-                  sx={{ display: 'flex', color: 'text.secondary', opacity: 0.5, cursor: 'grab', transition: 'opacity 120ms' }}>
+              style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 16px',
+                borderTop: index > 0 ? '1px solid var(--color-border-2)' : undefined,
+                opacity: dragging === index ? 0.4 : 1,
+                background: over === index && dragging !== null && dragging !== index ? tint(0.06) : undefined }}>
+              <Tooltip content="Drag to reorder" position="top">
+                <span className="cx-grip" aria-hidden="true"
+                  style={{ display: 'flex', color: 'var(--color-text-2)', cursor: 'grab' }}>
                   <GripVertical size={18} />
-                </Box>
+                </span>
               </Tooltip>
-              <Box sx={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center',
-                justifyContent: 'center', bgcolor: tint(0.12), color: ACCENT }}>
-                <Typography variant="caption" fontWeight={700} aria-label={`Step ${index + 1}`}>{index + 1}</Typography>
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <Typography variant="subtitle2" noWrap>{partName(name)}</Typography>
-                  {!saved.includes(name) && <Chip size="small" color="warning" variant="outlined" label="New" />}
-                </Stack>
-                <Typography variant="body2" color="text.secondary">{about(name)}</Typography>
-              </Box>
-              <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
-                <Tooltip title="Move up">
+              <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', background: tint(0.12), color: ACCENT }}>
+                <span style={{ fontSize: 12, fontWeight: 700 }} aria-label={`Step ${index + 1}`}>{index + 1}</span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
+                  <Typography.Text bold ellipsis style={{ margin: 0 }}>{partName(name)}</Typography.Text>
+                  {!saved.includes(name) && <Tag size="small" color="orange" bordered>New</Tag>}
+                </div>
+                <div style={secondary}>{about(name)}</div>
+              </div>
+              <Space size={2} style={{ flexShrink: 0 }}>
+                <Tooltip content="Move up">
                   <span>
-                    <IconButton size="small" aria-label={`Move ${partName(name)} up`} disabled={index === 0}
-                      onClick={() => move(index, index - 1)}><ChevronUp size={16} /></IconButton>
+                    <Button type="text" size="small" shape="circle" aria-label={`Move ${partName(name)} up`} disabled={index === 0}
+                      icon={<ChevronUp size={16} />} onClick={() => move(index, index - 1)} />
                   </span>
                 </Tooltip>
-                <Tooltip title="Move down">
+                <Tooltip content="Move down">
                   <span>
-                    <IconButton size="small" aria-label={`Move ${partName(name)} down`} disabled={index === chain.length - 1}
-                      onClick={() => move(index, index + 1)}><ChevronDown size={16} /></IconButton>
+                    <Button type="text" size="small" shape="circle" aria-label={`Move ${partName(name)} down`}
+                      disabled={index === chain.length - 1} icon={<ChevronDown size={16} />}
+                      onClick={() => move(index, index + 1)} />
                   </span>
                 </Tooltip>
-                <Tooltip title="Remove from the chain">
-                  <IconButton size="small" aria-label={`Remove ${partName(name)}`}
-                    onClick={() => setChain(chain.filter((n) => n !== name))}><Trash size={16} /></IconButton>
+                <Tooltip content="Remove from the chain">
+                  <Button type="text" size="small" shape="circle" aria-label={`Remove ${partName(name)}`}
+                    icon={<Trash size={16} />} onClick={() => setChain(chain.filter((n) => n !== name))} />
                 </Tooltip>
-              </Stack>
-            </Stack>
+              </Space>
+            </li>
           ))}
-        </Stack>
+        </ol>
       )}
       {dirty && (
         <>
-          <Divider />
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} role="status"
-            sx={{ px: 3, py: 1.75, alignItems: { sm: 'center' }, justifyContent: 'space-between', bgcolor: tint(0.06),
-              position: 'sticky', bottom: 0 }}>
-            <Typography variant="body2">You have unsaved changes to the content chain.</Typography>
-            <Stack direction="row" spacing={1}>
-              <Button variant="text" disabled={saving} startIcon={<RotateCcw size={14} />} onClick={() => setChain(saved)}>
+          <Divider style={rule} />
+          <div role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '14px 24px', alignItems: 'center',
+            justifyContent: 'space-between', background: tint(0.06), position: 'sticky', bottom: 0 }}>
+            <Typography.Text>You have unsaved changes to the content chain.</Typography.Text>
+            <Space size={8}>
+              <Button type="text" disabled={saving} icon={<RotateCcw size={14} />} onClick={() => setChain(saved)}>
                 Discard
               </Button>
-              <Button variant="contained" disabled={saving}
-                startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}
+              <Button type="primary" loading={saving}
                 onClick={() => (chain.length === 0 ? setConfirming(true) : save())}>
                 {saving ? 'Saving' : 'Save changes'}
               </Button>
-            </Stack>
-          </Stack>
+            </Space>
+          </div>
         </>
       )}
-      <Dialog open={confirming} onClose={() => setConfirming(false)} maxWidth="xs" fullWidth aria-labelledby="empty-chain-title">
-        <DialogTitle id="empty-chain-title">Save with no content guardrails?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Responses will leave the gateway without redaction or scanning, so secrets and personal data can reach agents.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="outlined" onClick={() => setConfirming(false)}>Cancel</Button>
-          <Button variant="contained" onClick={save}>Save anyway</Button>
-        </DialogActions>
-      </Dialog>
+      <Modal visible={confirming} onCancel={() => setConfirming(false)} title="Save with no content guardrails?"
+        style={{ width: 444, maxWidth: 'calc(100vw - 32px)' }}
+        footer={(
+          <>
+            <Button type="secondary" onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button type="primary" onClick={save}>Save anyway</Button>
+          </>
+        )}>
+        <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
+          Responses will leave the gateway without redaction or scanning, so secrets and personal data can reach agents.
+        </Typography.Paragraph>
+      </Modal>
     </>
   );
 }
@@ -291,54 +383,47 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
   const [search, setSearch] = useState('');
   const shown = available.filter((g) => matches(search, g.name, partName(g.name), about(g.name)));
   return (
-    <DrawerPanel open={open} onClose={onClose} width={480} aria-label="Add a content guardrail">
-      <DrawerPanel.Header>
-        <DrawerPanel.Title icon={<ShieldCheck size={20} />}>Add a Content Guardrail</DrawerPanel.Title>
-        <DrawerPanel.Actions><DrawerPanel.CloseButton /></DrawerPanel.Actions>
-      </DrawerPanel.Header>
-      <DrawerPanel.Body>
-        <Stack spacing={2}>
-          <Typography variant="body2" color="text.secondary">
-            A guardrail you add joins the end of the chain. Save the chain to apply it to every response.
-          </Typography>
-          <SearchBar size="small" placeholder="Search guardrails" value={search} onChange={(e) => setSearch(e.target.value)}
-            inputProps={{ 'aria-label': 'Search guardrails' }} />
-          {shown.length === 0 ? (
-            <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-              No guardrails match your search.
-            </Typography>
-          ) : shown.map((g) => {
-            const added = chain.includes(g.name);
-            return (
-              <Card key={g.name} variant="outlined" sx={{ p: 2 }}>
-                <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-                  <IconTile size={36}>{added ? <Check size={18} /> : <ShieldCheck size={18} />}</IconTile>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="subtitle2">{partName(g.name)}</Typography>
-                    <Typography variant="body2" color="text.secondary">{about(g.name)}</Typography>
-                    {!g.installed && (
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                        Needs the {g.extra} module. Install it from the Marketplace.
-                      </Typography>
-                    )}
-                  </Box>
-                  {added ? <Chip size="small" variant="outlined" label="In the chain" />
-                    : (
-                      <Button size="small" variant="outlined" startIcon={<Plus size={14} />} disabled={!g.installed}
-                        onClick={() => onAdd(g.name)} aria-label={`Add ${partName(g.name)}`}>
-                        Add
-                      </Button>
-                    )}
-                </Stack>
-              </Card>
-            );
-          })}
-        </Stack>
-      </DrawerPanel.Body>
-      <DrawerPanel.Footer>
-        <Button variant="contained" onClick={onClose}>Done</Button>
-      </DrawerPanel.Footer>
-    </DrawerPanel>
+    <Drawer visible={open} onCancel={onClose} width={480} aria-label="Add a content guardrail"
+      title={<Space size={8}><Accent><ShieldCheck size={20} /></Accent>Add a Content Guardrail</Space>}
+      footer={<Button type="primary" onClick={onClose}>Done</Button>}>
+      <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Typography.Text type="secondary">
+          A guardrail you add joins the end of the chain. Save the chain to apply it to every response.
+        </Typography.Text>
+        <Input.Search allowClear placeholder="Search guardrails" value={search} onChange={setSearch}
+          aria-label="Search guardrails" />
+        {shown.length === 0 ? (
+          <div style={{ ...secondary, padding: '32px 0', textAlign: 'center' }}>
+            No guardrails match your search.
+          </div>
+        ) : shown.map((g) => {
+          const added = chain.includes(g.name);
+          return (
+            <Card key={g.name} bordered bodyStyle={{ padding: 16 }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                <IconTile size={36}>{added ? <Check size={18} /> : <ShieldCheck size={18} />}</IconTile>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Typography.Text bold>{partName(g.name)}</Typography.Text>
+                  <div style={secondary}>{about(g.name)}</div>
+                  {!g.installed && (
+                    <div style={{ color: 'var(--color-text-3)', fontSize: 12, marginTop: 4 }}>
+                      Needs the {g.extra} module. Install it from the Marketplace.
+                    </div>
+                  )}
+                </div>
+                {added ? <Tag size="small" bordered>In the chain</Tag>
+                  : (
+                    <Button size="small" type="outline" icon={<Plus size={14} />} disabled={!g.installed}
+                      onClick={() => onAdd(g.name)} aria-label={`Add ${partName(g.name)}`}>
+                      Add
+                    </Button>
+                  )}
+              </div>
+            </Card>
+          );
+        })}
+      </Space>
+    </Drawer>
   );
 }
 
@@ -359,48 +444,51 @@ function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean })
     setRunning(false);
   };
   return (
-    <Card variant="outlined" sx={{ position: { lg: 'sticky' }, top: { lg: 88 } }}>
-      <Stack spacing={2} sx={{ p: 2.5 }}>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+    <Card bordered bodyStyle={{ padding: 20 }}>
+      <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <IconTile size={36}><Play size={18} /></IconTile>
-          <Box>
-            <Typography variant="subtitle1" component="h2" fontWeight={600}>Test Content Guardrails</Typography>
-            <Typography variant="caption" color="text.secondary">
+          <div>
+            <Typography.Title heading={6} style={{ margin: 0 }}>Test Content Guardrails</Typography.Title>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               Uses the saved chain ({chainSaved === 1 ? '1 guardrail' : `${chainSaved} guardrails`})
-            </Typography>
-          </Box>
-        </Stack>
-        {dirty && <Alert severity="info">Save the chain to test your changes.</Alert>}
-        <TextField label="Sample text" labelPlacement="top" fullWidth multiline minRows={4} value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) run(); }}
-          helperText="Press Ctrl+Enter or Cmd+Enter to run." />
-        <Stack direction="row" spacing={1}>
-          <Button variant="contained" disabled={running || !text.trim()} onClick={run} sx={{ flex: 1 }}
-            startIcon={running ? <CircularProgress size={14} color="inherit" /> : <Play size={14} />}>
+            </Typography.Text>
+          </div>
+        </div>
+        {dirty && <Alert type="info" content="Save the chain to test your changes." />}
+        <Form layout="vertical" style={{ width: '100%' }}>
+          <Form.Item label="Sample text" extra="Press Ctrl+Enter or Cmd+Enter to run." style={{ marginBottom: 0 }}>
+            <Input.TextArea autoSize={{ minRows: 4 }} value={text} onChange={setText}
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) run(); }} />
+          </Form.Item>
+        </Form>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button type="primary" disabled={!text.trim()} loading={running} onClick={run} style={{ flex: 1 }}
+            icon={<Play size={14} />}>
             {running ? 'Running' : 'Run test'}
           </Button>
-          <Tooltip title="Reset the sample">
-            <IconButton aria-label="Reset the sample" onClick={() => { setText(SAMPLE); setResult(null); setError(null); }}>
-              <RotateCcw size={16} />
-            </IconButton>
+          <Tooltip content="Reset the sample">
+            <Button type="secondary" aria-label="Reset the sample" icon={<RotateCcw size={16} />}
+              onClick={() => { setText(SAMPLE); setResult(null); setError(null); }} />
           </Tooltip>
-        </Stack>
-        {error && <Alert severity="error">{error}</Alert>}
+        </div>
+        {error && <Alert type="error" content={error} />}
         {result && (
-          <Stack spacing={1.5} aria-live="polite">
-            <Divider />
-            <Typography variant="overline" color="text.secondary">Result</Typography>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          <Space direction="vertical" size={12} style={{ width: '100%' }} aria-live="polite">
+            <Divider style={rule} />
+            <Typography.Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Result
+            </Typography.Text>
+            <Space size={8} wrap>
               {result.flags.length
-                ? result.flags.map((f) => <Chip key={f} size="small" color="warning" label={`Flagged: ${f.replaceAll('_', ' ')}`} />)
-                : <Chip size="small" color="success" variant="outlined" icon={<Check size={12} />} label="Nothing flagged" />}
-              {result.text !== text && <Chip size="small" variant="outlined" label="Text redacted" />}
-            </Stack>
-            <CodeBlock language="markup" code={result.text} />
-          </Stack>
+                ? result.flags.map((f) => <Tag key={f} size="small" color="orange">{`Flagged: ${f.replaceAll('_', ' ')}`}</Tag>)
+                : <Tag size="small" color="green" bordered icon={<Check size={12} />}>Nothing flagged</Tag>}
+              {result.text !== text && <Tag size="small" bordered>Text redacted</Tag>}
+            </Space>
+            <CodeBlock language="markup" code={result.text} style={{ whiteSpace: 'pre-wrap' }} />
+          </Space>
         )}
-      </Stack>
+      </Space>
     </Card>
   );
 }
@@ -409,6 +497,10 @@ type Draft = Omit<SecuritySettings, 'webhook_secret_set' | 'webhook_secret'> & {
 const SECRET_REF = /^env:[A-Za-z_][A-Za-z0-9_]*$/;
 const ENV_OR_URL = /^(env:[A-Za-z_][A-Za-z0-9_]*|(https?|valkey|redis|rediss):\/\/\S+)$/;
 const hasPassword = (v: string) => /^[a-z]+:\/\/[^/@]*:[^/@]*@/i.test(v);
+
+function Subheader({ children }: { children: ReactNode }) {
+  return <Typography.Title heading={6} style={{ margin: '0 0 12px' }}>{children}</Typography.Title>;
+}
 
 function LayerForm({ layer, settings, notify, onDone }: {
   layer: GuardrailLayer; settings: SecuritySettings; notify: Notify; onDone: (changed: boolean) => void;
@@ -448,92 +540,97 @@ function LayerForm({ layer, settings, notify, onDone }: {
     setSaving(false);
     if (done !== undefined) onDone(true);
   };
-  const field = (key: keyof Draft, label: string, placeholder: string, helper: string, extra: object = {}) => (
-    <TextField label={label} labelPlacement="top" fullWidth placeholder={placeholder} value={String(d[key] ?? '')}
-      onChange={(e) => set(key, e.target.value as never)} error={!!shown(key)} helperText={shown(key) ?? helper} {...extra} />
-  );
+  const field = (key: keyof Draft, label: string, placeholder: string, helper: string,
+    extra: { type?: string; min?: number; optional?: boolean } = {}) => {
+    const { optional, ...input } = extra;
+    return (
+      <Form.Item validateStatus={shown(key) ? 'error' : undefined} help={shown(key)} extra={shown(key) ? undefined : helper}
+        label={optional
+          ? <>{label} <Typography.Text type="secondary" style={{ fontSize: 12 }}>(optional)</Typography.Text></>
+          : label}>
+        <Input placeholder={placeholder} value={String(d[key] ?? '')} aria-label={label}
+          onChange={(value) => set(key, value as never)} {...input} />
+      </Form.Item>
+    );
+  };
 
   return (
-    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <Form layout="vertical" requiredSymbol={false} onSubmit={() => { void save(); }}>
       <PanelHeader description={`${layer.description} Changes apply at once to every request and are kept across restarts.`} />
-      <Divider />
-      <Stack spacing={4} sx={{ px: 3, py: 3, maxWidth: 720 }}>
+      <Divider style={rule} />
+      <Space direction="vertical" size={24} style={{ padding: 24, maxWidth: 720, width: '100%', boxSizing: 'border-box' }}>
         {layer.id === 'identity' && (
-          <Stack spacing={2.5}>
-            <Form.Subheader>Token Verification</Form.Subheader>
+          <div>
+            <Subheader>Token Verification</Subheader>
             {field('issuer', 'Issuer', 'e.g. https://login.example.com', 'The iss every token must carry.')}
             {field('audience', 'Audience', 'e.g. cx', 'The aud every token must carry.')}
             {field('jwks', 'Key set', 'e.g. https://login.example.com/.well-known/jwks.json',
               'A JWKS URL, a key file, or auto to discover it from the issuer.')}
-            <Alert severity="info" icon={<Accent><Fingerprint size={18} /></Accent>}>
-              Your own token is checked against the new values first, so a change cannot sign you out.
-            </Alert>
-          </Stack>
+            <Alert type="info" showIcon icon={<Accent><Fingerprint size={18} /></Accent>}
+              content="Your own token is checked against the new values first, so a change cannot sign you out." />
+          </div>
         )}
         {layer.id === 'authorization' && (
           <>
-            <Stack spacing={2.5}>
-              <Form.Subheader>Space Policy</Form.Subheader>
-              <TextField select label="Decided by" labelPlacement="top" fullWidth value={d.policy}
-                onChange={(e) => set('policy', e.target.value as Draft['policy'])}
-                helperText="Grants use each space's read and write lists. Open Policy Agent asks your policy; no answer denies.">
-                <MenuItem value="grants">Grants</MenuItem>
-                <MenuItem value="opa">Open Policy Agent</MenuItem>
-              </TextField>
+            <div>
+              <Subheader>Space Policy</Subheader>
+              <Form.Item label="Decided by"
+                extra="Grants use each space's read and write lists. Open Policy Agent asks your policy; no answer denies.">
+                <Select value={d.policy} aria-label="Decided by" onChange={(value) => set('policy', value as Draft['policy'])}>
+                  <Select.Option value="grants">Grants</Select.Option>
+                  <Select.Option value="opa">Open Policy Agent</Select.Option>
+                </Select>
+              </Form.Item>
               {d.policy === 'opa' && field('opa_url', 'Decision URL', 'e.g. http://opa:8181/v1/data/cx/allow',
                 'Or env:NAME, when the URL carries a password.')}
-            </Stack>
-            <Stack spacing={2.5}>
-              <Form.Subheader>Admin Access</Form.Subheader>
-              <Box>
+            </div>
+            <div>
+              <Subheader>Admin Access</Subheader>
+              <div style={{ marginBottom: 16 }}>
                 <Grants label="Admin grants" value={d.admin} onChange={(v) => set('admin', v)} placeholder="e.g. group:cx-admins"
                   required error={!!shown('admin')} />
-                {shown('admin') && <Typography variant="caption" color="error">{shown('admin')}</Typography>}
-              </Box>
-              <Alert severity="info" icon={<Accent><Lock size={18} /></Accent>}>
-                Keep a grant you hold: the gateway refuses a change that would take away your admin access.
-              </Alert>
-            </Stack>
+                {shown('admin') && <div style={{ color: 'rgb(var(--danger-6))', fontSize: 12 }}>{shown('admin')}</div>}
+              </div>
+              <Alert type="info" showIcon icon={<Accent><Lock size={18} /></Accent>}
+                content="Keep a grant you hold: the gateway refuses a change that would take away your admin access." />
+            </div>
           </>
         )}
         {layer.id === 'request' && (
           <>
-            <Stack spacing={2.5}>
-              <Form.Subheader>Limits per Agent</Form.Subheader>
-              {field('rate_per_minute', 'Requests per minute', '0', '0 turns the rate limit off.',
-                { type: 'number', slotProps: { htmlInput: { min: 0 } } })}
+            <div>
+              <Subheader>Limits per Agent</Subheader>
+              {field('rate_per_minute', 'Requests per minute', '0', '0 turns the rate limit off.', { type: 'number', min: 0 })}
               {field('tokens_per_day', 'Tokens per day', '0', 'Tokens of content returned. 0 turns the quota off.',
-                { type: 'number', slotProps: { htmlInput: { min: 0 } } })}
+                { type: 'number', min: 0 })}
               {field('rate_store', 'Shared counter store', 'e.g. valkey://cache:6379/0',
                 'Valkey or Redis, so replicas share one count. Leave empty to count in this process.', { optional: true })}
-            </Stack>
-            <Stack spacing={2.5}>
-              <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box>
-                  <Form.Subheader>Webhook Signatures</Form.Subheader>
-                  <Typography variant="body2" color="text.secondary">
+            </div>
+            <div>
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div>
+                  <Typography.Title heading={6} style={{ margin: 0 }}>Webhook Signatures</Typography.Title>
+                  <Typography.Text type="secondary">
                     Accept pushes to /cx/v1/hooks only with a valid Standard Webhooks or GitHub signature.
-                  </Typography>
-                </Box>
-                <Switch checked={d.webhook_on} onChange={(e) => set('webhook_on', e.target.checked)}
-                  slotProps={{ input: { 'aria-label': 'Webhook signatures' } }} />
-              </Stack>
+                  </Typography.Text>
+                </div>
+                <Switch checked={d.webhook_on} onChange={(checked) => set('webhook_on', checked)} aria-label="Webhook signatures" />
+              </div>
               {d.webhook_on && field('webhook_ref', 'Signing secret', 'e.g. env:CX_WEBHOOK_SECRET',
                 settings.webhook_secret_set && !settings.webhook_secret
                   ? 'A secret is set. Leave this empty to keep it, or name a variable to replace it.'
                   : 'The environment variable that holds the secret.')}
-            </Stack>
+            </div>
           </>
         )}
-      </Stack>
-      <Divider />
-      <Stack direction="row" spacing={1} sx={{ px: 3, py: 2, justifyContent: 'flex-end' }}>
-        <Button variant="outlined" disabled={saving} onClick={() => onDone(false)}>Cancel</Button>
-        <Button type="submit" variant="contained" disabled={saving}
-          startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}>
+      </Space>
+      <Divider style={rule} />
+      <div style={{ display: 'flex', gap: 8, padding: '16px 24px', justifyContent: 'flex-end' }}>
+        <Button type="secondary" disabled={saving} onClick={() => onDone(false)}>Cancel</Button>
+        <Button htmlType="submit" type="primary" loading={saving}>
           {saving ? 'Saving' : 'Save settings'}
         </Button>
-      </Stack>
-    </Box>
+      </div>
+    </Form>
   );
 }

@@ -1,14 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Form, Grid, Link, ListItemText, ListingTable,
-  MenuItem, Skeleton, Stack, TextField, Typography,
-} from '@wso2/oxygen-ui';
-import { Search } from '@wso2/oxygen-ui-icons-react';
+  Alert, Button, Card, Form, Grid, Input, Link, Select, Skeleton, Space, Tag, Typography,
+} from '@arco-design/web-react';
+import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, type Result, type Status, useApi } from '../api';
-import { Accent, IconTile, Page } from '../ui';
+import { EmptyBlock, IconTile, Page } from '../ui';
 
 const TOP_K = [5, 10, 20, 50];
+const muted = { color: 'var(--color-text-2)' } as const;
 
 export default function SearchPage() {
   const caps = useApi<{ search: { modes: string[] } }>('/capabilities');
@@ -22,8 +22,8 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const search = async (e: FormEvent) => {
-    e.preventDefault();
+  const search = async (e?: FormEvent) => {
+    e?.preventDefault();
     if (!query.trim() || loading) return;
     setError('');
     setLoading(true);
@@ -43,110 +43,113 @@ export default function SearchPage() {
   return (
     <Page title="Try Search" icon={<Search size={22} />}
       description="Run a query as the signed-in principal, with its permissions and guardrails applied.">
-      <Card variant="outlined">
-        <CardContent>
-          <Form.Section>
-            <Box component="form" onSubmit={search} aria-label="Search">
-              <Grid container spacing={2} sx={{ alignItems: 'flex-start' }}>
-                <Grid size={12}>
-                  <TextField id="query" label="Query" labelPlacement="top" fullWidth autoFocus value={query}
-                    placeholder="e.g. how do I roll back a deployment?" onChange={(e) => setQuery(e.target.value)}
-                    helperText="Press Enter to search." />
-                </Grid>
-                <Grid size={{ xs: 12, md: 5 }}>
-                  <TextField label="Spaces" labelPlacement="top" select fullWidth value={spaces}
-                    helperText="Leave empty to search every space this principal can read."
-                    slotProps={{ select: { multiple: true, displayEmpty: true,
-                      renderValue: (v) => ((v as string[]).length ? (v as string[]).map((id) => spaceNames.get(id) ?? id).join(', ')
-                        : 'All readable spaces') } }}
-                    onChange={(e) => setSpaces(e.target.value as unknown as string[])}>
+      <Card bordered>
+        <Form layout="vertical" aria-label="Search" onSubmit={() => { void search(); }}>
+          <Grid.Row gutter={16} align="start">
+            <Grid.Col span={24}>
+              <Form.Item label="Query" help="Press Enter to search.">
+                <Input id="query" autoFocus value={query} placeholder="e.g. how do I roll back a deployment?"
+                  onChange={setQuery} />
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} md={10}>
+              <Form.Item label="Spaces" help="Leave empty to search every space this principal can read.">
+                {/* Enter picks a space here; it must not also run the search. */}
+                <div onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}>
+                  <Select mode="multiple" allowClear placeholder="All readable spaces" value={spaces}
+                    onChange={(v: string[]) => setSpaces(v)}
+                    filterOption={(input, option) => {
+                      const id = String((option as { props?: { value?: string } }).props?.value ?? '');
+                      return `${spaceNames.get(id) ?? ''} ${id}`.toLowerCase().includes(input.toLowerCase());
+                    }}
+                    renderFormat={(_option, value) => spaceNames.get(String(value)) ?? String(value)}>
                     {(status.data?.spaces ?? []).map((s) => (
-                      <MenuItem key={s.space_id} value={s.space_id}>
-                        <Checkbox size="small" checked={spaces.includes(s.space_id)} />
-                        <ListItemText primary={s.name || s.space_id} secondary={s.name ? s.space_id : undefined} />
-                      </MenuItem>
+                      <Select.Option key={s.space_id} value={s.space_id}>
+                        <div style={{ lineHeight: 1.4, padding: '4px 0' }}>
+                          <div>{s.name || s.space_id}</div>
+                          {s.name && <div style={{ ...muted, fontSize: 12 }}>{s.space_id}</div>}
+                        </div>
+                      </Select.Option>
                     ))}
-                  </TextField>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField label="Mode" labelPlacement="top" select fullWidth value={mode}
-                    helperText="How matches are found." onChange={(e) => setMode(e.target.value)}>
-                    <MenuItem value="auto">Best available</MenuItem>
-                    {(caps.data?.search.modes ?? []).map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-                  </TextField>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                  <TextField label="Number of results" labelPlacement="top" select fullWidth value={topK}
-                    helperText="The most results returned." onChange={(e) => setTopK(Number(e.target.value))}>
-                    {TOP_K.map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
-                  </TextField>
-                </Grid>
-              </Grid>
-              <Stack direction="row" sx={{ justifyContent: 'flex-start', mt: 2 }}>
-                <Button type="submit" variant="contained" disabled={!query.trim() || loading}
-                  startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <Search size={16} />}>
-                  {loading ? 'Searching…' : 'Search'}
-                </Button>
-              </Stack>
-            </Box>
-          </Form.Section>
-        </CardContent>
+                  </Select>
+                </div>
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} sm={12} md={8}>
+              <Form.Item label="Mode" help="How matches are found.">
+                <Select value={mode} onChange={(v: string) => setMode(v)}>
+                  <Select.Option value="auto">Best available</Select.Option>
+                  {(caps.data?.search.modes ?? []).map((m) => <Select.Option key={m} value={m}>{m}</Select.Option>)}
+                </Select>
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} sm={12} md={6}>
+              <Form.Item label="Number of results" help="The most results returned.">
+                <Select value={topK} onChange={(v) => setTopK(Number(v))}>
+                  {TOP_K.map((n) => <Select.Option key={n} value={n}>{n}</Select.Option>)}
+                </Select>
+              </Form.Item>
+            </Grid.Col>
+          </Grid.Row>
+          <Button htmlType="submit" type="primary" disabled={!query.trim()} loading={loading}
+            icon={<Search size={16} />}>
+            {loading ? 'Searching…' : 'Search'}
+          </Button>
+        </Form>
       </Card>
 
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <Alert type="error" content={error} />}
       {loading && (
-        <Stack spacing={1.25} aria-busy="true">
-          {[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={96} />)}
-        </Stack>
+        <Space direction="vertical" size={10} style={{ width: '100%' }} aria-busy="true">
+          {[0, 1, 2].map((i) => <Card key={i} bordered><Skeleton animation text={{ rows: 2 }} /></Card>)}
+        </Space>
       )}
       {!loading && results?.length === 0 && (
-        <ListingTable.Container>
-          <ListingTable.EmptyState illustration={<Accent><Search size={64} /></Accent>}
-            title="Nothing this principal may read matches"
-            description="Try other words, choose other spaces, or sign in with a token that carries more groups." />
-        </ListingTable.Container>
+        <EmptyBlock illustration={<Search size={64} />}
+          title="Nothing this principal may read matches"
+          description="Try other words, choose other spaces, or sign in with a token that carries more groups." />
       )}
       {!loading && !!results?.length && (
-        <Stack spacing={1.25} component="section" aria-label="Search results">
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
-            {results.length} {results.length === 1 ? 'result' : 'results'} for “{asked}”
-          </Typography>
-          {results.map((r, n) => (
-            <Card key={r.chunk_id} variant="outlined">
-              <CardContent>
-                <Stack direction="row" spacing={2}>
-                  <IconTile><Typography variant="subtitle2" color="inherit">{n + 1}</Typography></IconTile>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5, mb: 0.5 }}>
-                      <Typography variant="subtitle1" component="h3" fontWeight={600}>
+        <section aria-label="Search results">
+          <Space direction="vertical" size={10} style={{ width: '100%' }}>
+            <Typography.Title heading={6} style={{ margin: 0, fontWeight: 600 }}>
+              {results.length} {results.length === 1 ? 'result' : 'results'} for “{asked}”
+            </Typography.Title>
+            {results.map((r, n) => (
+              <Card key={r.chunk_id} bordered>
+                <div style={{ display: 'flex', gap: 16 }}>
+                  <IconTile><span style={{ fontWeight: 600, fontSize: 14 }}>{n + 1}</span></IconTile>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 8px', marginBottom: 4 }}>
+                      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--color-text-1)' }}>
                         {r.metadata.title ?? r.document_id}
-                      </Typography>
-                      <Chip size="small" variant="outlined" label={`Space: ${spaceNames.get(r.space_id) ?? r.space_id}`} />
-                      <Chip size="small" variant="outlined" label={`Score ${r.score.toFixed(2)}`} />
+                      </h3>
+                      <Tag bordered size="small">{`Space: ${spaceNames.get(r.space_id) ?? r.space_id}`}</Tag>
+                      <Tag bordered size="small">{`Score ${r.score.toFixed(2)}`}</Tag>
                       {r.flags.map((f) => (
-                        <Chip key={f} size="small" color="warning" label={`Flagged: ${f.replaceAll('_', ' ')}`} />
+                        <Tag key={f} size="small" color="orange">{`Flagged: ${f.replaceAll('_', ' ')}`}</Tag>
                       ))}
-                    </Stack>
-                    <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap', mb: 1 }}>
+                    </div>
+                    <p style={{ ...muted, fontSize: 14, whiteSpace: 'pre-wrap', margin: '0 0 8px' }}>
                       {r.content}
-                    </Typography>
-                    <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                    </p>
+                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ ...muted, fontSize: 12, fontFamily: 'var(--cx-mono)' }}>
                         {r.document_id}
-                      </Typography>
+                      </span>
                       {r.metadata.source_url && (
-                        <Link href={r.metadata.source_url} variant="caption" target="_blank" rel="noreferrer"
-                          sx={{ wordBreak: 'break-all' }}>
+                        <Link href={r.metadata.source_url} target="_blank" rel="noreferrer"
+                          style={{ fontSize: 12, wordBreak: 'break-all' }}>
                           {r.metadata.source_url}
                         </Link>
                       )}
-                    </Stack>
-                  </Box>
-                </Stack>
-              </CardContent>
-            </Card>
-          ))}
-        </Stack>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </Space>
+        </section>
       )}
     </Page>
   );

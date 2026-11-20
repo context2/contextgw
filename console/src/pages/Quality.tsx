@@ -1,9 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, MenuItem, Stack, TextField, Typography,
-} from '@wso2/oxygen-ui';
-import { CircleCheck, CircleX, FlaskConical, Gauge, Play } from '@wso2/oxygen-ui-icons-react';
-import { type ReactNode, useState } from 'react';
+import { Alert, Button, Card, Divider, Grid, Select, Tag, Typography } from '@arco-design/web-react';
+import { CircleCheck, CircleX, FlaskConical, Gauge, Play } from '../icons';
+import { Fragment, type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
 import { IconTile, Page, Stat, useGo } from '../ui';
 
@@ -59,106 +57,127 @@ export default function QualityPage() {
       <Section icon={<Gauge size={20} />} title="Retrieval Evaluation"
         text="Runs every golden question as its own principal against the live spaces: recall, MRR and hit@1, and any document a principal should never see.">
         {r && !r.installed.quality && (
-          <Alert severity="info" action={<Button size="small" onClick={() => go('modules')}>Modules</Button>}>
-            Install the Retrieval Evaluation module to score retrieval.
-          </Alert>
+          <Alert type="info" style={{ marginTop: 16 }}
+            action={<Button size="small" type="text" onClick={() => go('modules')}>Modules</Button>}
+            content="Install the Retrieval Evaluation module to score retrieval." />
         )}
         {r && (!r.golden || !r.golden_exists) && (
-          <Alert severity="info" action={<Button size="small" onClick={() => go('runtime')}>Runtime</Button>}>
-            Set the golden question set on the Runtime page first.
-          </Alert>
+          <Alert type="info" style={{ marginTop: 16 }}
+            action={<Button size="small" type="text" onClick={() => go('runtime')}>Runtime</Button>}
+            content="Set the golden question set on the Runtime page first." />
         )}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'flex-end' }, mt: 2 }}>
-          <TextField select label="Results Checked" labelPlacement="top" value={k} onChange={(e) => setK(Number(e.target.value))} sx={{ minWidth: 160 }}>
-            {[1, 3, 5, 10, 20].map((n) => <MenuItem key={n} value={n}>Top {n}</MenuItem>)}
-          </TextField>
-          <TextField select label="Mode" labelPlacement="top" value={mode} onChange={(e) => setMode(e.target.value)} sx={{ minWidth: 160 }}>
-            <MenuItem value="auto">Best available</MenuItem>
-            {(caps.data?.search.modes ?? []).map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-          </TextField>
-          <Button variant="contained" onClick={evaluate} disabled={!!running || !r?.installed.quality || !r?.golden_exists}
-            startIcon={running === 'eval' ? <CircularProgress size={14} color="inherit" /> : <Play size={14} />}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end', marginTop: 16 }}>
+          <Labelled label="Results Checked">
+            <Select aria-label="Results Checked" value={k} onChange={(v: number) => setK(Number(v))} style={{ width: 160 }}>
+              {[1, 3, 5, 10, 20].map((n) => <Select.Option key={n} value={n}>Top {n}</Select.Option>)}
+            </Select>
+          </Labelled>
+          <Labelled label="Mode">
+            <Select aria-label="Mode" value={mode} onChange={(v: string) => setMode(v)} style={{ width: 160 }}>
+              <Select.Option value="auto">Best available</Select.Option>
+              {(caps.data?.search.modes ?? []).map((m) => <Select.Option key={m} value={m}>{m}</Select.Option>)}
+            </Select>
+          </Labelled>
+          <Button type="primary" onClick={evaluate} loading={running === 'eval'}
+            disabled={(!!running && running !== 'eval') || !r?.installed.quality || !r?.golden_exists}
+            icon={running === 'eval' ? undefined : <Play size={14} />}>
             {running === 'eval' ? 'Evaluating' : 'Run Evaluation'}
           </Button>
-        </Stack>
-        {error.eval && <Alert severity="error" sx={{ mt: 2 }}>{error.eval}</Alert>}
+        </div>
+        {error.eval && <Alert type="error" style={{ marginTop: 16 }} content={error.eval} />}
         {report && (
-          <Stack spacing={2} sx={{ mt: 3 }}>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
-              <Stat label={`Recall@${report.k}`} value={Number(report[`recall@${report.k}`]).toFixed(2)} icon={<Gauge size={18} />} />
-              <Stat label="MRR" value={report.mrr.toFixed(2)} icon={<Gauge size={18} />} />
-              <Stat label="Hit@1" value={report['hit@1'].toFixed(2)} icon={<Gauge size={18} />} />
-              <Stat label="Leaks" value={report.leaks.length} icon={report.leaks.length ? <CircleX size={18} /> : <CircleCheck size={18} />} />
-            </Box>
-            <Typography variant="caption" color="text.secondary">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 24 }}>
+            <Grid.Row gutter={[16, 16]}>
+              <Grid.Col xs={12} md={6}>
+                <Stat label={`Recall@${report.k}`} value={Number(report[`recall@${report.k}`]).toFixed(2)} icon={<Gauge size={18} />} />
+              </Grid.Col>
+              <Grid.Col xs={12} md={6}>
+                <Stat label="MRR" value={report.mrr.toFixed(2)} icon={<Gauge size={18} />} />
+              </Grid.Col>
+              <Grid.Col xs={12} md={6}>
+                <Stat label="Hit@1" value={report['hit@1'].toFixed(2)} icon={<Gauge size={18} />} />
+              </Grid.Col>
+              <Grid.Col xs={12} md={6}>
+                <Stat label="Leaks" value={report.leaks.length} icon={report.leaks.length ? <CircleX size={18} /> : <CircleCheck size={18} />} />
+              </Grid.Col>
+            </Grid.Row>
+            <span style={{ fontSize: 12, color: 'var(--color-text-3)' }}>
               {report.cases} questions from {report.golden}, {report.mode} search.
-            </Typography>
+            </span>
             {report.leaks.length > 0 && (
-              <Alert severity="error">
-                <b>Leaks: a principal saw a document it must not.</b>
-                {report.leaks.map((l) => <div key={l.query + l.document_id}>“{l.query}” → {l.document_id}</div>)}
-              </Alert>
+              <Alert type="error" title="Leaks: a principal saw a document it must not."
+                content={report.leaks.map((l) => <div key={l.query + l.document_id}>“{l.query}” → {l.document_id}</div>)} />
             )}
             {report.misses.length > 0 && (
-              <Alert severity="warning">
-                <b>No expected document in the top {report.k}:</b>
-                {report.misses.map((m) => <div key={m}>“{m}”</div>)}
-              </Alert>
+              <Alert type="warning" title={`No expected document in the top ${report.k}:`}
+                content={report.misses.map((m) => <div key={m}>“{m}”</div>)} />
             )}
-          </Stack>
+          </div>
         )}
       </Section>
 
       <Section icon={<FlaskConical size={20} />} title="Conformance"
         text="Calls this gateway over HTTP as you: discovery, schemas, problem details, authentication, MCP, and isolation with a token that may read nothing.">
         {r && !r.installed.conformance && (
-          <Alert severity="info" action={<Button size="small" onClick={() => go('modules')}>Modules</Button>}>
-            Install the Conformance Kit module to run these checks.
-          </Alert>
+          <Alert type="info" style={{ marginTop: 16 }}
+            action={<Button size="small" type="text" onClick={() => go('modules')}>Modules</Button>}
+            content="Install the Conformance Kit module to run these checks." />
         )}
-        <Button variant="contained" sx={{ mt: 2 }} onClick={conform} disabled={!!running || !r?.installed.conformance}
-          startIcon={running === 'kit' ? <CircularProgress size={14} color="inherit" /> : <Play size={14} />}>
+        <Button type="primary" style={{ marginTop: 16 }} onClick={conform} loading={running === 'kit'}
+          disabled={(!!running && running !== 'kit') || !r?.installed.conformance}
+          icon={running === 'kit' ? undefined : <Play size={14} />}>
           {running === 'kit' ? 'Checking' : 'Run Conformance'}
         </Button>
-        {error.kit && <Alert severity="error" sx={{ mt: 2 }}>{error.kit}</Alert>}
+        {error.kit && <Alert type="error" style={{ marginTop: 16 }} content={error.kit} />}
         {kit && (
-          <Stack spacing={1} sx={{ mt: 3 }}>
-            <Alert severity={kit.passed ? 'success' : 'error'}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 24 }}>
+            <Alert type={kit.passed ? 'success' : 'error'} content={<>
               {kit.checks.filter((c) => c.passed).length} of {kit.checks.length} checks passed against {kit.url}.
               {!kit.isolation && ' Isolation checks were skipped: this gateway does not sign its own tokens.'}
-            </Alert>
-            <Stack divider={<Divider flexItem />}>
-              {kit.checks.map((c) => (
-                <Stack key={c.name} direction="row" spacing={1.5} sx={{ py: 1, alignItems: 'flex-start' }}>
-                  {c.passed ? <CircleCheck size={18} color="green" /> : <CircleX size={18} color="crimson" />}
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="body2">{c.name}</Typography>
-                    {c.detail && <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-word' }}>{c.detail}</Typography>}
-                  </Box>
-                  <Chip size="small" variant="outlined" label={c.level} />
-                </Stack>
+            </>} />
+            <div>
+              {kit.checks.map((c, i) => (
+                <Fragment key={c.name}>
+                  {i > 0 && <Divider style={{ margin: 0 }} />}
+                  <div style={{ display: 'flex', gap: 12, padding: '8px 0', alignItems: 'flex-start' }}>
+                    {c.passed ? <CircleCheck size={18} style={{ color: 'rgb(var(--success-6))', flexShrink: 0 }} />
+                      : <CircleX size={18} style={{ color: 'rgb(var(--danger-6))', flexShrink: 0 }} />}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 14, color: 'var(--color-text-1)' }}>{c.name}</div>
+                      {c.detail && <div style={{ fontSize: 12, color: 'var(--color-text-3)', wordBreak: 'break-word' }}>{c.detail}</div>}
+                    </div>
+                    <Tag size="small" bordered>{c.level}</Tag>
+                  </div>
+                </Fragment>
               ))}
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         )}
       </Section>
     </Page>
   );
 }
 
+function Labelled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <span style={{ fontSize: 14, color: 'var(--color-text-2)' }}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
 function Section({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children: ReactNode }) {
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-start' }}>
-          <IconTile size={36}>{icon}</IconTile>
-          <Box>
-            <Typography variant="h6" component="h2">{title}</Typography>
-            <Typography variant="body2" color="text.secondary">{text}</Typography>
-          </Box>
-        </Stack>
-        {children}
-      </CardContent>
+    <Card bordered bodyStyle={{ padding: 20 }}>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <IconTile size={36}>{icon}</IconTile>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.5, color: 'var(--color-text-1)' }}>{title}</h2>
+          <Typography.Text type="secondary">{text}</Typography.Text>
+        </div>
+      </div>
+      {children}
     </Card>
   );
 }

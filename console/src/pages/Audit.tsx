@@ -1,14 +1,15 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Box, Button, Card, Checkbox, Chip, Divider, DrawerPanel, IconButton, ListItemText, ListingTable, Menu, MenuItem, SearchBar,
-  Select, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
+  Alert, Button, Card, Checkbox, Divider, Drawer, Dropdown, Input, Menu, Pagination, Radio, Select, Skeleton, Space, Table,
+  Tag, Tooltip, Typography,
+} from '@arco-design/web-react';
+import type { TableColumnProps } from '@arco-design/web-react';
 import {
   ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronRight, Copy, Download, ListFilter, RefreshCw, ScrollText,
-} from '@wso2/oxygen-ui-icons-react';
+} from '../icons';
 import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
-import { ACCENT, Accent, Page, useListing } from '../ui';
+import { ACCENT, Accent, EmptyBlock, Page, rowAction, tint, useListing } from '../ui';
 
 const RANGES: { id: string; label: string; minutes: number | null }[] = [
   { id: '15m', label: 'Last 15 minutes', minutes: 15 },
@@ -29,6 +30,7 @@ const COLUMNS = {
   op: { label: 'Action', value: (r: AuditRecord) => r.op },
 };
 type Column = keyof typeof COLUMNS;
+const mono = { fontFamily: 'var(--cx-mono)' } as const;
 
 export default function Audit() {
   const [range, setRange] = useState('24h');
@@ -69,24 +71,61 @@ export default function Audit() {
   };
   const time = (iso: string) => stamp(iso, zone);
 
+  const columns: TableColumnProps<AuditRecord>[] = [
+    {
+      key: 'open', title: '', width: 48, align: 'center',
+      render: () => <span aria-hidden="true" style={{ color: ACCENT, display: 'flex', justifyContent: 'center' }}><ChevronRight size={16} /></span>,
+    },
+    {
+      key: 'time', title: 'Time',
+      render: (_v, r) => <span style={{ ...mono, whiteSpace: 'nowrap' }}>{time(r.ts)}</span>,
+    },
+    ...(Object.keys(COLUMNS) as Column[]).map((c): TableColumnProps<AuditRecord> => ({
+      key: c,
+      title: <ColumnFilter label={COLUMNS[c].label} options={[...new Set(all.map(COLUMNS[c].value))].sort()}
+        chosen={filters[c]} onChange={(next) => setFilters({ ...filters, [c]: next })} />,
+      render: (_v, r) => {
+        if (c === 'status') return <StatusChip value={status(r)} />;
+        if (c === 'user') return <span style={{ ...mono, color: r.user ? undefined : 'var(--color-text-3)' }}>{r.user ?? '—'}</span>;
+        return <span style={mono}>{c === 'agent' ? r.agent : r.op}</span>;
+      },
+    })),
+  ];
+  const pagination = list.tableProps.pagination;
+  const facets = [
+    <Typography.Text key="count" type="secondary">
+      {records.loading ? 'Loading events…' : `${all.length}${all.length === LIMIT ? '+' : ''} events loaded`}
+    </Typography.Text>,
+    ...(since ? [
+      <Tag key="range" bordered closable onClose={() => setRange('all')}>
+        {`Time range: ${time(since.toISOString())} – ${time(anchor.toISOString())}`}
+      </Tag>,
+    ] : []),
+    ...(Object.keys(COLUMNS) as Column[]).filter((c) => filters[c].length > 0).map((c) => (
+      <Tag key={c} bordered closable onClose={() => setFilters({ ...filters, [c]: [] })}>
+        {`${COLUMNS[c].label}: ${filters[c].join(', ')}`}
+      </Tag>
+    )),
+  ];
+
   return (
     <Page title="Audit Log" icon={<ScrollText size={22} />}
       description="Every request, including denials. Content, queries and tokens are never logged.">
-      <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ p: 2, alignItems: { md: 'center' } }}>
-          <Select size="small" value={range} onChange={(e) => { setRange(e.target.value as string); setAnchor(new Date()); }}
-            inputProps={{ 'aria-label': 'Time range' }} sx={{ minWidth: 180, borderRadius: 5 }}>
-            {RANGES.map((r) => <MenuItem key={r.id} value={r.id}>{r.label}</MenuItem>)}
+      <Card bordered style={{ overflow: 'hidden' }} bodyStyle={{ padding: 0 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: 16, alignItems: 'center' }}>
+          <Select value={range} onChange={(value: string) => { setRange(value); setAnchor(new Date()); }}
+            aria-label="Time range" style={{ width: 180 }}>
+            {RANGES.map((r) => <Select.Option key={r.id} value={r.id}>{r.label}</Select.Option>)}
           </Select>
-          <SearchBar width="standard" size="small" placeholder="Search audit logs" value={list.search}
-            onChange={(e) => list.setSearch(e.target.value)} />
-          <Box sx={{ flex: 1 }} />
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <ToggleButtonGroup size="small" exclusive value={zone} onChange={(_e, next) => next && setZone(next)}
-              aria-label="Time zone" sx={{ mr: 1, '& .MuiToggleButton-root': { textTransform: 'none' } }}>
-              <ToggleButton value="utc" sx={{ px: 1.5, py: 0.25 }}>UTC</ToggleButton>
-              <ToggleButton value="local" sx={{ px: 1.5, py: 0.25 }}>Local</ToggleButton>
-            </ToggleButtonGroup>
+          <Input.Search allowClear placeholder="Search audit logs" value={list.search} aria-label="Search audit logs"
+            onChange={(value) => list.setSearch(value)} style={{ width: 320, maxWidth: '100%' }} />
+          <div style={{ flex: 1 }} />
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <Radio.Group type="button" size="small" value={zone} onChange={(next) => next && setZone(next)}
+              aria-label="Time zone" style={{ marginRight: 8 }}>
+              <Radio value="utc">UTC</Radio>
+              <Radio value="local">Local</Radio>
+            </Radio.Group>
             <Action title="Download as JSON lines" onClick={download} disabled={list.filtered.length === 0}>
               <Download size={18} />
             </Action>
@@ -95,95 +134,55 @@ export default function Audit() {
               {list.direction === 'desc' ? <ArrowDownWideNarrow size={18} /> : <ArrowUpNarrowWide size={18} />}
             </Action>
             <Action title="Refresh" onClick={refresh}><RefreshCw size={18} /></Action>
-          </Stack>
-        </Stack>
-        <Divider />
-        <Stack direction="row" spacing={1.5} divider={<Divider orientation="vertical" flexItem />}
-          sx={{ px: 2, py: 1.25, alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            {records.loading ? 'Loading events…' : `${all.length}${all.length === LIMIT ? '+' : ''} events loaded`}
-          </Typography>
-          {since && (
-            <Chip size="small" variant="outlined" onDelete={() => setRange('all')}
-              label={`Time range: ${time(since.toISOString())} – ${time(anchor.toISOString())}`} />
-          )}
-          {(Object.keys(COLUMNS) as Column[]).filter((c) => filters[c].length > 0).map((c) => (
-            <Chip key={c} size="small" variant="outlined" onDelete={() => setFilters({ ...filters, [c]: [] })}
-              label={`${COLUMNS[c].label}: ${filters[c].join(', ')}`} />
+          </div>
+        </div>
+        <Divider style={{ margin: 0 }} />
+        <div style={{ display: 'flex', gap: '8px 12px', padding: '10px 16px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {facets.map((f, i) => (
+            <Fragment key={f.key}>{i > 0 && <Divider type="vertical" style={{ margin: 0 }} />}{f}</Fragment>
           ))}
-        </Stack>
-        <Divider />
+        </div>
+        <Divider style={{ margin: 0 }} />
 
-        {records.error ? <Box sx={{ p: 2 }}><Alert severity="error">{records.error}</Alert></Box>
+        {records.error ? <div style={{ padding: 16 }}><Alert type="error" content={records.error} /></div>
           : records.loading && !records.data ? (
-            <Stack spacing={1} sx={{ p: 2 }}>{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={44} />)}</Stack>
+            <div style={{ padding: 16 }}><Skeleton animation text={{ rows: 5, width: Array(5).fill('100%') }} /></div>
           ) : (
-            <ListingTable.Container disablePaper>
-              <ListingTable>
-                <ListingTable.Head>
-                  <ListingTable.Row>
-                    <ListingTable.Cell padding="checkbox" />
-                    <ListingTable.Cell sx={{ fontWeight: 600 }}>Time</ListingTable.Cell>
-                    {(Object.keys(COLUMNS) as Column[]).map((c) => (
-                      <ListingTable.Cell key={c} sx={{ fontWeight: 600 }}>
-                        <ColumnFilter label={COLUMNS[c].label} options={[...new Set(all.map(COLUMNS[c].value))].sort()}
-                          chosen={filters[c]} onChange={(next) => setFilters({ ...filters, [c]: next })} />
-                      </ListingTable.Cell>
-                    ))}
-                  </ListingTable.Row>
-                </ListingTable.Head>
-                <ListingTable.Body>
-                  {list.direction === 'asc' && list.rows.length > 0 && list.rows[0] === list.filtered[0]
-                    && <Edge text="Start of the selected time range" />}
-                  {list.rows.map((r) => (
-                    <ListingTable.Row key={r.request_id} hover selected={open?.request_id === r.request_id} tabIndex={0}
-                      aria-label={`Open details for ${r.op} by ${r.agent}`} onClick={() => setOpen(r)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setOpen(r);
-                        }
-                      }}
-                      sx={{ cursor: 'pointer' }}>
-                      <ListingTable.Cell padding="checkbox">
-                        <Box aria-hidden="true" sx={{ color: ACCENT, display: 'flex', justifyContent: 'center' }}>
-                          <ChevronRight size={16} />
-                        </Box>
-                      </ListingTable.Cell>
-                      <ListingTable.Cell sx={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{time(r.ts)}</ListingTable.Cell>
-                      <ListingTable.Cell><StatusChip value={status(r)} /></ListingTable.Cell>
-                      <ListingTable.Cell sx={{ fontFamily: 'monospace' }}>{r.agent}</ListingTable.Cell>
-                      <ListingTable.Cell sx={{ fontFamily: 'monospace', color: r.user ? undefined : 'text.secondary' }}>
-                        {r.user ?? '—'}
-                      </ListingTable.Cell>
-                      <ListingTable.Cell sx={{ fontFamily: 'monospace' }}>{r.op}</ListingTable.Cell>
-                    </ListingTable.Row>
-                  ))}
-                  {list.rows.length === 0 && (
-                    <ListingTable.Row>
-                      <ListingTable.Cell colSpan={6}>
-                        <ListingTable.EmptyState illustration={<Accent><ScrollText size={56} /></Accent>}
-                          title={all.length === 0 ? 'No events in this time range' : 'No events match your search'}
-                          description={all.length === 0 ? 'Choose a longer time range, or wait for agents to call the gateway.'
-                            : 'Try a different keyword, or clear the filters.'} />
-                      </ListingTable.Cell>
-                    </ListingTable.Row>
-                  )}
-                  {list.direction === 'desc' && list.rows.length > 0 && list.rows.at(-1) === list.filtered.at(-1)
-                    && <Edge text="End of the selected time range" />}
-                </ListingTable.Body>
-              </ListingTable>
-            </ListingTable.Container>
+            <>
+              {list.direction === 'asc' && list.rows.length > 0 && list.rows[0] === list.filtered[0]
+                && <Edge text="Start of the selected time range" />}
+              <Table<AuditRecord> rowKey="request_id" columns={columns} data={list.rows} pagination={false} border={false}
+                scroll={{ x: 'max-content' }}
+                onRow={(r) => ({
+                  ...rowAction(() => setOpen(r)),
+                  'aria-label': `Open details for ${r.op} by ${r.agent}`,
+                  style: open?.request_id === r.request_id ? { background: tint(0.08) } : undefined,
+                })}
+                noDataElement={(
+                  <div style={{ padding: 8 }}>
+                    <EmptyBlock illustration={<ScrollText size={56} />}
+                      title={all.length === 0 ? 'No events in this time range' : 'No events match your search'}
+                      description={all.length === 0 ? 'Choose a longer time range, or wait for agents to call the gateway.'
+                        : 'Try a different keyword, or clear the filters.'} />
+                  </div>
+                )} />
+              {list.direction === 'desc' && list.rows.length > 0 && list.rows.at(-1) === list.filtered.at(-1)
+                && <Edge text="End of the selected time range" />}
+            </>
           )}
-        {list.pagination && <><Divider />{list.pagination}</>}
+        {pagination && (
+          <>
+            <Divider style={{ margin: 0 }} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 16px' }}>
+              <Pagination {...pagination} size="small" />
+            </div>
+          </>
+        )}
       </Card>
-      <DrawerPanel open={!!open} onClose={() => setOpen(null)} width={600}>
-        <DrawerPanel.Header>
-          <DrawerPanel.Title icon={<ScrollText size={20} />}>Request details</DrawerPanel.Title>
-          <DrawerPanel.Actions><DrawerPanel.CloseButton /></DrawerPanel.Actions>
-        </DrawerPanel.Header>
-        <DrawerPanel.Body>{open && <Details record={open} time={time} />}</DrawerPanel.Body>
-      </DrawerPanel>
+      <Drawer visible={!!open} onCancel={() => setOpen(null)} width={600} footer={null}
+        title={<Space size={8}><Accent><ScrollText size={20} /></Accent>Request details</Space>}>
+        {open && <Details record={open} time={time} />}
+      </Drawer>
     </Page>
   );
 }
@@ -201,11 +200,10 @@ function Action({ title, onClick, disabled, children }: {
   title: string; onClick: () => void; disabled?: boolean; children: ReactNode;
 }) {
   return (
-    <Tooltip title={title} placement="top" arrow>
+    <Tooltip content={title} position="top">
       <span>
-        <IconButton size="small" aria-label={title} onClick={onClick} disabled={disabled} sx={{ color: ACCENT }}>
-          {children}
-        </IconButton>
+        <Button type="text" size="small" shape="circle" aria-label={title} onClick={onClick} disabled={disabled}
+          icon={children} style={{ color: disabled ? undefined : ACCENT }} />
       </span>
     </Tooltip>
   );
@@ -213,48 +211,47 @@ function Action({ title, onClick, disabled, children }: {
 
 function Edge({ text }: { text: string }) {
   return (
-    <ListingTable.Row>
-      <ListingTable.Cell colSpan={6} align="center" sx={{ py: 1.25, bgcolor: 'action.hover' }}>
-        <Typography variant="caption" color="text.secondary">{text}</Typography>
-      </ListingTable.Cell>
-    </ListingTable.Row>
+    <div style={{ padding: '10px 16px', textAlign: 'center', background: 'var(--color-fill-1)',
+      borderBottom: '1px solid var(--color-border-2)' }}>
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>{text}</Typography.Text>
+    </div>
   );
 }
 
 function StatusChip({ value }: { value: Status }) {
-  const color = value === 'Succeeded' ? 'success' : value === 'Denied' ? 'warning' : 'error';
-  return <Chip size="small" variant={value === 'Succeeded' ? 'outlined' : 'filled'} color={color} label={value} />;
+  if (value === 'Succeeded') return <Tag size="small" color="green" bordered>{value}</Tag>;
+  return <Tag size="small" color={value === 'Denied' ? 'orange' : 'red'}>{value}</Tag>;
 }
 
 function ColumnFilter({ label, options, chosen, onChange }: {
   label: string; options: string[]; chosen: string[]; onChange: (next: string[]) => void;
 }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const toggle = (value: string) =>
     onChange(chosen.includes(value) ? chosen.filter((v) => v !== value) : [...chosen, value]);
+  const CLEAR = '\u0000clear';
+  const menu = (
+    <Menu style={{ maxHeight: 360, overflowY: 'auto' }}
+      onClickMenuItem={(key) => { if (key === CLEAR) onChange([]); else toggle(key); return false; }}>
+      {options.length === 0 && <Menu.Item key="\u0000none" disabled>Nothing to filter yet</Menu.Item>}
+      {options.map((o) => (
+        <Menu.Item key={o}>
+          <Checkbox checked={chosen.includes(o)} style={{ marginRight: 8, pointerEvents: 'none' }} />
+          <span style={{ ...mono, fontSize: 13 }}>{o}</span>
+        </Menu.Item>
+      ))}
+      {chosen.length > 0 && <Divider style={{ margin: '4px 0' }} />}
+      {chosen.length > 0 && <Menu.Item key={CLEAR}>Clear filter</Menu.Item>}
+    </Menu>
+  );
+  const name = `Filter by ${label.toLowerCase()}`;
   return (
-    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
       <span>{label}</span>
-      <Tooltip title={`Filter by ${label.toLowerCase()}`} placement="top" arrow>
-        <IconButton size="small" aria-label={`Filter by ${label.toLowerCase()}`} onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ color: ACCENT, opacity: chosen.length ? 1 : 0.7 }}>
-          <ListFilter size={16} />
-        </IconButton>
-      </Tooltip>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
-        {options.length === 0 && <MenuItem disabled>Nothing to filter yet</MenuItem>}
-        {options.map((o) => (
-          <MenuItem key={o} dense onClick={() => toggle(o)}>
-            <Checkbox size="small" checked={chosen.includes(o)} sx={{ p: 0.5, mr: 1 }} />
-            <ListItemText primary={o} slotProps={{ primary: { sx: { fontFamily: 'monospace', fontSize: 13 } } }} />
-          </MenuItem>
-        ))}
-        {chosen.length > 0 && [
-          <Divider key="rule" />,
-          <MenuItem key="clear" dense onClick={() => onChange([])}>Clear filter</MenuItem>,
-        ]}
-      </Menu>
-    </Stack>
+      <Dropdown droplist={menu} trigger="click" position="bl">
+        <Button type="text" size="mini" shape="circle" aria-label={name} title={name}
+          icon={<ListFilter size={16} />} style={{ color: ACCENT, opacity: chosen.length ? 1 : 0.7 }} />
+      </Dropdown>
+    </div>
   );
 }
 
@@ -267,7 +264,7 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
       ['agent', record.agent],
       ['user', record.user ?? '—'],
       ['action', record.op],
-      ['status', record.error ? `${status(record).toLowerCase()} · ${record.error}` : 'success'],
+      ['status', record.error ? `${status(record).toLowerCase()} (${record.error})` : 'success'],
       ['spaces', record.spaces.join(', ') || '—'],
       ['documents', record.document_ids.join(', ') || '—'],
     ];
@@ -291,23 +288,23 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
     }
   };
   return (
-    <Stack spacing={2}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
         <StatusChip value={status(record)} />
-        <Button size="small" variant="outlined" startIcon={<Copy size={16} />} onClick={copy}>
+        <Button size="small" type="outline" icon={<Copy size={16} />} onClick={copy}>
           {copied ? 'Copied' : 'Copy as JSON'}
         </Button>
-      </Stack>
-      <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', columnGap: 3,
-        rowGap: 1, fontFamily: 'monospace', fontSize: 14 }}>
+      </div>
+      <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', columnGap: 24,
+        rowGap: 8, fontFamily: 'var(--cx-mono)', fontSize: 14, color: 'var(--color-text-1)' }}>
         {fields.map(([key, value]) => (
           <Fragment key={key}>
-            <Box component="dt" sx={{ color: 'text.secondary' }}>{key}</Box>
-            <Box component="dd" sx={{ m: 0, wordBreak: 'break-all' }}>{value}</Box>
+            <dt style={{ color: 'var(--color-text-2)' }}>{key}</dt>
+            <dd style={{ margin: 0, wordBreak: 'break-all' }}>{value}</dd>
           </Fragment>
         ))}
-      </Box>
-    </Stack>
+      </dl>
+    </Space>
   );
 }
 
@@ -315,15 +312,15 @@ function Json({ value }: { value: unknown }) {
   const text = JSON.stringify(value, null, 2);
   const parts = text.split(/("(?:[^"\\]|\\.)*")(\s*:)?/g);
   return (
-    <Box component="pre" sx={{ m: 0, pl: 1.5, borderLeft: 1, borderColor: 'divider', font: 'inherit', whiteSpace: 'pre-wrap' }}>
+    <pre style={{ margin: 0, paddingLeft: 12, borderLeft: '1px solid var(--color-border-2)', font: 'inherit', whiteSpace: 'pre-wrap' }}>
       {parts.map((part, i) => {
         if (part === undefined || part === '') return null;
         if (i % 3 === 1) {
           const isKey = parts[i + 1] !== undefined;
-          return <Box key={i} component="span" sx={isKey ? { fontWeight: 700 } : { color: ACCENT }}>{part}</Box>;
+          return <span key={i} style={isKey ? { fontWeight: 700 } : { color: ACCENT }}>{part}</span>;
         }
         return <Fragment key={i}>{part}</Fragment>;
       })}
-    </Box>
+    </pre>
   );
 }

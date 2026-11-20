@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Avatar, Box, Button, Chip, ListingTable, Stack, Tooltip, Typography } from '@wso2/oxygen-ui';
-import { Camera, Database, Eye, Plus, RefreshCw } from '@wso2/oxygen-ui-icons-react';
+import { Alert, Avatar, Button, Space, Table, Tag, Tooltip, Typography } from '@arco-design/web-react';
+import type { ColumnProps } from '@arco-design/web-react/es/Table';
+import { Camera, Database, Eye, Plus, RefreshCw } from '../icons';
 import { api, type Status, useApi, useLive } from '../api';
 import { ListShell, ACCENT, tint, Page, relativeTime, useGo, useListing, useNotice, rowAction } from '../ui';
 import SpaceForm from './SpaceForm';
@@ -19,6 +20,8 @@ export default function Spaces({ id }: { id?: string }) {
   }
   return <SpaceView id={id} />;
 }
+
+type SpaceRow = Status['spaces'][number];
 
 function SpaceList() {
   const status = useApi<Status>('/admin/status');
@@ -44,86 +47,83 @@ function SpaceList() {
     status.reload();
   };
 
+  const columns: ColumnProps<SpaceRow>[] = [
+    {
+      title: 'Name', key: 'name', dataIndex: 'name', width: '40%', ...list.sortable('name'),
+      render: (_, space) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <Avatar shape="square" size={36} style={{ fontSize: 16, backgroundColor: tint(0.12), color: ACCENT, flexShrink: 0 }}>
+            {(space.name ?? space.space_id).charAt(0).toUpperCase()}
+          </Avatar>
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text style={{ display: 'block', fontWeight: 500 }}>{space.name ?? space.space_id}</Typography.Text>
+            <Typography.Text type="secondary" style={{
+              display: 'block', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            }}>
+              {space.description || space.space_id}
+            </Typography.Text>
+          </div>
+        </div>
+      ),
+    },
+    { title: 'Documents', key: 'documents', dataIndex: 'documents', ...list.sortable('documents'), render: (_, space) => space.document_count },
+    {
+      title: 'Version', key: 'version',
+      render: (_, space) => (
+        <Space size={4}>
+          <Tag size="small" bordered>{space.version ?? 'Unversioned'}</Tag>
+          {space.pinned && <Tooltip content="Rolled back; syncs are paused"><Tag size="small" color="orange">Pinned</Tag></Tooltip>}
+        </Space>
+      ),
+    },
+    {
+      title: 'Last sync', key: 'synced', dataIndex: 'synced', ...list.sortable('synced'),
+      render: (_, space) => (space.last_sync?.failed_connectors?.length
+        ? <Tooltip content={space.last_sync.failed_connectors.join(', ')}><Tag size="small" color="red">Failed</Tag></Tooltip>
+        : relativeTime(space.last_sync?.synced_at)),
+    },
+    {
+      title: <span hidden>Actions</span>, key: 'actions', align: 'right', width: 220,
+      render: (_, space) => (
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Space size={8}>
+            <Button type="outline" size="small" icon={<Camera size={14} />} onClick={() => snapshot(space.space_id)}>Snapshot</Button>
+            <Button type="outline" size="small" icon={<Eye size={14} />} onClick={() => go('spaces', space.space_id)}>View</Button>
+          </Space>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <Page title="Spaces" icon={<Database size={22} />}
       description="The collections your agents search, with their documents, files, connectors and versions. Updates arrive live."
       actions={
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<RefreshCw size={16} />}
+        <>
+          <Button type="secondary" icon={<RefreshCw size={16} />}
             onClick={() => notify(api('/admin/console/sync', 'POST', {}), 'Syncing every space in the background')}>
             Sync All
           </Button>
-          <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button>
-        </Stack>
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button>
+        </>
       }>
       {!!removed.data?.spaces.length && (
-        <Alert severity="info">
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' } }} useFlexGap>
+        <Alert type="info" content={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span>Removed spaces the gateway started with can be restored with their original setup.</span>
             {removed.data.spaces.map((id) => (
-              <Button key={id} size="small" variant="outlined" onClick={() => restore(id)}>Restore {id}</Button>
+              <Button key={id} size="small" type="outline" onClick={() => restore(id)}>Restore {id}</Button>
             ))}
-          </Stack>
-        </Alert>
+          </div>
+        } />
       )}
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         empty={{ illustration: <Database size={64} />, title: 'No spaces yet',
           description: 'Create a space, add files or connectors, and choose who may read it.',
-          action: <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button> }}>
-        <ListingTable.Container disablePaper>
-          <ListingTable variant="card">
-            <ListingTable.Head>
-              <ListingTable.Row>
-                <ListingTable.Cell width="40%">{list.sortLabel('name', 'Name')}</ListingTable.Cell>
-                <ListingTable.Cell>{list.sortLabel('documents', 'Documents')}</ListingTable.Cell>
-                <ListingTable.Cell>Version</ListingTable.Cell>
-                <ListingTable.Cell>{list.sortLabel('synced', 'Last sync')}</ListingTable.Cell>
-                <ListingTable.Cell align="right" width="200px" />
-              </ListingTable.Row>
-            </ListingTable.Head>
-            <ListingTable.Body>
-              {list.rows.map((space) => (
-                <ListingTable.Row key={space.space_id} variant="card" hover {...rowAction(() => go('spaces', space.space_id))}>
-                  <ListingTable.Cell>
-                    <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                      <Avatar variant="rounded" sx={{ width: 36, height: 36, fontSize: 16, bgcolor: tint(0.12), color: ACCENT }}>
-                        {(space.name ?? space.space_id).charAt(0).toUpperCase()}
-                      </Avatar>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" fontWeight={500}>{space.name ?? space.space_id}</Typography>
-                        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-                          {space.description || space.space_id}
-                        </Typography>
-                      </Box>
-                    </Stack>
-                  </ListingTable.Cell>
-                  <ListingTable.Cell>{space.document_count}</ListingTable.Cell>
-                  <ListingTable.Cell>
-                    <Stack direction="row" spacing={0.5}>
-                      <Chip size="small" variant="outlined" label={space.version ?? 'Unversioned'} />
-                      {space.pinned && <Tooltip title="Rolled back; syncs are paused"><Chip size="small" color="warning" label="Pinned" /></Tooltip>}
-                    </Stack>
-                  </ListingTable.Cell>
-                  <ListingTable.Cell>
-                    {space.last_sync?.failed_connectors?.length
-                      ? <Tooltip title={space.last_sync.failed_connectors.join(', ')}><Chip size="small" color="error" label="Failed" /></Tooltip>
-                      : relativeTime(space.last_sync?.synced_at)}
-                  </ListingTable.Cell>
-                  <ListingTable.Cell align="right" onClick={(e) => e.stopPropagation()}>
-                    <ListingTable.RowActions visibility="hover">
-                      <Button variant="outlined" size="small" startIcon={<Camera size={14} />}
-                        onClick={() => snapshot(space.space_id)}>Snapshot</Button>
-                      <Button variant="outlined" size="small" startIcon={<Eye size={14} />}
-                        onClick={() => go('spaces', space.space_id)}>View</Button>
-                    </ListingTable.RowActions>
-                  </ListingTable.Cell>
-                </ListingTable.Row>
-              ))}
-            </ListingTable.Body>
-          </ListingTable>
-        </ListingTable.Container>
-        {list.pagination}
+          action: <Button type="primary" icon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button> }}>
+        <Table rowKey="space_id" columns={columns} {...list.tableProps}
+          onRow={(space) => rowAction(() => go('spaces', space.space_id))} />
       </ListShell>
       {element}
     </Page>

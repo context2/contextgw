@@ -1,12 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Autocomplete, Box, Button, Card, CardContent, Chip, Form, Grid, IconButton, ListingTable,
-  MenuItem, Skeleton, Stack, TextField, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
+  Alert, Button, Card, Empty, Form, Grid, Input, InputNumber, Select, Skeleton, Space, Tag, Tooltip, Typography,
+} from '@arco-design/web-react';
 import {
   Braces, Check, Database, FileText, Folder, GitBranch, Globe, Plug, Plus, Trash, Upload, X,
-} from '@wso2/oxygen-ui-icons-react';
-import { type ReactNode, useEffect, useState } from 'react';
+} from '../icons';
+import {
+  type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, useEffect, useState,
+} from 'react';
 import { api, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
 import { ACCENT, IconTile, Accent, Page, useGo, useNotice } from '../ui';
 
@@ -22,17 +23,26 @@ const CHUNKERS = [
   { value: 'whole', label: 'Whole document', hint: 'Tickets and threads', size: 8000, overlap: 400 },
   { value: 'code', label: 'By definition', hint: 'Source code', size: 2400, overlap: 0 },
 ];
-const sizeOf = (text: string) => (text.trim() === '' ? null : Math.round(Number(text)));
+const sizeOf = (value: number | undefined) => (value == null || Number.isNaN(value) ? null : Math.round(value));
 const EMPTY: SpaceConfig = { space_id: '', name: '', description: '', read: [], write: [], chunker: 'headings', sources: [] };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+const CAPTION: CSSProperties = { fontSize: 12 };
+const MONO_LINE: CSSProperties = {
+  display: 'block', fontSize: 12, fontFamily: 'var(--cx-mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+};
+const FormDiv = (props: HTMLAttributes<HTMLDivElement>) => <div {...props} />;
+const optional = (label: string) => (
+  <>{label} <Typography.Text type="secondary" style={{ fontWeight: 400 }}>(optional)</Typography.Text></>
+);
 
 export const sourceInfo = (type: string) => SOURCES.find((s) => s.type === type) ?? SOURCES[0];
 export function sourceSummary(s: SourceConfig): string {
   if (s.type === 'upload') return 'Files uploaded in the console';
   if (s.type === 'files') return s.path;
   if (s.type === 'github') return `${s.repo}${s.path ? `/${s.path}` : ''} @ ${s.ref ?? 'main'}`;
-  if (s.type === 'confluence') return `${s.base_url} · ${s.space_key}`;
-  return `${s.name} · ${s.url}`;
+  if (s.type === 'confluence') return `${s.space_key} on ${s.base_url}`;
+  return `${s.name} (${s.url})`;
 }
 
 export function spaceConfig(space: SpaceDetail): SpaceConfig {
@@ -42,6 +52,15 @@ export function spaceConfig(space: SpaceDetail): SpaceConfig {
     sources: space.editable_sources,
     inherited: space.inherited_sources.filter((s) => s.kept).map((s) => s.index),
   };
+}
+
+function SourceCard({ children, dim }: { children: ReactNode; dim?: boolean }) {
+  return (
+    <Card bordered style={{ opacity: dim ? 0.6 : 1 }}
+      bodyStyle={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px' }}>
+      {children}
+    </Card>
+  );
 }
 
 export default function SpaceForm({ id }: { id?: string }) {
@@ -93,157 +112,167 @@ export default function SpaceForm({ id }: { id?: string }) {
     }
   };
 
-  if (id && existing.loading && !space) return <Page title="Edit Space" icon={<Database size={22} />} description=""><Skeleton variant="rounded" height={400} /></Page>;
+  if (id && existing.loading && !space) {
+    return (
+      <Page title="Edit Space" icon={<Database size={22} />} description="">
+        <Card bordered><Skeleton animation text={{ rows: 8 }} /></Card>
+      </Page>
+    );
+  }
+
+  const nameError = tried && !form.name.trim();
+  const idError = tried && !form.space_id;
 
   return (
     <Page title={id ? `Edit ${space?.name ?? id}` : 'Create Space'} icon={<Database size={22} />}
       description={id ? 'Change who may use this space and where its documents come from.'
         : 'A space is a collection your agents search, with its own access rules, files and connectors.'}
       back={{ label: id ? space?.name ?? id : 'Spaces', onClick: back }}>
-      {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+      {error && <Alert type="error" content={error} closable onClose={() => setError('')} />}
 
-      <Form.Section>
-        <Form.Subheader>Basics</Form.Subheader>
-        <Grid container spacing={2} sx={{ mt: 1 }}>
-          <Grid size={{ xs: 12, md: 6, xl: 4 }}>
-            <TextField label="Name" labelPlacement="top" fullWidth required placeholder="e.g. People handbook" value={form.name}
-              error={tried && !form.name.trim()} helperText={tried && !form.name.trim() ? 'Enter a name.' : undefined}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value, space_id: id || touchedId ? f.space_id : slug(e.target.value) }))} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6, xl: 4 }}>
-            <TextField label="Space ID" labelPlacement="top" fullWidth placeholder="e.g. handbook" value={form.space_id}
-              disabled={!!id} required error={tried && !form.space_id}
-              helperText={tried && !form.space_id ? 'Enter an id.' : id ? 'An id cannot change.' : 'Lowercase letters, numbers and dashes.'}
-              onChange={(e) => { setTouchedId(true); set('space_id', slug(e.target.value)); }} />
-          </Grid>
-          <Grid size={{ xs: 12, xl: 8 }}>
-            <TextField label="Description" labelPlacement="top" optional fullWidth multiline minRows={2}
-              placeholder="e.g. Leave, benefits and travel policies for everyone" value={form.description}
-              onChange={(e) => set('description', e.target.value)} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6, xl: 4 }}>
-            <TextField label="Chunking" labelPlacement="top" select fullWidth value={form.chunker}
-              onChange={(e) => set('chunker', e.target.value as SpaceConfig['chunker'])}
-              helperText="How documents are split into passages for search.">
-              {CHUNKERS.map((c) => <MenuItem key={c.value} value={c.value}>{c.label} · {c.hint}</MenuItem>)}
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3, xl: 2 }}>
-            <TextField label="Chunk Size" labelPlacement="top" optional fullWidth type="number"
-              placeholder={chunking.size.toLocaleString()} value={form.chunk_size ?? ''}
-              onChange={(e) => set('chunk_size', sizeOf(e.target.value))} error={!!problems.chunk_size}
-              helperText={problems.chunk_size ?? 'Characters per passage. Empty uses the default.'}
-              slotProps={{ htmlInput: { min: 200, max: 20000, step: 100 } }} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3, xl: 2 }}>
-            <TextField label="Overlap" labelPlacement="top" optional fullWidth type="number"
-              placeholder={chunking.overlap.toLocaleString()} value={form.chunk_overlap ?? ''}
-              onChange={(e) => set('chunk_overlap', sizeOf(e.target.value))} error={!!problems.chunk_overlap}
-              helperText={problems.chunk_overlap ?? 'Characters shared by neighbouring passages.'}
-              slotProps={{ htmlInput: { min: 0, max: 5000, step: 50 } }} />
-          </Grid>
-        </Grid>
-      </Form.Section>
+      <Form layout="vertical" wrapper={FormDiv}>
+        <Space direction="vertical" size={24} style={{ width: '100%' }}>
+          <Card bordered title="Basics">
+            <Grid.Row gutter={16}>
+              <Grid.Col xs={24} md={12} xl={8}>
+                <Form.Item label="Name" required validateStatus={nameError ? 'error' : undefined}
+                  help={nameError ? 'Enter a name.' : undefined}>
+                  <Input placeholder="e.g. People handbook" value={form.name} error={nameError}
+                    onChange={(value) => setForm((f) => ({ ...f, name: value, space_id: id || touchedId ? f.space_id : slug(value) }))} />
+                </Form.Item>
+              </Grid.Col>
+              <Grid.Col xs={24} md={12} xl={8}>
+                <Form.Item label="Space ID" required validateStatus={idError ? 'error' : undefined}
+                  help={idError ? 'Enter an id.' : undefined}
+                  extra={idError ? undefined : id ? 'An id cannot change.' : 'Lowercase letters, numbers and dashes.'}>
+                  <Input placeholder="e.g. handbook" value={form.space_id} disabled={!!id} error={idError}
+                    onChange={(value) => { setTouchedId(true); set('space_id', slug(value)); }} />
+                </Form.Item>
+              </Grid.Col>
+              <Grid.Col xs={24} xl={16}>
+                <Form.Item label={optional('Description')}>
+                  <Input.TextArea autoSize={{ minRows: 2 }} placeholder="e.g. Leave, benefits and travel policies for everyone"
+                    value={form.description} onChange={(value) => set('description', value)} />
+                </Form.Item>
+              </Grid.Col>
+              <Grid.Col xs={24} md={12} xl={8}>
+                <Form.Item label="Chunking" extra="How documents are split into passages for search.">
+                  <Select value={form.chunker} onChange={(value) => set('chunker', value as SpaceConfig['chunker'])}>
+                    {CHUNKERS.map((c) => <Select.Option key={c.value} value={c.value}>{c.label} ({c.hint})</Select.Option>)}
+                  </Select>
+                </Form.Item>
+              </Grid.Col>
+              <Grid.Col xs={24} sm={12} md={6} xl={4}>
+                <Form.Item label={optional('Chunk Size')} validateStatus={problems.chunk_size ? 'error' : undefined}
+                  help={problems.chunk_size} extra={problems.chunk_size ? undefined : 'Characters per passage. Empty uses the default.'}>
+                  <InputNumber placeholder={chunking.size.toLocaleString()} step={100} error={!!problems.chunk_size}
+                    value={form.chunk_size ?? undefined} onChange={(value) => set('chunk_size', sizeOf(value))} />
+                </Form.Item>
+              </Grid.Col>
+              <Grid.Col xs={24} sm={12} md={6} xl={4}>
+                <Form.Item label={optional('Overlap')} validateStatus={problems.chunk_overlap ? 'error' : undefined}
+                  help={problems.chunk_overlap} extra={problems.chunk_overlap ? undefined : 'Characters shared by neighbouring passages.'}>
+                  <InputNumber placeholder={chunking.overlap.toLocaleString()} step={50} error={!!problems.chunk_overlap}
+                    value={form.chunk_overlap ?? undefined} onChange={(value) => set('chunk_overlap', sizeOf(value))} />
+                </Form.Item>
+              </Grid.Col>
+            </Grid.Row>
+          </Card>
 
-      <Form.Section>
-        <Form.Subheader>Access</Form.Subheader>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Grants are <code>group:name</code>, <code>role:name</code>, <code>agent:id</code>, <code>user:id</code> or
-          <code> *</code> for everyone. Documents can narrow reading further.
-        </Typography>
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, xl: 8 }}>
-            <Grants label="Who may read" required error={tried && form.read.length === 0} value={form.read} onChange={(v) => set('read', v)} placeholder="e.g. group:engineering" />
-          </Grid>
-          <Grid size={{ xs: 12, xl: 8 }}>
-            <Grants label="Who may write" optional value={form.write} onChange={(v) => set('write', v)}
-              placeholder="e.g. group:cx-admins" />
-          </Grid>
-        </Grid>
-      </Form.Section>
+          <Card bordered title="Access">
+            <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+              Grants are <code>group:name</code>, <code>role:name</code>, <code>agent:id</code>, <code>user:id</code> or
+              <code> *</code> for everyone. Documents can narrow reading further.
+            </Typography.Paragraph>
+            <Grid.Row gutter={16}>
+              <Grid.Col xs={24} xl={16}>
+                <Grants label="Who may read" required error={tried && form.read.length === 0} value={form.read} onChange={(v) => set('read', v)} placeholder="e.g. group:engineering" />
+              </Grid.Col>
+              <Grid.Col xs={24} xl={16}>
+                <Grants label="Who may write" optional value={form.write} onChange={(v) => set('write', v)}
+                  placeholder="e.g. group:cx-admins" />
+              </Grid.Col>
+            </Grid.Row>
+          </Card>
 
-      <Form.Section>
-        <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <Stack spacing={0.5}>
-            <Form.Subheader>Connectors</Form.Subheader>
-            <Typography variant="body2" color="text.secondary">
+          <Card bordered title="Connectors" extra={
+            <Button type="outline" size="small" icon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
+              Add connector
+            </Button>
+          }>
+            <Typography.Paragraph type="secondary" style={{ marginTop: 0, marginBottom: 0 }}>
               External systems this space syncs documents from. A version is served only if every connector succeeds.
               To add your own files, use the space's Files tab.
-            </Typography>
-          </Stack>
-          <Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}
-            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-            Add connector
-          </Button>
-        </Stack>
-        {inherited.length > 0 && (
-          <Stack spacing={1.25} sx={{ mt: 2 }}>
-            {inherited.map((s) => {
-              const keep = (form.inherited ?? []).includes(s.index);
-              return (
-                <Card key={s.index} variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1.25,
-                  opacity: keep ? 1 : 0.6 }}>
-                  <IconTile size={36}>{sourceInfo(s.type).icon}</IconTile>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <Typography variant="body2" fontWeight={600}>{sourceInfo(s.type).label}</Typography>
-                      <Chip size="small" variant="outlined" label="Original" />
-                    </Stack>
-                    <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontFamily: 'monospace' }}>
-                      {s.target ?? '—'}
-                    </Typography>
-                  </Box>
-                  {keep ? (
-                    <Tooltip title="Disconnect" placement="top" arrow>
-                      <IconButton size="small" aria-label={`Disconnect ${sourceInfo(s.type).label} source`}
-                        onClick={() => set('inherited', (form.inherited ?? []).filter((i) => i !== s.index))}>
-                        <Accent><Trash size={14} /></Accent>
-                      </IconButton>
+            </Typography.Paragraph>
+            {inherited.length > 0 && (
+              <Space direction="vertical" size={10} style={{ width: '100%', marginTop: 16 }}>
+                {inherited.map((s) => {
+                  const keep = (form.inherited ?? []).includes(s.index);
+                  return (
+                    <SourceCard key={s.index} dim={!keep}>
+                      <IconTile size={36}>{sourceInfo(s.type).icon}</IconTile>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <Space size={8} align="center">
+                          <Typography.Text bold>{sourceInfo(s.type).label}</Typography.Text>
+                          <Tag size="small" bordered>Original</Tag>
+                        </Space>
+                        <Typography.Text type="secondary" style={MONO_LINE}>{s.target ?? '—'}</Typography.Text>
+                      </div>
+                      {keep ? (
+                        <Tooltip content="Disconnect" position="top">
+                          <Button size="small" type="text" aria-label={`Disconnect ${sourceInfo(s.type).label} source`}
+                            icon={<Trash size={14} />}
+                            onClick={() => set('inherited', (form.inherited ?? []).filter((i) => i !== s.index))} />
+                        </Tooltip>
+                      ) : (
+                        <Button size="small" type="outline" onClick={() => set('inherited', [...(form.inherited ?? []), s.index])}>
+                          Reconnect
+                        </Button>
+                      )}
+                    </SourceCard>
+                  );
+                })}
+              </Space>
+            )}
+            {adding && connectors.length === 0 && inherited.length === 0 ? null : connectors.length === 0 && inherited.length === 0 ? (
+              <div style={{ marginTop: 16, border: '1px dashed var(--color-border-2)', borderRadius: 4 }}>
+                <Empty icon={<Accent><Plug size={48} /></Accent>} description={
+                  <Space direction="vertical" size={4} align="center">
+                    <Typography.Text bold>No connectors yet</Typography.Text>
+                    <Typography.Text type="secondary">
+                      Without one, documents arrive from uploads on the Files tab, or when agents or events push them.
+                    </Typography.Text>
+                  </Space>
+                } />
+              </div>
+            ) : connectors.length > 0 && (
+              <Space direction="vertical" size={10} style={{ width: '100%', marginTop: 16 }}>
+                {connectors.map(({ s, i }) => (
+                  <SourceCard key={i}>
+                    <IconTile size={36}>{sourceInfo(s.type).icon}</IconTile>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <Typography.Text bold>{sourceInfo(s.type).label}</Typography.Text>
+                      <Typography.Text type="secondary" style={MONO_LINE}>{sourceSummary(s)}</Typography.Text>
+                    </div>
+                    <Tooltip content="Remove" position="top">
+                      <Button size="small" type="text" aria-label={`Remove ${sourceInfo(s.type).label} source`}
+                        icon={<Trash size={14} />}
+                        onClick={() => set('sources', form.sources.filter((_, j) => j !== i))} />
                     </Tooltip>
-                  ) : (
-                    <Button size="small" variant="outlined" onClick={() => set('inherited', [...(form.inherited ?? []), s.index])}>
-                      Reconnect
-                    </Button>
-                  )}
-                </Card>
-              );
-            })}
-          </Stack>
-        )}
-        {adding && connectors.length === 0 && inherited.length === 0 ? null : connectors.length === 0 && inherited.length === 0 ? (
-          <Box sx={{ mt: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}>
-            <ListingTable.EmptyState illustration={<Accent><Plug size={48} /></Accent>} title="No connectors yet"
-              description="Without one, documents arrive from uploads on the Files tab, or when agents or events push them." />
-          </Box>
-        ) : connectors.length > 0 && (
-          <Stack spacing={1.25} sx={{ mt: 2 }}>
-            {connectors.map(({ s, i }) => (
-              <Card key={i} variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1.25 }}>
-                <IconTile size={36}>{sourceInfo(s.type).icon}</IconTile>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" fontWeight={600}>{sourceInfo(s.type).label}</Typography>
-                  <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontFamily: 'monospace' }}>
-                    {sourceSummary(s)}
-                  </Typography>
-                </Box>
-                <Tooltip title="Remove" placement="top" arrow>
-                  <IconButton size="small" aria-label={`Remove ${sourceInfo(s.type).label} source`}
-                    onClick={() => set('sources', form.sources.filter((_, j) => j !== i))}>
-                    <Accent><Trash size={14} /></Accent>
-                  </IconButton>
-                </Tooltip>
-              </Card>
-            ))}
-          </Stack>
-        )}
-        <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
-          onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
-      </Form.Section>
+                  </SourceCard>
+                ))}
+              </Space>
+            )}
+            <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
+              onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
+          </Card>
+        </Space>
+      </Form>
 
-      <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-start' }}>
-        <Button variant="contained" disabled={saving} loading={saving} onClick={save}>{id ? 'Save changes' : 'Create space'}</Button>
-        <Button variant="outlined" disabled={saving} onClick={back}>Cancel</Button>
-      </Stack>
+      <Space size={8}>
+        <Button type="primary" disabled={saving} loading={saving} onClick={save}>{id ? 'Save changes' : 'Create space'}</Button>
+        <Button type="secondary" disabled={saving} onClick={back}>Cancel</Button>
+      </Space>
 
       {element}
     </Page>
@@ -263,30 +292,40 @@ export function Grants(props: { label: string; value: string[]; onChange: (v: st
   const seen = new Map((known.data?.grants ?? []).map((g) => [g.grant, g.from]));
   const order = ['Everyone', ...KINDS.map(([, k]) => k), 'Other'];
   const options = ['*', ...seen.keys()].sort((a, b) => order.indexOf(kindOf(a)) - order.indexOf(kindOf(b)) || a.localeCompare(b));
+  const groups = order.map((kind) => [kind, options.filter((o) => kindOf(o) === kind)] as const).filter(([, list]) => list.length);
   return (
-    <Autocomplete multiple freeSolo options={options} value={props.value} groupBy={kindOf} filterSelectedOptions
-      onChange={(_e, value) => props.onChange([...new Set((value as string[]).map(normalize).filter(Boolean))])}
-      renderOption={(optionProps, option) => {
-        const { key, ...rest } = optionProps as typeof optionProps & { key: string };
-        return (
-          <li key={key} {...rest}>
-            <Box>
-              <Typography variant="body2">{option === '*' ? 'Everyone with a valid token (*)' : option}</Typography>
-              {seen.has(option) && <Typography variant="caption" color="text.secondary">{SEEN[seen.get(option)!]}</Typography>}
-            </Box>
-          </li>
-        );
-      }}
-      renderValue={(value, getItemProps) => value.map((option, index) => {
-        const { key, ...rest } = getItemProps({ index });
-        return <Chip key={key} size="small" label={option === '*' ? 'Everyone (*)' : option} {...rest} />;
-      })}
-      renderInput={(params) => (
-        <TextField {...params} label={props.label} labelPlacement="top" optional={props.optional} required={props.required} error={props.error}
-          placeholder={props.value.length ? '' : props.placeholder}
-          helperText={props.error ? 'Add at least one grant, such as * for everyone.'
-            : 'Pick a known name, or type group:, role:, agent: or user: and a name, then press Enter. A plain name is a group.'} />
-      )} />
+    <Form layout="vertical" wrapper={FormDiv}>
+      <Form.Item label={props.optional ? optional(props.label) : props.label} required={props.required}
+        validateStatus={props.error ? 'error' : undefined}
+        help={props.error ? 'Add at least one grant, such as * for everyone.' : undefined}
+        extra={props.error ? undefined
+          : 'Pick a known name, or type group:, role:, agent: or user: and a name, then press Enter. A plain name is a group.'}>
+        <Select mode="multiple" allowCreate showSearch allowClear value={props.value} error={props.error}
+          aria-label={props.label} placeholder={props.value.length ? '' : props.placeholder}
+          filterOption={(input, option) => String((option.props as { value: string }).value).toLowerCase().includes(input.trim().toLowerCase())}
+          onChange={(value: string[]) => props.onChange([...new Set(value.map(normalize).filter(Boolean))])}
+          renderTag={({ value, closable, onClose }) => (
+            <Tag key={String(value)} size="small" closable={closable} onClose={onClose} style={{ margin: '2px 4px 2px 0' }}>
+              {value === '*' ? 'Everyone (*)' : String(value)}
+            </Tag>
+          )}>
+          {groups.map(([kind, list]) => (
+            <Select.OptGroup key={kind} label={kind}>
+              {list.map((option) => (
+                <Select.Option key={option} value={option}>
+                  <div style={{ lineHeight: 1.4, padding: '4px 0' }}>
+                    <div>{option === '*' ? 'Everyone with a valid token (*)' : option}</div>
+                    {seen.has(option) && (
+                      <Typography.Text type="secondary" style={CAPTION}>{SEEN[seen.get(option)!]}</Typography.Text>
+                    )}
+                  </div>
+                </Select.Option>
+              ))}
+            </Select.OptGroup>
+          ))}
+        </Select>
+      </Form.Item>
+    </Form>
   );
 }
 
@@ -349,71 +388,89 @@ export function AddSource(props: {
 
   if (!props.open) return null;
   return (
-    <Card variant="outlined" component="section" aria-label="Add connector" sx={{ mt: 2, borderColor: ACCENT, borderWidth: 1.5 }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', px: 2.5, py: 1.75, borderBottom: 1, borderColor: 'divider' }}>
-        <IconTile size={36}>{type ? sourceInfo(type).icon : <Plug size={18} />}</IconTile>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="body2" fontWeight={600}>{type ? `Add a ${sourceInfo(type).label} connector` : 'Add a connector'}</Typography>
-          <Typography variant="caption" color="text.secondary">
-            {type ? sourceInfo(type).description : 'Choose the external system to sync documents from.'}
-          </Typography>
-        </Box>
-        <Tooltip title="Close" placement="top" arrow>
-          <IconButton size="small" aria-label="Close" onClick={close}><Accent><X size={16} /></Accent></IconButton>
-        </Tooltip>
-      </Stack>
-      <Box sx={{ p: 2.5 }}>
-        {!type ? (
-          <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-            {SOURCES.filter((s) => s.type !== 'upload' && s.type !== 'files').map((s) => (
-              <Form.CardButton key={s.type} sx={{ width: '100%', justifyContent: 'flex-start' }}
-                onClick={() => setType(s.type)}>
-                <CardContent>
-                  <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+    <section aria-label="Add connector" style={{ marginTop: 16 }}>
+      <Card bordered style={{ borderColor: ACCENT, borderWidth: 1.5 }} bodyStyle={{ padding: 0 }}>
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px', borderBottom: '1px solid var(--color-border-2)',
+        }}>
+          <IconTile size={36}>{type ? sourceInfo(type).icon : <Plug size={18} />}</IconTile>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Typography.Text bold style={{ display: 'block' }}>
+              {type ? `Add a ${sourceInfo(type).label} connector` : 'Add a connector'}
+            </Typography.Text>
+            <Typography.Text type="secondary" style={CAPTION}>
+              {type ? sourceInfo(type).description : 'Choose the external system to sync documents from.'}
+            </Typography.Text>
+          </div>
+          <Tooltip content="Close" position="top">
+            <Button size="small" type="text" aria-label="Close" icon={<X size={16} />} onClick={close} />
+          </Tooltip>
+        </div>
+        <div style={{ padding: 20 }}>
+          {!type ? (
+            <Grid.Row gutter={[10, 10]}>
+              {SOURCES.filter((s) => s.type !== 'upload' && s.type !== 'files').map((s) => (
+                <Grid.Col key={s.type} xs={24} md={12}>
+                  <Card bordered hoverable role="button" tabIndex={0} style={{ cursor: 'pointer', height: '100%' }}
+                    onClick={() => setType(s.type)}
+                    onKeyDown={(e: KeyboardEvent) => {
+                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setType(s.type); }
+                    }}
+                    bodyStyle={{ display: 'flex', alignItems: 'center', gap: 16, padding: 16 }}>
                     <IconTile>{s.icon}</IconTile>
-                    <Box sx={{ textAlign: 'left' }}>
-                      <Typography variant="body2" fontWeight={600}>{s.label}</Typography>
-                      <Typography variant="caption" color="text.secondary">{s.description}</Typography>
-                    </Box>
-                  </Stack>
-                </CardContent>
-              </Form.CardButton>
-            ))}
-          </Box>
-        ) : (
-          <Stack spacing={2} sx={{ maxWidth: 720 }}>
-            {fields.map((f) => (
-              <TextField key={f.key} label={f.label} labelPlacement="top" optional={f.optional} fullWidth
-                placeholder={f.placeholder} value={draft[f.key] ?? ''}
-                error={!!f.secret && !!draft[f.key]?.trim() && !/^env:[A-Za-z_]\w*$/.test(draft[f.key].trim())}
-                helperText={f.secret ? 'Name an environment variable, as env:NAME. Secrets are never stored.' : undefined}
-                onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
-            ))}
-            {testing && <Skeleton variant="rounded" height={56} />}
-            {test && (test.ok ? (
-              <Alert severity="success" icon={<Check size={18} />}>
-                <Typography variant="body2" fontWeight={600}>
-                  {test.documents.length ? `Connected. The first ${test.documents.length} documents are below.` : 'Connected, but it lists no documents yet.'}
-                </Typography>
-                {test.documents.map((d) => (
-                  <Stack key={d.document_id} direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.5 }}>
-                    <FileText size={14} /><Typography variant="caption">{d.title} ({d.document_id})</Typography>
-                  </Stack>
+                    <div style={{ textAlign: 'left' }}>
+                      <Typography.Text bold style={{ display: 'block' }}>{s.label}</Typography.Text>
+                      <Typography.Text type="secondary" style={CAPTION}>{s.description}</Typography.Text>
+                    </div>
+                  </Card>
+                </Grid.Col>
+              ))}
+            </Grid.Row>
+          ) : (
+            <div style={{ maxWidth: 720 }}>
+              <Form layout="vertical" wrapper={FormDiv}>
+                {fields.map((f) => {
+                  const bad = !!f.secret && !!draft[f.key]?.trim() && !/^env:[A-Za-z_]\w*$/.test(draft[f.key].trim());
+                  return (
+                    <Form.Item key={f.key} label={f.optional ? optional(f.label) : f.label}
+                      validateStatus={bad ? 'error' : undefined}
+                      extra={f.secret ? 'Name an environment variable, as env:NAME. Secrets are never stored.' : undefined}>
+                      <Input placeholder={f.placeholder} value={draft[f.key] ?? ''} error={bad}
+                        onChange={(value) => setDraft({ ...draft, [f.key]: value })} />
+                    </Form.Item>
+                  );
+                })}
+              </Form>
+              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                {testing && <Skeleton animation text={{ rows: 2, width: ['100%', '60%'] }} />}
+                {test && (test.ok ? (
+                  <Alert type="success" icon={<Check size={18} />} content={
+                    <>
+                      <Typography.Text bold>
+                        {test.documents.length ? `Connected. The first ${test.documents.length} documents are below.` : 'Connected, but it lists no documents yet.'}
+                      </Typography.Text>
+                      {test.documents.map((d) => (
+                        <div key={d.document_id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                          <FileText size={14} /><span style={CAPTION}>{d.title} ({d.document_id})</span>
+                        </div>
+                      ))}
+                    </>
+                  } />
+                ) : (
+                  <Alert type="error" icon={<X size={18} />} content={<>Could not connect. {test.error}</>} />
                 ))}
-              </Alert>
-            ) : (
-              <Alert severity="error" icon={<X size={18} />}>Could not connect. {test.error}</Alert>
-            ))}
-            <Stack direction="row" spacing={1}>
-              <Button variant="contained" disabled={!complete} onClick={() => { props.onAdd(toSource(type, draft)); close(); }}>
-                Add source
-              </Button>
-              <Button variant="outlined" disabled={!complete || testing} onClick={runTest}>Test connection</Button>
-              <Button variant="text" onClick={() => { setType(null); setTest(null); }}>Choose another type</Button>
-            </Stack>
-          </Stack>
-        )}
-      </Box>
-    </Card>
+                <Space size={8} wrap>
+                  <Button type="primary" disabled={!complete} onClick={() => { props.onAdd(toSource(type, draft)); close(); }}>
+                    Add source
+                  </Button>
+                  <Button type="outline" disabled={!complete || testing} onClick={runTest}>Test connection</Button>
+                  <Button type="text" onClick={() => { setType(null); setTest(null); }}>Choose another type</Button>
+                </Space>
+              </Space>
+            </div>
+          )}
+        </div>
+      </Card>
+    </section>
   );
 }
