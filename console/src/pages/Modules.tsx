@@ -61,11 +61,6 @@ export function ModulesPanel() {
           <code> pip install "cx[name]"</code>.
         </>} />
       )}
-      {installing && (
-        <div role="progressbar" aria-label={`Installing the ${installing} module`}>
-          <Progress percent={100} animation showText={false} />
-        </div>
-      )}
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search modules"
         empty={{ illustration: <Package size={64} />, title: 'No optional modules', description: 'This build declares no extras.' }}
@@ -143,7 +138,11 @@ function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; i
           Packages: <span style={{ fontFamily: MONO }}>{x.packages.join(', ')}</span>
         </span>
       </div>
-      <Divider style={{ margin: 0 }} />
+      {props.installing ? (
+        <div role="progressbar" aria-label={`Installing the ${x.name} module`} style={{ padding: '0 20px', lineHeight: 0 }}>
+          <Progress percent={100} animation showText={false} size="small" />
+        </div>
+      ) : <Divider style={{ margin: 0 }} />}
       <div style={{ display: 'flex', gap: 12, padding: '10px 20px', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
         {x.installed ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

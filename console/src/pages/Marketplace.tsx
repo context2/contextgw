@@ -242,12 +242,6 @@ export default function Marketplace({ id }: { id?: string }) {
         </Grid.Col>
       </Grid.Row>
 
-      {installing && (
-        <div role="progressbar" aria-label={`Installing the ${installing} module`}>
-          <Progress percent={100} animation showText={false} />
-        </div>
-      )}
-
       <div>
         <Tabs activeTab={category} onChange={(value) => { setCategory(value); list.setSearch(list.search); }}
           aria-label="Categories" style={{ marginBottom: 16 }}>
@@ -269,7 +263,7 @@ export default function Marketplace({ id }: { id?: string }) {
           <Grid.Row gutter={[16, 16]}>
             {list.rows.map((m) => (
               <Grid.Col key={`${m.kind}/${m.name}`} xs={24} md={12} xxl={8}>
-                <PartCard part={m} canInstall={canInstall} busy={!!installing}
+                <PartCard part={m} canInstall={canInstall} installing={!!m.extra && installing === m.extra} busy={!!installing}
                   onOpen={() => open(m)} onInstall={() => setConfirm({ kind: 'install', part: m })}
                   onChain={() => chain(m, true)} onSpaces={() => go('spaces')} onModels={() => go('models')} />
               </Grid.Col>
@@ -285,7 +279,8 @@ export default function Marketplace({ id }: { id?: string }) {
 }
 
 function PartCard(props: {
-  part: Part; canInstall: boolean; busy: boolean; onOpen: () => void; onInstall: () => void; onChain: () => void;
+  part: Part; canInstall: boolean; installing: boolean; busy: boolean; onOpen: () => void; onInstall: () => void;
+  onChain: () => void;
   onSpaces: () => void; onModels: () => void;
 }) {
   const m = props.part;
@@ -294,7 +289,8 @@ function PartCard(props: {
   let action: ReactNode;
   if (needsInstall && props.canInstall) {
     action = (
-      <Button size="small" type="primary" icon={<Download size={14} />} disabled={props.busy} onClick={props.onInstall}>
+      <Button size="small" type="primary" icon={<Download size={14} />} loading={props.installing}
+        disabled={props.busy && !props.installing} onClick={props.onInstall}>
         Install
       </Button>
     );
@@ -332,7 +328,11 @@ function PartCard(props: {
           {info(m).summary}
         </p>
       </div>
-      <Divider style={{ margin: 0 }} />
+      {props.installing ? (
+        <div role="progressbar" aria-label={`Installing the ${m.extra} module`} style={{ padding: '0 20px', lineHeight: 0 }}>
+          <Progress percent={100} animation showText={false} size="small" />
+        </div>
+      ) : <Divider style={{ margin: 0 }} />}
       <div style={{ display: 'flex', gap: 8, padding: '10px 20px', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 }}>
         <span style={{ ...CAPTION, ...ELLIPSIS, minWidth: 0 }}>
           {m.extra ? `Needs the ${m.extra} module` : 'Built in'}
