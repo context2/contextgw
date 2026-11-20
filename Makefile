@@ -31,7 +31,8 @@ smoke:  ## a gateway stack end to end: make smoke GATEWAY=kong
 console:  ## build the web console into console/dist; serve it with console.enabled in cx.yaml
 	cd console && pnpm install --frozen-lockfile && pnpm build
 
-start: install console  ## install everything, build the console, index the spaces and serve on :8080
+start: console  ## install the core only (modules come from the marketplace), build the console, index and serve on :8080
+	python3 -m venv $(VENV) && $(BIN)/pip install -e .
 	$(BIN)/cx reindex
 	$(BIN)/cx serve
 
