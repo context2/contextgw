@@ -583,3 +583,35 @@ def test_vectors_from_an_earlier_model_are_skipped_not_fatal(tmp_path):
     store.upsert([new], [[1.0, 0.0, 0.0]])  # three
     hits = store.search("", [1.0, 0.0, 0.0], ["s"], [["*"]], None, 5)
     assert [chunk.document_id for chunk, _ in hits] == ["new"]
+
+
+def test_issued_tokens_are_listed_revoked_and_renewed(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        body = {"subject": "support-bot", "groups": ["engineering"], "act": "alice", "ttl_hours": 1}
+        made = c.post(f"{BASE}/tokens", json=body, headers=admin).json()
+        agent = {"Authorization": f"Bearer {made['token']}"}
+
+        assert c.get(f"{BASE}/tokens", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
+        listed = c.get(f"{BASE}/tokens", headers=admin).json()["tokens"]
+        mine = next(t for t in listed if t["id"] == made["id"])
+        assert mine["subject"] == "support-bot" and mine["groups"] == ["engineering"] and mine["act"] == "alice"
+        assert mine["status"] == "active"
+        assert made["token"] not in json.dumps(listed)  # the token itself is never stored or shown again
+        assert made["token"] not in (Path(cfg.jwks).parent / "tokens.json").read_text()
+
+        renewed = c.post(f"{BASE}/tokens/{made['id']}/renew", json={"ttl_hours": 2}, headers=admin)
+        assert renewed.status_code == 201 and renewed.json()["expires_in"] == 7200
+        assert renewed.json()["subject"] == "support-bot" and renewed.json()["act"] == "alice"
+        assert c.get("/cx/v1/spaces", headers=agent).status_code == 401  # renewing retires the old token
+        fresh = {"Authorization": f"Bearer {renewed.json()['token']}"}
+        assert c.get("/cx/v1/spaces", headers=fresh).status_code == 200
+
+        assert c.post(f"{BASE}/tokens/{renewed.json()['id']}/revoke", headers=admin).status_code == 200
+        assert c.get("/cx/v1/spaces", headers=fresh).status_code == 401
+        statuses = {t["id"]: t["status"] for t in c.get(f"{BASE}/tokens", headers=admin).json()["tokens"]}
+        assert statuses[made["id"]] == "revoked" and statuses[renewed.json()["id"]] == "revoked"
+
+        assert c.post(f"{BASE}/tokens/{'0' * 32}/revoke", headers=admin).status_code == 404
+        assert c.post(f"{BASE}/tokens/not-an-id/revoke", headers=admin).status_code in (400, 404)
+        renew_revoked = c.post(f"{BASE}/tokens/{made['id']}/renew", json={"ttl_hours": 1}, headers=admin)
+        assert renew_revoked.status_code == 400  # revoked stays revoked

@@ -3,8 +3,11 @@
 expiry are checked against our own key set; identity comes only from the signed token, never from headers."""
 
 import json
+import os
+import threading
 import time
 import urllib.parse
+import uuid
 from functools import lru_cache
 from pathlib import Path
 
@@ -132,6 +135,8 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
     token = authorization[7:].strip()
     try:
         claims = _decode(token, cfg)
+        if is_revoked(cfg, claims.get("jti")):
+            raise jwt.InvalidTokenError("token revoked")
         return Principal(_agent(claims), _user(claims), _grants(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise CXError("unauthenticated", f"invalid token: {e}") from None
@@ -151,10 +156,76 @@ def ensure_dev_keys(directory: str | Path) -> Path:
 
 
 def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
-         aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600) -> str:
+         aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None) -> str:
     ensure_dev_keys(directory)
     now = int(time.time())
-    claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups)}
+    claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups),
+              "jti": uuid.uuid4().hex}
     if act:
         claims["act"] = {"sub": act}
-    return jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
+    token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
+    record(directory, claims, renews=renews)
+    return token
+
+
+# Issued tokens: each locally minted token is recorded by its `jti` (never the token itself), so it can be listed,
+# renewed and revoked. A revoked `jti` is refused on its next request. Tokens from an identity provider are not
+# recorded here; revoke those at the provider.
+
+REGISTRY = "tokens.json"
+_writing = threading.Lock()
+
+
+def _registry(directory: str | Path) -> Path:
+    return Path(directory) / REGISTRY
+
+
+def tokens(directory: str | Path) -> dict[str, dict]:
+    path = _registry(directory)
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def _save(directory: str | Path, entries: dict[str, dict]) -> None:
+    path = _registry(directory)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(entries, indent=2))
+    os.replace(temporary, path)  # readers see the old file or the new one, never half of one
+
+
+def record(directory: str | Path, claims: dict, renews: str | None = None) -> None:
+    act = claims.get("act")
+    with _writing:
+        entries = tokens(directory)
+        entries[claims["jti"]] = {"subject": claims["sub"], "groups": claims.get("groups", []),
+                                  "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
+                                  "expires_at": claims["exp"], "revoked_at": None, "renews": renews}
+        _save(directory, entries)
+
+
+def revoke(directory: str | Path, jti: str) -> dict | None:
+    """Mark a token revoked; returns its entry, or None when no such token was issued here."""
+    with _writing:
+        entries = tokens(directory)
+        entry = entries.get(jti)
+        if entry is None:
+            return None
+        if not entry["revoked_at"]:
+            entry["revoked_at"] = int(time.time())
+            _save(directory, entries)
+        return entry
+
+
+@lru_cache(maxsize=4)
+def _revoked(path: str, _mtime_ns: int) -> frozenset[str]:
+    """Cached per file and modification time, so a revocation applies on the very next request."""
+    return frozenset(jti for jti, entry in json.loads(Path(path).read_text()).items() if entry.get("revoked_at"))
+
+
+def is_revoked(cfg: Config, jti) -> bool:
+    if not isinstance(jti, str) or cfg.jwks in (None, "auto") or "://" in cfg.jwks:
+        return False
+    path = _registry(Path(cfg.jwks).parent)
+    try:
+        return jti in _revoked(str(path), path.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return False

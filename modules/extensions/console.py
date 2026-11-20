@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from collections import deque
 from pathlib import Path
 from typing import Annotated
@@ -151,6 +152,18 @@ class TokenRequest(rq.Request):
     groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
     act: str | None = Field(None, pattern=NAME)  # the user the agent acts for, if any
     ttl_hours: int = Field(24, ge=1, le=720)
+
+
+class TokenRef(rq.Request):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+class Lifetime(rq.Request):
+    ttl_hours: int = Field(24, ge=1, le=720)
+
+
+class TokenRenewal(TokenRef, Lifetime):
+    pass
 
 
 class SpaceRef(rq.Request):
@@ -370,12 +383,68 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     ctx.require_admin(p)
     if not local_keys(ctx.cfg):
         raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; issue them there")
+    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours)
+
+
+def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None):
+    import jwt
+
     from cx.guardrails import identity
 
-    ttl = req.ttl_hours * 3600
-    token = identity.mint(Path(ctx.cfg.jwks).parent, req.subject, groups=req.groups, act=req.act,
-                          aud=ctx.cfg.audience, iss=ctx.cfg.issuer, ttl=ttl)
-    return {"token": token, "subject": req.subject, "groups": req.groups, "act": req.act, "expires_in": ttl}
+    ttl = ttl_hours * 3600
+    token = identity.mint(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
+                          iss=ctx.cfg.issuer, ttl=ttl, renews=renews)
+    jti = jwt.decode(token, options={"verify_signature": False})["jti"]  # our own token, just signed
+    return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl}
+
+
+def _issued(ctx: Context) -> Path:
+    if not local_keys(ctx.cfg):
+        raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; manage them there")
+    return Path(ctx.cfg.jwks).parent
+
+
+@operation(rq.Empty)
+def console_tokens(ctx: Context, p, req) -> dict:
+    """Every token issued with this gateway's key set: who it is for, its access, and whether it still works.
+    Never the token itself, which is shown once, when issued."""
+    ctx.require_admin(p)
+    from cx.guardrails import identity
+
+    if not local_keys(ctx.cfg):
+        return {"managed": False, "tokens": []}
+    now = time.time()
+    listed = [{"id": jti, **entry, "status": "revoked" if entry["revoked_at"] else
+               "expired" if entry["expires_at"] <= now else "active"}
+              for jti, entry in identity.tokens(_issued(ctx)).items()]
+    return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
+
+
+@operation(TokenRef)
+def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
+    """Revoke a token: it is refused from its next request on."""
+    ctx.require_admin(p)
+    from cx.guardrails import identity
+
+    if identity.revoke(_issued(ctx), req.id) is None:
+        raise CXError("not_found", "no token with that id was issued here")
+    return {"id": req.id, "status": "revoked"}
+
+
+@operation(TokenRenewal)
+def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
+    """Issue a new token with the same subject, groups and user, and revoke the old one."""
+    ctx.require_admin(p)
+    from cx.guardrails import identity
+
+    entry = identity.tokens(_issued(ctx)).get(req.id)
+    if entry is None:
+        raise CXError("not_found", "no token with that id was issued here")
+    if entry["revoked_at"]:
+        raise CXError("invalid_request", "a revoked token cannot be renewed; issue a new one")
+    made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id)
+    identity.revoke(_issued(ctx), req.id)
+    return made
 
 
 @operation(GuardrailTry)
@@ -514,6 +583,18 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.post("/tokens", status_code=201)
     def create_token(p: P, req: TokenRequest):
         return console_create_token(ctx, p, req)
+
+    @api.get("/tokens")
+    def list_tokens(p: P):
+        return console_tokens(ctx, p)
+
+    @api.post("/tokens/{token_id}/revoke")
+    def revoke_token(p: P, token_id: str):
+        return console_revoke_token(ctx, p, {"id": token_id})
+
+    @api.post("/tokens/{token_id}/renew", status_code=201)
+    def renew_token(p: P, token_id: str, req: Lifetime | None = None):
+        return console_renew_token(ctx, p, {"id": token_id, "ttl_hours": req.ttl_hours if req else 24})
 
     @api.get("/guardrails")
     def guardrails(p: P):
