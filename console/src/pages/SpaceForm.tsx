@@ -127,7 +127,8 @@ export default function SpaceForm({ id }: { id?: string }) {
     <Page title={id ? `Edit ${space?.name ?? id}` : 'Create Space'} icon={<Database size={22} />}
       description={id ? 'Change who may use this space and where its documents come from.'
         : 'A space is a collection your agents search, with its own access rules, files and connectors.'}
-      back={{ label: id ? space?.name ?? id : 'Spaces', onClick: back }}>
+      crumbs={id ? [{ label: 'Spaces', to: ['spaces'] }, { label: space?.name ?? id, to: ['spaces', id] }, { label: 'Edit' }]
+        : [{ label: 'Spaces', to: ['spaces'] }, { label: 'Create' }]}>
       {error && <Alert type="error" content={error} closable onClose={() => setError('')} />}
 
       <Form layout="vertical" wrapper={FormDiv}>

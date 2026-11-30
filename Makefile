@@ -1,14 +1,16 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-.PHONY: help install test lint eval serve smoke console start token
+.PHONY: help install test lint eval serve smoke console start token modules modules-upload
 .DEFAULT_GOAL := help
 
 VENV ?= .venv
 BIN := $(VENV)/bin
 ADMIN ?= me
 TTL ?= 28800
+PYTHON := $(if $(wildcard $(BIN)/python),$(BIN)/python,python3)
+UPLOAD ?=
 
 help:  ## list the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
 
 install:  ## create the virtualenv with development extras
 	python3 -m venv $(VENV) && $(BIN)/pip install -e ".[dev]"
@@ -38,3 +40,13 @@ start: console  ## install the core only (modules come from the marketplace), bu
 
 token:  ## print a console sign-in token for an admin: make token ADMIN=me TTL=28800
 	@$(BIN)/cx token $(ADMIN) --group cx-admins --ttl $(TTL)
+
+modules:  ## build marketplace modules into dist/modules, then ask before uploading them to R2 (UPLOAD=yes|no skips the question)
+	$(PYTHON) scripts/modules.py build
+	@answer="$(UPLOAD)"; \
+	if [ -z "$$answer" ]; then printf "Upload these modules to Cloudflare R2? [y/N] "; read answer; fi; \
+	case "$$answer" in [yY]|[yY][eE][sS]) $(MAKE) --no-print-directory modules-upload ;; *) echo "Not uploaded." ;; esac
+
+modules-upload:  ## publish dist/modules to R2: needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+	@$(PYTHON) -c "import boto3" 2>/dev/null || $(PYTHON) -m pip install -q "boto3>=1.34"
+	$(PYTHON) scripts/modules.py upload

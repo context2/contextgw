@@ -181,7 +181,7 @@ components:
       enum: [invalid_request, unauthenticated, forbidden, not_found, rate_limited, internal, unavailable]
     Flag:
       type: string
-      description: Known flags are possible_prompt_injection, secret_redacted, pii_redacted and truncated. Others may appear.
+      description: Known flags are possible_prompt_injection, secret_redacted, pii_redacted, hidden_text_removed, markup_removed, link_neutralized, term_redacted and truncated. Others may appear.
     Usage:
       type: object
       required: [tokens_returned]

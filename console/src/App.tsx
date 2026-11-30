@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Avatar, Button, ConfigProvider, Dropdown, Layout, Menu, Switch, Tooltip } from '@arco-design/web-react';
+import { Button, ConfigProvider, Switch, Tooltip } from '@arco-design/web-react';
 import enUS from '@arco-design/web-react/es/locale/en-US';
 import {
-  Bot, Brain, Database, Gauge, House, LogOut, Moon, Network, PanelLeftClose, PanelLeftOpen, Plug, ScrollText,
+  Bot, Brain, Database, Gauge, House, Moon, Network, PanelLeftOpen, Plug, ScrollText,
   Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store, Sun,
 } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -22,7 +22,10 @@ import Settings from './pages/Settings';
 import SignIn from './pages/SignIn';
 import Spaces from './pages/Spaces';
 import TablesPage from './pages/Tables';
-import { ACCENT, Logo, Navigation } from './ui';
+import { Navigation } from './ui';
+import { SectionContext } from './ui/context';
+import { CommandPalette } from './ui/CommandPalette';
+import { AccountMenu, DocsLink, HealthPill, Sidebar } from './ui/Shell';
 
 const PAGES: {
   id: string; label: string; icon: typeof House; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
@@ -176,73 +179,58 @@ function Console() {
     };
   }, [route]);
 
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearching((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
+  const section = { group: GROUPS.find((g) => g.id === entry.group)?.label ?? '', label: entry.label };
+  const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={18} /> }));
+  const overlay = small && !collapsed;
   return (
     <Navigation.Provider value={go}>
-      <Layout className="cx-shell">
-        <Layout.Header>
-          <Tooltip content={collapsed ? 'Expand menu' : 'Collapse menu'}>
-            <Button type="text" aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} onClick={() => setCollapsed(!collapsed)}
-              icon={collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-              style={{ color: 'var(--color-text-2)' }} />
-          </Tooltip>
-          <a href="#/overview" aria-label="CX home" style={{ textDecoration: 'none' }}><Logo size={20} /></a>
-          <div style={{ flex: 1 }} />
-          <Tooltip content={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-            <Switch checked={scheme === 'dark'} onChange={(dark) => setScheme(dark ? 'dark' : 'light')}
-              aria-label="Dark mode" checkedIcon={<Moon size={12} />} uncheckedIcon={<Sun size={12} />} />
-          </Tooltip>
-          <Dropdown position="br" trigger="click" droplist={
-            <Menu onClickMenuItem={(key) => key === 'signout' && session.signOut()}>
-              <Menu.Item key="signout"><LogOut size={14} style={{ marginRight: 8, verticalAlign: -2 }} />Sign out</Menu.Item>
-            </Menu>
-          }>
-            <Button type="text" aria-label="Account menu" style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-text-1)' }}>
-              <Avatar size={28} style={{ backgroundColor: ACCENT }}>A</Avatar>
-              {!small && 'Administrator'}
-            </Button>
-          </Dropdown>
-        </Layout.Header>
-        <Layout style={{ height: 'calc(100% - 56px)' }}>
-          <Layout.Sider collapsed={collapsed} collapsible trigger={null} width={232} collapsedWidth={64}>
-            {collapsed ? (
-              <nav className="cx-rail" aria-label="Console">
-                {GROUPS.map((group, n) => (
-                  <div key={group.id} className="cx-rail-group">
-                    {n > 0 && <div className="cx-rail-divider" role="separator" />}
-                    {PAGES.filter((p) => p.group === group.id).map(({ id, label, icon: Icon }) => (
-                      <Tooltip key={id} content={label} position="right" mini>
-                        <button type="button" aria-label={label} aria-current={route.page === id ? 'page' : undefined}
-                          className={`cx-rail-item${route.page === id ? ' cx-rail-active' : ''}`} onClick={() => go(id)}>
-                          <Icon size={20} />
-                        </button>
-                      </Tooltip>
-                    ))}
-                  </div>
-                ))}
-              </nav>
-            ) : (
-              <Menu selectedKeys={[route.page]} onClickMenuItem={(key) => go(key)} style={{ width: '100%' }}>
-                {GROUPS.map((group) => {
-                  const items = PAGES.filter((p) => p.group === group.id).map(({ id, label, icon: Icon }) => (
-                    <Menu.Item key={id}>
-                      <Icon size={18} />
-                      {label}
-                    </Menu.Item>
-                  ));
-                  return group.label
-                    ? <Menu.ItemGroup key={group.id} title={group.label}>{items}</Menu.ItemGroup>
-                    : items;
-                })}
-              </Menu>
+      <div className="cx-shell">
+        <Sidebar groups={GROUPS} pages={nav} active={route.page} collapsed={collapsed} overlay={overlay}
+          onGo={(page) => { go(page); if (small) setCollapsed(true); }} onToggle={() => setCollapsed(!collapsed)} />
+        {overlay && <div className="cx-scrim" role="presentation" onClick={() => setCollapsed(true)} />}
+        <div className="cx-frame">
+          <header className="cx-topbar">
+            {small && collapsed && (
+              <Button type="text" aria-label="Expand menu" onClick={() => setCollapsed(false)}
+                icon={<PanelLeftOpen size={18} />} style={{ color: 'var(--color-text-2)' }} />
             )}
-          </Layout.Sider>
-          <Layout.Content ref={anchor} className="cx-main" style={{ height: '100%' }}>
-            <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
-          </Layout.Content>
-        </Layout>
-      </Layout>
+            <button type="button" className="cx-search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog"
+              onClick={() => setSearching(true)}>
+              <Search size={16} />
+              <span>Search</span>
+              <kbd className="cx-kbd">{/Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K'}</kbd>
+            </button>
+            <div style={{ flex: 1 }} />
+            <HealthPill />
+            <DocsLink compact={small} />
+            <Tooltip content={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+              <Switch checked={scheme === 'dark'} onChange={(dark) => setScheme(dark ? 'dark' : 'light')}
+                aria-label="Dark mode" checkedIcon={<Moon size={12} />} uncheckedIcon={<Sun size={12} />} />
+            </Tooltip>
+            <AccountMenu compact={small} />
+          </header>
+          <main ref={anchor} className="cx-main">
+            <SectionContext.Provider value={section}>
+              <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
+            </SectionContext.Provider>
+          </main>
+        </div>
+        {searching && <CommandPalette pages={nav} go={go} onClose={() => setSearching(false)} />}
+      </div>
     </Navigation.Provider>
   );
 }

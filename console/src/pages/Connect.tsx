@@ -253,7 +253,7 @@ curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $CX_TO
   -H "Authorization: Bearer $CX_TOKEN" -H "Content-Type: application/json" \\
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
           <p style={secondary}>
-            Or route the gateway's LLM traffic through Context Gateway. When this gateway has an upstream LLM provider
+            Or route the gateway's LLM traffic through CXT2. When this gateway has an upstream LLM provider
             set, it adds context and forwards to that provider, streaming included. Use it as an OpenAI base URL:
           </p>
           <Snippet language="bash" code={`OPENAI_BASE_URL=${origin}/v1
@@ -264,7 +264,7 @@ OPENAI_API_KEY=$CX_TOKEN`} />
       <Tabs.TabPane key="a2a" title="A2A">
         {pane(<>
           <p style={secondary}>
-            For agents that delegate questions to other agents over the Agent2Agent protocol. Context Gateway publishes
+            For agents that delegate questions to other agents over the Agent2Agent protocol. CXT2 publishes
             an agent card and answers JSON-RPC <code>message/send</code>.
           </p>
           <Snippet language="bash" code={`# Agent card

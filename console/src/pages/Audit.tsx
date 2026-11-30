@@ -5,11 +5,16 @@ import {
 } from '@arco-design/web-react';
 import type { TableColumnProps } from '@arco-design/web-react';
 import {
-  ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronRight, Copy, Download, ListFilter, RefreshCw, ScrollText,
+  ArrowDownWideNarrow, ArrowUpNarrowWide, Braces, Copy, Download, Eye, ListFilter, RefreshCw, ScrollText,
 } from '../icons';
 import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
 import { ACCENT, Accent, EmptyBlock, Page, rowAction, tint, useListing } from '../ui';
+import { useCopy } from '../ui/copy';
+import { IdChip } from '../ui/IdChip';
+import { type Outcome, OUTCOME_TONE, outcome as status } from '../ui/outcome';
+import { RowMenu } from '../ui/RowMenu';
+import { StatusBadge } from '../ui/status';
 
 const RANGES: { id: string; label: string; minutes: number | null }[] = [
   { id: '15m', label: 'Last 15 minutes', minutes: 15 },
@@ -21,8 +26,6 @@ const RANGES: { id: string; label: string; minutes: number | null }[] = [
 ];
 const LIMIT = 1000;
 
-type Status = 'Succeeded' | 'Denied' | 'Failed';
-const status = (r: AuditRecord): Status => (!r.error ? 'Succeeded' : r.error === 'forbidden' ? 'Denied' : 'Failed');
 const COLUMNS = {
   status: { label: 'Status', value: status },
   agent: { label: 'Agent', value: (r: AuditRecord) => r.agent },
@@ -73,10 +76,6 @@ export default function Audit() {
 
   const columns: TableColumnProps<AuditRecord>[] = [
     {
-      key: 'open', title: '', width: 48, align: 'center',
-      render: () => <span aria-hidden="true" style={{ color: ACCENT, display: 'flex', justifyContent: 'center' }}><ChevronRight size={16} /></span>,
-    },
-    {
       key: 'time', title: 'Time',
       render: (_v, r) => <span style={{ ...mono, whiteSpace: 'nowrap' }}>{time(r.ts)}</span>,
     },
@@ -90,6 +89,18 @@ export default function Audit() {
         return <span style={mono}>{c === 'agent' ? r.agent : r.op}</span>;
       },
     })),
+    { key: 'id', title: 'Request ID', width: 200, render: (_v, r) => <IdChip value={r.request_id} label="request ID" /> },
+    {
+      key: 'actions', title: <span hidden>Actions</span>, width: 64, align: 'right',
+      render: (_v, r) => (
+        <RowMenu label={`${r.op} by ${r.agent}`} actions={[
+          { key: 'open', label: 'View details', icon: <Eye size={14} />, onClick: () => setOpen(r) },
+          { key: 'id', label: 'Copy request ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.request_id) },
+          { key: 'json', label: 'Copy as JSON', icon: <Braces size={14} />,
+            onClick: () => void navigator.clipboard.writeText(JSON.stringify(r, null, 2)) },
+        ]} />
+      ),
+    },
   ];
   const pagination = list.tableProps.pagination;
   const facets = [
@@ -218,9 +229,8 @@ function Edge({ text }: { text: string }) {
   );
 }
 
-function StatusChip({ value }: { value: Status }) {
-  if (value === 'Succeeded') return <Tag size="small" color="green" bordered>{value}</Tag>;
-  return <Tag size="small" color={value === 'Denied' ? 'orange' : 'red'}>{value}</Tag>;
+function StatusChip({ value }: { value: Outcome }) {
+  return <StatusBadge tone={OUTCOME_TONE[value]}>{value}</StatusBadge>;
 }
 
 function ColumnFilter({ label, options, chosen, onChange }: {
@@ -256,7 +266,7 @@ function ColumnFilter({ label, options, chosen, onChange }: {
 }
 
 function Details({ record, time }: { record: AuditRecord; time: (iso: string) => string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopy();
   const fields = useMemo(() => {
     const rows: [string, ReactNode][] = [
       ['requestId', record.request_id],
@@ -279,19 +289,11 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
     }
     return rows;
   }, [record, time]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(record, null, 2));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-    }
-  };
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
         <StatusChip value={status(record)} />
-        <Button size="small" type="outline" icon={<Copy size={16} />} onClick={copy}>
+        <Button size="small" type="outline" icon={<Copy size={16} />} onClick={() => copy(JSON.stringify(record, null, 2))}>
           {copied ? 'Copied' : 'Copy as JSON'}
         </Button>
       </div>

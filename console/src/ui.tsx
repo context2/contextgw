@@ -1,12 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import {
-  Alert, Button, Card, Empty, Input, Message, Skeleton, Space, Tooltip, Typography,
-} from '@arco-design/web-react';
+import { Alert, Button, Card, Input, Message, Skeleton, Tooltip, Typography } from '@arco-design/web-react';
 import type { PaginationProps } from '@arco-design/web-react';
 import type { SorterInfo } from '@arco-design/web-react/es/Table/interface';
-import { ArrowLeft, Check, Copy, Search } from './icons';
+import { Check, Copy, RefreshCw, Search } from './icons';
+import { Illustration } from './ui/Illustration';
+import { Navigation } from './ui/context';
+import { useCopy } from './ui/copy';
+import { type Crumb, PageHeader } from './ui/PageHeader';
 import {
-  type CSSProperties, createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useState,
+  type CSSProperties, type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useState,
 } from 'react';
 
 export const ACCENT = 'rgb(var(--primary-6))';
@@ -17,12 +19,12 @@ export function Accent({ children }: { children: ReactNode }) {
   return <span aria-hidden="true" style={{ color: ACCENT, display: 'inline-flex', lineHeight: 0 }}>{children}</span>;
 }
 
-export function Logo({ size = 20 }: { size?: number }) {
+export function Logo({ size = 20, color = 'var(--color-text-1)' }: { size?: number; color?: string }) {
   return (
-    <span aria-label="CX" style={{
-      display: 'block', fontSize: size, lineHeight: 1, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--color-text-1)',
+    <span aria-label="CXT2" style={{
+      display: 'block', fontSize: size, lineHeight: 1, fontWeight: 700, letterSpacing: '0.04em', color,
     }}>
-      CX
+      CXT2
     </span>
   );
 }
@@ -38,37 +40,25 @@ export function rowAction(onClick: () => void) {
   };
 }
 
-export const Navigation = createContext<(page: string, id?: string) => void>(() => undefined);
+export { Navigation };
 export const useGo = () => useContext(Navigation);
 
 export function useTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} / CX`;
+    document.title = `${title} / CXT2`;
   }, [title]);
 }
 
 export function Page(props: {
-  title: string; icon: ReactNode; description: string; actions?: ReactNode; children: ReactNode;
-  back?: { label: string; onClick: () => void };
+  title: string; icon: ReactNode; description: string; actions?: ReactNode; children: ReactNode; crumbs?: Crumb[];
+  tabs?: ReactNode;
 }) {
   useTitle(props.title);
   return (
-    <div className="cx-page">
-      {props.back && (
-        <Button type="text" size="small" icon={<ArrowLeft size={14} />} onClick={props.back.onClick}
-          style={{ marginBottom: 8, paddingLeft: 0 }}>
-          {props.back.label}
-        </Button>
-      )}
-      <div className="cx-page-header">
-        <IconTile size={52}>{props.icon}</IconTile>
-        <div style={{ flex: 1, minWidth: 240 }}>
-          <Typography.Title heading={4} style={{ margin: '0 0 6px' }}>{props.title}</Typography.Title>
-          <Typography.Text type="secondary" style={{ fontSize: 14, lineHeight: 1.6 }}>{props.description}</Typography.Text>
-        </div>
-        {props.actions && <div className="cx-actions">{props.actions}</div>}
-      </div>
-      <div className="cx-stack">{props.children}</div>
+    <div className="cx-page-wrap">
+      <PageHeader title={props.title} description={props.description} crumbs={props.crumbs} actions={props.actions}
+        tabs={props.tabs} icon={<IconTile size={40}>{props.icon}</IconTile>} />
+      <div className="cx-inner cx-page"><div className="cx-stack">{props.children}</div></div>
     </div>
   );
 }
@@ -76,7 +66,7 @@ export function Page(props: {
 export function IconTile({ children, size = 40 }: { children: ReactNode; size?: number }) {
   return (
     <div aria-hidden="true" style={{
-      width: size, height: size, flexShrink: 0, borderRadius: size >= 44 ? 8 : 6, display: 'flex',
+      width: size, height: size, flexShrink: 0, borderRadius: 8, display: 'flex',
       alignItems: 'center', justifyContent: 'center', color: ACCENT, background: tint(0.12),
     }}>
       {children}
@@ -116,18 +106,13 @@ export function TimeAgo({ iso, action, size = 'medium' }: { iso?: string | null;
 }
 
 export function CodeBlock({ code, style }: { code: string; language?: string; style?: CSSProperties }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopy();
   return (
     <div style={{ position: 'relative', ...style }}>
       <pre className="cx-code">{code}</pre>
       <Tooltip content={copied ? 'Copied' : 'Copy'}>
         <Button size="mini" type="secondary" aria-label="Copy" style={{ position: 'absolute', top: 8, right: 8 }}
-          icon={copied ? <Check size={14} /> : <Copy size={14} />}
-          onClick={() => {
-            void navigator.clipboard.writeText(code);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          }} />
+          icon={copied ? <Check size={14} /> : <Copy size={14} />} onClick={() => copy(code)} />
       </Tooltip>
     </div>
   );
@@ -136,30 +121,40 @@ export function CodeBlock({ code, style }: { code: string; language?: string; st
 export interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 export interface EmptyState { illustration: ReactNode; title: string; description: string; action?: ReactNode }
 
-export function EmptyBlock({ illustration, title, description, action }: EmptyState) {
+export function EmptyBlock({ illustration, title, description, action, plain }: EmptyState & { plain?: boolean }) {
+  const body = (
+    <div className={`cx-empty${plain ? ' cx-empty-plain' : ''}`}>
+      <Illustration>{illustration}</Illustration>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      {action && <div style={{ marginTop: 8 }}>{action}</div>}
+    </div>
+  );
+  return plain ? body : <Card bordered>{body}</Card>;
+}
+
+function ListSkeleton() {
   return (
     <Card bordered>
-      <Empty icon={<Accent>{illustration}</Accent>} description={
-        <Space direction="vertical" size={4} align="center">
-          <Typography.Text bold>{title}</Typography.Text>
-          <Typography.Text type="secondary">{description}</Typography.Text>
-          {action && <div style={{ marginTop: 8 }}>{action}</div>}
-        </Space>
-      } />
+      <div className="cx-stack" style={{ gap: 20 }} aria-busy="true" aria-label="Loading">
+        {[0, 1, 2, 3].map((n) => (
+          <Skeleton key={n} animation image={{ shape: 'square', style: { width: 36, height: 36 } }} text={{ rows: 2, width: ['40%', '65%'] }} />
+        ))}
+      </div>
     </Card>
   );
 }
 
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
-  toolbar?: ReactNode; children: ReactNode;
+  toolbar?: ReactNode; onRefresh?: () => void; children: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) {
     body = <Alert type="error" content={error} />;
   } else if (loading) {
-    body = <Card bordered><Skeleton animation text={{ rows: 4 }} /></Card>;
+    body = <ListSkeleton />;
   } else if (count === 0) {
     body = <EmptyBlock {...props.empty} />;
   } else if (filtered === 0) {
@@ -169,10 +164,18 @@ export function ListShell(props: {
   return (
     <div className="cx-stack" style={{ gap: 16 }}>
       {(loading || error || count > 0) && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div className="cx-toolbar">
           <Input.Search allowClear placeholder={props.placeholder} value={props.search} aria-label={props.placeholder}
             onChange={(value) => props.onSearch(value)} style={{ width: 320, maxWidth: '100%' }} />
           {props.toolbar}
+          {props.onRefresh && (
+            <>
+              <span className="cx-toolbar-grow" />
+              <Tooltip content="Refresh">
+                <Button type="text" shape="circle" aria-label="Refresh" icon={<RefreshCw size={16} />} onClick={props.onRefresh} />
+              </Tooltip>
+            </>
+          )}
         </div>
       )}
       {body}

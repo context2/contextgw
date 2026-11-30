@@ -3,8 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 
 const TOKEN = 'cx.console.token';
 
+export interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
+
 export const session = {
   token: () => sessionStorage.getItem(TOKEN) ?? '',
+  claims: (): Claims => {
+    try {
+      const payload = session.token().split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))));
+    } catch {
+      return {};
+    }
+  },
   signIn: (token: string) => sessionStorage.setItem(TOKEN, token.trim()),
   signOut: () => {
     sessionStorage.removeItem(TOKEN);
@@ -168,8 +178,12 @@ export interface Modules {
   extras: {
     name: string; title: string; description: string; packages: string[]; enables: string[]; installed: boolean;
     active: boolean;
+    version: string | null;  // the marketplace version installed here
+    latest: string | null;  // the newest marketplace version for this gateway
+    versions: string[];  // every published version, newest first
   }[];
   install_enabled: boolean;
+  marketplace: string | null;
 }
 export interface AuditRecord {
   ts: string;

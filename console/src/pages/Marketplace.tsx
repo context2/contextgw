@@ -6,10 +6,14 @@ import {
   Activity, BadgeCheck, Brain, Braces, Check, Copy, Database, Download, FileText, Gauge, Languages, Layers, MessageSquare, Plug,
   Plus, Radio as Broadcast, Scale, ScrollText, Search, ShieldCheck, Sparkles, Store, Wand,
 } from '../icons';
-import { type CSSProperties, Fragment, type KeyboardEvent, type ReactNode, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PART_INFO, type PartInfo } from './marketplaceInfo';
-import { ACCENT, CodeBlock, IconTile, ListShell, Page, Stat, tint, useGo, useListing, useNotice } from '../ui';
+import { CodeBlock, IconTile, ListShell, Page, Stat, useGo, useListing, useNotice } from '../ui';
+import { useCopy } from '../ui/copy';
+import { EntityHeader } from '../ui/Entity';
+import { IdChip } from '../ui/IdChip';
+import { StatusBadge } from '../ui/status';
 import { ModulesPanel } from './Modules';
 
 type Part = View['modules'][number];
@@ -41,7 +45,7 @@ const WORDS: Record<string, string> = {
   gpu: 'GPU', s3: 'S3', gcs: 'GCS', sqlite: 'SQLite', postgres: 'PostgreSQL', pgvector: 'pgvector', github: 'GitHub',
   gitlab: 'GitLab', openai: 'OpenAI', otel: 'OpenTelemetry', onnx: 'ONNX', bm25: 'BM25', ner: 'NER', dlp: 'DLP',
   sharepoint: 'SharePoint', onedrive: 'OneDrive', gdrive: 'Google Drive', mongodb: 'MongoDB', mysql: 'MySQL',
-  yaml: 'YAML', toml: 'TOML', jira: 'Jira', ocrmypdf: 'OCRmyPDF', rag: 'RAG', cx: 'CX', ml: 'ML', jsonl: 'JSONL',
+  yaml: 'YAML', toml: 'TOML', jira: 'Jira', ocrmypdf: 'OCRmyPDF', rag: 'RAG', cx: 'CXT2', ml: 'ML', jsonl: 'JSONL',
 };
 const MINOR = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 export const partName = (name: string) => name.split(/[-_\s]+/).filter(Boolean)
@@ -49,7 +53,7 @@ export const partName = (name: string) => name.split(/[-_\s]+/).filter(Boolean)
     ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 const info = (m: Part): PartInfo => PART_INFO[`${m.kind}/${m.name}`] ?? {
-  summary: m.description || 'A part registered with CX.', about: m.description || '', bestFor: 'See the CX reference.',
+  summary: m.description || 'A part registered with CXT2.', about: m.description || '', bestFor: 'See the CXT2 reference.',
 };
 
 type Use = { text: string; action?: 'add-guardrail' | 'remove-guardrail' | 'spaces' | 'models' };
@@ -92,20 +96,12 @@ export function StatusChip({ active, installed }: { active: boolean; installed: 
   if (s === 'needed') {
     return (
       <Tooltip content="The configuration uses it, but it is not installed, so it cannot run.">
-        <Tag size="small" color="gold" bordered style={{ flexShrink: 0 }}>Needed, not installed</Tag>
+        <span><StatusBadge tone="warning">Needed, not installed</StatusBadge></span>
       </Tooltip>
     );
   }
-  if (s === 'active') {
-    return <Tag size="small" style={{ flexShrink: 0, color: '#fff', background: ACCENT, borderColor: ACCENT }}>In use</Tag>;
-  }
-  if (s === 'installed') {
-    return (
-      <Tag size="small" bordered style={{ flexShrink: 0, color: ACCENT, background: tint(0.1), borderColor: tint(0.4) }}>
-        Installed
-      </Tag>
-    );
-  }
+  if (s === 'active') return <StatusBadge tone="success">In use</StatusBadge>;
+  if (s === 'installed') return <StatusBadge tone="neutral">Installed</StatusBadge>;
   return <Tag size="small" bordered style={{ flexShrink: 0 }}>Not installed</Tag>;
 }
 
@@ -173,7 +169,7 @@ export default function Marketplace({ id }: { id?: string }) {
   const dialogs = (
     <>
       <ConfirmDialog open={confirm?.kind === 'install'} title={`Install the ${confirm?.part.extra} module?`}
-        text="CX runs pip install on the gateway server. It can take a minute, and the packages stay installed."
+        text="CXT2 runs pip install on the gateway server. It can take a minute, and the packages stay installed."
         confirm="Install" onClose={() => setConfirm(null)}
         onConfirm={() => confirm?.part.extra && install(confirm.part.extra)} />
       <ConfirmDialog open={confirm?.kind === 'remove'} title={`Remove ${confirm ? partName(confirm.part.name) : ''} from the guardrails?`}
@@ -186,20 +182,20 @@ export default function Marketplace({ id }: { id?: string }) {
 
   if (id && id !== 'modules') {
     const part = parts.find((m) => `${m.kind}/${m.name}` === id);
-    const back = { label: 'Marketplace', onClick: () => go('marketplace') };
     if (!part) {
       return (
-        <Page title="Marketplace" icon={<Store size={22} />} description="Every part that can run in CX." back={back}>
+        <Page title="Marketplace" icon={<Store size={22} />} description="Every part that can run in CXT2."
+          crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: id }]}>
           {view.error ? <Alert type="error" content={view.error} />
             : !view.data ? <Card bordered><Skeleton animation text={{ rows: 8 }} /></Card>
-              : <Alert type="error" content={`CX has no part called ${id}.`} />}
+              : <Alert type="error" content={`CXT2 has no part called ${id}.`} />}
         </Page>
       );
     }
     return (
       <>
         <PartPage part={part} canInstall={canInstall} installing={installing === part.extra} busy={!!installing}
-          back={back} onInstall={() => setConfirm({ kind: 'install', part })} onAdd={() => chain(part, true)}
+          onInstall={() => setConfirm({ kind: 'install', part })} onAdd={() => chain(part, true)}
           onRemove={() => setConfirm({ kind: 'remove', part })} onGo={(page) => go(page)} />
         {dialogs}
       </>
@@ -218,14 +214,21 @@ export default function Marketplace({ id }: { id?: string }) {
   if (showing === 'modules') {
     return (
       <Page title="Marketplace" icon={<Store size={22} />} actions={switcher}
-        description="Optional modules add stores, connectors, guardrails, models and extensions to CX. Each one is a pip extra.">
+        description="Optional modules add stores, connectors, guardrails, models and extensions to CXT2. Each one is a pip extra.">
         <ModulesPanel />
       </Page>
     );
   }
   return (
     <Page title="Marketplace" icon={<Store size={22} />} actions={switcher}
-      description="Every store, connector, parser, guardrail, model and extension that can run in CX, and which ones are in use.">
+      description="Every store, connector, parser, guardrail, model and extension that can run in CXT2, and which ones are in use."
+      tabs={(
+        <Tabs className="cx-tabs-only" activeTab={category} onChange={(value) => { setCategory(value); list.setSearch(list.search); }}
+          aria-label="Categories">
+          <Tabs.TabPane key="all" title={`All (${parts.length})`} />
+          {CATEGORIES.map((c) => <Tabs.TabPane key={c.id} title={`${c.label} (${count(c.id)})`} />)}
+        </Tabs>
+      )}>
       <Grid.Row gutter={[16, 16]}>
         <Grid.Col xs={24} sm={12} lg={6}>
           <Stat label="Parts available" value={figure(parts.length)} icon={<Store size={22} />} />
@@ -243,14 +246,9 @@ export default function Marketplace({ id }: { id?: string }) {
       </Grid.Row>
 
       <div>
-        <Tabs activeTab={category} onChange={(value) => { setCategory(value); list.setSearch(list.search); }}
-          aria-label="Categories" style={{ marginBottom: 16 }}>
-          <Tabs.TabPane key="all" title={`All (${parts.length})`} />
-          {CATEGORIES.map((c) => <Tabs.TabPane key={c.id} title={`${c.label} (${count(c.id)})`} />)}
-        </Tabs>
         <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: parts.length, filtered: list.filtered.length }}
-          search={list.search} onSearch={list.setSearch} placeholder="Search the marketplace"
-          empty={{ illustration: <Store size={64} />, title: 'The marketplace is empty', description: 'CX reports no parts.' }}
+          search={list.search} onSearch={list.setSearch} placeholder="Search the marketplace" onRefresh={view.refresh}
+          empty={{ illustration: <Store size={64} />, title: 'The marketplace is empty', description: 'CXT2 reports no parts.' }}
           toolbar={
             <Select value={state} onChange={(value: string) => setState(value)} aria-label="Status" style={{ width: 210 }}>
               <Select.Option value="all">Any status</Select.Option>
@@ -344,13 +342,14 @@ function PartCard(props: {
 }
 
 function PartPage(props: {
-  part: Part; canInstall: boolean; installing: boolean; busy: boolean; back: { label: string; onClick: () => void };
+  part: Part; canInstall: boolean; installing: boolean; busy: boolean;
   onInstall: () => void; onAdd: () => void; onRemove: () => void; onGo: (page: string) => void;
 }) {
   const m = props.part;
   const about = info(m);
   const use = usage(m);
   const usable = m.installed || !m.extra;
+  const [tab, setTab] = useState('about');
   const category = CATEGORIES.find((c) => c.id === categoryOf(m.kind))?.label ?? '';
   const command = m.extra ? `pip install "cx[${m.extra}]"` : '';
 
@@ -368,8 +367,8 @@ function PartPage(props: {
   }
   if (use.action === 'remove-guardrail') {
     actions.push(
-      <Button key="remove" type="outline" onClick={props.onRemove}>Remove from guardrails</Button>,
       <Button key="open" type="outline" onClick={() => props.onGo('guardrails')}>Open guardrails</Button>,
+      <Button key="remove" type="outline" onClick={props.onRemove}>Remove from guardrails</Button>,
     );
   }
   if (use.action === 'spaces' && usable) {
@@ -379,69 +378,58 @@ function PartPage(props: {
     actions.push(<Button key="models" type="outline" onClick={() => props.onGo('models')}>Open Models</Button>);
   }
 
-  const facts: [string, ReactNode][] = [
-    ['Status', <StatusChip key="s" active={m.active} installed={m.installed} />],
-    ['Kind', kindLabel(m.kind)],
-    ['Category', category],
-    ['Comes with', m.extra ? `The ${m.extra} module` : 'CX, built in'],
-    ['Name', <span key="n" style={{ fontSize: 14, fontFamily: MONO }}>{m.name}</span>],
-  ];
-
   return (
     <Page title={partName(m.name)} icon={KIND_ICONS[m.kind] ?? <Store size={22} />} description={about.summary}
-      back={props.back} actions={actions.length ? <>{actions}</> : undefined}>
+      crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: category }, { label: partName(m.name) }]}
+      tabs={(
+        <Tabs className="cx-tabs-only" activeTab={tab} onChange={setTab} aria-label="Part sections">
+          <Tabs.TabPane key="about" title="About" />
+          <Tabs.TabPane key="usage" title="How to use it" />
+        </Tabs>
+      )}
+      actions={actions.length ? <>{actions}</> : undefined}>
       {m.active && !m.installed && (
         <Alert type="warning" content={<>
           This gateway is configured to use {partName(m.name)}, but the {m.extra} module is not installed, so it cannot
           run. Install it to fix this.
         </>} />
       )}
-      <Grid.Row gutter={[24, 24]} align="start">
-        <Grid.Col xs={24} lg={16}>
-          <Card bordered bodyStyle={{ padding: 24 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <Section title="What It Does" first>
-                <p style={SECONDARY}>{about.about}</p>
-              </Section>
-              <Section title="Best For">
-                <p style={SECONDARY}>{about.bestFor}</p>
-              </Section>
-              <Section title="How to Use It">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {!usable && (
-                    <p style={SECONDARY}>
-                      1. Install the {m.extra} module
-                      {props.canInstall ? ' with the button at the top of this page.' : ' on the gateway server:'}
-                    </p>
-                  )}
-                  {!usable && !props.canInstall && <CopyLine text={command} />}
-                  <p style={SECONDARY}>{!usable && '2. '}{use.text}</p>
-                  {about.setup && (
-                    <>
-                      <p style={SECONDARY}>Or set it in the gateway's startup configuration:</p>
-                      <CodeBlock language="bash" code={about.setup} />
-                    </>
-                  )}
-                </div>
-              </Section>
-            </div>
-          </Card>
-        </Grid.Col>
-        <Grid.Col xs={24} lg={8}>
-          <Card bordered bodyStyle={{ padding: 24 }}>
-            <h2 style={{ ...HEADING, marginBottom: 16 }}>Details</h2>
-            <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '100px minmax(0, 1fr)', rowGap: 12, columnGap: 16,
-              alignItems: 'center' }}>
-              {facts.map(([term, value]) => (
-                <Fragment key={term}>
-                  <dt style={SECONDARY}>{term}</dt>
-                  <dd style={{ margin: 0, minWidth: 0, fontSize: 14, color: 'var(--color-text-1)' }}>{value}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </Card>
-        </Grid.Col>
-      </Grid.Row>
+      <EntityHeader status={<StatusChip active={m.active} installed={m.installed} />} config={m}
+        configTitle={`${partName(m.name)} configuration`} facts={[
+          ['Name', <IdChip key="n" value={m.name} label="part name" />],
+          ['Kind', kindLabel(m.kind)],
+          ['Category', category],
+          ['Comes with', m.extra ? `The ${m.extra} module` : 'CXT2, built in'],
+        ]} />
+      <Card bordered bodyStyle={{ padding: 24 }}>
+        {tab === 'about' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <Section title="What It Does" first>
+              <p style={SECONDARY}>{about.about}</p>
+            </Section>
+            <Section title="Best For">
+              <p style={SECONDARY}>{about.bestFor}</p>
+            </Section>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {!usable && (
+              <p style={SECONDARY}>
+                1. Install the {m.extra} module
+                {props.canInstall ? ' with the button at the top of this page.' : ' on the gateway server:'}
+              </p>
+            )}
+            {!usable && !props.canInstall && <CopyLine text={command} />}
+            <p style={SECONDARY}>{!usable && '2. '}{use.text}</p>
+            {about.setup && (
+              <>
+                <p style={SECONDARY}>Or set it in the gateway's startup configuration:</p>
+                <CodeBlock language="bash" code={about.setup} />
+              </>
+            )}
+          </div>
+        )}
+      </Card>
     </Page>
   );
 }
@@ -457,21 +445,13 @@ function Section({ title, first, children }: { title: string; first?: boolean; c
 }
 
 function CopyLine({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-    }
-  };
+  const [copied, copy] = useCopy();
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px', borderRadius: 4,
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px', borderRadius: 8,
       border: '1px solid var(--color-border-2)', background: 'var(--color-fill-1)' }}>
       <Typography.Text style={{ fontFamily: MONO, flex: 1, minWidth: 0, wordBreak: 'break-all' }}>{text}</Typography.Text>
       <Tooltip content={copied ? 'Copied' : 'Copy'}>
-        <Button size="small" type="text" aria-label="Copy the install command" onClick={copy}
+        <Button size="small" type="text" aria-label="Copy the install command" onClick={() => copy(text)}
           icon={copied ? <Check size={16} /> : <Copy size={16} />} />
       </Tooltip>
     </div>

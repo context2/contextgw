@@ -1,11 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Button, Card, Divider, Skeleton, Tag, Tooltip, Typography,
+  Alert, Button, Card, Divider, Skeleton, Tooltip, Typography,
 } from '@arco-design/web-react';
 import { Copy, Globe, LogOut, MonitorCog, Settings as Cog } from '../icons';
 import { Fragment, type ReactNode, Children, useState } from 'react';
 import { type Health, session, useApi } from '../api';
 import { Accent, IconTile, Page } from '../ui';
+import { StatusBadge } from '../ui/status';
 import { TokensSection } from './Tokens';
 
 export default function Settings() {
@@ -21,7 +22,7 @@ export default function Settings() {
         {!h ? <Loading rows={5} /> : (
           <Rows>
             <Row label="Status">
-              <Tag size="small" color={h.status === 'ok' ? 'green' : 'orange'}>{h.status === 'ok' ? 'Healthy' : h.status}</Tag>
+              <StatusBadge tone={h.status === 'ok' ? 'success' : 'warning'}>{h.status === 'ok' ? 'Healthy' : h.status}</StatusBadge>
             </Row>
             <Row label="Version" hint="set by the release"><Code value={h.version} /></Row>
             <Row label="Console address"><Code value={`${origin}/console`} copy /></Row>
@@ -36,7 +37,7 @@ export default function Settings() {
       <Section icon={<MonitorCog size={20} />} title="Console" description="How this console behaves in your browser."
         action={<Button type="outline" size="small" icon={<LogOut size={16} />} onClick={session.signOut}>Sign out</Button>}>
         <Rows>
-          <Row label="Signed in as"><Typography.Text>Administrator</Typography.Text></Row>
+          <Row label="Signed in as"><Typography.Text>{session.claims().sub ?? 'Administrator'}</Typography.Text></Row>
           <Row label="Token" hint="kept for this tab only"><Typography.Text>Session storage</Typography.Text></Row>
         </Rows>
       </Section>

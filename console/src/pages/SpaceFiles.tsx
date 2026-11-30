@@ -1,12 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Breadcrumb, Button, Card, Empty, Input, Link, Modal, Skeleton, Space, Table, Tag, Tooltip, Typography,
+  Alert, Breadcrumb, Button, Card, Input, Link, Modal, Skeleton, Space, Table, Tag, Tooltip, Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table';
 import { ChevronRight, FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
-import { type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, type SpaceDetail, useApi, useLive } from '../api';
-import { ACCENT, Accent, IconTile, relativeTime, tint, useGo, useNotice, rowAction } from '../ui';
+import { ACCENT, Accent, EmptyBlock, IconTile, TimeAgo, tint, useGo, useNotice, rowAction } from '../ui';
+import { StatusBadge } from '../ui/status';
 
 type Notify = ReturnType<typeof useNotice>['notify'];
 interface Entry { name: string; path: string; modified: string }
@@ -20,22 +21,6 @@ type Row = ({ kind: 'folder' } & Listing['folders'][number]) | ({ kind: 'file' }
 const ACCEPT = '.md,.markdown,.txt,.csv,.html,.htm,.pdf,.docx';
 const MAX_MB = 10;
 const NAME = /^[\w][\w .()+,'&-]{0,99}$/;
-
-function DashedEmpty({ illustration, title, description, action }: {
-  illustration: ReactNode; title: string; description: string; action?: ReactNode;
-}) {
-  return (
-    <div style={{ border: '1px dashed var(--color-border-2)', borderRadius: 4 }}>
-      <Empty icon={<Accent>{illustration}</Accent>} description={
-        <Space direction="vertical" size={4} align="center">
-          <Typography.Text bold>{title}</Typography.Text>
-          <Typography.Text type="secondary">{description}</Typography.Text>
-          {action && <div style={{ marginTop: 8 }}>{action}</div>}
-        </Space>
-      } />
-    </div>
-  );
-}
 
 export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceDetail; notify: Notify; onConnect: () => void }) {
   const [folder, setFolder] = useState('');
@@ -54,7 +39,7 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
 
   if (data && !data.connected) {
     return (
-      <DashedEmpty illustration={<Upload size={56} />} title="Add your own files"
+      <EmptyBlock plain illustration={<Upload size={56} />} title="Add your own files"
         description="Upload Markdown, text, CSV, HTML, PDF or Word files, organised in folders. They are indexed into this space like any connector's documents."
         action={<Button type="primary" icon={<Upload size={16} />} onClick={onConnect}>Enable uploads</Button>} />
     );
@@ -132,7 +117,7 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
       title: 'Status', key: 'status',
       render: (_, f) => (f.kind === 'folder' ? <Typography.Text type="secondary">Folder</Typography.Text>
         : !f.supported ? <Tag size="small" bordered>Not indexed: unsupported type</Tag>
-          : f.indexed ? <Tag size="small" style={{ color: ACCENT, background: tint(0.12) }}>Indexed</Tag>
+          : f.indexed ? <StatusBadge tone="success">Indexed</StatusBadge>
             : <Tag size="small" bordered>Indexing</Tag>),
     },
     {
@@ -141,8 +126,7 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
     },
     {
       title: 'Modified', key: 'modified',
-      render: (_, f) => (f.kind === 'folder' ? relativeTime(f.modified)
-        : <Tooltip content={new Date(f.modified).toLocaleString()}><span>{relativeTime(f.modified)}</span></Tooltip>),
+      render: (_, f) => <TimeAgo iso={f.modified} />,
     },
     {
       title: <span hidden>Actions</span>, key: 'actions', align: 'right',
@@ -220,7 +204,7 @@ export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceD
         {view.error ? <Alert type="error" content={view.error} /> : !data ? (
           <Card bordered><Skeleton animation text={{ rows: 3 }} /></Card>
         ) : data.folders.length === 0 && data.files.length === 0 ? (
-          <DashedEmpty illustration={<Folder size={56} />}
+          <EmptyBlock plain illustration={<Folder size={56} />}
             title={folder ? 'This folder is empty' : 'Nothing uploaded yet'}
             description={`Drop files here, or upload them: Markdown, text, CSV, HTML, PDF or Word, up to ${MAX_MB} MB each. Create folders to keep them organised.`} />
         ) : (

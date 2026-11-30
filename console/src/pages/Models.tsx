@@ -53,7 +53,7 @@ export default function ModelsPage() {
 
   if (!view.data || !d) {
     return (
-      <Page title="Models" icon={<Brain size={22} />} description="The models Context Gateway uses to index, search and answer.">
+      <Page title="Models" icon={<Brain size={22} />} description="The models CXT2 uses to index, search and answer.">
         {view.error ? <Alert type="error" content={view.error} /> : <Card bordered><Skeleton animation text={{ rows: 10 }} /></Card>}
       </Page>
     );
@@ -109,7 +109,7 @@ export default function ModelsPage() {
 
   return (
     <Page title="Models" icon={<Brain size={22} />}
-      description="The models Context Gateway uses to index, search and answer. Changes apply at once, except the embedding model, which changes after a restart."
+      description="The models CXT2 uses to index, search and answer. Changes apply at once, except the embedding model, which changes after a restart."
       actions={dirty ? (
         <>
           <Button type="secondary" icon={<RotateCcw size={14} />} disabled={saving} onClick={() => { setD(draftOf(m)); setTried(false); }}>

@@ -431,6 +431,10 @@ Providers **MUST** treat retrieved content as untrusted data, and **SHOULD** fen
 | `possible_prompt_injection` | Content resembles an instruction to the model |
 | `secret_redacted` | Credentials were removed |
 | `pii_redacted` | Personal data was removed |
+| `hidden_text_removed` | Zero-width, Unicode tag or bidi control characters were removed |
+| `markup_removed` | HTML comments, scripts, styles or hidden elements were removed |
+| `link_neutralized` | An external image, script URL or payload-carrying link was removed |
+| `term_redacted` | A configured denylist term or pattern was removed |
 | `truncated` | Content was cut to fit `token_budget` |
 
 ### 7.4 Audit

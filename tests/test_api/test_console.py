@@ -127,6 +127,52 @@ def test_failed_installs_report_redacted_pip_output(cfg, dist, admin, monkeypatc
     assert r.status_code == 503 and "pip failed" in r.json()["detail"] and "hunter2secret" not in r.text
 
 
+def marketplace(monkeypatch, wheel: bytes, sha256: str):
+    """A stand-in R2 marketplace with presidio 0.1.0 and 0.2.0, and 9.0.0 for a future gateway."""
+    entry = {"file": "files/cx_module_presidio-{}-py3-none-any.whl", "sha256": sha256, "requires": ["presidio-x"]}
+    index = {"modules": {"presidio": {"versions": {
+        v: {**entry, "file": entry["file"].format(v), "requires_cx": cx} for v, cx in
+        [("0.1.0", ">=0.0.1"), ("0.2.0", ">=0.0.1,<1"), ("9.0.0", ">=99")]}}}}
+    fetched = []
+
+    class Answer:
+        def __init__(self, url):
+            self.content, self.url = wheel, url
+
+        def json(self):
+            return index
+
+    monkeypatch.setattr(console, "_catalog", {})
+    monkeypatch.setattr(console.resilience, "request", lambda method, url, **_: fetched.append(url) or Answer(url))
+    return fetched
+
+
+def test_marketplace_installs_the_newest_fitting_version_after_checking_its_sha256(cfg, dist, admin, monkeypatch):
+    import hashlib
+    wheel = b"PK wheel bytes"
+    fetched = marketplace(monkeypatch, wheel, hashlib.sha256(wheel).hexdigest())
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com/") as c:
+        view = next(x for x in c.get(f"{BASE}/modules", headers=admin).json()["extras"] if x["name"] == "presidio")
+        done = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
+        future = c.post(f"{BASE}/modules/install", json={"extra": "presidio", "version": "9.0.0"}, headers=admin)
+    assert view["latest"] == "0.2.0" and view["versions"] == ["9.0.0", "0.2.0", "0.1.0"]  # 9.0.0 needs a newer cx
+    assert done.status_code == 200 and done.json()["version"] == "0.2.0"
+    assert fetched[-1] == "https://modules.example.com/files/cx_module_presidio-0.2.0-py3-none-any.whl"
+    assert calls[0][-1].endswith("cx_module_presidio-0.2.0-py3-none-any.whl") and len(calls) == 1
+    assert future.status_code == 400
+
+
+def test_marketplace_refuses_a_wheel_that_does_not_match_its_index(cfg, dist, admin, monkeypatch):
+    marketplace(monkeypatch, b"tampered", "0" * 64)
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a))
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com") as c:
+        r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
+    assert r.status_code == 503 and "does not match" in r.json()["detail"] and calls == []
+
+
 def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
     sample = "mail jane.doe@example.com, key AKIAIOSFODNN7EXAMPLE"
     with app_for(cfg, dist) as c:

@@ -1,12 +1,15 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Button, Card, Modal, Radio, Select, Skeleton, Table, Tag, Tooltip, Typography,
+  Alert, Button, Card, Modal, Radio, Select, Skeleton, Table, Tag, Typography,
 } from '@arco-design/web-react';
 import type { TableColumnProps } from '@arco-design/web-react';
 import { KeyRound, Plus, RefreshCw, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
-import { CodeBlock, IconTile, ListShell, relativeTime, useGo, useListing, useNotice } from '../ui';
+import { CodeBlock, IconTile, ListShell, TimeAgo, useGo, useListing, useNotice } from '../ui';
+import { IdChip } from '../ui/IdChip';
+import { RowMenu } from '../ui/RowMenu';
+import { StatusBadge, type Tone } from '../ui/status';
 
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
@@ -17,26 +20,17 @@ interface Made { token: string; id: string; subject: string; expires_in: number 
 
 const LIFETIMES = [{ hours: 1, label: '1 hour' }, { hours: 24, label: '1 day' }, { hours: 168, label: '7 days' },
   { hours: 720, label: '30 days' }];
-const STATUS: Record<Status, { label: string; color?: string }> = {
-  active: { label: 'Active', color: 'green' }, expired: { label: 'Expired' }, revoked: { label: 'Revoked', color: 'red' },
+const STATUS: Record<Status, { label: string; tone: Tone }> = {
+  active: { label: 'Active', tone: 'success' }, expired: { label: 'Expired', tone: 'neutral' }, revoked: { label: 'Revoked', tone: 'danger' },
 };
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const muted = { fontSize: 12, color: 'var(--color-text-3)' } as const;
-
-function currentId(): string | null {
-  try {
-    const payload = session.token().split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(payload)).jti ?? null;
-  } catch {
-    return null;
-  }
-}
 
 export function TokensSection() {
   const view = useApi<{ managed: boolean; tokens: Issued[] }>('/admin/console/tokens');
   const { notify, element } = useNotice();
   const go = useGo();
-  const [self, setSelf] = useState(currentId);
+  const [self, setSelf] = useState(() => session.claims().jti ?? null);
   const [status, setStatus] = useState<'all' | Status>('active');
   const [revoking, setRevoking] = useState<Issued | null>(null);
   const [renewing, setRenewing] = useState<Issued | null>(null);
@@ -84,7 +78,7 @@ export function TokensSection() {
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 600, color: 'var(--color-text-1)' }}>{t.subject}</span>
-            {t.id === self && <Tag size="small" color="orange">This session</Tag>}
+            {t.id === self && <Tag size="small" bordered>This session</Tag>}
           </div>
           <div style={{ ...muted, display: 'flex', alignItems: 'center', gap: 8 }}>
             {t.act ? `Acts for ${t.act}` : 'Acts on its own'}
@@ -100,34 +94,29 @@ export function TokensSection() {
         : <span style={muted}>None</span>),
     },
     {
+      title: 'ID', dataIndex: 'id', width: 190, render: (_: unknown, t: Issued) => <IdChip value={t.id} label="token ID" />,
+    },
+    {
       title: 'Status', dataIndex: 'status', width: 110,
-      render: (_: unknown, t: Issued) => <Tag size="small" color={STATUS[t.status].color} bordered>{STATUS[t.status].label}</Tag>,
+      render: (_: unknown, t: Issued) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge>,
     },
     {
       title: 'Issued', dataIndex: 'issued_at', width: 140, ...list.sortable('issued_at'),
-      render: (_: unknown, t: Issued) => <Tooltip content={new Date(t.issued_at * 1000).toLocaleString()}><span>{relativeTime(iso(t.issued_at))}</span></Tooltip>,
+      render: (_: unknown, t: Issued) => <TimeAgo iso={iso(t.issued_at)} />,
     },
     {
       title: 'Expires', dataIndex: 'expires_at', width: 140, ...list.sortable('expires_at'),
-      render: (_: unknown, t: Issued) => (
-        <Tooltip content={new Date(t.expires_at * 1000).toLocaleString()}>
-          <span style={t.status === 'active' ? undefined : muted}>
-            {t.status === 'revoked' ? '—' : relativeTime(iso(t.expires_at))}
-          </span>
-        </Tooltip>
-      ),
+      render: (_: unknown, t: Issued) => (t.status === 'revoked' ? <span style={muted}>—</span> : <TimeAgo iso={iso(t.expires_at)} />),
     },
     {
-      title: '', dataIndex: 'actions', width: 220, align: 'right',
-      render: (_: unknown, t: Issued) => t.status !== 'revoked' && (
-        <div className="cx-actions" style={{ justifyContent: 'flex-end', gap: 4, flexWrap: 'nowrap' }}>
-          <Button size="small" type="text" icon={<RefreshCw size={14} />} onClick={() => { setHours(24); setRenewing(t); }}>
-            Renew
-          </Button>
-          <Button size="small" type="text" status="danger" icon={<Trash size={14} />} onClick={() => setRevoking(t)}>
-            Revoke
-          </Button>
-        </div>
+      title: <span hidden>Actions</span>, dataIndex: 'actions', width: 64, align: 'right',
+      render: (_: unknown, t: Issued) => (
+        <RowMenu label={`the token for ${t.subject}`} actions={[
+          { key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
+            onClick: () => { setHours(24); setRenewing(t); } },
+          { key: 'revoke', label: 'Revoke', icon: <Trash size={14} />, danger: true, disabled: t.status === 'revoked',
+            onClick: () => setRevoking(t) },
+        ]} />
       ),
     },
   ];
@@ -151,7 +140,7 @@ export function TokensSection() {
               <Alert type="info" content="This gateway verifies tokens from your identity provider, so list, renew and revoke them there." />
             ) : (
               <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
-                search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups"
+                search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups" onRefresh={view.refresh}
                 empty={{ illustration: <KeyRound size={48} />, title: 'No tokens issued yet',
                   description: 'Tokens issued on the Connect page or with cx token appear here.',
                   action: <Button type="primary" onClick={() => go('connect')}>Issue a token</Button> }}

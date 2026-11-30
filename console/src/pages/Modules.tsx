@@ -6,6 +6,7 @@ import { BadgeCheck, Check, CircleCheck, Copy, Download, Package } from '../icon
 import { type CSSProperties, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { Accent, IconTile, ListShell, Stat, useListing, useNotice } from '../ui';
+import { useCopy } from '../ui/copy';
 import { ConfirmDialog, partName, StatusChip } from './Marketplace';
 
 type Extra = View['extras'][number];
@@ -16,6 +17,7 @@ const OFF = 'Installing from the console is turned off on this gateway';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SECONDARY: CSSProperties = { fontSize: 14, color: 'var(--color-text-2)', margin: 0 };
 const CAPTION: CSSProperties = { fontSize: 12, color: 'var(--color-text-3)' };
+const outdated = (x: Extra) => !!x.latest && !!x.version && x.latest !== x.version;
 
 export function ModulesPanel() {
   const view = useApi<View>('/admin/console/modules');
@@ -24,9 +26,11 @@ export function ModulesPanel() {
   const [status, setStatus] = useState('all');
   const { notify, element } = useNotice();
 
-  const install = async (extra: string) => {
-    setInstalling(extra);
-    await notify(api('/admin/console/modules/install', 'POST', { extra }), `Installed the ${extra} module`);
+  const install = async (extra: Extra) => {
+    setInstalling(extra.name);
+    const version = extra.latest ?? undefined;
+    await notify(api('/admin/console/modules/install', 'POST', { extra: extra.name, version }),
+      `Installed the ${extra.name} module${version ? ` ${version}` : ''}`);
     setInstalling(null);
     view.reload();
   };
@@ -61,8 +65,14 @@ export function ModulesPanel() {
           <code> pip install "cx[name]"</code>.
         </>} />
       )}
+      {view.data?.marketplace && (
+        <span style={CAPTION}>
+          Modules install from the marketplace at <span style={{ fontFamily: MONO }}>{view.data.marketplace}</span>,
+          each checked against its published sha256.
+        </span>
+      )}
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search modules"
+        search={list.search} onSearch={list.setSearch} placeholder="Search modules" onRefresh={view.refresh}
         empty={{ illustration: <Package size={64} />, title: 'No optional modules', description: 'This build declares no extras.' }}
         toolbar={
           <Select value={status} onChange={(value: string) => setStatus(value)} aria-label="Status" style={{ width: 210 }}>
@@ -85,9 +95,11 @@ export function ModulesPanel() {
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Pagination {...list.tableProps.pagination} /></div>
         )}
       </ListShell>
-      <ConfirmDialog open={!!confirm} title={`Install the ${confirm?.name} module?`}
-        text="CX runs pip install on the gateway server. It can take a minute, and the packages stay installed."
-        confirm="Install" onClose={() => setConfirm(null)} onConfirm={() => confirm && install(confirm.name)} />
+      <ConfirmDialog open={!!confirm}
+        title={`${confirm && outdated(confirm) ? 'Update' : 'Install'} the ${confirm?.name} module${confirm?.latest ? ` to ${confirm.latest}` : ''}?`}
+        text="CXT2 runs pip install on the gateway server. It can take a minute, and the packages stay installed."
+        confirm={confirm && outdated(confirm) ? 'Update' : 'Install'} onClose={() => setConfirm(null)}
+        onConfirm={() => confirm && install(confirm)} />
       {element}
     </div>
   );
@@ -102,15 +114,7 @@ function Part({ id }: { id: string }) {
 function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; installing: boolean; onInstall: () => void }) {
   const x = props.extra;
   const command = `pip install "cx[${x.name}]"`;
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(command);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-    }
-  };
+  const [copied, copy] = useCopy();
   return (
     <Card bordered style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
       bodyStyle={{ padding: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -121,7 +125,7 @@ function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; i
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: 'var(--color-text-1)' }}>{x.title}</h3>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
               <StatusChip active={x.active} installed={x.installed} />
-              <span style={{ ...CAPTION, fontFamily: MONO }}>{x.name}</span>
+              <span style={{ ...CAPTION, fontFamily: MONO }}>{x.name}{x.version ? ` ${x.version}` : ''}</span>
             </div>
           </div>
         </div>
@@ -144,7 +148,15 @@ function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; i
         </div>
       ) : <Divider style={{ margin: 0 }} />}
       <div style={{ display: 'flex', gap: 12, padding: '10px 20px', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
-        {x.installed ? (
+        {x.installed && outdated(x) && props.canInstall ? (
+          <>
+            <span style={SECONDARY}>{x.latest} is available</span>
+            <Button type="outline" size="small" icon={<Download size={14} />} loading={props.installing}
+              disabled={props.busy && !props.installing} onClick={props.onInstall}>
+              Update
+            </Button>
+          </>
+        ) : x.installed ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <Accent><CircleCheck size={16} /></Accent>
             <span style={SECONDARY}>
@@ -168,7 +180,7 @@ function ModuleCard(props: { extra: Extra; canInstall: boolean; busy: boolean; i
               {command}
             </span>
             <Tooltip content={copied ? 'Copied' : 'Copy the install command'}>
-              <Button size="small" type="text" aria-label="Copy the install command" onClick={copy}
+              <Button size="small" type="text" aria-label="Copy the install command" onClick={() => copy(command)}
                 icon={copied ? <Check size={16} /> : <Copy size={16} />} />
             </Tooltip>
           </>

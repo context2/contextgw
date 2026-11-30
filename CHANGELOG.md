@@ -25,6 +25,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing counts as a failure, so it never deletes anything.
 
 ### Added
+- More content guardrails, all pure Python: `invisible-text` (zero-width, Unicode tag and bidi characters),
+  `markup-sanitizer` (HTML comments, scripts, styles and hidden elements), `exfiltration-links` (external images,
+  `javascript:` and `data:` URLs and payload-carrying links, with `allow_hosts`), `denylist` (`terms`, `patterns`,
+  `replacement`) and `network-pii` (IPv4 and IPv6). Secret redaction also covers Slack webhooks, npm, PyPI, Hugging
+  Face, SendGrid and Twilio keys, Azure storage keys and Stripe test keys; `pii-redaction` covers IBANs; and the
+  prompt-injection scan flags jailbreak phrasings, orders to send data to a URL and fake tool-call markup. New flags:
+  `hidden_text_removed`, `markup_removed`, `link_neutralized` and `term_redacted`.
+- A module marketplace on Cloudflare R2. `make modules` builds a versioned `cx-module-<name>` wheel for each module
+  in `modules/marketplace.toml` (its dependencies are the extra's requirements, and builds are reproducible), then
+  asks before uploading them with `make modules-upload`. Published versions are immutable, and the bucket's
+  `index.json` tracks every version with its sha256, requirements and supported Context Gateway range, next to a
+  PEP 503 index for plain pip. With `console.marketplace` set, the console installs modules from there, checking each
+  wheel's sha256 before pip runs, and shows installed and newest versions with an Update action.
 - Token management on the console's Settings page: every token the gateway signs, from the console or `cx token`,
   carries a `jti` and is recorded (never the token itself) in `tokens.json` next to the key set. Admins list them
   with their status (`GET /cx/v1/admin/console/tokens`), revoke one so it is refused from its next request

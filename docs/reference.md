@@ -140,6 +140,7 @@ cx token console-admin --group cx-admins   # sign in with a token carrying an ad
 console:
   enabled: true        # serve /console and its admin endpoints
   allow_install: false # let admins install optional modules from the console; runs pip on this host
+  marketplace: https://modules.example.com  # optional: install versioned modules from this R2 bucket
   path: console/dist
   spaces_file: .cx/console-spaces.yaml  # spaces created in the console; cx.yaml is never rewritten
   uploads_dir: .cx/uploads  # files uploaded in the console, a folder per space
@@ -168,7 +169,18 @@ The console keeps itself current over server-sent events from `GET /cx/v1/admin/
 
 The Runtime page edits `GET|PUT /cx/v1/admin/console/runtime`. Its settings are saved to `spaces_file` and replace the starting ones at startup; they apply at once, except NATS and OpenTelemetry, which connect at startup (the page offers a restart). A new keyword language re-indexes every space. Agents come from `GET /cx/v1/admin/console/agents` and memories are forgotten with `POST /cx/v1/admin/console/memories/forget` (`memory_id`, or `agent` and optionally `user`). `POST /cx/v1/admin/console/evaluate` runs the golden set as each case's own principal, without spending agents' rate limits or quotas; `POST /cx/v1/admin/console/conformance` runs the conformance kit over HTTP as the signed-in admin, with a token that may read nothing minted for the isolation checks when the gateway signs its own. `/console` and `/console/` both open the console.
 
-Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant and is audited like any other operation. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is set. For development, `cd console && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
+Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant and is audited like any other operation. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is set. With `marketplace` set, a module installs as the `cx-module-<name>` wheel published there: the console reads the bucket's `index.json`, picks the newest version whose `requires_cx` range fits this gateway (or the `version` asked for), downloads the wheel, checks its sha256 against the index and only then runs pip on it. The Modules page shows each module's installed and newest version, and offers Update.
+
+### Publishing marketplace modules
+
+`make modules` builds one wheel per module listed in `modules/marketplace.toml` into `dist/modules`, then asks before uploading them to Cloudflare R2 (`UPLOAD=yes` or `UPLOAD=no` answers for it; `make modules-upload` uploads what was built). A module wheel has no code: its dependencies are the extra's requirements from `pyproject.toml`, so pip fetches them from PyPI. Builds are reproducible, so unchanged requirements give the same sha256.
+
+```bash
+export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules  # R2_PREFIX is optional
+make modules
+```
+
+Published versions are immutable. An upload adds only versions the bucket does not have, and fails if a version already exists with other content: change an extra's requirements, then bump its version in `modules/marketplace.toml`. The bucket holds `index.json` (every module and version, with its sha256, size, requirements, `requires_cx` and publish time), the wheels under `files/`, and a PEP 503 index under `simple/`, so a server without the console can run `pip install --extra-index-url https://modules.example.com/simple cx-module-vector==0.1.0`. Serve the bucket publicly through a custom domain or an `r2.dev` URL, and use that URL as `console.marketplace`. For development, `cd console && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
 
 ### Space versions
 
@@ -228,7 +240,7 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Chunker (per space) | `headings` | `whole` (tickets, threads), `code` (definitions) | — |
 | Embedder | off (keyword) | any sentence-transformers model, or your fine-tuned one | `.[vector]` |
 | Reranker | off | `cross-encoder` | `.[vector]` |
-| Guardrails | secrets, prompt injection | `pii-redaction`, `presidio-pii` | `.[presidio]` |
+| Guardrails | secrets, prompt injection | `pii-redaction`, `network-pii`, `invisible-text`, `markup-sanitizer`, `exfiltration-links`, `denylist`, `presidio-pii` | `.[presidio]` |
 | Tokenizer | `chars` | `tiktoken` | `.[tiktoken]` |
 | Access policy | `grants` (YAML) | `opa` (fails closed) | — |
 | Rate limits | off | per agent, in-process or shared through Valkey | `.[valkey]` |
@@ -240,6 +252,34 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Query rewriter | `conversation` | `llm` | — |
 | Memory | `verbatim` | `llm` (mem0-style extraction) | — |
 | Summarizer | off | `llm`: a summary chunk for documents over `min_chars` (4000) | — |
+
+Guardrails run on every string returned to an agent, in the order listed. Each is a name, or a dict with `type` and options. The built-in ones, all pure Python:
+
+| Guardrail | Does | Flag | Options |
+|---|---|---|---|
+| `secrets-redaction` | Removes API keys and tokens (AWS, Google, GitHub, GitLab, Slack and its webhooks, Stripe, npm, PyPI, Hugging Face, SendGrid, Twilio, JWTs), Azure `AccountKey=`, passwords and private keys | `secret_redacted` | none |
+| `prompt-injection-scan` | Flags instructions to the model, jailbreak phrasings (developer mode, DAN, unrestricted, override your instructions), orders to send data to a URL and fake `<tool_call>` markup; never changes the text | `possible_prompt_injection` | none |
+| `pii-redaction` | Removes emails, phone and card numbers, IBANs and US social security numbers | `pii_redacted` | none |
+| `network-pii` | Removes IPv4 and IPv6 addresses | `pii_redacted` | none |
+| `invisible-text` | Removes zero-width characters, Unicode tag characters (hidden ASCII) and bidi override and isolate controls | `hidden_text_removed` | none |
+| `markup-sanitizer` | Removes HTML comments, `script` and `style` elements and elements hidden with `display:none`, `visibility:hidden` or `hidden`; visible text stays | `markup_removed` | none |
+| `exfiltration-links` | Replaces external Markdown and HTML images with their alt text and `[image removed]`, and drops `javascript:` and `data:` URLs and links whose query carries a long opaque payload | `link_neutralized` | `allow_hosts`: hosts (and their subdomains) whose images and links are kept |
+| `denylist` | Removes configured terms and patterns; does nothing without options. An invalid regex stops startup with an error | `term_redacted` | `terms`: whole words, any case; `patterns`: regexes; `replacement` (default `[REDACTED]`) |
+
+```yaml
+pipeline:
+  guardrails:
+    - secrets-redaction
+    - prompt-injection-scan
+    - invisible-text
+    - markup-sanitizer
+    - type: exfiltration-links
+      allow_hosts: [docs.example.com, cdn.example.com]
+    - type: denylist
+      terms: [Project Falcon, acme-internal]
+      patterns: ['\bORD-\d{6}\b']
+      replacement: "[REMOVED]"
+```
 
 `GET /cx/v1/health` reports each optional component's state (for example `events: connecting | connected`), so orchestrators can wait for readiness.
 

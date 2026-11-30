@@ -1,9 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Avatar, Button, Space, Table, Tag, Tooltip, Typography } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table';
-import { Camera, Database, Eye, Plus, RefreshCw } from '../icons';
+import { Camera, Copy, Database, Eye, Pencil, Plus, RefreshCw } from '../icons';
 import { api, type Status, useApi, useLive } from '../api';
-import { ListShell, ACCENT, tint, Page, relativeTime, useGo, useListing, useNotice, rowAction } from '../ui';
+import { ListShell, ACCENT, tint, Page, TimeAgo, useGo, useListing, useNotice, rowAction } from '../ui';
+import { IdChip } from '../ui/IdChip';
+import { RowMenu } from '../ui/RowMenu';
+import { StatusBadge } from '../ui/status';
 import SpaceForm from './SpaceForm';
 import DocumentView from './DocumentView';
 import SpaceView from './SpaceView';
@@ -49,7 +52,7 @@ function SpaceList() {
 
   const columns: ColumnProps<SpaceRow>[] = [
     {
-      title: 'Name', key: 'name', dataIndex: 'name', width: '40%', ...list.sortable('name'),
+      title: 'Name', key: 'name', dataIndex: 'name', width: '32%', ...list.sortable('name'),
       render: (_, space) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <Avatar shape="square" size={36} style={{ fontSize: 16, backgroundColor: tint(0.12), color: ACCENT, flexShrink: 0 }}>
@@ -60,37 +63,38 @@ function SpaceList() {
             <Typography.Text type="secondary" style={{
               display: 'block', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             }}>
-              {space.description || space.space_id}
+              {space.description || 'No description'}
             </Typography.Text>
           </div>
         </div>
       ),
     },
+    { title: 'ID', key: 'id', width: 200, render: (_, space) => <IdChip value={space.space_id} label="space ID" /> },
     { title: 'Documents', key: 'documents', dataIndex: 'documents', ...list.sortable('documents'), render: (_, space) => space.document_count },
     {
       title: 'Version', key: 'version',
       render: (_, space) => (
         <Space size={4}>
           <Tag size="small" bordered>{space.version ?? 'Unversioned'}</Tag>
-          {space.pinned && <Tooltip content="Rolled back; syncs are paused"><Tag size="small" color="orange">Pinned</Tag></Tooltip>}
+          {space.pinned && <Tooltip content="Rolled back; syncs are paused"><span><StatusBadge tone="warning">Pinned</StatusBadge></span></Tooltip>}
         </Space>
       ),
     },
     {
       title: 'Last sync', key: 'synced', dataIndex: 'synced', ...list.sortable('synced'),
       render: (_, space) => (space.last_sync?.failed_connectors?.length
-        ? <Tooltip content={space.last_sync.failed_connectors.join(', ')}><Tag size="small" color="red">Failed</Tag></Tooltip>
-        : relativeTime(space.last_sync?.synced_at)),
+        ? <Tooltip content={space.last_sync.failed_connectors.join(', ')}><span><StatusBadge tone="danger">Failed</StatusBadge></span></Tooltip>
+        : <TimeAgo iso={space.last_sync?.synced_at} />),
     },
     {
-      title: <span hidden>Actions</span>, key: 'actions', align: 'right', width: 220,
+      title: <span hidden>Actions</span>, key: 'actions', align: 'right', width: 64,
       render: (_, space) => (
-        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <Space size={8}>
-            <Button type="outline" size="small" icon={<Camera size={14} />} onClick={() => snapshot(space.space_id)}>Snapshot</Button>
-            <Button type="outline" size="small" icon={<Eye size={14} />} onClick={() => go('spaces', space.space_id)}>View</Button>
-          </Space>
-        </div>
+        <RowMenu label={space.name ?? space.space_id} actions={[
+          { key: 'view', label: 'View', icon: <Eye size={14} />, onClick: () => go('spaces', space.space_id) },
+          { key: 'edit', label: 'Edit', icon: <Pencil size={14} />, onClick: () => go('spaces', `edit:${space.space_id}`) },
+          { key: 'snapshot', label: 'Save a snapshot', icon: <Camera size={14} />, onClick: () => snapshot(space.space_id) },
+          { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(space.space_id) },
+        ]} />
       ),
     },
   ];
@@ -118,7 +122,7 @@ function SpaceList() {
         } />
       )}
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
+        search={list.search} onSearch={list.setSearch} placeholder="Search spaces" onRefresh={status.refresh}
         empty={{ illustration: <Database size={64} />, title: 'No spaces yet',
           description: 'Create a space, add files or connectors, and choose who may read it.',
           action: <Button type="primary" icon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button> }}>

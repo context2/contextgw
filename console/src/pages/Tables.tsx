@@ -1,11 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Button, Card, Grid, Input, Skeleton, Space, Table, Tabs, Tag, Typography,
+  Alert, Button, Card, Grid, Input, Pagination, Space, Table, Tabs, Tag, Typography,
 } from '@arco-design/web-react';
 import { Play, Sheet } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, useApi } from '../api';
-import { EmptyBlock, Page } from '../ui';
+import { ListShell, Page, useGo, useListing } from '../ui';
+import { IdChip } from '../ui/IdChip';
 
 interface TableInfo { table: string; space_id: string; document_id?: string; columns: { name: string; example?: string }[] }
 interface Rows { columns: string[]; rows: unknown[][]; truncated?: boolean; sql?: string }
@@ -36,23 +37,28 @@ export default function TablesPage() {
     }
   };
   const tables = view.data?.tables ?? [];
+  const go = useGo();
+  const list = useListing(tables, {
+    search: (t) => [t.table, t.space_id, ...t.columns.map((c) => c.name)],
+    sorts: { table: (t) => t.table.toLowerCase() },
+    sort: ['table', 'asc'],
+    pageSizes: [12, 24, 48],
+  });
 
   return (
     <Page title="Tables" icon={<Sheet size={22} />}
       description="CSV files in your spaces, as read-only SQL tables. Queries run as the signed-in principal, so only tables it may read appear.">
-      {view.error && <Alert type="error" content={view.error} />}
-      {!view.data && !view.error && <Card bordered><Skeleton animation text={{ rows: 4 }} /></Card>}
-      {view.data && tables.length === 0 && (
-        <EmptyBlock illustration={<Sheet size={64} />} title="No tables this principal may read"
-          description="Add a CSV file to a space, or sign in with a token that can read the spaces that have them." />
-      )}
-      {tables.length > 0 && (
+      <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
+        search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns" onRefresh={view.refresh}
+        empty={{ illustration: <Sheet size={64} />, title: 'No tables this principal may read',
+          description: 'Add a CSV file to a space, or sign in with a token that can read the spaces that have them.',
+          action: <Button type="primary" onClick={() => go('spaces')}>Open Spaces</Button> }}>
         <Grid.Row gutter={[16, 16]}>
-          {tables.map((t) => (
+          {list.rows.map((t) => (
             <Grid.Col key={t.table} xs={24} md={12} lg={8}>
               <Card bordered style={{ height: '100%' }}>
                 <div style={{ fontFamily: 'var(--cx-mono)', fontWeight: 600, fontSize: 16 }}>{t.table}</div>
-                <span style={{ ...muted, fontSize: 12 }}>Space: {t.space_id}</span>
+                <div style={{ marginTop: 4 }}><IdChip value={t.space_id} label="space ID" /></div>
                 <Space size={4} wrap style={{ display: 'flex', marginTop: 8 }}>
                   {t.columns.map((c) => (
                     <Tag key={c.name} bordered size="small" title={c.example ? `e.g. ${c.example}` : undefined}>{c.name}</Tag>
@@ -66,7 +72,10 @@ export default function TablesPage() {
             </Grid.Col>
           ))}
         </Grid.Row>
-      )}
+        {list.tableProps.pagination && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Pagination {...list.tableProps.pagination} /></div>
+        )}
+      </ListShell>
       {tables.length > 0 && (
         <Card bordered bodyStyle={{ paddingTop: 8 }}>
           <Tabs activeTab={tab} onChange={(v) => { setTab(v as 'sql' | 'ask'); setOut(null); setError(''); }}>

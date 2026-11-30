@@ -1,0 +1,19 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Marketplace modules (make modules): name = version; bump a version whenever its extra's requirements change.
+
+[defaults]
+requires_cx = ">=0.0.7,<0.1"  # Context Gateway versions the modules work with
+
+[modules]
+vector = "0.1.0"
+train = "0.1.0"
+postgres = "0.1.0"
+qdrant = "0.1.0"
+nats = "0.1.0"
+valkey = "0.1.0"
+tiktoken = "0.1.0"
+multilingual = "0.1.0"
+docling = "0.1.0"
+presidio = "0.1.0"
+quality = "0.1.0"
+conformance = "0.1.0"

@@ -4,6 +4,7 @@ guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is 
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
 import asyncio
+import hashlib
 import importlib
 import importlib.metadata
 import importlib.util
@@ -12,6 +13,7 @@ import logging
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import deque
@@ -21,6 +23,8 @@ from typing import Annotated
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
 from pydantic import Field
 
 from cx.api.v1 import schemas as rq
@@ -33,6 +37,7 @@ from cx.extensions import console_runtime as runtime
 from cx.extensions import console_security as security
 from cx.extensions import console_spaces as spaces
 from cx.guardrails.content import SecretsRedaction, guard
+from cx.providers import resilience
 from cx.providers.resilience import public_url
 from cx.services.context import Context, operation
 from cx.services.ingest.pipeline import DEFAULT_PARSERS
@@ -40,7 +45,10 @@ from cx.services.ingest.pipeline import DEFAULT_PARSERS
 log = logging.getLogger("cx")
 
 PACKAGE = "cx"  # the distribution name: pip install "cx[<extra>]"
-HIDDEN_EXTRAS = ("all", "dev", "otel")  # bundles for people, and otel, which is always installed now
+MODULE_PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<extra>
+CATALOG_TTL = 60.0  # seconds the marketplace index is cached
+_catalog: dict = {}
+HIDDEN_EXTRAS = ("all", "dev", "otel", "publish")  # bundles for people, otel (always installed), release tooling
 # Built-in plugins that need an optional extra installed.
 NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "tiktoken": "tiktoken",
          "presidio-pii": "presidio", "docling": "docling"}
@@ -96,6 +104,11 @@ PART_INFO = {
     ("guardrail", "pii-redaction"): "Removes email addresses, phone and card numbers.",
     ("guardrail", "prompt-injection-scan"): "Flags text that tries to instruct the model.",
     ("guardrail", "presidio-pii"): "Finds and removes personal data with Presidio models.",
+    ("guardrail", "network-pii"): "Removes IPv4 and IPv6 addresses.",
+    ("guardrail", "invisible-text"): "Removes zero-width, tag and bidi characters that hide instructions.",
+    ("guardrail", "markup-sanitizer"): "Removes HTML comments, scripts, styles and hidden elements.",
+    ("guardrail", "exfiltration-links"): "Neutralizes external images, script URLs and links that carry payloads.",
+    ("guardrail", "denylist"): "Removes the terms and patterns you list.",
     ("embedder", "sentence-transformers"): "Embeds text for vector and hybrid search.",
     ("reranker", "cross-encoder"): "Re-orders the top results with a cross-encoder.",
     ("tokenizer", "chars"): "Estimates tokens as four characters each.",
@@ -142,6 +155,7 @@ class GuardrailTry(rq.Request):
 
 class Install(rq.Request):
     extra: rq.Text
+    version: str | None = Field(None, pattern=r"^\d+\.\d+\.\d+$")  # a marketplace version; the newest that fits if none
 
 
 NAME = r"^[A-Za-z0-9._@-]{1,128}$"  # a token's subject, user or group
@@ -190,6 +204,44 @@ def installed(extra: str | None) -> bool:
         return probe is not None and importlib.util.find_spec(probe) is not None
     except ModuleNotFoundError:  # a missing parent package, for a dotted probe
         return False
+
+
+def module_version(extra: str) -> str | None:
+    """The marketplace version of a module installed here, if it came from the marketplace."""
+    try:
+        return importlib.metadata.version(MODULE_PREFIX + extra)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def catalog(ctx: Context) -> dict:
+    """The marketplace's modules and versions from its index.json, cached for a minute; empty without a marketplace."""
+    url = (ctx.cfg.console_marketplace or "").rstrip("/")
+    if not url:
+        return {}
+    if _catalog.get("url") == url and time.monotonic() - _catalog["at"] < CATALOG_TTL:
+        return _catalog["modules"]
+    try:
+        modules = resilience.request("GET", f"{url}/index.json", timeout=10).json().get("modules", {})
+    except Exception as e:  # an unreachable marketplace leaves the console usable, with the last index seen
+        log.warning("marketplace index unavailable: %s", type(e).__name__)
+        return _catalog.get("modules", {}) if _catalog.get("url") == url else {}
+    _catalog.update(url=url, at=time.monotonic(), modules=modules)
+    return modules
+
+
+def _fits(entry: dict) -> bool:
+    """Whether a published version supports this gateway's version."""
+    try:
+        return Version(importlib.metadata.version(PACKAGE)) in SpecifierSet(entry.get("requires_cx", ""))
+    except (InvalidSpecifier, InvalidVersion):
+        return False
+
+
+def newest(versions: dict) -> str | None:
+    """The newest published version that supports this gateway."""
+    fitting = [v for v, entry in versions.items() if _fits(entry)]
+    return max(fitting, key=Version) if fitting else None
 
 
 def _chunking(ctx: Context, space) -> dict:
@@ -291,14 +343,19 @@ def console_modules(ctx: Context, p, req) -> dict:
     modules = [{"module": module, "kind": kind, "name": name, "description": PART_INFO.get((kind, name), ""),
                 "extra": extra, "installed": installed(extra), "active": (kind, name) in used}
                for module, kind, name, extra in parts + OTHER_MODULES]
+    published = catalog(ctx)
     bundles = []
     for name, packages in sorted(extras().items()):
         title, description = EXTRA_INFO.get(name, (name, ""))
         enables = [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == name]
+        versions = published.get(name, {}).get("versions", {})
         bundles.append({"name": name, "title": title, "description": description, "packages": packages,
                         "enables": enables, "installed": installed(name),
-                        "active": any(m["active"] for m in modules if m["extra"] == name)})
-    return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install}
+                        "active": any(m["active"] for m in modules if m["extra"] == name),
+                        "version": module_version(name), "latest": newest(versions),
+                        "versions": sorted(versions, key=Version, reverse=True)})
+    return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install,
+            "marketplace": public_url(ctx.cfg.console_marketplace) if ctx.cfg.console_marketplace else None}
 
 
 @operation(Install)
@@ -310,13 +367,43 @@ def console_install(ctx: Context, p, req: Install) -> dict:
     packages = extras().get(req.extra)
     if not packages:
         raise CXError("not_found", f"no optional module '{req.extra}'")
-    done = subprocess.run([sys.executable, "-m", "pip", "install", *packages], capture_output=True, text=True,
+    if ctx.cfg.console_marketplace:
+        return _install_published(ctx, req)
+    if req.version:
+        raise CXError("invalid_request", "versions come from a marketplace; set console.marketplace to choose one")
+    _pip(*packages)
+    return {"extra": req.extra, "packages": packages, "installed": installed(req.extra)}
+
+
+def _install_published(ctx: Context, req: Install) -> dict:
+    """Download one module version from the marketplace, check its sha256 against the index, then pip install it."""
+    versions = catalog(ctx).get(req.extra, {}).get("versions", {})
+    version = req.version or newest(versions)
+    entry = versions.get(version or "")
+    if not entry:
+        raise CXError("not_found", f"the marketplace has no version of '{req.extra}' for this gateway"
+                      if not req.version else f"the marketplace has no '{req.extra}' {req.version}")
+    if not _fits(entry):
+        raise CXError("invalid_request", f"'{req.extra}' {version} needs Context Gateway {entry.get('requires_cx')}")
+    url = f"{ctx.cfg.console_marketplace.rstrip('/')}/{entry['file']}"
+    data = resilience.request("GET", url, timeout=60).content
+    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        raise CXError("unavailable", f"'{req.extra}' {version} does not match the marketplace index; not installed")
+    with tempfile.TemporaryDirectory() as folder:
+        wheel = Path(folder) / entry["file"].rsplit("/", 1)[-1]
+        wheel.write_bytes(data)
+        _pip(str(wheel))
+    return {"extra": req.extra, "version": version, "packages": entry.get("requires", []),
+            "installed": installed(req.extra)}
+
+
+def _pip(*args: str) -> None:
+    done = subprocess.run([sys.executable, "-m", "pip", "install", *args], capture_output=True, text=True,
                           timeout=900)
     importlib.invalidate_caches()
     if done.returncode:
         tail = SecretsRedaction().apply(done.stderr.strip()[-600:])[0]  # pip output can echo index credentials
         raise CXError("unavailable", f"pip failed: {tail}")
-    return {"extra": req.extra, "packages": packages, "installed": installed(req.extra)}
 
 
 @operation(rq.Empty)

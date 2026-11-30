@@ -6,6 +6,7 @@ import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, type Result, type Status, useApi } from '../api';
 import { EmptyBlock, IconTile, Page } from '../ui';
+import { StatusBadge } from '../ui/status';
 
 const TOP_K = [5, 10, 20, 50];
 const muted = { color: 'var(--color-text-2)' } as const;
@@ -127,7 +128,7 @@ export default function SearchPage() {
                       <Tag bordered size="small">{`Space: ${spaceNames.get(r.space_id) ?? r.space_id}`}</Tag>
                       <Tag bordered size="small">{`Score ${r.score.toFixed(2)}`}</Tag>
                       {r.flags.map((f) => (
-                        <Tag key={f} size="small" color="orange">{`Flagged: ${f.replaceAll('_', ' ')}`}</Tag>
+                        <StatusBadge key={f} tone="warning">{`Flagged: ${f.replaceAll('_', ' ')}`}</StatusBadge>
                       ))}
                     </div>
                     <p style={{ ...muted, fontSize: 14, whiteSpace: 'pre-wrap', margin: '0 0 8px' }}>

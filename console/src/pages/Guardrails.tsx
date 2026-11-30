@@ -12,6 +12,7 @@ import { api, type GuardrailLayer, type Guardrails as View, type SecuritySetting
 import { partName } from './Marketplace';
 import { Grants } from './SpaceForm';
 import { matches, ACCENT, tint, Accent, CodeBlock, EmptyBlock, IconTile, Page, useNotice } from '../ui';
+import { StatusBadge } from '../ui/status';
 
 const ABOUT: Record<string, string> = {
   'secrets-redaction': 'Removes API keys, tokens, passwords, private keys and credentials in URLs.',
@@ -129,8 +130,7 @@ const rule = { margin: 0 } as const;
 
 function StateChip({ on, always }: { on: boolean; always: boolean }) {
   if (always) return <Tag size="small" bordered icon={<Lock size={12} />}>Always on</Tag>;
-  return on ? <Tag size="small" color="green" bordered icon={<Check size={12} />}>On</Tag>
-    : <Tag size="small" bordered>Off</Tag>;
+  return on ? <StatusBadge tone="success">On</StatusBadge> : <StatusBadge tone="neutral">Off</StatusBadge>;
 }
 
 function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit: () => void }) {
@@ -316,7 +316,7 @@ function ContentChain({ chain, setChain, saved, dirty, onAdd, onSaved, notify }:
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
                   <Typography.Text bold ellipsis style={{ margin: 0 }}>{partName(name)}</Typography.Text>
-                  {!saved.includes(name) && <Tag size="small" color="orange" bordered>New</Tag>}
+                  {!saved.includes(name) && <StatusBadge tone="warning">New</StatusBadge>}
                 </div>
                 <div style={secondary}>{about(name)}</div>
               </div>
@@ -481,8 +481,8 @@ function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean })
             </Typography.Text>
             <Space size={8} wrap>
               {result.flags.length
-                ? result.flags.map((f) => <Tag key={f} size="small" color="orange">{`Flagged: ${f.replaceAll('_', ' ')}`}</Tag>)
-                : <Tag size="small" color="green" bordered icon={<Check size={12} />}>Nothing flagged</Tag>}
+                ? result.flags.map((f) => <StatusBadge key={f} tone="warning">{`Flagged: ${f.replaceAll('_', ' ')}`}</StatusBadge>)
+                : <StatusBadge tone="success">Nothing flagged</StatusBadge>}
               {result.text !== text && <Tag size="small" bordered>Text redacted</Tag>}
             </Space>
             <CodeBlock language="markup" code={result.text} style={{ whiteSpace: 'pre-wrap' }} />

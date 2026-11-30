@@ -1,13 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  IconApps, IconArchive, IconArrowLeft, IconArrowRight, IconBranch, IconBrush, IconBulb, IconCamera, IconCheck,
+  IconApps, IconArchive, IconArrowFall, IconArrowLeft, IconArrowRight, IconArrowRise, IconBook, IconBranch, IconBrush, IconBulb, IconCamera, IconCheck,
   IconCheckCircle, IconCheckCircleFill, IconClose, IconCloseCircle, IconCode, IconCodeSandbox, IconCommon, IconCopy,
   IconDashboard, IconDelete, IconDesktop, IconDown, IconDownload, IconDragDotVertical, IconEdit, IconExperiment, IconEye,
   IconFile, IconFilter, IconFolder, IconFolderAdd, IconHistory, IconHome, IconIdcard, IconLanguage, IconLaunch,
-  IconLayout, IconLink, IconList, IconLiveBroadcast, IconLock, IconMenuFold, IconMenuUnfold, IconMessage, IconMindMapping,
+  IconLayout, IconLink, IconList, IconLiveBroadcast, IconLock, IconMenuFold, IconMenuUnfold, IconMessage, IconMindMapping, IconMore,
   IconMoonFill, IconPlayArrow, IconPlus, IconPoweroff, IconPublic, IconRecord, IconRefresh, IconRight, IconRobot, IconSafe,
   IconScan, IconSearch, IconSettings, IconSortAscending, IconSortDescending, IconStamp, IconStar, IconStorage, IconSunFill,
-  IconThunderbolt, IconTool, IconUndo, IconUp, IconUpload, IconUserGroup,
+  IconThunderbolt, IconTool, IconUndo, IconUp, IconUpload, IconUser, IconUserGroup,
 } from '@arco-design/web-react/icon';
 import type { CSSProperties, ComponentType, SVGProps } from 'react';
 
@@ -23,10 +23,13 @@ const icon = (Arco: ArcoIcon) => {
 
 export const Activity = icon(IconThunderbolt);
 export const ArrowDownWideNarrow = icon(IconSortDescending);
+export const ArrowDown = icon(IconArrowFall);
 export const ArrowLeft = icon(IconArrowLeft);
 export const ArrowRight = icon(IconArrowRight);
+export const ArrowUp = icon(IconArrowRise);
 export const ArrowUpNarrowWide = icon(IconSortAscending);
 export const BadgeCheck = icon(IconCheckCircleFill);
+export const BookOpen = icon(IconBook);
 export const Bot = icon(IconRobot);
 export const Boxes = icon(IconCodeSandbox);
 export const Braces = icon(IconCode);
@@ -42,6 +45,7 @@ export const CircleX = icon(IconCloseCircle);
 export const Copy = icon(IconCopy);
 export const Database = icon(IconStorage);
 export const Download = icon(IconDownload);
+export const Ellipsis = icon(IconMore);
 export const ExternalLink = icon(IconLaunch);
 export const Eye = icon(IconEye);
 export const FileText = icon(IconFile);
@@ -87,6 +91,7 @@ export const Store = icon(IconApps);
 export const Sun = icon(IconSunFill);
 export const Trash = icon(IconDelete);
 export const Upload = icon(IconUpload);
+export const User = icon(IconUser);
 export const Users = icon(IconUserGroup);
 export const Wand = icon(IconBrush);
 export const X = icon(IconClose);

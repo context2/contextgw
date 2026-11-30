@@ -7,6 +7,8 @@ import { Bot, Gauge, MessageSquare, Trash, Users } from '../icons';
 import { useState } from 'react';
 import { api, useApi, useLive } from '../api';
 import { ACCENT, ListShell, Page, relativeTime, Stat, tint, useGo, useListing, useNotice, Meta } from '../ui';
+import { IdChip } from '../ui/IdChip';
+import { RowMenu } from '../ui/RowMenu';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
 interface Agent {
@@ -58,7 +60,7 @@ export default function AgentsPage() {
           </Avatar>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600, color: 'var(--color-text-1)' }}>{a.agent}</div>
-            <div style={caption}>agent:{a.agent}</div>
+            <IdChip value={`agent:${a.agent}`} label="agent ID" />
           </div>
         </div>
       ),
@@ -93,12 +95,12 @@ export default function AgentsPage() {
       },
     },
     {
-      title: '', dataIndex: 'actions', width: 140, align: 'right',
-      render: (_: unknown, a: Agent) => memories(a) > 0 && (
-        <Button size="small" type="text" status="danger" icon={<Trash size={14} />}
-          onClick={(e) => { e.stopPropagation(); setConfirm({ agent: a.agent, label: `every memory ${a.agent} holds` }); }}>
-          Forget all
-        </Button>
+      title: <span hidden>Actions</span>, dataIndex: 'actions', width: 64, align: 'right',
+      render: (_: unknown, a: Agent) => (
+        <RowMenu label={a.agent} actions={[
+          { key: 'forget', label: 'Forget every memory', icon: <Trash size={14} />, danger: true, disabled: memories(a) === 0,
+            onClick: () => setConfirm({ agent: a.agent, label: `every memory ${a.agent} holds` }) },
+        ]} />
       ),
     },
   ];
@@ -126,7 +128,7 @@ export default function AgentsPage() {
           action={<Button size="mini" type="text" onClick={() => go('runtime')}>Change on Runtime</Button>} />
       )}
       <ListShell state={{ loading: !data && !view.error, error: undefined, count: agents.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
+        search={list.search} onSearch={list.setSearch} placeholder="Search agents or users" onRefresh={view.refresh}
         empty={{ illustration: <Bot size={48} />, title: 'No agents yet',
           description: 'Agents appear here once they call the gateway or remember something.' }}>
         <Card bordered bodyStyle={{ padding: 0 }}>
