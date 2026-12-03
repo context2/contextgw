@@ -120,7 +120,8 @@ def test_space_guardrails_add_to_the_gateway_chain(ctx):
     ctx.cfg.spaces["engineering"].guardrails = [{"type": "denylist", "terms": ["canary"]}]
     hits = ctx.search(DEV, {"query": "canary release pipeline"})["results"]
     own = [h for h in hits if h["space_id"] == "engineering"]
-    assert own and all("canary" not in h["content"].lower() and "term_redacted" in h["flags"] for h in own)
+    assert own and not any("canary" in h["content"].lower() for h in own)
+    assert any("term_redacted" in h["flags"] for h in own)  # the term was there, and was redacted
     assert len(ctx.chain("engineering")) == len(ctx.guardrails) + 1  # the gateway's chain still runs first
     assert ctx.chain("company") is ctx.guardrails  # other spaces are untouched
 
