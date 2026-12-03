@@ -1,10 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Avatar, Button, Space, Table, Tag, Tooltip, Typography } from '@arco-design/web-react';
-import type { ColumnProps } from '@arco-design/web-react/es/Table';
-import { Camera, Copy, Database, Eye, Pencil, Plus, RefreshCw } from '../icons';
+import { Alert, Badge, Button, Group, Text, Tooltip } from '@mantine/core';
+import { Camera, Copy, Database, Pencil, Plus, RefreshCw } from '../icons';
 import { api, type Status, useApi, useLive } from '../api';
-import { ListShell, ACCENT, tint, Page, TimeAgo, useGo, useListing, useNotice, rowAction } from '../ui';
-import { IdChip } from '../ui/IdChip';
+import { type Column, DataTable, ListShell, Page, TimeAgo, notify, useGo, useListing } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
 import SpaceForm from './SpaceForm';
@@ -29,7 +27,6 @@ type SpaceRow = Status['spaces'][number];
 function SpaceList() {
   const status = useApi<Status>('/admin/status');
   const go = useGo();
-  const { notify, element } = useNotice();
   const removed = useApi<{ spaces: string[] }>('/admin/console/spaces-removed');
   useLive(status.refresh);
   const restore = async (id: string) => {
@@ -50,49 +47,38 @@ function SpaceList() {
     status.reload();
   };
 
-  const columns: ColumnProps<SpaceRow>[] = [
+  const columns: Column<SpaceRow>[] = [
     {
-      title: 'Name', key: 'name', dataIndex: 'name', width: '32%', ...list.sortable('name'),
-      render: (_, space) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <Avatar shape="square" size={36} style={{ fontSize: 16, backgroundColor: tint(0.12), color: ACCENT, flexShrink: 0 }}>
-            {(space.name ?? space.space_id).charAt(0).toUpperCase()}
-          </Avatar>
-          <div style={{ minWidth: 0 }}>
-            <Typography.Text style={{ display: 'block', fontWeight: 500 }}>{space.name ?? space.space_id}</Typography.Text>
-            <Typography.Text type="secondary" style={{
-              display: 'block', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>
-              {space.description || 'No description'}
-            </Typography.Text>
-          </div>
+      key: 'name', title: 'Name', sortable: true, width: '38%',
+      render: (space) => (
+        <div style={{ minWidth: 0 }}>
+          <Text size="sm" fw={500} truncate>{space.name ?? space.space_id}</Text>
+          <Text size="xs" c="dimmed" truncate>{space.description || space.space_id}</Text>
         </div>
       ),
     },
-    { title: 'ID', key: 'id', width: 200, render: (_, space) => <IdChip value={space.space_id} label="space ID" /> },
-    { title: 'Documents', key: 'documents', dataIndex: 'documents', ...list.sortable('documents'), render: (_, space) => space.document_count },
+    { key: 'documents', title: 'Documents', sortable: true, align: 'right', render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
     {
-      title: 'Version', key: 'version',
-      render: (_, space) => (
-        <Space size={4}>
-          <Tag size="small" bordered>{space.version ?? 'Unversioned'}</Tag>
-          {space.pinned && <Tooltip content="Rolled back; syncs are paused"><span><StatusBadge tone="warning">Pinned</StatusBadge></span></Tooltip>}
-        </Space>
+      key: 'version', title: 'Version',
+      render: (space) => (
+        <Group gap={6} wrap="nowrap">
+          <span className="mono">{space.version ?? '—'}</span>
+          {space.pinned && <Tooltip label="Rolled back; syncs are paused"><Badge color="yellow">Pinned</Badge></Tooltip>}
+        </Group>
       ),
     },
     {
-      title: 'Last sync', key: 'synced', dataIndex: 'synced', ...list.sortable('synced'),
-      render: (_, space) => (space.last_sync?.failed_connectors?.length
-        ? <Tooltip content={space.last_sync.failed_connectors.join(', ')}><span><StatusBadge tone="danger">Failed</StatusBadge></span></Tooltip>
-        : <TimeAgo iso={space.last_sync?.synced_at} />),
+      key: 'synced', title: 'Last sync', sortable: true,
+      render: (space) => (space.last_sync?.failed_connectors?.length
+        ? <Tooltip label={space.last_sync.failed_connectors.join(', ')}><span><StatusBadge tone="danger">Sync failed</StatusBadge></span></Tooltip>
+        : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={space.last_sync?.synced_at} /></Text>),
     },
     {
-      title: <span hidden>Actions</span>, key: 'actions', align: 'right', width: 64,
-      render: (_, space) => (
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 120,
+      render: (space) => (
         <RowMenu label={space.name ?? space.space_id} actions={[
-          { key: 'view', label: 'View', icon: <Eye size={14} />, onClick: () => go('spaces', space.space_id) },
           { key: 'edit', label: 'Edit', icon: <Pencil size={14} />, onClick: () => go('spaces', `edit:${space.space_id}`) },
-          { key: 'snapshot', label: 'Save a snapshot', icon: <Camera size={14} />, onClick: () => snapshot(space.space_id) },
+          { key: 'snapshot', label: 'Save snapshot', icon: <Camera size={14} />, onClick: () => snapshot(space.space_id) },
           { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(space.space_id) },
         ]} />
       ),
@@ -100,36 +86,34 @@ function SpaceList() {
   ];
 
   return (
-    <Page title="Spaces" icon={<Database size={22} />}
-      description="The collections your agents search, with their documents, files, connectors and versions. Updates arrive live."
+    <Page title="Spaces" description="Collections your agents search, each with its own access, sources and versions."
       actions={
         <>
-          <Button type="secondary" icon={<RefreshCw size={16} />}
+          <Button variant="default" leftSection={<RefreshCw size={14} />}
             onClick={() => notify(api('/admin/console/sync', 'POST', {}), 'Syncing every space in the background')}>
-            Sync All
+            Sync all
           </Button>
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button>
+          <Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button>
         </>
       }>
       {!!removed.data?.spaces.length && (
-        <Alert type="info" content={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span>Removed spaces the gateway started with can be restored with their original setup.</span>
+        <Alert color="gray" variant="light">
+          <Group gap={8}>
+            <Text size="sm">Removed spaces from the startup config can be restored.</Text>
             {removed.data.spaces.map((id) => (
-              <Button key={id} size="small" type="outline" onClick={() => restore(id)}>Restore {id}</Button>
+              <Button key={id} size="xs" variant="default" onClick={() => restore(id)}>Restore {id}</Button>
             ))}
-          </div>
-        } />
+          </Group>
+        </Alert>
       )}
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces" onRefresh={status.refresh}
-        empty={{ illustration: <Database size={64} />, title: 'No spaces yet',
+        empty={{ icon: <Database size={18} />, title: 'No spaces yet',
           description: 'Create a space, add files or connectors, and choose who may read it.',
-          action: <Button type="primary" icon={<Plus size={16} />} onClick={() => go('spaces', 'new')}>Create space</Button> }}>
-        <Table rowKey="space_id" columns={columns} {...list.tableProps}
-          onRow={(space) => rowAction(() => go('spaces', space.space_id))} />
+          action: <Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button> }}>
+        <DataTable label="Spaces" columns={columns} rows={all} listing={list} rowKey={(s) => s.space_id}
+          onRowClick={(s) => go('spaces', s.space_id)} />
       </ListShell>
-      {element}
     </Page>
   );
 }

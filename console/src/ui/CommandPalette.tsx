@@ -79,26 +79,26 @@ export function CommandPalette({ pages, go, onClose }: {
   };
 
   return (
-    <div className="cx-palette-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="cx-palette" role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKey}>
-        <div className="cx-palette-input">
-          <Search size={18} />
+    <div className="palette-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKey}>
+        <div className="palette-input">
+          <Search size={16} />
           <input autoFocus role="combobox" aria-expanded="true" aria-controls={`${base}-list`} aria-autocomplete="list"
             aria-activedescendant={ordered[current] ? `${base}-${ordered[current].id}` : undefined}
             aria-label="Search pages and spaces" placeholder="Jump to a page or space" value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }} />
         </div>
-        <div className="cx-palette-list" id={`${base}-list`} role="listbox" aria-label="Results" ref={list}>
+        <div className="palette-list" id={`${base}-list`} role="listbox" aria-label="Results" ref={list}>
           {ordered.length === 0 && (
-            <div className="cx-palette-group" role="presentation">
+            <div className="palette-group" role="presentation">
               {spaces.loading ? 'Searching...' : 'No pages or spaces match'}
             </div>
           )}
           {groups.map((group) => (
             <div key={group} role="group" aria-label={group}>
-              <div className="cx-palette-group" aria-hidden="true">{group}</div>
+              <div className="palette-group" aria-hidden="true">{group}</div>
               {entries.filter((e) => e.group === group).map((e) => (
-                <div key={e.id} id={`${base}-${e.id}`} role="option" className="cx-palette-item"
+                <div key={e.id} id={`${base}-${e.id}`} role="option" className="palette-item"
                   aria-selected={ordered[current]?.id === e.id}
                   onMouseMove={() => setActive(ordered.indexOf(e))} onClick={() => choose(e)}>
                   {e.icon}{e.label}{e.hint && <small>{e.hint}</small>}
@@ -107,8 +107,11 @@ export function CommandPalette({ pages, go, onClose }: {
             </div>
           ))}
         </div>
-        <div className="cx-palette-foot" aria-hidden="true">
-          <span>Up and down to move</span><span>Enter to open</span><span>Esc to close</span>
+        <div className="palette-foot" aria-hidden="true">
+          <span><kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd> move</span>
+          <span><kbd className="kbd">↵</kbd> open</span>
+          <span><kbd className="kbd">esc</kbd> close</span>
+          <span style={{ marginLeft: 'auto' }}><kbd className="kbd">/</kbd> or <kbd className="kbd">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd> to search</span>
         </div>
       </div>
     </div>

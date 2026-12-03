@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Divider, Grid, Radio, Skeleton, Tooltip, Typography } from '@arco-design/web-react';
-import { ArrowDown, ArrowUp, ArrowRight, Boxes, Database, Gauge, RefreshCw, ScrollText, ShieldCheck, Store } from '../icons';
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
-import { type AuditRecord, type Guardrails, type Modules, type Status, useApi, useLive } from '../api';
-import { IconTile, ACCENT, tint, Accent, Page, TimeAgo, useGo } from '../ui';
+import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ArrowDown, ArrowUp, ChevronRight, RefreshCw } from '../icons';
+import { type ReactNode, useMemo, useState } from 'react';
+import { type AuditRecord, type Status, useApi, useLive } from '../api';
+import { ErrorBlock, Page, TimeAgo, useGo } from '../ui';
 import { BarList, Donut, Legend, Sparkline, StackedBars } from '../ui/charts';
 import { outcome } from '../ui/outcome';
 
@@ -41,9 +41,16 @@ function analyse(records: AuditRecord[], range: Range, now: number) {
   const named = top(ops, 4).map((o) => o.name);
   const names = ops.size > named.length ? [...named, 'Other'] : named;
   const label = (b: number) => new Date(start + b * size).toLocaleString([], range.ms > 24 * HOUR
-    ? { month: 'short', day: 'numeric', hour: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+    ? { month: 'short', day: 'numeric', hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' });
+  const tick = (b: number) => {  // a week shows each day once; shorter ranges show times
+    const at = new Date(start + b * size);
+    if (range.ms <= 24 * HOUR) return at.toLocaleTimeString([], { hour: 'numeric', minute: range.ms <= HOUR ? '2-digit' : undefined });
+    const before = new Date(start + (b - 1) * size);
+    return b === 0 || at.getDate() !== before.getDate() ? at.toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+  };
   const buckets = Array.from({ length: range.buckets }, (_, b) => ({
     label: label(b),
+    tick: tick(b),
     values: names.map((n) => current.filter((r) => slot(r) === b && (n === 'Other' ? !named.includes(r.op) : r.op === n)).length),
   }));
   const agents = new Map<string, number>();
@@ -65,8 +72,6 @@ function analyse(records: AuditRecord[], range: Range, now: number) {
 
 export default function Overview() {
   const status = useApi<Status>('/admin/status');
-  const guardrails = useApi<Guardrails>('/admin/console/guardrails');
-  const modules = useApi<Modules>('/admin/console/modules');
   const audit = useApi<{ records: AuditRecord[] }>(`/admin/audit?limit=${LIMIT}`);
   const [rangeId, setRangeId] = useState('24h');
   const range = RANGES.find((r) => r.id === rangeId)!;
@@ -80,221 +85,130 @@ export default function Overview() {
   const stats = useMemo(() => (records ? analyse(records, range, Date.now()) : null), [records, range]);
 
   return (
-    <Page title="Overview" icon={<Gauge size={22} />}
-      description="How agents are using this gateway: requests, outcomes and the agents and spaces behind them."
+    <Page title="Overview" description="Traffic, outcomes and the agents and spaces behind them."
       actions={
-        <>
-          <Radio.Group type="button" className="cx-range" value={rangeId} aria-label="Time range" onChange={setRangeId}>
-            {RANGES.map((r) => <Radio key={r.id} value={r.id}>{r.label}</Radio>)}
-          </Radio.Group>
-          <Tooltip content="Refresh">
-            <Button type="secondary" aria-label="Refresh" icon={<RefreshCw size={16} />}
-              onClick={() => { audit.refresh(); status.refresh(); }} />
+        <Group gap={8}>
+          <SegmentedControl value={rangeId} onChange={setRangeId} aria-label="Time range"
+            data={RANGES.map((r) => ({ value: r.id, label: r.label }))} />
+          <Tooltip label="Refresh">
+            <ActionIcon variant="default" size="lg" aria-label="Refresh" onClick={() => { audit.refresh(); status.refresh(); }}>
+              <RefreshCw size={15} />
+            </ActionIcon>
           </Tooltip>
-        </>
+        </Group>
       }>
-      {audit.error && <Alert type="error" content={audit.error} />}
-      <div className="cx-kpis">
-        <Kpi label="Requests" metric={stats?.requests} range={range} color="--cx-chart-2" covered={stats?.covered} />
-        <Kpi label="Denied" metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse="up" />
-        <Kpi label="Failed" metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse="up" />
-        <Kpi label="Active agents" metric={stats?.agents} range={range} color="--cx-chart-3" covered={stats?.covered} />
-      </div>
+      {audit.error && <ErrorBlock error={audit.error} />}
+      <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
+        <Kpi label="Requests" metric={stats?.requests} range={range} color="--cx-chart-1" covered={stats?.covered} />
+        <Kpi label="Denied" metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse />
+        <Kpi label="Failed" metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse />
+        <Kpi label="Active agents" metric={stats?.agents} range={range} color="--cx-chart-2" covered={stats?.covered} />
+      </SimpleGrid>
 
-      <Grid.Row gutter={[16, 16]}>
-        <Grid.Col xs={24} xl={16}>
-          <Panel title="Requests over time" aside={stats && <Legend series={stats.series} />}>
-            {!stats ? <Skeleton animation text={{ rows: 6 }} /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
-              : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
-          </Panel>
-        </Grid.Col>
-        <Grid.Col xs={24} xl={8}>
-          <Panel title="Allowed and denied">
-            {!stats ? <Skeleton animation text={{ rows: 6 }} /> : stats.empty ? <Quiet text="Nothing to compare yet." /> : (
-              <Donut title="Requests by outcome" center={<><b style={{ fontSize: 20 }}>{stats.requests.total.toLocaleString()}</b><div className="cx-muted">requests</div></>}
-                slices={(Object.keys(OUTCOME_COLORS) as (keyof typeof OUTCOME_COLORS)[]).map((name) => (
-                  { name: name === 'Succeeded' ? 'Allowed' : name, value: stats.outcomes[name], color: OUTCOME_COLORS[name] }))} />
+      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
+        <Panel title="Requests" aside={stats && !stats.empty && <Legend series={stats.series} />} span={2}>
+          {!stats ? <Skeleton height={240} /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
+            : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
+        </Panel>
+        <Panel title="Outcomes">
+          {!stats ? <Skeleton height={240} /> : stats.empty ? <Quiet text="Nothing to compare yet." /> : (
+            <Donut title="Requests by outcome"
+              center={<><b style={{ fontSize: 18 }}>{stats.requests.total.toLocaleString()}</b><div className="muted">requests</div></>}
+              slices={(Object.keys(OUTCOME_COLORS) as (keyof typeof OUTCOME_COLORS)[]).map((name) => (
+                { name: name === 'Succeeded' ? 'Allowed' : name, value: stats.outcomes[name], color: OUTCOME_COLORS[name] }))} />
+          )}
+        </Panel>
+        <Panel title="Top agents">
+          {!stats ? <Skeleton height={140} /> : <BarList items={stats.topAgents} color="--cx-chart-1" empty="No agents yet." />}
+        </Panel>
+        <Panel title="Top spaces">
+          {!stats ? <Skeleton height={140} /> : (
+            <BarList items={stats.topSpaces} color="--cx-chart-2" empty="No space searched yet." onOpen={(name) => go('spaces', name)} />
+          )}
+        </Panel>
+        <Panel title="Spaces" aside={<Anchor size="xs" onClick={() => go('spaces')}>View all</Anchor>}>
+          {status.error ? <Text size="sm" c="red">{status.error}</Text> : status.loading ? <Skeleton height={140} />
+            : spaces.length === 0 ? <Quiet text="No spaces yet." /> : (
+              <Stack gap={2} mx={-8}>
+                {spaces.slice(0, 5).map((space) => (
+                  <Row key={space.space_id} title={space.name ?? space.space_id} meta={`${space.document_count} docs`}
+                    onClick={() => go('spaces', space.space_id)} />
+                ))}
+              </Stack>
             )}
-          </Panel>
-        </Grid.Col>
-        <Grid.Col xs={24} lg={12}>
-          <Panel title="Top agents">
-            {!stats ? <Skeleton animation text={{ rows: 4 }} /> : <BarList items={stats.topAgents} color="--cx-chart-2" empty="No agents called the gateway." />}
-          </Panel>
-        </Grid.Col>
-        <Grid.Col xs={24} lg={12}>
-          <Panel title="Top spaces">
-            {!stats ? <Skeleton animation text={{ rows: 4 }} /> : (
-              <BarList items={stats.topSpaces} color="--cx-chart-3" empty="No space was searched." onOpen={(name) => go('spaces', name)} />
-            )}
-          </Panel>
-        </Grid.Col>
-      </Grid.Row>
+        </Panel>
+      </SimpleGrid>
       {stats && !stats.covered && (
-        <span className="cx-muted">Based on the latest {LIMIT.toLocaleString()} audit events, so earlier periods are partial and changes are hidden.</span>
+        <Text size="xs" c="dimmed">Based on the latest {LIMIT.toLocaleString()} audit events, so earlier periods are partial.</Text>
       )}
 
-      <Card bordered bodyStyle={{ padding: 8 }}>
-        <div className="cx-kpis" style={{ gap: 0 }}>
-          <Shortcut icon={<Database size={20} />} label="Spaces" count={status.data?.spaces.length} onClick={() => go('spaces')} />
-          <Shortcut icon={<ShieldCheck size={20} />} label="Guardrails" count={guardrails.data?.active.length} onClick={() => go('guardrails')} />
-          <Shortcut icon={<Boxes size={20} />} label="Modules installed" count={modules.data?.extras.filter((x) => x.installed).length}
-            onClick={() => go('marketplace', 'modules')} />
-          <Shortcut icon={<Store size={20} />} label="Marketplace parts" count={modules.data?.modules.length} onClick={() => go('marketplace')} />
-        </div>
-      </Card>
-
-      <Grid.Row gutter={[16, 16]}>
-        <Grid.Col xs={24} lg={12}>
-          <ListCard title="Spaces" count={status.data?.spaces.length} loading={status.loading} error={status.error}
-            empty="No spaces are configured." footer="All Spaces" onFooter={() => go('spaces')}>
-            {spaces.slice(0, 4).map((space) => (
-              <Row key={space.space_id} icon={<Database size={20} />} title={space.name ?? space.space_id}
-                subtitle={`${space.document_count} documents`} time={space.last_sync?.synced_at}
-                onClick={() => go('spaces', space.space_id)} />
+      <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit log</Anchor>}>
+        {audit.loading && !records ? <Skeleton height={160} /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
+          <Stack gap={0}>
+            {records.slice(0, 6).map((r) => (
+              <Group key={r.request_id} gap="md" py={10} wrap="nowrap" style={{ borderTop: '1px solid var(--app-border)' }}>
+                <i className={`dot tone-${r.error ? (r.error === 'forbidden' ? 'warning' : 'danger') : 'success'}`} aria-hidden="true" />
+                <Text size="sm" style={{ flex: 1, minWidth: 0 }} truncate>
+                  <b style={{ fontWeight: 500 }}>{r.agent}</b> <span style={{ color: 'var(--app-muted)' }}>called</span>{' '}
+                  <span className="mono">{r.op}</span>
+                  {r.spaces.length > 0 && <span style={{ color: 'var(--app-muted)' }}> on {r.spaces.join(', ')}</span>}
+                  {r.error && <span style={{ color: 'var(--app-muted)' }}> · {r.error.replaceAll('_', ' ')}</span>}
+                </Text>
+                <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}><TimeAgo iso={r.ts} /></Text>
+              </Group>
             ))}
-          </ListCard>
-        </Grid.Col>
-        <Grid.Col xs={24} lg={12}>
-          <ListCard title="Recent Activity" loading={audit.loading && !records} error={audit.error}
-            empty="Nothing has happened yet." footer="Audit Log" onFooter={() => go('audit')}>
-            {(records ?? []).slice(0, 5).map((record) => (
-              <Row key={record.request_id} icon={<ScrollText size={20} />}
-                title={`${record.agent} called ${record.op}`}
-                subtitle={record.error ? `Failed with ${record.error.replaceAll("_", " ")}` : record.spaces.join(', ') || 'No spaces touched'}
-                time={record.ts} />
-            ))}
-          </ListCard>
-        </Grid.Col>
-      </Grid.Row>
+          </Stack>
+        )}
+      </Panel>
     </Page>
   );
 }
 
 function Quiet({ text }: { text: string }) {
-  return <div style={{ padding: '48px 0', textAlign: 'center' }}><span className="cx-muted" style={{ fontSize: 14 }}>{text}</span></div>;
+  return <Text size="sm" c="dimmed" ta="center" py={40}>{text}</Text>;
 }
 
-function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+function Panel({ title, aside, children, span }: { title: string; aside?: ReactNode; children: ReactNode; span?: number }) {
   return (
-    <Card bordered style={{ height: '100%' }}>
-      <div className="cx-card-title"><h2>{title}</h2>{aside}</div>
+    <Card style={span ? { gridColumn: `span ${span}` } : undefined} className="panel">
+      <Group justify="space-between" mb="md" gap="sm">
+        <Text size="sm" fw={600}>{title}</Text>
+        {aside}
+      </Group>
       {children}
     </Card>
   );
 }
 
 function Kpi({ label, metric, range, color, worse, covered }: {
-  label: string; metric?: Metric; range: Range; color: string; worse?: 'up'; covered?: boolean;
+  label: string; metric?: Metric; range: Range; color: string; worse?: boolean; covered?: boolean;
 }) {
   const change = metric && covered && metric.previous > 0 ? (metric.total - metric.previous) / metric.previous : null;
-  const tone = change === null || change === 0 || !worse ? 'neutral' : change > 0 ? 'danger' : 'success';
+  const tone = change === null || change === 0 ? 'neutral' : worse ? (change > 0 ? 'danger' : 'success') : 'neutral';
   return (
-    <Card bordered>
-      <div className="cx-kpi">
-        <span className="cx-kpi-label">{label}</span>
-        <span className="cx-kpi-value">{metric ? metric.total.toLocaleString() : '—'}</span>
-        <span className="cx-kpi-foot">
-          {change !== null && (
-            <span className={`cx-delta cx-tone-${tone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-              {change >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}{Math.abs(Math.round(change * 100))}%
+    <Card padding="md">
+      <Text size="xs" c="dimmed">{label}</Text>
+      <Group gap={8} align="baseline" mt={4}>
+        <span className="stat-value" style={{ marginTop: 0 }}>{metric ? metric.total.toLocaleString() : '—'}</span>
+        {change !== null && (
+          <Tooltip label={`vs previous ${range.name}`}>
+            <span className={`delta tone-${tone}`}>
+              {change >= 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}{Math.abs(Math.round(change * 100))}%
             </span>
-          )}
-          <span>{change === null && metric && metric.total > 0 && covered ? 'New this period' : `vs previous ${range.name}`}</span>
-        </span>
-        {metric && <Sparkline title={`${label}, last ${range.name}: ${metric.spark.join(', ')}`} values={metric.spark} color={color} />}
-      </div>
-    </Card>
-  );
-}
-
-function Shortcut({ icon, label, count, onClick }: { icon: ReactNode; label: string; count?: number; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="cx-shortcut">
-      <IconTile>{icon}</IconTile>
-      <span style={{ flex: 1, textAlign: 'left' }}>{label}</span>
-      <b style={{ fontSize: 18 }}>{count === undefined ? '—' : count}</b>
-    </button>
-  );
-}
-
-const cardStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%' };
-const cardBody: CSSProperties = { padding: 0, display: 'flex', flexDirection: 'column', flex: 1 };
-
-function ListCard(props: {
-  title: string; count?: number; loading: boolean; error?: string; empty: string; footer: string; onFooter: () => void;
-  children: ReactNode[];
-}) {
-  return (
-    <Card bordered style={{ ...cardStyle, minHeight: 360 }} bodyStyle={cardBody}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 20px' }}>
-        <Typography.Title heading={5} style={{ margin: 0, fontWeight: 600 }}>{props.title}</Typography.Title>
-        {props.count !== undefined && (
-          <>
-            <Divider type="vertical" style={{ margin: 0 }} />
-            <Typography.Text type="secondary">{props.count}</Typography.Text>
-          </>
+          </Tooltip>
         )}
-      </div>
-      <Divider style={{ margin: 0 }} />
-      {props.error ? (
-        <div style={{ padding: 16 }}><Alert type="error" content={props.error} /></div>
-      ) : props.loading ? (
-        <div style={{ padding: 20 }}><Skeleton animation text={{ rows: 3, width: '100%' }} /></div>
-      ) : props.children.length === 0 ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 0', flex: 1 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 14 }}>{props.empty}</Typography.Text>
-        </div>
-      ) : (
-        props.children
-      )}
-      <div style={{ marginTop: 'auto' }}>
-        <Footer label={props.footer} onClick={props.onFooter} end />
-      </div>
+      </Group>
+      {metric && <Sparkline title={`${label}, last ${range.name}: ${metric.spark.join(', ')}`} values={metric.spark} color={color} />}
     </Card>
   );
 }
 
-function Row(props: {
-  icon: ReactNode; title: string; subtitle: string; time?: string | null; onClick?: () => void;
-}) {
-  const [hover, setHover] = useState(false);
-  const content = (
-    <>
-      <IconTile>{props.icon}</IconTile>
-      <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-        <Typography.Text bold ellipsis style={{ display: 'block', margin: 0 }}>{props.title}</Typography.Text>
-        <Typography.Text type="secondary" ellipsis style={{ display: 'block', fontSize: 12, margin: 0 }}>{props.subtitle}</Typography.Text>
-      </div>
-      <div style={{ color: 'var(--color-text-2)', flexShrink: 0 }}>
-        <TimeAgo iso={props.time} />
-      </div>
-    </>
-  );
-  const style: CSSProperties = { display: 'flex', alignItems: 'center', gap: 16, padding: '12px 20px', width: '100%', boxSizing: 'border-box' };
-  return props.onClick ? (
-    <button type="button" onClick={props.onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ ...style, justifyContent: 'flex-start', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer',
-        background: hover ? 'var(--color-fill-2)' : 'transparent' }}>
-      {content}
-    </button>
-  ) : <div style={style}>{content}</div>;
-}
-
-function Footer({ label, onClick, end }: { label: string; onClick: () => void; end?: boolean }) {
-  const [hover, setHover] = useState(false);
+function Row({ title, meta, onClick }: { title: string; meta: string; onClick: () => void }) {
   return (
-    <>
-      <Divider style={{ margin: 0 }} />
-      <button type="button" onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 8, justifyContent: end ? 'flex-end' : 'space-between',
-          padding: '12px 20px', width: '100%', boxSizing: 'border-box', border: 0, background: hover ? tint(0.06) : 'transparent',
-          color: ACCENT, cursor: 'pointer', font: 'inherit', fontWeight: 500,
-        }}>
-        <span>{label}</span>
-        <Accent><ArrowRight size={16} /></Accent>
-      </button>
-    </>
+    <UnstyledButton onClick={onClick} className="list-row">
+      <Text size="sm" truncate style={{ flex: 1 }}>{title}</Text>
+      <Text size="xs" c="dimmed">{meta}</Text>
+      <ChevronRight size={14} style={{ color: 'var(--app-muted)' }} />
+    </UnstyledButton>
   );
 }

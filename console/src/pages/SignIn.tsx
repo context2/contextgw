@@ -1,62 +1,86 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Form, Input, Typography } from '@arco-design/web-react';
+import { Alert, Anchor, Button, Divider, PasswordInput, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
-import { api, session } from '../api';
-import { Logo, useTitle } from '../ui';
+import { type Health, session, useApi } from '../api';
+import { CodeBlock, useTitle } from '../ui';
+import { Logo } from '../ui/Logo';
+import { ThemeToggle } from '../ui/Shell';
+
+const COMMAND = 'cx token console-admin --group cx-admins';
+
+// Checks the token before keeping it, so a bad paste never signs the tab in.
+async function verify(token: string): Promise<string | null> {
+  const res = await fetch('/cx/v1/admin/status', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+  if (!res) return 'The gateway is unreachable. Check that cx serve is running.';
+  if (res.ok) return null;
+  if (res.status === 401) return 'This token is not valid here, or it has expired.';
+  if (res.status === 403) return 'This token has no admin grant. Issue one for a group listed under admin in cx.yaml.';
+  const body = await res.json().catch(() => ({}));
+  return body.detail ?? `Sign in failed (${res.status}).`;
+}
 
 export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const health = useApi<Health>('/health');
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useTitle('Sign in');
 
   const submit = async () => {
-    if (!token.trim() || busy) return;
+    const value = token.trim().replace(/^Bearer\s+/i, '');
+    if (!value || busy) return;
     setError('');
     setBusy(true);
-    session.signIn(token.trim());
-    try {
-      await api('/admin/status');
-      onSignedIn();
-    } catch (err) {
-      session.signOut();
-      setError((err as Error).message);
-      setBusy(false);
+    const problem = await verify(value);
+    setBusy(false);
+    if (problem) {
+      setError(problem);
+      return;
     }
+    session.signIn(value);
+    onSignedIn();
   };
 
+  const up = health.data?.status === 'ok';
   return (
-    <div className="cx-signin">
-      <div className="cx-signin-brand">
-        <Logo size={32} color="#fff" />
-        <h2>Permission-aware context for your agents</h2>
-        <p>Serve cited, access-controlled context over MCP, REST or A2A, directly or behind any AI gateway.</p>
+    <div className="signin">
+      <div className="signin-top">
+        <Logo size={24} />
+        <ThemeToggle />
       </div>
-      <div className="cx-signin-form">
-        <Card bordered style={{ width: '100%', maxWidth: 480 }} bodyStyle={{ padding: 32 }}>
-          <Form layout="vertical" onSubmit={() => { void submit(); }}>
-            <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 24 }}>
-              <Logo size={28} />
-              <div>
-                <Typography.Title heading={5} style={{ margin: 0 }}>Sign in to CXT2</Typography.Title>
-                <Typography.Text type="secondary">The context gateway console</Typography.Text>
-              </div>
+      <main className="signin-main">
+        <form className="signin-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <Stack gap="xl">
+            <div>
+              <Title order={1} fz={24} fw={600} lts={-0.3}>Sign in to the console</Title>
+              <Text size="sm" c="dimmed" mt={6}>Use an admin token for this gateway.</Text>
             </div>
-            {error && <Alert type="error" role="alert" content={error} style={{ marginBottom: 24 }} />}
-            <Form.Item label="Admin token" required validateStatus={error ? 'error' : undefined}
-              extra="A bearer token with an admin grant. To make one locally, run cx token console-admin --group cx-admins">
-              <Input.TextArea autoSize={{ minRows: 4 }} autoFocus disabled={busy} aria-label="Admin token" aria-required="true"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.closest('form')?.requestSubmit(); }
-                }}
-                placeholder="e.g. eyJhbGciOiJSUzI1NiIs..." value={token} onChange={setToken} />
-            </Form.Item>
-            <Button htmlType="submit" type="primary" disabled={!token.trim()} loading={busy}>
-              {busy ? 'Signing in...' : 'Sign in'}
-            </Button>
-          </Form>
-        </Card>
-      </div>
+            {error && <Alert color="red" variant="light" role="alert">{error}</Alert>}
+            <PasswordInput label="Admin token" placeholder="Paste your token" autoFocus required autoComplete="off"
+              spellCheck={false} size="md" value={token} disabled={busy} error={!!error}
+              onChange={(e) => { setToken(e.currentTarget.value); setError(''); }}
+              styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 13 } }} />
+            <Button type="submit" size="md" fullWidth disabled={!token.trim()} loading={busy}>Sign in</Button>
+            <Divider label="No token yet?" labelPosition="center" />
+            <Stack gap={8}>
+              <Text size="sm" c="dimmed">On the gateway host, run:</Text>
+              <CodeBlock code={COMMAND} />
+              <Text size="xs" c="dimmed">
+                The group must be listed under <span className="mono">admin</span> in cx.yaml. The token stays in this tab only.
+              </Text>
+            </Stack>
+          </Stack>
+        </form>
+      </main>
+      <footer className="signin-foot">
+        <span className="health" style={{ cursor: 'default', padding: 0 }}>
+          <i className={`dot tone-${health.error ? 'danger' : !health.data ? 'neutral' : up ? 'success' : 'warning'}`} aria-hidden="true" />
+          {health.error ? 'Gateway unreachable' : !health.data ? 'Checking gateway' : up ? `Gateway operational · v${health.data.version}` : 'Gateway degraded'}
+        </span>
+        <Anchor size="xs" c="dimmed" href="https://github.com/thev1ndu/cx/blob/main/docs/reference.md" target="_blank" rel="noreferrer">
+          Documentation
+        </Anchor>
+      </footer>
     </div>
   );
 }

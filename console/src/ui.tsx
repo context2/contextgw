@@ -1,149 +1,160 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Input, Message, Skeleton, Tooltip, Typography } from '@arco-design/web-react';
-import type { PaginationProps } from '@arco-design/web-react';
-import type { SorterInfo } from '@arco-design/web-react/es/Table/interface';
-import { Check, Copy, RefreshCw, Search } from './icons';
-import { Illustration } from './ui/Illustration';
-import { Navigation } from './ui/context';
-import { useCopy } from './ui/copy';
-import { type Crumb, PageHeader } from './ui/PageHeader';
 import {
-  type CSSProperties, type KeyboardEvent, type ReactNode, useContext, useEffect, useMemo, useState,
-} from 'react';
-
-export const ACCENT = 'rgb(var(--primary-6))';
-
-export const tint = (opacity = 0.12) => `rgba(var(--primary-6), ${opacity})`;
-
-export function Accent({ children }: { children: ReactNode }) {
-  return <span aria-hidden="true" style={{ color: ACCENT, display: 'inline-flex', lineHeight: 0 }}>{children}</span>;
-}
-
-export function Logo({ size = 20, color = 'var(--color-text-1)' }: { size?: number; color?: string }) {
-  return (
-    <span aria-label="CXT2" style={{
-      display: 'block', fontSize: size, lineHeight: 1, fontWeight: 700, letterSpacing: '0.04em', color,
-    }}>
-      CXT2
-    </span>
-  );
-}
-
-export function rowAction(onClick: () => void) {
-  return {
-    className: 'cx-row-clickable', tabIndex: 0, onClick,
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
-      e.preventDefault();
-      onClick();
-    },
-  };
-}
+  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, Select, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+} from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Copy, RefreshCw, Search } from './icons';
+import { Navigation, SectionContext, routeHref } from './ui/context';
+import { useCopy } from './ui/copy';
 
 export { Navigation };
 export const useGo = () => useContext(Navigation);
 
 export function useTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} / CXT2`;
+    document.title = `${title} · CXT2`;
   }, [title]);
 }
 
+export interface Crumb { label: string; to?: [string, string?] }
+const href = ([page, id]: [string, string?]) => routeHref(page, id);
+
+function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const go = useContext(Navigation);
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className="crumbs">
+        {crumbs.map((c, i) => (
+          <li key={i} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>
+            {c.to ? <a href={href(c.to)} onClick={(e) => { e.preventDefault(); go(...c.to!); }}>{c.label}</a> : c.label}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 export function Page(props: {
-  title: string; icon: ReactNode; description: string; actions?: ReactNode; children: ReactNode; crumbs?: Crumb[];
-  tabs?: ReactNode;
+  title: string; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode;
 }) {
   useTitle(props.title);
+  const section = useContext(SectionContext);
   return (
-    <div className="cx-page-wrap">
-      <PageHeader title={props.title} description={props.description} crumbs={props.crumbs} actions={props.actions}
-        tabs={props.tabs} icon={<IconTile size={40}>{props.icon}</IconTile>} />
-      <div className="cx-inner cx-page"><div className="cx-stack">{props.children}</div></div>
-    </div>
-  );
-}
-
-export function IconTile({ children, size = 40 }: { children: ReactNode; size?: number }) {
-  return (
-    <div aria-hidden="true" style={{
-      width: size, height: size, flexShrink: 0, borderRadius: 8, display: 'flex',
-      alignItems: 'center', justifyContent: 'center', color: ACCENT, background: tint(0.12),
-    }}>
-      {children}
-    </div>
-  );
-}
-
-export function Stat({ label, value, icon }: { label: string; value: ReactNode; icon: ReactNode }) {
-  return (
-    <Card bordered className="cx-stat" style={{ height: '100%' }}>
-      <div className="cx-stat-body">
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="cx-stat-label">{label}</div>
-          <div className={`cx-stat-value${typeof value === 'string' && value.length > 8 ? ' cx-stat-text' : ''}`} title={typeof value === 'string' ? value : undefined}>{value}</div>
+    <div className="page">
+      {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
+      <header className="page-head">
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <h1>{props.title}</h1>
+          {props.description && <p>{props.description}</p>}
         </div>
-        <IconTile size={44}>{icon}</IconTile>
-      </div>
+        {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
+      </header>
+      {props.tabs && <div className="page-tabs" aria-label={section.label}>{props.tabs}</div>}
+      <Stack gap={32}>{props.children}</Stack>
+    </div>
+  );
+}
+
+export function Section({ title, description, actions, children, card = true }: {
+  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; card?: boolean;
+}) {
+  return (
+    <section>
+      {(title || actions) && (
+        <div className="section-head">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {title && <h2>{title}</h2>}
+            {description && <p>{description}</p>}
+          </div>
+          {actions}
+        </div>
+      )}
+      {card ? <Card>{children}</Card> : children}
+    </section>
+  );
+}
+
+export function Stat({ label, value, hint, children }: { label: string; value: ReactNode; hint?: ReactNode; children?: ReactNode }) {
+  const text = typeof value === 'string' && value.length > 10;
+  return (
+    <Card padding="md" h="100%">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value" data-text={text || undefined} title={typeof value === 'string' ? value : undefined}>{value}</div>
+      {hint && <div className="stat-hint">{hint}</div>}
+      {children}
     </Card>
+  );
+}
+
+export function Facts({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <dl className="facts">
+      {items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
   );
 }
 
 export function Meta({ items, style }: { items: ReactNode[]; style?: CSSProperties }) {
   const shown = items.filter((item) => item !== null && item !== undefined && item !== false && item !== '');
+  return <span className="meta" style={style}>{shown.map((item, i) => <span key={i}>{item}</span>)}</span>;
+}
+
+export function TimeAgo({ iso, action }: { iso?: string | null; action?: ReactNode }) {
+  const valid = !!iso && !Number.isNaN(new Date(iso).getTime());
+  const text = <>{action && <>{action} </>}{relativeTime(iso)}</>;
+  return valid
+    ? <Tooltip label={new Date(iso!).toLocaleString()}><time dateTime={iso!}>{text}</time></Tooltip>
+    : <span style={{ color: 'var(--app-muted)' }}>{text}</span>;
+}
+
+export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+  const [copied, copy] = useCopy();
   return (
-    <span className="cx-meta" style={style}>
-      {shown.map((item, i) => <span key={i}>{item}</span>)}
-    </span>
+    <Tooltip label={copied ? 'Copied' : label}>
+      <ActionIcon aria-label={label} onClick={() => copy(value)} size="sm">
+        {copied ? <Check size={14} /> : <Copy size={14} />}
+      </ActionIcon>
+    </Tooltip>
   );
 }
 
-export function TimeAgo({ iso, action, size = 'medium' }: { iso?: string | null; action?: ReactNode; size?: 'small' | 'medium' }) {
-  const valid = !!iso && !Number.isNaN(new Date(iso).getTime());
-  const text = <span style={{ fontSize: size === 'small' ? 12 : 14 }}>{action && <>{action} </>}{relativeTime(iso)}</span>;
-  return valid
-    ? <Tooltip content={new Date(iso!).toLocaleString()}><time dateTime={iso!} style={{ color: 'var(--color-text-2)' }}>{text}</time></Tooltip>
-    : <Typography.Text type="secondary">{text}</Typography.Text>;
+export function CodeBlock({ code, style }: { code: string; style?: CSSProperties }) {
+  return (
+    <div className="code-wrap" style={style}>
+      <pre className="code">{code}</pre>
+      <span className="code-copy"><CopyButton value={code} /></span>
+    </div>
+  );
 }
 
-export function CodeBlock({ code, style }: { code: string; language?: string; style?: CSSProperties }) {
-  const [copied, copy] = useCopy();
-  return (
-    <div style={{ position: 'relative', ...style }}>
-      <pre className="cx-code">{code}</pre>
-      <Tooltip content={copied ? 'Copied' : 'Copy'}>
-        <Button size="mini" type="secondary" aria-label="Copy" style={{ position: 'absolute', top: 8, right: 8 }}
-          icon={copied ? <Check size={14} /> : <Copy size={14} />} onClick={() => copy(code)} />
-      </Tooltip>
+export interface EmptyState { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode }
+
+export function EmptyBlock({ icon, title, description, action, plain }: EmptyState & { plain?: boolean }) {
+  const body = (
+    <div className="empty">
+      {icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+      <h3>{title}</h3>
+      {description && <p>{description}</p>}
+      {action && <div style={{ marginTop: 10 }}>{action}</div>}
     </div>
+  );
+  return plain ? body : <Card padding={0}>{body}</Card>;
+}
+
+export function ErrorBlock({ error }: { error: string }) {
+  return <Alert color="red" variant="light" title="Something went wrong">{error}</Alert>;
+}
+
+export function LoadingBlock({ rows = 4 }: { rows?: number }) {
+  return (
+    <Card aria-busy="true" aria-label="Loading">
+      <Stack gap={14}>{Array.from({ length: rows }, (_, n) => <Skeleton key={n} height={14} width={`${90 - n * 12}%`} />)}</Stack>
+    </Card>
   );
 }
 
 export interface ListState { loading: boolean; error?: string; count: number; filtered: number }
-export interface EmptyState { illustration: ReactNode; title: string; description: string; action?: ReactNode }
-
-export function EmptyBlock({ illustration, title, description, action, plain }: EmptyState & { plain?: boolean }) {
-  const body = (
-    <div className={`cx-empty${plain ? ' cx-empty-plain' : ''}`}>
-      <Illustration>{illustration}</Illustration>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      {action && <div style={{ marginTop: 8 }}>{action}</div>}
-    </div>
-  );
-  return plain ? body : <Card bordered>{body}</Card>;
-}
-
-function ListSkeleton() {
-  return (
-    <Card bordered>
-      <div className="cx-stack" style={{ gap: 20 }} aria-busy="true" aria-label="Loading">
-        {[0, 1, 2, 3].map((n) => (
-          <Skeleton key={n} animation image={{ shape: 'square', style: { width: 36, height: 36 } }} text={{ rows: 2, width: ['40%', '65%'] }} />
-        ))}
-      </div>
-    </Card>
-  );
-}
 
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
@@ -151,30 +162,22 @@ export function ListShell(props: {
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
-  if (error) {
-    body = <Alert type="error" content={error} />;
-  } else if (loading) {
-    body = <ListSkeleton />;
-  } else if (count === 0) {
-    body = <EmptyBlock {...props.empty} />;
-  } else if (filtered === 0) {
-    body = <EmptyBlock illustration={<Search size={48} />} title="No results match your search"
-      description="Try a different keyword or clear the search." />;
-  }
+  if (error) body = <ErrorBlock error={error} />;
+  else if (loading) body = <LoadingBlock />;
+  else if (count === 0) body = <EmptyBlock {...props.empty} />;
+  else if (filtered === 0) body = <EmptyBlock icon={<Search size={18} />} title="No matches" description="Try another keyword." />;
   return (
-    <div className="cx-stack" style={{ gap: 16 }}>
+    <div>
       {(loading || error || count > 0) && (
-        <div className="cx-toolbar">
-          <Input.Search allowClear placeholder={props.placeholder} value={props.search} aria-label={props.placeholder}
-            onChange={(value) => props.onSearch(value)} style={{ width: 320, maxWidth: '100%' }} />
+        <div className="toolbar">
+          <TextInput leftSection={<Search size={14} />} placeholder={props.placeholder} value={props.search}
+            aria-label={props.placeholder} onChange={(e) => props.onSearch(e.currentTarget.value)} w={280} maw="100%" />
           {props.toolbar}
+          <span className="grow" />
           {props.onRefresh && (
-            <>
-              <span className="cx-toolbar-grow" />
-              <Tooltip content="Refresh">
-                <Button type="text" shape="circle" aria-label="Refresh" icon={<RefreshCw size={16} />} onClick={props.onRefresh} />
-              </Tooltip>
-            </>
+            <Tooltip label="Refresh">
+              <ActionIcon aria-label="Refresh" onClick={props.onRefresh}><RefreshCw size={15} /></ActionIcon>
+            </Tooltip>
           )}
         </div>
       )}
@@ -184,69 +187,114 @@ export function ListShell(props: {
 }
 
 type Key = string | number;
+type Direction = 'asc' | 'desc';
 
 export function useListing<T>(items: T[], options: {
   search: (item: T) => (string | null | undefined)[];
   sorts: Record<string, (item: T) => Key>;
-  sort: [string, 'asc' | 'desc'];
-  pageSizes?: number[];
+  sort: [string, Direction];
+  pageSize?: number;
 }) {
-  const sizes = options.pageSizes ?? [5, 10, 25];
-  const [search, setSearch] = useState('');
+  const [search, setSearchValue] = useState('');
   const [[column, direction], setSort] = useState(options.sort);
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(sizes[1] ?? sizes[0]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(options.pageSize ?? 10);
   const filtered = useMemo(() => {
     const found = items.filter((item) => matches(search, ...options.search(item)));
     const key = options.sorts[column];
     const order = direction === 'asc' ? 1 : -1;
-    return [...found].sort((a, b) => (key(a) < key(b) ? -order : key(a) > key(b) ? order : 0));
+    return key ? [...found].sort((a, b) => (key(a) < key(b) ? -order : key(a) > key(b) ? order : 0)) : found;
   }, [items, search, column, direction]);
-  useEffect(() => {
-    if (page !== 0 && page * rowsPerPage >= filtered.length) setPage(0);
-  }, [filtered.length, page, rowsPerPage]);
-
-  const sortable = (key: string) => ({
-    sorter: true as const,
-    sortOrder: column === key ? (direction === 'asc' ? 'ascend' as const : 'descend' as const) : undefined,
-    sortDirections: ['ascend', 'descend'] as ('ascend' | 'descend')[],
-  });
-  const pagination: PaginationProps | false = filtered.length > rowsPerPage || filtered.length > sizes[0] ? {
-    current: page + 1, pageSize: rowsPerPage, total: filtered.length, sizeCanChange: true, sizeOptions: sizes,
-    showTotal: true, onChange: (current, size) => {
-      if (size !== rowsPerPage) { setRowsPerPage(size); setPage(0); } else setPage(current - 1);
-    },
-  } : false;
-  const tableProps = {
-    data: filtered,
-    pagination,
-    onChange: (_p: PaginationProps, sorter: SorterInfo | SorterInfo[]) => {
-      const s = Array.isArray(sorter) ? sorter[0] : sorter;
-      if (s?.field && s.direction) setSort([String(s.field), s.direction === 'ascend' ? 'asc' : 'desc']);
-    },
-  };
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages);
   return {
-    search, setSearch: (value: string) => { setSearch(value); setPage(0); }, filtered, sortable, tableProps,
-    column, direction, setSort: (key: string, to: 'asc' | 'desc') => setSort([key, to]),
-    rows: filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
+    search, filtered, column, direction, page: current, pages, pageSize,
+    rows: filtered.slice((current - 1) * pageSize, current * pageSize),
+    setSearch: (value: string) => { setSearchValue(value); setPage(1); },
+    setPage,
+    setPageSize: (size: number) => { setPageSize(size); setPage(1); },
+    setSort: (key: string, to: Direction) => setSort([key, to]),
+    toggleSort: (key: string) => setSort(([c, d]) => [key, c === key && d === 'asc' ? 'desc' : 'asc']),
   };
+}
+export type Listing<T> = ReturnType<typeof useListing<T>>;
+
+export interface Column<T> {
+  key: string; title: ReactNode; render: (row: T) => ReactNode; sortable?: boolean; width?: number | string;
+  align?: 'left' | 'right'; hideBelow?: number;
+}
+
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label }: {
+  columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
+  label: string;
+}) {
+  const shown = listing ? listing.rows : rows;
+  const total = listing ? listing.filtered.length : rows.length;
+  return (
+    <div className="table-wrap">
+      <Table.ScrollContainer minWidth={560} type="native">
+        <Table aria-label={label} highlightOnHover={!!onRowClick}>
+          <Table.Thead>
+            <Table.Tr>
+              {columns.map((c) => {
+                const active = listing?.column === c.key;
+                return (
+                  <Table.Th key={c.key} style={{ width: c.width, textAlign: c.align }}
+                    aria-sort={active ? (listing!.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    {c.sortable && listing ? (
+                      <button type="button" className="sort-button" data-active={active || undefined}
+                        onClick={() => listing.toggleSort(c.key)}>
+                        {c.title}
+                        {active && (listing.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+                      </button>
+                    ) : c.title}
+                  </Table.Th>
+                );
+              })}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {shown.map((row) => (
+              <Table.Tr key={rowKey(row)} data-clickable={onRowClick ? true : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={onRowClick ? (e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
+                } : undefined}>
+                {columns.map((c) => <Table.Td key={c.key} style={{ textAlign: c.align }}>{c.render(row)}</Table.Td>)}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      {listing && total > 10 && (
+        <div className="table-foot">
+          <span className="tabular">
+            {(listing.page - 1) * listing.pageSize + 1}–{Math.min(listing.page * listing.pageSize, total)} of {total}
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Select size="xs" w={110} aria-label="Rows per page" value={String(listing.pageSize)}
+              data={['10', '25', '50'].map((n) => ({ value: n, label: `${n} / page` }))}
+              onChange={(v) => v && listing.setPageSize(Number(v))} />
+            {listing.pages > 1 && <Pagination size="sm" total={listing.pages} value={listing.page} onChange={listing.setPage} />}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-export function useNotice() {
-  const [message, element] = Message.useMessage();
-  const notify = async <T,>(work: Promise<T>, success: string): Promise<T | undefined> => {
-    try {
-      const result = await work;
-      message.success?.({ content: success, duration: 5000 });
-      return result;
-    } catch (e) {
-      message.error?.({ content: (e as Error).message, duration: 5000, closable: true });
-    }
-  };
-  return { notify, element };
+export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
+  try {
+    const result = await work;
+    notifications.show({ message: success, color: 'lime', withBorder: true });
+    return result;
+  } catch (e) {
+    notifications.show({ title: 'Could not complete', message: (e as Error).message, color: 'red', withBorder: true, autoClose: 8000 });
+  }
 }
 
 export function relativeTime(iso?: string | null): string {
@@ -259,4 +307,27 @@ export function relativeTime(iso?: string | null): string {
     if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
   }
   return 'just now';
+}
+
+export type Notify = typeof notify;
+
+export interface ConfirmState { title: string; body: ReactNode; label: string; run: () => void; danger?: boolean }
+
+export function Confirm({ state, onClose }: { state: ConfirmState | null; onClose: () => void }) {
+  return (
+    <Modal opened={!!state} onClose={onClose} title={state?.title} size="sm">
+      <Text size="sm" c="dimmed">{state?.body}</Text>
+      <Group justify="flex-end" mt="xl" gap={8}>
+        <Button variant="default" onClick={onClose}>Cancel</Button>
+        <Button color={state?.danger ? 'red' : undefined} onClick={() => { onClose(); state?.run(); }}>{state?.label}</Button>
+      </Group>
+    </Modal>
+  );
+}
+
+export const grantLabel = (g: string) => (g === '*' ? 'Everyone' : g);
+
+export function Grants({ value, empty = 'No one' }: { value: string[]; empty?: string }) {
+  if (!value.length) return <Text size="sm" c="dimmed" component="span">{empty}</Text>;
+  return <Group gap={4} component="span">{value.map((g) => <Badge key={g} color="gray" variant="light">{grantLabel(g)}</Badge>)}</Group>;
 }
