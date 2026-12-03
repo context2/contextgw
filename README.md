@@ -1,3 +1,5 @@
+<p><img src="docs/logo.svg" width="56" height="56" alt="CXT2 logo"></p>
+
 # Context Gateway
 
 [![Version](https://img.shields.io/badge/version-0.0.7-blue)](CHANGELOG.md)
@@ -98,11 +100,12 @@ curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
 **4. Optional: the web console**
 
 ```bash
-make console                                # builds console/dist (pnpm install + pnpm build)
+make console                                              # builds console/dist (pnpm install + pnpm build)
+.venv/bin/cx token console-admin --group cx-admins        # sign-in token for the console (or: make token)
 ```
 
-Set `console.enabled: true` in `cx.yaml`, restart `cx serve`, and open `http://localhost:8080/console`. Signing in
-needs a token for a member of an `admin` group, e.g. `cx token me --group cx-admins`. To work on the console with live
+Set `console.enabled: true` in `cx.yaml`, restart `cx serve`, open `http://localhost:8080/console`, and paste the token.
+The group must match a grant in `admin:` in `cx.yaml` (`group:cx-admins` by default). To work on the console with live
 reload, run `cd console && pnpm install && pnpm dev`; it serves on :3000 and sends API calls to the local `cx serve`.
 
 **5. Optional: run with Docker or behind an AI gateway**
@@ -141,7 +144,7 @@ The repository layout and the live-service test switches are covered in [docs/de
 
 | Topic | Where |
 |---|---|
-| Features and use cases | [FEATURES.md](FEATURES.md) |
+| Features and use cases | [docs/FEATURES.md](docs/FEATURES.md) |
 | Operations, bindings, MCP tools | [docs/reference.md](docs/reference.md#operations) |
 | Access model and identity | [docs/reference.md](docs/reference.md#access-model) |
 | Memory | [docs/reference.md](docs/reference.md#memory) |
