@@ -47,6 +47,8 @@ def test_console_serves_the_ui_and_needs_admin(cfg, dist, admin, auth):
     with app_for(cfg, dist) as c:
         assert "Context Gateway console" in c.get("/console/").text
         assert "Context Gateway console" in c.get("/console").text  # no trailing slash needed
+        assert "Context Gateway console" in c.get("/console/guardrails/content").text  # deep links load the app
+        assert "Context Gateway console" in c.get("/console/..%2Fcx.yaml").text  # paths outside the build get the app
         assert c.get(f"{BASE}/modules").status_code == 401
         assert c.get(f"{BASE}/modules", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         assert c.get(f"{BASE}/modules", headers=admin).status_code == 200
@@ -179,6 +181,7 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
         assert view["active"] == ["secrets-redaction", "prompt-injection-scan"]
         assert {"secrets-redaction", "pii-redaction", "presidio-pii"} <= {g["name"] for g in view["available"]}
+        assert all(g["description"] for g in view["available"])  # every guardrail explains itself in the console
         tried = c.post(f"{BASE}/guardrails/try", json={"text": sample}, headers=admin).json()
         assert "jane.doe@example.com" in tried["text"] and tried["flags"] == ["secret_redacted"]
         chain = ["secrets-redaction", "pii-redaction"]
@@ -307,6 +310,8 @@ def test_spaces_are_validated(cfg, dist, docs_root, admin):
         {**HANDBOOK, "space_id": "engineering"},
         {**HANDBOOK, "read": ["everyone"]}, {**HANDBOOK, "read": []},
         {**HANDBOOK, "sources": [{"type": "files", "path": "handbook"}, {"type": "files", "path": "handbook"}]},
+        {**HANDBOOK, "guardrails": ["no-such-guardrail"]},  # unknown guardrails fail the save, not a later search
+        {**HANDBOOK, "guardrails_off": ["secrets-redaction"]},  # secrets redaction runs for every space
     ]
     with console_app(cfg, dist, docs_root) as c:
         for body in bad:

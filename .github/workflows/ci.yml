@@ -41,6 +41,8 @@ jobs:
       - run: pytest -q
       - name: Retrieval quality gate
         run: cx eval --min-recall 0.9 --min-mrr 0.8
+      - name: Default small models (int8 ONNX, downloaded from Hugging Face)
+        run: pip install -e ".[onnx]" && pytest -q tests/test_services/test_onnx.py
 
   console:
     runs-on: ubuntu-latest

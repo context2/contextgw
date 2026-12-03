@@ -26,12 +26,11 @@ from cx.db.models import index_text
 from cx.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
 from cx.services.context import Context, operation
 from cx.services.ingest.pipeline import index_version
-from cx.services.retrieval.models import DEFAULT_MODEL
+from cx.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_MODEL, DEFAULT_RERANKER, auto
 
 log = logging.getLogger("cx")
 KEY = "models"
 KEEP = "keep"  # the API key field's value for "leave it as it is", since the console never sees it
-DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 ModelId = Annotated[str, StringConstraints(pattern=r"^[\w.\-/]{1,200}$")]  # a model hub id or a local folder
 
 
@@ -69,21 +68,23 @@ class ModelSettings(rq.Request):
 def _embedder_spec(s: dict):
     if s["embedder"] == "off":
         return None
-    model = s.get("embedder_model") if s["embedder"] == "custom" else DEFAULT_MODEL
-    return {"type": "sentence-transformers", "model": model}
+    if s["embedder"] == "default":
+        return dict(DEFAULT_EMBEDDER)
+    return {"type": "sentence-transformers", "model": s.get("embedder_model")}
 
 
 def _reranker_spec(s: dict):
     if s["reranker"] == "off":
         return None
-    model = s.get("reranker_model") if s["reranker"] == "custom" else DEFAULT_RERANKER
-    return {"type": "cross-encoder", "model": model}
+    if s["reranker"] == "default":
+        return dict(DEFAULT_RERANKER)
+    return {"type": "cross-encoder", "model": s.get("reranker_model")}
 
 
 def _model(spec) -> str | None:
     """The model a spec names: "auto" is the default embedding model when it can run, else none."""
     if spec == "auto":
-        return DEFAULT_MODEL if importlib.util.find_spec("sentence_transformers") else None
+        return DEFAULT_MODEL if importlib.util.find_spec("onnxruntime") else None
     if isinstance(spec, dict):
         return spec.get("model")
     return None
@@ -104,17 +105,19 @@ def current(ctx: Context) -> dict:
     """The settings as the console edits them, with what is running and what each choice needs."""
     cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
     embedder, embedder_model = _choice(cfg.embedder, DEFAULT_MODEL)
-    reranker, reranker_model = _choice(cfg.reranker, DEFAULT_RERANKER)
+    reranker, reranker_model = _choice(auto("reranker", cfg.reranker), DEFAULT_RERANKER["model"])
     running = ctx.embedder.model_id if ctx.embedder else None
     return {
         "llm_upstream": cfg.llm_upstream, "llm_api_key": saved.get("llm_api_key"),
         "llm_api_key_set": bool(cfg.llm_api_key), "llm_model": cfg.llm_model,
         "embedder": embedder, "embedder_model": embedder_model, "reranker": reranker, "reranker_model": reranker_model,
-        "tokenizer": _plain(cfg.tokenizer, "chars"), "contextualizer": _plain(cfg.contextualizer, "lead"),
+        "tokenizer": _plain(auto("tokenizer", cfg.tokenizer), "chars"),
+        "contextualizer": _plain(cfg.contextualizer, "lead"),
         "extractor": _plain(cfg.extractor, "links"), "summarizer": _plain(cfg.summarizer, "off") or "off",
         "rewriter": _plain(cfg.rewriter, "conversation"), "memory": _plain(cfg.memory, "verbatim"),
         "running_embedder": running, "restart_needed": _model(cfg.embedder) != running,
         "installed": {"vector": bool(importlib.util.find_spec("sentence_transformers")),
+                      "onnx": bool(importlib.util.find_spec("onnxruntime")),
                       "tiktoken": bool(importlib.util.find_spec("tiktoken"))},
     }
 
@@ -132,8 +135,11 @@ def _configure(cfg: Config, s: dict) -> None:
 
 
 def _needs(s: dict) -> None:
-    if (s["embedder"] != "off" or s["reranker"] != "off") and not importlib.util.find_spec("sentence_transformers"):
-        raise CXError("invalid_request", "embedding models and rerankers need the vector module; install it first")
+    chosen = {s["embedder"], s["reranker"]}
+    if "default" in chosen and not importlib.util.find_spec("onnxruntime"):
+        raise CXError("invalid_request", "the default models need the onnx module; install it first")
+    if "custom" in chosen and not importlib.util.find_spec("sentence_transformers"):
+        raise CXError("invalid_request", "custom models need the vector module; install it first")
     if s["tokenizer"] == "tiktoken" and not importlib.util.find_spec("tiktoken"):
         raise CXError("invalid_request", "exact token counts need the tiktoken module; install it first")
 

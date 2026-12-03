@@ -238,10 +238,10 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Connectors | files (`path:`) | `github`, `confluence`, `json` (any JSON API: `url`, `items` JSONPath, `fields` map) | — |
 | Parsers | by content type | `markdown`, `text`, `html`, `docling` (PDF, Office) | `.[docling]` |
 | Chunker (per space) | `headings` | `whole` (tickets, threads), `code` (definitions) | — |
-| Embedder | off (keyword) | any sentence-transformers model, or your fine-tuned one | `.[vector]` |
-| Reranker | off | `cross-encoder` | `.[vector]` |
+| Embedder | `auto`: bge-small-en-v1.5, int8 ONNX (34 MB, CPU, no PyTorch); keyword search without the module | `onnx` with another `model`/`file`; any sentence-transformers model, or your fine-tuned one | `.[onnx]`; `.[vector]` |
+| Reranker | `auto`: ms-marco-MiniLM-L-6-v2, int8 ONNX (23 MB); off without the module | `onnx`, `cross-encoder` | `.[onnx]`; `.[vector]` |
 | Guardrails | secrets, prompt injection | `pii-redaction`, `network-pii`, `invisible-text`, `markup-sanitizer`, `exfiltration-links`, `denylist`, `presidio-pii` | `.[presidio]` |
-| Tokenizer | `chars` | `tiktoken` | `.[tiktoken]` |
+| Tokenizer | `auto`: `tiktoken` when installed, else `chars` | `chars`, `tiktoken` | `.[tiktoken]` |
 | Access policy | `grants` (YAML) | `opa` (fails closed) | — |
 | Rate limits | off | per agent, in-process or shared through Valkey | `.[valkey]` |
 | Events | off | NATS: `cx.ingest` in, `cx.audit` out | `.[nats]` |

@@ -13,20 +13,31 @@ log = logging.getLogger("cx")
 
 
 
-DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+DEFAULT_MODEL = "Xenova/bge-small-en-v1.5"  # bge-small-en-v1.5 as int8 ONNX: 34 MB
+DEFAULT_EMBEDDER = {"type": "onnx", "model": DEFAULT_MODEL, "file": "onnx/model_int8.onnx"}
+DEFAULT_RERANKER = {"type": "onnx", "model": "Xenova/ms-marco-MiniLM-L-6-v2", "file": "onnx/model_int8.onnx"}  # 23 MB
+
+
+def auto_embedder() -> dict | None:
+    """The small int8 ONNX model when onnxruntime is installed, else none: keyword search."""
+    return DEFAULT_EMBEDDER if importlib.util.find_spec("onnxruntime") else None
+
+
+def auto(kind: str, spec):
+    """`auto` for a reranker or tokenizer: the small default when its module is installed, else the built-in."""
+    if spec != "auto":
+        return spec
+    if kind == "reranker":
+        return DEFAULT_RERANKER if importlib.util.find_spec("onnxruntime") else None
+    return "tiktoken" if importlib.util.find_spec("tiktoken") else "chars"
 
 
 def load_embedder(cfg: Config) -> Embedder | None:
-    """`auto`: a small local model when sentence-transformers is installed, else keyword-only search."""
-    spec = cfg.embedder
-    if spec == "auto":
-        if importlib.util.find_spec("sentence_transformers") is None:
-            log.info("embedder auto: sentence-transformers not installed; using keyword search")
-            return None
-        spec = {"type": "sentence-transformers", "model": DEFAULT_MODEL}
+    """`auto`: the default ONNX model when the `onnx` module is installed, else keyword-only search."""
+    spec = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
+    if spec is None and cfg.embedder == "auto":
+        log.info("embedder auto: the onnx module is not installed; using keyword search")
     return plugins.load("embedder", spec)
-
-
 
 
 class CharTokenizer:

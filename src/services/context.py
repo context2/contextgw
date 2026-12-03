@@ -28,6 +28,7 @@ from cx.guardrails.request import RateLimiter, verify_webhook
 from cx.models.llm import chat
 from cx.services import memory
 from cx.services.ingest.pipeline import Pipeline
+from cx.services.retrieval.models import auto
 from cx.services.retrieval.tables import Tables
 
 OPERATIONS = ["capabilities", "list_spaces", "search", "fetch_document", "get_related", "graph",
@@ -160,6 +161,9 @@ def operation(schema: type[BaseModel], audit: bool = True):
     return deco
 
 
+LOCKED_GUARDRAILS = {"secrets-redaction"}  # no space may turn these off
+
+
 class Context:
     def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None):
         self.cfg = cfg
@@ -170,8 +174,9 @@ class Context:
         self.pipeline.changed = self._invalidate
         self.policy = plugins.load("policy", cfg.policy, cfg=cfg)
         self.guardrails: list[Guardrail] = [plugins.load("guardrail", g) for g in cfg.guardrails]
-        self.tokens = plugins.load("tokenizer", cfg.tokenizer)
-        self.reranker: Reranker | None = plugins.load("reranker", cfg.reranker)
+        self._space_chains: dict[str, tuple[str, list[Guardrail]]] = {}
+        self.tokens = plugins.load("tokenizer", auto("tokenizer", cfg.tokenizer))
+        self.reranker: Reranker | None = plugins.load("reranker", auto("reranker", cfg.reranker))
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
@@ -316,10 +321,11 @@ class Context:
             chunks = [c for c in chunks if wanted in (h.lower() for h in c.metadata["heading_path"])]
         if not chunks:
             raise CXError("not_found", f"document '{req.document_id}' not found")
-        content, flags = guard("\n\n".join(c.text for c in chunks), self.guardrails)
+        chain = self.chain(chunks[0].space_id)
+        content, flags = guard("\n\n".join(c.text for c in chunks), chain)
         content, flags, used = self._fit(content, flags, req.token_budget)
         shown = {k: v for k, v in chunks[0].metadata.items() if k not in HIDDEN_METADATA}
-        metadata, more = self._clean(shown)
+        metadata, more = self._clean(shown, chain)
         return {"document_id": req.document_id, "space_id": chunks[0].space_id, "content": content,
                 "metadata": metadata, "flags": _merge_flags(flags, more), "usage": {"tokens_returned": used}}
 
@@ -366,12 +372,13 @@ class Context:
             documents = tree[c.space_id]
             if c.document_id not in documents:
                 documents[c.document_id] = {
-                    "document_id": c.document_id, "title": self._clean(c.metadata.get("title"))[0],
+                    "document_id": c.document_id,
+                    "title": self._clean(c.metadata.get("title"), self.chain(c.space_id))[0],
                     "source_url": c.metadata.get("source_url"), "last_updated": c.metadata.get("last_updated"),
                     "sections": []}
             documents[c.document_id]["sections"].append({
                 "chunk_id": c.chunk_id, "tokens": self.tokens.count(c.text),
-                "heading_path": self._clean(c.metadata.get("heading_path", []))[0]})
+                "heading_path": self._clean(c.metadata.get("heading_path", []), self.chain(c.space_id))[0]})
         visible = {document_id for documents in tree.values() for document_id in documents}
         space_list = [{"space_id": sid, "name": self.cfg.spaces[sid].name, "documents": list(documents.values())}
                       for sid, documents in tree.items()]
@@ -624,6 +631,22 @@ class Context:
             return None
         return self.embedder.embed([text])[0]
 
+    def chain(self, space_id: str) -> list[Guardrail]:
+        """The gateway's guardrails less those the space turns off, then those it turns on.
+        Secrets redaction always runs."""
+        space = self.cfg.spaces.get(space_id)
+        if not space or not (space.guardrails or space.guardrails_off):
+            return self.guardrails
+        off = set(space.guardrails_off) - LOCKED_GUARDRAILS
+        base = [g for g in self.guardrails if getattr(g, "name", None) not in off]  # unnamed ones cannot be skipped
+        extra = list(space.guardrails)
+        key = repr(extra)
+        cached = self._space_chains.get(space_id)
+        if not cached or cached[0] != key:
+            cached = (key, [plugins.load("guardrail", g) for g in extra])
+            self._space_chains[space_id] = cached
+        return base + cached[1]
+
     def _results(self, hits: Hits, budget: int | None, query: str | None = None) -> dict:
         """Shape hits as results: guardrailed, scored relative to the best hit, and cut to the token budget."""
         top = 1.0
@@ -634,9 +657,10 @@ class Context:
             remaining = None if budget is None else budget - used
             if remaining is not None and remaining < 1:
                 break
-            content, flags = guard(chunk.text, self.guardrails)
+            chain = self.chain(chunk.space_id)
+            content, flags = guard(chunk.text, chain)
             content, flags, n = self._fit(content, flags, remaining)
-            metadata, more = self._clean({k: v for k, v in chunk.metadata.items() if k != "content_hash"})
+            metadata, more = self._clean({k: v for k, v in chunk.metadata.items() if k != "content_hash"}, chain)
             flags = _merge_flags(flags, more)
             results.append({"chunk_id": chunk.chunk_id, "document_id": chunk.document_id,
                             "space_id": chunk.space_id, "content": content, "score": round(raw / top, 4),
@@ -647,21 +671,22 @@ class Context:
                 break
         return {"results": results, "usage": {"tokens_returned": used}}
 
-    def _clean(self, value):
+    def _clean(self, value, chain: list[Guardrail] | None = None):
         """Guardrails over every string in returned metadata or rows (titles, headings, document leads, cells).
         Returns the cleaned value and the flags raised anywhere inside it."""
+        chain = self.guardrails if chain is None else chain
         if isinstance(value, str):
-            return guard(value, self.guardrails)
+            return guard(value, chain)
         if isinstance(value, dict):
             cleaned, flags = {}, []
             for key, item in value.items():
-                cleaned[key], more = self._clean(item)
+                cleaned[key], more = self._clean(item, chain)
                 flags = _merge_flags(flags, more)
             return cleaned, flags
         if isinstance(value, list):
             cleaned, flags = [], []
             for item in value:
-                item, more = self._clean(item)
+                item, more = self._clean(item, chain)
                 cleaned.append(item)
                 flags = _merge_flags(flags, more)
             return cleaned, flags

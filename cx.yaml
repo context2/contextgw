@@ -21,9 +21,9 @@ limits:
 
 pipeline:
   sync_interval: 300  # seconds; 0 disables background sync
-  embedder: auto  # auto (local MiniLM if installed) | null | a model id | ./models/cx-embedder
-  reranker: null  # e.g. cross-encoder
-  tokenizer: chars  # chars | tiktoken
+  embedder: auto  # auto (bge-small int8 ONNX, 34 MB, with the onnx module) | null | a model id | ./models/cx-embedder
+  reranker: auto  # auto (MiniLM int8 ONNX, 23 MB, with the onnx module) | null | onnx | cross-encoder
+  tokenizer: auto  # auto (tiktoken when installed, else chars) | chars | tiktoken
   guardrails: [secrets-redaction, prompt-injection-scan]  # + pii-redaction | presidio-pii
   parsers: {}  # content type -> parser, e.g. {application/pdf: docling}
   analyzer: english  # english | simple | snowball:<language> (e.g. snowball:spanish)
@@ -54,7 +54,7 @@ llm:  # optional: point a gateway's LLM route at cx; context is added, then forw
   api_key: null  # e.g. env:OPENAI_API_KEY
   model: gpt-4o-mini  # for LLM-backed plugins and text-to-SQL
 
-admin: [group:admins]  # may call the admin API and use the console
+admin: [group:cx-admins]  # may call the admin API and use the console
 
 console:
   enabled: true  # serve the web console at /console (build it first: make console)

@@ -114,3 +114,21 @@ def test_audit_records_reads_and_denials(ctx, cfg):
     read = next(line for line in lines if line["request_id"] == ok["request_id"])
     assert read["agent"] == "dev-assistant" and "service-deployment" in read["document_ids"]
     assert lines[-1]["error"] == "forbidden" and lines[-1]["agent"] == "random-bot"
+
+
+def test_space_guardrails_add_to_the_gateway_chain(ctx):
+    ctx.cfg.spaces["engineering"].guardrails = [{"type": "denylist", "terms": ["canary"]}]
+    hits = ctx.search(DEV, {"query": "canary release pipeline"})["results"]
+    own = [h for h in hits if h["space_id"] == "engineering"]
+    assert own and all("canary" not in h["content"].lower() and "term_redacted" in h["flags"] for h in own)
+    assert len(ctx.chain("engineering")) == len(ctx.guardrails) + 1  # the gateway's chain still runs first
+    assert ctx.chain("company") is ctx.guardrails  # other spaces are untouched
+
+
+def test_a_space_can_turn_gateway_guardrails_off_but_never_secrets_redaction(ctx):
+    names = [g.name for g in ctx.guardrails]
+    ctx.cfg.spaces["engineering"].guardrails_off = ["prompt-injection-scan", "secrets-redaction"]
+    left = [g.name for g in ctx.chain("engineering")]
+    assert "prompt-injection-scan" in names and "prompt-injection-scan" not in left
+    assert "secrets-redaction" in left  # locked on for every space
+    assert [g.name for g in ctx.chain("company")] == names

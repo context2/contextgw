@@ -6,6 +6,7 @@ requires_cx = ">=0.0.7,<0.1"  # Context Gateway versions the modules work with
 
 [modules]
 vector = "0.1.0"
+onnx = "0.1.0"
 train = "0.1.0"
 postgres = "0.1.0"
 qdrant = "0.1.0"
