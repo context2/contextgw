@@ -25,7 +25,7 @@ pipeline:
   reranker: auto  # auto (MiniLM int8 ONNX, 23 MB, with the onnx module) | null | onnx | cross-encoder
   tokenizer: auto  # auto (tiktoken when installed, else chars) | chars | tiktoken
   guardrails: [secrets-redaction, prompt-injection-scan]  # + pii-redaction | presidio-pii
-  parsers: {}  # content type -> parser, e.g. {application/pdf: docling}
+  parsers: {}  # content type -> parser; PDF and Word default to pdf/docx, or {type: docling-serve, url: http://docling:5001}
   analyzer: english  # english | simple | snowball:<language> (e.g. snowball:spanish)
   contextualizer: lead  # lead | none | llm
   extractor: links  # links | llm
@@ -38,7 +38,7 @@ pipeline:
   webhook_secret: null  # e.g. env:CX_WEBHOOK_SECRET, enables POST /cx/v1/hooks/{space_id}
   golden: examples/eval/golden.yaml
 
-policy: grants  # grants | {type: opa, url: http://opa:8181/v1/data/cx/allow}
+policy: {type: opa, url: env:CX_OPA_URL}  # space grants, then the bundled OPA may narrow them; no URL: grants alone
 
 versions:
   keep: 5  # versions kept per space, plus labelled snapshots; 0 turns versioning off
@@ -47,7 +47,7 @@ events:
   nats: null  # e.g. nats://localhost:4222
 
 telemetry:
-  otlp_endpoint: null  # e.g. http://otel-collector:4318
+  otlp_endpoint: env:CX_OTLP_ENDPOINT  # set by deploy/compose.yaml to the bundled collector; unset: traces stay local
 
 llm:  # optional: point a gateway's LLM route at cx; context is added, then forwarded
   upstream: null  # e.g. https://api.openai.com/v1

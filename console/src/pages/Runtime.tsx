@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Group, NumberInput, Select, SimpleGrid, Skeleton, Text, TextInput } from '@mantine/core';
+import { NumberInput, Select, SimpleGrid, Skeleton, TextInput } from '@mantine/core';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, Page, Section, notify } from '../ui';
-import { RestartBanner, SaveBar } from '../ui/restart';
+import { SaveBar } from '../ui/restart';
 
 interface Runtime {
   max_top_k: number;
@@ -17,23 +17,17 @@ interface Runtime {
   memory_ttl_days: number;
   versions_keep: number;
   golden: string | null;
-  nats: string | null;
-  otlp_endpoint: string | null;
-  restart_needed: boolean;
-  storage: { backend: string; location: string; audit: string };
-  installed: { multilingual: boolean; nats: boolean; quality: boolean; conformance: boolean };
+  installed: { multilingual: boolean; quality: boolean; conformance: boolean };
   golden_exists: boolean;
   reindexing?: boolean;
 }
 const EDITABLE = ['max_top_k', 'default_top_k', 'cache_ttl', 'sync_interval', 'analyzer', 'freshness_half_life_days',
-  'freshness_weight', 'memory_scope', 'memory_ttl_days', 'versions_keep', 'golden', 'nats', 'otlp_endpoint'] as const;
+  'freshness_weight', 'memory_scope', 'memory_ttl_days', 'versions_keep', 'golden'] as const;
 type Draft = Pick<Runtime, (typeof EDITABLE)[number]>;
 const draftOf = (r: Runtime) => Object.fromEntries(EDITABLE.map((k) => [k, r[k]])) as Draft;
 
 const LANGUAGES = ['danish', 'dutch', 'finnish', 'french', 'german', 'hungarian', 'italian', 'norwegian', 'portuguese',
   'romanian', 'russian', 'spanish', 'swedish', 'turkish'];
-const NATS = /^(env:[A-Za-z_][A-Za-z0-9_]*|(nats|tls):\/\/\S+)$/;
-const URL = /^https?:\/\/\S+$/;
 
 export default function RuntimePage() {
   const view = useApi<Runtime>('/admin/console/runtime');
@@ -41,7 +35,7 @@ export default function RuntimePage() {
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (view.data) setD(draftOf(view.data)); }, [view.data]);
 
-  const description = 'Result limits, caching, sync, memory retention, versions, events and traces.';
+  const description = 'Result limits, caching, sync, memory retention and versions. Infrastructure and tracing are set before startup.';
   if (!view.data || !d) {
     return <Page title="Runtime" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <Skeleton height={400} radius="md" />}</Page>;
   }
@@ -54,8 +48,6 @@ export default function RuntimePage() {
   if (d.default_top_k < 1 || d.default_top_k > d.max_top_k) problems.default_top_k = 'Between 1 and the maximum';
   if (d.sync_interval > 0 && d.sync_interval < 10) problems.sync_interval = 'At least 10, or 0 for off';
   if (d.freshness_weight < 0 || d.freshness_weight > 1) problems.freshness_weight = 'Between 0 and 1';
-  if (d.nats && d.nats !== 'set' && !NATS.test(d.nats)) problems.nats = 'A nats:// URL, or env:NAME';
-  if (d.otlp_endpoint && !URL.test(d.otlp_endpoint)) problems.otlp_endpoint = 'An http(s) URL';
   const ready = Object.keys(problems).length === 0;
 
   const save = async () => {
@@ -75,7 +67,6 @@ export default function RuntimePage() {
 
   return (
     <Page title="Runtime" description={description}>
-      {r.restart_needed && <RestartBanner seconds={60}>The event stream or telemetry endpoint changed. Restart to connect.</RestartBanner>}
 
       <Section title="Results" description="How many passages a search returns, and how long answers are cached.">
         <Grid>
@@ -116,27 +107,6 @@ export default function RuntimePage() {
         </Grid>
       </Section>
 
-      <Section title="Events and telemetry" description="Where document events, the audit stream and traces go. Applies after a restart.">
-        <Grid>
-          <TextInput label="NATS server" placeholder="nats://localhost:4222" error={problems.nats}
-            description={d.nats === 'set' ? 'A server is set. Leave empty to keep it.' : r.installed.nats ? 'Empty turns events off' : 'Install the NATS module first'}
-            value={d.nats === 'set' ? '' : d.nats ?? ''} onChange={(e) => set('nats', e.currentTarget.value.trim() || null)} />
-          <TextInput label="OpenTelemetry collector" placeholder="http://otel-collector:4318" error={problems.otlp_endpoint}
-            description="Empty turns trace export off" value={d.otlp_endpoint ?? ''}
-            onChange={(e) => set('otlp_endpoint', e.currentTarget.value.trim() || null)} />
-        </Grid>
-      </Section>
-
-      <Section title="Storage" description="Chosen at deploy time, so shown here and not changed.">
-        <div className="rows">
-          {([['Store', r.storage.backend], ['Location', r.storage.location], ['Audit log', r.storage.audit]] as const).map(([k, v]) => (
-            <Group key={k} justify="space-between" className="row" gap="xs">
-              <Text size="sm" fw={500}>{k}</Text>
-              <Text size="sm" className="mono" style={{ wordBreak: 'break-all' }}>{v}</Text>
-            </Group>
-          ))}
-        </div>
-      </Section>
       <SaveBar dirty={dirty} saving={saving} ready={ready} onSave={save} onDiscard={() => setD(draftOf(r))} />
     </Page>
   );

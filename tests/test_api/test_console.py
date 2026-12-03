@@ -205,7 +205,7 @@ def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
     layers = {layer["id"]: {g["name"]: g for g in layer["guardrails"]} for layer in view["layers"]}
     assert list(layers) == ["identity", "authorization", "request"]  # request order; content is the chain
     assert layers["identity"]["token-verification"]["settings"]["audience"] == cfg.audience
-    assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Open Policy Agent"
+    assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Grants, then Open Policy Agent"
     assert layers["request"]["rate-limit"]["on"] and not layers["request"]["token-quota"]["on"]
     assert layers["request"]["webhook-signatures"]["on"]
     shown = json.dumps(view)
@@ -480,8 +480,7 @@ def test_settings_that_would_lock_out_or_leak_are_refused(cfg, dist, admin):
                        {"admin": ["group:nobody"]}):
             refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
             assert refused.status_code == 400, change
-        for change in ({"policy": "opa"}, {"policy": "opa", "opa_url": "https://bot:pw@opa:8181/v1/data/cx/allow"},
-                       {"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
+        for change in ({"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
             refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
             assert refused.status_code in (400, 422), change
         assert security_of(c, admin) == start  # nothing changed

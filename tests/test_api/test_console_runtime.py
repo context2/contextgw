@@ -34,7 +34,7 @@ def settings(c, admin, **changes):
     current = c.get(f"{BASE}/runtime", headers=admin).json()
     body = {k: current[k] for k in ("max_top_k", "default_top_k", "cache_ttl", "sync_interval", "analyzer",
                                     "freshness_half_life_days", "freshness_weight", "memory_scope", "memory_ttl_days",
-                                    "versions_keep", "golden", "nats", "otlp_endpoint")}
+                                    "versions_keep", "golden")}
     return c.put(f"{BASE}/runtime", json=body | changes, headers=admin)
 
 
@@ -66,17 +66,18 @@ def test_inconsistent_runtime_settings_are_refused(cfg, dist, admin):
         assert settings(c, admin, max_top_k=5, default_top_k=10).status_code in (400, 422)
         assert settings(c, admin, sync_interval=3).status_code in (400, 422)
         assert settings(c, admin, analyzer="klingon").status_code in (400, 422)
-        assert settings(c, admin, nats="nats://user:pass@host:4222").status_code == 400
         assert settings(c, admin, golden="/no/such/golden.yaml").status_code == 400
 
 
-def test_a_new_analyzer_re_indexes_and_telemetry_waits_for_a_restart(cfg, dist, admin):
+def test_a_new_analyzer_re_indexes_and_infrastructure_is_not_editable(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         r = settings(c, admin, analyzer="simple")
         assert r.status_code == 200 and r.json()["reindexing"] is True
-        r = settings(c, admin, otlp_endpoint="http://collector:4318")
-        assert r.json()["restart_needed"] is True
-        assert r.json()["storage"]["backend"] == "sqlite"
+        assert not {"nats", "storage", "otlp_endpoint"} & set(r.json())  # set before startup, never here
+        r = settings(c, admin, nats="nats://elsewhere:4222", otlp_endpoint="http://x:4318")
+        assert r.status_code == 200  # ignored, never saved
+    with open(cfg.console_spaces_file) as f:
+        assert not {"nats", "otlp_endpoint"} & set(yaml.safe_load(f)["settings"]["runtime"])
 
 
 def test_sync_now_for_one_space_or_all(cfg, dist, admin):

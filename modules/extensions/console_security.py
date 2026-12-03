@@ -16,7 +16,6 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, model_validator
 
 from cx.api.v1 import schemas as rq
-from cx.core import plugins
 from cx.core.config import resolve_env
 from cx.core.model import CXError
 from cx.extensions.console_spaces import Grant, Secret, save_setting, setting
@@ -39,8 +38,6 @@ class SecuritySettings(rq.Request):
     issuer: Annotated[str, StringConstraints(min_length=1)]
     audience: Annotated[str, StringConstraints(min_length=1)]
     jwks: Annotated[str, StringConstraints(min_length=1)] = "auto"  # a JWKS URL, a key file, or auto (discovery)
-    policy: Literal["grants", "opa"] = "grants"
-    opa_url: EnvOrUrl | None = None
     admin: list[Grant] = Field(min_length=1)
     rate_per_minute: int = Field(0, ge=0)
     tokens_per_day: int = Field(0, ge=0)
@@ -49,9 +46,6 @@ class SecuritySettings(rq.Request):
 
     @model_validator(mode="after")
     def _consistent(self):
-        if self.policy == "opa" and not self.opa_url:
-            raise ValueError("Open Policy Agent needs its decision URL")
-        _no_password(self.opa_url)
         _no_password(self.rate_store)
         return self
 
@@ -92,15 +86,12 @@ def _keys(jwks: str) -> str:
 def _apply(ctx: Context, s: dict) -> None:
     """Make settings live. Everything that can fail is built first, so a failure changes nothing."""
     cfg = ctx.cfg
-    policy = {"type": "opa", "url": resolve_env(s["opa_url"])} if s["policy"] == "opa" else "grants"
     rate_store = resolve_env(s.get("rate_store"))
     try:
-        checker = plugins.load("policy", policy, cfg=cfg)
         limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"])
     except Exception as e:  # a missing extra, or a store it cannot reach
         raise CXError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
     cfg.issuer, cfg.audience, cfg.jwks = s["issuer"], s["audience"], _keys(s["jwks"])
-    cfg.policy, ctx.policy = policy, checker
     cfg.admin = list(s["admin"])
     cfg.rate_per_minute, cfg.tokens_per_day, cfg.rate_store = s["rate_per_minute"], s["tokens_per_day"], rate_store
     ctx.limiter = limiter

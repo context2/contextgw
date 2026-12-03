@@ -52,6 +52,7 @@ _catalog: dict = {}
 HIDDEN_EXTRAS = ("all", "dev", "otel", "publish")  # bundles for people, otel (always installed), release tooling
 # Built-in plugins that need an optional extra installed.
 NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "onnx": "onnx", "tiktoken": "tiktoken",
+         "pdf": "documents", "docx": "documents",
          "presidio-pii": "presidio", "docling": "docling"}
 # Modules that are not registry plugins: (module, kind, name, extra).
 OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", "postgres", "postgres"),
@@ -74,7 +75,8 @@ EXTRA_INFO = {
     "otel": ("OpenTelemetry", "Export a trace of every operation over OTLP, joined to the caller's trace."),
     "tiktoken": ("Exact Token Counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
     "multilingual": ("Multilingual Search", "Snowball stemming, so keyword search works beyond English."),
-    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling."),
+    "documents": ("PDF and Word Text", "Reads the text of PDF (page by page) and Word files, with no models."),
+    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling, in process."),
     "presidio": ("Presidio PII Detection", "Find names, addresses and other personal data with Microsoft Presidio, "
                  "then redact it."),
     "quality": ("Retrieval Evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
@@ -92,7 +94,10 @@ PLUGIN_INFO = {
     ("parser", "text"): "Plain text, as one section.",
     ("parser", "html"): "HTML converted to Markdown, then split by heading.",
     ("parser", "csv"): "CSV rows as searchable text, and as tables for SQL.",
-    ("parser", "docling"): "PDF and Office files, with their layout.",
+    ("parser", "docling"): "PDF and Office files, with their layout, inside the gateway.",
+    ("parser", "pdf"): "A PDF's text layer, one section per page. No models.",
+    ("parser", "docx"): "A Word file's paragraphs and tables, split at its headings.",
+    ("parser", "docling-serve"): "Docling as its own service: layout, tables and OCR, with no PyTorch in the gateway.",
     ("contextualizer", "lead"): "Adds the document's title and opening to each chunk before indexing.",
     ("contextualizer", "none"): "Indexes chunks as they are.",
     ("contextualizer", "llm"): "An LLM writes a sentence placing each chunk in its document.",
@@ -137,7 +142,8 @@ PLUGIN_INFO = {
 PROBES = {"onnx": "onnxruntime", "vector": "sentence_transformers", "train": "datasets",
           "postgres": "psycopg", "qdrant": "qdrant_client",
           "nats": "nats", "valkey": "redis", "otel": "opentelemetry.sdk", "tiktoken": "tiktoken",
-          "multilingual": "snowballstemmer", "docling": "docling", "presidio": "presidio_analyzer",
+          "multilingual": "snowballstemmer", "docling": "docling", "documents": "pypdfium2",
+          "presidio": "presidio_analyzer",
           "quality": "ranx", "conformance": "jsonschema"}
 
 
@@ -307,9 +313,11 @@ def _layers(cfg) -> list[dict]:
                    key_source=key_source, key_set=key_location)]},
         {"id": "authorization", "title": "Authorization", "description": "What the caller may read and change. "
          "Decided per space, then per document, before anything is ranked.", "guardrails": [
-            _guard("space-policy", "Space Policy", "Allows or denies each space for the caller: by each space's read "
-                   "and write grants, or by asking Open Policy Agent. A policy that cannot answer denies.",
-                   True, "policy", always=True, engine="Open Policy Agent" if policy["type"] == "opa" else "grants",
+            _guard("space-policy", "Space Policy", "Allows or denies each space for the caller by its read and "
+                   "write grants; the bundled Open Policy Agent can then only narrow them. A policy that cannot "
+                   "answer denies.", True, "policy", always=True,
+                   engine="Grants, then Open Policy Agent" if policy["type"] == "opa" and policy.get("url")
+                   else "Grants",
                    policy_url=public_url(policy["url"]) if policy.get("url") else None),
             _guard("document-acls", "Document Access Lists", "Documents that carry their own readers are filtered "
                    "by the store, so a search never ranks what the caller cannot see.", True, "spaces", always=True),
@@ -800,7 +808,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     app.include_router(api)
     spaces.load(ctx)  # the spaces created in the console, kept apart from cx.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
-    runtime.started(ctx)  # what NATS and telemetry connected to, so the console knows when to restart
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")
     if saved is not None:  # the chain last saved in the console replaces the starting one

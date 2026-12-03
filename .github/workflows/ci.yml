@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip }
-      - run: pip install -e ".[dev,postgres,qdrant,nats,otel,tiktoken,valkey,multilingual]"
+      - run: pip install -e ".[dev,documents,postgres,qdrant,nats,otel,tiktoken,valkey,multilingual]"
       - run: ruff check .
       - name: Python line budget for the core (3000 until 1.0; modules/ is not counted)
         run: |

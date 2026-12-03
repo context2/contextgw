@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Badge, Button, Card, Drawer, Grid, Group, NumberInput, Select, Skeleton, Stack, Switch, Tabs, Text,
+  ActionIcon, Alert, Badge, Button, Card, Drawer, Grid, Group, NumberInput, Skeleton, Stack, Switch, Tabs, Text,
   TextInput, Textarea, Tooltip,
 } from '@mantine/core';
 import { Check, ChevronDown, ChevronUp, GripVertical, Lock, Pencil, Play, Plus, RotateCcw, Search, ShieldCheck, Trash } from '../icons';
@@ -325,8 +325,6 @@ function LayerForm({ layer, settings, notify, onDone }: {
   if (!d.issuer.trim()) problems.issuer = 'Required';
   if (!d.audience.trim()) problems.audience = 'Required';
   if (!d.jwks.trim()) problems.jwks = 'A JWKS URL, a key file, or auto';
-  if (d.policy === 'opa' && !ENV_OR_URL.test(d.opa_url ?? '')) problems.opa_url = 'An http(s) URL, or env:NAME';
-  if (d.opa_url && hasPassword(d.opa_url)) problems.opa_url = 'A URL with a password must be env:NAME';
   if (d.admin.length === 0) problems.admin = 'Keep at least one admin grant';
   if (d.rate_store && !ENV_OR_URL.test(d.rate_store)) problems.rate_store = 'A valkey:// or redis:// URL, or env:NAME';
   if (d.rate_store && hasPassword(d.rate_store)) problems.rate_store = 'A URL with a password must be env:NAME';
@@ -342,7 +340,6 @@ function LayerForm({ layer, settings, notify, onDone }: {
     const { webhook_on, webhook_ref, ...rest } = d;
     const done = await notify(api('/admin/console/guardrails/settings', 'PUT', {
       ...rest,
-      opa_url: d.policy === 'opa' ? d.opa_url : null,
       rate_store: d.rate_store || null,
       rate_per_minute: Number(d.rate_per_minute) || 0,
       tokens_per_day: Number(d.tokens_per_day) || 0,
@@ -371,10 +368,10 @@ function LayerForm({ layer, settings, notify, onDone }: {
           {layer.id === 'authorization' && (
             <>
               <FormSection title="Space policy">
-                <Select label="Decided by" value={d.policy} onChange={(v) => v && set('policy', v as Draft['policy'])}
-                  description="Grants use each space's lists. OPA asks your policy; no answer denies."
-                  data={[{ value: 'grants', label: 'Grants' }, { value: 'opa', label: 'Open Policy Agent' }]} />
-                {d.policy === 'opa' && text('opa_url', 'Decision URL', 'http://opa:8181/v1/data/cx/allow', 'Or env:NAME when it carries a password')}
+                <Text size="sm">
+                  {d.policy === 'opa' && d.opa_url ? 'Grants, then the bundled Open Policy Agent' : 'Grants'}
+                  <Text span c="dimmed" size="sm"> · set before startup in cx.yaml and deploy/opa</Text>
+                </Text>
               </FormSection>
               <FormSection title="Admin access" description="The gateway refuses a change that removes your own admin access.">
                 <Grants label="Admin grants" value={d.admin} onChange={(v) => set('admin', v)} placeholder="group:cx-admins"
