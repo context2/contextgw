@@ -25,7 +25,7 @@ from cx.core.model import CXError
 from cx.db.models import index_text
 from cx.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
 from cx.services.context import Context, operation
-from cx.services.ingest.pipeline import index_version
+from cx.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version
 from cx.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_MODEL, DEFAULT_RERANKER, auto
 
 log = logging.getLogger("cx")
@@ -48,9 +48,14 @@ class ModelSettings(rq.Request):
     summarizer: Literal["off", "llm"] = "off"
     rewriter: Literal["conversation", "llm"] = "conversation"
     memory: Literal["verbatim", "llm"] = "verbatim"
+    parsing: Literal["built-in", "docling", "docling-serve"] = "built-in"  # how PDF and Word files are read
+    docling_url: WebUrl | None = None  # the docling-serve base URL, for "docling-serve"
+    docling_ocr: bool = False  # read scanned pages too: much slower
 
     @model_validator(mode="after")
     def _consistent(self):
+        if self.parsing == "docling-serve" and not self.docling_url:
+            raise ValueError("give the docling-serve URL")
         if self.embedder == "custom" and not self.embedder_model:
             raise ValueError("name the embedding model")
         if self.reranker == "custom" and not self.reranker_model:
@@ -79,6 +84,18 @@ def _reranker_spec(s: dict):
     if s["reranker"] == "default":
         return dict(DEFAULT_RERANKER)
     return {"type": "cross-encoder", "model": s.get("reranker_model")}
+
+
+DOCUMENT_TYPES = ("application/pdf", DOCX)  # the file types the parsing choice covers
+
+
+def _parsing(cfg: Config) -> dict:
+    """The parsing choice as the console shows it, read back from the parser set for PDF files."""
+    spec = cfg.parsers.get("application/pdf")
+    name = spec.get("type") if isinstance(spec, dict) else spec
+    if name == "docling-serve":
+        return {"parsing": "docling-serve", "docling_url": spec.get("url"), "docling_ocr": bool(spec.get("ocr"))}
+    return {"parsing": "docling" if name == "docling" else "built-in", "docling_url": None, "docling_ocr": False}
 
 
 def _model(spec) -> str | None:
@@ -115,8 +132,11 @@ def current(ctx: Context) -> dict:
         "contextualizer": _plain(cfg.contextualizer, "lead"),
         "extractor": _plain(cfg.extractor, "links"), "summarizer": _plain(cfg.summarizer, "off") or "off",
         "rewriter": _plain(cfg.rewriter, "conversation"), "memory": _plain(cfg.memory, "verbatim"),
+        **_parsing(cfg),
         "running_embedder": running, "restart_needed": _model(cfg.embedder) != running,
         "installed": {"vector": bool(importlib.util.find_spec("sentence_transformers")),
+                      "documents": bool(importlib.util.find_spec("pypdfium2")),
+                      "docling": bool(importlib.util.find_spec("docling")),
                       "onnx": bool(importlib.util.find_spec("onnxruntime")),
                       "tiktoken": bool(importlib.util.find_spec("tiktoken"))},
     }
@@ -132,6 +152,14 @@ def _configure(cfg: Config, s: dict) -> None:
     cfg.contextualizer, cfg.extractor = s["contextualizer"], s["extractor"]
     cfg.summarizer = None if s["summarizer"] == "off" else s["summarizer"]
     cfg.rewriter, cfg.memory = s["rewriter"], s["memory"]
+    parsers = {k: v for k, v in cfg.parsers.items() if k not in DOCUMENT_TYPES}  # a new dict: trials share the old
+    choice = s.get("parsing", "built-in")
+    if choice == "docling":
+        parsers |= dict.fromkeys(DOCUMENT_TYPES, "docling")
+    elif choice == "docling-serve":
+        parsers |= dict.fromkeys(DOCUMENT_TYPES, {"type": "docling-serve", "url": s["docling_url"],
+                                                  "ocr": bool(s.get("docling_ocr"))})
+    cfg.parsers = parsers
 
 
 def _needs(s: dict) -> None:
@@ -142,6 +170,8 @@ def _needs(s: dict) -> None:
         raise CXError("invalid_request", "custom models need the vector module; install it first")
     if s["tokenizer"] == "tiktoken" and not importlib.util.find_spec("tiktoken"):
         raise CXError("invalid_request", "exact token counts need the tiktoken module; install it first")
+    if s.get("parsing") == "docling" and not importlib.util.find_spec("docling"):
+        raise CXError("invalid_request", "Docling in the gateway needs the docling module; or use a docling-serve URL")
 
 
 def _apply(ctx: Context, s: dict) -> bool:
@@ -161,7 +191,9 @@ def _apply(ctx: Context, s: dict) -> bool:
     _configure(cfg, s)
     ctx.reranker, ctx.tokens = built["reranker"], built["tokenizer"]
     ctx.rewriter, ctx.memory = built["rewriter"], built["memory"]
+    parsers = {kind: plugins.load("parser", spec) for kind, spec in {**DEFAULT_PARSERS, **cfg.parsers}.items()}
     with pipeline.lock:
+        pipeline.parsers = parsers
         pipeline.contextualizer, pipeline.extractor = built["contextualizer"], built["extractor"]
         pipeline.summarizer = built["summarizer"]
         pipeline.version = index_version(cfg)

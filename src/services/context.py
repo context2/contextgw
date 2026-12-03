@@ -297,7 +297,7 @@ class Context:
         top_k = min(req.top_k or self.cfg.default_top_k, self.cfg.max_top_k)
         pool = max(top_k * 3, top_k + 10)  # headroom for de-duplication and reranking
         query = "" if mode == "vector" else req.query
-        vector = None if mode == "keyword" else self._embed(req.query)
+        vector = None if mode == "keyword" else self._embed(req.query, query=True)
         hits = self._freshen(self.store.search(query, vector, spaces, p.sets(), filters, pool))
         if self.reranker:  # the reranker has the final say on order
             hits = self.reranker.rerank(req.query, [chunk for chunk, _ in hits], pool)
@@ -622,13 +622,15 @@ class Context:
         if not query:
             newest = sorted(self.store.chunks(spaces, owner), key=lambda c: c.metadata["last_updated"], reverse=True)
             return [(chunk, 1.0) for chunk in newest[:top_k]]
-        hits = self._freshen(self.store.search(query, self._embed(query), spaces, owner, {}, top_k))
+        hits = self._freshen(self.store.search(query, self._embed(query, query=True), spaces, owner, {}, top_k))
         weighted = [(chunk, score * (0.5 + chunk.metadata.get("importance", 0.5))) for chunk, score in hits]
         return _by_score(weighted)
 
-    def _embed(self, text: str) -> list[float] | None:
+    def _embed(self, text: str, query: bool = False) -> list[float] | None:
         if not self.embedder:
             return None
+        if query and hasattr(self.embedder, "embed_query"):  # some models embed questions with an instruction
+            return self.embedder.embed_query(text)
         return self.embedder.embed([text])[0]
 
     def chain(self, space_id: str) -> list[Guardrail]:

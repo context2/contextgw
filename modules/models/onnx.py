@@ -1,8 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Small int8 ONNX models on the CPU (`onnx` extra): an embedder and a cross-encoder reranker, with no PyTorch.
 
-A model is a Hugging Face repository (downloaded once into the hub cache) or a local folder holding the ONNX file and
-`tokenizer.json`."""
+A model is a Hugging Face repository at a pinned revision (downloaded once into the hub cache; set HF_HOME to choose
+where, and HF_HUB_OFFLINE=1 to never download) or a local folder holding the ONNX file and `tokenizer.json`."""
 import math
 from pathlib import Path
 
@@ -10,24 +10,29 @@ from cx.core.model import Chunk
 
 MAX_TOKENS = 512  # both default models are BERT-sized
 BATCH = 32
+# Commits the defaults are pinned to, so an upstream change can never silently alter vectors or scores.
+REVISIONS = {"Xenova/bge-small-en-v1.5": "ea104dacec62c0de699686887e3f920caeb4f3e3",
+             "Xenova/ms-marco-MiniLM-L-6-v2": "a09144355adeed5f58c8ed011d209bf8ee5a1fec"}
+BGE_QUERY = "Represent this sentence for searching relevant passages: "  # bge's instruction for short queries
 
 
-def _files(model: str, file: str) -> tuple[str, str]:
-    """The ONNX file and tokenizer for a model: from a local folder, else from the hub cache."""
+def _files(model: str, file: str, revision: str | None) -> tuple[str, str]:
+    """The ONNX file and tokenizer for a model: from a local folder, else from the hub cache at a fixed revision."""
     folder = Path(model)
     if folder.is_dir():
         return str(folder / file), str(folder / "tokenizer.json")
     from huggingface_hub import hf_hub_download
 
-    return hf_hub_download(model, file), hf_hub_download(model, "tokenizer.json")
+    revision = revision or REVISIONS.get(model)
+    return hf_hub_download(model, file, revision=revision), hf_hub_download(model, "tokenizer.json", revision=revision)
 
 
 class _Onnx:
-    def __init__(self, model: str, file: str, threads: int = 0):
+    def __init__(self, model: str, file: str, threads: int = 0, revision: str | None = None):
         import onnxruntime
         from tokenizers import Tokenizer
 
-        weights, vocab = _files(model, file)
+        weights, vocab = _files(model, file, revision)
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = threads  # 0 lets onnxruntime choose
         self.session = onnxruntime.InferenceSession(weights, options, providers=["CPUExecutionProvider"])
@@ -48,10 +53,17 @@ class _Onnx:
 class OnnxEmbedder(_Onnx):
     """A sentence embedder: the [CLS] vector, normalised, as BGE models are trained to be used."""
 
-    def __init__(self, model: str = "Xenova/bge-small-en-v1.5", file: str = "onnx/model_int8.onnx", threads: int = 0):
-        super().__init__(model, file, threads)
+    def __init__(self, model: str = "Xenova/bge-small-en-v1.5", file: str = "onnx/model_int8.onnx", threads: int = 0,
+                 revision: str | None = None, query_prefix: str | None = None):
+        super().__init__(model, file, threads, revision)
         self.model_id = model
-        self.dimensions = len(self.embed(["dimensions"])[0])
+        english_bge = "bge-" in model and "-en" in model
+        self.query_prefix = (BGE_QUERY if english_bge else "") if query_prefix is None else query_prefix
+        self.dimensions = len(self.embed(["dimensions"])[0])  # also loads the model now, not on the first search
+
+    def embed_query(self, text: str) -> list[float]:
+        """A search query: with the model's instruction, so short questions match long passages."""
+        return self.embed([self.query_prefix + text])[0]
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         import numpy as np
@@ -68,8 +80,8 @@ class OnnxReranker(_Onnx):
     """A cross-encoder: scores each (query, passage) pair, as a probability."""
 
     def __init__(self, model: str = "Xenova/ms-marco-MiniLM-L-6-v2", file: str = "onnx/model_int8.onnx",
-                 threads: int = 0):
-        super().__init__(model, file, threads)
+                 threads: int = 0, revision: str | None = None):
+        super().__init__(model, file, threads, revision)
 
     def rerank(self, query: str, candidates: list[Chunk], top_k: int) -> list[tuple[Chunk, float]]:
         scores: list[float] = []

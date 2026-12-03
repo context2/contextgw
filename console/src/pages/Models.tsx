@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Select, SimpleGrid, Skeleton, TextInput } from '@mantine/core';
+import { Select, SimpleGrid, Skeleton, Switch, TextInput } from '@mantine/core';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, Page, Section, notify } from '../ui';
@@ -20,9 +20,12 @@ interface Models {
   summarizer: 'off' | 'llm';
   rewriter: 'conversation' | 'llm';
   memory: 'verbatim' | 'llm';
+  parsing: 'built-in' | 'docling' | 'docling-serve';
+  docling_url: string | null;
+  docling_ocr: boolean;
   running_embedder: string | null;
   restart_needed: boolean;
-  installed: { vector: boolean; onnx: boolean; tiktoken: boolean };
+  installed: { vector: boolean; onnx: boolean; tiktoken: boolean; documents: boolean; docling: boolean };
   reindexing?: boolean;
 }
 type Draft = Omit<Models, 'llm_api_key_set' | 'running_embedder' | 'restart_needed' | 'installed' | 'reindexing'>;
@@ -37,7 +40,7 @@ const draftOf = (m: Models): Draft => ({
   llm_upstream: m.llm_upstream, llm_api_key: m.llm_api_key, llm_model: m.llm_model, embedder: m.embedder,
   embedder_model: m.embedder_model, reranker: m.reranker, reranker_model: m.reranker_model, tokenizer: m.tokenizer,
   contextualizer: m.contextualizer, extractor: m.extractor, summarizer: m.summarizer, rewriter: m.rewriter,
-  memory: m.memory,
+  memory: m.memory, parsing: m.parsing, docling_url: m.docling_url, docling_ocr: m.docling_ocr,
 });
 
 export default function ModelsPage() {
@@ -62,6 +65,7 @@ export default function ModelsPage() {
   if (!d.llm_model.trim()) problems.llm_model = 'Name the model';
   if (d.embedder === 'custom' && !MODEL_ID.test(d.embedder_model ?? '')) problems.embedder_model = 'A model ID';
   if (d.reranker === 'custom' && !MODEL_ID.test(d.reranker_model ?? '')) problems.reranker_model = 'A model ID';
+  if (d.parsing === 'docling-serve' && !URL.test(d.docling_url ?? '')) problems.docling_url = 'The docling-serve URL, such as http://docling:5001';
   const usesLlm = [d.contextualizer, d.extractor, d.summarizer, d.rewriter, d.memory].includes('llm');
   if (usesLlm && !llm) problems.llm_upstream = 'A step below uses the language model, so set a provider';
   const ready = Object.keys(problems).length === 0;
@@ -136,6 +140,25 @@ export default function ModelsPage() {
             [['links', 'Links and front-matter'], ['llm', 'Plus LLM entities', !llm]])}
           {choice('summarizer', 'Summaries', llm ? 'An overview passage for long documents' : NEEDS_LLM,
             [['off', 'Off'], ['llm', 'LLM summary of long documents', !llm]])}
+        </Grid>
+      </Section>
+
+      <Section title="Documents" description="How PDF and Word files are read. A change re-indexes those files.">
+        <Grid>
+          {choice('parsing', 'Parsing', d.parsing === 'docling-serve' ? 'Docling runs as its own service; no PyTorch in the gateway'
+            : d.parsing === 'docling' ? 'Docling inside the gateway: heavy (PyTorch)' : 'Text layer per page, no models',
+            [['built-in', m.installed.documents ? 'Built-in text (light)' : 'Built-in text (needs the documents module)'],
+              ['docling-serve', 'Docling server (layout, tables, OCR)'],
+              ['docling', 'Docling in the gateway', !m.installed.docling]])}
+          {d.parsing === 'docling-serve' && (
+            <TextInput label="Docling server URL" placeholder="http://docling:5001" description="A docling-serve base URL"
+              error={tried ? problems.docling_url : undefined} value={d.docling_url ?? ''}
+              onChange={(e) => set('docling_url', e.currentTarget.value.trim() || null)} />
+          )}
+          {d.parsing === 'docling-serve' && (
+            <Switch label="Read scanned pages (OCR)" description="Much slower; only needed for scans and images"
+              checked={d.docling_ocr} onChange={(e) => set('docling_ocr', e.currentTarget.checked)} />
+          )}
         </Grid>
       </Section>
 
