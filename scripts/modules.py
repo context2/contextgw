@@ -96,7 +96,7 @@ def build() -> list[dict]:
                       "requires_cx": requires_cx})
     (OUT / "built.json").write_text(json.dumps(built, indent=2) + "\n")
     unlisted = sorted(set(extras) - set(market["modules"]) - {"all", "dev", "otel", "publish"})
-    print(f"Built {len(built)} modules into {OUT.relative_to(ROOT)}:")
+    print(f"Built {len(built)} modules into {OUT}:")
     for m in built:
         print(f"  {project(m['name']):28} {m['version']:8} sha256:{m['sha256'][:12]}")
     if unlisted:

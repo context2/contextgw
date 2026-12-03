@@ -4,5 +4,5 @@ import type { ReactNode } from 'react';
 export type Tone = 'success' | 'warning' | 'danger' | 'neutral';
 
 export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`cx-badge cx-tone-${tone}`}><i aria-hidden="true" />{children}</span>;
+  return <span className="status"><i className={`dot tone-${tone}`} aria-hidden="true" />{children}</span>;
 }

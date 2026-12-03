@@ -1,17 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import {
-  Alert, Button, Card, Grid, Input, Pagination, Space, Table, Tabs, Tag, Typography,
-} from '@arco-design/web-react';
+import { Button, Code, Group, SegmentedControl, Stack, Table, Text, Textarea } from '@mantine/core';
 import { Play, Sheet } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, useApi } from '../api';
-import { ListShell, Page, useGo, useListing } from '../ui';
-import { IdChip } from '../ui/IdChip';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, useGo, useListing } from '../ui';
 
 interface TableInfo { table: string; space_id: string; document_id?: string; columns: { name: string; example?: string }[] }
 interface Rows { columns: string[]; rows: unknown[][]; truncated?: boolean; sql?: string }
-
-const muted = { color: 'var(--color-text-2)' } as const;
 
 export default function TablesPage() {
   const view = useApi<{ tables: TableInfo[] }>('/tables');
@@ -42,72 +37,61 @@ export default function TablesPage() {
     search: (t) => [t.table, t.space_id, ...t.columns.map((c) => c.name)],
     sorts: { table: (t) => t.table.toLowerCase() },
     sort: ['table', 'asc'],
-    pageSizes: [12, 24, 48],
   });
+  const columns: Column<TableInfo>[] = [
+    { key: 'table', title: 'Table', sortable: true, render: (t) => <Text size="sm" fw={500} className="mono">{t.table}</Text> },
+    { key: 'space', title: 'Space', render: (t) => <Text size="sm" c="dimmed">{t.space_id}</Text> },
+    {
+      key: 'columns', title: 'Columns',
+      render: (t) => <Text size="xs" c="dimmed" className="mono" lineClamp={1}>{t.columns.map((c) => c.name).join(', ')}</Text>,
+    },
+  ];
 
   return (
-    <Page title="Tables" icon={<Sheet size={22} />}
-      description="CSV files in your spaces, as read-only SQL tables. Queries run as the signed-in principal, so only tables it may read appear.">
+    <Page title="Tables" description="CSV files in your spaces as read-only SQL tables, filtered to what you may read.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns" onRefresh={view.refresh}
-        empty={{ illustration: <Sheet size={64} />, title: 'No tables this principal may read',
-          description: 'Add a CSV file to a space, or sign in with a token that can read the spaces that have them.',
-          action: <Button type="primary" onClick={() => go('spaces')}>Open Spaces</Button> }}>
-        <Grid.Row gutter={[16, 16]}>
-          {list.rows.map((t) => (
-            <Grid.Col key={t.table} xs={24} md={12} lg={8}>
-              <Card bordered style={{ height: '100%' }}>
-                <div style={{ fontFamily: 'var(--cx-mono)', fontWeight: 600, fontSize: 16 }}>{t.table}</div>
-                <div style={{ marginTop: 4 }}><IdChip value={t.space_id} label="space ID" /></div>
-                <Space size={4} wrap style={{ display: 'flex', marginTop: 8 }}>
-                  {t.columns.map((c) => (
-                    <Tag key={c.name} bordered size="small" title={c.example ? `e.g. ${c.example}` : undefined}>{c.name}</Tag>
-                  ))}
-                </Space>
-                <Button size="small" type="text" style={{ marginTop: 8, paddingLeft: 0 }}
-                  onClick={() => { setTab('sql'); setText(`SELECT * FROM ${t.table} LIMIT 20`); }}>
-                  Query this table
-                </Button>
-              </Card>
-            </Grid.Col>
-          ))}
-        </Grid.Row>
-        {list.tableProps.pagination && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Pagination {...list.tableProps.pagination} /></div>
-        )}
+        empty={{ icon: <Sheet size={18} />, title: 'No readable tables',
+          description: 'Add a CSV file to a space you can read.',
+          action: <Button size="xs" variant="default" onClick={() => go('spaces')}>Open spaces</Button> }}>
+        <DataTable label="Tables" columns={columns} rows={tables} listing={list} rowKey={(t) => t.table}
+          onRowClick={(t) => { setTab('sql'); setText(`SELECT * FROM ${t.table} LIMIT 20`); }} />
       </ListShell>
       {tables.length > 0 && (
-        <Card bordered bodyStyle={{ paddingTop: 8 }}>
-          <Tabs activeTab={tab} onChange={(v) => { setTab(v as 'sql' | 'ask'); setOut(null); setError(''); }}>
-            <Tabs.TabPane key="sql" title="SQL" />
-            <Tabs.TabPane key="ask" title="Ask in Words" />
-          </Tabs>
+        <Section title="Query" actions={
+          <SegmentedControl value={tab} onChange={(v) => { setTab(v as 'sql' | 'ask'); setOut(null); setError(''); }}
+            data={[{ value: 'sql', label: 'SQL' }, { value: 'ask', label: 'Ask' }]} />
+        }>
           <form onSubmit={run}>
-            <Input.TextArea value={text} onChange={setText} autoSize={{ minRows: tab === 'sql' ? 3 : 1 }}
-              placeholder={tab === 'sql' ? 'SELECT … FROM …' : 'e.g. which release had the most incidents?'}
-              style={tab === 'sql' ? { fontFamily: 'var(--cx-mono)' } : undefined} />
-            <div style={{ ...muted, fontSize: 12, marginTop: 4 }}>
-              {tab === 'sql' ? 'One read-only SELECT.' : 'The language model writes the SQL from the visible tables; it needs a provider on the Models page.'}
-            </div>
-            <Button htmlType="submit" type="primary" style={{ marginTop: 16 }} disabled={!text.trim()} loading={running}
-              icon={<Play size={14} />}>
-              {running ? 'Running' : 'Run'}
-            </Button>
+            <Stack gap="sm">
+              <Textarea value={text} onChange={(e) => setText(e.currentTarget.value)} autosize minRows={tab === 'sql' ? 3 : 1}
+                aria-label={tab === 'sql' ? 'SQL' : 'Question'}
+                placeholder={tab === 'sql' ? 'SELECT … FROM …' : 'Which release had the most incidents?'}
+                description={tab === 'sql' ? 'One read-only SELECT. Click a table above to start.' : 'An LLM writes the SQL from the visible tables. Needs a provider on Models.'}
+                styles={tab === 'sql' ? { input: { fontFamily: 'var(--mantine-font-family-monospace)' } } : undefined} />
+              <Group><Button type="submit" disabled={!text.trim()} loading={running} leftSection={<Play size={13} />}>Run</Button></Group>
+            </Stack>
           </form>
-        </Card>
+        </Section>
       )}
-      {error && <Alert type="error" content={error} />}
+      {error && <ErrorBlock error={error} />}
       {out && (
-        <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          {out.sql && <Typography.Text style={{ fontFamily: 'var(--cx-mono)' }}>{out.sql}</Typography.Text>}
-          <Table size="small" border pagination={false} scroll={{ y: 480, x: 'max-content' }} rowKey="__key"
-            columns={out.columns.map((c, j) => ({ title: c, dataIndex: `c${j}`, key: `c${j}` }))}
-            data={out.rows.map((row, i) => Object.fromEntries([['__key', i],
-              ...row.map((v, j) => [`c${j}`, v === null ? '—' : String(v)])]))} />
-          <span style={{ ...muted, fontSize: 12 }}>
-            {out.rows.length} {out.rows.length === 1 ? 'row' : 'rows'}{out.truncated ? ', more were left out' : ''}
-          </span>
-        </Space>
+        <Stack gap="xs">
+          {out.sql && <Code block>{out.sql}</Code>}
+          <div className="table-wrap">
+            <Table.ScrollContainer minWidth={400} mah={480}>
+              <Table stickyHeader>
+                <Table.Thead><Table.Tr>{out.columns.map((c) => <Table.Th key={c}>{c}</Table.Th>)}</Table.Tr></Table.Thead>
+                <Table.Tbody>
+                  {out.rows.map((row, i) => (
+                    <Table.Tr key={i}>{row.map((v, j) => <Table.Td key={j}>{v === null ? '—' : String(v)}</Table.Td>)}</Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          </div>
+          <Text size="xs" c="dimmed">{out.rows.length} {out.rows.length === 1 ? 'row' : 'rows'}{out.truncated ? ', truncated' : ''}</Text>
+        </Stack>
       )}
     </Page>
   );

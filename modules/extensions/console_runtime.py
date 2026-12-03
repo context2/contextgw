@@ -1,10 +1,11 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """What the console can run and tune beyond spaces, models and guardrails: the runtime settings (result limits, the
-cache, background sync, the keyword analyzer, freshness, memory, versions, events and telemetry), syncing on demand,
-every agent's memories and token usage, the golden-set evaluation and the conformance kit.
+cache, background sync, the keyword analyzer, freshness, memory and versions), syncing on demand, every agent's memories
+and token usage, the golden-set evaluation and the conformance kit.
 
-Settings are saved with the console's other settings and outlast a restart. They apply at once, except the NATS and
-OpenTelemetry endpoints, which are connected at startup: a change there takes effect when the gateway restarts."""
+Infrastructure (NATS, PostgreSQL, Qdrant) and telemetry (the bundled OpenTelemetry Collector and Jaeger) are set before
+the gateway starts, in cx.yaml and the compose file, and are never changed here. Settings apply at once and outlast a
+restart."""
 
 import copy
 import importlib.util
@@ -19,10 +20,10 @@ from cachetools import TTLCache
 from pydantic import Field, StringConstraints, model_validator
 
 from cx.api.v1 import schemas as rq
-from cx.core.config import Config, resolve_env
+from cx.core.config import Config
 from cx.core.model import CXError
 from cx.db.models import configure
-from cx.extensions.console_spaces import WebUrl, read_file, save_setting, setting
+from cx.extensions.console_spaces import read_file, save_setting
 from cx.guardrails.content import guard
 from cx.guardrails.request import RateLimiter
 from cx.services import memory
@@ -32,8 +33,6 @@ from cx.services.ingest.pipeline import index_version
 log = logging.getLogger("cx")
 KEY = "runtime"
 Analyzer = Annotated[str, StringConstraints(pattern=r"^(english|simple|snowball:[a-z]{2,20})$")]
-NatsUrl = Annotated[str, StringConstraints(pattern=r"^(env:[A-Za-z_][A-Za-z0-9_]*|(nats|tls)://\S+)$")]
-RESTART = ("nats", "otlp_endpoint")  # connected once, at startup
 
 
 class RuntimeSettings(rq.Request):
@@ -48,8 +47,6 @@ class RuntimeSettings(rq.Request):
     memory_ttl_days: float = Field(0, ge=0)
     versions_keep: int = Field(5, ge=0, le=100)
     golden: str | None = None  # the golden question set, a YAML file on this host
-    nats: NatsUrl | Literal["set"] | None = None  # "set": keep the starting URL, which is never shown
-    otlp_endpoint: WebUrl | None = None
 
     @model_validator(mode="after")
     def _consistent(self):
@@ -66,29 +63,21 @@ FIELDS = list(RuntimeSettings.model_fields)
 def _configure(cfg: Config, s: dict) -> None:
     for name in FIELDS:
         if name in s:
-            setattr(cfg, name, resolve_env(s[name]) if name == "nats" else s[name])
+            setattr(cfg, name, s[name])
 
 
 def _needs(s: dict) -> None:
     if s.get("analyzer", "").startswith("snowball:") and not importlib.util.find_spec("snowballstemmer"):
         raise CXError("invalid_request", "other languages need the multilingual module; install it first")
-    if s.get("nats") and not importlib.util.find_spec("nats"):
-        raise CXError("invalid_request", "NATS events need the nats module; install it first")
 
 
 def current(ctx: Context) -> dict:
     """The settings as the console edits them, with what is running and what cannot be changed here."""
-    cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
+    cfg = ctx.cfg
     values = {name: getattr(cfg, name) for name in FIELDS}
-    # a NATS URL may carry credentials: only a reference saved here is shown, else "set" for the starting one
-    values["nats"] = saved.get("nats") if "nats" in saved else ("set" if cfg.nats else None)
-    running = getattr(ctx, "console_started", {})
     return values | {
-        "restart_needed": any(running.get(name) != getattr(cfg, name) for name in RESTART if name in running),
-        "storage": {"backend": cfg.backend, "location": cfg.db if cfg.backend == "sqlite" else (
-            cfg.collection if cfg.backend == "qdrant" else "PostgreSQL"), "audit": cfg.audit},
         "installed": {"multilingual": bool(importlib.util.find_spec("snowballstemmer")),
-                      "nats": bool(importlib.util.find_spec("nats")), "quality": bool(importlib.util.find_spec("ranx")),
+                      "quality": bool(importlib.util.find_spec("ranx")),
                       "conformance": bool(importlib.util.find_spec("jsonschema"))},
         "golden_exists": bool(cfg.golden and Path(cfg.golden).exists()),
     }
@@ -120,13 +109,9 @@ def console_runtime(ctx: Context, p, req) -> dict:
 
 @operation(RuntimeSettings)
 def console_set_runtime(ctx: Context, p, req: RuntimeSettings) -> dict:
-    """Change the runtime settings. They apply at once (NATS and telemetry at the next restart) and are saved."""
+    """Change the runtime settings. They apply at once (telemetry at the next restart) and are saved."""
     ctx.require_admin(p)
     s = req.model_dump()
-    if s["nats"] == "set":  # leave the starting URL as it is
-        s.pop("nats")
-    if s.get("nats") and s["nats"].startswith(("nats://", "tls://")) and "@" in s["nats"]:
-        raise CXError("invalid_request", "a NATS URL with credentials must be an env:NAME reference")
     reindex = _apply(ctx, s)
     save_setting(ctx, KEY, s)
     if reindex:
@@ -297,7 +282,3 @@ def preload(cfg: Config) -> None:
     except CXError as e:
         log.warning("saved runtime settings not applied: %s", e.message)
 
-
-def started(ctx: Context) -> None:
-    """Note what was connected at startup, so the console can tell when a restart is needed."""
-    ctx.console_started = {name: getattr(ctx.cfg, name) for name in RESTART}

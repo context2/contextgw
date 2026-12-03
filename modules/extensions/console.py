@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
@@ -41,6 +41,7 @@ from cx.providers import resilience
 from cx.providers.resilience import public_url
 from cx.services.context import Context, operation
 from cx.services.ingest.pipeline import DEFAULT_PARSERS
+from cx.services.retrieval.models import auto, auto_embedder
 
 log = logging.getLogger("cx")
 
@@ -50,7 +51,8 @@ CATALOG_TTL = 60.0  # seconds the marketplace index is cached
 _catalog: dict = {}
 HIDDEN_EXTRAS = ("all", "dev", "otel", "publish")  # bundles for people, otel (always installed), release tooling
 # Built-in plugins that need an optional extra installed.
-NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "tiktoken": "tiktoken",
+NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "onnx": "onnx", "tiktoken": "tiktoken",
+         "pdf": "documents", "docx": "documents",
          "presidio-pii": "presidio", "docling": "docling"}
 # Modules that are not registry plugins: (module, kind, name, extra).
 OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", "postgres", "postgres"),
@@ -61,6 +63,8 @@ OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", 
                  ("extensions", "conformance", "conformance-kit", "conformance")]
 # What each optional module is for: (title, description).
 EXTRA_INFO = {
+    "onnx": ("Small Models", "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX "
+             "on the CPU, with no PyTorch."),
     "vector": ("Vector Search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
                "reranker."),
     "train": ("Embedding Fine-Tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
@@ -71,15 +75,16 @@ EXTRA_INFO = {
     "otel": ("OpenTelemetry", "Export a trace of every operation over OTLP, joined to the caller's trace."),
     "tiktoken": ("Exact Token Counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
     "multilingual": ("Multilingual Search", "Snowball stemming, so keyword search works beyond English."),
-    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling."),
+    "documents": ("PDF and Word Text", "Reads the text of PDF (page by page) and Word files, with no models."),
+    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling, in process."),
     "presidio": ("Presidio PII Detection", "Find names, addresses and other personal data with Microsoft Presidio, "
                  "then redact it."),
     "quality": ("Retrieval Evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
     "conformance": ("Conformance Kit", "Check any context provider for discovery, schemas, errors, auth and "
                     "isolation."),
 }
-# What each part does, by (kind, name).
-PART_INFO = {
+# What each plugin does, by (kind, name).
+PLUGIN_INFO = {
     ("connector", "files"): "Documents in a local folder, with front-matter for titles and access.",
     ("connector", "upload"): "Files uploaded in the console, organised in folders inside each space.",
     ("connector", "json"): "Records from any JSON API, mapped to documents with JSONPath.",
@@ -89,7 +94,10 @@ PART_INFO = {
     ("parser", "text"): "Plain text, as one section.",
     ("parser", "html"): "HTML converted to Markdown, then split by heading.",
     ("parser", "csv"): "CSV rows as searchable text, and as tables for SQL.",
-    ("parser", "docling"): "PDF and Office files, with their layout.",
+    ("parser", "docling"): "PDF and Office files, with their layout, inside the gateway.",
+    ("parser", "pdf"): "A PDF's text layer, one section per page. No models.",
+    ("parser", "docx"): "A Word file's paragraphs and tables, split at its headings.",
+    ("parser", "docling-serve"): "Docling as its own service: layout, tables and OCR, with no PyTorch in the gateway.",
     ("contextualizer", "lead"): "Adds the document's title and opening to each chunk before indexing.",
     ("contextualizer", "none"): "Indexes chunks as they are.",
     ("contextualizer", "llm"): "An LLM writes a sentence placing each chunk in its document.",
@@ -100,9 +108,9 @@ PART_INFO = {
     ("chunker", "headings"): "One chunk per heading section, split when long.",
     ("chunker", "whole"): "The whole document as one chunk, for tickets and threads.",
     ("chunker", "code"): "One chunk per function or class.",
-    ("guardrail", "secrets-redaction"): "Removes API keys, tokens, passwords and private keys.",
-    ("guardrail", "pii-redaction"): "Removes email addresses, phone and card numbers.",
-    ("guardrail", "prompt-injection-scan"): "Flags text that tries to instruct the model.",
+    ("guardrail", "secrets-redaction"): "Removes API keys, tokens, passwords, private keys and credentials in URLs.",
+    ("guardrail", "pii-redaction"): "Removes email addresses, phone numbers, card numbers and social security numbers.",
+    ("guardrail", "prompt-injection-scan"): "Flags text that tries to instruct the model, so agents treat it as data.",
     ("guardrail", "presidio-pii"): "Finds and removes personal data with Presidio models.",
     ("guardrail", "network-pii"): "Removes IPv4 and IPv6 addresses.",
     ("guardrail", "invisible-text"): "Removes zero-width, tag and bidi characters that hide instructions.",
@@ -110,6 +118,8 @@ PART_INFO = {
     ("guardrail", "exfiltration-links"): "Neutralizes external images, script URLs and links that carry payloads.",
     ("guardrail", "denylist"): "Removes the terms and patterns you list.",
     ("embedder", "sentence-transformers"): "Embeds text for vector and hybrid search.",
+    ("embedder", "onnx"): "bge-small as int8 ONNX: 34 MB, CPU only, no PyTorch. The default.",
+    ("reranker", "onnx"): "MiniLM cross-encoder as int8 ONNX: 23 MB, CPU only.",
     ("reranker", "cross-encoder"): "Re-orders the top results with a cross-encoder.",
     ("tokenizer", "chars"): "Estimates tokens as four characters each.",
     ("tokenizer", "tiktoken"): "Counts tokens exactly, as OpenAI models do.",
@@ -129,9 +139,11 @@ PART_INFO = {
     ("conformance", "conformance-kit"): "`cx conformance` against any provider.",
 }
 # One import per extra that tells whether it is installed.
-PROBES = {"vector": "sentence_transformers", "train": "datasets", "postgres": "psycopg", "qdrant": "qdrant_client",
+PROBES = {"onnx": "onnxruntime", "vector": "sentence_transformers", "train": "datasets",
+          "postgres": "psycopg", "qdrant": "qdrant_client",
           "nats": "nats", "valkey": "redis", "otel": "opentelemetry.sdk", "tiktoken": "tiktoken",
-          "multilingual": "snowballstemmer", "docling": "docling", "presidio": "presidio_analyzer",
+          "multilingual": "snowballstemmer", "docling": "docling", "documents": "pypdfium2",
+          "presidio": "presidio_analyzer",
           "quality": "ranx", "conformance": "jsonschema"}
 
 
@@ -260,9 +272,11 @@ def _name(spec) -> str | None:
 
 
 def in_use(cfg: Config) -> set[tuple[str, str]]:
-    """(kind, name) of every part the configuration uses."""
-    used = {("store", cfg.backend), ("policy", _name(cfg.policy)), ("tokenizer", _name(cfg.tokenizer)),
-            ("reranker", _name(cfg.reranker)), ("embedder", _name(cfg.embedder)), ("memory", _name(cfg.memory)),
+    """(kind, name) of every plugin the configuration uses."""
+    embedder = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
+    used = {("store", cfg.backend), ("policy", _name(cfg.policy)),
+            ("tokenizer", _name(auto("tokenizer", cfg.tokenizer))), ("reranker", _name(auto("reranker", cfg.reranker))),
+            ("embedder", _name(embedder)), ("memory", _name(cfg.memory)),
             ("contextualizer", _name(cfg.contextualizer)), ("extractor", _name(cfg.extractor)),
             ("rewriter", _name(cfg.rewriter)), ("summarizer", _name(cfg.summarizer))}
     used |= {("guardrail", _name(g)) for g in cfg.guardrails}
@@ -272,9 +286,10 @@ def in_use(cfg: Config) -> set[tuple[str, str]]:
         if space.path:
             used.add(("connector", "files"))
         used |= {("connector", _name(c)) for c in space.connectors}
+        used |= {("guardrail", _name(g)) for g in space.guardrails}
     optional = {("events", "nats"): cfg.nats, ("limits", "shared-rate-limits"): cfg.rate_store,
                 ("telemetry", "otel"): cfg.otlp_endpoint, ("analyzer", "snowball"): cfg.analyzer.startswith("snowball")}
-    used |= {part for part, on in optional.items() if on}
+    used |= {plugin for plugin, on in optional.items() if on}
     return used
 
 
@@ -298,9 +313,11 @@ def _layers(cfg) -> list[dict]:
                    key_source=key_source, key_set=key_location)]},
         {"id": "authorization", "title": "Authorization", "description": "What the caller may read and change. "
          "Decided per space, then per document, before anything is ranked.", "guardrails": [
-            _guard("space-policy", "Space Policy", "Allows or denies each space for the caller: by each space's read "
-                   "and write grants, or by asking Open Policy Agent. A policy that cannot answer denies.",
-                   True, "policy", always=True, engine="Open Policy Agent" if policy["type"] == "opa" else "grants",
+            _guard("space-policy", "Space Policy", "Allows or denies each space for the caller by its read and "
+                   "write grants; the bundled Open Policy Agent can then only narrow them. A policy that cannot "
+                   "answer denies.", True, "policy", always=True,
+                   engine="Grants, then Open Policy Agent" if policy["type"] == "opa" and policy.get("url")
+                   else "Grants",
                    policy_url=public_url(policy["url"]) if policy.get("url") else None),
             _guard("document-acls", "Document Access Lists", "Documents that carry their own readers are filtered "
                    "by the store, so a search never ranks what the caller cannot see.", True, "spaces", always=True),
@@ -322,8 +339,8 @@ def _layers(cfg) -> list[dict]:
 
 
 def _guardrails(ctx: Context) -> dict:
-    available = [{"name": name, "extra": NEEDS.get(name), "installed": installed(NEEDS.get(name))}
-                 for name in plugins.BUILTIN["guardrail"]]
+    available = [{"name": name, "description": PLUGIN_INFO.get(("guardrail", name), ""), "extra": NEEDS.get(name),
+                  "installed": installed(NEEDS.get(name))} for name in plugins.BUILTIN["guardrail"]]
     return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
             "settings": security.current(ctx)}
 
@@ -332,17 +349,17 @@ def _guardrails(ctx: Context) -> dict:
 
 @operation(rq.Empty)
 def console_modules(ctx: Context, p, req) -> dict:
-    """Every module part: which module it belongs to, the extra it needs, and whether it is installed and in use."""
+    """Every plugin: which module it belongs to, the extra it needs, and whether it is installed and in use."""
     ctx.require_admin(p)
     used = in_use(ctx.cfg)
-    parts = []
+    found = []
     for kind, names in plugins.BUILTIN.items():
         for name, target in names.items():
             module = target.split(".")[1]  # cx.<module>.<file>:Class
-            parts.append(("core" if module == "services" else module, kind, name, NEEDS.get(name)))
-    modules = [{"module": module, "kind": kind, "name": name, "description": PART_INFO.get((kind, name), ""),
+            found.append(("core" if module == "services" else module, kind, name, NEEDS.get(name)))
+    modules = [{"module": module, "kind": kind, "name": name, "description": PLUGIN_INFO.get((kind, name), ""),
                 "extra": extra, "installed": installed(extra), "active": (kind, name) in used}
-               for module, kind, name, extra in parts + OTHER_MODULES]
+               for module, kind, name, extra in found + OTHER_MODULES]
     published = catalog(ctx)
     bundles = []
     for name, packages in sorted(extras().items()):
@@ -572,6 +589,7 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     own, kept, overridden = spaces.inherited(ctx, space.space_id)
     return {"space_id": space.space_id, "name": space.name, "description": space.description,
             "read": space.read, "write": space.write, "chunker": _name(space.chunker), **_chunking(ctx, space),
+            "guardrails": [_name(g) for g in space.guardrails], "guardrails_off": list(space.guardrails_off),
             "sources": sources,
             **ctx.store.versions(space.space_id), "last_sync": ctx.pipeline.status.get(space.space_id),
             "managed": "console" if space.space_id in spaces.managed(ctx) else "config",
@@ -790,7 +808,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     app.include_router(api)
     spaces.load(ctx)  # the spaces created in the console, kept apart from cx.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
-    runtime.started(ctx)  # what NATS and telemetry connected to, so the console knows when to restart
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")
     if saved is not None:  # the chain last saved in the console replaces the starting one
@@ -805,7 +822,15 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         def console_without_slash():  # the UI is served under /console/, so a typed /console lands there too
             return RedirectResponse("/console/", status_code=308)
 
-        app.mount("/console", StaticFiles(directory=dist, html=True), name="console")
+        app.mount("/console/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="console-assets")
+        root = dist.resolve()
+
+        @app.get("/console/{path:path}", include_in_schema=False)
+        def console_page(path: str):  # real files as they are; every other path is a console route, so it gets the app
+            file = (root / path).resolve()
+            if path and file.is_file() and file.is_relative_to(root):
+                return FileResponse(file)
+            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
     else:
         log.warning("console.enabled is set, but %s has no build; run `make console`", dist)
 

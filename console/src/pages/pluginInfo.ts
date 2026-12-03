@@ -1,13 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 
-export interface PartInfo {
+export interface PluginInfo {
   summary: string;
   about: string;
   bestFor: string;
   setup?: string;
 }
 
-export const PART_INFO: Record<string, PartInfo> = {
+export const PLUGIN_INFO: Record<string, PluginInfo> = {
   'store/sqlite': {
     summary: 'A single local database file with full-text and vector search. The default store, with nothing to run.',
     about: 'Keeps every space, version, chunk and embedding in one SQLite file. Keyword search uses SQLite full-text '

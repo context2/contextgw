@@ -1,14 +1,17 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  Alert, Button, Card, Grid, Link, Modal, Select, Skeleton, Space, Table, Tabs, Tag, Tooltip, Typography,
-} from '@arco-design/web-react';
-import type { ColumnProps } from '@arco-design/web-react/es/Table';
+  ActionIcon, Alert, Badge, Button, Card, Group, Menu, Select, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip,
+} from '@mantine/core';
 import {
-  Camera, Copy, Database, ExternalLink, Eye, FileText, History, Layers, Lock, Pencil, Plug, Plus, RefreshCw, RotateCcw, Trash, Users,
+  Camera, ChevronDown, Copy, ExternalLink, FileText, History, Pencil, Plug, Plus, RefreshCw, RotateCcw, Trash,
 } from '../icons';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import SpaceGuardrails from './SpaceGuardrails';
+import { type ReactNode, useState } from 'react';
 import { api, type SourceConfig, type SpaceDetail, useApi, useLive } from '../api';
-import { Accent, EmptyBlock, IconTile, ListShell, Meta, Page, rowAction, TimeAgo, useGo, useListing, useNotice } from '../ui';
+import {
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Meta, type Notify, Page,
+  Section, TimeAgo, notify, useGo, useListing,
+} from '../ui';
 import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
 import { RowMenu } from '../ui/RowMenu';
@@ -16,35 +19,13 @@ import { StatusBadge } from '../ui/status';
 import { AddSource, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
 
-type Notify = ReturnType<typeof useNotice>['notify'];
 type Doc = SpaceDetail['documents'][number];
-type ConfirmState = { title: string; body: string; label: string; run: () => void; danger?: boolean };
-const TABS: Record<string, string> = {
-  documents: 'Documents', files: 'Files', sources: 'Connectors', versions: 'Versions', access: 'Access',
-};
-const grant = (g: string) => (g === '*' ? 'Everyone' : g);
-const CAPTION: CSSProperties = { fontSize: 12 };
-const MONO_LINE: CSSProperties = {
-  display: 'block', fontSize: 12, fontFamily: 'var(--cx-mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-};
-
-function Heading({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-      <div style={{ flex: 1, minWidth: 240 }}>
-        <Typography.Title heading={6} style={{ margin: '0 0 4px' }}>{title}</Typography.Title>
-        <Typography.Text type="secondary">{children}</Typography.Text>
-      </div>
-      {actions && <div className="cx-actions" style={{ flexShrink: 0 }}>{actions}</div>}
-    </div>
-  );
-}
+const CHUNKERS: Record<string, string> = { headings: 'By heading', whole: 'Whole document', code: 'By definition' };
 
 export default function SpaceView({ id }: { id: string }) {
   const view = useApi<SpaceDetail>(`/admin/console/spaces/${encodeURIComponent(id)}`);
   const go = useGo();
   const [tab, setTab] = useState('documents');
-  const { notify, element } = useNotice();
   const space = view.data;
   const syncing = !!space && !space.last_sync;
   useLive(view.refresh);
@@ -57,7 +38,7 @@ export default function SpaceView({ id }: { id: string }) {
   const connectUploads = async () => {
     if (!space) return;
     const config = { ...spaceConfig(space), sources: [...space.editable_sources, { type: 'upload' as const }] };
-    await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'PUT', config), 'Connected an Upload source');
+    await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'PUT', config), 'Uploads turned on');
     view.refresh();
   };
   const reset = () => act(`/admin/console/spaces/${encodeURIComponent(id)}/reset`, 'Reset to the original setup, syncing now');
@@ -65,74 +46,87 @@ export default function SpaceView({ id }: { id: string }) {
   const status = !space ? null : space.last_sync?.failed_connectors?.length
     ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
+  const count = (n?: number) => (n === undefined ? '' : ` ${n}`);
 
   return (
-    <Page title={space?.name ?? id} icon={<Database size={22} />}
-      crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: space?.name ?? id }, { label: TABS[tab] }]}
-      description={space?.description || 'A space your agents search.'}
+    <Page title={space?.name ?? id}
+      crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: space?.name ?? id }]}
+      description={space?.description || undefined}
       tabs={(
-        <Tabs className="cx-tabs-only" activeTab={tab} onChange={setTab} aria-label="Space sections">
-          <Tabs.TabPane key="documents" title={`Documents${space ? ` (${space.documents.length})` : ''}`} />
-          <Tabs.TabPane key="files" title="Files" />
-          <Tabs.TabPane key="sources" title={`Connectors${space ? ` (${space.sources.filter((s) => s.type !== 'upload').length})` : ''}`} />
-          <Tabs.TabPane key="versions" title={`Versions${space ? ` (${space.versions.length})` : ''}`} />
-          <Tabs.TabPane key="access" title="Access" />
+        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
+          <Tabs.List>
+            <Tabs.Tab value="documents">Documents<Text span c="dimmed" size="xs">{count(space?.documents.length)}</Text></Tabs.Tab>
+            <Tabs.Tab value="files">Files</Tabs.Tab>
+            <Tabs.Tab value="sources">
+              Connectors<Text span c="dimmed" size="xs">{count(space?.sources.filter((s) => s.type !== 'upload').length)}</Text>
+            </Tabs.Tab>
+            <Tabs.Tab value="guardrails">Guardrails<Text span c="dimmed" size="xs">{count(space?.guardrails?.length || undefined)}</Text></Tabs.Tab>
+            <Tabs.Tab value="versions">Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></Tabs.Tab>
+            <Tabs.Tab value="access">Access</Tabs.Tab>
+          </Tabs.List>
         </Tabs>
       )}
       actions={
         <>
-          <Button type="secondary" icon={<RefreshCw size={16} />} disabled={!space || busy}
-            onClick={async () => {
-              await notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background');
-            }}>
-            Sync Now
-          </Button>
-          <Button type="primary" icon={<Pencil size={16} />} disabled={!space}
-            onClick={() => go('spaces', `edit:${id}`)}>
-            Edit
-          </Button>
-          <RowMenu label={space?.name ?? id} actions={[
-            { key: 'reindex', label: 'Re-index every document', icon: <RefreshCw size={14} />, disabled: !space || busy,
-              onClick: () => notify(api('/admin/console/sync', 'POST', { space_id: id, force: true }), 'Re-indexing in the background') },
-            { key: 'snapshot', label: 'Save a snapshot', icon: <Camera size={14} />, disabled: !space || busy,
-              onClick: () => act(`/admin/spaces/${encodeURIComponent(id)}/snapshot`, 'Saved a snapshot') },
-          ]} />
+          <Button.Group>
+            <Button variant="default" leftSection={<RefreshCw size={14} />} disabled={!space || busy}
+              onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background')}>
+              Sync
+            </Button>
+            <Menu width={232} position="bottom-end">
+              <Menu.Target>
+                <Button variant="default" px={8} disabled={!space || busy} aria-label="More sync options">
+                  <ChevronDown size={14} />
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item leftSection={<RefreshCw size={14} />}
+                  onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id, force: true }), 'Re-indexing in the background')}>
+                  Re-index all documents
+                </Menu.Item>
+                <Menu.Item leftSection={<Camera size={14} />}
+                  onClick={() => act(`/admin/spaces/${encodeURIComponent(id)}/snapshot`, 'Saved a snapshot')}>
+                  Save snapshot
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Button.Group>
+          <Button leftSection={<Pencil size={14} />} disabled={!space} onClick={() => go('spaces', `edit:${id}`)}>Edit</Button>
         </>
       }>
-      {view.error && <Alert type="error" content={view.error} />}
-      {!space && !view.error && <Card bordered><Skeleton animation text={{ rows: 6 }} /></Card>}
+      {view.error && <ErrorBlock error={view.error} />}
+      {!space && !view.error && <Skeleton height={220} radius="md" />}
       {space && (
         <>
-          {syncing && (
-            <Alert type="info" icon={<Accent><RefreshCw size={18} /></Accent>}
-              content="Syncing this space for the first time. Documents appear here as soon as it finishes." />
-          )}
+          {syncing && <Alert color="gray" variant="light">First sync in progress. Documents appear as soon as it finishes.</Alert>}
           {space.pinned && (
-            <Alert type="warning" content={`This space is pinned to ${space.active} after a rollback, so syncs leave it alone. Resume syncs from the Versions tab.`} />
+            <Alert color="yellow" variant="light">
+              Pinned to {space.active} after a rollback, so syncs leave it alone. Resume syncs from Versions.
+            </Alert>
           )}
-          <EntityHeader status={status} config={spaceConfig(space)} configTitle={`${space.name} configuration`} facts={[
-            ['Space ID', <IdChip key="id" value={space.space_id} label="space ID" />],
-            ['Documents', space.documents.length.toLocaleString()],
-            ['Chunks', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
-            [space.pinned ? 'Serving version (pinned)' : 'Serving version', space.active ?? 'Unversioned'],
-            ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
-            ['Managed by', space.managed === 'console' ? 'This console' : 'Gateway configuration'],
-          ]} />
-          <Card bordered bodyStyle={{ padding: 24 }}>
-            {tab === 'documents' && <Documents space={space} onRefresh={view.refresh} />}
-            {tab === 'files' && <SpaceFiles space={space} notify={notify} onConnect={connectUploads} />}
-            {tab === 'sources' && <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset} />}
-            {tab === 'versions' && <Versions space={space} notify={notify} onChange={view.reload} />}
-            {tab === 'access' && (
-              <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
-                onDelete={async () => {
-                  if (await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'DELETE'), `Deleted ${space.name}`)) go('spaces');
-                }} />
-            )}
-          </Card>
+          {tab === 'documents' && (
+            <EntityHeader status={status} config={spaceConfig(space)} configTitle={`${space.name} configuration`} facts={[
+              ['Space ID', <IdChip key="id" value={space.space_id} label="space ID" />],
+              ['Documents', space.documents.length.toLocaleString()],
+              ['Chunks', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
+              [space.pinned ? 'Serving (pinned)' : 'Serving', <span key="v" className="mono">{space.active ?? '—'}</span>],
+              ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
+              ['Managed by', space.managed === 'console' ? 'Console' : 'cx.yaml'],
+            ]} />
+          )}
+          {tab === 'documents' && <Documents space={space} onRefresh={view.refresh} />}
+          {tab === 'files' && <SpaceFiles space={space} notify={notify} onConnect={connectUploads} />}
+          {tab === 'sources' && <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset} />}
+          {tab === 'guardrails' && <SpaceGuardrails space={space} onSaved={view.refresh} />}
+          {tab === 'versions' && <Versions space={space} notify={notify} onChange={view.reload} />}
+          {tab === 'access' && (
+            <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
+              onDelete={async () => {
+                if (await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'DELETE'), `Deleted ${space.name}`)) go('spaces');
+              }} />
+          )}
         </>
       )}
-      {element}
     </Page>
   );
 }
@@ -148,42 +142,26 @@ function Documents({ space, onRefresh }: { space: SpaceDetail; onRefresh: () => 
     sort: ['title', 'asc'],
   });
   const open = (d: { document_id: string }) => go('spaces', `doc:${space.space_id}/${d.document_id}`);
-  const columns: ColumnProps<Doc>[] = [
+  const columns: Column<Doc>[] = [
     {
-      title: 'Document', key: 'title', dataIndex: 'title', width: '32%', ...list.sortable('title'),
-      render: (_, d) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <IconTile><FileText size={18} /></IconTile>
-          <div style={{ minWidth: 0 }}>
-            <Typography.Text style={{ display: 'block', fontWeight: 500 }}>{d.title}</Typography.Text>
-            {d.source_url?.startsWith('http') && (
-              <Link href={d.source_url} target="_blank" rel="noreferrer" style={{ ...CAPTION, padding: 0 }}
-                onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>Open source</Link>
-            )}
-          </div>
+      key: 'title', title: 'Document', sortable: true, width: '36%',
+      render: (d) => (
+        <div style={{ minWidth: 0 }}>
+          <Text size="sm" fw={500} truncate>{d.title}</Text>
+          <Text size="xs" c="dimmed" truncate className="mono">{d.document_id}</Text>
         </div>
       ),
     },
-    { title: 'ID', key: 'id', width: 200, render: (_, d) => <IdChip value={d.document_id} label="document ID" /> },
-    { title: 'Source', key: 'source', render: (_, d) => <Tag size="small" bordered>{d.source ?? 'unknown'}</Tag> },
+    { key: 'source', title: 'Source', render: (d) => <Text size="sm" c="dimmed">{d.source ?? 'unknown'}</Text> },
+    { key: 'read', title: 'Readable by', render: (d) => <Grants value={d.read} /> },
+    { key: 'chunks', title: 'Chunks', sortable: true, align: 'right', render: (d) => <span className="tabular">{d.chunks}</span> },
+    { key: 'updated', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
     {
-      title: 'Who may read', key: 'read',
-      render: (_, d) => (
-        <Space size={4} wrap>
-          {d.read.includes('*') ? <Tag size="small">Everyone</Tag>
-            : d.read.map((g) => <Tag key={g} size="small" bordered icon={<Lock size={12} />}>{g}</Tag>)}
-        </Space>
-      ),
-    },
-    { title: 'Chunks', key: 'chunks', dataIndex: 'chunks', ...list.sortable('chunks') },
-    { title: 'Updated', key: 'updated', dataIndex: 'updated', ...list.sortable('updated'), render: (_, d) => <TimeAgo iso={d.last_updated} /> },
-    {
-      title: <span hidden>Actions</span>, key: 'actions', align: 'right', width: 64,
-      render: (_, d) => (
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
+      render: (d) => (
         <RowMenu label={d.title} actions={[
-          { key: 'open', label: 'View', icon: <Eye size={14} />, onClick: () => open(d) },
           { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(d.document_id) },
-          { key: 'source', label: 'Open source', icon: <ExternalLink size={14} />, disabled: !d.source_url?.startsWith('http'),
+          { key: 'source', label: 'Open original', icon: <ExternalLink size={14} />, disabled: !d.source_url?.startsWith('http'),
             onClick: () => window.open(d.source_url!, '_blank', 'noreferrer') },
         ]} />
       ),
@@ -192,15 +170,13 @@ function Documents({ space, onRefresh }: { space: SpaceDetail; onRefresh: () => 
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
       search={list.search} onSearch={list.setSearch} placeholder="Search documents" onRefresh={onRefresh}
-      empty={{ illustration: <FileText size={64} />, title: 'No documents yet',
-        description: 'Upload files from the Files tab, or add a connector; documents appear here as soon as they are indexed.' }}
-      toolbar={
-        <Select value={source} onChange={setSource} aria-label="Source" style={{ width: 200 }}>
-          <Select.Option value="all">All sources</Select.Option>
-          {sources.map((s) => <Select.Option key={s} value={s}>{s}</Select.Option>)}
-        </Select>
-      }>
-      <Table rowKey="document_id" columns={columns} {...list.tableProps} onRow={(d) => rowAction(() => open(d))} />
+      empty={{ icon: <FileText size={18} />, title: 'No documents yet',
+        description: 'Upload files or add a connector. Documents appear here once indexed.' }}
+      toolbar={sources.length > 1 && (
+        <Select value={source} onChange={(v) => v && setSource(v)} aria-label="Source" w={180}
+          data={[{ value: 'all', label: 'All sources' }, ...sources.map((s) => ({ value: s, label: s }))]} />
+      )}>
+      <DataTable label="Documents" columns={columns} rows={chosen} listing={list} rowKey={(d) => d.document_id} onRowClick={open} />
     </ListShell>
   );
 }
@@ -214,50 +190,42 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
   };
   const list = [...space.versions].reverse();
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Heading title="Versions"
-        actions={space.pinned && <Button type="primary" size="small" onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
-        Each sync that changes the space builds a version, served only if every source succeeded. Rolling back
-        serves an earlier one and pauses syncs. Labelled snapshots are never pruned.
-      </Heading>
+    <Section card={false} title="Versions"
+      description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
+      actions={space.pinned && <Button size="xs" onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
       {list.length === 0 ? (
-        <EmptyBlock plain illustration={<History size={48} />} title="No versions yet"
-          description="The next sync that changes this space creates the first version." />
+        <EmptyBlock icon={<History size={18} />} title="No versions yet" description="The next sync that changes this space creates one." />
       ) : (
-        <Space direction="vertical" size={10} style={{ width: '100%' }}>
+        <div className="table-wrap">
           {list.map((v) => {
             const serving = v.version === space.active;
             return (
-              <Card key={v.version} bordered style={{ borderColor: serving ? 'rgb(var(--cx-success))' : undefined }}
-                bodyStyle={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px' }}>
-                <IconTile><History size={18} /></IconTile>
+              <Group key={v.version} px="md" py={12} gap="md" wrap="nowrap" className="row-divided">
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <Space size={8} align="center">
-                    <Typography.Text bold>{v.version}</Typography.Text>
-                    {v.label && <Tag size="small">{v.label}</Tag>}
+                  <Group gap={8}>
+                    <Text size="sm" fw={500} className="mono">{v.version}</Text>
+                    {v.label && <Badge color="gray">{v.label}</Badge>}
                     {serving && <StatusBadge tone="success">Serving</StatusBadge>}
-                  </Space>
-                  <Typography.Text type="secondary" style={{ ...CAPTION, display: 'block' }}>
-                    <Meta items={[`${v.documents} documents`, <TimeAgo key="c" iso={v.created} action="Created" size="small" />]} />
-                  </Typography.Text>
+                  </Group>
+                  <Meta items={[`${v.documents} documents`, <TimeAgo key="c" iso={v.created} action="Created" />]} />
                 </div>
                 {!serving && (
-                  <Button size="small" type="outline" icon={<RotateCcw size={14} />}
+                  <Button size="xs" variant="default" leftSection={<RotateCcw size={13} />}
                     onClick={() => setConfirm({
                       title: `Roll back to ${v.version}?`, label: 'Roll back',
-                      body: 'Agents are served this version at once, and syncs pause until you resume them.',
-                      run: () => act(`rollback?to=${v.version}`, `Serving ${v.version}; syncs are paused`),
+                      body: 'Agents get this version at once. Syncs pause until you resume them.',
+                      run: () => act(`rollback?to=${v.version}`, `Serving ${v.version}; syncs paused`),
                     })}>
                     Roll back
                   </Button>
                 )}
-              </Card>
+              </Group>
             );
           })}
-        </Space>
+        </div>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Space>
+    </Section>
   );
 }
 
@@ -278,106 +246,83 @@ function Sources({ space, notify, onChange, onReset }: {
   };
   const disconnect = (label: string, run: () => void) => setConfirm({
     title: `Disconnect ${label}?`, label: 'Disconnect', run, danger: true,
-    body: 'The documents that came from it are removed from this space at once. The source itself is not touched.',
+    body: 'Its documents leave this space at once. The external system is not touched.',
   });
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Heading title="Connectors" actions={
-        <>
+    <Section card={false} title="Connectors" description="External systems this space syncs from."
+      actions={
+        <Group gap={8}>
           {space.overridden && (
-            <Button type="outline" size="small" icon={<RotateCcw size={16} />} onClick={() => setConfirm({
+            <Button variant="default" size="xs" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
               title: 'Reset to the original setup?', label: 'Reset', run: onReset,
-              body: 'Access, chunking and sources go back to how this space started, and it syncs again.',
+              body: 'Access, chunking and sources return to how this space started, then it syncs.',
             })}>
-              Reset to original
+              Reset
             </Button>
           )}
-          <Button type="primary" size="small" icon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={adding}>
-            Add connector
-          </Button>
-        </>
+          <Button size="xs" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add connector</Button>
+        </Group>
       }>
-        External systems this space syncs documents from: GitHub, Confluence or a JSON API. Each change
-        syncs the space, and a version is served only when every connector succeeds.
-      </Heading>
-      {adding && (
-        <div style={{ marginTop: -16 }}>
+      <Stack gap="md">
+        {adding && (
           <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
             onAdd={(s) => { setAdding(false); save({ sources: [...space.editable_sources, s] }, `Connected ${sourceInfo(s.type).label}, syncing now`); }} />
-        </div>
-      )}
-      {failed.length > 0 && (
-        <Alert type="error" content={`The last sync could not read ${failed.join(', ')}.`} />
-      )}
-      {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
-        <EmptyBlock plain illustration={<Plug size={48} />} title="No connectors yet"
-          description="Connect a GitHub repository, Confluence space or JSON API. To add your own files, use the Files tab."
-          action={<Button type="primary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add connector</Button>} />
-      )) : (
-        <Space direction="vertical" size={10} style={{ width: '100%' }}>
-          {space.inherited_sources.map((s) => (
-            <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin="Original"
-              failed={failed.includes(s.type)} disconnected={!s.kept}
-              onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
-                save({ inherited: kept.filter((i) => i !== s.index) }, 'Disconnected, syncing now'))}
-              onReconnect={() => save({ inherited: [...kept, s.index] }, 'Reconnected, syncing now')} />
-          ))}
-          {connectors.map(({ s, i }) => (
-            <SourceRow key={`console-${i}`} type={s.type} target={sourceSummary(s)} origin="Added"
-              failed={failed.includes(s.type === 'json' ? s.name : s.type)}
-              onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
-                save({ sources: space.editable_sources.filter((_, j) => j !== i) }, 'Disconnected, syncing now'))} />
-          ))}
-        </Space>
-      )}
+        )}
+        {failed.length > 0 && <Alert color="red" variant="light">The last sync could not read {failed.join(', ')}.</Alert>}
+        {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
+          <EmptyBlock icon={<Plug size={18} />} title="No connectors"
+            description="Sync from GitHub, Confluence or any JSON API. To add your own files, use Files."
+            action={<Button size="xs" leftSection={<Plus size={13} />} onClick={() => setAdding(true)}>Add connector</Button>} />
+        )) : (
+          <div className="table-wrap">
+            {space.inherited_sources.map((s) => (
+              <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin="cx.yaml"
+                failed={failed.includes(s.type)} disconnected={!s.kept}
+                onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
+                  save({ inherited: kept.filter((i) => i !== s.index) }, 'Disconnected, syncing now'))}
+                onReconnect={() => save({ inherited: [...kept, s.index] }, 'Reconnected, syncing now')} />
+            ))}
+            {connectors.map(({ s, i }) => (
+              <SourceRow key={`console-${i}`} type={s.type} target={sourceSummary(s)} origin="Console"
+                failed={failed.includes(s.type === 'json' ? s.name : s.type)}
+                onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
+                  save({ sources: space.editable_sources.filter((_, j) => j !== i) }, 'Disconnected, syncing now'))} />
+            ))}
+          </div>
+        )}
+      </Stack>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Space>
+    </Section>
   );
 }
 
 function SourceRow(props: {
   type: string; target: string; origin: string; failed?: boolean; disconnected?: boolean;
-  onDisconnect: () => void; onReconnect?: () => void; action?: ReactNode;
+  onDisconnect: () => void; onReconnect?: () => void;
 }) {
   const info = sourceInfo(props.type);
   return (
-    <Card bordered style={{ opacity: props.disconnected ? 0.6 : 1 }}
-      bodyStyle={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
-      <IconTile size={36}>{info.icon}</IconTile>
+    <Group px="md" py={12} gap="md" wrap="nowrap" className="row-divided" style={{ opacity: props.disconnected ? 0.55 : 1 }}>
+      <span style={{ color: 'var(--app-muted)', display: 'flex' }}>{info.icon}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <Space size={8} align="center">
-          <Typography.Text bold>{info.label}</Typography.Text>
-          <Tag size="small" bordered>{props.origin}</Tag>
-        </Space>
-        <Typography.Text type="secondary" style={MONO_LINE}>{props.target}</Typography.Text>
+        <Group gap={8}>
+          <Text size="sm" fw={500}>{info.label}</Text>
+          <Text size="xs" c="dimmed">{props.origin}</Text>
+        </Group>
+        <Text size="xs" c="dimmed" className="mono" truncate>{props.target}</Text>
       </div>
       {props.disconnected ? (
-        <>
-          <Tag size="small" bordered>Disconnected</Tag>
-          <Button size="small" type="outline" onClick={props.onReconnect}>Reconnect</Button>
-        </>
+        <Button size="xs" variant="default" onClick={props.onReconnect}>Reconnect</Button>
       ) : (
         <>
-          {props.action}
           <StatusBadge tone={props.failed ? 'danger' : 'success'}>{props.failed ? 'Failed' : 'Connected'}</StatusBadge>
-          <Tooltip content="Disconnect" position="top">
-            <Button size="small" type="text" aria-label={`Disconnect ${info.label} source`} icon={<Trash size={14} />}
-              onClick={props.onDisconnect} />
+          <Tooltip label="Disconnect">
+            <ActionIcon aria-label={`Disconnect ${info.label}`} onClick={props.onDisconnect}><Trash size={14} /></ActionIcon>
           </Tooltip>
         </>
       )}
-    </Card>
-  );
-}
-
-function Confirm({ state, onClose }: { state: ConfirmState | null; onClose: () => void }) {
-  return (
-    <Modal visible={!!state} title={state?.title} onCancel={onClose} style={{ width: 440 }}
-      onOk={() => { onClose(); state?.run(); }} okText={state?.label} cancelText="Cancel"
-      okButtonProps={state?.danger ? { status: 'danger' } : undefined}>
-      <Typography.Paragraph style={{ margin: 0 }}>{state?.body}</Typography.Paragraph>
-    </Modal>
+    </Group>
   );
 }
 
@@ -386,84 +331,61 @@ function Access({ space, onEdit, onDelete, onReset }: {
 }) {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const original = space.managed === 'config';
-  const none = (text: string) => <Typography.Text type="secondary">{text}</Typography.Text>;
+  const size = space.chunk_effective.size;
   return (
-    <Space direction="vertical" size={24} style={{ width: '100%' }}>
-      <Heading title="Access" actions={
-        <>
-          {space.overridden && (
-            <Button type="outline" size="small" icon={<RotateCcw size={16} />} onClick={() => setConfirm({
-              title: 'Reset to the original setup?', label: 'Reset', run: onReset,
-              body: 'Access, chunking and sources go back to how this space started, and it syncs again.',
-            })}>
-              Reset to original
-            </Button>
-          )}
-          <Button type="primary" size="small" icon={<Pencil size={16} />} onClick={onEdit}>Edit access</Button>
-        </>
-      }>
-        {original && space.overridden
-          ? 'Changed since the gateway started. Changes apply at once, and you can reset to the original setup at any time.'
-          : 'Changes apply at once.'}
-      </Heading>
-      <Grid.Row gutter={[16, 16]}>
-        <Grid.Col xs={24} md={8}>
-          <Fact icon={<Users size={18} />} title="Who May Read" hint="Documents can narrow this further">
-            {space.read.length ? space.read.map((g) => <Tag key={g} size="small">{grant(g)}</Tag>) : none('No one')}
-          </Fact>
-        </Grid.Col>
-        <Grid.Col xs={24} md={8}>
-          <Fact icon={<Lock size={18} />} title="Who May Write" hint="Ingest and delete documents">
-            {space.write.length ? space.write.map((g) => <Tag key={g} size="small">{grant(g)}</Tag>)
-              : none('No one, so it only changes through sync')}
-          </Fact>
-        </Grid.Col>
-        <Grid.Col xs={24} md={8}>
-          <Fact icon={<Layers size={18} />} title="Chunking" hint="How documents are split for search">
-            <Tag size="small">
-              {{ headings: 'By heading', whole: 'Whole document', code: 'By definition' }[space.chunker] ?? space.chunker}
-            </Tag>
-            {space.chunk_effective.size != null && (
-              <Tag size="small" bordered>
-                {`${space.chunk_effective.size.toLocaleString()} characters, ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap${space.chunk_size == null && space.chunk_overlap == null ? ' (default)' : ''}`}
-              </Tag>
+    <Stack gap={32}>
+      <Section title="Access and indexing"
+        description={original && space.overridden ? 'Changed since startup. You can reset to the original at any time.' : 'Changes apply at once.'}
+        actions={
+          <Group gap={8}>
+            {space.overridden && (
+              <Button variant="default" size="xs" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
+                title: 'Reset to the original setup?', label: 'Reset', run: onReset,
+                body: 'Access, chunking and sources return to how this space started, then it syncs.',
+              })}>
+                Reset
+              </Button>
             )}
+            <Button size="xs" variant="default" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit</Button>
+          </Group>
+        }>
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xl">
+          <Fact title="Read" hint="Documents can narrow this"><Grants value={space.read} /></Fact>
+          <Fact title="Write" hint="Ingest and delete"><Grants value={space.write} empty="No one (sync only)" /></Fact>
+          <Fact title="Chunking" hint="How documents are split">
+            <Text size="sm">
+              {CHUNKERS[space.chunker] ?? space.chunker}
+              {size != null && <Text span c="dimmed" size="sm">{` · ${size.toLocaleString()} chars, ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap`}</Text>}
+            </Text>
           </Fact>
-        </Grid.Col>
-      </Grid.Row>
-      <Card bordered>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        </SimpleGrid>
+      </Section>
+      <Card style={{ borderColor: 'rgba(var(--cx-danger), 0.35)' }}>
+        <Group justify="space-between" gap="md">
           <div>
-            <Typography.Text bold style={{ display: 'block' }}>Delete This Space</Typography.Text>
-            <Typography.Text type="secondary">
-              Removes the space and every document in it. Agents lose access at once.
-            </Typography.Text>
+            <Text size="sm" fw={500}>Delete space</Text>
+            <Text size="sm" c="dimmed">Removes the space and its documents. Agents lose access at once.</Text>
           </div>
-          <Button type="outline" status="danger" icon={<Trash size={16} />} onClick={() => setConfirm({
-            title: `Delete ${space.name}?`, label: 'Delete space', run: onDelete, danger: true,
-            body: `Its ${space.documents.length} documents are removed from CXT2. The connected systems themselves are not touched.${
-              original ? ' You can restore it later from the Spaces page.' : ''}`,
+          <Button color="red" variant="light" leftSection={<Trash size={14} />} onClick={() => setConfirm({
+            title: `Delete ${space.name}?`, label: 'Delete', run: onDelete, danger: true,
+            body: `Its ${space.documents.length} documents are removed. Connected systems are not touched.${
+              original ? ' You can restore it later from Spaces.' : ''}`,
           })}>
-            Delete space
+            Delete
           </Button>
-        </div>
+        </Group>
       </Card>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Space>
+    </Stack>
   );
 }
 
-function Fact(props: { icon: ReactNode; title: string; hint: string; children: ReactNode }) {
+function Fact(props: { title: string; hint: string; children: ReactNode }) {
   return (
-    <Card bordered style={{ height: '100%' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-        <IconTile size={32}>{props.icon}</IconTile>
-        <div>
-          <Typography.Text bold style={{ display: 'block' }}>{props.title}</Typography.Text>
-          <Typography.Text type="secondary" style={CAPTION}>{props.hint}</Typography.Text>
-        </div>
-      </div>
-      <Space size={6} wrap>{props.children}</Space>
-    </Card>
+    <div>
+      <Text size="xs" c="dimmed">{props.title} · {props.hint}</Text>
+      <div style={{ marginTop: 6 }}>{props.children}</div>
+    </div>
   );
 }
+

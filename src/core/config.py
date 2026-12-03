@@ -22,6 +22,8 @@ class Space:
     path: str | None = None  # folder synced by the files connector
     connectors: list[dict] = field(default_factory=list)  # further sources
     chunker: Spec = "headings"
+    guardrails: list[Spec] = field(default_factory=list)  # turned on for this space, after the gateway's chain
+    guardrails_off: list[str] = field(default_factory=list)  # gateway guardrails skipped here; not secrets-redaction
 
 
 @dataclass
@@ -135,7 +137,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
                 connector = {**connector, "path": file(connector["path"])}
             connectors.append(connector)
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
-                            file(s.get("path")), connectors, s.get("chunker", "headings"))
+                            file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
+                            s.get("guardrails_off", []))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():

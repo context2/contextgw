@@ -1,13 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import {
-  Alert, Button, Card, Modal, Radio, Select, Skeleton, Table, Tag, Typography,
-} from '@arco-design/web-react';
-import type { TableColumnProps } from '@arco-design/web-react';
+import { Alert, Badge, Button, Group, Modal, SegmentedControl, Select, Skeleton, Stack, Text } from '@mantine/core';
 import { KeyRound, Plus, RefreshCw, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
-import { CodeBlock, IconTile, ListShell, TimeAgo, useGo, useListing, useNotice } from '../ui';
-import { IdChip } from '../ui/IdChip';
+import {
+  CodeBlock, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Section, TimeAgo, notify, useGo,
+  useListing,
+} from '../ui';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge, type Tone } from '../ui/status';
 
@@ -18,23 +17,21 @@ interface Issued {
 }
 interface Made { token: string; id: string; subject: string; expires_in: number }
 
-const LIFETIMES = [{ hours: 1, label: '1 hour' }, { hours: 24, label: '1 day' }, { hours: 168, label: '7 days' },
-  { hours: 720, label: '30 days' }];
+const LIFETIMES = [{ value: '1', label: '1 hour' }, { value: '24', label: '1 day' }, { value: '168', label: '7 days' },
+  { value: '720', label: '30 days' }];
 const STATUS: Record<Status, { label: string; tone: Tone }> = {
   active: { label: 'Active', tone: 'success' }, expired: { label: 'Expired', tone: 'neutral' }, revoked: { label: 'Revoked', tone: 'danger' },
 };
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
-const muted = { fontSize: 12, color: 'var(--color-text-3)' } as const;
 
 export function TokensSection() {
   const view = useApi<{ managed: boolean; tokens: Issued[] }>('/admin/console/tokens');
-  const { notify, element } = useNotice();
   const go = useGo();
   const [self, setSelf] = useState(() => session.claims().jti ?? null);
   const [status, setStatus] = useState<'all' | Status>('active');
-  const [revoking, setRevoking] = useState<Issued | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [renewing, setRenewing] = useState<Issued | null>(null);
-  const [hours, setHours] = useState(24);
+  const [hours, setHours] = useState('24');
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
 
@@ -47,17 +44,18 @@ export function TokensSection() {
   });
   const count = (s: Status) => all.filter((t) => t.status === s).length;
 
-  const revoke = async (t: Issued) => {
-    setBusy(true);
-    const done = await notify(api(`/admin/console/tokens/${t.id}/revoke`, 'POST'), `Revoked the token for ${t.subject}`);
-    setBusy(false);
-    setRevoking(null);
-    if (done && t.id === self) session.signOut();
-    else view.reload();
-  };
+  const revoke = (t: Issued) => setConfirm({
+    title: 'Revoke token?', label: 'Revoke', danger: true,
+    body: `${t.subject} can no longer call the gateway with it. This cannot be undone.${t.id === self ? ' This console uses it, so you will be signed out.' : ''}`,
+    run: async () => {
+      const done = await notify(api(`/admin/console/tokens/${t.id}/revoke`, 'POST'), `Revoked the token for ${t.subject}`);
+      if (done && t.id === self) session.signOut();
+      else view.reload();
+    },
+  });
   const renew = async (t: Issued) => {
     setBusy(true);
-    const fresh = await notify(api<Made>(`/admin/console/tokens/${t.id}/renew`, 'POST', { ttl_hours: hours }),
+    const fresh = await notify(api<Made>(`/admin/console/tokens/${t.id}/renew`, 'POST', { ttl_hours: Number(hours) }),
       `Renewed the token for ${t.subject}`);
     setBusy(false);
     setRenewing(null);
@@ -71,133 +69,84 @@ export function TokensSection() {
     }
   };
 
-  const columns: TableColumnProps<Issued>[] = [
+  const columns: Column<Issued>[] = [
     {
-      title: 'Agent', dataIndex: 'subject', ...list.sortable('subject'),
-      render: (_: unknown, t: Issued) => (
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 600, color: 'var(--color-text-1)' }}>{t.subject}</span>
-            {t.id === self && <Tag size="small" bordered>This session</Tag>}
-          </div>
-          <div style={{ ...muted, display: 'flex', alignItems: 'center', gap: 8 }}>
-            {t.act ? `Acts for ${t.act}` : 'Acts on its own'}
-            {t.renews && <Tag size="small" bordered>Renewed</Tag>}
-          </div>
+      key: 'subject', title: 'Agent', sortable: true,
+      render: (t) => (
+        <div>
+          <Group gap={6}>
+            <Text size="sm" fw={500}>{t.subject}</Text>
+            {t.id === self && <Badge color="lime">You</Badge>}
+            {t.renews && <Badge color="gray">Renewed</Badge>}
+          </Group>
+          <Text size="xs" c="dimmed">{t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
+    { key: 'groups', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
+    { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
+    { key: 'issued_at', title: 'Issued', sortable: true, render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.issued_at)} /></Text> },
     {
-      title: 'Groups', dataIndex: 'groups',
-      render: (_: unknown, t: Issued) => (t.groups.length
-        ? <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{t.groups.map((g) => <Tag key={g} size="small" bordered>{g}</Tag>)}</div>
-        : <span style={muted}>None</span>),
+      key: 'expires_at', title: 'Expires', sortable: true,
+      render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
+        : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>),
     },
     {
-      title: 'ID', dataIndex: 'id', width: 190, render: (_: unknown, t: Issued) => <IdChip value={t.id} label="token ID" />,
-    },
-    {
-      title: 'Status', dataIndex: 'status', width: 110,
-      render: (_: unknown, t: Issued) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge>,
-    },
-    {
-      title: 'Issued', dataIndex: 'issued_at', width: 140, ...list.sortable('issued_at'),
-      render: (_: unknown, t: Issued) => <TimeAgo iso={iso(t.issued_at)} />,
-    },
-    {
-      title: 'Expires', dataIndex: 'expires_at', width: 140, ...list.sortable('expires_at'),
-      render: (_: unknown, t: Issued) => (t.status === 'revoked' ? <span style={muted}>—</span> : <TimeAgo iso={iso(t.expires_at)} />),
-    },
-    {
-      title: <span hidden>Actions</span>, dataIndex: 'actions', width: 64, align: 'right',
-      render: (_: unknown, t: Issued) => (
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
+      render: (t) => (
         <RowMenu label={`the token for ${t.subject}`} actions={[
           { key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
-            onClick: () => { setHours(24); setRenewing(t); } },
-          { key: 'revoke', label: 'Revoke', icon: <Trash size={14} />, danger: true, disabled: t.status === 'revoked',
-            onClick: () => setRevoking(t) },
+            onClick: () => { setHours('24'); setRenewing(t); } },
+          { key: 'revoke', label: 'Revoke', icon: <Trash size={14} />, danger: true, disabled: t.status === 'revoked', onClick: () => revoke(t) },
         ]} />
       ),
     },
   ];
 
   return (
-    <Card bordered bodyStyle={{ padding: 0 }}>
-      <div className="cx-layer-head">
-        <IconTile size={44}><KeyRound size={22} /></IconTile>
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <Typography.Title heading={6} style={{ margin: 0 }}>Tokens</Typography.Title>
-          <Typography.Text type="secondary">
-            Every token issued with this gateway's key set. A revoked token is refused from its next request.
-          </Typography.Text>
-        </div>
-        <Button type="primary" icon={<Plus size={16} />} onClick={() => go('connect')}>Issue token</Button>
-      </div>
-      <div style={{ padding: '0 24px 24px' }}>
-        {view.error ? <Alert type="error" content={view.error} />
-          : !view.data ? <Skeleton animation text={{ rows: 4 }} />
-            : !view.data.managed ? (
-              <Alert type="info" content="This gateway verifies tokens from your identity provider, so list, renew and revoke them there." />
-            ) : (
-              <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
-                search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups" onRefresh={view.refresh}
-                empty={{ illustration: <KeyRound size={48} />, title: 'No tokens issued yet',
-                  description: 'Tokens issued on the Connect page or with cx token appear here.',
-                  action: <Button type="primary" onClick={() => go('connect')}>Issue a token</Button> }}
-                toolbar={(
-                  <Radio.Group type="button" value={status} onChange={(v: 'all' | Status) => setStatus(v)} aria-label="Status">
-                    <Radio value="active">Active ({count('active')})</Radio>
-                    <Radio value="expired">Expired ({count('expired')})</Radio>
-                    <Radio value="revoked">Revoked ({count('revoked')})</Radio>
-                    <Radio value="all">All ({all.length})</Radio>
-                  </Radio.Group>
-                )}>
-                <Table rowKey="id" columns={columns} {...list.tableProps} border={false}
-                  noDataElement={<span style={muted}>No {status === 'all' ? '' : `${status} `}tokens.</span>} />
-              </ListShell>
-            )}
-      </div>
+    <Section card={false} title="Tokens" description="Tokens issued with this gateway's key set. A revoked token is refused on its next request."
+      actions={<Button size="xs" leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
+      {view.error ? <ErrorBlock error={view.error} />
+        : !view.data ? <Skeleton height={160} radius="md" />
+          : !view.data.managed ? (
+            <Alert color="gray" variant="light">Tokens come from your identity provider. Manage them there.</Alert>
+          ) : (
+            <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
+              search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups" onRefresh={view.refresh}
+              empty={{ icon: <KeyRound size={18} />, title: 'No tokens issued yet',
+                description: 'Tokens issued on Connect or with cx token appear here.',
+                action: <Button size="xs" onClick={() => go('connect')}>Issue token</Button> }}
+              toolbar={(
+                <SegmentedControl value={status} onChange={(v) => setStatus(v as 'all' | Status)} aria-label="Status"
+                  data={[
+                    { value: 'active', label: `Active ${count('active')}` }, { value: 'expired', label: `Expired ${count('expired')}` },
+                    { value: 'revoked', label: `Revoked ${count('revoked')}` }, { value: 'all', label: `All ${all.length}` },
+                  ]} />
+              )}>
+              {shown.length === 0 ? <Text size="sm" c="dimmed" ta="center" py="xl">No {status === 'all' ? '' : `${status} `}tokens.</Text>
+                : <DataTable label="Tokens" columns={columns} rows={shown} listing={list} rowKey={(t) => t.id} />}
+            </ListShell>
+          )}
 
-      <Modal visible={!!revoking} title="Revoke this token?" onCancel={() => setRevoking(null)}
-        style={{ width: 460, maxWidth: 'calc(100vw - 32px)' }}
-        footer={(
-          <>
-            <Button type="secondary" onClick={() => setRevoking(null)}>Cancel</Button>
-            <Button type="primary" status="danger" loading={busy} onClick={() => revoking && revoke(revoking)}>Revoke</Button>
-          </>
-        )}>
-        <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-          {revoking?.subject} can no longer call the gateway with it. This cannot be undone.
-          {revoking?.id === self && ' It is the token this console is signed in with, so you will be signed out.'}
-        </Typography.Paragraph>
+      <Modal opened={!!renewing} onClose={() => setRenewing(null)} title={`Renew token for ${renewing?.subject ?? ''}`} size="sm">
+        <Stack gap="md">
+          <Text size="sm" c="dimmed">A new token with the same agent, user and groups is issued, and this one is revoked.</Text>
+          <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
+          <Group justify="flex-end" gap={8}>
+            <Button variant="default" onClick={() => setRenewing(null)}>Cancel</Button>
+            <Button loading={busy} onClick={() => renewing && renew(renewing)}>Renew</Button>
+          </Group>
+        </Stack>
       </Modal>
 
-      <Modal visible={!!renewing} title={`Renew the token for ${renewing?.subject ?? ''}`} onCancel={() => setRenewing(null)}
-        style={{ width: 480, maxWidth: 'calc(100vw - 32px)' }}
-        footer={(
-          <>
-            <Button type="secondary" onClick={() => setRenewing(null)}>Cancel</Button>
-            <Button type="primary" loading={busy} onClick={() => renewing && renew(renewing)}>Renew</Button>
-          </>
-        )}>
-        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          A new token with the same agent, user and groups is issued, and this one is revoked. To change its groups,
-          issue a new token on the Connect page and revoke this one.
-        </Typography.Paragraph>
-        <div style={{ fontWeight: 500, marginBottom: 8 }}>Valid for</div>
-        <Select value={hours} onChange={(v: number) => setHours(v)} aria-label="Valid for">
-          {LIFETIMES.map((l) => <Select.Option key={l.hours} value={l.hours}>{l.label}</Select.Option>)}
-        </Select>
+      <Modal opened={!!made} onClose={() => setMade(null)} title="Copy the new token" size="lg">
+        <Stack gap="md">
+          <Alert color="yellow" variant="light">Shown only once. The old token no longer works.</Alert>
+          {made && <CodeBlock code={made.token} style={{ wordBreak: 'break-all' }} />}
+          <Group justify="flex-end"><Button onClick={() => setMade(null)}>Done</Button></Group>
+        </Stack>
       </Modal>
-
-      <Modal visible={!!made} title="Copy the new token" onCancel={() => setMade(null)}
-        style={{ width: 560, maxWidth: 'calc(100vw - 32px)' }}
-        footer={<Button type="primary" onClick={() => setMade(null)}>Done</Button>}>
-        <Alert type="warning" style={{ marginBottom: 16 }}
-          content="This is the only time the token is shown. Give it to the agent now; the old token no longer works." />
-        {made && <CodeBlock code={made.token} style={{ wordBreak: 'break-all' }} />}
-      </Modal>
-      {element}
-    </Card>
+      <Confirm state={confirm} onClose={() => setConfirm(null)} />
+    </Section>
   );
 }

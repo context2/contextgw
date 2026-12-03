@@ -1,4 +1,5 @@
-# Context Gateway on its own. Gateway stacks live in deploy/gateways/<name>/compose.yaml and extend this service.
+# Context Gateway with what it bundles: Open Policy Agent narrows space access (deploy/opa), and every request is traced
+# through the OpenTelemetry Collector into Jaeger (UI on :16686). Gateway stacks live in deploy/gateways/<name>/compose.yaml and extend this service.
 name: cx
 
 services:
@@ -7,7 +8,35 @@ services:
     image: cx:local
     ports: ["8080:8080"]
     volumes: ["../.cx:/app/.cx"]
+    environment:
+      CX_OTLP_ENDPOINT: http://otel-collector:4318
+      CX_OPA_URL: http://opa:8181/v1/data/cx/allow
+    depends_on: [otel-collector, opa]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health')"]
       interval: 5s
       retries: 20
+
+  opa:
+    image: openpolicyagent/opa:1.23.0-static
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=error", "/policies"]
+    volumes: ["./opa:/policies:ro"]
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.166.0
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    volumes: ["./otel/collector.yaml:/etc/otelcol/collector.yaml:ro"]
+    depends_on: [jaeger]
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["16686:16686"]  # the trace UI; traces arrive from the collector over OTLP
+
+  # Optional: Docling as its own service for layout, tables and OCR (docker compose --profile docling up).
+  # Choose it on the console's Models page, or in cx.yaml: parsers: {application/pdf: {type: docling-serve, url: ...}}
+  docling:
+    image: quay.io/docling-project/docling-serve-cpu:latest
+    profiles: ["docling"]
+    ports: ["5001:5001"]
+    environment:
+      DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:-}

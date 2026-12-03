@@ -236,13 +236,13 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 |---|---|---|---|
 | Storage | SQLite file | Postgres + pgvector (HNSW), Qdrant. SQLite and Postgres share one SQLAlchemy Core store | `.[postgres]`, `.[qdrant]` |
 | Connectors | files (`path:`) | `github`, `confluence`, `json` (any JSON API: `url`, `items` JSONPath, `fields` map) | — |
-| Parsers | by content type | `markdown`, `text`, `html`, `docling` (PDF, Office) | `.[docling]` |
+| Parsers | by content type; PDF (`pdf`, page by page) and Word (`docx`) text with no models | `markdown`, `text`, `html`, `csv`, `docling-serve` (Docling as its own service: layout, tables, OCR), `docling` (in process) | `.[documents]`; `.[docling]` |
 | Chunker (per space) | `headings` | `whole` (tickets, threads), `code` (definitions) | — |
-| Embedder | off (keyword) | any sentence-transformers model, or your fine-tuned one | `.[vector]` |
-| Reranker | off | `cross-encoder` | `.[vector]` |
+| Embedder | `auto`: bge-small-en-v1.5, int8 ONNX (34 MB, CPU, no PyTorch); keyword search without the module | `onnx` with another `model`/`file`; any sentence-transformers model, or your fine-tuned one | `.[onnx]`; `.[vector]` |
+| Reranker | `auto`: ms-marco-MiniLM-L-6-v2, int8 ONNX (23 MB); off without the module | `onnx`, `cross-encoder` | `.[onnx]`; `.[vector]` |
 | Guardrails | secrets, prompt injection | `pii-redaction`, `network-pii`, `invisible-text`, `markup-sanitizer`, `exfiltration-links`, `denylist`, `presidio-pii` | `.[presidio]` |
-| Tokenizer | `chars` | `tiktoken` | `.[tiktoken]` |
-| Access policy | `grants` (YAML) | `opa` (fails closed) | — |
+| Tokenizer | `auto`: `tiktoken` when installed, else `chars` | `chars`, `tiktoken` | `.[tiktoken]` |
+| Access policy | space grants, then the bundled Open Policy Agent (`deploy/opa`) may narrow them; grants alone when `CX_OPA_URL` is unset | your own Rego in `deploy/opa` (fails closed) | — |
 | Rate limits | off | per agent, in-process or shared through Valkey | `.[valkey]` |
 | Events | off | NATS: `cx.ingest` in, `cx.audit` out | `.[nats]` |
 | Telemetry | off | OpenTelemetry spans and audit events over OTLP | `.[otel]` |

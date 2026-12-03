@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Divider, Grid, Select, Tag, Typography } from '@arco-design/web-react';
-import { CircleCheck, CircleX, FlaskConical, Gauge, Play } from '../icons';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Alert, Anchor, Badge, Button, Group, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { CircleCheck, CircleX, Play } from '../icons';
+import { useState } from 'react';
 import { api, useApi } from '../api';
-import { IconTile, Page, Stat, useGo } from '../ui';
+import { ErrorBlock, Page, Section, Stat, useGo } from '../ui';
 
 interface Report {
   cases: number; k: number; mode: string; mrr: number; 'hit@1': number; golden: string;
@@ -20,7 +20,7 @@ export default function QualityPage() {
   const runtime = useApi<RuntimeView>('/admin/console/runtime');
   const caps = useApi<{ search: { modes: string[] } }>('/capabilities');
   const go = useGo();
-  const [k, setK] = useState(5);
+  const [k, setK] = useState('5');
   const [mode, setMode] = useState('auto');
   const [report, setReport] = useState<Report | null>(null);
   const [kit, setKit] = useState<Conformance | null>(null);
@@ -31,7 +31,7 @@ export default function QualityPage() {
     setRunning('eval');
     setError({});
     try {
-      setReport(await api<Report>('/admin/console/evaluate', 'POST', { k, mode: mode === 'auto' ? null : mode }));
+      setReport(await api<Report>('/admin/console/evaluate', 'POST', { k: Number(k), mode: mode === 'auto' ? null : mode }));
     } catch (e) {
       setError({ eval: (e as Error).message });
     } finally {
@@ -50,134 +50,86 @@ export default function QualityPage() {
     }
   };
   const r = runtime.data;
+  const needs = (text: string, page: string, label: string) => (
+    <Alert color="gray" variant="light">{text} <Anchor size="sm" onClick={() => go(page)}>{label}</Anchor></Alert>
+  );
 
   return (
-    <Page title="Quality" icon={<Gauge size={22} />}
-      description="Check that retrieval finds the right documents and leaks none, and that this gateway follows the context provider standard.">
-      <Section icon={<Gauge size={20} />} title="Retrieval Evaluation"
-        text="Runs every golden question as its own principal against the live spaces: recall, MRR and hit@1, and any document a principal should never see.">
-        {r && !r.installed.quality && (
-          <Alert type="info" style={{ marginTop: 16 }}
-            action={<Button size="small" type="text" onClick={() => go('modules')}>Modules</Button>}
-            content="Install the Retrieval Evaluation module to score retrieval." />
-        )}
-        {r && (!r.golden || !r.golden_exists) && (
-          <Alert type="info" style={{ marginTop: 16 }}
-            action={<Button size="small" type="text" onClick={() => go('runtime')}>Runtime</Button>}
-            content="Set the golden question set on the Runtime page first." />
-        )}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end', marginTop: 16 }}>
-          <Labelled label="Results Checked">
-            <Select aria-label="Results Checked" value={k} onChange={(v: number) => setK(Number(v))} style={{ width: 160 }}>
-              {[1, 3, 5, 10, 20].map((n) => <Select.Option key={n} value={n}>Top {n}</Select.Option>)}
-            </Select>
-          </Labelled>
-          <Labelled label="Mode">
-            <Select aria-label="Mode" value={mode} onChange={(v: string) => setMode(v)} style={{ width: 160 }}>
-              <Select.Option value="auto">Best available</Select.Option>
-              {(caps.data?.search.modes ?? []).map((m) => <Select.Option key={m} value={m}>{m}</Select.Option>)}
-            </Select>
-          </Labelled>
-          <Button type="primary" onClick={evaluate} loading={running === 'eval'}
-            disabled={(!!running && running !== 'eval') || !r?.installed.quality || !r?.golden_exists}
-            icon={running === 'eval' ? undefined : <Play size={14} />}>
-            {running === 'eval' ? 'Evaluating' : 'Run Evaluation'}
-          </Button>
-        </div>
-        {error.eval && <Alert type="error" style={{ marginTop: 16 }} content={error.eval} />}
-        {report && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 24 }}>
-            <Grid.Row gutter={[16, 16]}>
-              <Grid.Col xs={12} md={6}>
-                <Stat label={`Recall@${report.k}`} value={Number(report[`recall@${report.k}`]).toFixed(2)} icon={<Gauge size={18} />} />
-              </Grid.Col>
-              <Grid.Col xs={12} md={6}>
-                <Stat label="MRR" value={report.mrr.toFixed(2)} icon={<Gauge size={18} />} />
-              </Grid.Col>
-              <Grid.Col xs={12} md={6}>
-                <Stat label="Hit@1" value={report['hit@1'].toFixed(2)} icon={<Gauge size={18} />} />
-              </Grid.Col>
-              <Grid.Col xs={12} md={6}>
-                <Stat label="Leaks" value={report.leaks.length} icon={report.leaks.length ? <CircleX size={18} /> : <CircleCheck size={18} />} />
-              </Grid.Col>
-            </Grid.Row>
-            <span style={{ fontSize: 12, color: 'var(--color-text-3)' }}>
-              {report.cases} questions from {report.golden}, {report.mode} search.
-            </span>
-            {report.leaks.length > 0 && (
-              <Alert type="error" title="Leaks: a principal saw a document it must not."
-                content={report.leaks.map((l) => <div key={l.query + l.document_id}>“{l.query}” → {l.document_id}</div>)} />
-            )}
-            {report.misses.length > 0 && (
-              <Alert type="warning" title={`No expected document in the top ${report.k}:`}
-                content={report.misses.map((m) => <div key={m}>“{m}”</div>)} />
-            )}
-          </div>
-        )}
+    <Page title="Quality" description="Check that retrieval finds the right documents and leaks none, and that the gateway meets the CXI standard.">
+      <Section title="Retrieval evaluation"
+        description="Runs every golden question as its own principal: recall, MRR, hit@1, and any document it must never see."
+        actions={
+          <Group gap={8}>
+            <Select aria-label="Results checked" value={k} onChange={(v) => v && setK(v)} w={110} size="xs"
+              data={['1', '3', '5', '10', '20'].map((n) => ({ value: n, label: `Top ${n}` }))} />
+            <Select aria-label="Mode" value={mode} onChange={(v) => v && setMode(v)} w={140} size="xs"
+              data={[{ value: 'auto', label: 'Best mode' }, ...(caps.data?.search.modes ?? []).map((m) => ({ value: m, label: m }))]} />
+            <Button size="xs" onClick={evaluate} loading={running === 'eval'} leftSection={<Play size={13} />}
+              disabled={(!!running && running !== 'eval') || !r?.installed.quality || !r?.golden_exists}>Run</Button>
+          </Group>
+        }>
+        <Stack gap="md">
+          {r && !r.installed.quality && needs('Install the Retrieval Evaluation module first.', 'marketplace', 'Marketplace')}
+          {r && (!r.golden || !r.golden_exists) && needs('Set the golden question set first.', 'runtime', 'Runtime')}
+          {error.eval && <ErrorBlock error={error.eval} />}
+          {!report && !error.eval && r?.installed.quality && r.golden_exists && <Text size="sm" c="dimmed">No run yet.</Text>}
+          {report && (
+            <>
+              <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
+                <Stat label={`Recall@${report.k}`} value={Number(report[`recall@${report.k}`]).toFixed(2)} />
+                <Stat label="MRR" value={report.mrr.toFixed(2)} />
+                <Stat label="Hit@1" value={report['hit@1'].toFixed(2)} />
+                <Stat label="Leaks" value={report.leaks.length} hint={report.leaks.length ? 'Must be zero' : 'None found'} />
+              </SimpleGrid>
+              <Text size="xs" c="dimmed">{report.cases} questions from {report.golden}, {report.mode} search.</Text>
+              {report.leaks.length > 0 && (
+                <Alert color="red" variant="light" title="A principal saw a document it must not">
+                  {report.leaks.map((l) => <div key={l.query + l.document_id}>“{l.query}” → {l.document_id}</div>)}
+                </Alert>
+              )}
+              {report.misses.length > 0 && (
+                <Alert color="yellow" variant="light" title={`No expected document in the top ${report.k}`}>
+                  {report.misses.map((m) => <div key={m}>“{m}”</div>)}
+                </Alert>
+              )}
+            </>
+          )}
+        </Stack>
       </Section>
 
-      <Section icon={<FlaskConical size={20} />} title="Conformance"
-        text="Calls this gateway over HTTP as you: discovery, schemas, problem details, authentication, MCP, and isolation with a token that may read nothing.">
-        {r && !r.installed.conformance && (
-          <Alert type="info" style={{ marginTop: 16 }}
-            action={<Button size="small" type="text" onClick={() => go('modules')}>Modules</Button>}
-            content="Install the Conformance Kit module to run these checks." />
-        )}
-        <Button type="primary" style={{ marginTop: 16 }} onClick={conform} loading={running === 'kit'}
-          disabled={(!!running && running !== 'kit') || !r?.installed.conformance}
-          icon={running === 'kit' ? undefined : <Play size={14} />}>
-          {running === 'kit' ? 'Checking' : 'Run Conformance'}
-        </Button>
-        {error.kit && <Alert type="error" style={{ marginTop: 16 }} content={error.kit} />}
-        {kit && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 24 }}>
-            <Alert type={kit.passed ? 'success' : 'error'} content={<>
-              {kit.checks.filter((c) => c.passed).length} of {kit.checks.length} checks passed against {kit.url}.
-              {!kit.isolation && ' Isolation checks were skipped: this gateway does not sign its own tokens.'}
-            </>} />
-            <div>
-              {kit.checks.map((c, i) => (
-                <Fragment key={c.name}>
-                  {i > 0 && <Divider style={{ margin: 0 }} />}
-                  <div style={{ display: 'flex', gap: 12, padding: '8px 0', alignItems: 'flex-start' }}>
-                    {c.passed ? <CircleCheck size={18} style={{ color: 'rgb(var(--success-6))', flexShrink: 0 }} />
-                      : <CircleX size={18} style={{ color: 'rgb(var(--danger-6))', flexShrink: 0 }} />}
+      <Section title="Conformance"
+        description="Calls this gateway over HTTP as you: discovery, schemas, errors, auth, MCP, and isolation."
+        actions={
+          <Button size="xs" onClick={conform} loading={running === 'kit'} leftSection={<Play size={13} />}
+            disabled={(!!running && running !== 'kit') || !r?.installed.conformance}>Run</Button>
+        }>
+        <Stack gap="md">
+          {r && !r.installed.conformance && needs('Install the Conformance Kit module first.', 'marketplace', 'Marketplace')}
+          {error.kit && <ErrorBlock error={error.kit} />}
+          {!kit && !error.kit && r?.installed.conformance && <Text size="sm" c="dimmed">No run yet.</Text>}
+          {kit && (
+            <>
+              <Text size="sm">
+                <b>{kit.checks.filter((c) => c.passed).length} of {kit.checks.length}</b> checks passed against <span className="mono">{kit.url}</span>.
+                {!kit.isolation && <Text span c="dimmed" size="sm"> Isolation skipped: this gateway does not sign its own tokens.</Text>}
+              </Text>
+              <div className="table-wrap">
+                {kit.checks.map((c) => (
+                  <Group key={c.name} className="row-divided" px="md" py={10} gap="sm" wrap="nowrap" align="flex-start">
+                    {c.passed ? <CircleCheck size={16} style={{ color: 'rgb(var(--cx-success))', flexShrink: 0, marginTop: 2 }} />
+                      : <CircleX size={16} style={{ color: 'rgb(var(--cx-danger))', flexShrink: 0, marginTop: 2 }} />}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, color: 'var(--color-text-1)' }}>{c.name}</div>
-                      {c.detail && <div style={{ fontSize: 12, color: 'var(--color-text-3)', wordBreak: 'break-word' }}>{c.detail}</div>}
+                      <Text size="sm">{c.name}</Text>
+                      {c.detail && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{c.detail}</Text>}
                     </div>
-                    <Tag size="small" bordered>{c.level}</Tag>
-                  </div>
-                </Fragment>
-              ))}
-            </div>
-          </div>
-        )}
+                    <Badge color="gray">{c.level}</Badge>
+                  </Group>
+                ))}
+              </div>
+            </>
+          )}
+        </Stack>
       </Section>
     </Page>
-  );
-}
-
-function Labelled({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ fontSize: 14, color: 'var(--color-text-2)' }}>{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function Section({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children: ReactNode }) {
-  return (
-    <Card bordered bodyStyle={{ padding: 20 }}>
-      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <IconTile size={36}>{icon}</IconTile>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.5, color: 'var(--color-text-1)' }}>{title}</h2>
-          <Typography.Text type="secondary">{text}</Typography.Text>
-        </div>
-      </div>
-      {children}
-    </Card>
   );
 }

@@ -1,11 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import {
-  Alert, Card, Divider, Grid, Input, Skeleton, Space, Tag, Typography,
-} from '@arco-design/web-react';
-import { Network } from '../icons';
-import { type ButtonHTMLAttributes, Fragment, type ReactNode, useMemo, useState } from 'react';
+import { Anchor, Badge, Button, Card, Drawer, Group, SimpleGrid, Skeleton, Stack, Text, TextInput } from '@mantine/core';
+import { Network, Search } from '../icons';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
-import { ACCENT, EmptyBlock, Page, Stat, matches, useGo, Meta } from '../ui';
+import { EmptyBlock, ErrorBlock, Meta, Page, Section, Stat, matches, useGo } from '../ui';
 
 interface Doc {
   document_id: string; title: string | null; source_url?: string | null; last_updated?: string | null;
@@ -15,27 +13,6 @@ interface Graph {
   spaces: { space_id: string; name: string; documents: Doc[] }[];
   entities: { entity: string; documents: string[] }[];
   links: { from: string; to: string }[];
-}
-
-const muted = { color: 'var(--color-text-2)' } as const;
-
-function LinkButton({ style, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button type="button" {...props} style={{
-      padding: 0, border: 0, background: 'none', font: 'inherit', fontSize: 14, color: ACCENT, cursor: 'pointer',
-      textAlign: 'left', ...style,
-    }} />
-  );
-}
-
-function Divided({ children }: { children: ReactNode[] }) {
-  return (
-    <div>
-      {children.map((child, i) => (
-        <Fragment key={i}>{i > 0 && <Divider style={{ margin: 0 }} />}{child}</Fragment>
-      ))}
-    </div>
-  );
 }
 
 export default function GraphPage() {
@@ -58,113 +35,86 @@ export default function GraphPage() {
     const space = spaceOf.get(id);
     if (space) go('spaces', `doc:${space}/${id}`);
   };
-  const DocLink = ({ id }: { id: string }) => (
-    <LinkButton onClick={() => setFocus(id)}>{titles.get(id) ?? id}</LinkButton>
-  );
+  const DocLink = ({ id }: { id: string }) => <Anchor size="sm" component="button" type="button" onClick={() => setFocus(id)}>{titles.get(id) ?? id}</Anchor>;
   const focused = focus ? docs.find((d) => d.document_id === focus) : undefined;
+  const entities = g?.entities.filter((e) => matches(search, e.entity, ...e.documents.map((d) => titles.get(d)))) ?? [];
 
   return (
-    <Page title="Graph" icon={<Network size={22} />}
-      description="Documents, the entities found in them, and how they link, as the signed-in principal may see them. Updates arrive live.">
-      {view.error && <Alert type="error" content={view.error} />}
-      {!g && !view.error && <Card bordered><Skeleton animation text={{ rows: 8 }} /></Card>}
+    <Page title="Graph" description="Documents, their entities and links, as you may see them.">
+      {view.error && <ErrorBlock error={view.error} />}
+      {!g && !view.error && <Skeleton height={280} radius="md" />}
       {g && docs.length === 0 && (
-        <EmptyBlock illustration={<Network size={64} />} title="Nothing this principal may read"
-          description="Sign in with a token that can read spaces, or add documents to a space." />
+        <EmptyBlock icon={<Network size={18} />} title="Nothing readable" description="Add documents to a space you can read." />
       )}
       {g && docs.length > 0 && (
         <>
-          <Grid.Row gutter={[16, 16]}>
-            <Grid.Col xs={12} md={6}><Stat label="Documents" value={docs.length} icon={<Network size={18} />} /></Grid.Col>
-            <Grid.Col xs={12} md={6}><Stat label="Sections" value={sections} icon={<Network size={18} />} /></Grid.Col>
-            <Grid.Col xs={12} md={6}><Stat label="Entities" value={g.entities.length} icon={<Network size={18} />} /></Grid.Col>
-            <Grid.Col xs={12} md={6}><Stat label="Links" value={g.links.length} icon={<Network size={18} />} /></Grid.Col>
-          </Grid.Row>
-          {focused && (
-            <Card bordered>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
-                <Typography.Title heading={6} style={{ margin: 0 }}>{focused.title || focused.document_id}</Typography.Title>
-                <Space size={16}>
-                  <LinkButton onClick={() => open(focused.document_id)}>Open document</LinkButton>
-                  <LinkButton onClick={() => setFocus(null)}>Close</LinkButton>
-                </Space>
-              </div>
-              <span style={{ ...muted, fontSize: 12, fontFamily: 'var(--cx-mono)' }}>{focused.document_id}</span>
-              <Divider style={{ margin: '12px 0' }} />
-              <Grid.Row gutter={[16, 16]}>
-                <Grid.Col xs={24} md={8}>
-                  <Facet title="Links to">{out(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
-                </Grid.Col>
-                <Grid.Col xs={24} md={8}>
-                  <Facet title="Linked from">{into(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
-                </Grid.Col>
-                <Grid.Col xs={24} md={8}>
-                  <Facet title="Entities">
-                    {entitiesOf(focused.document_id).map((e) => (
-                      <Tag key={e} size="small" role="button" tabIndex={0} style={{ cursor: 'pointer' }}
-                        onClick={() => setSearch(e)}
-                        onKeyDown={(ev) => {
-                          if (ev.key !== 'Enter' && ev.key !== ' ') return;
-                          ev.preventDefault();
-                          setSearch(e);
-                        }}>
-                        {e}
-                      </Tag>
-                    ))}
-                  </Facet>
-                </Grid.Col>
-              </Grid.Row>
-              <div style={{ fontWeight: 500, fontSize: 14, marginTop: 16 }}>Sections</div>
-              {focused.sections.map((s) => (
-                <div key={s.chunk_id} style={{ ...muted, fontSize: 14 }}>
-                  <Meta items={[s.heading_path.join(' › ') || '(untitled)', `${s.tokens} tokens`]} />
-                </div>
-              ))}
-            </Card>
-          )}
-          {g.entities.length > 0 && (
-            <Card bordered>
-              <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 8 }}>Entities</div>
-              <Input allowClear placeholder="Filter entities and documents" value={search} onChange={setSearch}
-                aria-label="Filter entities and documents" style={{ marginBottom: 12, maxWidth: 360 }} />
-              <Divided>
-                {g.entities.filter((e) => matches(search, e.entity, ...e.documents.map((d) => titles.get(d)))).map((e) => (
-                  <div key={e.entity} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', padding: '8px 0' }}>
-                    <span style={{ minWidth: 200, fontWeight: 500, fontSize: 14 }}>{e.entity}</span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 16 }}>
-                      {e.documents.map((d) => <DocLink key={d} id={d} />)}
-                    </div>
-                  </div>
+          <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
+            <Stat label="Documents" value={docs.length.toLocaleString()} />
+            <Stat label="Sections" value={sections.toLocaleString()} />
+            <Stat label="Entities" value={g.entities.length.toLocaleString()} />
+            <Stat label="Links" value={g.links.length.toLocaleString()} />
+          </SimpleGrid>
+          <TextInput leftSection={<Search size={14} />} placeholder="Filter entities and documents" value={search} maw={360}
+            aria-label="Filter entities and documents" onChange={(e) => setSearch(e.currentTarget.value)} />
+          {entities.length > 0 && (
+            <Section card={false} title="Entities">
+              <div className="table-wrap">
+                {entities.map((e) => (
+                  <Group key={e.entity} className="row-divided" px="md" py={10} gap="md" align="flex-start" wrap="nowrap">
+                    <Text size="sm" fw={500} w={200} style={{ flexShrink: 0 }}>{e.entity}</Text>
+                    <Group gap="md">{e.documents.map((d) => <DocLink key={d} id={d} />)}</Group>
+                  </Group>
                 ))}
-              </Divided>
-            </Card>
+              </div>
+            </Section>
           )}
           {g.spaces.filter((s) => s.documents.length).map((s) => (
-            <Card key={s.space_id} bordered>
-              <div style={{ fontWeight: 600, fontSize: 16 }}>{s.name}</div>
-              <Divided>
+            <Section key={s.space_id} card={false} title={s.name}>
+              <div className="table-wrap">
                 {s.documents.filter((d) => matches(search, d.title, d.document_id, ...entitiesOf(d.document_id))).map((d) => (
-                  <div key={d.document_id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', padding: '8px 0', alignItems: 'center' }}>
-                    <div style={{ flex: 1, minWidth: 0 }}><DocLink id={d.document_id} /></div>
-                    <span style={{ ...muted, fontSize: 12 }}>
-                      <Meta items={[`${d.sections.length} sections`, `${out(d.document_id).length} links out`, `${into(d.document_id).length} links in`]} />
-                    </span>
-                  </div>
+                  <Group key={d.document_id} className="row-divided" px="md" py={10} justify="space-between" wrap="nowrap">
+                    <DocLink id={d.document_id} />
+                    <Meta items={[`${d.sections.length} sections`, `${out(d.document_id).length} out`, `${into(d.document_id).length} in`]} />
+                  </Group>
                 ))}
-              </Divided>
-            </Card>
+              </div>
+            </Section>
           ))}
         </>
       )}
+      <Drawer opened={!!focused} onClose={() => setFocus(null)} title={focused?.title || focused?.document_id} size="md">
+        {focused && (
+          <Stack gap="lg">
+            <Group justify="space-between">
+              <Text size="xs" c="dimmed" className="mono">{focused.document_id}</Text>
+              <Button size="xs" variant="default" onClick={() => open(focused.document_id)}>Open document</Button>
+            </Group>
+            <Facet title="Links to">{out(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
+            <Facet title="Linked from">{into(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
+            <Facet title="Entities">
+              {entitiesOf(focused.document_id).map((e) => (
+                <Badge key={e} color="gray" style={{ cursor: 'pointer' }} onClick={() => { setSearch(e); setFocus(null); }}>{e}</Badge>
+              ))}
+            </Facet>
+            <Facet title="Sections">
+              {focused.sections.map((s) => (
+                <Card key={s.chunk_id} padding="xs" withBorder={false} bg="transparent">
+                  <Meta items={[s.heading_path.join(' › ') || 'Untitled', `${s.tokens} tokens`]} />
+                </Card>
+              ))}
+            </Facet>
+          </Stack>
+        )}
+      </Drawer>
     </Page>
   );
 }
 
 function Facet({ title, children }: { title: string; children: ReactNode[] }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-      <div style={{ fontWeight: 500, fontSize: 14 }}>{title}</div>
-      {children.length ? children : <span style={{ ...muted, fontSize: 14 }}>None</span>}
+    <div>
+      <Text size="xs" c="dimmed" mb={6}>{title}</Text>
+      <Group gap="sm">{children.length ? children : <Text size="sm" c="dimmed">None</Text>}</Group>
     </div>
   );
 }

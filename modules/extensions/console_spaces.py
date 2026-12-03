@@ -22,7 +22,7 @@ from cx.core.model import CXError
 from cx.guardrails.content import SecretsRedaction
 from cx.providers.resilience import public_url
 from cx.services import memory
-from cx.services.context import Context, operation
+from cx.services.context import LOCKED_GUARDRAILS, Context, operation
 
 RESERVED = {memory.SPACE, "_versions"}
 SpaceId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
@@ -86,6 +86,8 @@ class SpaceConfig(rq.Request):
     chunk_overlap: int | None = Field(None, ge=0, le=5000)  # characters repeated between neighbouring chunks
     sources: list[AnySource] = []
     inherited: list[int] = []  # for a cx.yaml space: which of its own sources to keep, by position
+    guardrails: list[rq.Text] = Field([], max_length=20)  # content guardrails turned on for this space
+    guardrails_off: list[rq.Text] = Field([], max_length=20)  # gateway guardrails this space skips
 
 
 class SourceTest(rq.Request):
@@ -200,6 +202,15 @@ def _check(ctx: Context, config: SpaceConfig) -> None:
     names += [s.name if isinstance(s, JsonSource) else s.type for s in config.sources]
     if len(names) != len(set(names)):
         raise CXError("invalid_request", "each source in a space needs its own name; JSON sources need distinct names")
+    locked = set(config.guardrails_off) & LOCKED_GUARDRAILS
+    if locked:
+        names = ", ".join(sorted(locked))
+        raise CXError("invalid_request", f"{names} always runs and cannot be turned off for a space")
+    for name in config.guardrails:  # loaded now, so a missing module fails the save instead of a later search
+        try:
+            plugins.load("guardrail", name)
+        except (ImportError, ValueError) as e:
+            raise CXError("invalid_request", f"guardrail '{name}' cannot run here: {e}") from None
 
 
 def chunker_spec(config: dict):
@@ -221,7 +232,8 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     ctx.cfg.spaces[sid] = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
-                                list(config.get("write", [])), path, connectors, chunker_spec(config))
+                                list(config.get("write", [])), path, connectors, chunker_spec(config),
+                                list(config.get("guardrails", [])), list(config.get("guardrails_off", [])))
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
         with ctx.pipeline.lock:

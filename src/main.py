@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Annotated
 
+import truststore
 import typer
 
 from cx.core import config
@@ -20,6 +21,7 @@ ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="CX_CON
 
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./cx.yaml if present, else built-in defaults
+    truststore.inject_into_ssl()  # every outbound TLS call trusts the OS certificate store, as company proxies need
     if ctx.invoked_subcommand == "conformance":  # checks a remote provider: no local configuration
         return
     cfg = state["cfg"] = config.load(config_path)

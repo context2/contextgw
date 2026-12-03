@@ -47,6 +47,8 @@ def test_console_serves_the_ui_and_needs_admin(cfg, dist, admin, auth):
     with app_for(cfg, dist) as c:
         assert "Context Gateway console" in c.get("/console/").text
         assert "Context Gateway console" in c.get("/console").text  # no trailing slash needed
+        assert "Context Gateway console" in c.get("/console/guardrails/content").text  # deep links load the app
+        assert "Context Gateway console" in c.get("/console/..%2Fcx.yaml").text  # paths outside the build get the app
         assert c.get(f"{BASE}/modules").status_code == 401
         assert c.get(f"{BASE}/modules", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         assert c.get(f"{BASE}/modules", headers=admin).status_code == 200
@@ -179,6 +181,7 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
         assert view["active"] == ["secrets-redaction", "prompt-injection-scan"]
         assert {"secrets-redaction", "pii-redaction", "presidio-pii"} <= {g["name"] for g in view["available"]}
+        assert all(g["description"] for g in view["available"])  # every guardrail explains itself in the console
         tried = c.post(f"{BASE}/guardrails/try", json={"text": sample}, headers=admin).json()
         assert "jane.doe@example.com" in tried["text"] and tried["flags"] == ["secret_redacted"]
         chain = ["secrets-redaction", "pii-redaction"]
@@ -202,7 +205,7 @@ def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
     layers = {layer["id"]: {g["name"]: g for g in layer["guardrails"]} for layer in view["layers"]}
     assert list(layers) == ["identity", "authorization", "request"]  # request order; content is the chain
     assert layers["identity"]["token-verification"]["settings"]["audience"] == cfg.audience
-    assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Open Policy Agent"
+    assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Grants, then Open Policy Agent"
     assert layers["request"]["rate-limit"]["on"] and not layers["request"]["token-quota"]["on"]
     assert layers["request"]["webhook-signatures"]["on"]
     shown = json.dumps(view)
@@ -307,6 +310,8 @@ def test_spaces_are_validated(cfg, dist, docs_root, admin):
         {**HANDBOOK, "space_id": "engineering"},
         {**HANDBOOK, "read": ["everyone"]}, {**HANDBOOK, "read": []},
         {**HANDBOOK, "sources": [{"type": "files", "path": "handbook"}, {"type": "files", "path": "handbook"}]},
+        {**HANDBOOK, "guardrails": ["no-such-guardrail"]},  # unknown guardrails fail the save, not a later search
+        {**HANDBOOK, "guardrails_off": ["secrets-redaction"]},  # secrets redaction runs for every space
     ]
     with console_app(cfg, dist, docs_root) as c:
         for body in bad:
@@ -475,8 +480,7 @@ def test_settings_that_would_lock_out_or_leak_are_refused(cfg, dist, admin):
                        {"admin": ["group:nobody"]}):
             refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
             assert refused.status_code == 400, change
-        for change in ({"policy": "opa"}, {"policy": "opa", "opa_url": "https://bot:pw@opa:8181/v1/data/cx/allow"},
-                       {"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
+        for change in ({"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
             refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
             assert refused.status_code in (400, 422), change
         assert security_of(c, admin) == start  # nothing changed

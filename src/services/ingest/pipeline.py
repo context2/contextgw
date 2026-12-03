@@ -22,14 +22,17 @@ from cx.providers.resilience import public_url
 log = logging.getLogger("cx")
 
 BATCH = 256  # chunks per embedding call and write
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 DEFAULT_PARSERS = {"text/csv": "csv", "text/markdown": "markdown", "text/plain": "text", "text/x-code": "text",
-                   "text/html": "html", "application/pdf": "docling",
-                   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docling"}
+                   "text/html": "html", "application/pdf": "pdf", DOCX: "docx"}
 
 
 def index_version(cfg: Config) -> str:
     """Anything that changes how a document is indexed; "split-2" marks the semantic text splitter."""
-    return json.dumps([cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"], sort_keys=True)
+    parts = [cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"]
+    if cfg.parsers:  # a parser chosen for a file type changes what its documents are indexed as
+        parts.append(cfg.parsers)
+    return json.dumps(parts, sort_keys=True)
 
 
 class Pipeline:
@@ -39,6 +42,7 @@ class Pipeline:
         self.embedder = embedder
         parsers = {**DEFAULT_PARSERS, **cfg.parsers}  # content type -> parser spec
         self.parsers: dict[str, Parser] = {kind: plugins.load("parser", spec) for kind, spec in parsers.items()}
+        self.unparsed: dict[str, set[str]] = {}  # space -> documents whose last parse failed
         self.chunkers: dict[str, Chunker] = {sid: plugins.load("chunker", s.chunker) for sid, s in cfg.spaces.items()}
         self.contextualizer = plugins.load("contextualizer", cfg.contextualizer, cfg=cfg)
         self.extractor = plugins.load("extractor", cfg.extractor, cfg=cfg)
@@ -67,7 +71,12 @@ class Pipeline:
         known = self.store.hashes(space_id) if known is None else known
         if not force and known.get(doc.document_id) == doc.content_hash:
             return 0
-        parsed = parser.parse(doc)
+        try:
+            parsed = parser.parse(doc)
+        except Exception as e:  # one unreadable file keeps its last indexed copy and never blocks the rest
+            log.warning("could not parse %s in %s: %s", doc.document_id, space_id, type(e).__name__)
+            self.unparsed.setdefault(space_id, set()).add(doc.document_id)
+            return 0
         chunks = self.chunkers[space_id].chunk(parsed, doc, space_id)
         if not chunks:
             self.store.delete_document(space_id, doc.document_id)
@@ -132,6 +141,7 @@ class Pipeline:
         failed: set[str] = set()
         written = 0
         known = self.store.hashes(space.space_id)
+        self.unparsed.pop(space.space_id, None)
         for connector in self.connectors(space):
             listed = seen[connector.name]  # an empty listing counts too, so a source emptied out is pruned
             try:
@@ -153,7 +163,7 @@ class Pipeline:
         if keep:
             version = self.store.finish(space.space_id, ok=not failed, keep=keep)
         self.status[space.space_id] = {"synced_at": now, "chunks_written": written, "failed_connectors": sorted(failed),
-                                       "version": version}
+                                       "unparsed": sorted(self.unparsed.get(space.space_id, ())), "version": version}
         return written
 
 def sync(store: BaseStore, cfg: Config, embedder: Embedder | None = None) -> int:

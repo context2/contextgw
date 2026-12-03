@@ -1,9 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Button, ConfigProvider, Switch, Tooltip } from '@arco-design/web-react';
-import enUS from '@arco-design/web-react/es/locale/en-US';
 import {
-  Bot, Brain, Database, Gauge, House, Moon, Network, PanelLeftOpen, Plug, ScrollText,
-  Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store, Sun,
+  Bot, Brain, Database, Gauge, House, Network, Plug, ScrollText,
+  Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store,
 } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
@@ -23,30 +21,30 @@ import SignIn from './pages/SignIn';
 import Spaces from './pages/Spaces';
 import TablesPage from './pages/Tables';
 import { Navigation } from './ui';
-import { SectionContext } from './ui/context';
+import { BASE, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
-import { AccountMenu, DocsLink, HealthPill, Sidebar } from './ui/Shell';
+import { AccountMenu, DocsLink, HealthPill, MenuButton, Sidebar, ThemeToggle } from './ui/Shell';
 
 const PAGES: {
   id: string; label: string; icon: typeof House; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
 }[] = [
   { id: 'overview', label: 'Overview', icon: House, page: Overview, group: 'home' },
   { id: 'connect', label: 'Connect', icon: Plug, page: Connect, group: 'home' },
-  { id: 'search', label: 'Try Search', icon: Search, page: SearchPage, group: 'home' },
+  { id: 'search', label: 'Playground', icon: Search, page: SearchPage, group: 'home' },
   { id: 'spaces', label: 'Spaces', icon: Database, page: Spaces, group: 'knowledge' },
   { id: 'tables', label: 'Tables', icon: Sheet, page: TablesPage, group: 'knowledge' },
   { id: 'graph', label: 'Graph', icon: Network, page: GraphPage, group: 'knowledge' },
   { id: 'quality', label: 'Quality', icon: Gauge, page: Quality, group: 'knowledge' },
   { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'governance' },
   { id: 'agents', label: 'Agents', icon: Bot, page: Agents, group: 'governance' },
-  { id: 'audit', label: 'Audit Log', icon: ScrollText, page: Audit, group: 'governance' },
+  { id: 'audit', label: 'Audit log', icon: ScrollText, page: Audit, group: 'governance' },
   { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'integrations', keep: true },
   { id: 'models', label: 'Models', icon: Brain, page: ModelsPage, group: 'admin' },
   { id: 'runtime', label: 'Runtime', icon: SlidersHorizontal, page: RuntimePage, group: 'admin' },
   { id: 'settings', label: 'Settings', icon: Cog, page: Settings, group: 'admin' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'governance', label: 'Governance' },
-  { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'Administration' }];
+  { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'System' }];
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(!!session.token());
@@ -55,53 +53,20 @@ export default function App() {
     window.addEventListener('cx:signout', out);
     return () => window.removeEventListener('cx:signout', out);
   }, []);
-  useColorScheme();
-  return (
-    <ConfigProvider locale={enUS}>
-      {signedIn ? <Console /> : <SignIn onSignedIn={() => setSignedIn(true)} />}
-    </ConfigProvider>
-  );
+  return signedIn ? <Console /> : <SignIn onSignedIn={() => setSignedIn(true)} />;
 }
 
 type Route = { page: string; id?: string };
 const routeKey = (r: Route) => `${r.page}/${r.id ?? ''}`;
 
 function readRoute(): Route {
-  const path = window.location.hash.replace(/^#\/?/, '');
+  const legacy = window.location.hash.replace(/^#\/?/, '');  // old #/page links keep working
+  const path = legacy || window.location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '');
   const cut = path.indexOf('/');
   const [page, id] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
   if (page === 'modules') return { page: 'marketplace', id: 'modules' };
   const known = PAGES.some((p) => p.id === page);
   return { page: known ? page : 'overview', id: known && id ? decodeURIComponent(id) : undefined };
-}
-
-type Scheme = 'light' | 'dark';
-const SCHEME_KEY = 'cx-color-scheme';
-const listeners = new Set<(s: Scheme) => void>();
-
-function storedScheme(): Scheme {
-  try {
-    const saved = localStorage.getItem(SCHEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch { /* storage unavailable */ }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function useColorScheme(): [Scheme, (s: Scheme) => void] {
-  const [scheme, setScheme] = useState<Scheme>(storedScheme);
-  useEffect(() => {
-    listeners.add(setScheme);
-    return () => { listeners.delete(setScheme); };
-  }, []);
-  useEffect(() => {
-    if (scheme === 'dark') document.body.setAttribute('arco-theme', 'dark');
-    else document.body.removeAttribute('arco-theme');
-  }, [scheme]);
-  const set = (s: Scheme) => {
-    try { localStorage.setItem(SCHEME_KEY, s); } catch { /* storage unavailable */ }
-    listeners.forEach((l) => l(s));
-  };
-  return [scheme, set];
 }
 
 function useMediaQuery(query: string) {
@@ -117,21 +82,21 @@ function useMediaQuery(query: string) {
 
 function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const [scheme, setScheme] = useColorScheme();
   const [collapsedByUser, setCollapsed] = useState<boolean | null>(null);
   const collapsed = collapsedByUser ?? small;
   const [route, setRoute] = useState<Route>(readRoute);
   const byLink = useRef(false);
   useEffect(() => {
     const sync = () => setRoute(readRoute());
-    window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    if (window.location.hash.startsWith('#/')) window.history.replaceState(null, '', routeHref(readRoute().page, readRoute().id));
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
   const go = useCallback((page: string, id?: string) => {
-    const hash = `#/${page}${id ? `/${encodeURIComponent(id)}` : ''}`;
+    const href = routeHref(page, id);
     byLink.current = true;
-    if (window.location.hash === hash) setRoute({ page, id });
-    else window.location.hash = hash;
+    if (window.location.pathname !== href) window.history.pushState(null, '', href);
+    setRoute({ page, id });
   }, []);
 
   const anchor = useRef<HTMLDivElement>(null);
@@ -182,9 +147,13 @@ function Console() {
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearching((open) => !open);
+      } else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setSearching(true);
       }
     };
     window.addEventListener('keydown', key);
@@ -194,42 +163,39 @@ function Console() {
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
   const section = { group: GROUPS.find((g) => g.id === entry.group)?.label ?? '', label: entry.label };
-  const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={18} /> }));
+  const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={16} /> }));
   const overlay = small && !collapsed;
   return (
     <Navigation.Provider value={go}>
-      <div className="cx-shell">
+      <div className="shell">
         <Sidebar groups={GROUPS} pages={nav} active={route.page} collapsed={collapsed} overlay={overlay}
           onGo={(page) => { go(page); if (small) setCollapsed(true); }} onToggle={() => setCollapsed(!collapsed)} />
-        {overlay && <div className="cx-scrim" role="presentation" onClick={() => setCollapsed(true)} />}
-        <div className="cx-frame">
-          <header className="cx-topbar">
-            {small && collapsed && (
-              <Button type="text" aria-label="Expand menu" onClick={() => setCollapsed(false)}
-                icon={<PanelLeftOpen size={18} />} style={{ color: 'var(--color-text-2)' }} />
-            )}
-            <button type="button" className="cx-search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog"
+        {overlay && <div className="nav-scrim" role="presentation" onClick={() => setCollapsed(true)} />}
+        <div className="frame">
+          <header className="topbar">
+            {small && collapsed && <MenuButton onClick={() => setCollapsed(false)} />}
+            <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
               onClick={() => setSearching(true)}>
-              <Search size={16} />
+              <Search size={14} />
               <span>Search</span>
-              <kbd className="cx-kbd">{/Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K'}</kbd>
+              <kbd className="kbd">{/Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K'}</kbd>
             </button>
             <div style={{ flex: 1 }} />
             <HealthPill />
-            <DocsLink compact={small} />
-            <Tooltip content={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-              <Switch checked={scheme === 'dark'} onChange={(dark) => setScheme(dark ? 'dark' : 'light')}
-                aria-label="Dark mode" checkedIcon={<Moon size={12} />} uncheckedIcon={<Sun size={12} />} />
-            </Tooltip>
+            <DocsLink />
+            <ThemeToggle />
             <AccountMenu compact={small} />
           </header>
-          <main ref={anchor} className="cx-main">
+          <main ref={anchor} className="main">
             <SectionContext.Provider value={section}>
               <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
             </SectionContext.Provider>
           </main>
         </div>
-        {searching && <CommandPalette pages={nav} go={go} onClose={() => setSearching(false)} />}
+        {searching && (
+          <CommandPalette go={go} onClose={() => setSearching(false)}
+            pages={nav.map((p) => ({ ...p, group: GROUPS.find((g) => g.id === p.group)?.label ?? '' }))} />
+        )}
       </div>
     </Navigation.Provider>
   );

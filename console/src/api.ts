@@ -153,7 +153,7 @@ export interface GuardrailLayer {
 }
 export interface Guardrails {
   active: string[];
-  available: { name: string; extra: string | null; installed: boolean }[];
+  available: { name: string; description: string; extra: string | null; installed: boolean }[];
   layers: GuardrailLayer[];
   settings: SecuritySettings;
 }
@@ -217,6 +217,8 @@ export interface SpaceConfig {
   chunk_overlap?: number | null;
   sources: SourceConfig[];
   inherited?: number[];
+  guardrails?: string[];
+  guardrails_off?: string[];
 }
 
 export interface DocumentDetail {
@@ -247,6 +249,8 @@ export interface SpaceDetail extends Versions {
   chunker: string;
   chunk_size: number | null;
   chunk_overlap: number | null;
+  guardrails: string[];
+  guardrails_off?: string[];
   chunk_effective: { size: number | null; overlap: number | null };
   sources: { type: string; target: string | null }[];
   last_sync: SpaceStatus['last_sync'];
