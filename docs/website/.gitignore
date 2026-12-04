@@ -5,3 +5,5 @@ build/
 docs/reference/specification.md
 docs/releases.md
 docs/research/paper.md
+.env
+.netlify/
