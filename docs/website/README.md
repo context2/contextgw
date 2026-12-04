@@ -39,7 +39,7 @@ A broken link or broken Markdown link fails the build. A broken anchor only warn
 | `docusaurus.config.js` | Site settings, navbar and footer |
 | `src/pages/` | The landing page |
 | `src/css/custom.css` | Theme colours and global styles |
-| `static/` | Files copied as they are, including `CNAME` and the logo |
+| `static/` | Files copied as they are, such as the logo |
 | `scripts/sync.mjs` | Generates the specification and releases pages |
 
 ## Generated pages
@@ -56,9 +56,5 @@ A broken link or broken Markdown link fails the build. A broken anchor only warn
 
 ## Deploy
 
-`npm run build` writes a static site to `build/`. Publish that directory with any static host and point
-`cxt2.xyz` at it. `static/CNAME` is copied into the build, which GitHub Pages uses for the custom domain.
-
-`.github/workflows/website.yml` builds the site and publishes it to GitHub Pages on pushes to `main`. Once, in the
-repository settings, set Pages to deploy from GitHub Actions, set the custom domain to `cxt2.xyz`, and point the
-domain's DNS records at GitHub Pages.
+Netlify builds the site from `netlify.toml` at the repository root: base `docs/website`, command `npm run build`,
+publish directory `build`. Add `cxt2.xyz` as the custom domain in Netlify and point its DNS records there.
