@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Anchor, Button, Divider, PasswordInput, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
-import { type Health, session, useApi } from '../api';
+import { session } from '../api';
 import { CodeBlock, useTitle } from '../ui';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
@@ -20,7 +20,6 @@ async function verify(token: string): Promise<string | null> {
 }
 
 export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
-  const health = useApi<Health>('/health');
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +40,6 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     onSignedIn();
   };
 
-  const up = health.data?.status === 'ok';
   return (
     <div className="signin">
       <div className="signin-top">
@@ -73,10 +71,6 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         </form>
       </main>
       <footer className="signin-foot">
-        <span className="health" style={{ cursor: 'default', padding: 0 }}>
-          <i className={`dot tone-${health.error ? 'danger' : !health.data ? 'neutral' : up ? 'success' : 'warning'}`} aria-hidden="true" />
-          {health.error ? 'Gateway unreachable' : !health.data ? 'Checking gateway' : up ? `Gateway operational · v${health.data.version}` : 'Gateway degraded'}
-        </span>
         <Anchor size="xs" c="dimmed" href="https://github.com/thev1ndu/cx/blob/main/docs/reference.md" target="_blank" rel="noreferrer">
           Documentation
         </Anchor>
