@@ -12,7 +12,7 @@ export const useGo = () => useContext(Navigation);
 
 export function useTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} · CXT2`;
+    document.title = `${title} / CXT2`;
   }, [title]);
 }
 

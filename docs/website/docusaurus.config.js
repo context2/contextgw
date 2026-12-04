@@ -5,6 +5,7 @@ const repo = 'https://github.com/context2/cx';
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
   title: 'CXT2',
+  titleDelimiter: '/',
   tagline: 'Permission-aware context for AI agents',
   favicon: 'img/logo.svg',
   url: 'https://cxt2.xyz',
