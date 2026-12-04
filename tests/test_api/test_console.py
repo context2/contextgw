@@ -179,7 +179,7 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
     sample = "mail jane.doe@example.com, key AKIAIOSFODNN7EXAMPLE"
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
-        assert view["active"] == ["secrets-redaction", "prompt-injection-scan"]
+        assert view["active"] == cfg.guardrails and "exfiltration-links" in view["active"]
         assert {"secrets-redaction", "pii-redaction", "presidio-pii"} <= {g["name"] for g in view["available"]}
         assert all(g["description"] for g in view["available"])  # every guardrail explains itself in the console
         tried = c.post(f"{BASE}/guardrails/try", json={"text": sample}, headers=admin).json()
