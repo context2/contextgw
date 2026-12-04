@@ -7,7 +7,7 @@ import { Check, ChevronDown, ChevronUp, GripVertical, Lock, Pencil, Play, Plus, 
 import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
 import { api, type GuardrailLayer, type Guardrails as View, type SecuritySettings, useApi } from '../api';
 import { Grants } from './SpaceForm';
-import { CodeBlock, Confirm, type ConfirmState, EmptyBlock, ErrorBlock, type Notify, Page, matches, notify } from '../ui';
+import { CodeBlock, Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, matches, notify } from '../ui';
 import { routeHref } from '../ui/context';
 import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
@@ -69,7 +69,7 @@ export default function Guardrails({ id }: { id?: string }) {
         const layer = layers.find((l) => l.id === tab);
         if (!layer) return <ErrorBlock error={`There is no layer called ${tab}.`} />;
         return editing === layer.id ? (
-          <LayerForm layer={layer} settings={view.data.settings} notify={notify}
+          <LayerForm layer={layer} settings={view.data.settings}
             onDone={(changed) => { setEditing(null); if (changed) view.reload(); }} />
         ) : <LayerView layer={layer} onEdit={layer.id === 'identity' || layer.id === 'authorization' || layer.id === 'request'
           ? () => setEditing(layer.id) : undefined} />;
@@ -313,8 +313,8 @@ function FormSection({ title, description, children }: { title: string; descript
   );
 }
 
-function LayerForm({ layer, settings, notify, onDone }: {
-  layer: GuardrailLayer; settings: SecuritySettings; notify: Notify; onDone: (changed: boolean) => void;
+function LayerForm({ layer, settings, onDone }: {
+  layer: GuardrailLayer; settings: SecuritySettings; onDone: (changed: boolean) => void;
 }) {
   const [d, setD] = useState<Draft>({ ...settings, webhook_on: settings.webhook_secret_set, webhook_ref: settings.webhook_secret ?? '' });
   const [saving, setSaving] = useState(false);

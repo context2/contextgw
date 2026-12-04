@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { NumberInput, Select, SimpleGrid, Skeleton, TextInput } from '@mantine/core';
-import { type ReactNode, useEffect, useState } from 'react';
+import { NumberInput, Select, Skeleton, TextInput } from '@mantine/core';
+import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
-import { ErrorBlock, Page, Section, notify } from '../ui';
+import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
 import { SaveBar } from '../ui/restart';
 
 interface Runtime {
@@ -69,15 +69,15 @@ export default function RuntimePage() {
     <Page title="Runtime" description={description}>
 
       <Section title="Results" description="How many passages a search returns, and how long answers are cached.">
-        <Grid>
+        <FormGrid>
           {number('max_top_k', 'Maximum results', 'The most a caller can ask for', { min: 1, max: 500 })}
           {number('default_top_k', 'Default results', 'When a caller does not say', { min: 1, max: 500 })}
           {number('cache_ttl', 'Cache (seconds)', 'Per caller, so permissions hold. 0 is off', { min: 0 })}
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Indexing and ranking" description="Sync cadence, keyword matching and the boost for recent content.">
-        <Grid>
+        <FormGrid>
           {number('sync_interval', 'Background sync (seconds)', 'Spaces still sync on webhooks and manual sync. 0 is off', { min: 0 })}
           <Select label="Keyword language" value={d.analyzer} onChange={(v) => v && set('analyzer', v)}
             description={r.installed.multilingual ? 'Word stemming. A change re-indexes every space.' : 'Install the multilingual module for more'}
@@ -86,32 +86,28 @@ export default function RuntimePage() {
           {number('freshness_half_life_days', 'Freshness half-life (days)', 'How fast the boost fades. 0 is off', { min: 0 })}
           {number('freshness_weight', 'Freshness weight', 'How much the boost counts, 0 to 1', { min: 0, max: 1, step: 0.05, decimalScale: 2 })}
           {number('versions_keep', 'Versions kept', 'Per space, plus labelled snapshots. 0 is off', { min: 0, max: 100 })}
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Memory" description="Who shares an agent's memories, and when they are forgotten.">
-        <Grid>
+        <FormGrid>
           <Select label="Owner" description="Whose memories an agent sees when acting for a user" value={d.memory_scope}
             onChange={(v) => v && set('memory_scope', v as Draft['memory_scope'])}
             data={[{ value: 'agent', label: 'Each agent and user pair' }, { value: 'user', label: 'The user, across agents' }]} />
           {number('memory_ttl_days', 'Forget after (days)', 'Untouched memories are forgotten. 0 keeps them', { min: 0 })}
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Evaluation" description="The golden question set Quality scores against.">
-        <Grid>
+        <FormGrid>
           <TextInput label="Golden set" placeholder="examples/eval/golden.yaml" value={d.golden ?? ''}
             description="A YAML file on the gateway host"
             error={d.golden && d.golden === r.golden && !r.golden_exists ? 'File not found on the gateway host' : undefined}
             onChange={(e) => set('golden', e.currentTarget.value.trim() || null)} />
-        </Grid>
+        </FormGrid>
       </Section>
 
       <SaveBar dirty={dirty} saving={saving} ready={ready} onSave={save} onDiscard={() => setD(draftOf(r))} />
     </Page>
   );
-}
-
-function Grid({ children }: { children: ReactNode }) {
-  return <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg">{children}</SimpleGrid>;
 }

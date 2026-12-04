@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Select, SimpleGrid, Skeleton, Switch, TextInput } from '@mantine/core';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Select, Skeleton, Switch, TextInput } from '@mantine/core';
+import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
-import { ErrorBlock, Page, Section, notify } from '../ui';
+import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
 import { RestartBanner, SaveBar } from '../ui/restart';
 
 interface Models {
@@ -100,7 +100,7 @@ export default function ModelsPage() {
       )}
 
       <Section title="Language model" description="An OpenAI-compatible provider, used by every step marked LLM, text-to-SQL and the chat passthrough.">
-        <Grid>
+        <FormGrid>
           <TextInput label="Provider URL" placeholder="https://api.openai.com/v1" description="Empty turns LLM steps off"
             error={shown('llm_upstream')} value={d.llm_upstream ?? ''} onChange={(e) => set('llm_upstream', e.currentTarget.value.trim() || null)} />
           <TextInput label="Model" placeholder="gpt-4o-mini" description="The name the provider expects"
@@ -108,11 +108,11 @@ export default function ModelsPage() {
           <TextInput label="API key" placeholder="env:OPENAI_API_KEY" error={shown('llm_api_key')}
             description={m.llm_api_key_set && !m.llm_api_key ? 'A key is set. Leave empty to keep it.' : 'The variable holding the key, as env:NAME'}
             value={d.llm_api_key ?? ''} onChange={(e) => set('llm_api_key', e.currentTarget.value.trim() || null)} />
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Search" description="How passages are matched, ranked and sized.">
-        <Grid>
+        <FormGrid>
           {choice('embedder', 'Embedding model', m.installed.onnx ? 'Vector and hybrid search. Applies after a restart.' : 'Install the Small Models (onnx) module first',
             [['off', 'Off (keyword only)'], ['default', 'bge-small, int8 (34 MB)', !m.installed.onnx],
               ['custom', m.installed.vector ? 'Custom (sentence-transformers)' : 'Custom (needs the vector module)', !m.installed.vector]])}
@@ -129,22 +129,22 @@ export default function ModelsPage() {
           )}
           {choice('tokenizer', 'Token counting', m.installed.tiktoken ? 'How token budgets are measured' : 'Install tiktoken for exact counts',
             [['chars', 'Approximate (4 chars per token)'], ['tiktoken', 'Exact (tiktoken, 2 MB)', !m.installed.tiktoken]])}
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Indexing" description="Added to documents as they are indexed. A change re-indexes every space.">
-        <Grid>
+        <FormGrid>
           {choice('contextualizer', 'Passage context', llm ? 'What each passage carries from its document' : NEEDS_LLM + ' for LLM context',
             [['lead', 'Title and opening lines'], ['none', 'Nothing'], ['llm', 'LLM-written context', !llm]])}
           {choice('extractor', 'Graph', llm ? 'How related documents are linked' : NEEDS_LLM + ' for LLM entities',
             [['links', 'Links and front-matter'], ['llm', 'Plus LLM entities', !llm]])}
           {choice('summarizer', 'Summaries', llm ? 'An overview passage for long documents' : NEEDS_LLM,
             [['off', 'Off'], ['llm', 'LLM summary of long documents', !llm]])}
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Documents" description="How PDF and Word files are read. A change re-indexes those files.">
-        <Grid>
+        <FormGrid>
           {choice('parsing', 'Parsing', d.parsing === 'docling-serve' ? 'Docling runs as its own service; no PyTorch in the gateway'
             : d.parsing === 'docling' ? 'Docling inside the gateway: heavy (PyTorch)' : 'Text layer per page, no models',
             [['built-in', m.installed.documents ? 'Built-in text (light)' : 'Built-in text (needs the documents module)'],
@@ -159,22 +159,18 @@ export default function ModelsPage() {
             <Switch label="Read scanned pages (OCR)" description="Much slower; only needed for scans and images"
               checked={d.docling_ocr} onChange={(e) => set('docling_ocr', e.currentTarget.checked)} />
           )}
-        </Grid>
+        </FormGrid>
       </Section>
 
       <Section title="Conversations" description="How follow-up questions and memories are handled.">
-        <Grid>
+        <FormGrid>
           {choice('rewriter', 'Follow-up questions', llm ? 'How "and for staging?" becomes a full query' : NEEDS_LLM,
             [['conversation', 'Built-in rewriting'], ['llm', 'LLM rewriting', !llm]])}
           {choice('memory', 'Memory', llm ? 'What agents remember from users' : NEEDS_LLM,
             [['verbatim', 'What users say, near-duplicates replaced'], ['llm', 'Facts an LLM extracts and updates', !llm]])}
-        </Grid>
+        </FormGrid>
       </Section>
       <SaveBar dirty={dirty} saving={saving} onSave={save} onDiscard={() => { setD(draftOf(m)); setTried(false); }} />
     </Page>
   );
-}
-
-function Grid({ children }: { children: ReactNode }) {
-  return <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg">{children}</SimpleGrid>;
 }

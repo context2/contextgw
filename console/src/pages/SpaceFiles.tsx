@@ -3,7 +3,7 @@ import { ActionIcon, Alert, Anchor, Button, Group, Skeleton, Stack, Text, TextIn
 import { FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
 import { useRef, useState } from 'react';
 import { api, type SpaceDetail, useApi, useLive } from '../api';
-import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, type Notify, TimeAgo, useGo } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, TimeAgo, notify, useGo } from '../ui';
 import { StatusBadge } from '../ui/status';
 
 interface Entry { name: string; path: string; modified: string }
@@ -18,7 +18,7 @@ const ACCEPT = '.md,.markdown,.txt,.csv,.html,.htm,.pdf,.docx';
 const MAX_MB = 10;
 const NAME = /^[\w][\w .()+,'&-]{0,99}$/;
 
-export default function SpaceFiles({ space, notify, onConnect }: { space: SpaceDetail; notify: Notify; onConnect: () => void }) {
+export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; onConnect: () => void }) {
   const [folder, setFolder] = useState('');
   const base = `/admin/console/spaces/${encodeURIComponent(space.space_id)}`;
   const view = useApi<Listing>(`${base}/files?folder=${encodeURIComponent(folder)}`);

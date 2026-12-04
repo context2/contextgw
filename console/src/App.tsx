@@ -20,8 +20,7 @@ import Settings from './pages/Settings';
 import SignIn from './pages/SignIn';
 import Spaces from './pages/Spaces';
 import TablesPage from './pages/Tables';
-import { Navigation } from './ui';
-import { BASE, SectionContext, routeHref } from './ui/context';
+import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
 import { AccountMenu, DocsLink, HealthPill, MenuButton, Sidebar, ThemeToggle } from './ui/Shell';
 
@@ -162,7 +161,6 @@ function Console() {
 
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
-  const section = { group: GROUPS.find((g) => g.id === entry.group)?.label ?? '', label: entry.label };
   const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={16} /> }));
   const overlay = small && !collapsed;
   return (
@@ -178,7 +176,7 @@ function Console() {
               onClick={() => setSearching(true)}>
               <Search size={14} />
               <span>Search</span>
-              <kbd className="kbd">{/Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K'}</kbd>
+              <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
             </button>
             <div style={{ flex: 1 }} />
             <HealthPill />
@@ -187,7 +185,7 @@ function Console() {
             <AccountMenu compact={small} />
           </header>
           <main ref={anchor} className="main">
-            <SectionContext.Provider value={section}>
+            <SectionContext.Provider value={entry.label}>
               <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
             </SectionContext.Provider>
           </main>

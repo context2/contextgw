@@ -5,7 +5,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, type Status, useApi, useLive } from '../api';
 import { ErrorBlock, Page, TimeAgo, useGo } from '../ui';
 import { BarList, Donut, Legend, Sparkline, StackedBars } from '../ui/charts';
-import { outcome } from '../ui/outcome';
+import { OUTCOME_TONE, outcome } from '../ui/outcome';
 
 const LIMIT = 1000;
 const HOUR = 3_600_000;
@@ -147,7 +147,7 @@ export default function Overview() {
           <Stack gap={0}>
             {records.slice(0, 6).map((r) => (
               <Group key={r.request_id} gap="md" py={10} wrap="nowrap" style={{ borderTop: '1px solid var(--app-border)' }}>
-                <i className={`dot tone-${r.error ? (r.error === 'forbidden' ? 'warning' : 'danger') : 'success'}`} aria-hidden="true" />
+                <i className={`dot tone-${OUTCOME_TONE[outcome(r)]}`} aria-hidden="true" />
                 <Text size="sm" style={{ flex: 1, minWidth: 0 }} truncate>
                   <b style={{ fontWeight: 500 }}>{r.agent}</b> <span style={{ color: 'var(--app-muted)' }}>called</span>{' '}
                   <span className="mono">{r.op}</span>

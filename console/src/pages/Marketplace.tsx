@@ -48,17 +48,16 @@ function usage(m: Plugin): Use {
 }
 
 type State = 'active' | 'installed' | 'needed' | 'missing';
-const status = (m: { active: boolean; installed: boolean }): State =>
+export const statusOf = (m: { active: boolean; installed: boolean }): State =>
   (m.active && !m.installed ? 'needed' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
-const RANK: Record<State, number> = { needed: 0, active: 1, installed: 2, missing: 3 };
+export const RANK: Record<State, number> = { needed: 0, active: 1, installed: 2, missing: 3 };
 export const STATUS_FILTER = [
   { value: 'all', label: 'Any status' }, { value: 'active', label: 'In use' }, { value: 'installed', label: 'Installed' },
   { value: 'missing', label: 'Not installed' }, { value: 'needed', label: 'Needed, not installed' },
 ];
-export const statusOf = status;
 
 export function StatusChip({ active, installed }: { active: boolean; installed: boolean }) {
-  const s = status({ active, installed });
+  const s = statusOf({ active, installed });
   if (s === 'needed') {
     return <Tooltip label="Configured but not installed, so it cannot run"><span><StatusBadge tone="warning">Needs install</StatusBadge></span></Tooltip>;
   }
@@ -67,7 +66,7 @@ export function StatusChip({ active, installed }: { active: boolean; installed: 
   return <Text size="sm" c="dimmed" component="span">Not installed</Text>;
 }
 
-const installBody = 'CXT2 runs pip install on the gateway server. It can take a minute, and the packages stay installed.';
+export const INSTALL_BODY = 'CXT2 runs pip install on the gateway server. It can take a minute, and the packages stay installed.';
 
 export default function Marketplace({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/modules');
@@ -81,11 +80,11 @@ export default function Marketplace({ id }: { id?: string }) {
 
   const inScope = plugins
     .filter((m) => category === 'all' || categoryOf(m.kind) === category)
-    .filter((m) => state === 'all' || status(m) === state || (state === 'installed' && m.installed));
+    .filter((m) => state === 'all' || statusOf(m) === state || (state === 'installed' && m.installed));
   const list = useListing(inScope, {
     search: (m) => [m.name, displayName(m.name), m.kind, m.description, info(m).summary, m.extra],
     sorts: {
-      status: (m) => `${RANK[status(m)]}${displayName(m.name).toLowerCase()}`,
+      status: (m) => `${RANK[statusOf(m)]}${displayName(m.name).toLowerCase()}`,
       name: (m) => displayName(m.name).toLowerCase(),
     },
     sort: ['status', 'asc'],
@@ -101,7 +100,7 @@ export default function Marketplace({ id }: { id?: string }) {
     if (done) view.refresh();
   };
   const install = (extra: string) => setConfirm({
-    title: `Install the ${extra} module?`, label: 'Install', body: installBody,
+    title: `Install the ${extra} module?`, label: 'Install', body: INSTALL_BODY,
     run: async () => {
       setInstalling(extra);
       await notify(api('/admin/console/modules/install', 'POST', { extra }), `Installed the ${extra} module`);

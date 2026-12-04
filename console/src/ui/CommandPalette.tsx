@@ -2,8 +2,9 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Database, Plus, Search } from '../icons';
 import { type Status, useApi } from '../api';
+import { IS_MAC } from './context';
 
-export interface PaletteEntry { id: string; group: string; label: string; hint?: string; icon: ReactNode; run: () => void }
+interface PaletteEntry { id: string; group: string; label: string; hint?: string; icon: ReactNode; run: () => void }
 
 const rank = (label: string, query: string) => {
   const text = label.toLowerCase();
@@ -111,7 +112,7 @@ export function CommandPalette({ pages, go, onClose }: {
           <span><kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd> move</span>
           <span><kbd className="kbd">↵</kbd> open</span>
           <span><kbd className="kbd">esc</kbd> close</span>
-          <span style={{ marginLeft: 'auto' }}><kbd className="kbd">/</kbd> or <kbd className="kbd">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd> to search</span>
+          <span style={{ marginLeft: 'auto' }}><kbd className="kbd">/</kbd> or <kbd className="kbd">{IS_MAC ? '⌘' : 'Ctrl'} K</kbd> to search</span>
         </div>
       </div>
     </div>

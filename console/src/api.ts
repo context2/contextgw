@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const TOKEN = 'cx.console.token';
 
-export interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
+interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
 
 export const session = {
   token: () => sessionStorage.getItem(TOKEN) ?? '',
@@ -109,7 +109,7 @@ export function useLive(onChange: () => void) {
   }, []);
 }
 
-export interface SpaceStatus {
+interface SpaceStatus {
   space_id: string;
   name?: string;
   description?: string;

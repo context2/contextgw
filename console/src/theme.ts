@@ -75,7 +75,6 @@ export const resolver: CSSVariablesResolver = () => ({
     '--app-bg': '#fafafa',
     '--app-surface': '#ffffff',
     '--app-border': zinc[2],
-    '--app-accent-text': lime[7],
     '--app-muted': zinc[5],
   },
   dark: {
@@ -83,7 +82,6 @@ export const resolver: CSSVariablesResolver = () => ({
     '--app-bg': dark[9],
     '--app-surface': dark[7],
     '--app-border': dark[5],
-    '--app-accent-text': lime[4],
     '--app-muted': dark[2],
   },
 });

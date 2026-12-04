@@ -4,12 +4,12 @@ import { ActionIcon, Avatar, Badge, Button, Group, Menu, Popover, Stack, Text, T
 import { type ReactNode, useEffect } from 'react';
 import { type Health, session, useApi } from '../api';
 import { BookOpen, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from '../icons';
-import { routeHref } from './context';
+import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import type { Tone } from './status';
 
-export interface NavPage { id: string; label: string; icon: ReactNode; group: string }
-export interface NavGroup { id: string; label: string }
+interface NavPage { id: string; label: string; icon: ReactNode; group: string }
+interface NavGroup { id: string; label: string }
 
 export function Sidebar(props: {
   groups: NavGroup[]; pages: NavPage[]; active: string; collapsed: boolean; overlay: boolean;
@@ -98,7 +98,7 @@ export function ThemeToggle() {
 export function DocsLink() {
   return (
     <Tooltip label="Documentation">
-      <ActionIcon component="a" href="https://github.com/thev1ndu/cx/blob/main/docs/reference.md" target="_blank"
+      <ActionIcon component="a" href={DOCS_URL} target="_blank"
         rel="noreferrer" aria-label="Documentation">
         <BookOpen size={16} />
       </ActionIcon>

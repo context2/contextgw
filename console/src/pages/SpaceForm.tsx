@@ -6,7 +6,7 @@ import {
 import { Braces, FileText, Folder, GitBranch, Globe, Plus, Trash, Upload, X } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
-import { type Notify, Page, Section, notify, useGo } from '../ui';
+import { Page, Section, notify, useGo } from '../ui';
 
 const SOURCES: { type: SourceConfig['type']; label: string; icon: ReactNode; description: string }[] = [
   { type: 'upload', label: 'Uploads', icon: <Upload size={16} />, description: 'Files uploaded in the console.' },
@@ -15,7 +15,7 @@ const SOURCES: { type: SourceConfig['type']; label: string; icon: ReactNode; des
   { type: 'confluence', label: 'Confluence', icon: <Globe size={16} />, description: 'Pages from a Confluence space, with their read restrictions.' },
   { type: 'json', label: 'JSON API', icon: <Braces size={16} />, description: 'Records from any JSON API, mapped to documents.' },
 ];
-const CHUNKERS = [
+export const CHUNKERS = [
   { value: 'headings', label: 'By heading', hint: 'Docs, wikis, runbooks', size: 1600, overlap: 200 },
   { value: 'whole', label: 'Whole document', hint: 'Tickets, threads', size: 8000, overlap: 400 },
   { value: 'code', label: 'By definition', hint: 'Source code', size: 2400, overlap: 0 },
@@ -194,7 +194,7 @@ export default function SpaceForm({ id }: { id?: string }) {
               {!adding && inherited.length === 0 && connectors.length === 0 && (
                 <Text size="sm" c="dimmed">None. Documents can still arrive from uploads or from agents and events that push them.</Text>
               )}
-              <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
+              <AddSource open={adding} onClose={() => setAdding(false)}
                 onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
             </Stack>
           </Section>
@@ -275,7 +275,7 @@ function toSource(type: SourceConfig['type'], d: Draft): SourceConfig {
     headers: keep(d.authorization) ? { Authorization: d.authorization.trim() } : {} };
 }
 
-export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s: SourceConfig) => void; notify: Notify }) {
+export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s: SourceConfig) => void }) {
   const [type, setType] = useState<SourceConfig['type'] | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [test, setTest] = useState<{ ok: boolean; error?: string; documents: { document_id: string; title: string }[] } | null>(null);
@@ -289,7 +289,7 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
     if (!type) return;
     setTesting(true);
     setTest(null);
-    const result = await props.notify(api<NonNullable<typeof test>>('/admin/console/sources/test', 'POST', { source: toSource(type, draft) }),
+    const result = await notify(api<NonNullable<typeof test>>('/admin/console/sources/test', 'POST', { source: toSource(type, draft) }),
       'Connection tested');
     setTest(result ?? null);
     setTesting(false);
