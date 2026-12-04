@@ -98,6 +98,7 @@ Every provider **MUST** implement the core operations. Optional operations **MAY
 | `remember` | MAY | Keep facts and preferences the user states, as the caller's memories |
 | `recall` | MAY | The caller's memories, most relevant first |
 | `forget` | MAY | Delete one or all of the caller's memories |
+| `usage` | MAY | The caller's own request count and token quota |
 
 ### 4.1 `capabilities`
 
@@ -199,6 +200,7 @@ Rules:
 - Every result **MUST** carry enough metadata to cite its source (`source_url` or `document_id`).
 - `score` **SHOULD** be normalised to the range 0 to 1, and is only comparable within one response.
 - `flags` reports guardrail and assembly markers (section 7.3). `truncated` means the content was cut to fit `token_budget`.
+- A provider **SHOULD** bound the size of queries and chat messages, and **MUST** answer an oversized request with `invalid_request`. `cx` accepts 8,000 characters per query, and 2,000 messages or 2,000,000 characters per chat request.
 
 ### 4.4 `fetch_document`
 
@@ -226,7 +228,7 @@ Only readable documents may appear. Links to unreadable documents **MUST** be om
 
 ### 4.7 `augment` (optional)
 
-The request is any chat-completions request, plus an optional `retrieval` object with `spaces`, `mode`, `top_k`, `token_budget`, `expand`, `max_per_document`, `memory` and `remember` (see 4.11). The provider returns the same request with one added message containing cited context. All other fields **MUST** pass through unchanged. The context **MUST** be:
+The request is any chat-completions request, plus an optional `retrieval` object with `spaces`, `mode`, `top_k`, `token_budget`, `expand`, `max_per_document`, `diversity`, `spotlight`, `memory` and `remember` (see 4.11). The provider returns the same request with one added message containing cited context. All other fields **MUST** pass through unchanged. The context **MUST** be:
 
 - filtered to what the principal may read
 - cited as `[n]`
@@ -234,6 +236,8 @@ The request is any chat-completions request, plus an optional `retrieval` object
 - marked where prompt injection is suspected
 
 Providers **SHOULD** resolve follow-up questions from earlier user turns.
+
+`retrieval.spotlight` is `none` (default), `delimit` or `datamark`. It marks the retrieved text with a marker that is random for each request, so a document cannot forge it. A provider **MAY** leave out of the prompt content flagged `possible_prompt_injection` from sources it does not trust.
 
 ### 4.8 Structured tables (optional)
 
@@ -271,7 +275,7 @@ Pushed content **MUST** pass through the same parsing, chunking, embedding and g
 
 Memory lets an agent keep what a user tells it across conversations: preferences, facts about the user, how they work.
 
-- `remember` takes `{ "messages": [chat messages] }` or `{ "messages": "one statement" }`. The provider derives memories from the user's turns. It **MAY** add memories, update or delete existing ones, or change nothing, and returns `{ "memories": [{ "op": "add" | "update" | "delete", "memory_id", "content" }] }`.
+- `remember` takes `{ "messages": [chat messages] }` or `{ "messages": "one statement" }`. The provider derives memories from the user's turns. It **MAY** add memories, update or delete existing ones, or change nothing, and returns `{ "memories": [{ "op": "add" | "update" | "delete", "memory_id", "content" }] }`. A provider **MAY** refuse to store a memory that a guardrail flags, and then reports how many it refused as `rejected`.
 - `recall` takes `{ "query", "top_k", "token_budget" }`, all optional, and returns results in the `search` shape, with the memory ID as `chunk_id`. Without `query`, it lists memories, newest first.
 - `forget` takes `{ "memory_id" }` and returns `{ "forgotten": [ids] }`. Without `memory_id`, it removes every memory of the caller.
 
@@ -283,6 +287,15 @@ Rules:
 - Memories **MUST NOT** appear in `list_spaces`, `search`, `fetch_document`, `graph` or any other knowledge operation.
 - Recalled memories are untrusted content (section 7): guardrails and flags apply.
 - `augment` **SHOULD** add the caller's relevant memories in their own fenced block, unless `retrieval.memory` is `false`. When `retrieval.remember` is `true`, it **MAY** remember the latest user message.
+
+### 4.12 `usage` (optional)
+
+```json
+{ "agent": "dev-assistant", "requests_today": 42, "tokens_per_day": 100000, "tokens_remaining": 87500,
+  "resets_at": 1796428800 }
+```
+
+It reports the caller's own consumption only. `requests_today` counts requests in the current one-day window, and is `null` when the counter store cannot be reached. `tokens_per_day` is `null` when there is no quota; `tokens_remaining` and `resets_at` (Unix seconds) are then absent. The call **MUST NOT** be refused because the quota is used up.
 
 ---
 
@@ -334,6 +347,7 @@ A provider **SHOULD** serve a discovery document at the well-known URI `/.well-k
 | POST | `/documents` | `ingest` |
 | DELETE | `/documents/{document_id}` | `delete_document` |
 | GET | `/health` | `health` |
+| GET | `/usage` | `usage` |
 | POST | `/memories` | `remember` |
 | GET | `/memories` | `recall` (query parameters) |
 | DELETE | `/memories` | `forget` (`?memory_id=`) |
@@ -343,7 +357,7 @@ A provider **SHOULD** serve a discovery document at the well-known URI `/.well-k
 - **A2A:** an agent card at `/.well-known/agent-card.json` and JSON-RPC 2.0 `message/send`. Each answer contains cited text plus the results as data. Malformed requests get JSON-RPC errors (`-32700` parse error, `-32600` invalid request, `-32601` method not found), and notifications get no reply.
 - **Events:** event bindings (for example NATS) **SHOULD** use CloudEvents 1.0: audit records as events of a provider-named type (for example `example.audit`), and pushed changes accepted as plain JSON or as structured or binary CloudEvents.
 - **Webhooks:** a provider that accepts webhooks from source systems **SHOULD** verify Standard Webhooks signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature`), and **MAY** also accept a source's own scheme, such as GitHub's `X-Hub-Signature-256`.
-- **Chat-completions passthrough:** an OpenAI-compatible `/v1/chat/completions` that applies `augment` and then forwards the request to a configured model. Gateways can then point an LLM route at the provider using configuration only.
+- **Chat-completions passthrough:** an OpenAI-compatible `/v1/chat/completions` that applies `augment` and then forwards the request to a configured model. Gateways can then point an LLM route at the provider using configuration only. A provider **SHOULD** run its guardrails on the model's reply, including tool call arguments, and **SHOULD** count the model's tokens against the caller's quota. Checking a streamed reply can mean holding it until it is complete. Flags raised on a reply are returned in a response header (`cx` uses `X-CX-Flags`).
 
 ### 5.4 Errors
 
@@ -423,6 +437,9 @@ Providers **MUST** treat retrieved content as untrusted data, and **SHOULD** fen
 
 - Providers **SHOULD** scan returned content for prompt-injection patterns and flag it rather than silently dropping it.
 - Providers **SHOULD** redact secrets, and **MAY** redact PII.
+- Detectors can be evaded, so consumers **MUST NOT** treat a flag, or its absence, as a security boundary.
+- Providers **SHOULD** refuse outbound calls to cloud metadata and link-local addresses from connectors and plugins.
+- Providers **MAY** keep flagged content out of the index, and **MAY** guard sources they trust less more strictly.
 
 ### 7.3 Flags
 
@@ -436,10 +453,17 @@ Providers **MUST** treat retrieved content as untrusted data, and **SHOULD** fen
 | `link_neutralized` | An external image, script URL or payload-carrying link was removed |
 | `term_redacted` | A configured denylist term or pattern was removed |
 | `truncated` | Content was cut to fit `token_budget` |
+| `unsafe_content` | A safety classifier judged the text harmful |
+| `safety_unchecked` | The safety classifier did not answer, and the provider is set to continue |
+| `guardrail_unchecked` | A remote guardrail did not answer, and the provider is set to continue |
+| `ungrounded_claim` | A model reply makes a claim the retrieved context does not support |
+| `grounding_unchecked` | Grounding of a model reply could not be judged |
+
+Consumers **MUST** accept flags they do not know.
 
 ### 7.4 Audit
 
-Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones. They **SHOULD** record each policy decision, and **MUST NOT** log content, queries or tokens. Streamed audit records **SHOULD** be CloudEvents (section 5.3).
+Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones. They **SHOULD** record each policy decision and the guardrail flags raised, and **MUST NOT** log content, queries or tokens. Streamed audit records **SHOULD** be CloudEvents (section 5.3).
 
 ---
 
@@ -546,6 +570,19 @@ It reports the highest level met. Isolation through ranking, and prompt-injectio
 ---
 
 ## 13. Changes
+
+### Additions to the 0.4.0 draft
+
+All additions are optional for consumers. Providers that bound input sizes now reject requests they accepted before.
+
+| Addition | Where | Why |
+|---|---|---|
+| `usage` operation and `GET /usage` | 4.12, 5.2 | A caller can see its request count and quota |
+| `retrieval.spotlight` on `augment` | 4.7 | Retrieved text is marked with a marker documents cannot forge |
+| `rejected` on `remember` | 4.11 | Flagged memories can be refused |
+| Input size limits | 4.3 | Unbounded input costs the provider and evades detectors |
+| Guardrails and quota on chat passthrough replies | 5.3 | Model output can leak secrets and exfiltration links |
+| Five flags, outbound call, trust and audit rules | 7 | New guardrail layers |
 
 ### 0.3.0 to 0.4.0
 

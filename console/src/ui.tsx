@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, Select, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
@@ -8,7 +8,6 @@ import { ArrowDown, ArrowUp, Check, Copy, RefreshCw, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 
-export { Navigation };
 export const useGo = () => useContext(Navigation);
 
 export function useTitle(title: string) {
@@ -17,7 +16,7 @@ export function useTitle(title: string) {
   }, [title]);
 }
 
-export interface Crumb { label: string; to?: [string, string?] }
+interface Crumb { label: string; to?: [string, string?] }
 const href = ([page, id]: [string, string?]) => routeHref(page, id);
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -50,7 +49,7 @@ export function Page(props: {
         </div>
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
-      {props.tabs && <div className="page-tabs" aria-label={section.label}>{props.tabs}</div>}
+      {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       <Stack gap={32}>{props.children}</Stack>
     </div>
   );
@@ -75,14 +74,13 @@ export function Section({ title, description, actions, children, card = true }: 
   );
 }
 
-export function Stat({ label, value, hint, children }: { label: string; value: ReactNode; hint?: ReactNode; children?: ReactNode }) {
+export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   const text = typeof value === 'string' && value.length > 10;
   return (
     <Card padding="md" h="100%">
       <div className="stat-label">{label}</div>
       <div className="stat-value" data-text={text || undefined} title={typeof value === 'string' ? value : undefined}>{value}</div>
       {hint && <div className="stat-hint">{hint}</div>}
-      {children}
     </Card>
   );
 }
@@ -95,9 +93,9 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-export function Meta({ items, style }: { items: ReactNode[]; style?: CSSProperties }) {
+export function Meta({ items }: { items: ReactNode[] }) {
   const shown = items.filter((item) => item !== null && item !== undefined && item !== false && item !== '');
-  return <span className="meta" style={style}>{shown.map((item, i) => <span key={i}>{item}</span>)}</span>;
+  return <span className="meta">{shown.map((item, i) => <span key={i}>{item}</span>)}</span>;
 }
 
 export function TimeAgo({ iso, action }: { iso?: string | null; action?: ReactNode }) {
@@ -128,33 +126,34 @@ export function CodeBlock({ code, style }: { code: string; style?: CSSProperties
   );
 }
 
-export interface EmptyState { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode }
+interface EmptyState { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode }
 
-export function EmptyBlock({ icon, title, description, action, plain }: EmptyState & { plain?: boolean }) {
-  const body = (
-    <div className="empty">
-      {icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
-      <h3>{title}</h3>
-      {description && <p>{description}</p>}
-      {action && <div style={{ marginTop: 10 }}>{action}</div>}
-    </div>
+export function EmptyBlock({ icon, title, description, action }: EmptyState) {
+  return (
+    <Card padding={0}>
+      <div className="empty">
+        {icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+        <h3>{title}</h3>
+        {description && <p>{description}</p>}
+        {action && <div style={{ marginTop: 10 }}>{action}</div>}
+      </div>
+    </Card>
   );
-  return plain ? body : <Card padding={0}>{body}</Card>;
 }
 
 export function ErrorBlock({ error }: { error: string }) {
   return <Alert color="red" variant="light" title="Something went wrong">{error}</Alert>;
 }
 
-export function LoadingBlock({ rows = 4 }: { rows?: number }) {
+function LoadingBlock() {
   return (
     <Card aria-busy="true" aria-label="Loading">
-      <Stack gap={14}>{Array.from({ length: rows }, (_, n) => <Skeleton key={n} height={14} width={`${90 - n * 12}%`} />)}</Stack>
+      <Stack gap={14}>{Array.from({ length: 4 }, (_, n) => <Skeleton key={n} height={14} width={`${90 - n * 12}%`} />)}</Stack>
     </Card>
   );
 }
 
-export interface ListState { loading: boolean; error?: string; count: number; filtered: number }
+interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
@@ -213,7 +212,6 @@ export function useListing<T>(items: T[], options: {
     setSearch: (value: string) => { setSearchValue(value); setPage(1); },
     setPage,
     setPageSize: (size: number) => { setPageSize(size); setPage(1); },
-    setSort: (key: string, to: Direction) => setSort([key, to]),
     toggleSort: (key: string) => setSort(([c, d]) => [key, c === key && d === 'asc' ? 'desc' : 'asc']),
   };
 }
@@ -221,7 +219,7 @@ export type Listing<T> = ReturnType<typeof useListing<T>>;
 
 export interface Column<T> {
   key: string; title: ReactNode; render: (row: T) => ReactNode; sortable?: boolean; width?: number | string;
-  align?: 'left' | 'right'; hideBelow?: number;
+  align?: 'left' | 'right';
 }
 
 export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label }: {
@@ -309,8 +307,6 @@ export function relativeTime(iso?: string | null): string {
   return 'just now';
 }
 
-export type Notify = typeof notify;
-
 export interface ConfirmState { title: string; body: ReactNode; label: string; run: () => void; danger?: boolean }
 
 export function Confirm({ state, onClose }: { state: ConfirmState | null; onClose: () => void }) {
@@ -325,9 +321,13 @@ export function Confirm({ state, onClose }: { state: ConfirmState | null; onClos
   );
 }
 
-export const grantLabel = (g: string) => (g === '*' ? 'Everyone' : g);
+const grantLabel = (g: string) => (g === '*' ? 'Everyone' : g);
 
 export function Grants({ value, empty = 'No one' }: { value: string[]; empty?: string }) {
   if (!value.length) return <Text size="sm" c="dimmed" component="span">{empty}</Text>;
   return <Group gap={4} component="span">{value.map((g) => <Badge key={g} color="gray" variant="light">{grantLabel(g)}</Badge>)}</Group>;
+}
+
+export function FormGrid({ children }: { children: ReactNode }) {
+  return <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg">{children}</SimpleGrid>;
 }

@@ -11,8 +11,6 @@ from cx.core.model import Embedder
 log = logging.getLogger("cx")
 
 
-
-
 DEFAULT_MODEL = "Xenova/bge-small-en-v1.5"  # bge-small-en-v1.5 as int8 ONNX: 34 MB
 DEFAULT_EMBEDDER = {"type": "onnx", "model": DEFAULT_MODEL, "file": "onnx/model_int8.onnx"}
 DEFAULT_RERANKER = {"type": "onnx", "model": "Xenova/ms-marco-MiniLM-L-6-v2", "file": "onnx/model_int8.onnx"}  # 23 MB
@@ -48,5 +46,3 @@ class CharTokenizer:
 
     def truncate(self, text: str, tokens: int) -> str:
         return text[: tokens * 4]
-
-

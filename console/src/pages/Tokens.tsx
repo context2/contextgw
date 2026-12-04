@@ -17,7 +17,7 @@ interface Issued {
 }
 interface Made { token: string; id: string; subject: string; expires_in: number }
 
-const LIFETIMES = [{ value: '1', label: '1 hour' }, { value: '24', label: '1 day' }, { value: '168', label: '7 days' },
+export const LIFETIMES = [{ value: '1', label: '1 hour' }, { value: '24', label: '1 day' }, { value: '168', label: '7 days' },
   { value: '720', label: '30 days' }];
 const STATUS: Record<Status, { label: string; tone: Tone }> = {
   active: { label: 'Active', tone: 'success' }, expired: { label: 'Expired', tone: 'neutral' }, revoked: { label: 'Revoked', tone: 'danger' },

@@ -1,0 +1,20 @@
+# The OpenTelemetry Collector bundled with Context Gateway: traces go to Jaeger; logs are summarised on stdout.
+receivers:
+  otlp:
+    protocols:
+      http: {endpoint: 0.0.0.0:4318}
+      grpc: {endpoint: 0.0.0.0:4317}
+
+processors:
+  batch: {}
+
+exporters:
+  otlphttp/jaeger:
+    endpoint: http://jaeger:4318
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces: {receivers: [otlp], processors: [batch], exporters: [otlphttp/jaeger]}
+    logs: {receivers: [otlp], processors: [batch], exporters: [debug]}

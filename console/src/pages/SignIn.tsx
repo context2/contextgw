@@ -3,6 +3,7 @@ import { Alert, Anchor, Button, Divider, PasswordInput, Stack, Text, Title } fro
 import { useState } from 'react';
 import { session } from '../api';
 import { CodeBlock, useTitle } from '../ui';
+import { DOCS_URL } from '../ui/context';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 
@@ -71,7 +72,7 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         </form>
       </main>
       <footer className="signin-foot">
-        <Anchor size="xs" c="dimmed" href="https://github.com/thev1ndu/cx/blob/main/docs/reference.md" target="_blank" rel="noreferrer">
+        <Anchor size="xs" c="dimmed" href={DOCS_URL} target="_blank" rel="noreferrer">
           Documentation
         </Anchor>
       </footer>

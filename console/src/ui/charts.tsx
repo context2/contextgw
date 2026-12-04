@@ -2,8 +2,8 @@
 import { routeHref } from './context';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 
-export interface Series { name: string; color: string }
-export interface Bucket { label: string; values: number[]; tick?: string }  // tick: the short axis label, empty for none
+interface Series { name: string; color: string }
+interface Bucket { label: string; values: number[]; tick?: string }  // tick: the short axis label, empty for none
 
 const fill = (color: string) => `rgb(var(${color}))`;
 const count = (n: number) => n.toLocaleString();

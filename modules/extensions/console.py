@@ -20,6 +20,7 @@ from collections import deque
 from pathlib import Path
 from typing import Annotated
 
+import jwt
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,6 +37,7 @@ from cx.extensions import console_models as models
 from cx.extensions import console_runtime as runtime
 from cx.extensions import console_security as security
 from cx.extensions import console_spaces as spaces
+from cx.guardrails import identity
 from cx.guardrails.content import SecretsRedaction, guard
 from cx.providers import resilience
 from cx.providers.resilience import public_url
@@ -71,8 +73,6 @@ EXTRA_INFO = {
     "postgres": ("PostgreSQL Store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
     "qdrant": ("Qdrant Store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
     "nats": ("NATS Events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
-    "valkey": ("Shared Rate Limits", "Share per-agent rate limits and token quotas across replicas through Valkey."),
-    "otel": ("OpenTelemetry", "Export a trace of every operation over OTLP, joined to the caller's trace."),
     "tiktoken": ("Exact Token Counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
     "multilingual": ("Multilingual Search", "Snowball stemming, so keyword search works beyond English."),
     "documents": ("PDF and Word Text", "Reads the text of PDF (page by page) and Word files, with no models."),
@@ -144,10 +144,8 @@ PLUGIN_INFO = {
 # One import per extra that tells whether it is installed.
 PROBES = {"onnx": "onnxruntime", "vector": "sentence_transformers", "train": "datasets",
           "postgres": "psycopg", "qdrant": "qdrant_client",
-          "nats": "nats", "valkey": "redis", "otel": "opentelemetry.sdk", "tiktoken": "tiktoken",
-          "multilingual": "snowballstemmer", "docling": "docling", "documents": "pypdfium2",
-          "presidio": "presidio_analyzer",
-          "quality": "ranx", "conformance": "jsonschema"}
+          "nats": "nats", "tiktoken": "tiktoken", "multilingual": "snowballstemmer", "docling": "docling",
+          "documents": "pypdfium2", "presidio": "presidio_analyzer", "quality": "ranx", "conformance": "jsonschema"}
 
 
 class GuardrailUpdate(rq.Request):
@@ -494,10 +492,6 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None):
-    import jwt
-
-    from cx.guardrails import identity
-
     ttl = ttl_hours * 3600
     token = identity.mint(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
                           iss=ctx.cfg.issuer, ttl=ttl, renews=renews)
@@ -516,8 +510,6 @@ def console_tokens(ctx: Context, p, req) -> dict:
     """Every token issued with this gateway's key set: who it is for, its access, and whether it still works.
     Never the token itself, which is shown once, when issued."""
     ctx.require_admin(p)
-    from cx.guardrails import identity
-
     if not local_keys(ctx.cfg):
         return {"managed": False, "tokens": []}
     now = time.time()
@@ -531,8 +523,6 @@ def console_tokens(ctx: Context, p, req) -> dict:
 def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
     ctx.require_admin(p)
-    from cx.guardrails import identity
-
     if identity.revoke(_issued(ctx), req.id) is None:
         raise CXError("not_found", "no token with that id was issued here")
     return {"id": req.id, "status": "revoked"}
@@ -542,8 +532,6 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
 def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     """Issue a new token with the same subject, groups and user, and revoke the old one."""
     ctx.require_admin(p)
-    from cx.guardrails import identity
-
     entry = identity.tokens(_issued(ctx)).get(req.id)
     if entry is None:
         raise CXError("not_found", "no token with that id was issued here")
@@ -579,10 +567,10 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     space = ctx.cfg.spaces.get(req.space_id)
     if space is None:
         raise CXError("not_found", f"space '{req.space_id}' not found")
-    documents: dict[str, dict] = {}
+    listed: dict[str, dict] = {}
     for chunk in ctx.store.chunks([space.space_id], []):  # no grant filter: admins see every document
         meta = chunk.metadata
-        doc = documents.setdefault(chunk.document_id, {
+        doc = listed.setdefault(chunk.document_id, {
             "document_id": chunk.document_id, "title": meta.get("title") or chunk.document_id,
             "source": meta.get("source"), "source_url": meta.get("source_url"),
             "last_updated": meta.get("last_updated"), "read": chunk.acl.get("read", []), "chunks": 0})
@@ -598,7 +586,7 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
             "managed": "console" if space.space_id in spaces.managed(ctx) else "config",
             "overridden": overridden, "editable_sources": spaces.stored_sources(ctx, space.space_id),
             "inherited_sources": [{"index": i, **_source(s), "kept": i in kept} for i, s in enumerate(own)],
-            "documents": sorted(documents.values(), key=lambda d: d["title"].lower())}
+            "documents": sorted(listed.values(), key=lambda d: d["title"].lower())}
 
 
 # Live updates

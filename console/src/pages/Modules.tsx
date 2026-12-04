@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ListShell, notify, useListing } from '../ui';
 import { displayName } from '../ui/names';
-import { STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
+import { INSTALL_BODY, RANK, STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
 
 type Extra = View['extras'][number];
 const outdated = (x: Extra) => !!x.latest && !!x.version && x.latest !== x.version;
@@ -21,7 +21,7 @@ export function ModulesPanel() {
     setConfirm({
       title: `${update ? 'Update' : 'Install'} the ${extra.name} module${extra.latest ? ` ${extra.latest}` : ''}?`,
       label: update ? 'Update' : 'Install',
-      body: 'CXT2 runs pip install on the gateway server. It can take a minute, and the packages stay installed.',
+      body: INSTALL_BODY,
       run: async () => {
         setInstalling(extra.name);
         const version = extra.latest ?? undefined;
@@ -37,7 +37,7 @@ export function ModulesPanel() {
   const extras = all.filter((x) => status === 'all' || statusOf(x) === status || (status === 'installed' && x.active));
   const list = useListing(extras, {
     search: (x) => [x.name, x.title, x.description, ...x.enables, ...x.packages],
-    sorts: { name: (x) => x.title.toLowerCase(), status: (x) => `${statusOf(x) === 'needed' ? 0 : x.active ? 1 : x.installed ? 2 : 3}${x.title.toLowerCase()}` },
+    sorts: { name: (x) => x.title.toLowerCase(), status: (x) => `${RANK[statusOf(x)]}${x.title.toLowerCase()}` },
     sort: ['status', 'asc'],
     pageSize: 25,
   });

@@ -9,18 +9,17 @@ import SpaceGuardrails from './SpaceGuardrails';
 import { type ReactNode, useState } from 'react';
 import { api, type SourceConfig, type SpaceDetail, useApi, useLive } from '../api';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Meta, type Notify, Page,
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Meta, Page,
   Section, TimeAgo, notify, useGo, useListing,
 } from '../ui';
 import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
-import { AddSource, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
+import { AddSource, CHUNKERS, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
 
 type Doc = SpaceDetail['documents'][number];
-const CHUNKERS: Record<string, string> = { headings: 'By heading', whole: 'Whole document', code: 'By definition' };
 
 export default function SpaceView({ id }: { id: string }) {
   const view = useApi<SpaceDetail>(`/admin/console/spaces/${encodeURIComponent(id)}`);
@@ -115,10 +114,10 @@ export default function SpaceView({ id }: { id: string }) {
             ]} />
           )}
           {tab === 'documents' && <Documents space={space} onRefresh={view.refresh} />}
-          {tab === 'files' && <SpaceFiles space={space} notify={notify} onConnect={connectUploads} />}
-          {tab === 'sources' && <Sources space={space} notify={notify} onChange={view.refresh} onReset={reset} />}
+          {tab === 'files' && <SpaceFiles space={space} onConnect={connectUploads} />}
+          {tab === 'sources' && <Sources space={space} onChange={view.refresh} onReset={reset} />}
           {tab === 'guardrails' && <SpaceGuardrails space={space} onSaved={view.refresh} />}
-          {tab === 'versions' && <Versions space={space} notify={notify} onChange={view.reload} />}
+          {tab === 'versions' && <Versions space={space} onChange={view.reload} />}
           {tab === 'access' && (
             <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
               onDelete={async () => {
@@ -181,7 +180,7 @@ function Documents({ space, onRefresh }: { space: SpaceDetail; onRefresh: () => 
   );
 }
 
-function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Notify; onChange: () => void }) {
+function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => void }) {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const path = (action: string) => `/admin/spaces/${encodeURIComponent(space.space_id)}/${action}`;
   const act = async (action: string, success: string) => {
@@ -229,8 +228,8 @@ function Versions({ space, notify, onChange }: { space: SpaceDetail; notify: Not
   );
 }
 
-function Sources({ space, notify, onChange, onReset }: {
-  space: SpaceDetail; notify: Notify; onChange: () => void; onReset: () => void;
+function Sources({ space, onChange, onReset }: {
+  space: SpaceDetail; onChange: () => void; onReset: () => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -266,7 +265,7 @@ function Sources({ space, notify, onChange, onReset }: {
       }>
       <Stack gap="md">
         {adding && (
-          <AddSource open={adding} onClose={() => setAdding(false)} notify={notify}
+          <AddSource open={adding} onClose={() => setAdding(false)}
             onAdd={(s) => { setAdding(false); save({ sources: [...space.editable_sources, s] }, `Connected ${sourceInfo(s.type).label}, syncing now`); }} />
         )}
         {failed.length > 0 && <Alert color="red" variant="light">The last sync could not read {failed.join(', ')}.</Alert>}
@@ -354,7 +353,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
           <Fact title="Write" hint="Ingest and delete"><Grants value={space.write} empty="No one (sync only)" /></Fact>
           <Fact title="Chunking" hint="How documents are split">
             <Text size="sm">
-              {CHUNKERS[space.chunker] ?? space.chunker}
+              {CHUNKERS.find((c) => c.value === space.chunker)?.label ?? space.chunker}
               {size != null && <Text span c="dimmed" size="sm">{` · ${size.toLocaleString()} chars, ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap`}</Text>}
             </Text>
           </Fact>

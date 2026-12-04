@@ -4,11 +4,10 @@ import { Braces, ExternalLink, Globe, KeyRound } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
 import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
+import { LIFETIMES } from './Tokens';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number };
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
-const LIFETIMES = [{ value: '1', label: '1 hour' }, { value: '24', label: '1 day' }, { value: '168', label: '7 days' },
-  { value: '720', label: '30 days' }];
 
 const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
   { title: 'Search', text: 'Ranked, cited passages across readable spaces.', tools: ['search'] },

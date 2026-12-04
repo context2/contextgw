@@ -8,6 +8,7 @@ from typing import Protocol
 from uuid import uuid4
 
 VERSION = "0.0.7"  # this product
+ISO = "%Y-%m-%dT%H:%M:%SZ"  # timestamp format of stored metadata, always UTC
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503}
@@ -77,7 +78,7 @@ class Chunk:
     seq: int = 0
 
 
-# Plugin interfaces: swap any component without changing the API (stores: see stores.base).
+# Plugin interfaces: swap any component without changing the API (stores: see BaseStore in cx.db.models).
 
 class Connector(Protocol):
     name: str

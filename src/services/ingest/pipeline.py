@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from cx.api.v1.schemas import IngestRequest
 from cx.core import plugins
 from cx.core.config import Config, Space
-from cx.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
+from cx.core.model import ISO, Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
 from cx.db.crud import BaseStore
 from cx.db.models import configure, index_text
 from cx.guardrails.content import SecretsRedaction, guard
@@ -127,7 +127,7 @@ class Pipeline:
     def push(self, req: IngestRequest, source: str = "push") -> int:
         """Index a document pushed by a client or an event, through the same pipeline as connectors."""
         raw = req.content.encode()
-        metadata = {"last_updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **req.metadata}
+        metadata = {"last_updated": datetime.now(UTC).strftime(ISO), **req.metadata}
         # Provenance is set last, so a writer's metadata cannot forge it.
         metadata["source"] = source
         metadata["source_url"] = f"cx://{req.space_id}/{req.document_id}"
@@ -148,7 +148,7 @@ class Pipeline:
             return sum(self._sync(space, force) for space in chosen)
 
     def _sync(self, space: Space, force: bool) -> int:
-        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = datetime.now(UTC).strftime(ISO)
         keep = self.cfg.versions_keep
         if self.store.versions(space.space_id)["pinned"]:
             self.status[space.space_id] = {"synced_at": now, "pinned": True}
@@ -186,6 +186,7 @@ class Pipeline:
         if held := self.quarantined.get(space.space_id):
             self.status[space.space_id]["quarantined"] = sorted(held)
         return written
+
 
 def sync(store: BaseStore, cfg: Config, embedder: Embedder | None = None) -> int:
     return Pipeline(cfg, store, embedder).sync()

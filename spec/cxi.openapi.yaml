@@ -110,6 +110,12 @@ paths:
       responses:
         "200": {description: The SQL written and its rows., content: {application/json: {schema: {$ref: "#/components/schemas/Rows"}}}}
         default: {$ref: "#/components/responses/Problem"}
+  /usage:
+    get:
+      operationId: usage
+      responses:
+        "200": {description: The caller's request count and token quota., content: {application/json: {schema: {$ref: "#/components/schemas/AgentUsage"}}}}
+        default: {$ref: "#/components/responses/Problem"}
   /memories:
     post:
       operationId: remember
@@ -181,11 +187,20 @@ components:
       enum: [invalid_request, unauthenticated, forbidden, not_found, rate_limited, internal, unavailable]
     Flag:
       type: string
-      description: Known flags are possible_prompt_injection, secret_redacted, pii_redacted, hidden_text_removed, markup_removed, link_neutralized, term_redacted and truncated. Others may appear.
+      description: Known flags are possible_prompt_injection, secret_redacted, pii_redacted, hidden_text_removed, markup_removed, link_neutralized, term_redacted, truncated, unsafe_content, safety_unchecked, guardrail_unchecked, ungrounded_claim and grounding_unchecked. Others may appear.
     Usage:
       type: object
       required: [tokens_returned]
       properties: {tokens_returned: {type: integer, minimum: 0}}
+    AgentUsage:
+      type: object
+      required: [agent, tokens_per_day]
+      properties:
+        agent: {type: string}
+        requests_today: {type: [integer, "null"], minimum: 0}
+        tokens_per_day: {type: [integer, "null"], minimum: 1}
+        tokens_remaining: {type: integer, minimum: 0}
+        resets_at: {type: integer}
     Metadata:
       type: object
       description: Citation metadata. Every result carries `source_url` or a `document_id` to cite.
@@ -423,6 +438,7 @@ components:
               memory_id: {type: string}
               content: {type: string}
               flags: {type: array, items: {$ref: "#/components/schemas/Flag"}}
+        rejected: {type: integer, minimum: 1, description: Memories a guardrail refused to store.}
         request_id: {type: string}
     Forgotten:
       type: object

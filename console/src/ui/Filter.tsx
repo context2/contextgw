@@ -4,7 +4,7 @@ import { Anchor, Button, Checkbox, Group, Popover, ScrollArea, Stack, Text, Text
 import { useState } from 'react';
 import { ChevronDown, Search } from '../icons';
 
-export interface FilterOption { value: string; label?: string }
+interface FilterOption { value: string; label?: string }
 
 export function Filter({ label, options, value, onChange, all }: {
   label: string; options: (string | FilterOption)[]; value: string[]; onChange: (v: string[]) => void; all?: string;

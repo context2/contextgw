@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A Kubernetes deployment in `deploy/k8s`: the gateway pod with OPA and OpenTelemetry Collector sidecars, and
+  Valkey and Jaeger beside it.
 - Guardrails, described in `docs/guardrails.md`: an outbound address guard, checks on chat passthrough replies,
   input size limits, per-user rate limits, an ONNX injection classifier, safety-classifier and remote guardrails,
   quarantine at ingest, a memory write gate, source trust levels, spotlighting, flags in the audit log, look-alike

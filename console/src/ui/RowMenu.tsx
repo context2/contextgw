@@ -3,7 +3,7 @@
 import { ActionIcon, Tooltip } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-export interface RowAction { key: string; label: string; icon: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void }
+interface RowAction { key: string; label: string; icon: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void }
 
 export function RowMenu({ actions, label }: { actions: RowAction[]; label: string }) {
   return (

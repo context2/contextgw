@@ -7,7 +7,7 @@ import { toYaml } from './yaml';
 
 type Format = 'json' | 'yaml';
 
-export function ConfigDrawer({ title, value, visible, onClose }: {
+function ConfigDrawer({ title, value, visible, onClose }: {
   title: string; value: unknown; visible: boolean; onClose: () => void;
 }) {
   const [format, setFormat] = useState<Format>('yaml');

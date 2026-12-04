@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from cx.core.model import Chunk, CXError
+from cx.core.model import ISO, Chunk, CXError
 
 K1, B, RRF_K = 1.2, 0.75, 60
 _WORD = re.compile(r"\w+")
@@ -74,9 +74,13 @@ def index_text(chunk: Chunk) -> str:
     return f"{context}\n{chunk.text}" if context else chunk.text
 
 
-def diversify(hits: list[tuple[Chunk, float]], top_k: int, per_document: int | None = None,
-              threshold: float = 0.8) -> list[tuple[Chunk, float]]:
-    """Drop near-duplicates (term-set Jaccard >= threshold) and cap results per document."""
+def _jaccard(a: set, b: set) -> float:
+    return len(a & b) / (len(a | b) or 1)
+
+
+def diversify(hits: list[tuple[Chunk, float]], top_k: int,
+              per_document: int | None = None) -> list[tuple[Chunk, float]]:
+    """Drop near-duplicates (term-set Jaccard >= 0.8) and cap results per document."""
     kept = []
     seen = []  # the term sets of kept chunks
     per_doc: dict[str, int] = {}
@@ -84,7 +88,7 @@ def diversify(hits: list[tuple[Chunk, float]], top_k: int, per_document: int | N
         words = set(terms(chunk.text.partition("\n\n")[2] or chunk.text))
         if per_document and per_doc.get(chunk.document_id, 0) >= per_document:
             continue
-        if any(len(words & s) / (len(words | s) or 1) >= threshold for s in seen):
+        if any(_jaccard(words, s) >= 0.8 for s in seen):
             continue
         kept.append((chunk, score))
         seen.append(words)
@@ -108,12 +112,9 @@ def mmr(hits: list[tuple[Chunk, float]], top_k: int, diversity: float) -> list[t
     pool = [(chunk, score, set(terms(chunk.text))) for chunk, score in hits]
     picked = []
 
-    def similarity(a: set, b: set) -> float:
-        return len(a & b) / (len(a | b) or 1)
-
     def gain(item: tuple) -> float:
         _, score, words = item
-        novelty = max((similarity(words, earlier[2]) for earlier in picked), default=0.0)
+        novelty = max((_jaccard(words, earlier[2]) for earlier in picked), default=0.0)
         return (1 - diversity) * score / top - diversity * novelty
 
     while pool and len(picked) < top_k:
@@ -294,7 +295,7 @@ class BaseStore(ABC):
         before = self._read(space)
         record["active"] = built.split("@")[1]
         record["versions"].append({"version": record["active"], "label": None, "documents": self._stats(built, [])[0],
-                                   "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")})
+                                   "created": datetime.now(UTC).strftime(ISO)})
         # Keep `keep` versions counting the new one; older unlabelled ones go, oldest first. Labels are never pruned.
         unlabeled = [v for v in record["versions"] if not v["label"] and v["version"] != record["active"]]
         excess = max(len(unlabeled) - keep + 1, 0)

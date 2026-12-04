@@ -31,7 +31,7 @@ tests/
 examples/
   knowledge/           sample spaces: engineering (guide, incident review, release-log.csv), company
   eval/                golden question set
-deploy/                compose.yaml, gateways/ (one compose stack per gateway), k8s/ (reserved)
+deploy/                compose.yaml, gateways/ (one compose stack per gateway), k8s/ (Kubernetes spec)
 scripts/               smoke.sh: a gateway stack end to end; bench.py measures the stores
 console/               the web console: React and Oxygen UI, served at /console (make console)
 ```
