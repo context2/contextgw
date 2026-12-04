@@ -32,8 +32,6 @@ class NoContextualizer:
         return ""
 
 
-
-
 # Extractors: entities ("type:name") and links to other documents, for the knowledge graph.
 
 class LinkExtractor:
@@ -63,8 +61,6 @@ class LinkExtractor:
         return {"entities": entities, "links": links}
 
 
-
-
 # Rewriters: turn a conversation into one standalone search query.
 
 class ConversationRewriter:
@@ -76,9 +72,3 @@ class ConversationRewriter:
         if len(questions) > 1 and follow_up:
             return f"{questions[-2]} {last}"
         return last
-
-
-
-
-# Summarizers: one overview chunk for long documents, so broad questions find it.
-

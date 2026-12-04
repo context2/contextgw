@@ -80,5 +80,3 @@ class CsvParser:
             sections.append({"heading_path": [doc.title, f"rows {start + 1}-{start + len(lines)}"],
                              "text": f"columns: {', '.join(header)}\n" + "\n".join(lines)})
         return {"title": doc.title, "sections": sections}
-
-

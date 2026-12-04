@@ -13,8 +13,7 @@ import tempfile
 import time
 
 from cx.core.model import Chunk
-from cx.db.crud import SqliteStore
-from cx.providers.sql import PostgresStore
+from cx.providers.sql import PostgresStore, SqliteStore
 
 WORDS = [f"term{i}" for i in range(5000)]
 DIMS = 64

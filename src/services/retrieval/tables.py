@@ -14,6 +14,7 @@ from cx.core.model import CXError
 from cx.db.crud import BaseStore
 
 READ_ONLY = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION}
+QUERY_SECONDS = 2.0  # a query running longer is aborted
 
 
 def table_name(space_id: str, document_id: str) -> str:
@@ -76,7 +77,7 @@ class Tables:
         return out
 
     @staticmethod
-    def query(tables: dict, sql: str, max_rows: int = 200, timeout: float = 2.0) -> dict:
+    def query(tables: dict, sql: str, max_rows: int = 200) -> dict:
         db = sqlite3.connect(":memory:")
         for name, (_, _, path) in tables.items():
             header, rows = _load(path, path.stat().st_mtime)
@@ -90,7 +91,7 @@ class Tables:
         def read_only(action: int, *_) -> int:
             return sqlite3.SQLITE_OK if action in READ_ONLY else sqlite3.SQLITE_DENY
 
-        deadline = time.monotonic() + timeout
+        deadline = time.monotonic() + QUERY_SECONDS
 
         def too_slow() -> int:  # a non-zero answer aborts the query
             return int(time.monotonic() > deadline)

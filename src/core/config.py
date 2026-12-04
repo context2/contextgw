@@ -169,14 +169,9 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if jwks != "auto":
         jwks = file(jwks)
     cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"), **given)
-    cfg.db = file(cfg.db)
-    cfg.audit = file(cfg.audit)
-    cfg.url = file(cfg.url)
-    cfg.golden = file(cfg.golden)
-    cfg.console_path = file(cfg.console_path)
-    cfg.console_spaces_file = file(cfg.console_spaces_file)
-    cfg.console_files_root = file(cfg.console_files_root)
-    cfg.console_uploads_dir = file(cfg.console_uploads_dir)
+    for key in ("db", "audit", "url", "golden", "console_path", "console_spaces_file", "console_files_root",
+                "console_uploads_dir"):
+        setattr(cfg, key, file(getattr(cfg, key)))
     cfg.embedder = model(cfg.embedder)
     cfg.sync_interval = int(cfg.sync_interval)
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")

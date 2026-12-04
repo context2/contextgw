@@ -27,8 +27,8 @@ def create_app(lifespan) -> FastAPI:
         return problem(request, e)
 
     @app.exception_handler(RequestValidationError)
-    async def bad_request(_: Request, e: RequestValidationError):
+    async def bad_request(request: Request, e: RequestValidationError):
         detail = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())
-        return await api_error(_, CXError("invalid_request", detail))
+        return problem(request, CXError("invalid_request", detail))
 
     return app

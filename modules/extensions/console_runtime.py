@@ -24,6 +24,7 @@ from cx.core.config import Config
 from cx.core.model import CXError
 from cx.db.models import configure
 from cx.extensions.console_spaces import read_file, save_setting
+from cx.guardrails import identity
 from cx.guardrails.content import guard
 from cx.guardrails.request import RateLimiter
 from cx.services import memory
@@ -253,7 +254,6 @@ def conformance(ctx: Context, base_url: str, token: str) -> dict:
     from cx.extensions.conformance import run
     restricted = None
     if ctx.cfg.jwks and "://" not in ctx.cfg.jwks and Path(ctx.cfg.jwks).exists():
-        from cx.guardrails import identity
         restricted = identity.mint(Path(ctx.cfg.jwks).parent, "conformance-restricted", aud=ctx.cfg.audience,
                                    iss=ctx.cfg.issuer, ttl=600)
     checks = run(base_url, token, restricted)
