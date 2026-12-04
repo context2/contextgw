@@ -1,0 +1,90 @@
+---
+title: Tokens
+---
+
+Every call to Context Gateway, and every console sign-in, needs a bearer token. For local development, the gateway signs tokens with its own key set. A production deployment should take OAuth 2.0 tokens from your [identity provider](identity-provider.md).
+
+## Local key set
+
+When `identity.jwks` names a local file that does not exist, any `cx` command creates the key pair beside it (`.cx/private.pem` and `.cx/jwks.json`).
+
+:::warning
+Anyone who can read `private.pem`, or run commands where it lives, can mint a token with any identity, including an admin.
+:::
+
+Run the commands below from the repository root, after:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e .
+```
+
+## Admin token for the console
+
+```bash
+.venv/bin/cx token console-admin --group admins
+make token ADMIN=me TTL=28800        # the same, for 8 hours
+```
+
+Open `http://localhost:8080/console` and paste the token. It works because `cx.yaml` names the admins:
+
+```yaml
+admin: [group:admins]   # may call the admin API and use the console
+```
+
+Any token carrying a grant on that list is an admin. If you change the list, mint with a matching `--group`. `console-admin` is only the token's subject; any name works. The console must be [built and enabled](console.md).
+
+## Agent token
+
+```bash
+TOKEN=$(.venv/bin/cx token dev-assistant --group engineering)
+curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
+```
+
+The token sees only spaces whose `read` grants match its subject (`agent:dev-assistant`) or groups (`group:engineering`).
+
+## Agent acting for a user
+
+```bash
+TOKEN=$(.venv/bin/cx token dev-assistant --act alice)
+```
+
+The agent then sees only what both it and `alice` may read. With `--act`, `--group` names the user's groups; the agent must be granted as `agent:dev-assistant` or `*`. See [Delegated access](../tutorials/delegated-access.md).
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `<sub>` | Who the token is for, such as `dev-assistant` (required) |
+| `--group <name>` | A group; repeatable |
+| `--act <user>` | The end user the agent acts for |
+| `--ttl <seconds>` | Lifetime; default `3600` |
+
+When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
+
+```bash
+.venv/bin/cx token console-admin --group admins --ttl 86400   # one day
+```
+
+`cx token` is for a local key set only. Do not use it when `identity.jwks` is a URL or `auto`.
+
+## In containers
+
+```bash
+docker compose -f deploy/compose.yaml exec provider cx token console-admin --group admins
+kubectl -n cx-system exec deploy/cx -c provider -- cx token console-admin --group admins --ttl 3600
+```
+
+## Issue and revoke in the console
+
+With a local `identity.jwks`, admins can issue agent tokens on the Connect page, and list, renew and revoke them on the Settings page. A token is shown once and never stored.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /cx/v1/admin/console/connect` | Whether tokens can be issued here, plus issuer and audience |
+| `POST /cx/v1/admin/console/tokens` | Issue: `subject`, `groups` (up to 20), `act`, `ttl_hours` (1 to 720, default 24) |
+| `GET /cx/v1/admin/console/tokens` | List issued tokens: `active`, `expired` or `revoked` |
+| `POST /cx/v1/admin/console/tokens/{id}/revoke` | Refuse the token from its next request |
+| `POST /cx/v1/admin/console/tokens/{id}/renew` | Issue a replacement (`ttl_hours`) and revoke the old one |
+
+These calls are admin-only and audited. Tokens minted locally (CLI or console) are recorded by id in `tokens.json` beside the key set, never the token itself. Revocation covers only these; revoke identity provider tokens at the provider.

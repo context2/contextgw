@@ -63,7 +63,7 @@ def test_memory_over_rest(client, auth):
 
 
 def test_admin_usage_and_webhook_routes(client, auth):
-    admin, dev = auth("ops-bot", groups=["cx-admins"]), auth("dev-assistant", groups=["engineering"])
+    admin, dev = auth("ops-bot", groups=["admins"]), auth("dev-assistant", groups=["engineering"])
     assert client.post("/cx/v1/admin/sync?force=true", headers=admin).json()["chunks"] > 0
     assert {s["space_id"] for s in client.get("/cx/v1/admin/status", headers=admin).json()["spaces"]} >= {"company"}
     client.post("/cx/v1/search", json={"query": "deploy"}, headers=dev)
@@ -76,7 +76,7 @@ def test_admin_usage_and_webhook_routes(client, auth):
 
 
 def test_version_routes(client, auth):
-    admin = auth("ops-bot", groups=["cx-admins"])
+    admin = auth("ops-bot", groups=["admins"])
     listed = client.get("/cx/v1/admin/spaces/company/versions", headers=admin).json()
     assert listed["active"] == "v1"  # the startup sync made the first version
     snap = client.post("/cx/v1/admin/spaces/company/snapshot", params={"label": "golden"}, headers=admin).json()

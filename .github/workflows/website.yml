@@ -1,0 +1,34 @@
+name: website
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/website/**, CXI.md, CHANGELOG.md, research/PAPER.md, .github/workflows/website.yml]
+  pull_request:
+    paths: [docs/website/**, CXI.md, CHANGELOG.md, research/PAPER.md, .github/workflows/website.yml]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: docs/website }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: docs/website/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with: { path: docs/website/build }
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

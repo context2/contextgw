@@ -1,0 +1,125 @@
+---
+title: Troubleshooting
+---
+
+Errors are RFC 9457 problem details with a `code` and a `request_id`. Use the `request_id` to find the matching audit record in `storage.audit` (default `.cx/audit.jsonl`). The full list is in [Flags and errors](reference/flags-and-errors.md).
+
+## First checks
+
+```bash
+curl -s localhost:8080/cx/v1/health                                   # status, version, component states
+curl -s localhost:8080/cx/v1/capabilities -H "Authorization: Bearer $TOKEN"   # available search modes
+curl -s localhost:8080/cx/v1/spaces -H "Authorization: Bearer $TOKEN"         # what this token can read
+curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"   # sync status per space
+```
+
+## Authentication (`unauthenticated`, 401)
+
+| Message contains | Cause and fix |
+|---|---|
+| `missing bearer token` | Send `Authorization: Bearer <token>`. Check that a proxy or gateway forwards the header |
+| `Signature has expired` | Mint or obtain a new token. `cx token` defaults to one hour; pass `--ttl` |
+| `Audience` or `issuer` errors | The token's `aud` and `iss` must match `identity.audience` and `identity.issuer` |
+| `no key for kid` or a signature error | The token was signed by another key set. Check `identity.jwks` and which `.cx` directory minted it |
+| `no discovery metadata` | With `jwks: auto`, the issuer must serve discovery metadata that names it exactly, with a `jwks_uri` |
+| `token revoked` | Issue a new token |
+| `malformed ... claim` | `sub` must be a non-empty string; `groups` and `roles` lists of strings; `act` an object with `sub` |
+
+`cx token` works only with a local `identity.jwks` file. With an identity provider, get tokens from the provider.
+
+## Access
+
+### A delegated token sees less than expected
+
+With `--act`, the agent side must match `agent:<name>` or `*`, and the user side must match `user:<name>`, one of the token's groups or roles, or `*`. A space granting only a group is closed to delegated agents. See [Delegation](core-concepts/identity-and-access.md#delegation-is-an-intersection).
+
+### `forbidden`: space is not accessible
+
+The space is unknown, or you may not read it; both give the same answer. Compare the token's claims with the space's `read` grants. `is not writable` means the token lacks `read` or `write` on the space.
+
+### `forbidden`: admin access required
+
+The token must carry a grant listed in `admin` (default `group:admins`):
+
+```bash
+.venv/bin/cx token console-admin --group admins
+```
+
+### Everything is denied
+
+If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL points to the decision (for example `http://opa:8181/v1/data/cx/allow`), and that the agent is not in `blocked_agents`. The policy decisions appear in the audit record under `policy`.
+
+## Search
+
+| Symptom | Cause and fix |
+|---|---|
+| Empty results | Check `list_spaces` and `document_count`; check document access lists; check the sync status; check `filters` |
+| `mode 'vector' is not supported` | No embedder is loaded. Install the `onnx` or `vector` extra and set `pipeline.embedder` (`auto` in the repository's `cx.yaml`) |
+| `query has no searchable terms` | A keyword query needs at least one word |
+| `invalid_request` on filters | Only `source` and `updated_after` exist; `updated_after` needs a time zone |
+| Results are `truncated` | Raise `token_budget` or lower `top_k` |
+| Text shows `[REDACTED]` | A guardrail removed it; check the result's `flags` |
+
+## Ingestion and sync
+
+| Symptom | Cause and fix |
+|---|---|
+| A change does not appear | Wait for `pipeline.sync_interval`, run `POST /cx/v1/admin/sync`, or run `cx reindex` |
+| Space never updates | It may be pinned after a rollback. Run `cx resume <space>` |
+| `connector ... failed for space ...` in the log | Fix the source credentials or path. No new version is activated and nothing is deleted from that source |
+| A folder source fails | The folder does not exist. Relative paths resolve against the config file's directory |
+| `no parser for ...` | The content type has no parser; see [Optional modules](installation/optional-modules.md) |
+| PDF or Word files are ignored in a folder | A space's `path` picks up `.md`, `.txt`, `.html` and `.csv` only. Add a `files` connector with `patterns`, or upload them in the console. See [Connectors](userguide/connectors.md) |
+| `has no text layer` | The PDF is a scan. Use `docling-serve` with OCR |
+| Status lists `unparsed` documents | The parser failed; the last indexed copy is kept |
+| Status lists `quarantined` documents | Chunks were flagged as prompt injection with `ingest_on_flag: quarantine` |
+| No tables listed | Tables come from CSV files in a space's `path` folder that you may read |
+| `invalid webhook signature` | Check `pipeline.webhook_secret`, the space id, and the clock (Standard Webhooks allows 5 minutes) |
+
+## Configuration
+
+### Edits to `cx.yaml` seem ignored
+
+Settings changed in the console are saved to `console.spaces_file` (default `.cx/console-spaces.yaml`) and replace the starting values: spaces, guardrail chain, identity, limits, models and runtime settings. Change them in the console, or reset the space there.
+
+### An `env:` value has no effect
+
+`env:NAME` reads the environment of the `cx` process. An unset variable leaves the setting empty. For example, without `OPA_URL` only space grants apply.
+
+## Startup and installation
+
+| Symptom | Cause and fix |
+|---|---|
+| First start is slow, or model download fails | The default models come from Hugging Face on first use. Allow outbound HTTPS or prepare the cache and set `HF_HUB_OFFLINE=1` |
+| TLS errors behind a company proxy | `cx` trusts the operating system certificate store; install your CA there |
+| `/console` returns 404 | Set `console.enabled: true` and run `make console`. The log says when the build is missing. The container image does not include the build |
+| Installing modules is refused | Set `console.allow_install: true`. It does not work on a read-only root filesystem, as in the Kubernetes manifests |
+| agentgateway stack fails to start | Run `.venv/bin/cx token <agent>` first so that `.cx/jwks.json` exists |
+| `cx eval` fails to import `ranx` | Install the `quality` extra |
+
+## Errors from dependencies
+
+| Error | Cause and fix |
+|---|---|
+| `rate_limited` (429) | Wait for `Retry-After`, or adjust `limits`. `GET /cx/v1/usage` shows the quota |
+| `unavailable`: `this feature needs llm.upstream` | Set `llm.upstream` |
+| `unavailable`: `LLM call failed` | Check the upstream URL, `llm.api_key` and `llm.model` |
+| `unavailable`: a classifier or remote guardrail did not answer | Restore the service, or set `fail_open: true` if you accept unchecked content |
+| `outbound calls to ... are not allowed` | The egress guard refused the address. Review `EGRESS_BLOCK_PRIVATE` and `EGRESS_ALLOW` |
+| `chat passthrough is not configured` (404) | Set `llm.upstream` |
+| Requests fail while limits are on and Valkey is unreachable | Restore Valkey, or unset `limits.rate_store` to count in process |
+| Health shows `events: connecting` | NATS is unreachable. Search keeps working and events resume when it returns |
+
+## Kubernetes
+
+```bash
+kubectl -n cx-system rollout status deploy/cx --timeout=15m
+kubectl -n cx-system get pods
+kubectl -n cx-system logs deploy/cx -c provider
+```
+
+A pending pod usually means there is no default StorageClass. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
+
+## Still stuck?
+
+Open an [issue](https://github.com/context2/cx/issues) with the version from `/cx/v1/health`, the `request_id` and the relevant log lines. Remove tokens and secrets first.

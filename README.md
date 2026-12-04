@@ -1,17 +1,16 @@
-<p align="center">
-  <img src="docs/logo.svg" width="72" height="72" alt="CXT2 logo">
-</p>
+<img src="docs/website/static/img/logo.svg" width="96" height="96" align="left" alt="CXT2 logo">
 
-<h1 align="center">Context Gateway</h1>
+<h1>Context Gateway</h1>
 
-<p align="center">
-  Permission-aware context for AI agents: cited, filtered to what the caller may read, guardrailed and sized to a budget.
-</p>
+Permission-aware context for AI agents. Every result is cited, filtered to what the caller may read,
+guardrailed and sized to a token budget.
+
+<br clear="left">
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.0.7-blue" alt="Version"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python"></a>
-  <a href="docs/reference.md#every-way-in"><img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP"></a>
+  <a href="docs/website/docs/userguide/rest.md"><img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="License"></a>
 </p>
 
@@ -35,7 +34,7 @@ spirit of CNI.
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[onnx,documents,tiktoken]"
 .venv/bin/cx serve                                             # REST, MCP and the console on :8080
-.venv/bin/cx token console-admin --group cx-admins             # sign in at http://localhost:8080/console
+.venv/bin/cx token console-admin --group admins             # sign in at http://localhost:8080/console
 ```
 
 Or run the full stack, with OPA, OpenTelemetry and Jaeger:
@@ -46,15 +45,16 @@ docker compose -f deploy/compose.yaml up --build
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md)
-- [Features and use cases](docs/FEATURES.md)
-- [Reference](docs/reference.md): operations, access model, memory, plug points and configuration
+- [Documentation site](https://cxt2.xyz), built from [docs/website](docs/website/README.md)
+- [Quickstart](docs/website/docs/get-started/quickstart.md)
+- [Features](docs/website/docs/key-features/features.md)
+- [Configuration reference](docs/website/docs/reference/configuration.md)
 - [Context Interface Specification](CXI.md)
-- [Development](docs/development.md)
+- [Development](docs/website/docs/developers/development.md)
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `make test lint` before you open one; see [Development](docs/development.md).
+Issues and pull requests are welcome. Run `make test lint` before you open one; see [Development](docs/website/docs/developers/development.md).
 
 ## License
 

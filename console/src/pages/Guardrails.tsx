@@ -374,7 +374,7 @@ function LayerForm({ layer, settings, onDone }: {
                 </Text>
               </FormSection>
               <FormSection title="Admin access" description="The gateway refuses a change that removes your own admin access.">
-                <Grants label="Admin grants" value={d.admin} onChange={(v) => set('admin', v)} placeholder="group:cx-admins"
+                <Grants label="Admin grants" value={d.admin} onChange={(v) => set('admin', v)} placeholder="group:admins"
                   required error={!!shown('admin')} />
               </FormSection>
             </>
@@ -392,7 +392,7 @@ function LayerForm({ layer, settings, onDone }: {
               </FormSection>
               <FormSection title="Webhook signatures" description="Accept pushes to /cx/v1/hooks only with a valid signature.">
                 <Switch label="Require signatures" checked={d.webhook_on} onChange={(e) => set('webhook_on', e.currentTarget.checked)} />
-                {d.webhook_on && text('webhook_ref', 'Signing secret', 'env:CX_WEBHOOK_SECRET',
+                {d.webhook_on && text('webhook_ref', 'Signing secret', 'env:WEBHOOK_SECRET',
                   settings.webhook_secret_set && !settings.webhook_secret
                     ? 'A secret is set. Leave empty to keep it.' : 'The environment variable holding the secret')}
               </FormSection>

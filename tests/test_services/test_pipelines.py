@@ -131,7 +131,7 @@ def test_training_pairs_come_from_sections(ctx, cfg):
     assert all(q and p for q, p in pairs)
 
 
-@pytest.mark.skipif(not os.environ.get("CX_TRAIN_TEST"), reason="downloads a model; set CX_TRAIN_TEST=1")
+@pytest.mark.skipif(not os.environ.get("TRAIN_TEST"), reason="downloads a model; set TRAIN_TEST=1")
 def test_finetune_produces_a_loadable_model(ctx, cfg, tmp_path):
     from cx.extensions.quality import finetune
     from cx.models.embedders import SentenceEmbedder

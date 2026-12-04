@@ -1,0 +1,58 @@
+---
+title: MCP
+---
+
+Context Gateway serves the Model Context Protocol over Streamable HTTP at `/mcp`. The server is stateless and answers with JSON.
+
+## Connect a client
+
+Add the server to your MCP client's configuration:
+
+```json
+{
+  "mcpServers": {
+    "context-gateway": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "headers": { "Authorization": "Bearer <your token>" }
+    }
+  }
+}
+```
+
+The exact file format depends on the client. Get a token as described in [Tokens](../administrator/tokens.md).
+
+## Authorization
+
+A request to `/mcp` without a valid bearer token gets HTTP `401` with a `WWW-Authenticate: Bearer resource_metadata=...` challenge. The metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp` names your issuer, so MCP clients can discover how to sign in. Behind a proxy, set `identity.resource` to the public URL. Every tool call authenticates again.
+
+## Tools
+
+| Tool | Arguments | Kind |
+|---|---|---|
+| `capabilities` | none | read |
+| `list_spaces` | none | read |
+| `search` | `query`, `spaces`, `top_k`, `token_budget`, `filters`, `mode` | read |
+| `fetch_document` | `document_id`, `section`, `token_budget` | read |
+| `get_related` | `chunk_id`, `top_k` | read |
+| `graph` | `spaces` | read |
+| `list_tables` | none | read |
+| `query_table` | `sql`, `max_rows` | read |
+| `ingest` | `space_id`, `document_id`, `content`, `title`, `content_type`, `acl`, `metadata` | write |
+| `delete_document` | `document_id` | destructive |
+| `remember` | `messages` | write |
+| `recall` | `query`, `top_k` | read |
+| `forget` | `memory_id` | destructive |
+
+`augment`, `ask_table`, `health` and `usage` are not MCP tools. For `expand`, `diversity` and `max_per_document`, use [REST](rest.md).
+
+## Resources and prompts
+
+- Resource `cx://{space_id}/{document_id}` (Markdown): attach a document you may read. The id may contain `/`.
+- Prompt `cited_answer`: arguments `question` and optional comma-separated `spaces`. It returns the top 5 passages as cited context with the question.
+
+## Errors
+
+Tool errors carry the same problem details JSON as REST, with `code` and `request_id`. Authentication fails at the HTTP layer.
+
+Behind a gateway, see [AI gateways](ai-gateways.md). Start with [Connect an agent](../get-started/connect-an-agent.md).

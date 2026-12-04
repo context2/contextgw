@@ -1,5 +1,5 @@
 # WSO2 AI Gateway x cx (MCP :8080/cx/mcp, REST :8080/cx/v1), using WSO2's release bundle; see README.md.
-name: cx-wso2
+name: wso2
 
 services:
   provider:

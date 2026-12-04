@@ -119,9 +119,9 @@ def resolve_env(value: Any) -> Any:
 
 
 # With no configuration file at all: local development sign-in (keys made on first run), no spaces yet (create them
-# in the console), admins in group cx-admins, and the console on.
+# in the console), admins in group admins, and the console on.
 DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".cx/jwks.json"},
-            "admin": ["group:cx-admins"], "console": {"enabled": True}}
+            "admin": ["group:admins"], "console": {"enabled": True}}
 
 
 def load(path: str | os.PathLike | None = None) -> Config:

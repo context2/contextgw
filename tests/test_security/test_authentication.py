@@ -53,7 +53,7 @@ def signed(key: RSAKey, cfg, sub: str = "dev-assistant", **claims) -> str:
 def test_tampered_payload_is_rejected(cfg, claims_token):
     header, _, sig = claims_token(groups=[]).split(".")
     forged = b64({"sub": "dev-assistant", "aud": cfg.audience, "iss": cfg.issuer, "exp": int(time.time()) + 600,
-                  "groups": ["security", "cx-admins"]})
+                  "groups": ["security", "admins"]})
     rejected(cfg, f"{header}.{forged}.{sig}")
 
 

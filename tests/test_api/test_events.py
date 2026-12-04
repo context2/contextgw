@@ -62,11 +62,11 @@ def test_unreachable_nats_does_not_stop_the_service(cfg, auth):
         assert client.get("/cx/v1/health").json()["components"]["events"] == "connecting"
 
 
-@pytest.mark.skipif(not os.environ.get("CX_NATS_URL"), reason="set CX_NATS_URL to a running NATS server")
+@pytest.mark.skipif(not os.environ.get("NATS_URL"), reason="set NATS_URL to a running NATS server")
 def test_live_nats_roundtrip(cfg, auth):
     import nats
 
-    url = os.environ["CX_NATS_URL"]
+    url = os.environ["NATS_URL"]
     doc_id = f"doc-{uuid.uuid4().hex[:6]}"
 
     async def scenario():

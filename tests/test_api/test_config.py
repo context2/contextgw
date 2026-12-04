@@ -13,7 +13,7 @@ from cx.guardrails import identity
 def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     cfg = config.load()
-    assert cfg.spaces == {} and cfg.admin == ["group:cx-admins"] and cfg.console_enabled
+    assert cfg.spaces == {} and cfg.admin == ["group:admins"] and cfg.console_enabled
     assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("https://dev.local", "cx", tmp_path / ".cx" / "jwks.json")
 
 
@@ -34,7 +34,7 @@ def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch):
     cfg = config.load()
     identity.ensure_dev_keys(Path(cfg.jwks).parent)
     keys = Path(cfg.jwks).parent
-    admin = identity.mint(keys, "ops", groups=["cx-admins"], aud=cfg.audience, iss=cfg.issuer)
+    admin = identity.mint(keys, "ops", groups=["admins"], aud=cfg.audience, iss=cfg.issuer)
     agent = identity.mint(keys, "bot", aud=cfg.audience, iss=cfg.issuer)
     with TestClient(build_app(cfg)) as c:
         assert c.get("/cx/v1/admin/status", headers={"Authorization": f"Bearer {admin}"}).status_code == 200

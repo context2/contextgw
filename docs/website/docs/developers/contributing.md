@@ -1,0 +1,55 @@
+---
+title: Contributing
+---
+
+Context Gateway is developed at [github.com/context2/cx](https://github.com/context2/cx) under the Apache License 2.0.
+Issues and pull requests are welcome.
+
+## Ways to contribute
+
+| Contribution | Where to start |
+|---|---|
+| Report a bug or ask for a feature | [Open an issue](https://github.com/context2/cx/issues) |
+| Fix or extend the gateway | [Development](./development.md) |
+| Add a connector, parser, guardrail or model | [Writing plugins](./plugins.md) |
+| Implement or check the specification | [Conformance](./conformance.md) |
+| Improve the documentation | The pages under `docs/website/docs` |
+
+## Open a pull request
+
+1. Fork the repository and create a branch from `main`.
+2. Make your change, with tests for new behaviour.
+3. Run the checks:
+
+   ```bash
+   make install     # create .venv with the development extras
+   make test lint   # pytest and ruff
+   ```
+
+4. Describe user-visible changes under `Unreleased` in `CHANGELOG.md`.
+5. Open the pull request. CI runs the full matrix, described in [Development](./development.md#continuous-integration).
+
+## Conventions
+
+- Python 3.11 or newer. Ruff checks the code, with a line length of 120.
+- The core under `src/` has a line budget that CI enforces. Anything optional, swappable or backed by a third-party
+  service belongs in `modules/`.
+- Source files start with the copyright and `SPDX-License-Identifier: Apache-2.0` header.
+- Commit subjects in the history follow Conventional Commits, for example `feat(deploy): ...` or `docs(spec): ...`.
+- Secrets never go into configuration files, tests or logs. Use `env:NAME` references.
+
+## Change the specification
+
+The [Context Interface Specification](../reference/specification.md) (CXI) evolves separately from `cx`, which is one
+implementation of it. To propose a change:
+
+1. Change `CXI.md`.
+2. Change `spec/cxi.openapi.yaml` when message shapes change.
+3. Add an entry to the changes section of `CXI.md`.
+4. For a change to a **MUST**, add a conformance check, or explain why none is possible.
+
+Before 1.0, a breaking change needs a minor version and a migration note.
+
+## License
+
+Contributions are made under the [Apache License 2.0](https://github.com/context2/cx/blob/main/LICENSE).

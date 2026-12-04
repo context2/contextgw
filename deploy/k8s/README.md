@@ -6,11 +6,11 @@ Run every command from the repository root.
 
 | Workload | Containers | Service | State |
 |---|---|---|---|
-| `cx` | `provider`, `opa`, `otel-collector` | `cx:8080` | PVC `cx-state` on `/app/.cx` |
+| `cx` | `provider`, `opa`, `otel-collector` | `cx:8080` | PVC `state` on `/app/.cx` |
 | `valkey` | `valkey` | `valkey:6379` | PVC `valkey-data` on `/data` |
 | `jaeger` | `jaeger` | `jaeger:16686`, `jaeger:4318` | in memory |
 
-The gateway reaches OPA and the collector on `127.0.0.1`. The default store is SQLite on `cx-state`, so keep `cx` at
+The gateway reaches OPA and the collector on `127.0.0.1`. The default store is SQLite on `state`, so keep `cx` at
 one replica. Valkey is separate so that its counters can be shared when the gateway moves to a shared store.
 
 ## Deploy
@@ -27,30 +27,30 @@ For a remote cluster, push the image to your registry and add an `images:` entry
 
 ```bash
 kubectl apply -k deploy/k8s
-kubectl -n cx rollout status deploy/cx --timeout=15m
+kubectl -n cx-system rollout status deploy/cx --timeout=15m
 ```
 
-The first start downloads the ONNX models from Hugging Face into `cx-state`, so the pod needs outbound HTTPS.
+The first start downloads the ONNX models from Hugging Face into `state`, so the pod needs outbound HTTPS.
 The cluster also needs a default StorageClass.
 
 ## Use
 
 ```bash
-kubectl -n cx port-forward svc/cx 8080:8080
+kubectl -n cx-system port-forward svc/cx 8080:8080
 curl -s localhost:8080/cx/v1/health
-kubectl -n cx port-forward svc/jaeger 16686:16686      # trace UI
-kubectl -n cx logs deploy/cx -c provider
+kubectl -n cx-system port-forward svc/jaeger 16686:16686      # trace UI
+kubectl -n cx-system logs deploy/cx -c provider
 ```
 
 ## Admin token
 
 ```bash
-TOKEN=$(kubectl -n cx exec deploy/cx -c provider -- cx token console-admin --group cx-admins --ttl 3600)
+TOKEN=$(kubectl -n cx-system exec deploy/cx -c provider -- cx token console-admin --group admins --ttl 3600)
 curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
 ```
 
-The group must match `admin:` in `cx.yaml`. See [docs/TOKEN.md](../../docs/TOKEN.md).
+The group must match `admin:` in `cx.yaml`. See [Tokens](../../docs/website/docs/administrator/tokens.md).
 
 ## Policy and collector config
 
@@ -71,9 +71,9 @@ for f in opa/cx.rego opa/data.json otel/collector.yaml; do diff "deploy/$f" "dep
 
 ## Before production
 
-- **Identity:** the image's `cx.yaml` uses the local development key set, kept on `cx-state`. Anyone who can exec into
+- **Identity:** the image's `cx.yaml` uses the local development key set, kept on `state`. Anyone who can exec into
   the pod can mint tokens. Point `identity` at your identity provider: put your own `cx.yaml` in a ConfigMap, mount it
-  outside `/app`, set `CX_CONFIG` to it, and make its relative paths absolute.
+  outside `/app`, set `GATEWAY_CONFIG` to it, and make its relative paths absolute.
 - **Console:** the image does not contain the console build (`console/dist`), so `/console` is not served. Installing
   modules from the console does not work here, because the root filesystem is read-only.
 - **Network:** Valkey and Jaeger have no authentication. Restrict access to them with a NetworkPolicy.

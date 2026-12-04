@@ -34,7 +34,7 @@ def app_for(cfg, dist, **console_options):
 
 @pytest.fixture
 def admin(auth):
-    return auth("ops-bot", groups=["cx-admins"])
+    return auth("ops-bot", groups=["admins"])
 
 
 def test_console_is_off_by_default(cfg, admin):
@@ -72,7 +72,7 @@ def test_grants_suggest_what_spaces_admins_and_callers_use(cfg, dist, admin, aut
         c.get("/cx/v1/spaces", headers=auth("helper-bot", act="alice"))  # an agent acting for a user calls
         grants = {g["grant"]: g["from"] for g in c.get(f"{BASE}/grants", headers=admin).json()["grants"]}
         assert c.get(f"{BASE}/grants", headers=auth("helper-bot")).status_code == 403
-    assert grants["group:engineering"] == "space" and grants["group:cx-admins"] == "admin"
+    assert grants["group:engineering"] == "space" and grants["group:admins"] == "admin"
     assert grants["agent:helper-bot"] == "activity" and grants["user:alice"] == "activity" and "*" not in grants
 
 
@@ -277,7 +277,7 @@ def wait_for(check, seconds=5.0):
 
 
 HANDBOOK = {"space_id": "handbook", "name": "Handbook", "description": "People policies", "read": ["*"],
-            "write": ["group:cx-admins"], "chunker": "headings", "sources": [{"type": "files", "path": "handbook"}]}
+            "write": ["group:admins"], "chunker": "headings", "sources": [{"type": "files", "path": "handbook"}]}
 
 
 def test_create_a_space_with_a_folder_source(cfg, dist, docs_root, admin, auth):
@@ -449,21 +449,21 @@ def security_of(c, headers) -> dict:
 
 
 def test_identity_authorization_and_limits_change_live_and_persist(cfg, dist, admin, auth, monkeypatch):
-    monkeypatch.setenv("CX_TEST_HOOK", "whsec_live_value")
+    monkeypatch.setenv("TEST_HOOK", "whsec_live_value")
     engineer = auth("dev-assistant", groups=["engineering"])
     with app_for(cfg, dist) as c:
         start = security_of(c, admin)
         assert start["admin"] == cfg.admin and start["webhook_secret"] is None
-        change = {**{k: start[k] for k in EDITABLE}, "rate_per_minute": 2, "webhook_secret": "env:CX_TEST_HOOK",
+        change = {**{k: start[k] for k in EDITABLE}, "rate_per_minute": 2, "webhook_secret": "env:TEST_HOOK",
                   "admin": [*start["admin"], "group:security"]}
         out = c.put(f"{BASE}/guardrails/settings", json=change, headers=admin)
         assert out.status_code == 200, out.text
-        assert out.json()["rate_per_minute"] == 2 and out.json()["webhook_secret"] == "env:CX_TEST_HOOK"
+        assert out.json()["rate_per_minute"] == 2 and out.json()["webhook_secret"] == "env:TEST_HOOK"
         codes = [c.post("/cx/v1/search", json={"query": "deploy"}, headers=engineer).status_code for _ in range(3)]
         assert codes == [200, 200, 429]  # the new limit applies at once
         assert c.put(f"{BASE}/guardrails/settings", json=change, headers=engineer).status_code == 403
     saved = Path(replace(cfg).console_spaces_file).read_text()
-    assert "env:CX_TEST_HOOK" in saved and "whsec_live_value" not in saved  # a reference, never the secret
+    assert "env:TEST_HOOK" in saved and "whsec_live_value" not in saved  # a reference, never the secret
     with app_for(cfg, dist) as c:  # a restart keeps them
         after = security_of(c, admin)
         assert after["rate_per_minute"] == 2 and "group:security" in after["admin"] and after["webhook_secret_set"]
@@ -579,7 +579,7 @@ MODELS = {"llm_model": "gpt-4o-mini", "embedder": "off", "reranker": "off", "tok
 def test_models_apply_at_once_and_are_saved_for_the_next_start(cfg, dist, admin, auth):
     from cx.extensions import console_models
 
-    llm = {"llm_upstream": "https://llm.example/v1", "llm_api_key": "env:CX_TEST_LLM_KEY"}
+    llm = {"llm_upstream": "https://llm.example/v1", "llm_api_key": "env:TEST_LLM_KEY"}
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/models", headers=admin).json()
         assert view["contextualizer"] == "lead" and view["restart_needed"] is False
@@ -589,9 +589,9 @@ def test_models_apply_at_once_and_are_saved_for_the_next_start(cfg, dist, admin,
         assert c.put(f"{BASE}/models", json=MODELS | {"contextualizer": "llm"}, headers=admin).status_code == 400
         changed = c.put(f"{BASE}/models", json=MODELS | llm | {"contextualizer": "llm"}, headers=admin).json()
         assert changed["reindexing"] is True and changed["contextualizer"] == "llm"
-        assert changed["llm_api_key"] == "env:CX_TEST_LLM_KEY"  # the reference, never a value
+        assert changed["llm_api_key"] == "env:TEST_LLM_KEY"  # the reference, never a value
         kept = c.put(f"{BASE}/models", json=MODELS | {"llm_upstream": llm["llm_upstream"]}, headers=admin).json()
-        assert kept["llm_api_key"] == "env:CX_TEST_LLM_KEY" and kept["reindexing"] is True  # key kept; back to lead
+        assert kept["llm_api_key"] == "env:TEST_LLM_KEY" and kept["reindexing"] is True  # key kept; back to lead
         secret = MODELS | {"llm_api_key": "sk-real-secret"}  # a value, not a reference
         assert c.put(f"{BASE}/models", json=secret, headers=admin).status_code == 400
     starting = replace(cfg, console_enabled=True)

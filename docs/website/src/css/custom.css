@@ -1,0 +1,81 @@
+/* Brand tokens follow the console theme in console/src/theme.ts. */
+:root {
+  --ifm-color-primary: #4d7c0f;
+  --ifm-color-primary-dark: #45700e;
+  --ifm-color-primary-darker: #416a0d;
+  --ifm-color-primary-darkest: #36570b;
+  --ifm-color-primary-light: #558810;
+  --ifm-color-primary-lighter: #598e11;
+  --ifm-color-primary-lightest: #65a30d;
+  --ifm-background-color: #ffffff;
+  --ifm-font-family-base: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ifm-font-family-monospace: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --ifm-heading-font-weight: 650;
+  --ifm-global-radius: 8px;
+  --ifm-code-font-size: 92%;
+  --cx-accent: #a3e635;
+  --cx-accent-hover: #bef264;
+  --cx-ink: #18181b;
+  --cx-muted: #52525b;
+  --cx-surface: #ffffff;
+  --cx-subtle: #fafafa;
+  --cx-border: #e4e4e7;
+  --docusaurus-highlighted-code-line-bg: rgba(101, 163, 13, 0.14);
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --ifm-color-primary: #a3e635;
+  --ifm-color-primary-dark: #95e01f;
+  --ifm-color-primary-darker: #8dda1a;
+  --ifm-color-primary-darkest: #74b315;
+  --ifm-color-primary-light: #b1ea51;
+  --ifm-color-primary-lighter: #b7ec5e;
+  --ifm-color-primary-lightest: #ccf28c;
+  --ifm-background-color: #0c0c0d;
+  --ifm-background-surface-color: #161618;
+  --cx-ink: #fafafa;
+  --cx-muted: #b4b4bb;
+  --cx-surface: #161618;
+  --cx-subtle: #111113;
+  --cx-border: #2c2c31;
+  --docusaurus-highlighted-code-line-bg: rgba(163, 230, 53, 0.14);
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Lime is light, so filled primary controls need dark text in dark mode. */
+html[data-theme='dark'] .button--primary {
+  color: #18181b;
+}
+
+.navbar {
+  border-bottom: 1px solid var(--cx-border);
+  box-shadow: none;
+}
+
+.footer {
+  background: var(--cx-subtle);
+  border-top: 1px solid var(--cx-border);
+}
+
+/* Wide reference tables scroll inside the page instead of stretching it. */
+.markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

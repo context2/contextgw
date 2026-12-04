@@ -1,0 +1,155 @@
+---
+title: Development
+---
+
+## Set up
+
+You need Python 3.11 or newer. The web console also needs Node.js and pnpm, and the gateway stacks need Docker.
+
+```bash
+git clone https://github.com/context2/cx.git
+cd cx
+make install          # python3 -m venv .venv, then pip install -e ".[dev]"
+.venv/bin/cx serve    # REST, MCP and the console on :8080
+```
+
+## Repository layout
+
+```text
+src/                   the core cx package: contracts, operations and bindings (imports read "from cx...")
+  main.py              the command line
+  api/                 bindings: mcp.py, openapi.py (the FastAPI app)
+    v1/                REST at /cx/v1: routes.py, schemas.py, dependencies.py (bearer auth)
+  core/                model (types, plugin protocols), config, plugins (the registry)
+  gateway/             main.py (build_app), routes.py (chat passthrough, A2A, well-known documents)
+  services/            context.py (the operations), memory.py (memory ownership)
+    ingest/            pipeline, parsers, chunkers, default enrichment
+    retrieval/         default tokenizer, embedder selection, SQL tables
+  db/                  models.py (store contract, versions, BM25, fusion), crud.py (open_store)
+modules/               plug-ins, installed as cx.<module>
+  providers/           sources and stores: SQL, Qdrant, files, GitHub, Confluence, JSON APIs, NATS, memory,
+                       resilience (timeouts, retries, circuit breakers) and the egress guard
+  guardrails/          identity, authorization, request limits, content, classifiers, model replies
+  models/              LLM client, embedders and rerankers, ONNX models, enrichment, document parsers
+  extensions/          evaluation and training, conformance kit, A2A, telemetry, web console
+spec/                  cxi.openapi.yaml, the machine-readable specification
+console/               the web console, served at /console (make console)
+deploy/                compose.yaml, gateway stacks, the Kubernetes spec, OPA policy, collector config
+examples/              sample knowledge spaces and the golden question set
+tests/                 test_api, test_services, test_security
+scripts/               smoke.sh (a gateway stack end to end), bench.py (store benchmark), modules.py
+docs/website/          this documentation site
+```
+
+`src/` holds what every deployment runs. `src/` refers to modules by name through the plugin registry
+(`src/core/plugins.py`) and a few default imports. In a wheel, `modules/<name>` installs as `cx.<name>`. From a
+checkout, `src/__init__.py` finds `modules/` beside it, and editable installs go through `.editable/cx`, a link to
+`src/`.
+
+## Make targets
+
+| Target | What it does |
+|---|---|
+| `make help` | List the targets (the default) |
+| `make install` | Create the virtualenv with the development extras |
+| `make test` | Unit and contract tests (`pytest -q`) |
+| `make lint` | `ruff check .` |
+| `make eval` | Retrieval quality gate: `cx eval --min-recall 0.9 --min-mrr 0.8` |
+| `make serve` | Run the server on `:8080` |
+| `make smoke GATEWAY=kong` | Run a gateway stack end to end (`kong` or `agentgateway`) |
+| `make console` | Build the web console into `console/dist` |
+| `make start` | Build the console, install the core only, index and serve |
+| `make token ADMIN=me TTL=28800` | Print a console sign-in token for an admin |
+| `make modules` | Build marketplace modules, then ask before uploading them |
+| `make modules-upload` | Upload what `make modules` built |
+
+## Tests and checks
+
+```bash
+.venv/bin/pytest -q                   # unit and contract tests (SQLite, in-memory Qdrant)
+.venv/bin/ruff check .
+scripts/smoke.sh kong                 # a gateway stack end to end (also: agentgateway)
+```
+
+Tests against live services switch on when their variable is set. See
+[Environment variables](../reference/environment.md#tests).
+
+| Directory | Covers |
+|---|---|
+| `tests/test_api` | REST, MCP, A2A, events, identity, configuration, console, conformance |
+| `tests/test_services` | Operations, isolation, pipelines, plugins, retrieval features, stores, versions, memory |
+| `tests/test_security` | Authentication, authorization, AI safety, guardrails, providers and audit |
+
+The core stays under 3,000 lines of Python until 1.0, counted with `wc -l` over `src/**/*.py`. CI fails above that.
+`modules/` is not counted.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request.
+
+| Job | Steps |
+|---|---|
+| `test` | Python 3.13 with Postgres (pgvector), Qdrant, NATS and Valkey services: ruff, the core line budget, pytest, the retrieval quality gate, then the ONNX model tests |
+| `console` | `make console` with pnpm and Node 24 |
+| `gateways` | After `test`: `scripts/smoke.sh` for `kong` and `agentgateway` |
+
+To match the `test` job locally, install the same extras:
+
+```bash
+.venv/bin/pip install -e ".[dev,documents,postgres,qdrant,nats,otel,tiktoken,valkey,multilingual]"
+```
+
+CI does not set `TRAIN_TEST`, so the real fine-tuning test does not run there.
+
+## Web console
+
+```bash
+make console                      # production build into console/dist
+cd console && pnpm install && pnpm dev   # live reload on :3000, proxies /cx to cx serve on :8080
+```
+
+## Design notes
+
+- **Reads take no lock.** SQLite keeps vectors in memory and scores only the rows the caller may see. Postgres takes
+  the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25.
+- **Syncs batch their work.** All document hashes are looked up in one query, and chunks are embedded in batches
+  of 256.
+- **Ranking is shared.** Backends only return candidates the caller may see. BM25 and fusion run in one place, so
+  every backend ranks the same way and passes the same isolation contract (`tests/test_services/test_stores.py`).
+- **NATS never blocks.** The connection retries in the background, and search keeps working while NATS is down.
+  Messages on `cx.ingest` carry `op` (`upsert` or `delete`), `space_id`, `document_id`, `content` and `acl`.
+
+## Benchmark a store
+
+```bash
+.venv/bin/python scripts/bench.py --chunks 100000                          # SQLite in a temporary folder
+.venv/bin/python scripts/bench.py --chunks 100000 --dsn "$PG_DSN"       # Postgres with pgvector
+```
+
+## Publish marketplace modules
+
+`make modules` builds one wheel per module listed in `modules/marketplace.toml` into `dist/modules`, then asks before
+uploading them to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers the question in advance. A module wheel has no
+code: its dependencies are the extra's requirements from `pyproject.toml`, so pip fetches them from PyPI. Builds are
+reproducible, so unchanged requirements give the same sha256.
+
+```bash
+export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules
+make modules
+```
+
+Published versions are immutable. An upload adds only versions the bucket does not have, and fails if a version
+already exists with other content. If you change an extra's requirements, bump its version in
+`modules/marketplace.toml`.
+
+The bucket holds `index.json` (each module and version with its sha256, size, requirements, `requires_cx` and publish
+time), the wheels under `files/`, and a PEP 503 index under `simple/`. Serve it publicly and use that URL as
+`console.marketplace`. Without the console, install from it with pip:
+
+```bash
+pip install --extra-index-url https://modules.example.com/simple cx-module-vector==0.1.0
+```
+
+## Documentation site
+
+See `docs/website/README.md` in the repository.

@@ -1,0 +1,112 @@
+---
+title: Quickstart
+---
+
+Run Context Gateway (`cx`) from a source checkout, index the sample knowledge and search it.
+
+## Before you begin
+
+- Python 3.11 or newer
+- `git` and `curl`
+- Outbound HTTPS on the first run, to download the small ONNX models and the tokenizer data
+- Node.js and pnpm, only if you want the web console
+
+## 1. Install
+
+```bash
+git clone https://github.com/context2/cx.git
+cd cx
+python3 -m venv .venv
+.venv/bin/pip install -e ".[onnx,documents,tiktoken]"
+```
+
+These extras add the small int8 embedding and reranking models, PDF and Word text, and exact token counts. See [Optional modules](../installation/optional-modules.md).
+
+## 2. Index and start the server
+
+The repository's `cx.yaml` defines three spaces: `engineering`, `company` and `finance`. The first two have sample documents under `examples/knowledge/`.
+
+```bash
+.venv/bin/cx reindex
+.venv/bin/cx serve
+```
+
+`reindex` prints `indexed N chunks` and exits. `serve` listens on port 8080 on all interfaces. To listen only locally, run `.venv/bin/cx serve --host 127.0.0.1`.
+
+The first run also creates a development signing key and key set in `.cx/`.
+
+## 3. Check health
+
+Open a second terminal in the same folder.
+
+```bash
+curl -s localhost:8080/cx/v1/health
+```
+
+Expected result:
+
+```json
+{"status":"ok","version":"0.0.7","components":{"store":"sqlite"}}
+```
+
+## 4. Get a token and search
+
+```bash
+TOKEN=$(.venv/bin/cx token dev-assistant --group engineering)
+
+curl -s localhost:8080/cx/v1/search \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{"query": "how do I roll back a deployment?", "top_k": 3}'
+```
+
+The top result comes from the `service-deployment` document. The response is shortened here, with `...` marking omitted values:
+
+```text
+{
+  "results": [
+    {
+      "chunk_id": "c_...",
+      "document_id": "service-deployment",
+      "space_id": "engineering",
+      "content": "Deploying a service > Rollback\n\nIf error rates rise, ...",
+      "score": 1.0,
+      "metadata": {"title": "Deploying a service", "source_url": "https://docs.example.com/engineering/service-deployment"},
+      "highlights": [...],
+      "flags": []
+    }
+  ],
+  "usage": {"tokens_returned": ...},
+  "request_id": "req_..."
+}
+```
+
+Without a token the same call returns HTTP 401.
+
+## 5. Optional: open the web console
+
+The repository's `cx.yaml` already sets `console.enabled: true`. You only need to build the UI and restart the server.
+
+```bash
+make console
+.venv/bin/cx serve
+```
+
+In another terminal, print an admin token:
+
+```bash
+.venv/bin/cx token console-admin --group admins
+```
+
+Open `http://localhost:8080/console` and paste the token. The group must match a grant in `admin:` in `cx.yaml`, which is `group:admins`.
+
+:::note
+An admin grant opens the console and the admin API. It does not grant access to spaces. With the sample configuration, a token in group `admins` alone can read only the `company` space.
+:::
+
+## Next steps
+
+- [Create your first space](first-space.md)
+- [Connect an agent](connect-an-agent.md)
+- [Tokens](../administrator/tokens.md)
+- The interactive REST API docs at `http://localhost:8080/cx/v1/docs`

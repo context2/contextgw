@@ -1,5 +1,5 @@
 # agentgateway x cx: MCP on http://localhost:3000/mcp; run `cx token <agent>` first to create .cx/jwks.json.
-name: cx-agentgateway
+name: agentgateway
 
 services:
   provider:

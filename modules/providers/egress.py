@@ -1,6 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Egress guard against SSRF: outbound calls never reach link-local or cloud metadata addresses.
-CX_EGRESS_BLOCK_PRIVATE=1 also refuses every non-public address, except the CIDRs listed in CX_EGRESS_ALLOW."""
+EGRESS_BLOCK_PRIVATE=1 also refuses every non-public address, except the CIDRs listed in EGRESS_ALLOW."""
 
 import ipaddress
 import os
@@ -32,7 +32,7 @@ def check(url: str) -> None:
         found = {info[4][0].split("%")[0] for info in socket.getaddrinfo(name, None)}
     except (OSError, UnicodeError):
         return
-    block_private = os.environ.get("CX_EGRESS_BLOCK_PRIVATE", "").lower() in ("1", "true", "yes")
-    allowed = [ipaddress.ip_network(n.strip()) for n in os.environ.get("CX_EGRESS_ALLOW", "").split(",") if n.strip()]
+    block_private = os.environ.get("EGRESS_BLOCK_PRIVATE", "").lower() in ("1", "true", "yes")
+    allowed = [ipaddress.ip_network(n.strip()) for n in os.environ.get("EGRESS_ALLOW", "").split(",") if n.strip()]
     if any(_refused(ipaddress.ip_address(a), block_private, allowed) for a in found):
         raise EgressBlocked(f"outbound calls to {name} are not allowed")

@@ -11,7 +11,7 @@ from cx.services.context import Context
 
 from ..conftest import DEV, ROOT
 
-ADMIN = Principal("ops-bot", None, ("group:cx-admins",))
+ADMIN = Principal("ops-bot", None, ("group:admins",))
 
 
 @pytest.fixture

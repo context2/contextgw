@@ -35,10 +35,10 @@ def test_metadata_and_link_local_addresses_are_never_called(url):
 
 def test_private_addresses_are_refused_on_request(monkeypatch):
     egress.check("http://127.0.0.1:9/x")
-    monkeypatch.setenv("CX_EGRESS_BLOCK_PRIVATE", "1")
+    monkeypatch.setenv("EGRESS_BLOCK_PRIVATE", "1")
     with pytest.raises(egress.EgressBlocked):
         egress.check("http://10.1.2.3/x")
-    monkeypatch.setenv("CX_EGRESS_ALLOW", "10.0.0.0/8")
+    monkeypatch.setenv("EGRESS_ALLOW", "10.0.0.0/8")
     egress.check("http://10.1.2.3/x")
 
 

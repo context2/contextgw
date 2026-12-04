@@ -4,16 +4,16 @@ services:
   - name: cx
     url: http://provider:8080
     routes:
-      - name: cx-rest
+      - name: rest
         paths: [/cx/v1]
         strip_path: false
-      - name: cx-mcp
+      - name: mcp
         paths: [/mcp]
         strip_path: false
-      - name: cx-llm
+      - name: llm
         paths: [/v1/chat/completions]
         strip_path: false
-      - name: cx-a2a
+      - name: a2a
         paths: [/a2a, /.well-known/agent-card.json]
         strip_path: false
     plugins:

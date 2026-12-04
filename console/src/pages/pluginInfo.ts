@@ -20,7 +20,7 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
     about: 'Stores spaces in PostgreSQL, with pgvector for embeddings and HNSW indexes for fast vector search. '
       + 'Several gateway replicas can share one database.',
     bestFor: 'Production deployments, high availability, and teams already running PostgreSQL.',
-    setup: 'storage:\n  backend: postgres\n  dsn: env:CX_PG_DSN',
+    setup: 'storage:\n  backend: postgres\n  dsn: env:PG_DSN',
   },
   'store/qdrant': {
     summary: 'Qdrant vector database, for very large collections filtered before scoring.',
