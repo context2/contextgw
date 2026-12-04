@@ -1,4 +1,4 @@
-# Context Gateway with what it bundles: Open Policy Agent narrows space access (deploy/opa), and every request is traced
+# Context Gateway with what it bundles: Valkey keeps the request and token counters, Open Policy Agent narrows space access (deploy/opa), and every request is traced
 # through the OpenTelemetry Collector into Jaeger (UI on :16686). Gateway stacks live in deploy/gateways/<name>/compose.yaml and extend this service.
 name: cx
 
@@ -11,11 +11,16 @@ services:
     environment:
       CX_OTLP_ENDPOINT: http://otel-collector:4318
       CX_OPA_URL: http://opa:8181/v1/data/cx/allow
-    depends_on: [otel-collector, opa]
+      CX_VALKEY_URL: valkey://valkey:6379
+    depends_on: [otel-collector, opa, valkey]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health')"]
       interval: 5s
       retries: 20
+
+  valkey:
+    image: valkey/valkey:8.1
+    volumes: ["valkey-data:/data"]
 
   opa:
     image: openpolicyagent/opa:1.23.0-static
@@ -40,3 +45,6 @@ services:
     ports: ["5001:5001"]
     environment:
       DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:-}
+
+volumes:
+  valkey-data:

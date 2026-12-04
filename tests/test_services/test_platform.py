@@ -51,7 +51,7 @@ def test_token_quota_is_per_agent_and_reported(cfg):
     with pytest.raises(CXError, match="quota"):
         ctx.search(DEV, {"query": "deploy"})
     assert ctx.usage(OUTSIDER)["tokens_remaining"] == 50
-    assert fresh(cfg).usage(DEV) == {"agent": "dev-assistant", "tokens_per_day": None}
+    assert fresh(cfg).usage(DEV) == {"agent": "dev-assistant", "requests_today": 0, "tokens_per_day": None}
 
 
 def test_search_cache_is_per_caller_and_cleared_on_writes(cfg, monkeypatch):

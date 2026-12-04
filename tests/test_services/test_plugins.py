@@ -232,6 +232,7 @@ def test_rate_limit_is_shared_across_replicas(cfg):
     second.list_spaces(agent)
     with pytest.raises(CXError, match="per minute"):
         first.list_spaces(agent)
+    assert second.usage(agent)["requests_today"] == 3
 
 
 @pytest.mark.skipif(not __import__("importlib").util.find_spec("opentelemetry.sdk"), reason="otel not installed")

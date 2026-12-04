@@ -113,7 +113,7 @@ Memories are one-chunk documents in a reserved space, carrying a single owner gr
 | Sync status and memory counts | `GET /cx/v1/admin/status` (admins: the `admin` grants in `cx.yaml`) |
 | Audit log | `GET /cx/v1/admin/audit?agent=&user=&op=&since=&until=&limit=`, newest first; `since` and `until` are ISO 8601 times with a zone |
 | Re-index everything | `POST /cx/v1/admin/sync?force=true` |
-| Token quota | `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` shows what remains; past it, calls get `rate_limited` |
+| Token quota | `limits.tokens_per_day` per agent, counting returned tokens. `GET /cx/v1/usage` shows requests today and what remains; past it, calls get `rate_limited` |
 | Result cache | `limits.cache_ttl` seconds. Entries are keyed by the request and the caller's grants, so callers never share one, and any write clears them |
 | Space versions | `GET /cx/v1/admin/spaces/{space}/versions`; `POST .../snapshot?label=`, `POST .../rollback?to=v3`, `POST .../resume`. CLI: `cx versions`, `cx snapshot`, `cx rollback --to`, `cx resume` |
 | Instant re-sync | Set `pipeline.webhook_secret`, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`. Requests must be signed as Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`; a `whsec_` secret is base64) or GitHub-style (`X-Hub-Signature-256: sha256=<HMAC of the body>`) |
@@ -240,10 +240,10 @@ Context Gateway runs on its own with no services. Every other component is opt-i
 | Chunker (per space) | `headings` | `whole` (tickets, threads), `code` (definitions) | — |
 | Embedder | `auto`: bge-small-en-v1.5, int8 ONNX (34 MB, CPU, no PyTorch); keyword search without the module | `onnx` with another `model`/`file`; any sentence-transformers model, or your fine-tuned one | `.[onnx]`; `.[vector]` |
 | Reranker | `auto`: ms-marco-MiniLM-L-6-v2, int8 ONNX (23 MB); off without the module | `onnx`, `cross-encoder` | `.[onnx]`; `.[vector]` |
-| Guardrails | secrets, prompt injection | `pii-redaction`, `network-pii`, `invisible-text`, `markup-sanitizer`, `exfiltration-links`, `denylist`, `presidio-pii` | `.[presidio]` |
+| Guardrails ([guardrails.md](guardrails.md)) | secrets, prompt injection, hidden text and markup, exfiltration links | `pii-redaction`, `network-pii`, `invisible-text`, `markup-sanitizer`, `exfiltration-links`, `denylist`, `presidio-pii` | `.[presidio]` |
 | Tokenizer | `auto`: `tiktoken` when installed, else `chars` | `chars`, `tiktoken` | `.[tiktoken]` |
 | Access policy | space grants, then the bundled Open Policy Agent (`deploy/opa`) may narrow them; grants alone when `CX_OPA_URL` is unset | your own Rego in `deploy/opa` (fails closed) | — |
-| Rate limits | off | per agent, in-process or shared through Valkey | `.[valkey]` |
+| Rate limits | off | per agent, in-process or shared through Valkey (`CX_VALKEY_URL`, bundled in `deploy/compose.yaml`) | — |
 | Events | off | NATS: `cx.ingest` in, `cx.audit` out | `.[nats]` |
 | Telemetry | off | OpenTelemetry spans and audit events over OTLP | `.[otel]` |
 | Analyzer | `english` | `simple`, `snowball:<language>` | `.[multilingual]` |

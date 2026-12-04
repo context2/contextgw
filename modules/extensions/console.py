@@ -49,15 +49,15 @@ PACKAGE = "cx"  # the distribution name: pip install "cx[<extra>]"
 MODULE_PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<extra>
 CATALOG_TTL = 60.0  # seconds the marketplace index is cached
 _catalog: dict = {}
-HIDDEN_EXTRAS = ("all", "dev", "otel", "publish")  # bundles for people, otel (always installed), release tooling
+HIDDEN_EXTRAS = ("all", "dev", "otel", "valkey", "publish")  # bundles, always-installed extras, release tooling
 # Built-in plugins that need an optional extra installed.
 NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "onnx": "onnx", "tiktoken": "tiktoken",
-         "pdf": "documents", "docx": "documents",
+         "pdf": "documents", "docx": "documents", "injection-classifier": "onnx",
          "presidio-pii": "presidio", "docling": "docling"}
 # Modules that are not registry plugins: (module, kind, name, extra).
 OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", "postgres", "postgres"),
                  ("providers", "store", "qdrant", "qdrant"), ("providers", "events", "nats", "nats"),
-                 ("guardrails", "limits", "shared-rate-limits", "valkey"),
+                 ("guardrails", "limits", "shared-rate-limits", None),
                  ("core", "analyzer", "snowball", "multilingual"), ("extensions", "telemetry", "otel", None),
                  ("extensions", "quality", "eval-and-train", "quality"),
                  ("extensions", "conformance", "conformance-kit", "conformance")]
@@ -117,6 +117,9 @@ PLUGIN_INFO = {
     ("guardrail", "markup-sanitizer"): "Removes HTML comments, scripts, styles and hidden elements.",
     ("guardrail", "exfiltration-links"): "Neutralizes external images, script URLs and links that carry payloads.",
     ("guardrail", "denylist"): "Removes the terms and patterns you list.",
+    ("guardrail", "injection-classifier"): "Flags prompt injection with a small ONNX model on the CPU.",
+    ("guardrail", "safety-classifier"): "Flags harmful content with a safety model you host.",
+    ("guardrail", "remote"): "Calls a guardrail service of your own, or an adapter to a managed one.",
     ("embedder", "sentence-transformers"): "Embeds text for vector and hybrid search.",
     ("embedder", "onnx"): "bge-small as int8 ONNX: 34 MB, CPU only, no PyTorch. The default.",
     ("reranker", "onnx"): "MiniLM cross-encoder as int8 ONNX: 23 MB, CPU only.",

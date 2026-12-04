@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from cx.api.v1.schemas import AugmentRequest
 from cx.core.model import CXError
 from cx.extensions import a2a
+from cx.guardrails import output
 from cx.services.context import Context
 
 
@@ -29,15 +30,26 @@ def gateway_router(ctx: Context, P) -> APIRouter:
             "POST", f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=out["body"], headers=headers),
             stream=True)
 
+        kind = upstream.headers.get("content-type")
+        sent = {"X-Request-Id": out["request_id"]}
+        if cfg.llm_guard_output:
+            try:
+                raw = await upstream.aread()
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+            body, flags = await asyncio.to_thread(output.reply, ctx, p, out, raw)
+            if flags:
+                sent["X-CX-Flags"] = ",".join(flags)
+            return Response(body, status_code=upstream.status_code, media_type=kind, headers=sent)
+
         async def relay():
             async for chunk in upstream.aiter_raw():
                 yield chunk
             await upstream.aclose()
             await client.aclose()
 
-        return StreamingResponse(relay(), status_code=upstream.status_code,
-                                 media_type=upstream.headers.get("content-type"),
-                                 headers={"X-Request-Id": out["request_id"]})
+        return StreamingResponse(relay(), status_code=upstream.status_code, media_type=kind, headers=sent)
 
     @api.get("/.well-known/agent-card.json", include_in_schema=False)
     def agent_card(request: Request):

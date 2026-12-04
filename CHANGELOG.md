@@ -7,11 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Guardrails, described in `docs/guardrails.md`: an outbound address guard, checks on chat passthrough replies,
+  input size limits, per-user rate limits, an ONNX injection classifier, safety-classifier and remote guardrails,
+  quarantine at ingest, a memory write gate, source trust levels, spotlighting, flags in the audit log, look-alike
+  character normalisation, more secret patterns and Presidio mask and hash modes.
+
+### Security
+- `cx.yaml` now also runs `invisible-text`, `markup-sanitizer` and `exfiltration-links`, and rejects flagged memories.
+- Chat passthrough replies are guarded and their tokens count against the quota. Streams are held until complete;
+  `llm.guard_output: false` relays them unchecked.
+- Per-minute rate limits use a sliding window.
+
 ### Removed
 - `console.demo` and `/cx/v1/console/demo-token`: the console always signs in with a token. A leftover `demo` key in
   cx.yaml is ignored.
 
 ### Changed
+- Valkey is a core dependency and bundled in `deploy/compose.yaml`. With `CX_VALKEY_URL` set, request counts,
+  rate limits and token quotas are kept in Valkey. `/cx/v1/usage` and the Agents page show requests today.
 - The console is built on Arco Design, in Context Gateway's colours, with dark mode, Arco icons and English text
   throughout. Modules is now a view of the Marketplace (`#/modules` still works), Knowledge Graph is now Graph, Try
   Search sits under Connect, and the Guardrails page shows the four layers as a request pipeline.

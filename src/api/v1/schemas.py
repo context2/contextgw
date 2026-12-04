@@ -2,11 +2,16 @@
 """Request contracts shared by the REST and MCP bindings."""
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PositiveInt, StringConstraints, field_validator
 
 NO_NUL = r"^[^\x00]*$"  # NUL bytes are rejected up front: Postgres can't store them, so every backend answers alike
 Plain = Annotated[str, StringConstraints(pattern=NO_NUL)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, pattern=NO_NUL)]
+
+
+MAX_QUERY = 8000  # characters
+MAX_CHAT = 2_000_000  # characters of message text and parts in one request
+Query = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUERY, pattern=NO_NUL)]
 
 
 class Request(BaseModel):
@@ -22,7 +27,7 @@ class Filters(BaseModel):
 
 
 class SearchRequest(Request):
-    query: Text
+    query: Query
     spaces: list[str] | None = None
     mode: Literal["keyword", "vector", "hybrid"] | None = None
     top_k: PositiveInt | None = None
@@ -44,13 +49,21 @@ class AugmentOptions(BaseModel):
     diversity: float = Field(0, ge=0, le=1)
     memory: bool = True  # add the caller's relevant memories
     remember: bool = False  # remember the user's latest message
+    spotlight: Literal["none", "delimit", "datamark"] = "none"  # mark retrieved text with a random marker
 
 
 class AugmentRequest(BaseModel):
     # Any chat-completions request; fields other than `retrieval` pass through untouched.
     model_config = ConfigDict(extra="allow")
-    messages: list[dict] = Field(min_length=1)
+    messages: list[dict] = Field(min_length=1, max_length=2000)
     retrieval: AugmentOptions = AugmentOptions()
+
+    @field_validator("messages")
+    @classmethod
+    def _bounded(cls, messages: list[dict]) -> list[dict]:
+        if len(str(messages)) > MAX_CHAT:
+            raise ValueError(f"messages are limited to {MAX_CHAT} characters")
+        return messages
 
 
 class FetchRequest(Request):

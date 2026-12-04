@@ -88,7 +88,7 @@ def _apply(ctx: Context, s: dict) -> None:
     cfg = ctx.cfg
     rate_store = resolve_env(s.get("rate_store"))
     try:
-        limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"])
+        limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"], cfg.user_rate_per_minute)
     except Exception as e:  # a missing extra, or a store it cannot reach
         raise CXError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
     cfg.issuer, cfg.audience, cfg.jwks = s["issuer"], s["audience"], _keys(s["jwks"])

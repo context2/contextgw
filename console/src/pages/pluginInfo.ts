@@ -180,6 +180,26 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
     about: 'Uses Presidio\'s NLP models to recognise personal data that patterns miss, such as names and addresses.',
     bestFor: 'Regulated data and stricter privacy requirements.',
   },
+  'guardrail/injection-classifier': {
+    summary: 'Flags prompt injection with a small classifier model that runs on the gateway.',
+    about: 'Scores each passage in overlapping windows with an ONNX model. It flags and never blocks, because every '
+      + 'detector can be evaded. The model is downloaded on first use.',
+    bestFor: 'Content from outside your team, beside the pattern scan.',
+    setup: 'pipeline:\n  guardrails: [secrets-redaction, prompt-injection-scan, injection-classifier]',
+  },
+  'guardrail/safety-classifier': {
+    summary: 'Flags harmful content with a safety model behind an OpenAI-compatible endpoint.',
+    about: 'Asks a model such as Qwen3Guard or gpt-oss-safeguard, served by you, whether a text is safe.',
+    bestFor: 'The chat passthrough, and spaces with public content.',
+    setup: 'pipeline:\n  guardrails:\n    - {type: safety-classifier, url: http://vllm:8000/v1, model: Qwen/Qwen3Guard-Gen-0.6B}',
+  },
+  'guardrail/remote': {
+    summary: 'Sends text to a guardrail service over HTTP and applies its answer.',
+    about: 'The service receives {"text"} and answers {"flags", "text"}. Use it for your own checks or an adapter in '
+      + 'front of a managed product. Content leaves the gateway.',
+    bestFor: 'Teams that already run a guardrail service.',
+    setup: 'pipeline:\n  guardrails:\n    - {type: remote, url: http://guard:9000/check}',
+  },
   'policy/grants': {
     summary: 'Decides space access from each space\'s read and write grants in the configuration.',
     about: 'Matches the caller\'s agent, user and groups against each space\'s grant lists. An agent acting for a user '

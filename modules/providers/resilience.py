@@ -10,6 +10,8 @@ from collections.abc import Callable
 
 import httpx
 
+from cx.providers import egress
+
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_WAIT = 10.0  # seconds; the longest single backoff, whatever Retry-After asks for
 sleep = time.sleep  # tests replace it
@@ -70,17 +72,28 @@ def _wait(attempt: int, backoff: float, response: httpx.Response | None) -> floa
     return min(wait, MAX_WAIT)
 
 
+def _send(method: str, url: str, timeout: float, kwargs: dict) -> httpx.Response:
+    """One call; when redirects are followed, every hop passes the egress guard too."""
+    if not kwargs.get("follow_redirects"):
+        return httpx.request(method, url, timeout=timeout, **kwargs)
+    options = {k: v for k, v in kwargs.items() if k != "follow_redirects"}
+    hooks = {"request": [lambda r: egress.check(str(r.url))]}
+    with httpx.Client(follow_redirects=True, timeout=timeout, event_hooks=hooks) as client:
+        return client.request(method, url, **options)
+
+
 def request(method: str, url: str, *, attempts: int = 3, backoff: float = 0.5, timeout: float = 30.0,
             breaker: Breaker | None = None, **kwargs) -> httpx.Response:
     """An HTTP call with a timeout, up to `attempts` tries on connection errors, timeouts, 429 and 5xx (backing off,
     honouring Retry-After up to MAX_WAIT), and the host's circuit breaker. Other 4xx answers are not retried."""
     breaker = breaker or BREAKER
     key = host(url)
+    egress.check(url)
     for attempt in range(attempts):
         breaker.check(key)
         response = None
         try:
-            response = httpx.request(method, url, timeout=timeout, **kwargs)
+            response = _send(method, url, timeout, kwargs)
         except httpx.TransportError:
             breaker.failure(key)
             if attempt == attempts - 1 or breaker.state(key) == "open":  # no retrying into an open circuit

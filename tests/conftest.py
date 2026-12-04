@@ -35,6 +35,8 @@ def cfg(tmp_path):
     return replace(base, jwks=str(keys / "jwks.json"), db=str(tmp_path / "cx.db"),
                    audit=str(tmp_path / "audit.jsonl"),
                    embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
+                   rate_store=None,  # counters stay in process unless a test opts into Valkey
+                   memory_on_flag="store",  # tests opt into rejection
                    console_spaces_file=str(tmp_path / "console.yaml"))  # never the repository's .cx
 
 
