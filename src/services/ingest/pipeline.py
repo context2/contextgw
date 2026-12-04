@@ -14,7 +14,7 @@ from cx.core.config import Config, Space
 from cx.core.model import Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
 from cx.db.crud import BaseStore
 from cx.db.models import configure, index_text
-from cx.guardrails.content import SecretsRedaction
+from cx.guardrails.content import SecretsRedaction, guard
 from cx.providers.base import sha256
 from cx.providers.files import FilesConnector
 from cx.providers.resilience import public_url
@@ -32,6 +32,8 @@ def index_version(cfg: Config) -> str:
     parts = [cfg.analyzer, cfg.contextualizer, cfg.extractor, cfg.summarizer, "split-2"]
     if cfg.parsers:  # a parser chosen for a file type changes what its documents are indexed as
         parts.append(cfg.parsers)
+    if cfg.ingest_on_flag == "quarantine":  # a changed scan re-reads every document
+        parts.append([cfg.guardrails, {sid: s.guardrails for sid, s in cfg.spaces.items()}])
     return json.dumps(parts, sort_keys=True)
 
 
@@ -43,6 +45,8 @@ class Pipeline:
         parsers = {**DEFAULT_PARSERS, **cfg.parsers}  # content type -> parser spec
         self.parsers: dict[str, Parser] = {kind: plugins.load("parser", spec) for kind, spec in parsers.items()}
         self.unparsed: dict[str, set[str]] = {}  # space -> documents whose last parse failed
+        self.quarantined: dict[str, set[str]] = {}  # space -> documents with chunks held back at the last sync
+        self.scanners: dict[str, list] = {}  # space -> guardrails run before indexing
         self.chunkers: dict[str, Chunker] = {sid: plugins.load("chunker", s.chunker) for sid, s in cfg.spaces.items()}
         self.contextualizer = plugins.load("contextualizer", cfg.contextualizer, cfg=cfg)
         self.extractor = plugins.load("extractor", cfg.extractor, cfg=cfg)
@@ -77,7 +81,9 @@ class Pipeline:
             log.warning("could not parse %s in %s: %s", doc.document_id, space_id, type(e).__name__)
             self.unparsed.setdefault(space_id, set()).add(doc.document_id)
             return 0
-        chunks = self.chunkers[space_id].chunk(parsed, doc, space_id)
+        chunks = list(self.chunkers[space_id].chunk(parsed, doc, space_id))
+        if self.cfg.ingest_on_flag == "quarantine":
+            chunks = self._admit(chunks, doc.document_id, space_id)
         if not chunks:
             self.store.delete_document(space_id, doc.document_id)
             self.changed()
@@ -95,6 +101,18 @@ class Pipeline:
         if len(self.buffer) >= BATCH:
             self.flush()
         return len(chunks)
+
+    def _admit(self, chunks: list[Chunk], document_id: str, space_id: str) -> list[Chunk]:
+        """The chunks no guardrail flags as prompt injection; the others are never indexed."""
+        if space_id not in self.scanners:
+            specs = [*self.cfg.guardrails, *self.cfg.spaces[space_id].guardrails, "prompt-injection-scan"]
+            self.scanners[space_id] = [plugins.load("guardrail", g) for g in specs]
+        chain = self.scanners[space_id]
+        clean = [c for c in chunks if "possible_prompt_injection" not in guard(c.text, chain)[1]]
+        if len(clean) < len(chunks):
+            log.warning("quarantined %d chunks of %s in %s", len(chunks) - len(clean), document_id, space_id)
+            self.quarantined.setdefault(space_id, set()).add(document_id)
+        return clean
 
     def flush(self) -> None:
         """Embed and write the buffered chunks: one embedding call per batch, not per document."""
@@ -142,6 +160,7 @@ class Pipeline:
         written = 0
         known = self.store.hashes(space.space_id)
         self.unparsed.pop(space.space_id, None)
+        self.quarantined.pop(space.space_id, None)
         for connector in self.connectors(space):
             listed = seen[connector.name]  # an empty listing counts too, so a source emptied out is pruned
             try:
@@ -164,6 +183,8 @@ class Pipeline:
             version = self.store.finish(space.space_id, ok=not failed, keep=keep)
         self.status[space.space_id] = {"synced_at": now, "chunks_written": written, "failed_connectors": sorted(failed),
                                        "unparsed": sorted(self.unparsed.get(space.space_id, ())), "version": version}
+        if held := self.quarantined.get(space.space_id):
+            self.status[space.space_id]["quarantined"] = sorted(held)
         return written
 
 def sync(store: BaseStore, cfg: Config, embedder: Embedder | None = None) -> int:

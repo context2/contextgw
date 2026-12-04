@@ -343,6 +343,7 @@ components:
             expand: {type: integer, minimum: 0, maximum: 5}
             max_per_document: {type: [integer, "null"], minimum: 1}
             diversity: {type: number, minimum: 0, maximum: 1}
+            spotlight: {type: string, enum: [none, delimit, datamark]}
             memory: {type: boolean}
             remember: {type: boolean}
     IngestRequest:

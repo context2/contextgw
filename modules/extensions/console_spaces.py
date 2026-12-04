@@ -231,9 +231,10 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors = [own[i] for i in kept if not (path and i == 0)]
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
+    trust = ctx.cfg.spaces[sid].trust if sid in ctx.cfg.spaces else "internal"  # set in cx.yaml only
     ctx.cfg.spaces[sid] = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                                 list(config.get("write", [])), path, connectors, chunker_spec(config),
-                                list(config.get("guardrails", [])), list(config.get("guardrails_off", [])))
+                                list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
         with ctx.pipeline.lock:

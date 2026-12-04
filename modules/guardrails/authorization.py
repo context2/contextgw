@@ -51,6 +51,9 @@ class OpaPolicy:
             return self._cache[key]
         body = {"input": {"agent": p.agent, "user": p.user, "groups": list(p.groups), "space": space_id,
                           "action": action}}
+        space = self.grants.cfg.spaces.get(space_id) if self.grants else None
+        if space and space.trust != "internal":
+            body["input"]["trust"] = space.trust
         req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
             self.breaker.check(self.url)

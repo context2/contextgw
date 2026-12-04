@@ -14,8 +14,9 @@ storage:
 limits:
   max_top_k: 50
   default_top_k: 10
-  rate_per_minute: 0  # per agent; 0 disables
-  # rate_store: valkey://localhost:6379  # share limits across replicas
+  rate_per_minute: 0  # per agent, sliding window; 0 disables
+  user_rate_per_minute: 0  # per user across agents; 0 disables
+  rate_store: env:CX_VALKEY_URL  # Valkey holds the counters, set by deploy/compose.yaml; unset: this process
   tokens_per_day: 0  # per agent, counting returned tokens; 0 disables
   cache_ttl: 0  # seconds to cache search results per caller; 0 disables
 
@@ -24,7 +25,10 @@ pipeline:
   embedder: auto  # auto (bge-small int8 ONNX, 34 MB, with the onnx module) | null | a model id | ./models/cx-embedder
   reranker: auto  # auto (MiniLM int8 ONNX, 23 MB, with the onnx module) | null | onnx | cross-encoder
   tokenizer: auto  # auto (tiktoken when installed, else chars) | chars | tiktoken
-  guardrails: [secrets-redaction, prompt-injection-scan]  # + pii-redaction | presidio-pii
+  guardrails: [secrets-redaction, prompt-injection-scan, invisible-text, markup-sanitizer, exfiltration-links]
+  # + pii-redaction | network-pii | presidio-pii | denylist | injection-classifier | safety-classifier | remote
+  ingest_on_flag: index  # index | quarantine: chunks flagged as prompt injection
+  memory_on_flag: reject  # store | reject: memories flagged as prompt injection
   parsers: {}  # content type -> parser; PDF and Word default to pdf/docx, or {type: docling-serve, url: http://docling:5001}
   analyzer: english  # english | simple | snowball:<language> (e.g. snowball:spanish)
   contextualizer: lead  # lead | none | llm
@@ -53,6 +57,8 @@ llm:  # optional: point a gateway's LLM route at cx; context is added, then forw
   upstream: null  # e.g. https://api.openai.com/v1
   api_key: null  # e.g. env:OPENAI_API_KEY
   model: gpt-4o-mini  # for LLM-backed plugins and text-to-SQL
+  guard_output: true  # run guardrails on chat replies; streams are held until complete
+  grounding: false  # ask the model whether each reply is supported by the context
 
 admin: [group:cx-admins]  # may call the admin API and use the console
 

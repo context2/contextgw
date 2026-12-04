@@ -60,5 +60,5 @@ Live-service tests switch on when their service is reachable. CI runs all of the
 | `CX_PG_DSN` | Postgres contract and security tests |
 | `CX_QDRANT_URL` | Qdrant server (instead of in-memory) |
 | `CX_NATS_URL` | NATS round trip and audit stream |
-| `CX_VALKEY_URL` | rate limits shared across replicas |
+| `CX_VALKEY_URL` | rate limits and request counts shared across replicas |
 | `CX_TRAIN_TEST=1` | a real fine-tune (downloads a model) |

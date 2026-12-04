@@ -8,46 +8,66 @@ import hmac
 import math
 import time
 from collections.abc import Mapping
+from contextlib import suppress
 
 from limits import RateLimitItemPerDay, RateLimitItemPerMinute
 from limits.storage import storage_from_string
-from limits.strategies import FixedWindowRateLimiter
+from limits.strategies import FixedWindowRateLimiter, MovingWindowRateLimiter
 
 from cx.core.model import CXError
+
+REQUESTS = RateLimitItemPerDay(10**12)  # never reached: a counter with a one-day window
 
 
 class RateLimiter:
     """Per agent: requests per minute, and returned tokens per day. `url` (valkey:// or redis://) shares the counts
     across replicas."""
 
-    def __init__(self, per_minute: int = 0, url: str | None = None, tokens_per_day: int = 0):
+    def __init__(self, per_minute: int = 0, url: str | None = None, tokens_per_day: int = 0,
+                 user_per_minute: int = 0):
         self.item = RateLimitItemPerMinute(per_minute) if per_minute else None
+        self.user_item = RateLimitItemPerMinute(user_per_minute) if user_per_minute else None
         self.tokens = RateLimitItemPerDay(tokens_per_day) if tokens_per_day else None
-        backend = url.replace("valkey://", "redis://", 1) if url and (per_minute or tokens_per_day) else "memory://"
-        self.limiter = FixedWindowRateLimiter(storage_from_string(backend))
+        backend = url.replace("valkey://", "redis://", 1) if url else "memory://"
+        storage = storage_from_string(backend, socket_connect_timeout=1, socket_timeout=1)
+        self.limiter = FixedWindowRateLimiter(storage)
+        self.sliding = MovingWindowRateLimiter(storage)  # per minute, so a window edge allows no double burst
 
-    def check(self, agent: str) -> None:
+    def check(self, agent: str, user: str | None = None) -> None:
         """Raises `rate_limited` with an RFC 9110 Retry-After: seconds until the caller's window resets."""
-        if self.item and not self.limiter.hit(self.item, "cx", agent):
+        with suppress(Exception):  # counting alone never fails a request
+            self.limiter.hit(REQUESTS, "cx-requests", agent)
+        if self.user_item and user and not self.sliding.hit(self.user_item, "cx-user", user):
+            raise CXError("rate_limited", f"more than {self.user_item.amount} requests per minute for this user",
+                          self._retry_after(self.sliding, self.user_item, "cx-user", user))
+        if self.item and not self.sliding.hit(self.item, "cx", agent):
             raise CXError("rate_limited", f"more than {self.item.amount} requests per minute",
-                          self._retry_after(self.item, "cx", agent))
+                          self._retry_after(self.sliding, self.item, "cx", agent))
         if self.tokens and not self.limiter.test(self.tokens, "cx-tokens", agent):
             raise CXError("rate_limited", f"the daily quota of {self.tokens.amount} tokens is used up",
-                          self._retry_after(self.tokens, "cx-tokens", agent))
+                          self._retry_after(self.limiter, self.tokens, "cx-tokens", agent))
 
-    def _retry_after(self, item, *keys: str) -> dict[str, str]:
-        reset, _ = self.limiter.get_window_stats(item, *keys)
+    @staticmethod
+    def _retry_after(limiter, item, *keys: str) -> dict[str, str]:
+        reset, _ = limiter.get_window_stats(item, *keys)
         return {"Retry-After": str(max(1, math.ceil(reset - time.time())))}
 
     def spend(self, agent: str, tokens: int) -> None:
         if self.tokens and tokens:
             self.limiter.hit(self.tokens, "cx-tokens", agent, cost=tokens)
 
+    def requests(self, agent: str) -> int | None:
+        """Requests in the agent's current one-day window; None when the counter store cannot be reached."""
+        with suppress(Exception):
+            return REQUESTS.amount - self.limiter.get_window_stats(REQUESTS, "cx-requests", agent)[1]
+        return None
+
     def usage(self, agent: str) -> dict:
+        counted = {"requests_today": self.requests(agent)}
         if not self.tokens:
-            return {"tokens_per_day": None}
+            return {**counted, "tokens_per_day": None}
         reset, remaining = self.limiter.get_window_stats(self.tokens, "cx-tokens", agent)
-        return {"tokens_per_day": self.tokens.amount, "tokens_remaining": remaining, "resets_at": int(reset)}
+        return {**counted, "tokens_per_day": self.tokens.amount, "tokens_remaining": remaining, "resets_at": int(reset)}
 
 
 WEBHOOK_TOLERANCE = 300  # seconds a Standard Webhooks timestamp may differ from now, against replays

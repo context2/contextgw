@@ -24,6 +24,7 @@ from cx.core.model import VERSION, Chunk, CXError, Embedder, Guardrail, Principa
 from cx.db.crud import BaseStore
 from cx.db.models import diversify, highlights, mmr
 from cx.guardrails.content import guard
+from cx.guardrails.output import spotlight
 from cx.guardrails.request import RateLimiter, verify_webhook
 from cx.models.llm import chat
 from cx.services import memory
@@ -141,7 +142,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
                 decided = DECISIONS.set([])
                 try:
                     if limited:
-                        self.limiter.check(p.agent)
+                        self.limiter.check(p.agent, p.user)
                     out = fn(self, p, _validate(schema, req))
                     if limited:
                         self.limiter.spend(p.agent, out.get("usage", {}).get("tokens_returned", 0))
@@ -162,6 +163,8 @@ def operation(schema: type[BaseModel], audit: bool = True):
 
 
 LOCKED_GUARDRAILS = {"secrets-redaction"}  # no space may turn these off
+# Added to the chain of every space not marked internal.
+UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")
 
 
 class Context:
@@ -181,7 +184,7 @@ class Context:
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
-        self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day)
+        self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute)
         self.cache = TTLCache(maxsize=1024, ttl=cfg.cache_ttl) if cfg.cache_ttl else None  # keyed by caller grants
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
         self.components: dict[str, Callable[[], str]] = {}  # optional parts reporting their state
@@ -263,23 +266,30 @@ class Context:
         if not asked:
             return {"body": body, "results": []}
         options = req.retrieval
-        question = self.rewriter.rewrite(asked)
+        question = self.rewriter.rewrite(asked).strip()[:rq.MAX_QUERY].strip()
         searched = self._search(p, rq.SearchRequest(query=question, **options.model_dump()))
         recalled = {"results": []}
         if options.memory:
             recalled = self._results(self._memories(p, question, 5), None)
         if options.remember:  # after recall, so the new message is not handed back as a memory
             self.remember(p, {"messages": asked[-1]})
-        found, memories = searched["results"], recalled["results"]
+        found, memories = self._trusted(searched["results"]), recalled["results"]
         blocks = []
         if found:
             blocks.append(f"{PREAMBLE}\n\n{cite(found)}")
         if memories:
             blocks.append(memory.PREAMBLE + "".join(f"\n- {r['content']}{_flag(r)}" for r in memories))
         if blocks:
-            _insert_context(body["messages"], "\n\n".join(blocks))
+            _insert_context(body["messages"], spotlight("\n\n".join(blocks), options.spotlight))
         used = searched["usage"]["tokens_returned"] + recalled.get("usage", {}).get("tokens_returned", 0)
         return {"body": body, "results": found + memories, "usage": {"tokens_returned": used}}
+
+    def _trusted(self, results: list[dict]) -> list[dict]:
+        """What may enter a prompt: nothing flagged as injection from a space that is not internal."""
+        def risky(r: dict) -> bool:
+            space = self.cfg.spaces.get(r["space_id"])
+            return bool(space) and space.trust != "internal" and "possible_prompt_injection" in r["flags"]
+        return [r for r in results if not risky(r)]
 
     def _search(self, p: Principal, req: rq.SearchRequest) -> dict:
         spaces = self._scope(p, req.spaces)  # resolved first, so a revoked grant is never served from the cache
@@ -515,11 +525,16 @@ class Context:
         if not said:
             raise CXError("invalid_request", "nothing to remember: no user content")
         known = {chunk.chunk_id: chunk.text for chunk, _ in self._memories(p, " ".join(said), 10)}
-        done = []
+        done, rejected = [], 0
         for op in self.memory.plan(said, known):
             kind = op.get("op")
             memory_id = str(op.get("id"))
             text = str(op.get("text") or "").strip()
+            if text and self.cfg.memory_on_flag == "reject" and "possible_prompt_injection" in guard(
+                    text, self.guardrails)[1]:
+                self._record(("memory-write", False))
+                rejected += 1
+                continue
             if kind == "delete" and memory_id in known:
                 self.store.delete_document(memory.SPACE, memory_id)
             elif text and kind == "add":
@@ -532,7 +547,7 @@ class Context:
             content = text or known[memory_id]
             flags = guard(content, self.guardrails)[1]  # so an attempt to plant instructions in memory is visible
             done.append({"op": kind, "memory_id": memory_id, "content": content, "flags": flags})
-        return {"memories": done}
+        return {"memories": done, **({"rejected": rejected} if rejected else {})}
 
     def _save_memory(self, p: Principal, memory_id: str, text: str, importance) -> None:
         """Store one memory under the caller's single owner grant; importance is clamped to 0..1, default 0.5."""
@@ -637,11 +652,14 @@ class Context:
         """The gateway's guardrails less those the space turns off, then those it turns on.
         Secrets redaction always runs."""
         space = self.cfg.spaces.get(space_id)
-        if not space or not (space.guardrails or space.guardrails_off):
+        if not space or not (space.guardrails or space.guardrails_off or space.trust != "internal"):
             return self.guardrails
         off = set(space.guardrails_off) - LOCKED_GUARDRAILS
         base = [g for g in self.guardrails if getattr(g, "name", None) not in off]  # unnamed ones cannot be skipped
         extra = list(space.guardrails)
+        if space.trust != "internal":
+            present = {getattr(g, "name", None) for g in base} | {g for g in extra if isinstance(g, str)}
+            extra += [name for name in UNTRUSTED if name not in present]
         key = repr(extra)
         cached = self._space_chains.get(space_id)
         if not cached or cached[0] != key:
@@ -722,6 +740,9 @@ class Context:
             allowed = [decision for decision, ok in decisions if ok]
             denied = [decision for decision, ok in decisions if not ok]
             line["policy"] = {"allow": allowed, "deny": denied}
+        flagged = Counter(f for item in items for f in item.get("flags", ()) if f != "truncated")
+        if flagged:
+            line["flags"] = dict(sorted(flagged.items()))
         if error:
             line["error"] = error
         line |= telemetry.ids()  # the OTel trace this request ran in, when there is one

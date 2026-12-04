@@ -15,6 +15,7 @@ dependencies = [
   "typer>=0.12",
   "markdownify>=0.13",
   "limits>=3.13",
+  "redis>=5",  # Valkey holds the request and token counters shared across replicas
   "semantic-text-splitter>=0.20",
   "python-frontmatter>=1.1",
   "joserfc>=1.0",
@@ -35,7 +36,7 @@ train = ["cx[vector]", "datasets>=2.19", "accelerate>=0.30"]
 postgres = ["psycopg[binary]>=3.1", "pgvector>=0.3"]
 qdrant = ["qdrant-client>=1.10"]
 nats = ["nats-py>=2.6"]
-valkey = ["redis>=5"]
+valkey = []  # the Valkey client is now always installed; kept so `cx[valkey]` still resolves
 otel = []  # OpenTelemetry is now always installed; kept so `cx[otel]` still resolves
 tiktoken = ["tiktoken>=0.7"]
 multilingual = ["snowballstemmer>=2.2"]

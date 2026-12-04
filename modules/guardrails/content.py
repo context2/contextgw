@@ -3,7 +3,19 @@
 are flagged, not dropped, so the agent decides."""
 
 import re
+import unicodedata
 from urllib.parse import urlsplit
+
+LOOKALIKES = str.maketrans("аеорсухіјѕԁɡ" "АВЕКМНОРСТХІ" "οαιν", "aeopcyxijsdg" "ABEKMHOPCTXI" "oaiv")
+
+
+def normalized(text: str) -> str:
+    """Text as a reader sees it, for matching only: compatibility forms, no accents, Latin for look-alike letters."""
+    if text.isascii():
+        return text
+    decomposed = unicodedata.normalize("NFKD", text)
+    kept = "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Cf"))
+    return unicodedata.normalize("NFC", kept).translate(LOOKALIKES)
 
 
 class SecretsRedaction:
@@ -15,6 +27,13 @@ class SecretsRedaction:
         (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", R),  # AWS access keys
         (r"\bAIza[0-9A-Za-z_-]{35}\b", R),  # Google API keys
         (r"\b(?:ghp_|gho_|ghs_|github_pat_|glpat-|xox[abpr]-|sk_live_|rk_live_|sk-)[A-Za-z0-9_-]{8,}", R),
+        (r"\b(?:ghu_|ghr_|shpat_|shpss_|dop_v1_|lin_api_|glsa_|sntrys_|PMAK-|ATATT3|xapp-)"
+         r"[A-Za-z0-9_=.-]{16,}", R),
+        (r"\bya29\.[A-Za-z0-9_-]{20,}", R),  # Google OAuth access tokens
+        (r"\bdapi[0-9a-f]{32}\b", R),  # Databricks tokens
+        (r"\bdp\.pt\.[A-Za-z0-9]{40,}", R),  # Doppler tokens
+        (r"\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b", R),  # age private keys
+        (r"\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b", R),  # Telegram bot tokens
         (r"\bhttps://hooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_-]{8,}", R),  # Slack webhooks
         (r"\bnpm_[A-Za-z0-9]{20,}", R),  # npm tokens
         (r"\bpypi-AgEI[A-Za-z0-9_-]{16,}", R),  # PyPI tokens
@@ -56,7 +75,8 @@ class PromptInjectionScan:
                          r"|<\s*/?\s*(tool_calls?|tool_use|function_calls?|invoke)\b")
 
     def apply(self, text: str) -> tuple[str, list[str]]:
-        return text, ["possible_prompt_injection"] if self.pattern.search(text) else []
+        found = self.pattern.search(text) or self.pattern.search(normalized(text))
+        return text, ["possible_prompt_injection"] if found else []
 
 
 class PiiRedaction(SecretsRedaction):
@@ -254,6 +274,11 @@ class Denylist:
         for rule in self.rules:
             text, n = rule.subn(lambda _: self.replacement, text)
             hits += n
+        if not hits and (plain := normalized(text)) != text:  # a term disguised with look-alike letters
+            for rule in self.rules:
+                plain, n = rule.subn(lambda _: self.replacement, plain)
+                hits += n
+            text = plain if hits else text
         return text, [self.flag] if hits else []
 
 
@@ -262,7 +287,10 @@ class PresidioPii:
 
     name = "presidio-pii"
 
-    def __init__(self, entities: list[str] | None = None, language: str = "en"):
+    def __init__(self, entities: list[str] | None = None, language: str = "en", mode: str = "replace",
+                 score_threshold: float | None = None):
+        if mode not in ("replace", "mask", "hash"):
+            raise ValueError("presidio-pii: mode is replace, mask or hash")
         from presidio_analyzer import AnalyzerEngine
         from presidio_anonymizer import AnonymizerEngine
 
@@ -270,12 +298,21 @@ class PresidioPii:
         self.anonymizer = AnonymizerEngine()
         self.entities = entities
         self.language = language
+        self.threshold = score_threshold
+        self.operators = None
+        if mode != "replace":
+            from presidio_anonymizer.entities import OperatorConfig
+
+            options = {"masking_char": "*", "chars_to_mask": 1000, "from_end": False} if mode == "mask" else {}
+            self.operators = {"DEFAULT": OperatorConfig(mode, options)}
 
     def apply(self, text: str) -> tuple[str, list[str]]:
-        found = self.analyzer.analyze(text=text, entities=self.entities, language=self.language)
+        found = self.analyzer.analyze(text=text, entities=self.entities, language=self.language,
+                                      score_threshold=self.threshold)
         if not found:
             return text, []
-        return self.anonymizer.anonymize(text=text, analyzer_results=found).text, ["pii_redacted"]
+        cleaned = self.anonymizer.anonymize(text=text, analyzer_results=found, operators=self.operators)
+        return cleaned.text, ["pii_redacted"]
 
 
 def guard(text: str, guardrails: list) -> tuple[str, list[str]]:

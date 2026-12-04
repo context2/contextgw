@@ -24,6 +24,7 @@ class Space:
     chunker: Spec = "headings"
     guardrails: list[Spec] = field(default_factory=list)  # turned on for this space, after the gateway's chain
     guardrails_off: list[str] = field(default_factory=list)  # gateway guardrails skipped here; not secrets-redaction
+    trust: str = "internal"  # internal | external | public: other than internal is guarded harder
 
 
 @dataclass
@@ -43,6 +44,7 @@ class Config:
     max_top_k: int = 50
     default_top_k: int = 10
     rate_per_minute: int = 0  # per agent; 0 disables
+    user_rate_per_minute: int = 0  # per user across agents; 0 disables
     rate_store: str | None = None  # valkey:// or redis:// to share limits across replicas
     tokens_per_day: int = 0  # per agent, counting returned tokens; 0 disables
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
@@ -70,6 +72,10 @@ class Config:
     memory_ttl_days: float = 0  # forget memories not updated for this long; 0 keeps them
     summarizer: Spec = None  # llm: index a summary chunk for long documents
     webhook_secret: str | None = None  # HMAC key for POST /cx/v1/hooks/{space_id}
+    memory_on_flag: str = "store"  # store | reject: a memory flagged as prompt injection
+    ingest_on_flag: str = "index"  # index | quarantine: a chunk flagged as prompt injection
+    llm_guard_output: bool = True  # guard chat passthrough replies; streams are held until complete
+    llm_grounding: bool = False  # have the upstream model judge whether replies are grounded
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     console_enabled: bool = False  # serve the web console at /console
     console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
@@ -83,13 +89,23 @@ class Config:
 # YAML section -> Config fields it holds ("" is the top level); keys under `llm`, `versions` and `console` get it as a
 # prefix.
 SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", "telemetry": "otlp_endpoint",
-            "limits": "max_top_k default_top_k rate_per_minute rate_store tokens_per_day cache_ttl",
-            "llm": "upstream api_key model",
+            "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
+                      "cache_ttl",
+            "llm": "upstream api_key model guard_output grounding",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
-                        "memory_ttl_days summarizer webhook_secret",
+                        "memory_ttl_days summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep", "console": "enabled allow_install marketplace path spaces_file files_root uploads_dir",
             "": "policy admin"}
+
+
+TRUST = ("internal", "external", "public")
+
+
+def _one_of(value: str, allowed: tuple, name: str) -> str:
+    if value not in allowed:
+        raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {value!r}")
+    return value
 
 
 def resolve_env(value: Any) -> Any:
@@ -138,7 +154,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
             connectors.append(connector)
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
-                            s.get("guardrails_off", []))
+                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
@@ -163,4 +179,6 @@ def load(path: str | os.PathLike | None = None) -> Config:
     cfg.console_uploads_dir = file(cfg.console_uploads_dir)
     cfg.embedder = model(cfg.embedder)
     cfg.sync_interval = int(cfg.sync_interval)
+    _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
+    _one_of(cfg.ingest_on_flag, ("index", "quarantine"), "ingest_on_flag")
     return cfg

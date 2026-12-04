@@ -95,7 +95,7 @@ def build() -> list[dict]:
                       "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "requires": requires,
                       "requires_cx": requires_cx})
     (OUT / "built.json").write_text(json.dumps(built, indent=2) + "\n")
-    unlisted = sorted(set(extras) - set(market["modules"]) - {"all", "dev", "otel", "publish"})
+    unlisted = sorted(set(extras) - set(market["modules"]) - {"all", "dev", "otel", "valkey", "publish"})
     print(f"Built {len(built)} modules into {OUT}:")
     for m in built:
         print(f"  {project(m['name']):28} {m['version']:8} sha256:{m['sha256'][:12]}")

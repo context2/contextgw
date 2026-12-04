@@ -12,7 +12,7 @@ import { RowMenu } from '../ui/RowMenu';
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
 interface Agent {
   agent: string;
-  usage: { tokens_per_day: number | null; tokens_remaining?: number; resets_at?: number };
+  usage: { requests_today: number | null; tokens_per_day: number | null; tokens_remaining?: number; resets_at?: number };
   owners: { user: string | null; memories: Memory[] }[];
 }
 interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number }
@@ -42,7 +42,7 @@ export default function AgentsPage() {
   };
   const list = useListing(agents, {
     search: (a) => [a.agent, ...a.owners.map((o) => o.user)],
-    sorts: { agent: (a) => a.agent.toLowerCase(), memories, users: (a) => a.owners.length, used: usedOf },
+    sorts: { agent: (a) => a.agent.toLowerCase(), requests: (a) => a.usage.requests_today ?? 0, memories, users: (a) => a.owners.length, used: usedOf },
     sort: ['agent', 'asc'],
   });
   const users = new Set(agents.flatMap((a) => a.owners.map((o) => o.user ?? `${a.agent}:self`)));
@@ -52,6 +52,7 @@ export default function AgentsPage() {
 
   const columns: Column<Agent>[] = [
     { key: 'agent', title: 'Agent', sortable: true, render: (a) => <Text size="sm" fw={500}>{a.agent}</Text> },
+    { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
     { key: 'memories', title: 'Memories', sortable: true, align: 'right', render: (a) => <span className="tabular">{memories(a)}</span> },
     { key: 'users', title: 'Users', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.owners.length}</span> },
     {
