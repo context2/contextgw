@@ -1,0 +1,339 @@
+---
+title: Configuration
+---
+
+One YAML file, `cx.yaml`, declares the spaces, the identity provider and each plug point. This page lists every key.
+
+## Which file is used
+
+1. The file given with `-c` / `--config` or `GATEWAY_CONFIG`.
+2. Otherwise `./cx.yaml`, if it exists.
+3. Otherwise the built-in defaults.
+
+## Value rules
+
+| Rule | Detail |
+|---|---|
+| Environment references | A value that is exactly `env:NAME` is replaced by the variable `NAME`, at any depth. If it is unset, the value is empty: a setting takes its default, and a plugin option receives no value |
+| Relative paths | Resolved against the folder of the configuration file: `identity.jwks`, `storage.db`, `storage.audit`, `storage.url`, `pipeline.golden`, `console.path`, `console.spaces_file`, `console.files_root`, `console.uploads_dir`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
+| Not rewritten | Values containing `://` and `:memory:` |
+| Plugin specs | A built-in name, `package.module:Class`, or a mapping with `type` and constructor options. See [Writing plugins](../developers/plugins.md) |
+| Omitted or `null` keys | Take the default in the tables below |
+
+:::note
+**Default** below means the value used when your file omits the key. The `cx.yaml` shipped in the repository sets many
+keys to other values, listed in the **Shipped** column where they differ.
+:::
+
+## Without a configuration file
+
+The built-in defaults are: issuer `https://dev.local`, audience `cx`, a local key set at `.cx/jwks.json` (created on
+first run), `admin: [group:admins]`, the console enabled and no spaces. Everything else takes the defaults below, so
+search is keyword only.
+
+## identity
+
+| Key | Default | Meaning |
+|---|---|---|
+| `issuer` | required in an `identity` block | Expected `iss` claim. The shipped file uses `https://dev.local` |
+| `audience` | required in an `identity` block | Expected `aud` claim. The shipped file uses `cx` |
+| `jwks` | `auto` | A JWKS URL, a local key file, or `auto` to discover it from the issuer (OpenID Connect Discovery, then RFC 8414). The shipped file uses `.cx/jwks.json` |
+| `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
+
+If the whole block is omitted, the built-in development identity is used.
+
+:::danger
+A local key set is for development. Anyone who can read its private key can mint any token. In production, point
+`identity` at your identity provider.
+:::
+
+## storage
+
+| Key | Default | Meaning |
+|---|---|---|
+| `backend` | `sqlite` | `sqlite`, `postgres` or `qdrant` |
+| `db` | `.cx/cx.db` | SQLite database file |
+| `audit` | `.cx/audit.jsonl` | Audit log, one JSON record per line |
+| `dsn` | none | Postgres connection string, for example `env:PG_DSN` (`postgres` extra) |
+| `url` | none | Qdrant URL, or `:memory:` (`qdrant` extra). Include the scheme |
+| `collection` | `cx` | Qdrant collection |
+
+## limits
+
+| Key | Default | Shipped | Meaning |
+|---|---|---|---|
+| `max_top_k` | `50` | | Upper bound on results per request |
+| `default_top_k` | `10` | | Results when a request sets no `top_k` |
+| `rate_per_minute` | `0` | | Requests per minute per agent, sliding window; `0` disables |
+| `user_rate_per_minute` | `0` | | Requests per minute per user across agents; `0` disables |
+| `rate_store` | none | `env:VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
+| `tokens_per_day` | `0` | | Returned tokens per agent per day; `0` disables |
+| `cache_ttl` | `0` | | Seconds to cache search results, keyed by request and caller grants; any write clears it |
+
+## pipeline
+
+| Key | Default | Shipped | Meaning |
+|---|---|---|---|
+| `sync_interval` | `0` | `300` | Seconds between background syncs; `0` disables them |
+| `embedder` | none | `auto` | `auto`, a sentence-transformers model id or local folder, or a mapping such as `{type: onnx, model: ...}`. None means keyword search only |
+| `reranker` | none | `auto` | `auto`, `onnx`, `cross-encoder` or a mapping |
+| `tokenizer` | `chars` | `auto` | `auto` (`tiktoken` when installed, else `chars`), `chars` or `tiktoken` |
+| `parsers` | `{}` | | Content type to parser, overriding the [defaults](#parsers) |
+| `guardrails` | `[secrets-redaction, prompt-injection-scan]` | `[secrets-redaction, prompt-injection-scan, invisible-text, markup-sanitizer, exfiltration-links]` | The gateway's content [guardrail chain](#guardrails), in order |
+| `ingest_on_flag` | `index` | | `index` or `quarantine`: whether chunks flagged as prompt injection are indexed |
+| `memory_on_flag` | `store` | `reject` | `store` or `reject`: whether memories flagged as prompt injection are kept |
+| `analyzer` | `english` | | Keyword analyzer: `english`, `simple` or `snowball:<language>` (`multilingual` extra) |
+| `contextualizer` | `lead` | | `lead`, `none` or `llm`: context indexed with each chunk |
+| `extractor` | `links` | | `links` or `llm`: entities and links for the knowledge graph |
+| `rewriter` | `conversation` | | `conversation` or `llm`: turns follow-up questions into one query for `augment` |
+| `summarizer` | none | | `llm` adds a summary chunk to long documents |
+| `freshness_half_life_days` | `365` | | Half-life of the freshness boost; `0` disables it |
+| `freshness_weight` | `0.1` | | Strength of the freshness boost |
+| `memory` | `verbatim` | | `verbatim` or `llm`: how messages become memories |
+| `memory_scope` | `agent` | | `agent`: memories belong to the agent and user pair. `user`: shared by every agent acting for that user |
+| `memory_ttl_days` | `0` | | Forget memories not updated for this many days; `0` keeps them |
+| `webhook_secret` | none | | HMAC key that enables `POST /cx/v1/hooks/{space_id}`, for example `env:WEBHOOK_SECRET` |
+| `golden` | none | `examples/eval/golden.yaml` | Golden question set for `cx eval` and `cx train` |
+
+The `llm` plugins need `llm.upstream`.
+
+### Defaults chosen by auto
+
+| Key | With the `onnx` extra | Without it |
+|---|---|---|
+| `embedder` | `Xenova/bge-small-en-v1.5`, int8 ONNX | none: keyword search |
+| `reranker` | `Xenova/ms-marco-MiniLM-L-6-v2`, int8 ONNX | none |
+
+## policy
+
+A top-level key. Default: `grants`.
+
+| Value | Behaviour |
+|---|---|
+| `grants` | Space `read` and `write` lists decide |
+| `{type: opa, url: URL}` | Grants are checked first, then Open Policy Agent may narrow them. With no URL, grants decide alone. An unreachable or failing OPA denies |
+
+| `opa` option | Default | Meaning |
+|---|---|---|
+| `url` | none | Decision endpoint, for example `env:OPA_URL` |
+| `ttl` | `30` | Seconds a decision is cached |
+| `timeout` | `2` | Seconds to wait for OPA |
+| `threshold` | `3` | Failures in a row before the circuit opens |
+| `cooldown` | `10` | Seconds the circuit stays open |
+
+The shipped file sets `{type: opa, url: env:OPA_URL}`.
+
+## versions
+
+| Key | Default | Meaning |
+|---|---|---|
+| `keep` | `5` | Versions kept per space, plus labelled snapshots; `0` turns versioning off |
+
+## events
+
+| Key | Default | Meaning |
+|---|---|---|
+| `nats` | none | NATS server URL (`nats` extra). Ingests from `cx.ingest` and publishes audit records to `cx.audit` |
+
+:::warning
+Messages on `cx.ingest` carry no caller token. Anyone with publish rights on the subject can write to any space, so
+restrict them in NATS.
+:::
+
+## telemetry
+
+| Key | Default | Meaning |
+|---|---|---|
+| `otlp_endpoint` | none | OTLP/HTTP collector base URL for traces and audit events. The shipped file uses `env:OTLP_ENDPOINT` |
+
+## llm
+
+| Key | Default | Meaning |
+|---|---|---|
+| `upstream` | none | OpenAI-compatible base URL. Enables `POST /v1/chat/completions`, `ask_table` and the `llm` plugins |
+| `api_key` | none | Bearer key for the upstream, for example `env:OPENAI_API_KEY` |
+| `model` | `gpt-4o-mini` | Model for the `llm` plugins, text-to-SQL and the grounding judge |
+| `guard_output` | `true` | Run guardrails on chat passthrough replies. Streams are held until complete |
+| `grounding` | `false` | Ask the model whether each reply is supported by the context |
+
+## admin
+
+A top-level list of grants that may call the admin API and use the console. The shipped file and the built-in defaults
+use `[group:admins]`. A file without the key closes the admin API.
+
+## console
+
+| Key | Default | Shipped | Meaning |
+|---|---|---|---|
+| `enabled` | `false` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
+| `allow_install` | `false` | `true` | Let admins install optional modules from the console, which runs pip on the host |
+| `marketplace` | none | | URL of a module marketplace; unset installs extras from the package index |
+| `path` | `console/dist` | | Folder of the built console |
+| `spaces_file` | `.cx/console-spaces.yaml` | | Where console changes are saved |
+| `files_root` | `.` | | Folder sources created in the console must be inside this folder |
+| `uploads_dir` | `.cx/uploads` | | Files uploaded in the console, one folder per space |
+
+:::warning
+The shipped `cx.yaml` sets `console.allow_install: true`. Set it to `false` unless admins should be able to install
+packages on the host.
+:::
+
+Changes made in the console (spaces, guardrails, identity, authorization, limits, models and runtime settings) are
+saved to `spaces_file` and, while the console is enabled, replace the values from `cx.yaml` at startup. `cx.yaml` is never rewritten.
+
+## spaces
+
+A mapping from space id to space. The ids `_memory` and `_versions` are reserved.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | the space id | Display name |
+| `description` | empty | Shown to callers in `list_spaces` |
+| `read` | `[]` | Grants that may read. An empty list means nobody |
+| `write` | `[]` | Grants that may ingest or delete. Writers also need read access |
+| `path` | none | Folder synced by the `files` connector |
+| `connectors` | `[]` | Further [sources](#connectors) |
+| `chunker` | `headings` | `headings`, `whole`, `code`, or a plugin spec |
+| `guardrails` | `[]` | Guardrails added for this space, after the gateway's chain |
+| `guardrails_off` | `[]` | Gateway guardrails this space skips. `secrets-redaction` cannot be skipped |
+| `trust` | `internal` | `internal`, `external` or `public`. A space that is not `internal` also gets `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`; its flagged content never enters an augmented prompt; and OPA receives `input.trust` |
+
+### Grants
+
+| Grant | Matches |
+|---|---|
+| `agent:<name>` | The token's `sub` |
+| `user:<name>` | `act.sub`, or `on_behalf_of` |
+| `group:<name>` | An entry of `groups`, or a plain entry of `roles` |
+| `role:<name>` | An entry of `roles` written as `role:<name>` |
+| `"*"` | Anyone with a valid token |
+
+An agent acting for a user must pass both its own check and the user's. A document's front-matter `acl.read` narrows
+access further inside its space.
+
+## Connectors
+
+`env:NAME` references work in every option.
+
+| `type` | Options (defaults) |
+|---|---|
+| `files` | `path` (required), `patterns` (`**/*.md`, `**/*.txt`, `**/*.html`, `**/*.csv`), `acl` |
+| `github` | `repo` (required), `path`, `ref` (`main`), `token`, `extensions` (`.md`, `.txt`, `.html`), `acl`, `api` (`https://api.github.com`), `raw` (`https://raw.githubusercontent.com`) |
+| `confluence` | `base_url` and `space_key` (required), `user`, `token`, `acl`, `page_size` (`50`). Page read restrictions become the document access list |
+| `json` | `url` (required), `items` (`$[*]`), `fields` (JSONPaths for `id`, `title`, `content`, `url`, `updated`), `headers`, `acl`, `content_type` (`text/markdown`), `name` (`json`; give each one in a space its own) |
+| `upload` | Created by the console for uploaded files |
+
+`acl` has the form `{read: [grant, ...]}`. Without one, and without permissions from the source, documents are readable
+by everyone who may read the space. A space's `path` is the short form of a `files` connector.
+
+```yaml
+spaces:
+  platform:
+    read: [group:engineering]
+    connectors:
+      - {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}
+      - {type: json, name: tickets, url: https://tickets.example.com/api, items: "$.items[*]",
+         fields: {id: key, title: summary, content: body}}
+```
+
+## Parsers
+
+| Content type | Default parser |
+|---|---|
+| `text/markdown` | `markdown` |
+| `text/plain`, `text/x-code` | `text` |
+| `text/html` | `html` |
+| `text/csv` | `csv` (option `rows_per_section`, `25`) |
+| `application/pdf` | `pdf` (`documents` extra; option `max_pages`, `500`) |
+| `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | `docx` (`documents` extra) |
+
+| Other parser | Options (defaults) |
+|---|---|
+| `docling` | none (`docling` extra) |
+| `docling-serve` | `url` (required), `path` (`/v1/convert/file`), `ocr` (`false`), `tables` (`true`), `timeout` (`300`), `api_key` |
+
+```yaml
+pipeline:
+  parsers:
+    application/pdf: {type: docling-serve, url: http://docling:5001, ocr: true}
+```
+
+## Chunkers
+
+| `type` | `max_chars` | `overlap` | Chunks by |
+|---|---|---|---|
+| `headings` | `1600` | `200` | Heading section |
+| `whole` | `8000` | `400` | Whole document |
+| `code` | `2400` | `0` | Top-level definition |
+
+## Guardrails
+
+| Name | Flag | Options (defaults) |
+|---|---|---|
+| `secrets-redaction` | `secret_redacted` | none |
+| `prompt-injection-scan` | `possible_prompt_injection` | none |
+| `pii-redaction` | `pii_redacted` | none |
+| `network-pii` | `pii_redacted` | none |
+| `invisible-text` | `hidden_text_removed` | none |
+| `markup-sanitizer` | `markup_removed` | none |
+| `exfiltration-links` | `link_neutralized` | `allow_hosts`: hosts and subdomains whose images and links are kept |
+| `denylist` | `term_redacted` | `terms`, `patterns` (regular expressions), `replacement` (`[REDACTED]`). An invalid pattern stops startup |
+| `presidio-pii` | `pii_redacted` | `entities`, `language` (`en`), `mode` (`replace`, `mask` or `hash`), `score_threshold` (`presidio` extra) |
+| `injection-classifier` | `possible_prompt_injection` | `model`, `file` (`onnx/model.onnx`), `revision`, `threshold` (`0.9`), `threads` (`0`) (`onnx` extra) |
+| `safety-classifier` | `unsafe_content` | `url` and `model` (required), `api_key`, `policy`, `timeout` (`10`), `fail_open` (`false`) |
+| `remote` | set by the service | `url` (required), `headers`, `timeout` (`10`), `fail_open` (`false`) |
+
+```yaml
+pipeline:
+  guardrails:
+    - secrets-redaction
+    - prompt-injection-scan
+    - {type: exfiltration-links, allow_hosts: [docs.example.com]}
+    - {type: denylist, terms: [Project Falcon], patterns: ['\bORD-\d{6}\b']}
+```
+
+:::warning
+Keep `secrets-redaction` in `pipeline.guardrails`. A space cannot turn it off, but a gateway chain that omits it does
+not run it. Detectors only flag or redact what they recognise; they are not a security boundary.
+:::
+
+## Models and other plugins
+
+| Plugin | Options (defaults) |
+|---|---|
+| `onnx` embedder | `model` (`Xenova/bge-small-en-v1.5`), `file` (`onnx/model_int8.onnx`), `threads` (`0`), `revision`, `query_prefix` |
+| `sentence-transformers` embedder | `model` (required) |
+| `onnx` reranker | `model` (`Xenova/ms-marco-MiniLM-L-6-v2`), `file` (`onnx/model_int8.onnx`), `threads` (`0`), `revision` |
+| `cross-encoder` reranker | `model` (`cross-encoder/ms-marco-MiniLM-L-6-v2`) |
+| `tiktoken` tokenizer | `encoding` (`cl100k_base`) |
+| `llm` contextualizer | `max_document_chars` (`6000`) |
+| `llm` summarizer | `min_chars` (`4000`): shorter documents get no summary |
+
+## Minimal example
+
+```yaml
+identity:
+  issuer: https://idp.example.com
+  audience: cx
+  jwks: auto
+  resource: https://cx.example.com
+
+storage:
+  backend: postgres
+  dsn: env:PG_DSN
+
+pipeline:
+  sync_interval: 300
+  embedder: auto
+  reranker: auto
+  tokenizer: auto
+
+admin: [group:admins]
+
+spaces:
+  engineering:
+    name: Engineering
+    read: [group:engineering]
+    write: [group:engineering]
+    path: knowledge/engineering
+```

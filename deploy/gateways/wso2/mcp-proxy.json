@@ -1,7 +1,7 @@
 {
   "apiVersion": "gateway.api-platform.wso2.com/v1",
   "kind": "Mcp",
-  "metadata": { "name": "cx-mcp-v1" },
+  "metadata": { "name": "context-mcp-v1" },
   "spec": {
     "displayName": "Context Gateway",
     "version": "v1",

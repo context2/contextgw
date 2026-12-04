@@ -1,7 +1,7 @@
 {
   "apiVersion": "gateway.api-platform.wso2.com/v1",
   "kind": "RestApi",
-  "metadata": { "name": "cx-v1" },
+  "metadata": { "name": "context-rest-v1" },
   "spec": {
     "displayName": "cx",
     "version": "v1",

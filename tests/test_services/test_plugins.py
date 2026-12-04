@@ -20,7 +20,7 @@ from cx.services.ingest.pipeline import Pipeline
 
 from ..conftest import DEV, OUTSIDER
 
-ADMIN = Principal("ops-bot", None, ("group:cx-admins",))
+ADMIN = Principal("ops-bot", None, ("group:admins",))
 
 
 def doc(content: bytes, content_type="text/plain", title="T", **meta):
@@ -169,7 +169,7 @@ def test_rate_limit_per_agent(cfg):
 
 
 def test_admin_sync_requires_admin(cfg):
-    ctx = Context(replace(cfg, admin=["group:cx-admins"]), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, admin=["group:admins"]), SqliteStore(cfg.db))
     with pytest.raises(CXError):
         ctx.sync(DEV)
     assert ctx.sync(ADMIN)["chunks"] > 0
@@ -220,12 +220,12 @@ def test_tiktoken_budgets_are_exact(cfg):
     assert res["usage"]["tokens_returned"] == sum(ctx.tokens.count(r["content"]) for r in res["results"]) <= 7
 
 
-@pytest.mark.skipif(not __import__("os").environ.get("CX_VALKEY_URL"), reason="set CX_VALKEY_URL")
+@pytest.mark.skipif(not __import__("os").environ.get("VALKEY_URL"), reason="set VALKEY_URL")
 def test_rate_limit_is_shared_across_replicas(cfg):
     import os
     import uuid
 
-    shared = replace(cfg, rate_per_minute=2, rate_store=os.environ["CX_VALKEY_URL"])
+    shared = replace(cfg, rate_per_minute=2, rate_store=os.environ["VALKEY_URL"])
     agent = Principal(f"bot-{uuid.uuid4().hex[:6]}")
     first, second = Context(shared, SqliteStore(cfg.db)), Context(shared, SqliteStore(cfg.db))
     first.list_spaces(agent)

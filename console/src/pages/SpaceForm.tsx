@@ -138,7 +138,7 @@ export default function SpaceForm({ id }: { id?: string }) {
             <Stack gap="md">
               <Grants label="Read" required error={tried && form.read.length === 0} value={form.read}
                 onChange={(v) => set('read', v)} placeholder="group:engineering" />
-              <Grants label="Write" value={form.write} onChange={(v) => set('write', v)} placeholder="group:cx-admins" />
+              <Grants label="Write" value={form.write} onChange={(v) => set('write', v)} placeholder="group:admins" />
             </Stack>
           </Section>
 

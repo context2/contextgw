@@ -320,7 +320,7 @@ def test_cross_space_attempts(sctx):
 
 
 def test_reserved_spaces_cannot_be_written(sctx):
-    admin = Principal("root", None, ("group:engineering", "group:cx-admins", "group:finance"))
+    admin = Principal("root", None, ("group:engineering", "group:admins", "group:finance"))
     for space in (MEMORY, "_versions", "engineering@v9", "nope"):
         denied(lambda s=space: push(sctx, admin, s, "x", "planted"))
 
@@ -404,6 +404,6 @@ def test_backends_enforce_identical_isolation(cfg):
         return out
 
     prints = {b: fingerprint(make_context(cfg, b)) for b in available}
-    assert len(prints) >= 2, "needs a second backend (qdrant-client, or CX_PG_DSN)"
+    assert len(prints) >= 2, "needs a second backend (qdrant-client, or PG_DSN)"
     first = next(iter(prints.values()))
     assert all(p == first for p in prints.values()), {b: p == first for b, p in prints.items()}

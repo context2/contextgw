@@ -60,7 +60,7 @@ def test_credentials_never_reach_callers_audit_or_status(cfg, stub, caplog):
     serve_sources(stub)
     ctx = make_context(source_config(cfg, stub), "sqlite")
     reader = Principal("reader")
-    admin = Principal("ops", None, ("group:cx-admins",))
+    admin = Principal("ops", None, ("group:admins",))
     seen = [ctx.search(reader, {"query": "ledger worker refund policy"}), ctx.graph(reader), ctx.list_spaces(reader),
             ctx.fetch_document(reader, {"document_id": "r1"}), ctx.admin_status(admin), ctx.pipeline.status,
             ctx.augment(reader, {"messages": [{"role": "user", "content": "refund policy"}]}),

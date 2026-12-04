@@ -1,0 +1,230 @@
+---
+title: REST API
+---
+
+The REST binding is served under `/cx/v1`. The running gateway describes it with OpenAPI 3.1 at
+`/cx/v1/openapi.json`, with interactive documentation at `/cx/v1/docs`. The vendor-neutral contract is in the
+[specification](./specification.md).
+
+## Conventions
+
+- **Authentication:** `Authorization: Bearer <JWT>` on every call, except `health`, the OpenAPI document and the
+  signed webhook.
+- **Content type:** JSON. Errors are `application/problem+json`; see [Flags and errors](./flags-and-errors.md).
+- **Request id:** most responses carry `request_id` in the body (`health` and `usage` do not). `augment` and the chat
+  passthrough send it in the `X-Request-Id` header.
+- **Unknown fields:** ignored at the top level of requests. Unknown keys in `filters` and `retrieval` are rejected.
+- **Tracing:** W3C `traceparent` is continued.
+
+```bash
+TOKEN=$(cx token dev-assistant --group engineering)
+curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
+```
+
+## Operations
+
+| Method | Path | Operation | MCP tool | Success |
+|---|---|---|---|---|
+| GET | `/cx/v1/capabilities` | `capabilities` | `capabilities` | 200 |
+| GET | `/cx/v1/spaces` | `list_spaces` | `list_spaces` | 200 |
+| POST | `/cx/v1/search` | `search` | `search` | 200 |
+| GET | `/cx/v1/documents/{document_id}` | `fetch_document` | `fetch_document` | 200 |
+| GET | `/cx/v1/chunks/{chunk_id}/related` | `get_related` | `get_related` | 200 |
+| GET | `/cx/v1/graph` | `graph` | `graph` | 200 |
+| POST | `/cx/v1/augment` | `augment` | | 200 |
+| POST | `/cx/v1/documents` | `ingest` | `ingest` | 201 |
+| DELETE | `/cx/v1/documents/{document_id}` | `delete_document` | `delete_document` | 200 |
+| GET | `/cx/v1/tables` | `list_tables` | `list_tables` | 200 |
+| POST | `/cx/v1/tables/query` | `query_table` | `query_table` | 200 |
+| POST | `/cx/v1/tables/ask` | `ask_table` | | 200 |
+| POST | `/cx/v1/memories` | `remember` | `remember` | 201 |
+| GET | `/cx/v1/memories` | `recall` | `recall` | 200 |
+| DELETE | `/cx/v1/memories` | `forget` | `forget` | 200 |
+| GET | `/cx/v1/usage` | `usage` | | 200 |
+| GET | `/cx/v1/health` | `health` | | 200 |
+
+:::note
+A `document_id` is a path without its extension. The `{document_id}` route parameter matches one path segment, so an
+id that contains `/` cannot be fetched or deleted through these two routes. Use the MCP tools for such ids.
+:::
+
+## search
+
+`POST /cx/v1/search`
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `query` | string, up to 8,000 characters | required | Question or keywords |
+| `spaces` | list of ids | all readable | Spaces to search |
+| `mode` | `keyword`, `vector`, `hybrid` | the strongest available | Must be listed in `capabilities.search.modes` |
+| `top_k` | positive integer | `limits.default_top_k` | Capped at `limits.max_top_k` |
+| `token_budget` | positive integer | none | Total content returned fits within it |
+| `filters.source` | list of strings | none | Source names, such as `files` or `github` |
+| `filters.updated_after` | date-time with zone | none | Only newer documents |
+| `expand` | 0 to 5 | `0` | Neighbouring chunks around each hit |
+| `max_per_document` | positive integer | none | Cap per document |
+| `diversity` | 0 to 1 | `0` | Maximal marginal relevance |
+
+```json
+{
+  "results": [
+    {
+      "chunk_id": "c_0f3a9d1b2c4e",
+      "document_id": "service-deployment",
+      "space_id": "engineering",
+      "content": "Service deployment > Rollback\n\n...",
+      "score": 1.0,
+      "metadata": {"title": "Service deployment", "source": "files"},
+      "highlights": [[22, 30]],
+      "flags": []
+    }
+  ],
+  "usage": {"tokens_returned": 120},
+  "request_id": "req_5c1e2a7b9d04"
+}
+```
+
+The values above are illustrative.
+
+## Documents, related chunks and the graph
+
+| Call | Parameters |
+|---|---|
+| `GET /cx/v1/documents/{document_id}` | `section` (a heading), `token_budget` |
+| `GET /cx/v1/chunks/{chunk_id}/related` | `top_k` (default 5) |
+| `GET /cx/v1/graph` | `space`, repeatable |
+
+## augment
+
+`POST /cx/v1/augment` takes any chat-completions request and returns it with one added system message of cited,
+permission-filtered context. Other fields pass through. `messages` is limited to 2,000 entries and 2,000,000
+characters.
+
+| `retrieval` field | Default | Meaning |
+|---|---|---|
+| `spaces` | all readable | Spaces to search |
+| `mode` | the strongest available | Search mode |
+| `top_k` | `5` | Results |
+| `token_budget` | `1500` | Token budget of the context |
+| `expand` | `1` | Neighbouring chunks, 0 to 5 |
+| `max_per_document` | `2` | Cap per document |
+| `diversity` | `0` | 0 to 1 |
+| `memory` | `true` | Add the caller's relevant memories |
+| `remember` | `false` | Remember the latest user message |
+| `spotlight` | `none` | `none`, `delimit` or `datamark`: mark retrieved text with a random marker |
+
+## Writing documents
+
+`POST /cx/v1/documents` needs write access to the space.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `space_id` | required | Target space |
+| `document_id` | required | Sending the same id again replaces the document |
+| `content` | required | The text |
+| `title` | the document id | Title |
+| `content_type` | `text/markdown` | `text/markdown` or `text/plain` |
+| `acl.read` | `["*"]` | Narrows access inside the space |
+| `metadata` | `{}` | Extra metadata. The gateway sets `source` and `source_url` itself |
+
+## Tables
+
+| Call | Body |
+|---|---|
+| `GET /cx/v1/tables` | |
+| `POST /cx/v1/tables/query` | `sql` (one read-only `SELECT`), `max_rows` (200, up to 1,000) |
+| `POST /cx/v1/tables/ask` | `question`, `spaces`. Needs `llm.upstream` |
+
+Queries are limited to tables from CSV documents the caller may read, and are aborted after 2 seconds.
+
+## Memory
+
+| Call | Parameters |
+|---|---|
+| `POST /cx/v1/memories` | `messages`: chat messages (the user's turns count) or one statement |
+| `GET /cx/v1/memories` | `query` (omit to list newest first), `top_k` (10), `token_budget` |
+| `DELETE /cx/v1/memories` | `memory_id`; omit it to forget every memory of the caller |
+
+:::warning
+`DELETE /cx/v1/memories` without `memory_id` permanently removes every memory of the calling agent and user.
+:::
+
+## Admin
+
+These need a grant listed in [`admin`](./configuration.md#admin).
+
+| Method | Path | Parameters |
+|---|---|---|
+| GET | `/cx/v1/admin/status` | Spaces, versions, last sync and memory counts |
+| GET | `/cx/v1/admin/audit` | `agent`, `user`, `op`, `since`, `until` (ISO 8601 with zone), `limit` (100, up to 1,000). Newest first |
+| POST | `/cx/v1/admin/sync` | `force=true` re-indexes unchanged documents |
+| GET | `/cx/v1/admin/spaces/{space_id}/versions` | |
+| POST | `/cx/v1/admin/spaces/{space_id}/snapshot` | `label` |
+| POST | `/cx/v1/admin/spaces/{space_id}/rollback` | `to`, for example `v3` |
+| POST | `/cx/v1/admin/spaces/{space_id}/resume` | |
+
+## Webhooks
+
+`POST /cx/v1/hooks/{space_id}` re-syncs a space and answers `202`. It needs `pipeline.webhook_secret`. The signature
+replaces the token and must be one of:
+
+- [Standard Webhooks](https://www.standardwebhooks.com/): `webhook-id`, `webhook-timestamp` (within 300 seconds) and
+  `webhook-signature`. A `whsec_` secret is base64.
+- GitHub: `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the body>`.
+
+## Console API
+
+Served under `/cx/v1/admin/console` when `console.enabled` is set. Every endpoint needs an admin grant. These
+endpoints support the web console and are not part of CXI. The OpenAPI document of a running gateway lists their
+request bodies.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/events` | Server-sent events; `changed` follows writes and syncs |
+| GET | `/modules` | Plugins and optional modules |
+| POST | `/modules/install` | Install a module (`extra`, `version`); needs `console.allow_install` |
+| GET, PUT | `/models` | Model and language model settings |
+| POST | `/restart` | Restart the server |
+| GET | `/connect` | Whether tokens can be issued here, issuer and audience |
+| GET | `/grants` | Grants to suggest when editing access |
+| GET, POST | `/tokens` | List issued tokens, or issue one (`subject`, `groups`, `act`, `ttl_hours`: 24, up to 720) |
+| POST | `/tokens/{token_id}/revoke` | Revoke a token |
+| POST | `/tokens/{token_id}/renew` | Issue a replacement and revoke the old one |
+| GET, PUT | `/guardrails` | Read or replace the guardrail chain |
+| PUT | `/guardrails/settings` | Identity, authorization and request limits |
+| POST | `/guardrails/try` | Run sample text through the chain |
+| POST | `/spaces` | Create a space |
+| GET, PUT, DELETE | `/spaces/{space_id}` | Read, change or delete a space |
+| GET | `/spaces-removed` | Spaces from `cx.yaml` that were deleted |
+| POST | `/spaces/{space_id}/reset` | Return a space to what `cx.yaml` says |
+| GET, POST, DELETE | `/spaces/{space_id}/files` | List, upload or delete (`path`) uploaded files |
+| POST | `/spaces/{space_id}/folders` | Create an upload folder |
+| GET, DELETE | `/spaces/{space_id}/documents/{document_id}` | Read a document, or remove an uploaded or pushed one |
+| POST | `/sources/test` | Try a source without saving it |
+| GET, PUT | `/runtime` | Runtime settings |
+| POST | `/sync` | Sync one space or all (`space_id`, `force`) |
+| GET | `/agents` | Agents seen, their usage and memories |
+| POST | `/memories/forget` | Forget by `memory_id`, or by `agent` and optionally `user` |
+| POST | `/evaluate` | Run the golden set (`k`, `mode`) |
+| POST | `/conformance` | Run the conformance kit against this gateway |
+
+Tokens can be issued, revoked and renewed only when `identity.jwks` is a local file.
+
+:::danger
+Deleting a space removes every document in it. Deleting uploaded files removes them from disk.
+:::
+
+## Outside /cx/v1
+
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| POST | `/mcp` | bearer | MCP over Streamable HTTP |
+| POST | `/a2a` | bearer | A2A JSON-RPC `message/send` |
+| POST | `/v1/chat/completions` | bearer | Chat passthrough; needs `llm.upstream` |
+| GET | `/.well-known/context-provider` | public | Discovery |
+| GET | `/.well-known/agent-card.json` | public | A2A agent card |
+| GET | `/.well-known/oauth-protected-resource` | public | RFC 9728 metadata, also at `/.well-known/oauth-protected-resource/mcp` |
+| GET | `/console/` | public files | The web console; its API calls need an admin token |
+
+See [MCP](../userguide/mcp.md), [A2A](../userguide/a2a.md) and [AI gateways](../userguide/ai-gateways.md).

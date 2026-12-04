@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Version** | 0.4.0 (draft; see section 10) |
+| **Version** | 0.4.0 |
 | **Machine-readable** | [`spec/cxi.openapi.yaml`](spec/cxi.openapi.yaml): OpenAPI 3.1, with JSON Schema 2020-12 for every message |
 | **Conformance kit** | `cx conformance <url>` checks any provider (section 11) |
 | **License** | Apache License 2.0, for the text and the schemas (section 14) |
@@ -571,7 +571,7 @@ It reports the highest level met. Isolation through ranking, and prompt-injectio
 
 ## 13. Changes
 
-### Additions to the 0.4.0 draft
+### Additions to 0.4.0
 
 All additions are optional for consumers. Providers that bound input sizes now reject requests they accepted before.
 

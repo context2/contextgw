@@ -1,0 +1,166 @@
+---
+title: Connectors
+---
+
+A connector pulls documents from a source system into a space, each with an access list: the source's own permissions where it has them, otherwise the connector's `acl` option, otherwise everyone who can read the space.
+
+| Type | Source | Install |
+|---|---|---|
+| `files` | A local folder (the `path:` shorthand) | built in |
+| `github` | Files from a GitHub repository | built in |
+| `confluence` | Pages from a Confluence space | built in |
+| `json` | Any JSON API, mapped with JSONPath | built in |
+| `upload` | Files uploaded in the console | built in |
+
+Any importable `package.module:Class` also works. See [Plugins](../developers/plugins.md).
+
+Write secrets as `env:NAME` references. They are read from the environment.
+
+## Files
+
+`path:` on a space indexes `**/*.md`, `**/*.txt`, `**/*.html` and `**/*.csv`. To index other types, such as PDF, Word or source code, add a `files` connector with its own `patterns`:
+
+```yaml
+spaces:
+  engineering:
+    read: [group:engineering]
+    path: knowledge/engineering
+    connectors:
+      - {type: files, path: knowledge/engineering, patterns: ["**/*.pdf", "**/*.docx"]}
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `path` | required | Folder |
+| `patterns` | md, txt, html, csv | Glob patterns |
+| `acl` | everyone in the space | For example `{read: [group:sre]}` |
+
+The document id is the relative path without its extension, so `guide.md` and `guide.pdf` in one space collide. Markdown and text files may carry YAML front-matter:
+
+```markdown
+---
+title: Security incident review
+source_url: https://docs.example.com/engineering/incident
+last_updated: "2026-11-03T12:00:00Z"
+acl:
+  read: [group:security]
+entities: {service: [billing], team: sre}
+related: [service-deployment]
+---
+```
+
+A missing folder counts as a failed sync, never as an empty source.
+
+## GitHub
+
+```yaml
+connectors:
+  - {type: github, repo: acme/platform, path: docs, ref: main, token: env:GITHUB_TOKEN}
+```
+
+| Option | Default |
+|---|---|
+| `repo` | required, `owner/name` |
+| `path` | the whole repository |
+| `ref` | `main` |
+| `token` | none |
+| `extensions` | `[.md, .txt, .html]` |
+| `acl` | everyone in the space |
+| `api`, `raw` | `https://api.github.com`, `https://raw.githubusercontent.com` |
+
+Document ids look like `acme/platform/docs/guide`. GitHub documents carry no `last_updated`, so the `updated_after` filter excludes them and they get no freshness boost.
+
+## Confluence
+
+```yaml
+connectors:
+  - {type: confluence, base_url: https://acme.atlassian.net/wiki, space_key: ENG,
+     user: bot@example.com, token: env:CONFLUENCE_TOKEN}
+```
+
+With `user` and `token` the connector uses Basic authentication; with `token` alone, a Bearer token. `page_size` defaults to 50. Page read restrictions become the document's access list (`group:<name>`, `user:<account id or username>`). Pages without restrictions get the connector's `acl`.
+
+## JSON API
+
+```yaml
+connectors:
+  - type: json
+    name: tickets                      # unique per space
+    url: https://api.example.com/tickets
+    items: "$.data[*]"                 # JSONPath to the records
+    fields: {id: key, title: summary, content: body, url: link, updated: modified}
+    headers: {Authorization: env:TICKETS_AUTH}
+    content_type: text/markdown
+```
+
+Defaults: `items` is `$[*]`; each field maps to the key of the same name (`id`, `title`, `content`, `url`, `updated`). The connector makes one request and does not paginate. Give each JSON source in a space its own `name`, because sync tracks deletions per name.
+
+## Uploads
+
+Connect an Upload source (`{type: upload}`) to a space in the console. Each such space gets a folder under `console.uploads_dir`, indexed under the source name `upload`.
+
+- Accepted: `.md`, `.markdown`, `.txt`, `.csv`, `.html`, `.htm`, `.pdf`, `.docx`. PDF and Word need the `documents` or `docling` module.
+- Up to 20 files per request, 10 MB each. A file with the same name is replaced.
+- Manage files with `GET`, `POST` and `DELETE /cx/v1/admin/console/spaces/{id}/files`, and `POST .../folders`.
+
+## Sync
+
+Connectors sync at startup, then every `pipeline.sync_interval` seconds (`0` disables). `cx reindex` syncs once and exits.
+
+- Sync is incremental: unchanged documents are skipped, and deleted ones are removed.
+- Deletions apply only when every connector with that source name succeeded.
+- With [versioning](versions.md), a new version goes live only when every connector of the space succeeded.
+- A file that cannot be parsed keeps its last indexed copy.
+- Changing the `acl` option of a `github` or `files` connector does not change document hashes. Force a re-index afterwards.
+
+```bash
+curl -s -X POST "localhost:8080/cx/v1/admin/sync?force=true" -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+Failed connectors are logged (with secrets redacted) and listed in [`/cx/v1/admin/status`](../administrator/observability.md).
+
+Connector calls have a 30 second timeout and up to 3 attempts on connection errors, timeouts, 429 and 5xx. A circuit breaker per host fails fast after 5 consecutive failures, for 30 seconds. Outbound calls are filtered by the [egress guard](../administrator/guardrails.md#outbound-calls).
+
+## Re-sync on a webhook
+
+Set a secret, then point the source's webhook at `POST /cx/v1/hooks/{space_id}`:
+
+```yaml
+pipeline:
+  webhook_secret: env:WEBHOOK_SECRET
+```
+
+The signature replaces a bearer token. Requests must be signed in one of two ways:
+
+- [Standard Webhooks](https://www.standardwebhooks.com/): `webhook-id`, `webhook-timestamp` and `webhook-signature`. A `whsec_` secret is base64. Timestamps more than 300 seconds off are refused.
+- GitHub: `X-Hub-Signature-256: sha256=<HMAC of the body>`.
+
+An accepted hook answers `202` and syncs that space in the background. A bad signature or unknown space answers `401`.
+
+```bash
+BODY='{}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}')
+curl -s -X POST localhost:8080/cx/v1/hooks/engineering -H "X-Hub-Signature-256: sha256=$SIG" -d "$BODY"
+```
+
+## Push changes over NATS
+
+```yaml
+events:
+  nats: nats://localhost:4222
+```
+
+Install the `nats` extra. Publish to `cx.ingest`:
+
+```json
+{"op": "upsert", "space_id": "engineering", "document_id": "external-123",
+ "content": "# Notes\n...", "acl": {"read": ["group:engineering"]}}
+```
+
+`op` is `upsert` (default) or `delete`. Plain JSON and CloudEvents (binary or structured) are accepted. Messages go through the same pipeline as files, under the source name `nats`. A request with a reply subject gets the result back.
+
+:::warning
+NATS messages carry no caller token. Anyone allowed to publish to `cx.ingest` can write to any space, so restrict publish rights in NATS.
+:::
+
+The connection retries in the background. Search keeps working while NATS is down, and events resume when it returns.

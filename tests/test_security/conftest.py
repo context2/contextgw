@@ -1,6 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """0.0.7 security fixtures: one `Context` per storage backend (SQLite always; Qdrant when installed; Postgres when
-CX_PG_DSN is set), with two tenant spaces next to the sample ones, and helpers to mint arbitrary signed tokens."""
+PG_DSN is set), with two tenant spaces next to the sample ones, and helpers to mint arbitrary signed tokens."""
 import base64
 import json
 import os
@@ -28,8 +28,8 @@ TENANTS = {"acme": Space("acme", "Acme", read=["group:tenant-acme"], write=["gro
 
 
 def make_context(cfg, backend: str, **changes) -> Context:
-    cfg = replace(cfg, backend=backend, url=os.environ.get("CX_QDRANT_URL", ":memory:"),
-                  collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("CX_PG_DSN"),
+    cfg = replace(cfg, backend=backend, url=os.environ.get("QDRANT_URL", ":memory:"),
+                  collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("PG_DSN"),
                   spaces={**cfg.spaces, **TENANTS}, **changes)
     store = open_store(cfg, HashEmbedder.dimensions)
     if backend == "postgres":

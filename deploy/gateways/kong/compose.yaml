@@ -1,5 +1,5 @@
 # Kong (DB-less) x cx: REST on http://localhost:8000/cx/v1 and MCP on http://localhost:8000/mcp.
-name: cx-kong
+name: kong
 
 services:
   provider:

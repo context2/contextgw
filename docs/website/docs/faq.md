@@ -1,0 +1,114 @@
+---
+title: FAQ
+---
+
+## General
+
+### What is Context Gateway?
+
+A service that answers AI agents' knowledge requests with cited, permission-filtered, guardrailed passages sized to a token budget, and keeps per-user memory. See the [introduction](introduction.md).
+
+### What is CXI?
+
+The [Context Interface Specification](reference/specification.md): a vendor-neutral contract for serving context, in the spirit of CNI. `cx` is one implementation of it. Anyone may implement it.
+
+### Is it production ready?
+
+It is at version 0.0.x. APIs and configuration may change before 1.0. Test it against your own requirements, and read the [Kubernetes notes](installation/kubernetes.md) before deploying.
+
+### What license is it under?
+
+Apache License 2.0, for the code, the specification text and its schemas.
+
+### Is it an LLM gateway?
+
+No. It runs behind one, or on its own. Its chat passthrough adds context and forwards to a single configured upstream.
+
+## Setup
+
+### Do I need an LLM or an external service?
+
+No. By default it runs with SQLite and, with the `onnx` extra, small local models. An LLM upstream is needed only for the chat passthrough, `ask_table` and the `llm` plug-ins.
+
+### Which gateways work with it?
+
+Any that can proxy MCP or HTTP and forward the caller's token. The repository includes stacks for agentgateway, Kong and WSO2 AI Gateway. See [AI gateways](userguide/ai-gateways.md).
+
+### Which stores are supported?
+
+SQLite (default), Postgres with pgvector, and Qdrant. See [Storage](administrator/storage.md).
+
+### Can I run more than one replica?
+
+Not on SQLite on a single volume. For several replicas, use a shared store and share limit counters through Valkey or Redis.
+
+### Which sources can it index?
+
+Local folders, console uploads, GitHub, Confluence and any JSON API. You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
+
+### Can it run without internet access?
+
+Yes, if the models and Python packages are available locally. Download the models in advance and set `HF_HUB_OFFLINE=1`, or run keyword search only.
+
+## Security
+
+### If a gateway already authenticates callers, why does `cx` check tokens again?
+
+Access decisions must not depend on the component in front. `cx` validates the signature, issuer, audience and expiry itself and never trusts identity headers.
+
+### How does delegation work?
+
+A token with `act.sub` (or `on_behalf_of`) gets the intersection of what the agent and the user may read. See [Identity and access](core-concepts/identity-and-access.md).
+
+### Who is an administrator?
+
+Any caller holding a grant in `admin`, which is `group:admins` by default.
+
+### Do guardrails stop prompt injection?
+
+No. They flag and sanitise what they recognise, and adaptive attacks evade detectors. Treat retrieved text as untrusted and control data flow in your agent. See [Guardrails](core-concepts/guardrails.md#building-agents-on-cx).
+
+### Are secrets removed from the index?
+
+Secrets redaction runs on text as it is returned. The store holds the source text, so protect the store and the audit log like the sources themselves.
+
+### Does the audit log contain content or queries?
+
+No. It records who did what, which spaces and documents were involved, policy decisions, flags and error codes.
+
+## Retrieval and memory
+
+### Why do I only get keyword search?
+
+No embedder is loaded. Install the `onnx` extra and set `pipeline.embedder: auto`.
+
+### Are scores comparable between requests?
+
+No. They are relative to the best hit within one response.
+
+### Can one user see another user's memories?
+
+No. A memory belongs to the agent and user pair in the token. With `memory_scope: user`, only agents acting for that same user share it.
+
+### How do I undo a bad content update?
+
+Run `cx rollback <space> --to <version>`, fix the source, then `cx resume <space>`. See [Versions](userguide/versions.md).
+
+## Extending
+
+### How do I add a plug-in?
+
+Write a class that follows the interface and name it as `package.module:Class` in `cx.yaml`. See [Plug-ins](developers/plugins.md).
+
+### How do I check another provider against CXI?
+
+```bash
+pip install "cx[conformance]"
+cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
+```
+
+See [Conformance](developers/conformance.md).
+
+### How do I contribute?
+
+See [Contributing](developers/contributing.md).

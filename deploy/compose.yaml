@@ -9,9 +9,9 @@ services:
     ports: ["8080:8080"]
     volumes: ["../.cx:/app/.cx"]
     environment:
-      CX_OTLP_ENDPOINT: http://otel-collector:4318
-      CX_OPA_URL: http://opa:8181/v1/data/cx/allow
-      CX_VALKEY_URL: valkey://valkey:6379
+      OTLP_ENDPOINT: http://otel-collector:4318
+      OPA_URL: http://opa:8181/v1/data/cx/allow
+      VALKEY_URL: valkey://valkey:6379
     depends_on: [otel-collector, opa, valkey]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health')"]

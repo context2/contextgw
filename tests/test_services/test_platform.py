@@ -16,7 +16,7 @@ from cx.services.context import Context
 
 from ..conftest import DEV, OUTSIDER
 
-ADMIN = Principal("ops-bot", None, ("group:cx-admins",))
+ADMIN = Principal("ops-bot", None, ("group:admins",))
 ALICE = Principal("dev-assistant", "alice", ("group:engineering",))
 
 

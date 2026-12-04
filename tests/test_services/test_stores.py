@@ -19,16 +19,16 @@ BACKENDS = [
     "sqlite",
     pytest.param("qdrant", marks=pytest.mark.skipif(not __import__("importlib").util.find_spec("qdrant_client"),
                                                     reason="qdrant-client not installed")),
-    pytest.param("postgres", marks=pytest.mark.skipif(not os.environ.get("CX_PG_DSN"),
-                                                      reason="set CX_PG_DSN to a database with pgvector")),
+    pytest.param("postgres", marks=pytest.mark.skipif(not os.environ.get("PG_DSN"),
+                                                      reason="set PG_DSN to a database with pgvector")),
 ]
 
 
 @pytest.fixture(params=BACKENDS)
 def backend_cfg(request, cfg):
     name = request.param
-    return replace(cfg, backend=name, url=os.environ.get("CX_QDRANT_URL", ":memory:"),
-                   collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("CX_PG_DSN"))
+    return replace(cfg, backend=name, url=os.environ.get("QDRANT_URL", ":memory:"),
+                   collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("PG_DSN"))
 
 
 @pytest.fixture

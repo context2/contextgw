@@ -7,7 +7,7 @@ identity:
   # resource: https://cx.example.com  # public URL for RFC 9728 metadata, when behind a proxy
 
 storage:
-  backend: sqlite  # sqlite (db) | postgres (dsn: env:CX_PG_DSN) | qdrant (url, collection)
+  backend: sqlite  # sqlite (db) | postgres (dsn: env:PG_DSN) | qdrant (url, collection)
   db: .cx/cx.db
   audit: .cx/audit.jsonl
 
@@ -16,7 +16,7 @@ limits:
   default_top_k: 10
   rate_per_minute: 0  # per agent, sliding window; 0 disables
   user_rate_per_minute: 0  # per user across agents; 0 disables
-  rate_store: env:CX_VALKEY_URL  # Valkey holds the counters, set by deploy/compose.yaml; unset: this process
+  rate_store: env:VALKEY_URL  # Valkey holds the counters, set by deploy/compose.yaml; unset: this process
   tokens_per_day: 0  # per agent, counting returned tokens; 0 disables
   cache_ttl: 0  # seconds to cache search results per caller; 0 disables
 
@@ -39,10 +39,10 @@ pipeline:
   memory_scope: agent  # agent (the agent and user pair) | user (shared by the user's agents)
   memory_ttl_days: 0  # forget memories untouched this long; 0 keeps them
   summarizer: null  # llm: a summary chunk for long documents
-  webhook_secret: null  # e.g. env:CX_WEBHOOK_SECRET, enables POST /cx/v1/hooks/{space_id}
+  webhook_secret: null  # e.g. env:WEBHOOK_SECRET, enables POST /cx/v1/hooks/{space_id}
   golden: examples/eval/golden.yaml
 
-policy: {type: opa, url: env:CX_OPA_URL}  # space grants, then the bundled OPA may narrow them; no URL: grants alone
+policy: {type: opa, url: env:OPA_URL}  # space grants, then the bundled OPA may narrow them; no URL: grants alone
 
 versions:
   keep: 5  # versions kept per space, plus labelled snapshots; 0 turns versioning off
@@ -51,7 +51,7 @@ events:
   nats: null  # e.g. nats://localhost:4222
 
 telemetry:
-  otlp_endpoint: env:CX_OTLP_ENDPOINT  # set by deploy/compose.yaml to the bundled collector; unset: traces stay local
+  otlp_endpoint: env:OTLP_ENDPOINT  # set by deploy/compose.yaml to the bundled collector; unset: traces stay local
 
 llm:  # optional: point a gateway's LLM route at cx; context is added, then forwarded
   upstream: null  # e.g. https://api.openai.com/v1
@@ -60,7 +60,7 @@ llm:  # optional: point a gateway's LLM route at cx; context is added, then forw
   guard_output: true  # run guardrails on chat replies; streams are held until complete
   grounding: false  # ask the model whether each reply is supported by the context
 
-admin: [group:cx-admins]  # may call the admin API and use the console
+admin: [group:admins]  # may call the admin API and use the console
 
 console:
   enabled: true  # serve the web console at /console (build it first: make console)
@@ -76,7 +76,7 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.r
     write: [group:engineering]
     path: examples/knowledge/engineering
     chunker: headings  # headings | whole | code
-    connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see docs/reference.md
+    connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see https://cxt2.xyz/docs/userguide/connectors
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone

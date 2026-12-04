@@ -16,7 +16,7 @@ from cx.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
-ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="CX_CONFIG")]
+ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="GATEWAY_CONFIG")]
 
 
 @app.callback(invoke_without_command=True)
@@ -137,8 +137,8 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
 
 
 @app.command()
-def conformance(url: str, token: Annotated[str, typer.Option(envvar="CX_TOKEN")],
-                restricted_token: Annotated[str | None, typer.Option(envvar="CX_RESTRICTED_TOKEN")] = None):
+def conformance(url: str, token: Annotated[str, typer.Option(envvar="GATEWAY_TOKEN")],
+                restricted_token: Annotated[str | None, typer.Option(envvar="GATEWAY_RESTRICTED_TOKEN")] = None):
     """Check a context provider at URL: discovery, schemas, errors, auth and isolation (`conformance` extra)."""
     from cx.extensions.conformance import report, run
 

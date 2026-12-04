@@ -7,10 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Environment variables drop the `CX_` prefix: `OPA_URL`, `VALKEY_URL`, `OTLP_ENDPOINT`, `PG_DSN`, `NATS_URL`,
+  `QDRANT_URL`, `WEBHOOK_SECRET`, `EGRESS_ALLOW` and `EGRESS_BLOCK_PRIVATE`. `CX_CONFIG`, `CX_TOKEN` and
+  `CX_RESTRICTED_TOKEN` become `GATEWAY_CONFIG`, `GATEWAY_TOKEN` and `GATEWAY_RESTRICTED_TOKEN`. Rename them in
+  existing deployments.
+- The admin group is `admins`, not `cx-admins`. Issue new admin tokens with `--group admins`.
+- The Kubernetes namespace is `cx-system`, and resource and gateway stack names drop the `cx-` prefix.
+- The documentation is a website in `docs/website`, published at https://cxt2.xyz. It replaces the files in `docs/`.
+- The website has a Research section with the paper. Repository links point to `context2/cx`.
+
 ### Added
 - A Kubernetes deployment in `deploy/k8s`: the gateway pod with OPA and OpenTelemetry Collector sidecars, and
   Valkey and Jaeger beside it.
-- Guardrails, described in `docs/guardrails.md`: an outbound address guard, checks on chat passthrough replies,
+- Guardrails, described on the documentation site: an outbound address guard, checks on chat passthrough replies,
   input size limits, per-user rate limits, an ONNX injection classifier, safety-classifier and remote guardrails,
   quarantine at ingest, a memory write gate, source trust levels, spotlighting, flags in the audit log, look-alike
   character normalisation, more secret patterns and Presidio mask and hash modes.
@@ -361,10 +371,10 @@ The first release of cx, a context gateway for AI agents.
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/thev1ndu/cx/compare/v0.0.6...HEAD
-[0.0.6]: https://github.com/thev1ndu/cx/compare/v0.0.5...v0.0.6
-[0.0.5]: https://github.com/thev1ndu/cx/compare/v0.0.4...v0.0.5
-[0.0.4]: https://github.com/thev1ndu/cx/compare/v0.0.3...v0.0.4
-[0.0.3]: https://github.com/thev1ndu/cx/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/thev1ndu/cx/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/thev1ndu/cx/releases/tag/v0.0.1
+[Unreleased]: https://github.com/context2/cx/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/context2/cx/compare/v0.0.5...v0.0.6
+[0.0.5]: https://github.com/context2/cx/compare/v0.0.4...v0.0.5
+[0.0.4]: https://github.com/context2/cx/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/context2/cx/compare/v0.0.2...v0.0.3
+[0.0.2]: https://github.com/context2/cx/compare/v0.0.1...v0.0.2
+[0.0.1]: https://github.com/context2/cx/releases/tag/v0.0.1

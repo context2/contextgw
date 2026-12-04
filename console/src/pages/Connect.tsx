@@ -115,7 +115,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
           {issued.groups.length === 0 && (
             <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
           )}
-          <CodeBlock code={`export CX_TOKEN="${issued.token}"`} />
+          <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
         </Stack>
       )}
     </Stack>
@@ -142,33 +142,33 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
         {say(<>For Claude, Cursor, VS Code and other MCP clients. Add this server to the client's configuration.</>)}
         <CodeBlock code={mcpConfig} />
         {say('Or from the command line, for example in Claude Code:')}
-        <CodeBlock code={`claude mcp add --transport http context-gateway ${origin}/mcp \\\n  --header "Authorization: Bearer ${token ? '$CX_TOKEN' : '<your token>'}"`} />
+        <CodeBlock code={`claude mcp add --transport http context-gateway ${origin}/mcp \\\n  --header "Authorization: Bearer ${token ? '$GATEWAY_TOKEN' : '<your token>'}"`} />
       </>)}
       {pane('rest', <>
         {say('For services and scripts. Errors are RFC 9457 problem details with a request ID you can find in the audit log.')}
         <CodeBlock code={`curl -s ${origin}/cx/v1/search \\
-  -H "Authorization: Bearer $CX_TOKEN" \\
+  -H "Authorization: Bearer $GATEWAY_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"query": "how do I roll back a deployment?", "top_k": 5}'`} />
         {say('Remember something, and recall it later:')}
-        <CodeBlock code={`curl -s ${origin}/cx/v1/memories -H "Authorization: Bearer $CX_TOKEN" \\
+        <CodeBlock code={`curl -s ${origin}/cx/v1/memories -H "Authorization: Bearer $GATEWAY_TOKEN" \\
   -H "Content-Type: application/json" -d '{"messages": "I deploy with canary releases"}'
 
-curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $CX_TOKEN"`} />
+curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $GATEWAY_TOKEN"`} />
       </>)}
       {pane('gateway', <>
         {say(<>Behind WSO2 AI Gateway, Kong or agentgateway, point a request callout at <Code>augment</Code>. It returns the chat request with cited context added.</>)}
         <CodeBlock code={`curl -s ${origin}/cx/v1/augment \\
-  -H "Authorization: Bearer $CX_TOKEN" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" \\
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
         {say('Or, with an upstream LLM set, use CXT2 as an OpenAI base URL:')}
-        <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=$CX_TOKEN`} />
+        <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=$GATEWAY_TOKEN`} />
       </>)}
       {pane('a2a', <>
         {say(<>For agents that delegate over Agent2Agent. CXT2 publishes an agent card and answers <Code>message/send</Code>.</>)}
         <CodeBlock code={`curl -s ${origin}/.well-known/agent-card.json
 
-curl -s ${origin}/a2a -H "Authorization: Bearer $CX_TOKEN" -H "Content-Type: application/json" -d '{
+curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{
   "jsonrpc": "2.0", "id": 1, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "1", "parts": [{"kind": "text", "text": "How do we roll back?"}]}}
 }'`} />

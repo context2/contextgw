@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: cx-state
+  name: state
 spec:
   accessModes: [ReadWriteOnce]
   resources:
@@ -35,9 +35,9 @@ spec:
           ports:
             - {name: http, containerPort: 8080}
           env:
-            - {name: CX_OPA_URL, value: "http://127.0.0.1:8181/v1/data/cx/allow"}
-            - {name: CX_OTLP_ENDPOINT, value: "http://127.0.0.1:4318"}
-            - {name: CX_VALKEY_URL, value: "valkey://valkey:6379"}
+            - {name: OPA_URL, value: "http://127.0.0.1:8181/v1/data/cx/allow"}
+            - {name: OTLP_ENDPOINT, value: "http://127.0.0.1:4318"}
+            - {name: VALKEY_URL, value: "valkey://valkey:6379"}
             - {name: HOME, value: /tmp}
             - {name: HF_HOME, value: /app/.cx/cache/huggingface}  # Keeps downloaded models across restarts.
             - {name: TIKTOKEN_CACHE_DIR, value: /app/.cx/cache/tiktoken}
@@ -117,13 +117,13 @@ spec:
             - {name: otel-config, mountPath: /etc/otelcol, readOnly: true}
       volumes:
         - name: state
-          persistentVolumeClaim: {claimName: cx-state}
+          persistentVolumeClaim: {claimName: state}
         - name: tmp
           emptyDir: {}
         - name: opa-policies
-          configMap: {name: cx-opa}
+          configMap: {name: opa}
         - name: otel-config
-          configMap: {name: cx-otel-collector}
+          configMap: {name: otel-collector}
 ---
 apiVersion: v1
 kind: Service
