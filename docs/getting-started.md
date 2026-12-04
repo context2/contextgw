@@ -53,7 +53,8 @@ docker compose -f deploy/gateways/agentgateway/compose.yaml up --build        # 
 docker compose -f deploy/gateways/kong/compose.yaml up --build                # behind Kong
 ```
 
-For WSO2 AI Gateway, see [deploy/gateways/wso2](deploy/gateways/wso2/README.md).
+For WSO2 AI Gateway, see [deploy/gateways/wso2](../deploy/gateways/wso2/README.md).
+For Kubernetes, see [deploy/k8s](../deploy/k8s/README.md).
 
 **6. Operate it**
 
