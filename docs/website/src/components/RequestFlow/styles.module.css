@@ -15,7 +15,6 @@ html[data-theme='dark'] .flow {
   --warn-soft: rgba(251, 191, 36, 0.12);
 }
 
-/* Toolbar: who is asking, and play. */
 .toolbar {
   display: flex;
   gap: 0.75rem;
@@ -88,7 +87,6 @@ html[data-theme='dark'] .flow {
   background: var(--cx-accent-hover);
 }
 
-/* The request line. */
 .request {
   display: flex;
   flex-wrap: wrap;
@@ -116,11 +114,10 @@ html[data-theme='dark'] .flow {
   color: var(--cx-muted);
 }
 
-/* Stages | detail | knowledge. */
 .board {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr) 17rem;
-  min-height: 25rem;
+  height: 25.5rem;
 }
 
 .stages {
@@ -223,8 +220,9 @@ html[data-theme='dark'] .flow {
 }
 
 .detail {
-  padding: 1.25rem 1.5rem;
   min-width: 0;
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
 }
 
 .detail h3 {
@@ -238,27 +236,59 @@ html[data-theme='dark'] .flow {
   font-size: 0.95rem;
 }
 
-.mono {
+.rows {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-family: var(--ifm-font-family-monospace);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 
-.mono li {
-  padding: 0.3rem 0;
-  border-bottom: 1px dashed var(--cx-border);
+.rows li {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--cx-border);
+}
+
+.rows li span:first-child {
+  min-width: 0;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.76rem;
   overflow-wrap: anywhere;
+}
+
+.rows li span:last-child {
+  flex: none;
+  color: var(--cx-muted);
 }
 
 .code {
   margin: 0;
-  padding: 0.75rem 1rem;
-  font-size: 0.78rem;
   background: var(--cx-subtle);
   border: 1px solid var(--cx-border);
   border-radius: 8px;
+  overflow: hidden;
+}
+
+.code figcaption {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--cx-muted);
+  border-bottom: 1px solid var(--cx-border);
+}
+
+.code code {
+  display: block;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  border-radius: 0;
 }
 
 .knowledge {
@@ -370,23 +400,20 @@ html[data-theme='dark'] .flow {
   color: var(--cx-muted);
 }
 
-/* The response, shown after the last stage. */
 .result {
-  display: none;
   padding: 1rem 1.5rem 1.25rem;
   border-top: 1px solid var(--cx-border);
 }
 
-.shown {
-  display: block;
-  animation: rise 0.3s ease-out;
+.result ol {
+  opacity: 0.35;
+  filter: grayscale(1);
+  transition: opacity 0.3s, filter 0.3s;
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+.shown ol {
+  opacity: 1;
+  filter: none;
 }
 
 .resultHead {
@@ -484,6 +511,11 @@ html[data-theme='dark'] .flow {
 
   .board {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .detail {
+    min-height: 17rem;
   }
 
   .stages {

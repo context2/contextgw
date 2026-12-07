@@ -2,21 +2,18 @@ import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
 import styles from './styles.module.css';
 
-// Where Context Gateway sits: callers, an optional AI gateway, the gateway's own layers, and your knowledge.
-// Every node is selectable and explains its part, with a link to the guide.
-
 const NODES = {
   callers: {
     title: 'Agents and apps',
     items: ['MCP clients', 'Services', 'Other agents', 'LLM apps'],
-    detail: 'Anything that needs knowledge: coding agents and chat clients over MCP, services over REST, agents that delegate over A2A, and apps whose LLM traffic passes through. Each one presents a bearer token from your identity provider.',
+    detail: 'Coding agents and chat clients connect over MCP, services over REST, and agents that delegate over A2A. Apps can also send their LLM traffic through. Each caller presents a bearer token from your identity provider.',
     to: '/docs/get-started/connect-an-agent',
   },
   gateway: {
     title: 'AI gateway',
     tag: 'Optional',
     items: ['agentgateway', 'Kong', 'WSO2 AI Gateway'],
-    detail: 'If you already route agent and LLM traffic through an AI gateway, put cx behind it: the gateway forwards MCP and context calls, and its LLM route can point at cx so context is added before the request goes upstream. Without one, agents call cx directly.',
+    detail: 'If you already route agent and LLM traffic through an AI gateway, put cx behind it. The gateway forwards MCP and context calls, and its LLM route can point at cx so context is added before the request goes upstream. Without one, agents call cx directly.',
     to: '/docs/userguide/ai-gateways',
   },
   bindings: {
@@ -52,7 +49,7 @@ const NODES = {
   audit: {
     title: 'Audit and budget',
     layer: 'Budgets, audit log, traces',
-    detail: 'Results are fitted to the caller\'s token budget, and every request writes one audit line: who asked, which spaces and documents came back, and any flags. Never the query or the content.',
+    detail: 'Results are fitted to the caller\'s token budget, and every request writes one audit line with who asked, which spaces and documents came back, and any flags. The query and the content are never written.',
     to: '/docs/key-features/features',
   },
   knowledge: {

@@ -2,9 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@docusaurus/Link';
 import styles from './styles.module.css';
 
-// One search, followed through the gateway. The spaces, grants, ACL, secret and injection come from
-// cx.yaml and examples/knowledge in the repository; scores and token counts are illustrative.
-
 const QUERY = 'how do I roll back a deployment?';
 const BUDGET = 300;
 
@@ -48,7 +45,6 @@ const DOCS = [
   },
 ];
 
-// A token names an agent (sub) and, when it acts for someone, a user (act.sub) whose groups apply.
 const CALLERS = [
   { id: 'alice', label: 'Engineer', agent: 'alice', groups: ['engineering'] },
   { id: 'sam', label: 'Security engineer', agent: 'sam', groups: ['engineering', 'security'] },
@@ -67,7 +63,6 @@ const STAGES = [
 
 const FLAGS = { secret_redacted: 'Secret redacted', possible_prompt_injection: 'Possible prompt injection' };
 
-// group:engineering, agent:dev-assistant -> "the engineering group and dev-assistant"
 function readers(grants) {
   if (grants.includes('*')) return 'everyone';
   const names = grants.map((g) => (g.startsWith('group:') ? `the ${g.slice(6)} group` : g.split(':')[1]));
@@ -76,9 +71,10 @@ function readers(grants) {
 
 const allows = (grants, principals) => grants.some((g) => g === '*' || principals.includes(g));
 
+const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || 'nothing');
+
 function evaluate(caller) {
   const groups = caller.groups.map((g) => `group:${g}`);
-  // Delegation is an intersection: an agent acting for a user sees only what both may read.
   const sets = caller.user
     ? [[`agent:${caller.agent}`], [`user:${caller.user}`, ...groups]]
     : [[`agent:${caller.agent}`, ...groups]];
@@ -86,8 +82,8 @@ function evaluate(caller) {
   const spaces = Object.fromEntries(SPACES.map((s) => [s.id, may(s.read)]));
   const docs = DOCS.map((d) => {
     let blocked = null;
-    if (!spaces[d.space]) blocked = 'no grant on this space';
-    else if (d.acl && !may(d.acl)) blocked = `document ACL: ${d.acl.join(', ')}`;
+    if (!spaces[d.space]) blocked = 'No grant on the space';
+    else if (d.acl && !may(d.acl)) blocked = `Only the ${d.acl.map((g) => g.split(':')[1]).join(', ')} group`;
     return { ...d, blocked };
   });
   const ranked = docs.filter((d) => !d.blocked).sort((a, b) => b.score - a.score);
@@ -109,44 +105,47 @@ function explain(stage, caller, r) {
       return {
         title: 'Verify the bearer token',
         body: caller.user
-          ? `The signature is checked against the issuer's keys. The token names agent ${caller.agent} acting for user ${caller.user}, so both identities are carried forward.`
-          : `The signature is checked against the issuer's keys. The token names ${caller.agent} with ${caller.groups.map((g) => `group:${g}`).join(' and ')}.`,
+          ? `The signature, issuer, audience and expiry are checked. The token names the agent ${caller.agent} acting for ${caller.user}, so every later check applies to both.`
+          : `The signature, issuer, audience and expiry are checked. The token names ${caller.agent}, a member of ${list(caller.groups.map((g) => `the ${g} group`))}.`,
+        label: 'Token claims',
         code: JSON.stringify(caller.user
           ? { sub: caller.agent, act: { sub: caller.user }, groups: caller.groups, aud: 'cx' }
-          : { sub: caller.agent, groups: caller.groups, aud: 'cx' }, null, 2),
+          : { sub: caller.agent, groups: caller.groups, aud: 'cx' }),
       };
     case 'scope':
       return {
-        title: caller.user ? 'Intersect what both may read' : 'Resolve the readable spaces',
-        body: `${caller.user ? 'The agent and the user must both be granted a space or document. ' : ''}Readable: ${readable.join(', ') || 'none'}. `
-          + `${hidden.length} document${hidden.length === 1 ? ' is' : 's are'} excluded inside the store query, so they never affect ranking or scores.`,
-        list: hidden.map((d) => `${d.space}/${d.id}: ${d.blocked}`),
+        title: caller.user ? 'Keep what both may read' : 'Find the readable spaces',
+        body: `${caller.user ? 'The agent and the user must both be granted each space and document. ' : ''}`
+          + `This caller may read ${list(readable)}. The documents below are excluded inside the store query, so they never touch ranking or scores.`,
+        rows: hidden.map((d) => [`${d.space}/${d.id}`, d.blocked]),
       };
     case 'retrieve':
       return {
         title: 'Rank what is left',
-        body: 'Keyword and vector results are fused, boosted for freshness, reranked and de-duplicated. Only readable chunks are candidates.',
-        list: r.ranked.map((d) => `${d.score.toFixed(2)}  ${d.space}/${d.id}`),
+        body: 'Keyword and vector results are fused, boosted for freshness, reranked and de-duplicated. Only chunks this caller may read are candidates.',
+        rows: r.ranked.map((d) => [`${d.space}/${d.id}`, d.score.toFixed(2)]),
       };
     case 'guard': {
       const flagged = r.ranked.filter((d) => d.flag);
       return {
         title: 'Run the guardrail chain',
         body: flagged.length
-          ? 'Secrets are redacted before they leave the gateway. Suspected prompt injection is flagged so the agent can treat it as untrusted.'
-          : 'Nothing in these results trips a guardrail. Secrets would be redacted and injections flagged here.',
-        list: flagged.map((d) => `${d.id}: ${d.flag}`),
+          ? 'Secrets are redacted before anything leaves the gateway. Suspected prompt injection is flagged, so the agent can treat that text as untrusted.'
+          : 'Nothing in these results trips a guardrail. Secrets would be redacted and injected instructions flagged here.',
+        rows: flagged.map((d) => [d.id, FLAGS[d.flag]]),
       };
     }
     case 'budget':
       return {
         title: `Fit a ${BUDGET}-token budget`,
-        body: `${r.kept.length} of ${r.ranked.length} results fit in ${r.used} tokens. The rest are dropped rather than cut mid-sentence.`,
+        body: `${r.kept.length} of ${r.ranked.length} results fit in ${r.used} tokens. Whole results are dropped from the end rather than cut mid-sentence.`,
+        rows: r.ranked.map((d) => [d.id, r.kept.includes(d) ? `${d.tokens} tokens` : 'Dropped']),
       };
     default:
       return {
         title: 'Write the audit record',
-        body: 'One line per request: who asked, which spaces and documents were returned, and any flags. Never the query or the content.',
+        body: 'Every request adds one line to the audit log with who asked, which spaces and documents came back, and any flags. The query and the content are never written.',
+        label: 'Audit line',
         code: JSON.stringify({
           agent: caller.agent,
           user: caller.user || null,
@@ -156,7 +155,7 @@ function explain(stage, caller, r) {
           ...(r.kept.some((d) => d.flag) && {
             flags: Object.fromEntries(r.kept.filter((d) => d.flag).map((d) => [d.flag, 1])),
           }),
-        }, null, 2),
+        }),
       };
   }
 }
@@ -181,7 +180,6 @@ export default function RequestFlow() {
   const info = explain(STAGES[stage].id, caller, r);
   const done = stage === STAGES.length - 1;
 
-  // Start once, when the diagram first scrolls into view, unless the reader prefers less motion.
   useEffect(() => {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (still || !('IntersectionObserver' in window) || !root.current) return undefined;
@@ -204,7 +202,6 @@ export default function RequestFlow() {
     return () => clearTimeout(timer.current);
   }, [playing, stage]);
 
-  // On narrow screens the stages scroll sideways: keep the current one in view without moving the page.
   useEffect(() => {
     const list = rail.current;
     const item = list?.children[stage];
@@ -273,10 +270,19 @@ export default function RequestFlow() {
         <div className={styles.detail} aria-live="polite">
           <h3>{info.title}</h3>
           <p>{info.body}</p>
-          {info.list && info.list.length > 0 && (
-            <ul className={styles.mono}>{info.list.map((line) => <li key={line}>{line}</li>)}</ul>
+          {info.rows && info.rows.length > 0 && (
+            <ul className={styles.rows}>
+              {info.rows.map(([name, note]) => (
+                <li key={name}><span>{name}</span><span>{note}</span></li>
+              ))}
+            </ul>
           )}
-          {info.code && <pre className={styles.code}>{info.code}</pre>}
+          {info.code && (
+            <figure className={styles.code}>
+              <figcaption>{info.label}</figcaption>
+              <code>{info.code}</code>
+            </figure>
+          )}
         </div>
 
         <div className={styles.knowledge}>
@@ -311,9 +317,9 @@ export default function RequestFlow() {
         </div>
       </div>
 
-      <div className={done ? `${styles.result} ${styles.shown}` : styles.result} aria-hidden={!done}>
+      <div className={done ? `${styles.result} ${styles.shown}` : styles.result}>
         <div className={styles.resultHead}>
-          <span>Response</span>
+          <span>{done ? 'Response' : 'Response after the last stage'}</span>
           <small>{r.kept.length} results in {r.used} of {BUDGET} tokens, each with its source</small>
         </div>
         <ol>
