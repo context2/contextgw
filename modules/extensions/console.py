@@ -4,6 +4,7 @@ guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is 
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
 import asyncio
+import base64
 import hashlib
 import importlib
 import importlib.metadata
@@ -17,11 +18,13 @@ import tempfile
 import threading
 import time
 from collections import deque
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, FastAPI, Request
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
@@ -31,7 +34,7 @@ from pydantic import Field
 from cx.api.v1 import schemas as rq
 from cx.core import plugins
 from cx.core.config import Config
-from cx.core.model import CXError
+from cx.core.model import CXError, Principal
 from cx.extensions import console_documents as documents
 from cx.extensions import console_models as models
 from cx.extensions import console_runtime as runtime
@@ -236,12 +239,27 @@ def catalog(ctx: Context) -> dict:
     if _catalog.get("url") == url and time.monotonic() - _catalog["at"] < CATALOG_TTL:
         return _catalog["modules"]
     try:
-        modules = resilience.request("GET", f"{url}/index.json", timeout=10).json().get("modules", {})
-    except Exception as e:  # an unreachable marketplace leaves the console usable, with the last index seen
-        log.warning("marketplace index unavailable: %s", type(e).__name__)
-        return _catalog.get("modules", {}) if _catalog.get("url") == url else {}
-    _catalog.update(url=url, at=time.monotonic(), modules=modules)
-    return modules
+        index = _signed_index(url, ctx.cfg.console_marketplace_key)
+    except Exception as e:  # unreachable, unsigned, expired or rolled back: nothing is offered
+        log.warning("marketplace index refused: %s", type(e).__name__)
+        return {}
+    _catalog.update(url=url, at=time.monotonic(), modules=index.get("modules", {}), updated=index.get("updated", ""))
+    return _catalog["modules"]
+
+
+def _signed_index(url: str, key: str | None) -> dict:
+    """The index, only if signed by the configured key, unexpired and no older than the one last seen."""
+    if not key:
+        raise ValueError("console.marketplace_key is not set")
+    body = resilience.request("GET", f"{url}/index.json", timeout=10).content
+    signature = resilience.request("GET", f"{url}/index.json.sig", timeout=10).content
+    load_pem_public_key(key.encode()).verify(base64.b64decode(signature), body)
+    index = json.loads(body)
+    if datetime.fromisoformat(index["expires"]) <= datetime.now(UTC):
+        raise ValueError("expired")
+    if _catalog.get("url") == url and index.get("updated", "") < _catalog.get("updated", ""):
+        raise ValueError("older than the index already seen")
+    return index
 
 
 def _fits(entry: dict) -> bool:
@@ -590,6 +608,61 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
             "documents": sorted(listed.values(), key=lambda d: d["title"].lower())}
 
 
+class ExplainAccess(rq.Request):
+    document_id: rq.Text
+    subject: str = Field(pattern=NAME)
+    groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
+    act: str | None = Field(None, pattern=NAME)
+
+
+@operation(ExplainAccess)
+def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
+    """Why a caller can or cannot read a document: the space grant, then the document's own access list."""
+    ctx.require_admin(p)
+    who = Principal(req.subject, req.act, tuple(f"group:{g}" for g in req.groups))
+    found = []
+    for space_id in ctx.cfg.spaces:
+        chunks = ctx.store.chunks([space_id], [], document_id=req.document_id)
+        if not chunks:
+            continue
+        space = ctx.policy.allows(who, space_id, "read")
+        listed = chunks[0].acl.get("read", [])
+        document = who.can(listed)
+        reason = ("allowed" if space and document else
+                  "no read grant on the space" if not space else "not on the document's access list")
+        found.append({"space_id": space_id, "allowed": space and document, "reason": reason,
+                      "space_read": ctx.cfg.spaces[space_id].read, "document_read": listed})
+    if not found:
+        raise CXError("not_found", f"document '{req.document_id}' not found")
+    return {"document_id": req.document_id, "results": found}
+
+
+# Console sign-in: the token lives in an HttpOnly cookie, out of reach of page scripts
+
+COOKIE = "cx_console"
+MARKER = b"x-cx-console"  # a cross-site page cannot send a custom header without a preflight the gateway never grants
+
+
+class CookieAuth:
+    """Turn the console's cookie into a bearer header, only for requests that carry the console's marker header."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"].startswith("/cx/v1/"):
+            headers = dict(scope["headers"])
+            if MARKER in headers and b"authorization" not in headers:
+                token = Request(scope).cookies.get(COOKIE)
+                if token:
+                    scope = {**scope, "headers": [*scope["headers"], (b"authorization", f"Bearer {token}".encode())]}
+        await self.app(scope, receive, send)
+
+
+class SignIn(rq.Request):
+    token: str = Field(min_length=1, max_length=8192)
+
+
 # Live updates
 
 class Changes:
@@ -642,6 +715,23 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     """Add the console's endpoints, and serve its build at /console when there is one."""
     api = APIRouter(prefix="/cx/v1/admin/console")
     changes = Changes(ctx)
+    app.add_middleware(CookieAuth)
+
+    @app.post("/console/session", include_in_schema=False)
+    def sign_in(req: SignIn, request: Request, response: Response):
+        who = identity.authenticate(f"Bearer {req.token}", ctx.cfg)
+        ctx.require_admin(who)
+        response.set_cookie(COOKIE, req.token, httponly=True, samesite="strict", path="/cx/v1",
+                            secure=request.url.scheme == "https")
+        return jwt.decode(req.token, options={"verify_signature": False})
+
+    @app.delete("/console/session", include_in_schema=False, status_code=204)
+    def sign_out(response: Response):
+        response.delete_cookie(COOKIE, path="/cx/v1")
+
+    @api.post("/explain")
+    def explain(p: P, req: ExplainAccess):
+        return console_explain(ctx, p, req)
 
     @api.get("/events")
     def events(p: P, request: Request):

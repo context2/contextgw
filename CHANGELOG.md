@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Search results no longer carry `metadata.context`, which could return a secret that redaction missed.
+- `cx.yaml` sets `console.allow_install: false`.
+- The marketplace index must be signed (Ed25519) and unexpired: set `console.marketplace_key`, and
+  `MARKETPLACE_SIGNING_KEY` when publishing.
+- The console keeps its token in an HttpOnly, SameSite=Strict cookie instead of `sessionStorage`.
+- The audit log is hash chained, keyed with `AUDIT_KEY` when set. `cx audit-verify` checks it.
+
+### Added
+- `POST /cx/v1/admin/console/explain`: why a caller can or cannot read a document.
+
 ### Changed
 - Environment variables drop the `CX_` prefix: `OPA_URL`, `VALKEY_URL`, `OTLP_ENDPOINT`, `PG_DSN`, `NATS_URL`,
   `QDRANT_URL`, `WEBHOOK_SECRET`, `EGRESS_ALLOW` and `EGRESS_BLOCK_PRIVATE`. `CX_CONFIG`, `CX_TOKEN` and

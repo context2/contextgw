@@ -102,6 +102,7 @@ export default function Home() {
               <Link className="button button--outline button--secondary" href="https://github.com/context2">GitHub</Link>
             </div>
             <CodeBlock language="bash">{install}</CodeBlock>
+            <p>The repository opens at release.</p>
           </div>
           <Access />
         </div>

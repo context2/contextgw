@@ -10,13 +10,14 @@ import re
 import sys
 import tomllib
 import zipfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist" / "modules"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+INDEX_DAYS = 30  # how long a published index stays installable before it must be signed again
 EPOCH = (1980, 1, 1, 0, 0, 0)  # fixed timestamps keep wheels byte-for-byte reproducible
 
 
@@ -145,6 +146,17 @@ def _simple(index: dict) -> dict[str, str]:
     return pages
 
 
+def sign(index: dict) -> tuple[bytes, bytes]:
+    """The index as published, with an expiry, and its Ed25519 signature."""
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    pem = os.environ.get("MARKETPLACE_SIGNING_KEY")
+    if not pem:
+        raise SystemExit("set MARKETPLACE_SIGNING_KEY to an Ed25519 private key (PEM) to sign the index")
+    index["expires"] = (datetime.now(UTC) + timedelta(days=INDEX_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body = (json.dumps(index, indent=2) + "\n").encode()
+    return body, base64.b64encode(load_pem_private_key(pem.encode(), None).sign(body))
+
+
 def upload() -> None:
     """Publish dist/modules to R2: new versions only, then the index and the PEP 503 pages."""
     built_file = OUT / "built.json"
@@ -165,9 +177,6 @@ def upload() -> None:
     if conflicts:
         raise SystemExit(f"already published with other content: {', '.join(conflicts)}. "
                          "Bump these versions in modules/marketplace.toml.")
-    if not added:
-        print("Every built version is already published; nothing to upload.")
-        return
     for m in added:
         s3.put_object(Bucket=bucket, Key=_key(m["file"]), Body=(OUT / m["file"]).read_bytes(),
                       ContentType="application/zip", CacheControl="public, max-age=31536000, immutable")
@@ -177,10 +186,13 @@ def upload() -> None:
         module["latest"] = max(module["versions"], key=lambda v: tuple(map(int, v.split("."))))
         print(f"  uploaded {project(m['name'])} {m['version']}")
     index["updated"] = now
+    body, signature = sign(index)  # signed even with nothing new, which renews the expiry
     for path, html in _simple(index).items():
         s3.put_object(Bucket=bucket, Key=_key(path), Body=html.encode(), ContentType="text/html",
                       CacheControl="public, max-age=60")
-    s3.put_object(Bucket=bucket, Key=_key("index.json"), Body=(json.dumps(index, indent=2) + "\n").encode(),
+    s3.put_object(Bucket=bucket, Key=_key("index.json.sig"), Body=signature, ContentType="text/plain",
+                  CacheControl="public, max-age=60")
+    s3.put_object(Bucket=bucket, Key=_key("index.json"), Body=body,
                   ContentType="application/json", CacheControl="public, max-age=60")  # last: it points at the rest
     print(f"Published {len(added)} module versions to r2://{bucket}/{_key('')}")
 

@@ -13,6 +13,10 @@ Run Context Gateway (`cx`) from a source checkout, index the sample knowledge an
 
 ## 1. Install
 
+:::note
+The repository opens at release, so this clone command works from then.
+:::
+
 ```bash
 git clone https://github.com/context2/cx.git
 cd cx

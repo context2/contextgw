@@ -166,17 +166,16 @@ use `[group:admins]`. A file without the key closes the admin API.
 | Key | Default | Shipped | Meaning |
 |---|---|---|---|
 | `enabled` | `false` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
-| `allow_install` | `false` | `true` | Let admins install optional modules from the console, which runs pip on the host |
+| `allow_install` | `false` | `false` | Let admins install optional modules from the console, which runs pip on the host |
 | `marketplace` | none | | URL of a module marketplace; unset installs extras from the package index |
+| `marketplace_key` | none | | PEM public key the marketplace index must be signed with |
 | `path` | `console/dist` | | Folder of the built console |
 | `spaces_file` | `.cx/console-spaces.yaml` | | Where console changes are saved |
 | `files_root` | `.` | | Folder sources created in the console must be inside this folder |
 | `uploads_dir` | `.cx/uploads` | | Files uploaded in the console, one folder per space |
 
 :::warning
-The shipped `cx.yaml` sets `console.allow_install: true`. Set it to `false` unless admins should be able to install
-packages on the host.
-:::
+Set `console.allow_install: true` only if admins should be able to install modules.
 
 Changes made in the console (spaces, guardrails, identity, authorization, limits, models and runtime settings) are
 saved to `spaces_file` and, while the console is enabled, replace the values from `cx.yaml` at startup. `cx.yaml` is never rewritten.

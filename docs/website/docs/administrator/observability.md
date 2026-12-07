@@ -85,3 +85,13 @@ With `events.nats` set (`nats` extra), each record is published to `cx.audit` as
 Responses and errors carry `request_id`. Search the audit log for it when a caller reports a problem.
 
 The console's Overview, Agents and Audit log pages show the same data, and its Quality page runs the golden set and conformance kit. See [Console](console.md) and [Troubleshooting](../troubleshooting.md).
+
+## Verify the audit log
+
+Each audit line carries a digest of the line before it. Set `AUDIT_KEY` so that someone who can write the file cannot recompute the chain.
+
+```bash
+cx audit-verify
+```
+
+It exits non-zero at the first edited, removed or reordered line. It cannot detect lines removed from the end, and it expects one gateway process per log file.

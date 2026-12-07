@@ -80,6 +80,7 @@ class Config:
     console_enabled: bool = False  # serve the web console at /console
     console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
     console_marketplace: str | None = None  # R2 URL modules install from; none: extras from PyPI
+    console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
     console_path: str = "console/dist"  # the built console (make console)
     console_spaces_file: str = ".cx/console-spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
@@ -95,7 +96,8 @@ SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", 
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
                         "memory_ttl_days summarizer webhook_secret memory_on_flag ingest_on_flag",
-            "versions": "keep", "console": "enabled allow_install marketplace path spaces_file files_root uploads_dir",
+            "versions": "keep",
+            "console": "enabled allow_install marketplace marketplace_key path spaces_file files_root uploads_dir",
             "": "policy admin"}
 
 

@@ -68,7 +68,7 @@ console:
   allow_install: true
 ```
 
-The console runs `pip install` in the server's environment with only the requirements the extra declares. The built-in default for `allow_install` is `false`; the repository's `cx.yaml` sets it to `true`. It does not work on the Kubernetes spec, whose root filesystem is read-only.
+The console runs `pip install` in the server's environment with only the requirements the extra declares. `allow_install` is `false` by default. It does not work on the Kubernetes spec, whose root filesystem is read-only.
 
 ## Install from a marketplace
 
@@ -77,6 +77,7 @@ A marketplace is a public bucket of versioned module wheels named `cx-module-<na
 ```yaml
 console:
   marketplace: https://modules.example.com    # replace with your own bucket URL
+  marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # the PEM public key that signs the index
 ```
 
 The console then reads the bucket's `index.json`, picks the newest version whose `requires_cx` range fits your gateway, checks the wheel's sha256 against the index and installs it.
@@ -99,6 +100,16 @@ make modules
 ```
 
 `make modules` builds wheels into `dist/modules`, then asks before uploading to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers in advance, and `make modules-upload` uploads what was built.
+
+The index must be signed. Create a key pair once, keep the private key secret and give gateways the public one:
+
+```bash
+openssl genpkey -algorithm ed25519 -out marketplace.key
+openssl pkey -in marketplace.key -pubout -out marketplace.pub
+export MARKETPLACE_SIGNING_KEY="$(cat marketplace.key)"   # before make modules
+```
+
+A signed index expires after 30 days. Run `make modules-upload` again to renew it.
 
 Published versions are immutable. If an extra's requirements change, bump its version in `modules/marketplace.toml`. Serve the bucket publicly and use that URL as `console.marketplace`.
 

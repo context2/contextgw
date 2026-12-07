@@ -184,6 +184,7 @@ request bodies.
 | GET | `/events` | Server-sent events; `changed` follows writes and syncs |
 | GET | `/modules` | Plugins and optional modules |
 | POST | `/modules/install` | Install a module (`extra`, `version`); needs `console.allow_install` |
+| POST | `/explain` | Why a caller can read a document or not (`document_id`, `subject`, `groups`, `act`) |
 | GET, PUT | `/models` | Model and language model settings |
 | POST | `/restart` | Restart the server |
 | GET | `/connect` | Whether tokens can be issued here, issuer and audience |

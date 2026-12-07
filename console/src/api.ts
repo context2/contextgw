@@ -1,23 +1,26 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef, useState } from 'react';
 
-const TOKEN = 'cx.console.token';
+const CLAIMS = 'cx.console.claims';
 
 interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
 
+const MARKER = { 'X-CX-Console': '1' };
+
 export const session = {
-  token: () => sessionStorage.getItem(TOKEN) ?? '',
-  claims: (): Claims => {
-    try {
-      const payload = session.token().split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))));
-    } catch {
-      return {};
-    }
+  active: () => sessionStorage.getItem(CLAIMS) !== null,
+  claims: (): Claims => JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}'),
+  signIn: async (token: string) => {
+    const res = await fetch('/console/session', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.trim() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail ?? res.statusText);
+    sessionStorage.setItem(CLAIMS, JSON.stringify(data));
   },
-  signIn: (token: string) => sessionStorage.setItem(TOKEN, token.trim()),
   signOut: () => {
-    sessionStorage.removeItem(TOKEN);
+    sessionStorage.removeItem(CLAIMS);
+    void fetch('/console/session', { method: 'DELETE' });
     window.dispatchEvent(new Event('cx:signout'));
   },
 };
@@ -25,7 +28,7 @@ export const session = {
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`/cx/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${session.token()}`, 'Content-Type': 'application/json' },
+    headers: { ...MARKER, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -75,7 +78,7 @@ function connect() {
     if (stream === controller && listeners.size) setTimeout(() => stream === controller && connect(), 3000);
   };
   fetch('/cx/v1/admin/console/events', {
-    headers: { Authorization: `Bearer ${session.token()}`, Accept: 'text/event-stream' },
+    headers: { ...MARKER, Accept: 'text/event-stream' },
     signal: controller.signal,
   }).then(async (res) => {
     if (res.status === 401) return session.signOut();

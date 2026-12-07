@@ -29,7 +29,7 @@ cx token console-admin --group admins        # sign in with a token carrying an 
 Open `http://localhost:8080/console` and paste the token. The tab keeps it in session storage. See [Tokens](tokens.md). `make start` installs the core, builds the console, indexes and serves.
 
 :::warning
-The shipped `cx.yaml` sets `allow_install: true`. Turn it off unless you want admins to run `pip` on the host.
+Leave `allow_install` off unless you want admins to run `pip` on the host.
 :::
 
 The container image does not include the console build, so `/console` is not served from it.
@@ -104,7 +104,7 @@ Storage, NATS and OpenTelemetry are set in `cx.yaml` and the deployment, not her
 
 `GET /cx/v1/admin/console/modules` and `POST /cx/v1/admin/console/modules/install`. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is true. See [Optional modules](../installation/optional-modules.md).
 
-With `marketplace` set, a module installs as the `cx-module-<name>` wheel published there. The console reads the bucket's `index.json`, picks the newest version whose `requires_cx` range fits (or the requested `version`), downloads the wheel, checks its sha256 against the index and only then runs pip. The page shows installed and newest versions and offers updates.
+With `marketplace` set, a module installs as the `cx-module-<name>` wheel published there. The console reads the bucket's `index.json`, requires a valid signature from `marketplace_key` and an unexpired index, picks the newest version whose `requires_cx` range fits (or the requested `version`), downloads the wheel, checks its sha256 against the index and only then runs pip. The page shows installed and newest versions and offers updates.
 
 ### Publish marketplace modules
 
