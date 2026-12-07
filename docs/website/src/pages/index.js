@@ -77,7 +77,7 @@ const bindings = [
   },
   {
     value: 'gateway', label: 'AI gateways', to: '/docs/userguide/ai-gateways', language: 'bash',
-    text: 'Point an LLM route at cx: context is added to the request, then it is forwarded upstream.',
+    text: 'Point an LLM route at cx. Context is added to the request, then it is forwarded upstream.',
     code: `curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $TOKEN" \\
   -H 'content-type: application/json' -d '{
   "model": "gpt-4o-mini",
@@ -118,7 +118,7 @@ function Logo({ size = 56 }) {
   );
 }
 
-function Copy({ text }) {
+function Install({ text }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
     navigator.clipboard?.writeText(text).then(() => {
@@ -156,43 +156,36 @@ export default function Home() {
   return (
     <Layout
       title="Context Gateway"
-      description="CXT2 Context Gateway: permission-aware, cited and guardrailed context for AI agents over MCP, REST and A2A.">
+      description="CXT2 Context Gateway serves permission-aware, cited and guardrailed context to AI agents over MCP, REST and A2A.">
       <header className={styles.hero}>
         <div className="container">
           <div className={styles.lockup}>
             <Logo />
             <span className={styles.wordmark}>CXT2</span>
+            <span className={styles.rule} aria-hidden="true" />
             <span className={styles.product}>Context Gateway</span>
           </div>
-          <h1 className={styles.title}>Context your agents are allowed to see.</h1>
-          <p className={styles.tagline}>
-            One gateway between your agents and your knowledge. Every result is filtered to what the caller may read,
-            cited, guardrailed and sized to a token budget, over MCP, REST and A2A.
-          </p>
-          <div className={styles.actions}>
-            <Link className={`button button--lg ${styles.primary}`} to="/docs/get-started/quickstart">Get started</Link>
-            <Link className="button button--lg button--outline button--secondary" to="/docs/">Documentation</Link>
-            <Link className={`button button--lg button--link ${styles.github}`} href={repo}>GitHub</Link>
+          <div className={styles.heroGrid}>
+            <h1 className={styles.title}>Context your agents are allowed to see.</h1>
+            <div className={styles.heroSide}>
+              <p className={styles.tagline}>
+                A gateway between AI agents and your knowledge. Answers come back filtered to what the caller may read,
+                cited to their source, scrubbed of secrets and sized to a token budget.
+              </p>
+              <div className={styles.actions}>
+                <Link className={`button button--lg ${styles.primary}`} to="/docs/get-started/quickstart">Get started</Link>
+                <Link className="button button--lg button--outline button--secondary" to="/docs/">Documentation</Link>
+                <Link className={styles.github} href={repo}>GitHub</Link>
+              </div>
+              <Install text={install} />
+            </div>
           </div>
-          <Copy text={install} />
+          <Architecture />
         </div>
       </header>
 
       <main>
-        <section className={styles.section} aria-labelledby="where">
-          <div className="container">
-            <div className={styles.intro}>
-              <h2 id="where">Where it sits</h2>
-              <p>
-                Between your agents and your knowledge, as its own layer. Agents call it directly or through the AI
-                gateway you already run, and it reads from the sources you already have.
-              </p>
-            </div>
-            <Architecture />
-          </div>
-        </section>
-
-        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="flow">
+        <section className={styles.section} aria-labelledby="flow">
           <div className="container">
             <div className={styles.intro}>
               <h2 id="flow">Follow one request</h2>
@@ -205,7 +198,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="principles">
+        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="principles">
           <div className="container">
             <div className={styles.intro}>
               <h2 id="principles">How it is built</h2>
@@ -228,7 +221,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="connect">
+        <section className={styles.section} aria-labelledby="connect">
           <div className={`container ${styles.split}`}>
             <div className={styles.side}>
               <h2 id="connect">Connect from anything</h2>
@@ -238,11 +231,11 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="run">
+        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="run">
           <div className={`container ${styles.split}`}>
             <div className={styles.side}>
               <h2 id="run">Run it</h2>
-              <p>From a checkout of the repository. Apache-2.0, no account, no hosted service.</p>
+              <p>From a checkout of the repository. Open source under Apache-2.0, with no account and no hosted service.</p>
             </div>
             <Snippets items={runs} groupId="install" />
           </div>
