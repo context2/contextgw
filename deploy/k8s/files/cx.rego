@@ -8,9 +8,9 @@ default allow := false
 
 allow if not denied
 
-denied if input.agent in object.get(data, ["cx", "blocked_agents"], [])
+denied if input.agent in data.cx.blocked_agents
 
 denied if {
 	input.action == "write"
-	input.space in object.get(data, ["cx", "read_only_spaces"], [])
+	input.space in data.cx.read_only_spaces
 }
