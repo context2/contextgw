@@ -122,6 +122,7 @@ PLUGIN_INFO = {
     ("guardrail", "remote"): "Calls a guardrail service of your own, or an adapter to a managed one.",
     ("embedder", "sentence-transformers"): "Embeds text for vector and hybrid search.",
     ("embedder", "onnx"): "bge-small as int8 ONNX: 34 MB, CPU only, no PyTorch. The default.",
+    ("embedder", "openai"): "OpenAI-compatible embeddings API, by default llm.upstream; optional HyDE.",
     ("reranker", "onnx"): "MiniLM cross-encoder as int8 ONNX: 23 MB, CPU only.",
     ("reranker", "cross-encoder"): "Re-orders the top results with a cross-encoder.",
     ("tokenizer", "chars"): "Estimates tokens as four characters each.",

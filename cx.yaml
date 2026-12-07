@@ -23,6 +23,7 @@ limits:
 pipeline:
   sync_interval: 300  # seconds; 0 disables background sync
   embedder: auto  # auto (bge-small int8 ONNX, 34 MB, with the onnx module) | null | a model id | ./models/cx-embedder
+  # | {type: openai, model: text-embedding-3-large, dimensions: 1024, hyde: true} (uses llm.upstream)
   reranker: auto  # auto (MiniLM int8 ONNX, 23 MB, with the onnx module) | null | onnx | cross-encoder
   tokenizer: auto  # auto (tiktoken when installed, else chars) | chars | tiktoken
   guardrails: [secrets-redaction, prompt-injection-scan, invisible-text, markup-sanitizer, exfiltration-links]

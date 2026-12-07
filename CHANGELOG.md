@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The website has a Research section with the paper. Repository links point to `context2/cx`.
 
 ### Added
+- An `openai` embedder for any OpenAI-compatible `/embeddings` endpoint, with no extra: it uses `llm.upstream`
+  by default, takes `dimensions` to shorten text-embedding-3 vectors, and `hyde: true` embeds each question with a
+  short hypothetical answer from `llm.model`.
 - A Kubernetes deployment in `deploy/k8s`: the gateway pod with OPA and OpenTelemetry Collector sidecars, and
   Valkey and Jaeger beside it.
 - Guardrails, described on the documentation site: an outbound address guard, checks on chat passthrough replies,
