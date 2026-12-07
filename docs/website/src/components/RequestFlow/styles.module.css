@@ -287,9 +287,7 @@ html[data-theme='dark'] .flow {
 
 .spaceHead {
   display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  align-items: baseline;
+  flex-direction: column;
   margin-bottom: 0.25rem;
 }
 
@@ -299,12 +297,9 @@ html[data-theme='dark'] .flow {
 }
 
 .spaceHead small {
-  font-family: var(--ifm-font-family-monospace);
-  font-size: 0.62rem;
+  font-size: 0.68rem;
+  line-height: 1.3;
   color: var(--cx-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .space ul {
@@ -340,19 +335,15 @@ html[data-theme='dark'] .flow {
 }
 
 .badge {
-  padding: 0 0.3rem;
   font-style: normal;
-  font-size: 0.62rem;
+  font-family: var(--ifm-font-family-base);
+  font-size: 0.65rem;
   font-weight: 600;
   color: var(--cx-muted);
-  border: 1px solid var(--cx-border);
-  border-radius: 4px;
 }
 
 .warn {
   color: var(--warn);
-  background: var(--warn-soft);
-  border-color: transparent;
 }
 
 .score {
@@ -416,7 +407,7 @@ html[data-theme='dark'] .flow {
 
 .result ol {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.75rem;
   margin: 0;
   padding: 0;
@@ -434,16 +425,39 @@ html[data-theme='dark'] .flow {
   font-size: 0.875rem;
 }
 
-.cite {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-  font-size: 0.85rem;
+.citeTitle {
+  display: block;
+  font-size: 0.875rem;
 }
 
-.cite code {
-  font-size: 0.7rem;
+.result li {
+  display: flex;
+  flex-direction: column;
+}
+
+.result li p {
+  flex: 1;
+}
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  justify-content: space-between;
+  margin-top: 0.625rem;
+  padding-top: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--cx-muted);
+  border-top: 1px solid var(--cx-border);
+}
+
+.source span:first-child {
+  font-family: var(--ifm-font-family-monospace);
+}
+
+.flagText {
+  color: var(--warn);
+  font-weight: 600;
 }
 
 .note {

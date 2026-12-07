@@ -1,0 +1,336 @@
+.arch {
+  --ok: var(--ifm-color-primary);
+  --ok-soft: rgba(101, 163, 13, 0.1);
+  border: 1px solid var(--cx-border);
+  border-radius: 12px;
+  background: var(--cx-surface);
+  overflow: hidden;
+}
+
+html[data-theme='dark'] .arch {
+  --ok-soft: rgba(163, 230, 53, 0.1);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid var(--cx-border);
+  background: var(--cx-subtle);
+}
+
+.toggle {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 8px;
+}
+
+.toggle button {
+  padding: 0.375rem 0.75rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--cx-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.toggle .on {
+  color: #18181b;
+  background: var(--cx-accent);
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--cx-muted);
+}
+
+/* Callers, wire, gateway, wire, core, wire, knowledge. */
+.diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 0.9fr) 6.5rem minmax(0, 1.5fr) 6.5rem minmax(0, 1fr);
+  align-items: center;
+  padding: 2rem 1.25rem;
+}
+
+.lane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  text-align: left;
+  font: inherit;
+  color: var(--cx-ink);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, opacity 0.2s, box-shadow 0.15s;
+}
+
+.lane:hover {
+  border-color: var(--cx-muted);
+}
+
+.laneHead {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.laneHead strong {
+  font-size: 0.95rem;
+}
+
+.laneHead em {
+  font-style: normal;
+  font-size: 0.7rem;
+  color: var(--cx-muted);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--cx-muted);
+}
+
+.muted {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.selected,
+.selected:hover {
+  border-color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--ok);
+}
+
+/* Wires carry moving packets. */
+.wire {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0 0.25rem;
+  transition: opacity 0.2s;
+}
+
+.wireLabel {
+  font-size: 0.68rem;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--cx-muted);
+}
+
+.line {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: var(--cx-border);
+  overflow: hidden;
+}
+
+.line i {
+  position: absolute;
+  top: -1px;
+  left: -10%;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ok);
+  animation: travel 2.4s linear infinite;
+}
+
+.line i + i {
+  animation-delay: 1.2s;
+}
+
+@keyframes travel {
+  to {
+    left: 110%;
+  }
+}
+
+.off {
+  opacity: 0.35;
+}
+
+.off .line i {
+  display: none;
+}
+
+/* The gateway itself, with its layers in order. */
+.core {
+  padding: 0.75rem;
+  background: var(--ok-soft);
+  border: 1px solid var(--ok);
+  border-radius: 12px;
+}
+
+.coreHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0.125rem 0.625rem;
+}
+
+.coreHead strong {
+  font-size: 1rem;
+}
+
+.coreHead span {
+  font-size: 0.72rem;
+  color: var(--cx-muted);
+}
+
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layer {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.4rem 0.625rem;
+  text-align: left;
+  font: inherit;
+  color: var(--cx-ink);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.layer:hover {
+  border-color: var(--cx-muted);
+}
+
+.layer strong {
+  flex: none;
+  font-size: 0.82rem;
+}
+
+.layer span {
+  min-width: 0;
+  font-size: 0.7rem;
+  color: var(--cx-muted);
+  text-align: right;
+}
+
+.detail {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 1.125rem 1.25rem;
+  border-top: 1px solid var(--cx-border);
+  background: var(--cx-subtle);
+}
+
+.detail h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.detail p {
+  max-width: 52rem;
+  margin: 0;
+  color: var(--cx-muted);
+}
+
+.more {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.more::after {
+  content: ' →';
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line i {
+    display: none;
+  }
+}
+
+@media (max-width: 996px) {
+  .diagram {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 1.25rem;
+  }
+
+  .direct > :nth-child(3),
+  .direct > :nth-child(4) {
+    display: none;
+  }
+
+  .wire {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2px minmax(0, 1fr);
+    gap: 0 0.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  .line {
+    grid-column: 2;
+    grid-row: 1;
+    width: 2px;
+    height: 100%;
+  }
+
+  .line i {
+    top: -10%;
+    left: -1px;
+    width: 4px;
+    height: 14px;
+    animation-name: fall;
+  }
+
+  @keyframes fall {
+    to {
+      top: 110%;
+    }
+  }
+
+  .wireLabel {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    text-align: left;
+  }
+
+  .items {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.875rem;
+  }
+
+  .detail {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+}

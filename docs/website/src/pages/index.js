@@ -4,6 +4,7 @@ import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import Architecture from '@site/src/components/Architecture';
 import RequestFlow from '@site/src/components/RequestFlow';
 import styles from './index.module.css';
 
@@ -178,7 +179,20 @@ export default function Home() {
       </header>
 
       <main>
-        <section className={styles.section} aria-labelledby="flow">
+        <section className={styles.section} aria-labelledby="where">
+          <div className="container">
+            <div className={styles.intro}>
+              <h2 id="where">Where it sits</h2>
+              <p>
+                Between your agents and your knowledge, as its own layer. Agents call it directly or through the AI
+                gateway you already run, and it reads from the sources you already have.
+              </p>
+            </div>
+            <Architecture />
+          </div>
+        </section>
+
+        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="flow">
           <div className="container">
             <div className={styles.intro}>
               <h2 id="flow">Follow one request</h2>
@@ -191,7 +205,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="principles">
+        <section className={styles.section} aria-labelledby="principles">
           <div className="container">
             <div className={styles.intro}>
               <h2 id="principles">How it is built</h2>
@@ -214,7 +228,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="connect">
+        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="connect">
           <div className={`container ${styles.split}`}>
             <div className={styles.side}>
               <h2 id="connect">Connect from anything</h2>
@@ -224,7 +238,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.subtle}`} aria-labelledby="run">
+        <section className={styles.section} aria-labelledby="run">
           <div className={`container ${styles.split}`}>
             <div className={styles.side}>
               <h2 id="run">Run it</h2>
