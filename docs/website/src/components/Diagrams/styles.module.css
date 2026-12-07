@@ -1,0 +1,97 @@
+.scroll {
+  overflow-x: auto;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  --eng: var(--ifm-color-primary);
+  --fin: #2563eb;
+}
+
+html[data-theme='dark'] .svg {
+  --fin: #60a5fa;
+}
+
+.wide {
+  min-width: 760px;
+}
+
+.box {
+  fill: var(--cx-surface);
+  stroke: var(--cx-muted);
+  stroke-opacity: 0.55;
+}
+
+.container {
+  fill: var(--cx-subtle);
+  stroke: var(--ifm-color-primary);
+  stroke-width: 1.5;
+}
+
+.optional {
+  stroke-dasharray: 5 4;
+}
+
+.box.eng {
+  stroke: var(--eng);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.box.fin {
+  stroke: var(--fin);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.box.own {
+  stroke: var(--ifm-color-primary);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.title {
+  fill: var(--cx-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sub,
+.label {
+  fill: var(--cx-muted);
+  font-size: 12px;
+}
+
+.middle {
+  text-anchor: middle;
+}
+
+.line {
+  fill: none;
+  stroke: var(--cx-muted);
+  stroke-width: 1.25;
+}
+
+.head {
+  fill: var(--cx-muted);
+}
+
+.line.eng {
+  stroke: var(--eng);
+  stroke-width: 2;
+}
+
+.line.fin {
+  stroke: var(--fin);
+  stroke-width: 2;
+}
+
+.head.eng {
+  fill: var(--eng);
+}
+
+.head.fin {
+  fill: var(--fin);
+}

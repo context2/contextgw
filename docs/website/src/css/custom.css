@@ -1,4 +1,7 @@
 /* Brand tokens follow the console theme in console/src/theme.ts. */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
 :root {
   --ifm-color-primary: #4d7c0f;
   --ifm-color-primary-dark: #45700e;
@@ -8,8 +11,8 @@
   --ifm-color-primary-lighter: #598e11;
   --ifm-color-primary-lightest: #65a30d;
   --ifm-background-color: #ffffff;
-  --ifm-font-family-base: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --ifm-font-family-monospace: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --ifm-font-family-base: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ifm-font-family-monospace: 'Geist Mono Variable', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --ifm-heading-font-weight: 650;
   --ifm-global-radius: 8px;
   --ifm-code-font-size: 92%;
