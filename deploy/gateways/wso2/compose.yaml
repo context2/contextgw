@@ -7,6 +7,22 @@ services:
     ports: !reset []
     networks: [gateway-network]
 
+  valkey:
+    extends: { file: ../../compose.yaml, service: valkey }
+    networks: [gateway-network]
+
+  opa:
+    extends: { file: ../../compose.yaml, service: opa }
+    networks: [gateway-network]
+
+  otel-collector:
+    extends: { file: ../../compose.yaml, service: otel-collector }
+    networks: [gateway-network]
+
+  jaeger:
+    extends: { file: ../../compose.yaml, service: jaeger }
+    networks: [gateway-network]
+
   gateway-controller:
     extends: { file: "${WSO2_GATEWAY_DIR:-./wso2apip-ai-gateway-1.2.0}/docker-compose.yaml", service: gateway-controller }
 
@@ -28,6 +44,7 @@ services:
 
 volumes:
   controller-data: {}
+  valkey-data: {}
 
 networks:
   gateway-network: {}
