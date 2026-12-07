@@ -2,9 +2,6 @@ import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
 import styles from './styles.module.css';
 
-// Where Context Gateway sits, between callers (optionally behind an AI gateway) and your knowledge.
-// Every node is selectable and explains its part, with a link to the guide.
-
 const NODES = {
   callers: {
     title: 'Agents and apps',

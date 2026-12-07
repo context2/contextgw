@@ -2,9 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@docusaurus/Link';
 import styles from './styles.module.css';
 
-// One search, followed through the gateway. The spaces, grants, ACL, secret and injection come from
-// cx.yaml and examples/knowledge in the repository; scores and token counts are illustrative.
-
 const QUERY = 'how do I roll back a deployment?';
 const BUDGET = 300;
 
@@ -48,7 +45,6 @@ const DOCS = [
   },
 ];
 
-// A token names an agent (sub) and, when it acts for someone, a user (act.sub) whose groups apply.
 const CALLERS = [
   { id: 'alice', label: 'Engineer', agent: 'alice', groups: ['engineering'] },
   { id: 'sam', label: 'Security engineer', agent: 'sam', groups: ['engineering', 'security'] },
@@ -67,7 +63,6 @@ const STAGES = [
 
 const FLAGS = { secret_redacted: 'Secret redacted', possible_prompt_injection: 'Possible prompt injection' };
 
-// group:engineering, agent:dev-assistant -> "the engineering group and dev-assistant"
 function readers(grants) {
   if (grants.includes('*')) return 'everyone';
   const names = grants.map((g) => (g.startsWith('group:') ? `the ${g.slice(6)} group` : g.split(':')[1]));
@@ -80,7 +75,6 @@ const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} an
 
 function evaluate(caller) {
   const groups = caller.groups.map((g) => `group:${g}`);
-  // Delegation is an intersection, so an agent acting for a user sees only what both may read.
   const sets = caller.user
     ? [[`agent:${caller.agent}`], [`user:${caller.user}`, ...groups]]
     : [[`agent:${caller.agent}`, ...groups]];
@@ -103,7 +97,6 @@ function evaluate(caller) {
   return { spaces, docs, ranked, kept, used };
 }
 
-// Each stage explains itself in prose, then shows rows (name and note) or the line the gateway produces.
 function explain(stage, caller, r) {
   const readable = Object.keys(r.spaces).filter((s) => r.spaces[s]);
   const hidden = r.docs.filter((d) => d.blocked);
@@ -187,7 +180,6 @@ export default function RequestFlow() {
   const info = explain(STAGES[stage].id, caller, r);
   const done = stage === STAGES.length - 1;
 
-  // Start once, when the diagram first scrolls into view, unless the reader prefers less motion.
   useEffect(() => {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (still || !('IntersectionObserver' in window) || !root.current) return undefined;
@@ -210,7 +202,6 @@ export default function RequestFlow() {
     return () => clearTimeout(timer.current);
   }, [playing, stage]);
 
-  // On narrow screens the stages scroll sideways: keep the current one in view without moving the page.
   useEffect(() => {
     const list = rail.current;
     const item = list?.children[stage];

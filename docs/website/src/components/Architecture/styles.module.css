@@ -52,7 +52,6 @@ html[data-theme='dark'] .arch {
   color: var(--cx-muted);
 }
 
-/* Callers, wire, gateway, wire, core, wire, knowledge. */
 .diagram {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 0.9fr) 6.5rem minmax(0, 1.5fr) 6.5rem minmax(0, 1fr);
@@ -115,7 +114,6 @@ html[data-theme='dark'] .arch {
   box-shadow: inset 0 0 0 1px var(--ok);
 }
 
-/* Wires carry moving packets. */
 .wire {
   display: flex;
   flex-direction: column;
@@ -169,7 +167,6 @@ html[data-theme='dark'] .arch {
   display: none;
 }
 
-/* The gateway itself, with its layers in order. */
 .core {
   padding: 0.75rem;
   background: var(--ok-soft);
