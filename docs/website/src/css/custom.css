@@ -82,3 +82,23 @@ html[data-theme='dark'] .button--primary {
     scroll-behavior: auto !important;
   }
 }
+
+div[class*='announcementBar_'] {
+  height: auto;
+  min-height: 2.5rem;
+  padding-block: 0.25rem;
+  font-size: 0.9rem;
+  color: #18181b;
+  background: var(--cx-accent);
+  border-bottom: 0;
+}
+
+div[class*='announcementBar_'] a {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+div[class*='announcementBar_'] button {
+  color: #18181b;
+}

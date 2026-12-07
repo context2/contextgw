@@ -1,6 +1,6 @@
 const { themes } = require('prism-react-renderer');
 
-const repo = 'https://github.com/context2/cx';
+const repo = 'https://github.com/context2';
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
@@ -21,19 +21,23 @@ module.exports = {
     ['@easyops-cn/docusaurus-search-local', { hashed: true, indexBlog: false, docsRouteBasePath: '/docs' }],
   ],
   presets: [['classic', {
-    docs: { sidebarPath: require.resolve('./sidebars.js'), editUrl: `${repo}/edit/main/docs/website/` },
+    docs: { sidebarPath: require.resolve('./sidebars.js') },
     blog: false,
     theme: { customCss: require.resolve('./src/css/custom.css') },
   }]],
   themeConfig: {
     colorMode: { respectPrefersColorScheme: true },
+    announcementBar: {
+      id: 'release-soon',
+      content: `<strong>Context Gateway is releasing soon.</strong> <a href="${repo}">Follow along on GitHub →</a>`,
+      isCloseable: true,
+    },
     navbar: {
       title: 'CXT2',
       logo: { alt: 'CXT2', src: 'img/logo.svg' },
       items: [
         { type: 'docSidebar', sidebarId: 'docs', label: 'Documentation', position: 'left' },
         { to: '/docs/reference/specification', label: 'Specification', position: 'left' },
-        { to: '/docs/research/paper', label: 'Research', position: 'left' },
         { to: '/docs/releases', label: 'Releases', position: 'left' },
         { to: '/docs/developers/contributing', label: 'Community', position: 'left' },
         { href: repo, label: 'GitHub', position: 'right' },
@@ -47,12 +51,12 @@ module.exports = {
           { label: 'Installation', to: '/docs/installation/overview' },
         ] },
         { title: 'Community', items: [
-          { label: 'Issues', href: `${repo}/issues` },
+          { label: 'Issues', href: repo },
           { label: 'Contributing', to: '/docs/developers/contributing' },
         ] },
         { title: 'More', items: [
           { label: 'GitHub', href: repo },
-          { label: 'License (Apache-2.0)', href: `${repo}/blob/main/LICENSE` },
+          { label: 'License (Apache-2.0)', href: repo },
         ] },
       ],
       copyright: `Copyright © ${new Date().getFullYear()} CXT2.`,

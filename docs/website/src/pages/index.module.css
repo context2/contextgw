@@ -12,6 +12,7 @@
 }
 
 .hero h1 {
+  text-wrap: balance;
   margin-bottom: 1rem;
   font-size: 2.5rem;
   line-height: 1.15;
@@ -31,6 +32,17 @@
 .page h2 {
   margin: 3.5rem 0 0.5rem;
   font-size: 1.35rem;
+}
+
+.sits {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  gap: 0 3rem;
+  margin-top: 3.5rem;
+}
+
+.sits h2 {
+  margin-top: 0;
 }
 
 .lead {
@@ -73,6 +85,7 @@
 
 @media (max-width: 996px) {
   .heroGrid,
+  .sits,
   .responses,
   .tasks > div {
     grid-template-columns: minmax(0, 1fr);

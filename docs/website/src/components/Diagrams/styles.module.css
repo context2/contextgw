@@ -1,7 +1,3 @@
-.scroll {
-  overflow-x: auto;
-}
-
 .svg {
   display: block;
   width: 100%;
@@ -12,10 +8,6 @@
 
 html[data-theme='dark'] .svg {
   --fin: #60a5fa;
-}
-
-.wide {
-  min-width: 760px;
 }
 
 .box {
@@ -42,12 +34,6 @@ html[data-theme='dark'] .svg {
 
 .box.fin {
   stroke: var(--fin);
-  stroke-opacity: 1;
-  stroke-width: 1.5;
-}
-
-.box.own {
-  stroke: var(--ifm-color-primary);
   stroke-opacity: 1;
   stroke-width: 1.5;
 }
@@ -94,4 +80,12 @@ html[data-theme='dark'] .svg {
 
 .head.fin {
   fill: var(--fin);
+}
+
+.icon {
+  color: var(--ifm-color-primary);
+}
+
+.icon.fin {
+  color: var(--fin);
 }

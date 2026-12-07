@@ -2,14 +2,14 @@
 title: Contributing
 ---
 
-Context Gateway is developed at [github.com/context2/cx](https://github.com/context2/cx) under the Apache License 2.0.
+Context Gateway is developed at [github.com/context2](https://github.com/context2) under the Apache License 2.0.
 Issues and pull requests are welcome.
 
 ## Ways to contribute
 
 | Contribution | Where to start |
 |---|---|
-| Report a bug or ask for a feature | [Open an issue](https://github.com/context2/cx/issues) |
+| Report a bug or ask for a feature | [Open an issue](https://github.com/context2) |
 | Fix or extend the gateway | [Development](./development.md) |
 | Add a connector, parser, guardrail or model | [Writing plugins](./plugins.md) |
 | Implement or check the specification | [Conformance](./conformance.md) |
@@ -52,4 +52,4 @@ Before 1.0, a breaking change needs a minor version and a migration note.
 
 ## License
 
-Contributions are made under the [Apache License 2.0](https://github.com/context2/cx/blob/main/LICENSE).
+Contributions are made under the [Apache License 2.0](https://github.com/context2).

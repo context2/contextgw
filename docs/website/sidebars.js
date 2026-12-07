@@ -23,7 +23,6 @@ module.exports = {
       'developers/conformance']),
     group('Reference', ['reference/configuration', 'reference/cli', 'reference/rest-api', 'reference/environment',
       'reference/flags-and-errors', 'reference/specification']),
-    group('Research', ['research/paper'], false),
     'troubleshooting',
     'faq',
     'releases',

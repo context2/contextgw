@@ -1,0 +1,164 @@
+.flow {
+  --back: #2563eb;
+  margin: 0;
+}
+
+html[data-theme='dark'] .flow {
+  --back: #60a5fa;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.flow svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+
+.gateway {
+  fill: var(--cx-subtle);
+  stroke: var(--ifm-color-primary);
+  stroke-width: 1.5;
+}
+
+.node {
+  fill: var(--cx-surface);
+  stroke: var(--cx-muted);
+  stroke-opacity: 0.45;
+}
+
+.optional {
+  stroke-dasharray: 5 4;
+  stroke-opacity: 0.9;
+}
+
+.title {
+  fill: var(--cx-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sub {
+  fill: var(--cx-muted);
+  font-size: 12px;
+}
+
+.icon {
+  color: var(--ifm-color-primary);
+}
+
+.middle {
+  text-anchor: middle;
+}
+
+.lit .icon {
+  color: #18181b;
+}
+
+.lit .node {
+  fill: var(--cx-accent);
+  stroke: var(--cx-accent);
+  stroke-opacity: 1;
+}
+
+.lit .title,
+.lit .sub {
+  fill: #18181b;
+}
+
+.link {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.playing .link {
+  animation: march 0.7s linear infinite;
+}
+
+@keyframes march {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.out {
+  stroke: var(--ifm-color-primary);
+}
+
+.back {
+  stroke: var(--back);
+}
+
+.feed {
+  stroke: var(--cx-muted);
+}
+
+.outHead {
+  fill: var(--ifm-color-primary);
+}
+
+.backHead {
+  fill: var(--back);
+}
+
+.feedHead {
+  fill: var(--cx-muted);
+}
+
+.flow figcaption {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 3rem;
+  margin-top: 0.75rem;
+}
+
+.flow button {
+  flex: none;
+  width: 4.5rem;
+  padding: 0.3rem 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--cx-ink);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.node.searched {
+  stroke: var(--ifm-color-primary);
+  stroke-opacity: 1;
+  stroke-width: 2.5;
+}
+
+.space {
+  fill: var(--cx-subtle);
+  stroke: var(--cx-muted);
+  stroke-opacity: 0.45;
+}
+
+.open .space {
+  fill: var(--cx-accent);
+  stroke: var(--cx-accent);
+}
+
+.open .sub {
+  fill: #18181b;
+}
+
+.locked .space {
+  stroke-dasharray: 4 3;
+}
+
+.locked .sub {
+  opacity: 0.55;
+}
+
+.lock {
+  color: var(--cx-muted);
+}

@@ -81,7 +81,6 @@ const tasks = [
   ['Understand the design', [
     ['Architecture', '/docs/core-concepts/architecture'],
     ['CXI specification', '/docs/reference/specification'],
-    ['Paper', '/docs/research/paper'],
   ]],
 ];
 
@@ -93,14 +92,14 @@ export default function Home() {
       <header className={styles.hero}>
         <div className={`container ${styles.heroGrid}`}>
           <div>
-            <h1>Search for AI agents that respects permissions</h1>
+            <h1>Context your agents are allowed to see.</h1>
             <p className={styles.lead}>
-              CXT2 Context Gateway is a self-hosted server. Agents search your documents through it and get back only
+              Context Gateway is a self-hosted server. Agents search your documents through it and get back only
               what the caller is allowed to read. Open source, Apache-2.0.
             </p>
             <div className={styles.actions}>
               <Link className="button button--primary" to="/docs/get-started/quickstart">Quickstart</Link>
-              <Link className="button button--outline button--secondary" href="https://github.com/context2/cx">GitHub</Link>
+              <Link className="button button--outline button--secondary" href="https://github.com/context2">GitHub</Link>
             </div>
             <CodeBlock language="bash">{install}</CodeBlock>
           </div>
@@ -109,12 +108,13 @@ export default function Home() {
       </header>
 
       <main className={`container ${styles.page}`}>
-        <h2>Architecture</h2>
-        <p>
-          One process serves every binding. Green outlines are part of Context Gateway, dashed parts are optional.{' '}
-          <Link to="/docs/core-concepts/architecture">Architecture guide</Link>
-        </p>
-        <Architecture />
+        <section className={styles.sits}>
+          <div>
+            <h2>Architecture</h2>
+            <p>Where Context Gateway sits, and how one request travels through it.</p>
+          </div>
+          <Architecture />
+        </section>
 
         <h2>The same search from two callers</h2>
         <p>Both send this request against the sample documents. Only the token differs.</p>
