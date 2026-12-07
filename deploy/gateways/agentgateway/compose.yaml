@@ -6,6 +6,18 @@ services:
     extends: { file: ../../compose.yaml, service: provider }
     ports: !reset []
 
+  valkey:
+    extends: { file: ../../compose.yaml, service: valkey }
+
+  opa:
+    extends: { file: ../../compose.yaml, service: opa }
+
+  otel-collector:
+    extends: { file: ../../compose.yaml, service: otel-collector }
+
+  jaeger:
+    extends: { file: ../../compose.yaml, service: jaeger }
+
   agentgateway:
     image: cr.agentgateway.dev/agentgateway:v1.7.0
     command: ["-f", "/config/config.yaml"]
@@ -15,3 +27,6 @@ services:
       - ../../../.cx/jwks.json:/config/jwks.json:ro
     depends_on:
       provider: { condition: service_healthy }
+
+volumes:
+  valkey-data: {}

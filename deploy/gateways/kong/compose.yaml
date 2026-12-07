@@ -6,6 +6,18 @@ services:
     extends: { file: ../../compose.yaml, service: provider }
     ports: !reset []
 
+  valkey:
+    extends: { file: ../../compose.yaml, service: valkey }
+
+  opa:
+    extends: { file: ../../compose.yaml, service: opa }
+
+  otel-collector:
+    extends: { file: ../../compose.yaml, service: otel-collector }
+
+  jaeger:
+    extends: { file: ../../compose.yaml, service: jaeger }
+
   kong:
     image: kong:3.9
     environment:
@@ -17,3 +29,6 @@ services:
     volumes: ["./kong.yaml:/kong/kong.yaml:ro"]
     depends_on:
       provider: { condition: service_healthy }
+
+volumes:
+  valkey-data: {}
