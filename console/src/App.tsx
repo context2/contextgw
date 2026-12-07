@@ -46,7 +46,7 @@ const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge'
   { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'System' }];
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState(!!session.token());
+  const [signedIn, setSignedIn] = useState(session.active());
   useEffect(() => {
     const out = () => setSignedIn(false);
     window.addEventListener('cx:signout', out);

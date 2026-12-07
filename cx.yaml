@@ -65,8 +65,9 @@ admin: [group:admins]  # may call the admin API and use the console
 
 console:
   enabled: true  # serve the web console at /console (build it first: make console)
-  allow_install: true  # let admins install optional modules from the console; runs pip on this host
+  allow_install: false  # true lets console admins install optional modules; runs pip on this host
   # marketplace: https://modules.example.com  # install versioned modules from R2 (make modules publishes them)
+  # marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # required with marketplace: verifies the signed index
   path: console/dist
 
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.read narrows them further

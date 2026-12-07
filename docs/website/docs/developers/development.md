@@ -6,6 +6,10 @@ title: Development
 
 You need Python 3.11 or newer. The web console also needs Node.js and pnpm, and the gateway stacks need Docker.
 
+:::note
+The repository opens at release, so this clone command works from then.
+:::
+
 ```bash
 git clone https://github.com/context2/cx.git
 cd cx

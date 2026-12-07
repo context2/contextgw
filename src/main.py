@@ -136,6 +136,15 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
                         ttl=ttl))
 
 
+@app.command("audit-verify")
+def audit_verify():
+    """Check the audit log's hash chain; non-zero exit when a line was changed, removed or reordered."""
+    from cx.guardrails.audit import verify
+    checked, broken = verify(state["cfg"].audit)
+    print(f"{checked} lines verified" if broken is None else f"chain broken at line {broken}")
+    raise typer.Exit(0 if broken is None else 1)
+
+
 @app.command()
 def conformance(url: str, token: Annotated[str, typer.Option(envvar="GATEWAY_TOKEN")],
                 restricted_token: Annotated[str | None, typer.Option(envvar="GATEWAY_RESTRICTED_TOKEN")] = None):

@@ -10,6 +10,10 @@ title: Install from source
 
 ## Install
 
+:::note
+The repository opens at release, so this clone command works from then.
+:::
+
 ```bash
 git clone https://github.com/context2/cx.git
 cd cx
@@ -82,7 +86,7 @@ make token ADMIN=me TTL=28800
 Both print an admin token. Open `http://localhost:8080/console` and paste it.
 
 :::caution
-The repository's `cx.yaml` also sets `console.allow_install: true`, which lets any console admin run `pip install` for optional modules on this host. Set it to `false` if you do not want that. The built-in default is `false`.
+`console.allow_install` is `false`. Set it to `true` only if console admins should be able to run `pip install` for optional modules on this host.
 :::
 
 To work on the console with live reload, run `cd console && pnpm install && pnpm dev`. It serves on port 3000 and sends API calls to the local `cx serve`.

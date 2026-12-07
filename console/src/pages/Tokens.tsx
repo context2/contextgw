@@ -62,7 +62,7 @@ export function TokensSection() {
     if (fresh) {
       setMade(fresh);
       if (t.id === self) {
-        session.signIn(fresh.token);
+        await session.signIn(fresh.token);
         setSelf(fresh.id);
       }
       view.reload();

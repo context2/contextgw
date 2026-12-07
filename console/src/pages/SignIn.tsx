@@ -37,8 +37,12 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       setError(problem);
       return;
     }
-    session.signIn(value);
-    onSignedIn();
+    try {
+      await session.signIn(value);
+      onSignedIn();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
 
   return (

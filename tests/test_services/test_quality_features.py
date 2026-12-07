@@ -62,7 +62,7 @@ def test_chunks_are_indexed_with_document_context(cfg):
                                        "## Rollback\nRevert to the previous image and drain the queue.")
     hit = ctx.search(DEV, {"query": "payments drain queue"})["results"][0]
     assert hit["metadata"]["heading_path"][-1] == "Rollback"  # the body never says "payments"
-    assert hit["metadata"]["context"].startswith("payments-runbook. Owned by the payments team")
+    assert "context" not in hit["metadata"]  # indexed, never returned
 
 
 def test_lead_contextualizer():

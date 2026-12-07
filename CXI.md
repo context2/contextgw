@@ -463,7 +463,7 @@ Consumers **MUST** accept flags they do not know.
 
 ### 7.4 Audit
 
-Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones. They **SHOULD** record each policy decision and the guardrail flags raised, and **MUST NOT** log content, queries or tokens. Streamed audit records **SHOULD** be CloudEvents (section 5.3).
+Providers **MUST** log `request_id`, principal (agent and user), operation, spaces and returned `document_id`s for every request, including denied ones. They **SHOULD** record each policy decision and the guardrail flags raised, and **MUST NOT** log content, queries or tokens. A provider **MAY** chain records (each carrying a digest of the one before) so that edits are detectable. Providers **MUST NOT** return text derived only for indexing, such as chunk context, in result or document metadata. Streamed audit records **SHOULD** be CloudEvents (section 5.3).
 
 ---
 

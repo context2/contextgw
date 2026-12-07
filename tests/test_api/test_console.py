@@ -1,5 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """The web console module: off unless configured, admin-only, audited, and installing only when allowed."""
+import base64
 import json
 import subprocess
 from dataclasses import replace
@@ -7,6 +8,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
 from cx.extensions import console
@@ -129,33 +132,35 @@ def test_failed_installs_report_redacted_pip_output(cfg, dist, admin, monkeypatc
     assert r.status_code == 503 and "pip failed" in r.json()["detail"] and "hunter2secret" not in r.text
 
 
-def marketplace(monkeypatch, wheel: bytes, sha256: str):
+def marketplace(monkeypatch, wheel: bytes, sha256: str, expires: str = "2999-01-01T00:00:00+00:00"):
     """A stand-in R2 marketplace with presidio 0.1.0 and 0.2.0, and 9.0.0 for a future gateway."""
     entry = {"file": "files/cx_module_presidio-{}-py3-none-any.whl", "sha256": sha256, "requires": ["presidio-x"]}
-    index = {"modules": {"presidio": {"versions": {
+    index = {"expires": expires, "updated": "2026-01-01T00:00:00Z", "modules": {"presidio": {"versions": {
         v: {**entry, "file": entry["file"].format(v), "requires_cx": cx} for v, cx in
         [("0.1.0", ">=0.0.1"), ("0.2.0", ">=0.0.1,<1"), ("9.0.0", ">=99")]}}}}
     fetched = []
+    key = Ed25519PrivateKey.generate()
+    body = json.dumps(index).encode()
+    served = {"index.json": body, "index.json.sig": base64.b64encode(key.sign(body))}
 
     class Answer:
         def __init__(self, url):
-            self.content, self.url = wheel, url
-
-        def json(self):
-            return index
+            self.content, self.url = served.get(url.rsplit("/", 1)[-1], wheel), url
 
     monkeypatch.setattr(console, "_catalog", {})
     monkeypatch.setattr(console.resilience, "request", lambda method, url, **_: fetched.append(url) or Answer(url))
-    return fetched
+    pem = key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode()
+    return fetched, pem
 
 
 def test_marketplace_installs_the_newest_fitting_version_after_checking_its_sha256(cfg, dist, admin, monkeypatch):
     import hashlib
     wheel = b"PK wheel bytes"
-    fetched = marketplace(monkeypatch, wheel, hashlib.sha256(wheel).hexdigest())
+    fetched, key = marketplace(monkeypatch, wheel, hashlib.sha256(wheel).hexdigest())
     calls = []
     monkeypatch.setattr(subprocess, "run", lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
-    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com/") as c:
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com/",
+                 console_marketplace_key=key) as c:
         view = next(x for x in c.get(f"{BASE}/modules", headers=admin).json()["extras"] if x["name"] == "presidio")
         done = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
         future = c.post(f"{BASE}/modules/install", json={"extra": "presidio", "version": "9.0.0"}, headers=admin)
@@ -167,12 +172,51 @@ def test_marketplace_installs_the_newest_fitting_version_after_checking_its_sha2
 
 
 def test_marketplace_refuses_a_wheel_that_does_not_match_its_index(cfg, dist, admin, monkeypatch):
-    marketplace(monkeypatch, b"tampered", "0" * 64)
+    _, key = marketplace(monkeypatch, b"tampered", "0" * 64)
     calls = []
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a))
-    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com") as c:
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com",
+                 console_marketplace_key=key) as c:
         r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
     assert r.status_code == 503 and "does not match" in r.json()["detail"] and calls == []
+
+
+@pytest.mark.parametrize("expires,trusted", [("2999-01-01T00:00:00+00:00", False), ("2000-01-01T00:00:00+00:00", True)])
+def test_marketplace_refuses_an_index_with_the_wrong_key_or_past_its_expiry(cfg, dist, admin, monkeypatch,
+                                                                           expires, trusted):
+    _, key = marketplace(monkeypatch, b"wheel", "0" * 64, expires)
+    if not trusted:
+        key = Ed25519PrivateKey.generate().public_key().public_bytes(
+            Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode()
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com",
+                 console_marketplace_key=key) as c:
+        r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
+    assert r.status_code == 404
+
+
+def test_console_cookie_works_only_with_the_marker_header(cfg, dist, token):
+    with app_for(cfg, dist) as c:
+        signed = c.post("/console/session", json={"token": token("ops-bot", groups=["admins"])})
+        assert signed.status_code == 200 and signed.json()["sub"] == "ops-bot"
+        assert "httponly" in signed.headers["set-cookie"].lower()
+        assert c.get(f"{BASE}/modules").status_code == 401  # the cookie alone is refused, so other sites cannot use it
+        assert c.get(f"{BASE}/modules", headers={"X-CX-Console": "1"}).status_code == 200
+        c.delete("/console/session")
+        assert c.get(f"{BASE}/modules", headers={"X-CX-Console": "1"}).status_code == 401
+        refused = c.post("/console/session", json={"token": token("dev-assistant", groups=["engineering"])})
+    assert refused.status_code == 403
+
+
+def test_admins_can_ask_why_a_caller_cannot_read_a_document(cfg, dist, admin, auth):
+    body = {"document_id": "security-incident-review", "subject": "dev-assistant", "groups": ["engineering"]}
+    with app_for(cfg, dist) as c:
+        c.post("/cx/v1/admin/sync", headers=admin)
+        blocked = c.post(f"{BASE}/explain", json=body, headers=admin).json()["results"][0]
+        allowed = c.post(f"{BASE}/explain", json={**body, "groups": ["engineering", "security"]},
+                         headers=admin).json()["results"][0]
+        refused = c.post(f"{BASE}/explain", json=body, headers=auth("dev-assistant", groups=["engineering"]))
+    assert blocked["allowed"] is False and blocked["reason"] == "not on the document's access list"
+    assert allowed["allowed"] is True and refused.status_code == 403
 
 
 def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
