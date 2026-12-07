@@ -75,7 +75,7 @@ A local key set is for development. Anyone who can read its private key can mint
 | Key | Default | Shipped | Meaning |
 |---|---|---|---|
 | `sync_interval` | `0` | `300` | Seconds between background syncs; `0` disables them |
-| `embedder` | none | `auto` | `auto`, a sentence-transformers model id or local folder, or a mapping such as `{type: onnx, model: ...}`. None means keyword search only |
+| `embedder` | none | `auto` | `auto`, a sentence-transformers model id or local folder, or a mapping such as `{type: onnx, model: ...}` or `{type: openai}`. None means keyword search only |
 | `reranker` | none | `auto` | `auto`, `onnx`, `cross-encoder` or a mapping |
 | `tokenizer` | `chars` | `auto` | `auto` (`tiktoken` when installed, else `chars`), `chars` or `tiktoken` |
 | `parsers` | `{}` | | Content type to parser, overriding the [defaults](#parsers) |
@@ -303,6 +303,7 @@ not run it. Detectors only flag or redact what they recognise; they are not a se
 |---|---|
 | `onnx` embedder | `model` (`Xenova/bge-small-en-v1.5`), `file` (`onnx/model_int8.onnx`), `threads` (`0`), `revision`, `query_prefix` |
 | `sentence-transformers` embedder | `model` (required) |
+| `openai` embedder | `model` (`text-embedding-3-small`), `dimensions` (the model's native size), `url` and `api_key` (`llm.upstream` and `llm.api_key`), `batch_size` (`256`), `hyde` (`false`), `hyde_max_tokens` (`150`) |
 | `onnx` reranker | `model` (`Xenova/ms-marco-MiniLM-L-6-v2`), `file` (`onnx/model_int8.onnx`), `threads` (`0`), `revision` |
 | `cross-encoder` reranker | `model` (`cross-encoder/ms-marco-MiniLM-L-6-v2`) |
 | `tiktoken` tokenizer | `encoding` (`cl100k_base`) |

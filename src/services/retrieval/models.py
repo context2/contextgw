@@ -35,7 +35,7 @@ def load_embedder(cfg: Config) -> Embedder | None:
     spec = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
     if spec is None and cfg.embedder == "auto":
         log.info("embedder auto: the onnx module is not installed; using keyword search")
-    return plugins.load("embedder", spec)
+    return plugins.load("embedder", spec, cfg=cfg)  # API-backed embedders read llm.upstream
 
 
 class CharTokenizer:
