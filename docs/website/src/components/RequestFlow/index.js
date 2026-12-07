@@ -21,7 +21,7 @@ const DOCS = [
   },
   {
     id: 'release-log', space: 'engineering', title: 'Release log', score: 0.74, tokens: 48,
-    text: 'payments · 2026-10-08 · failed · 31 min · rolled back',
+    text: 'The payments release on 2026-10-08 failed after 31 minutes and was rolled back.',
   },
   {
     id: 'security-incident-review', space: 'engineering', title: 'Security incident review', score: 0.62, tokens: 71,
@@ -64,6 +64,15 @@ const STAGES = [
   { id: 'budget', name: 'Budget', short: 'Fit the tokens' },
   { id: 'audit', name: 'Audit', short: 'Record the read' },
 ];
+
+const FLAGS = { secret_redacted: 'Secret redacted', possible_prompt_injection: 'Possible prompt injection' };
+
+// group:engineering, agent:dev-assistant -> "the engineering group and dev-assistant"
+function readers(grants) {
+  if (grants.includes('*')) return 'everyone';
+  const names = grants.map((g) => (g.startsWith('group:') ? `the ${g.slice(6)} group` : g.split(':')[1]));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+}
 
 const allows = (grants, principals) => grants.some((g) => g === '*' || principals.includes(g));
 
@@ -223,7 +232,7 @@ export default function RequestFlow() {
               className={c.id === callerId ? `${styles.caller} ${styles.active}` : styles.caller}
               onClick={() => pick(c.id)}>
               <span>{c.label}</span>
-              <small>{c.user ? `${c.agent} for ${c.user} · ${c.groups.join(', ')}` : `${c.agent} · ${c.groups.join(', ')}`}</small>
+              <small>{c.user ? `${c.agent}, acting for ${c.user}` : `${c.agent}, in ${c.groups.join(' and ')}`}</small>
             </button>
           ))}
         </div>
@@ -275,7 +284,7 @@ export default function RequestFlow() {
             <div key={s.id} className={stage >= 1 && !r.spaces[s.id] ? `${styles.space} ${styles.closed}` : styles.space}>
               <div className={styles.spaceHead}>
                 <span>{s.id}</span>
-                <small>{s.read.join(' · ')}</small>
+                <small>Readable by {readers(s.read)}</small>
               </div>
               <ul>
                 {r.docs.filter((d) => d.space === s.id).map((d) => {
@@ -285,7 +294,7 @@ export default function RequestFlow() {
                     <li key={d.id} className={`${styles.doc} ${styles[state]}`}>
                       <span className={styles.docName}>{d.id}</span>
                       <span className={styles.badges}>
-                        {d.acl && <em className={styles.badge}>acl</em>}
+                        {d.acl && <em className={styles.badge}>ACL</em>}
                         {stage >= 3 && d.flag && state !== 'blocked' && (
                           <em className={`${styles.badge} ${styles.warn}`}>{guarded ? 'redacted' : 'flagged'}</em>
                         )}
@@ -305,17 +314,17 @@ export default function RequestFlow() {
       <div className={done ? `${styles.result} ${styles.shown}` : styles.result} aria-hidden={!done}>
         <div className={styles.resultHead}>
           <span>Response</span>
-          <small>{r.kept.length} results · {r.used} tokens · every result cited</small>
+          <small>{r.kept.length} results in {r.used} of {BUDGET} tokens, each with its source</small>
         </div>
         <ol>
           {r.kept.map((d) => (
             <li key={d.id}>
-              <div className={styles.cite}>
-                <strong>{d.title}</strong>
-                <code>cx://{d.space}/{d.id}</code>
-                {d.flag && <em className={`${styles.badge} ${styles.warn}`}>{d.flag}</em>}
-              </div>
+              <strong className={styles.citeTitle}>{d.title}</strong>
               <p>{d.guarded || d.text}</p>
+              <div className={styles.source}>
+                <span>{d.space}/{d.id}</span>
+                {d.flag && <span className={styles.flagText}>{FLAGS[d.flag]}</span>}
+              </div>
             </li>
           ))}
         </ol>
