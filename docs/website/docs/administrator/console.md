@@ -96,6 +96,10 @@ Storage, NATS and OpenTelemetry are set in `cx.yaml` and the deployment, not her
 
 `GET /cx/v1/admin/console/events` is a server-sent event stream: a `changed` event follows every write and finished sync. Syncs run on schedule, on webhooks and on demand (`POST /cx/v1/admin/console/sync`: one space or all, optionally `force`).
 
+## Access
+
+Enter a document ID, an agent, its groups and optionally the user it acts for. The page shows, for each space holding the document, whether that caller can read it and why not.
+
 ## Agents
 
 `GET /cx/v1/admin/console/agents` lists agents; `POST /cx/v1/admin/console/memories/forget` takes `memory_id`, or `agent` and optionally `user`.

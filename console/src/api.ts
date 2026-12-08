@@ -131,7 +131,7 @@ export interface Health {
   version: string;
   components: Record<string, string>;
 }
-export interface Versions {
+interface Versions {
   active: string | null;
   pinned: boolean;
   versions: { version: string; label: string | null; documents: number; created: string }[];

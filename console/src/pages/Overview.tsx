@@ -99,10 +99,10 @@ export default function Overview() {
       }>
       {audit.error && <ErrorBlock error={audit.error} />}
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
-        <Kpi label="Requests" metric={stats?.requests} range={range} color="--cx-chart-1" covered={stats?.covered} />
-        <Kpi label="Denied" metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse />
-        <Kpi label="Failed" metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse />
-        <Kpi label="Active agents" metric={stats?.agents} range={range} color="--cx-chart-2" covered={stats?.covered} />
+        <Kpi label="Requests" failed={!!audit.error} metric={stats?.requests} range={range} color="--cx-chart-1" covered={stats?.covered} />
+        <Kpi label="Denied" failed={!!audit.error} metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse />
+        <Kpi label="Failed" failed={!!audit.error} metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse />
+        <Kpi label="Active agents" failed={!!audit.error} metric={stats?.agents} range={range} color="--cx-chart-2" covered={stats?.covered} />
       </SimpleGrid>
 
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
@@ -180,8 +180,8 @@ function Panel({ title, aside, children, span }: { title: string; aside?: ReactN
   );
 }
 
-function Kpi({ label, metric, range, color, worse, covered }: {
-  label: string; metric?: Metric; range: Range; color: string; worse?: boolean; covered?: boolean;
+function Kpi({ label, metric, range, color, worse, covered, failed }: {
+  label: string; metric?: Metric; range: Range; color: string; worse?: boolean; covered?: boolean; failed?: boolean;
 }) {
   const change = metric && covered && metric.previous > 0 ? (metric.total - metric.previous) / metric.previous : null;
   const tone = change === null || change === 0 ? 'neutral' : worse ? (change > 0 ? 'danger' : 'success') : 'neutral';
@@ -189,7 +189,8 @@ function Kpi({ label, metric, range, color, worse, covered }: {
     <Card padding="md">
       <Text size="xs" c="dimmed">{label}</Text>
       <Group gap={8} align="baseline" mt={4}>
-        <span className="stat-value" style={{ marginTop: 0 }}>{metric ? metric.total.toLocaleString() : '—'}</span>
+        {metric ? <span className="stat-value" style={{ marginTop: 0 }}>{metric.total.toLocaleString()}</span>
+          : failed ? <span className="stat-value" style={{ marginTop: 0 }}>—</span> : <Skeleton height={26} width={56} />}
         {change !== null && (
           <Tooltip label={`vs previous ${range.name}`}>
             <span className={`delta tone-${tone}`}>
@@ -198,7 +199,8 @@ function Kpi({ label, metric, range, color, worse, covered }: {
           </Tooltip>
         )}
       </Group>
-      {metric && <Sparkline title={`${label}, last ${range.name}: ${metric.spark.join(', ')}`} values={metric.spark} color={color} />}
+      {metric ? <Sparkline title={`${label}, last ${range.name}: ${metric.spark.join(', ')}`} values={metric.spark} color={color} />
+        : !failed && <Skeleton height={32} mt={8} />}
     </Card>
   );
 }

@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit log is hash chained, keyed with `AUDIT_KEY` when set. `cx audit-verify` checks it.
 
 ### Added
+- An Access page in the console, loading skeletons in place of placeholder dashes, `SECURITY.md`, dependency
+  scanning, and a workflow that publishes the image to GHCR on a version tag.
 - `POST /cx/v1/admin/console/explain`: why a caller can or cannot read a document.
 
 ### Changed
