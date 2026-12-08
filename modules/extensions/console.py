@@ -55,10 +55,13 @@ MODULE_PREFIX = "cx-module-"  # marketplace modules are distributions named cx-m
 CATALOG_TTL = 60.0  # seconds the marketplace index is cached
 _catalog: dict = {}
 HIDDEN_EXTRAS = ("all", "dev", "otel", "valkey", "publish")  # bundles, always-installed extras, release tooling
-# Built-in plugins that need an optional extra installed.
+# Built-in plugins that need an optional extra installed, and plugins whose code is a marketplace module.
 NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "onnx": "onnx", "tiktoken": "tiktoken",
          "pdf": "documents", "docx": "documents", "injection-classifier": "onnx",
-         "presidio-pii": "presidio", "docling": "docling"}
+         "presidio-pii": "presidio", "docling": "docling",
+         **{name: module for (_, name), module in plugins.MARKETPLACE.items()}}
+# Marketplace modules that carry code instead of only requirements: installable only from the marketplace.
+CODE_MODULES = sorted(set(plugins.MARKETPLACE.values()))
 # Modules that are not registry plugins: (module, kind, name, extra).
 OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", "postgres", "postgres"),
                  ("providers", "store", "qdrant", "qdrant"), ("providers", "events", "nats", "nats"),
@@ -85,6 +88,22 @@ EXTRA_INFO = {
     "quality": ("Retrieval Evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
     "conformance": ("Conformance Kit", "Check any context provider for discovery, schemas, errors, auth and "
                     "isolation."),
+    "github": ("GitHub", "Files, issues, pull requests and discussions from GitHub repositories."),
+    "confluence": ("Confluence", "Pages from Confluence spaces, keeping their read restrictions."),
+    "gitlab": ("GitLab", "Files from GitLab projects, on gitlab.com or your own server."),
+    "jira": ("Jira Cloud", "Issues of Jira Cloud projects, except those with a security level."),
+    "notion": ("Notion", "Pages shared with a Notion integration."),
+    "slack": ("Slack", "Messages of public Slack channels, grouped by day."),
+    "sitemap": ("Websites", "Web pages listed in a sitemap, from the sitemap's own host."),
+    "json-api": ("JSON APIs", "Records from any JSON API, mapped to documents with JSONPath."),
+    "sharepoint": ("SharePoint and OneDrive", "Files from SharePoint and OneDrive through Microsoft Graph, keeping "
+                   "each file's permissions."),
+    "google-drive": ("Google Drive", "Files from Google Drive folders and shared drives, keeping each file's "
+                     "permissions."),
+    "s3": ("S3 and Compatible Storage", "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with "
+           "access set per prefix."),
+    "zendesk": ("Zendesk", "Help Center articles, with user segments mapped to groups."),
+    "servicenow": ("ServiceNow", "Knowledge articles, with user criteria mapped to groups."),
 }
 # What each plugin does, by (kind, name).
 PLUGIN_INFO = {
@@ -160,7 +179,8 @@ PLUGIN_INFO = {
 PROBES = {"onnx": "onnxruntime", "vector": "sentence_transformers", "train": "datasets",
           "postgres": "psycopg", "qdrant": "qdrant_client",
           "nats": "nats", "tiktoken": "tiktoken", "multilingual": "snowballstemmer", "docling": "docling",
-          "documents": "pypdfium2", "presidio": "presidio_analyzer", "quality": "ranx", "conformance": "jsonschema"}
+          "documents": "pypdfium2", "presidio": "presidio_analyzer", "quality": "ranx", "conformance": "jsonschema",
+          **{m: f"cxmodules.{m.replace('-', '_')}" for m in CODE_MODULES}}
 
 
 class GuardrailUpdate(rq.Request):
@@ -216,12 +236,15 @@ class SpaceRef(rq.Request):
 # What is available, installed and in use
 
 def extras() -> dict[str, list[str]]:
-    """Each optional extra and the requirements it installs, from this package's own metadata."""
+    """Each optional module and the requirements it installs: the extras in this package's own metadata, plus the
+    modules that carry code, which come only from the marketplace."""
     found: dict[str, list[str]] = {}
     for requirement in importlib.metadata.metadata(PACKAGE).get_all("Requires-Dist") or []:
         marker = re.search(r"""extra\s*==\s*["']([\w-]+)["']""", requirement)
         if marker and marker.group(1) not in HIDDEN_EXTRAS:
             found.setdefault(marker.group(1), []).append(requirement.split(";")[0].strip())
+    for module in CODE_MODULES:
+        found.setdefault(module, [])
     return found
 
 
@@ -387,7 +410,7 @@ def console_modules(ctx: Context, p, req) -> dict:
     found = []
     for kind, names in plugins.BUILTIN.items():
         for name, target in names.items():
-            module = target.split(".")[1]  # cx.<module>.<file>:Class
+            module = "providers" if target.startswith("cxmodules.") else target.split(".")[1]  # cx.<module>.<file>
             found.append(("core" if module == "services" else module, kind, name, NEEDS.get(name)))
     modules = [{"module": module, "kind": kind, "name": name, "description": PLUGIN_INFO.get((kind, name), ""),
                 "extra": extra, "installed": installed(extra), "active": (kind, name) in used}
@@ -413,11 +436,15 @@ def console_install(ctx: Context, p, req: Install) -> dict:
     ctx.require_admin(p)
     if not ctx.cfg.console_allow_install:
         raise CXError("forbidden", "installing modules from the console is turned off on this gateway")
-    packages = extras().get(req.extra)
-    if not packages:
+    known = extras()
+    if req.extra not in known:
         raise CXError("not_found", f"no optional module '{req.extra}'")
+    packages = known[req.extra]
     if ctx.cfg.console_marketplace:
         return _install_published(ctx, req)
+    if req.extra in CODE_MODULES:
+        raise CXError("invalid_request", f"'{req.extra}' is installed only from the marketplace; set "
+                      "console.marketplace and console.marketplace_key")
     if req.version:
         raise CXError("invalid_request", "versions come from a marketplace; set console.marketplace to choose one")
     _pip(*packages)

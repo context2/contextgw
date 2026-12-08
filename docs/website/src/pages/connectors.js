@@ -29,7 +29,7 @@ const CONNECTORS = [
   - {type: upload}`,
   },
   {
-    name: 'SharePoint and OneDrive', Mark: plain(Files), permissions: 'Copies file permissions',
+    name: 'SharePoint and OneDrive', module: 'sharepoint', Mark: plain(Files), permissions: 'Copies file permissions',
     reads: 'Files in a SharePoint library, a folder of it, or a OneDrive, through Microsoft Graph.',
     yaml: `connectors:
   - type: sharepoint
@@ -40,7 +40,7 @@ const CONNECTORS = [
     groups: {"Finance Team": finance}`,
   },
   {
-    name: 'Google Drive', Mark: brand(siGoogledrive), permissions: 'Copies file permissions',
+    name: 'Google Drive', module: 'google-drive', Mark: brand(siGoogledrive), permissions: 'Copies file permissions',
     reads: 'Files in a folder tree or a shared drive. Docs, Sheets and Slides are exported as text.',
     yaml: `connectors:
   - type: google-drive
@@ -49,7 +49,7 @@ const CONNECTORS = [
     groups: {"eng@acme.com": engineering}`,
   },
   {
-    name: 'S3 and compatible storage', Mark: plain(HardDrives), permissions: 'Access set per prefix',
+    name: 'S3 and compatible storage', module: 's3', Mark: plain(HardDrives), permissions: 'Access set per prefix',
     reads: 'Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage.',
     yaml: `connectors:
   - type: s3
@@ -60,25 +60,25 @@ const CONNECTORS = [
     prefixes: {"handbook/finance/": {read: [group:finance]}}`,
   },
   {
-    name: 'GitHub', Mark: brand(siGithub),
+    name: 'GitHub', module: 'github', Mark: brand(siGithub),
     reads: 'Files from a repository at a branch or tag.',
     yaml: `connectors:
   - {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}`,
   },
   {
-    name: 'GitHub issues', Mark: brand(siGithub),
+    name: 'GitHub issues', module: 'github', Mark: brand(siGithub),
     reads: 'Issues, pull requests and discussions with their comments. Private repositories need an access list.',
     yaml: `connectors:
   - {type: github-issues, repo: acme/platform, token: env:GITHUB_TOKEN, include: [issues, pulls, discussions]}`,
   },
   {
-    name: 'GitLab', Mark: brand(siGitlab),
+    name: 'GitLab', module: 'gitlab', Mark: brand(siGitlab),
     reads: 'Files from a project on gitlab.com or your own server.',
     yaml: `connectors:
   - {type: gitlab, project: acme/platform, token: env:GITLAB_TOKEN}`,
   },
   {
-    name: 'Confluence', Mark: brand(siConfluence), permissions: 'Copies read restrictions',
+    name: 'Confluence', module: 'confluence', Mark: brand(siConfluence), permissions: 'Copies read restrictions',
     reads: 'Pages from a Confluence space.',
     yaml: `connectors:
   - type: confluence
@@ -88,7 +88,7 @@ const CONNECTORS = [
     token: env:CONFLUENCE_TOKEN`,
   },
   {
-    name: 'Jira Cloud', Mark: brand(siJira),
+    name: 'Jira Cloud', module: 'jira', Mark: brand(siJira),
     reads: 'Issue summary, status and description. Issues with a security level are skipped.',
     yaml: `connectors:
   - type: jira
@@ -98,19 +98,19 @@ const CONNECTORS = [
     token: env:JIRA_TOKEN`,
   },
   {
-    name: 'Notion', Mark: brand(siNotion),
+    name: 'Notion', module: 'notion', Mark: brand(siNotion),
     reads: 'Every page shared with your integration.',
     yaml: `connectors:
   - {type: notion, token: env:NOTION_TOKEN}`,
   },
   {
-    name: 'Slack', Mark: plain(SlackLogo),
+    name: 'Slack', module: 'slack', Mark: plain(SlackLogo),
     reads: 'Public channels, one document per channel and day. Private channels are refused.',
     yaml: `connectors:
   - {type: slack, channels: [C0123ABCD], token: env:SLACK_TOKEN}`,
   },
   {
-    name: 'Zendesk', Mark: brand(siZendesk), permissions: 'Maps user segments',
+    name: 'Zendesk', module: 'zendesk', Mark: brand(siZendesk), permissions: 'Maps user segments',
     reads: 'Published Help Center articles. Articles for segments you have not mapped are skipped.',
     yaml: `connectors:
   - type: zendesk
@@ -120,7 +120,7 @@ const CONNECTORS = [
     segments: {"Agents and admins": [group:support]}`,
   },
   {
-    name: 'ServiceNow', Mark: plain(BookOpenText), permissions: 'Maps user criteria',
+    name: 'ServiceNow', module: 'servicenow', Mark: plain(BookOpenText), permissions: 'Maps user criteria',
     reads: 'Published Knowledge articles. Articles with criteria you have not mapped are skipped.',
     yaml: `connectors:
   - type: servicenow
@@ -130,13 +130,13 @@ const CONNECTORS = [
     criteria: {"IT staff": group:it}`,
   },
   {
-    name: 'Websites', Mark: plain(Globe),
+    name: 'Websites', module: 'sitemap', Mark: plain(Globe),
     reads: 'Pages listed in a sitemap, from the same host.',
     yaml: `connectors:
   - {type: sitemap, url: https://docs.acme.com/sitemap.xml}`,
   },
   {
-    name: 'JSON APIs', Mark: plain(BracketsCurly),
+    name: 'JSON APIs', module: 'json-api', Mark: plain(BracketsCurly),
     reads: 'Records from any JSON API, mapped to documents.',
     yaml: `connectors:
   - {type: json, name: tickets, url: https://api.acme.com/tickets, items: "$.data[*]"}`,
@@ -153,12 +153,16 @@ export default function Connectors() {
           <code>cx.yaml</code>.
         </p>
         <p className={styles.note}>
+          Folders and uploads are built in. Every other connector is a module you install from the{' '}
+          <Link to="/marketplace">marketplace</Link> when a space needs it, so the core install stays small.
+        </p>
+        <p className={styles.note}>
           Cards marked with permissions carry who may read each document into cx. A document whose permissions cannot be
           mapped is skipped, never made public. Other sources are readable by everyone who can read the space, unless you
           set an access list on the connector.
         </p>
         <ul className={styles.grid}>
-          {CONNECTORS.map(({ name, Mark, reads, permissions, yaml }) => (
+          {CONNECTORS.map(({ name, module, Mark, reads, permissions, yaml }) => (
             <li key={name}>
               <div className={styles.head}>
                 <Mark />
@@ -166,6 +170,7 @@ export default function Connectors() {
               </div>
               <p>{reads}</p>
               {permissions && <span className={styles.badge}>{permissions}</span>}
+              <small className={styles.note}>{module ? `Install the ${module} module` : 'Built in'}</small>
               <details>
                 <summary>Configuration</summary>
                 <CodeBlock language="yaml">{yaml}</CodeBlock>

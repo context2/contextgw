@@ -108,7 +108,7 @@ An optional admin interface at `/console` manages spaces and sources, tries sear
 
 - **Public, single-audience content** with no permissions to enforce. A plain vector database or hosted search API is simpler.
 - **Very large corpora with many writers on SQLite.** Use Postgres or Qdrant, and load-test first.
-- **Teams that need dozens of ready-made connectors today.** There are 16 built in, listed in [Connectors](../userguide/connectors.md), including generic JSON.
+- **Teams that need dozens of ready-made connectors today.** Local folders and uploads are built in, and 14 more, including generic JSON, are marketplace modules. See [Connectors](../userguide/connectors.md).
 - **A finished end-user chat product.** The console is an administration interface, not an assistant for end users.
 
 Context Gateway is at an early version (0.0.x). APIs and configuration may change before 1.0.

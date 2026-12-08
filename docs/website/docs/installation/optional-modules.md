@@ -2,7 +2,9 @@
 title: Optional modules
 ---
 
-The core runs on its own. Other features are enabled by installing an extra and, for most of them, naming a plugin in `cx.yaml`. Anything not configured is not loaded.
+The core runs on its own and stays small. Other features are enabled by installing a module and, for most of them, naming a plugin in `cx.yaml`. Anything not configured is not loaded.
+
+There are two kinds of module. Feature modules add third-party packages that code already in cx uses. Connector modules carry their own code, which is not part of cx at all, and are installed only from a marketplace.
 
 ## Available modules
 
@@ -21,6 +23,12 @@ The core runs on its own. Other features are enabled by installing an extra and,
 | `presidio` | PII detection with Microsoft Presidio | `presidio-pii` in `pipeline.guardrails` |
 | `quality` | Metrics for `cx eval` and `cx train` | Run `cx eval` |
 | `conformance` | `cx conformance` against any context provider | Run `cx conformance` |
+
+## Connector modules
+
+Local folders and console uploads are built in. Each other connector is its own module: `github` (files, issues, pull requests and discussions), `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api` (the `json` connector, which also installs `jsonpath-ng`), `sharepoint`, `google-drive`, `s3`, `zendesk` and `servicenow`. See [Connectors](../userguide/connectors.md) for each one's options.
+
+Connector modules have no pip extra and are not on PyPI. Install them from the console with a marketplace configured, or with pip from the marketplace's index.
 
 The `valkey` and `otel` extras still resolve but install nothing: both clients are part of the core. `all` includes every extra in the table except `docling` and `presidio`.
 
@@ -68,7 +76,7 @@ console:
   allow_install: true
 ```
 
-The console runs `pip install` in the server's environment with only the requirements the extra declares. `allow_install` is `false` by default. It does not work on the Kubernetes spec, whose root filesystem is read-only.
+Without a marketplace, the console runs `pip install` in the server's environment with only the requirements a feature module's extra declares; connector modules need a marketplace. `allow_install` is `false` by default. It does not work on the Kubernetes spec, whose root filesystem is read-only.
 
 ## Install from a marketplace
 
@@ -88,7 +96,7 @@ Without the console, use pip against the bucket's index:
 .venv/bin/pip install --extra-index-url https://modules.example.com/simple cx-module-qdrant==0.1.0
 ```
 
-A module wheel holds no code. Its dependencies are the extra's requirements, which pip fetches from PyPI.
+A feature module's wheel holds no code: its dependencies are the extra's requirements, which pip fetches from PyPI. A connector module's wheel holds the connector's code, as `cxmodules/<name>.py`, plus any requirements it has.
 
 ## Publish your own marketplace
 
@@ -111,7 +119,7 @@ export MARKETPLACE_SIGNING_KEY="$(cat marketplace.key)"   # before make modules
 
 A signed index expires after 30 days. Run `make modules-upload` again to renew it.
 
-Published versions are immutable. If an extra's requirements change, bump its version in `modules/marketplace.toml`. Serve the bucket publicly and use that URL as `console.marketplace`.
+Published versions are immutable. If a module's requirements or code change, bump its version in `modules/marketplace.toml`. Serve the bucket publicly and use that URL as `console.marketplace`.
 
 ## Third-party plugins
 

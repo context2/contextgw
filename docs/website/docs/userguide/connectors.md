@@ -4,20 +4,25 @@ title: Connectors
 
 A connector pulls documents from a source system into a space, each with an access list: the source's own permissions where it has them, otherwise the connector's `acl` option, otherwise everyone who can read the space.
 
-| Type | Source | Install |
+| Type | Source | Module |
 |---|---|---|
 | `files` | A local folder (the `path:` shorthand) | built in |
-| `github` | Files from a GitHub repository | built in |
-| `confluence` | Pages from a Confluence space | built in |
-| `json` | Any JSON API, mapped with JSONPath | built in |
 | `upload` | Files uploaded in the console | built in |
-| `gitlab`, `jira`, `notion`, `slack`, `sitemap` | Work tools and websites | built in |
-| `sharepoint` | Files in SharePoint or OneDrive, with their permissions | built in |
-| `google-drive` | Files in Google Drive, with their permissions | built in |
-| `s3` | Objects in S3, R2, MinIO or Cloud Storage | built in |
-| `zendesk` | Help Center articles, with their user segments | built in |
-| `servicenow` | Knowledge articles, with their user criteria | built in |
-| `github-issues` | Issues, pull requests and discussions | built in |
+| `github`, `github-issues` | Files, and issues, pull requests and discussions, from a GitHub repository | `github` |
+| `confluence` | Pages from a Confluence space | `confluence` |
+| `gitlab` | Files from a GitLab project | `gitlab` |
+| `jira` | Jira Cloud issues | `jira` |
+| `notion` | Pages shared with a Notion integration | `notion` |
+| `slack` | Public Slack channels | `slack` |
+| `sitemap` | Pages listed in a sitemap | `sitemap` |
+| `json` | Any JSON API, mapped with JSONPath | `json-api` |
+| `sharepoint` | Files in SharePoint or OneDrive, with their permissions | `sharepoint` |
+| `google-drive` | Files in Google Drive, with their permissions | `google-drive` |
+| `s3` | Objects in S3, R2, MinIO or Cloud Storage | `s3` |
+| `zendesk` | Help Center articles, with their user segments | `zendesk` |
+| `servicenow` | Knowledge articles, with their user criteria | `servicenow` |
+
+Only local folders and console uploads are part of cx. Every other connector is a marketplace module: install it from the console's **Marketplace** page, or with pip from your marketplace's index (see [Optional modules](../installation/optional-modules.md#install-from-a-marketplace)), then restart. A space that names a connector whose module is not installed logs which module to install and treats that source as failed, so nothing it indexed before is removed and the space's other sources still sync.
 
 Any importable `package.module:Class` also works. See [Plugins](../developers/plugins.md).
 

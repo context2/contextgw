@@ -4,7 +4,11 @@ import httpx
 import pytest
 
 from cx.core import plugins
-from cx.providers.work import GitLabConnector, JiraConnector, NotionConnector, SitemapConnector, SlackConnector
+from cxmodules.gitlab import GitLabConnector
+from cxmodules.jira import JiraConnector
+from cxmodules.notion import NotionConnector
+from cxmodules.sitemap import SitemapConnector
+from cxmodules.slack import SlackConnector
 
 
 def test_the_new_connectors_are_built_in():

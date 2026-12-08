@@ -13,10 +13,12 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cx.core import plugins
 from cx.core.model import Principal
 from cx.providers.base import PUBLIC, source_acl
-from cx.providers.drives import GoogleDriveConnector, SharePointConnector
-from cx.providers.saas import GitHubIssuesConnector
-from cx.providers.storage import S3Connector, sign
-from cx.providers.support import ServiceNowConnector, ZendeskConnector
+from cxmodules.github import GitHubIssuesConnector
+from cxmodules.google_drive import GoogleDriveConnector
+from cxmodules.s3 import S3Connector, sign
+from cxmodules.servicenow import ServiceNowConnector
+from cxmodules.sharepoint import SharePointConnector
+from cxmodules.zendesk import ZendeskConnector
 
 from ..test_security.conftest import make_context
 
@@ -257,7 +259,7 @@ def test_s3_encodes_a_prefix_as_it_signs_it(monkeypatch):
 def test_s3_signs_every_request(monkeypatch):
     s3 = S3Connector("docs", *AWS, region="eu-west-1", session_token="st")
     sent = {}
-    monkeypatch.setattr("cx.providers.storage.request", lambda method, url, **kw: sent.update(url=url, **kw)
+    monkeypatch.setattr("cxmodules.s3.request", lambda method, url, **kw: sent.update(url=url, **kw)
                         or SimpleNamespace(content=b""))
     s3.fetch("https://docs.s3.eu-west-1.amazonaws.com/?list-type=2&prefix=")
     auth = sent["headers"]["Authorization"]
