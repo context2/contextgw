@@ -51,6 +51,21 @@ TOKEN=$(.venv/bin/cx token dev-assistant --act alice)
 
 The agent then sees only what both it and `alice` may read. With `--act`, `--group` names the user's groups; the agent must be granted as `agent:dev-assistant` or `*`. See [Delegated access](../tutorials/delegated-access.md).
 
+## Limit what a token can do
+
+```bash
+.venv/bin/cx token search-bot --group engineering --scope cx:search
+```
+
+| Scope | Allows |
+|---|---|
+| `cx:search` | Search, augment, list spaces and capabilities |
+| `cx:read` | The above, plus reading documents, graph, tables and memories |
+| `cx:write` | Ingest, delete, remember and forget |
+| `cx:admin` | Everything the token's grants allow, including admin operations |
+
+Repeat `--scope` to combine them. A token with no `cx:` scope is not limited. Scopes only narrow: space grants and document access lists still apply.
+
 ## Options
 
 | Option | Meaning |
@@ -58,6 +73,7 @@ The agent then sees only what both it and `alice` may read. With `--act`, `--gro
 | `<sub>` | Who the token is for, such as `dev-assistant` (required) |
 | `--group <name>` | A group; repeatable |
 | `--act <user>` | The end user the agent acts for |
+| `--scope <scope>` | Limit what the token can do; repeatable |
 | `--ttl <seconds>` | Lifetime; default `3600` |
 
 When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:

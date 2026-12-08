@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Token scopes `cx:search`, `cx:read`, `cx:write` and `cx:admin` limit operations (`cx token --scope`).
+- The Docker image includes the web console.
+- `cx eval --compare <setting>=a,b` scores retrieval settings side by side.
+
 ### Security
 - Search results no longer carry `metadata.context`, which could return a secret that redaction missed.
 - `cx.yaml` sets `console.allow_install: false`.

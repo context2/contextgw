@@ -68,6 +68,7 @@ deleted files are removed and access list changes apply.
 
 ```bash
 cx eval [--golden FILE] [--k N] [--min-recall X] [--min-mrr X]
+cx eval --compare contextualizer=none,lead     # or embedder, reranker, analyzer
 ```
 
 | Option | Default | Meaning |
@@ -150,7 +151,7 @@ cx resume engineering
 ## token
 
 ```bash
-cx token SUB [--group NAME]... [--act USER] [--ttl SECONDS]
+cx token SUB [--group NAME]... [--act USER] [--scope SCOPE]... [--ttl SECONDS]
 ```
 
 | Argument or option | Default | Meaning |

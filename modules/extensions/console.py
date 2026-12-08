@@ -20,7 +20,7 @@ import time
 from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import jwt
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
@@ -183,6 +183,7 @@ class TokenRequest(rq.Request):
     groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
     act: str | None = Field(None, pattern=NAME)  # the user the agent acts for, if any
     ttl_hours: int = Field(24, ge=1, le=720)
+    scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:admin"]] = Field(default_factory=list, max_length=4)
 
 
 class TokenRef(rq.Request):
@@ -507,13 +508,14 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     ctx.require_admin(p)
     if not local_keys(ctx.cfg):
         raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; issue them there")
-    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours)
+    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes)
 
 
-def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None):
+def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
+           scopes: list[str] = ()):
     ttl = ttl_hours * 3600
     token = identity.mint(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
-                          iss=ctx.cfg.issuer, ttl=ttl, renews=renews)
+                          iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes)
     jti = jwt.decode(token, options={"verify_signature": False})["jti"]  # our own token, just signed
     return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl}
 
@@ -556,7 +558,8 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
         raise CXError("not_found", "no token with that id was issued here")
     if entry["revoked_at"]:
         raise CXError("invalid_request", "a revoked token cannot be renewed; issue a new one")
-    made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id)
+    made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id,
+                  scopes=entry.get("scopes", []))  # a renewal never widens a limited token
     identity.revoke(_issued(ctx), req.id)
     return made
 

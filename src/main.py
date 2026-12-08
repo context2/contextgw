@@ -56,11 +56,15 @@ def reindex():
 
 
 @app.command("eval")
-def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min_mrr: float = 0.0):
+def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min_mrr: float = 0.0,
+             compare: Annotated[str | None, typer.Option(help="setting=a,b e.g. contextualizer=none,lead")] = None):
     """Score retrieval on the golden set; non-zero exit on leaks or low scores."""
     from cx.extensions.quality import evaluate_with, load_cases, passed
     from cx.services.retrieval.models import load_embedder
     cfg = state["cfg"]
+    if compare:
+        from cx.extensions.quality import compare_settings
+        sys.exit(compare_settings(cfg, compare, load_cases(golden or cfg.golden), k))
     report = evaluate_with(cfg, load_embedder(cfg), load_cases(golden or cfg.golden), k)
     print(json.dumps(report, indent=2))
     sys.exit(0 if passed(report, min_recall, min_mrr) else 1)
@@ -127,13 +131,14 @@ def resume(space: str):
 
 @app.command()
 def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeatable")] = None,
-          act: Annotated[str | None, typer.Option(help="end user the agent acts for")] = None, ttl: int = 3600):
+          act: Annotated[str | None, typer.Option(help="end user the agent acts for")] = None, ttl: int = 3600,
+          scope: Annotated[list[str] | None, typer.Option(help="cx:search|read|write|admin, repeatable")] = None):
     """Mint a development token (local key set only)."""
     cfg = state["cfg"]
     if "://" in cfg.jwks:
         sys.exit("token minting needs a local JWKS file (identity.jwks)")
     print(security.mint(Path(cfg.jwks).parent, sub, groups=group or [], act=act, aud=cfg.audience, iss=cfg.issuer,
-                        ttl=ttl))
+                        ttl=ttl, scopes=scope or []))
 
 
 @app.command("audit-verify")

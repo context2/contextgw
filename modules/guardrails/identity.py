@@ -129,6 +129,30 @@ def _grants(claims: dict) -> tuple[str, ...]:
     return tuple(dict.fromkeys(grants))
 
 
+SEARCH = {"capabilities", "list_spaces", "search", "augment"}
+SCOPES = {
+    "cx:search": SEARCH,
+    "cx:read": SEARCH | {"fetch_document", "get_related", "graph", "list_tables", "query_table", "ask_table", "recall"},
+    "cx:write": {"capabilities", "ingest", "delete_document", "remember", "forget"},
+}
+
+
+def permits(p: Principal, operation: str) -> bool:
+    """Whether the token's scopes allow an operation. cx:admin and unscoped tokens are not limited."""
+    if not p.scopes or "cx:admin" in p.scopes:
+        return True
+    return any(operation in SCOPES.get(scope, ()) for scope in p.scopes)
+
+
+def _scopes(claims: dict) -> tuple[str, ...]:
+    """The cx:* entries of the `scope` string (RFC 9068) or `scp` list; other scopes are ignored."""
+    value = claims.get("scope", claims.get("scp", []))
+    value = value.split() if isinstance(value, str) else value
+    if not isinstance(value, list) or not all(isinstance(s, str) for s in value):
+        raise jwt.InvalidTokenError("malformed scope claim")
+    return tuple(s for s in value if s.startswith("cx:"))
+
+
 def authenticate(authorization: str | None, cfg: Config) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise CXError("unauthenticated", "missing bearer token")
@@ -137,7 +161,7 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
         claims = _decode(token, cfg)
         if is_revoked(cfg, claims.get("jti")):
             raise jwt.InvalidTokenError("token revoked")
-        return Principal(_agent(claims), _user(claims), _grants(claims))
+        return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise CXError("unauthenticated", f"invalid token: {e}") from None
 
@@ -156,13 +180,16 @@ def ensure_dev_keys(directory: str | Path) -> Path:
 
 
 def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
-         aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None) -> str:
+         aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None,
+         scopes: list[str] = ()) -> str:
     ensure_dev_keys(directory)
     now = int(time.time())
     claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups),
               "jti": uuid.uuid4().hex}
     if act:
         claims["act"] = {"sub": act}
+    if scopes:
+        claims["scope"] = " ".join(scopes)
     token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
     record(directory, claims, renews=renews)
     return token
@@ -197,6 +224,7 @@ def record(directory: str | Path, claims: dict, renews: str | None = None) -> No
     with _writing:
         entries = tokens(directory)
         entries[claims["jti"]] = {"subject": claims["sub"], "groups": claims.get("groups", []),
+                                  "scopes": claims.get("scope", "").split(),
                                   "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
                                   "expires_at": claims["exp"], "revoked_at": None, "renews": renews}
         _save(directory, entries)
