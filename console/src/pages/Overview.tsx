@@ -3,11 +3,10 @@ import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton
 import { ArrowDown, ArrowUp, RefreshCw } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, type Status, useApi, useLive } from '../api';
-import { ErrorBlock, Page, TimeAgo, useGo } from '../ui';
-import { Legend, Sparkline, StackedBars } from '../ui/charts';
+import { ErrorBlock, Page, Summary, TimeAgo, useGo } from '../ui';
+import { Legend, StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
-import { PluginIcon } from '../ui/PluginIcon';
 import { TrafficMap } from '../ui/TrafficMap';
 
 const LIMIT = 1000;
@@ -20,7 +19,7 @@ const RANGES = [
 const OP_COLORS = ['--cx-chart-1', '--cx-chart-2', '--cx-chart-3', '--cx-chart-4', '--cx-chart-5'];
 
 type Range = (typeof RANGES)[number];
-interface Metric { total: number; previous: number; spark: number[] }
+interface Metric { total: number; previous: number }
 
 function top(counts: Map<string, number>, n: number) {
   return [...counts].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name)).slice(0, n);
@@ -35,8 +34,7 @@ function analyse(records: AuditRecord[], range: Range, now: number) {
   const slot = (r: AuditRecord) => Math.min(range.buckets - 1, Math.floor((Date.parse(r.ts) - start) / size));
   const metric = (keep: (r: AuditRecord) => boolean, distinct?: (r: AuditRecord) => string): Metric => {
     const count = (list: AuditRecord[]) => (distinct ? new Set(list.filter(keep).map(distinct)).size : list.filter(keep).length);
-    const spark = Array.from({ length: range.buckets }, (_, b) => count(current.filter((r) => slot(r) === b)));
-    return { total: count(current), previous: count(before), spark };
+    return { total: count(current), previous: count(before) };
   };
   const ops = new Map<string, number>();
   current.forEach((r) => ops.set(r.op, (ops.get(r.op) ?? 0) + 1));
@@ -107,12 +105,16 @@ export default function Overview() {
       )}
       {status.error && <ErrorBlock error={status.error} />}
 
-      <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
-        <Kpi label="Requests" icon="shared-rate-limits" failed={!!audit.error} metric={stats?.requests} range={range} color="--cx-chart-1" covered={stats?.covered} />
-        <Kpi label="Denied" icon="denylist" failed={!!audit.error} metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse />
-        <Kpi label="Failed" icon="prompt-injection-scan" failed={!!audit.error} metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse />
-        <Kpi label="Active agents" icon="links-graph" failed={!!audit.error} metric={stats?.agents} range={range} color="--cx-chart-2" covered={stats?.covered} />
-      </SimpleGrid>
+      <Summary items={([
+        ['Requests', 'Every call to the gateway in this period, including denied ones.', stats?.requests, false, 'audit'],
+        ['Denied', 'Calls refused by identity, grants or limits.', stats?.denied, true, 'audit'],
+        ['Failed', 'Calls that ended in an error.', stats?.failed, true, 'audit'],
+        ['Active agents', 'Different agents that called in this period.', stats?.agents, false, 'agents'],
+      ] as const).map(([label, info, metric, worse, page]) => ({
+        label, info, onClick: () => go(page),
+        value: metric ? metric.total.toLocaleString() : audit.error ? '—' : <Skeleton height={26} width={40} />,
+        extra: metric && stats?.covered && <Change metric={metric} range={range} worse={worse} />,
+      }))} />
 
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
         <Panel title="Requests by operation" aside={stats && !stats.empty && <Legend series={stats.series} />} span={2}>
@@ -159,34 +161,15 @@ function Panel({ title, aside, children, span }: { title: string; aside?: ReactN
   );
 }
 
-function Kpi({ label, icon, metric, range, color, worse, covered, failed }: {
-  label: string; icon: string; metric?: Metric; range: Range; color: string; worse?: boolean; covered?: boolean; failed?: boolean;
-}) {
-  const change = metric && covered && metric.previous > 0 ? (metric.total - metric.previous) / metric.previous : null;
-  const go = useGo();
-  const tone = change === null || change === 0 ? 'neutral' : worse ? (change > 0 ? 'danger' : 'success') : 'neutral';
+function Change({ metric, range, worse }: { metric: Metric; range: Range; worse: boolean }) {
+  if (metric.previous <= 0) return null;
+  const change = (metric.total - metric.previous) / metric.previous;
+  const tone = change === 0 || !worse ? 'neutral' : change > 0 ? 'danger' : 'success';
   return (
-    <Card padding="md" className="beam kpi" role="link" tabIndex={0} title="Open the audit log"
-      onClick={() => go('audit')} onKeyDown={(e) => { if (e.key === 'Enter') go('audit'); }}>
-      <Group gap={12} wrap="nowrap">
-      <PluginIcon name={icon} size={48} />
-      <div>
-      <Text size="sm" c="dimmed">{label}</Text>
-      <Group gap={8} align="baseline">
-        {metric ? <span className="stat-value" style={{ marginTop: 0 }}>{metric.total.toLocaleString()}</span>
-          : failed ? <span className="stat-value" style={{ marginTop: 0 }}>—</span> : <Skeleton height={26} width={56} />}
-        {change !== null && (
-          <Tooltip label={`vs previous ${range.name}`}>
-            <span className={`delta tone-${tone}`}>
-              {change >= 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}{Math.abs(Math.round(change * 100))}%
-            </span>
-          </Tooltip>
-        )}
-      </Group>
-      </div>
-      </Group>
-      {metric ? <Sparkline title={`${label}, last ${range.name}: ${metric.spark.join(', ')}`} values={metric.spark} color={color} />
-        : !failed && <Skeleton height={32} mt={8} />}
-    </Card>
+    <Tooltip label={`vs previous ${range.name}`}>
+      <span className={`delta tone-${tone}`}>
+        {change >= 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />}{Math.abs(Math.round(change * 100))}%
+      </span>
+    </Tooltip>
   );
 }

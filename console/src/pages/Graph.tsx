@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Anchor, Badge, Button, Card, Chip, Drawer, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Chip, Drawer, Group, SegmentedControl, Skeleton, Stack, Text, TextInput } from '@mantine/core';
 import { Network, Search } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
 import { type GraphEdge, type GraphNode, NetworkGraph } from '../ui/NetworkGraph';
-import { EmptyBlock, ErrorBlock, Meta, Page, Section, Stat, matches, useGo } from '../ui';
+import { EmptyBlock, ErrorBlock, Meta, Page, Section, Summary, matches, useGo } from '../ui';
 
 interface Doc {
   document_id: string; title: string | null; source_url?: string | null; last_updated?: string | null;
@@ -79,12 +79,12 @@ export default function GraphPage() {
       )}
       {g && docs.length > 0 && (
         <>
-          <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
-            <Stat label="Documents" value={docs.length.toLocaleString()} />
-            <Stat label="Sections" value={sections.toLocaleString()} />
-            <Stat label="Entities" value={g.entities.length.toLocaleString()} />
-            <Stat label="Links" value={g.links.length.toLocaleString()} />
-          </SimpleGrid>
+          <Summary items={[
+            { label: 'Documents', info: 'Documents you may read.', value: docs.length.toLocaleString() },
+            { label: 'Sections', info: 'Passages those documents are split into.', value: sections.toLocaleString() },
+            { label: 'Entities', info: 'Names found across documents.', value: g.entities.length.toLocaleString() },
+            { label: 'Links', info: 'Links from one document to another.', value: g.links.length.toLocaleString() },
+          ]} />
           <Group justify="space-between" gap="md">
             <Group gap="md">
               <TextInput leftSection={<Search size={14} />} placeholder="Filter entities and documents" value={search} w={320} maw="100%"

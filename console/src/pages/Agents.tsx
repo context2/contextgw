@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Button, Drawer, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Drawer, Group, Progress, RingProgress, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Bot, Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi, useLive } from '../api';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Stat, ViewSwitch, notify, relativeTime, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Summary, ViewSwitch, notify, relativeTime, useGo,
   useListing,
 } from '../ui';
 import { Orb } from '../ui/Orb';
@@ -91,12 +91,12 @@ export default function AgentsPage() {
   return (
     <Page title="Agents" description="Agents that called this gateway, their daily token use, and what they remember per user.">
       {view.error && <ErrorBlock error={view.error} />}
-      <SimpleGrid cols={{ base: 2, lg: 4 }} spacing="md">
-        <Stat label="Agents" value={figure(agents.length)} />
-        <Stat label="Memories" value={figure(agents.reduce((n, a) => n + memories(a), 0))} />
-        <Stat label="Users remembered" value={figure(users.size)} />
-        <Stat label="Daily quota" value={figure(quota ? quota.toLocaleString() : 'None')} hint={quota ? 'tokens per agent' : undefined} />
-      </SimpleGrid>
+      <Summary items={[
+        { label: 'Agents', info: 'Agents that have called this gateway.', value: figure(agents.length) },
+        { label: 'Memories', info: 'Memories held across all agents.', value: figure(agents.reduce((n, a) => n + memories(a), 0)) },
+        { label: 'Users remembered', info: 'Users that agents hold memories for.', value: figure(users.size) },
+        { label: 'Daily quota', info: 'Tokens each agent may receive per day.', value: figure(quota ? quota.toLocaleString() : 'None') },
+      ]} />
       <div>
         {data && (
           <Text size="xs" c="dimmed" mb="sm">
