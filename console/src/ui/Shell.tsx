@@ -20,7 +20,7 @@ export function Sidebar(props: {
   return (
     <div className="nav-slot">
       <aside className="nav" data-collapsed={collapsed || undefined} data-open={props.overlay || undefined}>
-        <a className="nav-brand" href={routeHref('overview')} aria-label="CXT2 home">
+        <a className="nav-brand" href={routeHref('overview')} aria-label="Context Gateway home">
           <Logo size={22} wordmark={!collapsed} />
         </a>
         <nav className="nav-scroll" aria-label="Console">
