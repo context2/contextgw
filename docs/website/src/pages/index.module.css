@@ -91,3 +91,52 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.responseTabs {
+  display: none;
+}
+
+.page pre,
+.hero pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .hero {
+    padding: 2rem 0;
+  }
+
+  .hero h1 {
+    font-size: 2rem;
+  }
+
+  .actions > a {
+    flex: 1;
+  }
+
+  .hero pre,
+  .page pre {
+    font-size: 0.8rem;
+  }
+
+  .page h2 {
+    margin-top: 2.5rem;
+  }
+
+  .responses {
+    display: none;
+  }
+
+  .responseTabs {
+    display: block;
+  }
+
+  .tasks dd a {
+    padding: 0.35rem 0;
+  }
+
+  .sits {
+    margin-top: 2rem;
+  }
+}

@@ -28,8 +28,36 @@ function Head({ id, tone }) {
   );
 }
 
+const CALLERS = [
+  ['Engineer', 'engineering', [['engineering', true], ['company', true], ['finance', false]]],
+  ['Analyst', 'finance', [['engineering', false], ['company', true], ['finance', true]]],
+];
+
+function AccessList() {
+  return (
+    <ul className={styles.callers}>
+      {CALLERS.map(([name, group, spaces]) => (
+        <li key={name}>
+          <User size={24} weight="duotone" aria-hidden="true" />
+          <b>{name}</b>
+          <small>group: {group}</small>
+          <div>
+            {spaces.map(([space, allowed]) => (
+              <span key={space} className={allowed ? styles.yes : styles.no}>
+                {space}<span className={styles.hiddenText}>{allowed ? ' readable' : ' not readable'}</span>
+              </span>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Access() {
   return (
+    <>
+    <AccessList />
     <svg className={styles.svg} viewBox="0 0 520 300" role="img"
       aria-label="An engineering token reaches the engineering and company spaces. A finance token reaches the company and finance spaces.">
       <defs>
@@ -50,5 +78,6 @@ export function Access() {
       <Arrow id="fin" tone="fin" d="M162 224 H210 C270 224 270 158 360 158" />
       <Arrow id="fin" tone="fin" d="M162 224 H210 C260 224 260 244 360 244" />
     </svg>
+    </>
   );
 }

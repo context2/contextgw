@@ -2,6 +2,8 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 import { Access, Architecture } from '@site/src/components/Diagrams';
 import Logos from '@site/src/components/Logos';
 import styles from './index.module.css';
@@ -126,6 +128,15 @@ export default function Home() {
           {responses.map((r) => (
             <CodeBlock key={r.title} language="json" title={r.title}>{r.code}</CodeBlock>
           ))}
+        </div>
+        <div className={styles.responseTabs}>
+        <Tabs>
+          {responses.map((r) => (
+            <TabItem key={r.title} value={r.title} label={r.title.replace('Token in the ', '').replace(' group', ' token')}>
+              <CodeBlock language="json">{r.code}</CodeBlock>
+            </TabItem>
+          ))}
+        </Tabs>
         </div>
         <p className={styles.note}>
           The finance token has no grant on the engineering space, so it gets company documents only. The responses are

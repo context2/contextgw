@@ -84,3 +84,73 @@ html[data-theme='dark'] .svg {
 .icon.fin {
   color: var(--fin);
 }
+
+.callers {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.callers li {
+  display: grid;
+  grid-template-columns: 24px auto 1fr;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  padding: 0.8rem;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 8px;
+}
+
+.callers li > svg {
+  color: var(--ifm-color-primary);
+}
+
+.callers small {
+  color: var(--cx-muted);
+}
+
+.callers div {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.callers div > span {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--cx-border);
+  border-radius: 6px;
+}
+
+.callers .yes {
+  border-color: var(--ifm-color-primary);
+}
+
+.callers .no {
+  color: var(--cx-muted);
+  text-decoration: line-through;
+  border-style: dashed;
+}
+
+.hiddenText {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .svg {
+    display: none;
+  }
+
+  .callers {
+    display: block;
+  }
+}
