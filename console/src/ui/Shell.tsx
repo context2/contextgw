@@ -1,66 +1,67 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Badge, Button, Group, Menu, Text, Tooltip, UnstyledButton,
+import { ActionIcon, Badge, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { type ReactNode, useState } from 'react';
+import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { session } from '../api';
-import { BookOpen, ChevronDown, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from '../icons';
+import { BookOpen, ChevronDown, LogOut, Moon, Sun } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
+import { RailGradient, RailIcon } from './RailIcon';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
-const CLOSED = 'cx-nav-closed';
 
-export function Sidebar(props: {
-  groups: NavGroup[]; pages: NavPage[]; active: string; collapsed: boolean; overlay: boolean;
-  onGo: (page: string) => void; onToggle: () => void;
-}) {
-  const { collapsed } = props;
-  const toggle = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  const [closed, setClosed] = useState<string[]>(() => JSON.parse(localStorage.getItem(CLOSED) ?? '[]'));
-  const flip = (id: string) => setClosed((now) => {
-    const next = now.includes(id) ? now.filter((g) => g !== id) : [...now, id];
-    localStorage.setItem(CLOSED, JSON.stringify(next));
-    return next;
-  });
+// An icon rail: names appear on hover. Marketplace and System sit at the foot; the seldom-used system pages share a flyout.
+const FOLDED = ['models', 'runtime', 'settings'];
+const FOOT = 'marketplace';
+
+export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
+  const [open, setOpen] = useState(false);  // closed here: a handled link click would leave the flyout open
+  const chosen = useRef(0);
+  const link = (p: NavPage) => (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey) return;  // open in a new tab as usual
+    e.preventDefault();
+    setOpen(false);
+    chosen.current = Date.now();
+    props.onGo(p.id);
+  };
+  const item = (p: NavPage) => (
+    <Tooltip key={p.id} label={p.label} position="right" offset={10} openDelay={80}>
+      <a href={routeHref(p.id)} className="rail-item" aria-label={p.label} aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
+        <RailIcon name={p.id} />
+      </a>
+    </Tooltip>
+  );
   return (
-    <div className="nav-slot">
-      <aside className="nav" data-collapsed={collapsed || undefined} data-open={props.overlay || undefined}>
-        <nav className="nav-scroll" aria-label="Console">
-          {props.groups.map((group) => {
-            const pages = props.pages.filter((p) => p.group === group.id);
-            // The group holding the open page never hides it
-            const shut = !collapsed && closed.includes(group.id) && !pages.some((p) => p.id === props.active);
-            return (
-              <div key={group.id} role="group" aria-label={group.label || 'Home'} className="nav-group">
-                {group.label && (collapsed ? <hr className="nav-rule" /> : (
-                  <button type="button" className="nav-heading" aria-expanded={!shut} onClick={() => flip(group.id)}>
-                    {group.label}<ChevronDown size={14} />
-                  </button>
-                ))}
-                {!shut && pages.map((p) => (
-                  <Tooltip key={p.id} label={p.label} position="right" disabled={!collapsed}>
-                    <a href={routeHref(p.id)} className="nav-item" aria-current={props.active === p.id ? 'page' : undefined}
-                      aria-label={collapsed ? p.label : undefined}
-                      onClick={(e) => { e.preventDefault(); props.onGo(p.id); }}>
-                      {p.icon}{!collapsed && p.label}
-                    </a>
-                  </Tooltip>
-                ))}
-              </div>
-            );
-          })}
-        </nav>
-        <div className="nav-foot">
-          <Tooltip label={toggle} position="right" disabled={!collapsed}>
-            <button type="button" className="nav-item" aria-label={toggle} aria-expanded={!collapsed} onClick={props.onToggle}>
-              {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}{!collapsed && 'Collapse'}
+    <nav className="rail" aria-label="Console">
+      <RailGradient />
+      {props.groups.map((g) => {
+        const pages = props.pages.filter((p) => p.group === g.id && p.id !== FOOT && !FOLDED.includes(p.id));
+        return pages.length > 0 && <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>{pages.map(item)}</div>;
+      })}
+      <div className="rail-group rail-foot">
+        {props.pages.filter((p) => p.id === FOOT).map(item)}
+        {/* a page change under a still pointer must not reopen the flyout it was chosen from */}
+        <Menu opened={open} onChange={(on) => { if (!on || Date.now() - chosen.current > 500) setOpen(on); }} trigger="click-hover"
+          position="right-end" offset={10} width={200} openDelay={60} closeDelay={140}>
+          <Menu.Target>
+            <button type="button" className="rail-item" aria-label="System" data-current={FOLDED.includes(props.active) || undefined}>
+              <RailIcon name="system" />
             </button>
-          </Tooltip>
-        </div>
-      </aside>
-    </div>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>System</Menu.Label>
+            {props.pages.filter((p) => FOLDED.includes(p.id)).map((p) => (
+              <Menu.Item key={p.id} component="a" href={routeHref(p.id)} leftSection={p.icon} onClick={link(p)}
+                className="rail-page" aria-current={props.active === p.id ? 'page' : undefined}>
+                {p.label}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      </div>
+    </nav>
   );
 }
 
@@ -120,11 +121,5 @@ export function AccountMenu({ compact }: { compact: boolean }) {
         <Menu.Item leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Menu.Item>
       </Menu.Dropdown>
     </Menu>
-  );
-}
-
-export function MenuButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button variant="subtle" color="gray" px={6} aria-label="Open menu" onClick={onClick}><PanelLeftOpen size={16} /></Button>
   );
 }
