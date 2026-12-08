@@ -83,5 +83,5 @@ The console's Quality page can also run the kit against its own gateway.
 ## Implement CXI yourself
 
 Anyone may implement CXI, in any language. Start from the specification and
-[`spec/cxi.openapi.yaml`](https://github.com/context2), then run the kit against
+[`spec/cxi.openapi.yaml`](https://github.com/context2/contextgw/blob/main/spec/cxi.openapi.yaml), then run the kit against
 your provider.

@@ -101,7 +101,7 @@ export default function Home() {
             </p>
             <div className={styles.actions}>
               <Link className="button button--primary" to="/docs/get-started/quickstart">Quickstart</Link>
-              <Link className="button button--outline button--secondary" href="https://github.com/context2">GitHub</Link>
+              <Link className="button button--outline button--secondary" href="https://github.com/context2/contextgw">GitHub</Link>
             </div>
             <div className={styles.desktop}>
               <CodeBlock language="bash">{install}</CodeBlock>

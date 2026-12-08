@@ -28,7 +28,7 @@ jobs:
       NATS_URL: nats://localhost:4222
       VALKEY_URL: valkey://localhost:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev,documents,postgres,qdrant,nats,otel,tiktoken,valkey,multilingual]"
@@ -47,7 +47,7 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
       - name: The cx wheel ships no module code, stays in its size budget, and loads modules only once installed
@@ -56,7 +56,7 @@ jobs:
   console:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
         with: { version: 9.12.3 }
       - uses: actions/setup-node@v7
@@ -70,7 +70,7 @@ jobs:
       matrix:
         gateway: [kong, agentgateway]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e .
