@@ -58,6 +58,18 @@ html[data-theme='dark'] .button--primary {
   box-shadow: none;
 }
 
+.navbar__logo {
+  height: 1.625rem;
+  margin-right: 0.45rem;
+}
+
+/* Geist draws capitals high in the line box, so nudge the name down to the mark's centre. */
+.navbar__title {
+  position: relative;
+  top: 0.1em;
+  line-height: 1;
+}
+
 .footer {
   background: var(--cx-subtle);
   border-top: 1px solid var(--cx-border);
