@@ -16,12 +16,21 @@
   --ifm-heading-font-weight: 650;
   --ifm-global-radius: 8px;
   --ifm-code-font-size: 92%;
-  --cx-accent: #00fabe;
+  --cx-accent: #d9e5ff;
   --cx-ink: #10245c;
   --cx-muted: #52596e;
   --cx-surface: #ffffff;
   --cx-subtle: #f9fafb;
   --cx-border: #e0e4ea;
+  --cx-line: #b3bdd3;
+  --cx-edge: #94b0e4;
+  --pi-bg: #edf2ff;
+  --pi-edge: #d3ddf5;
+  --pi-ink: #10245c;
+  --pi-gold: #d97706;
+  --pi-from: #1735f4;
+  --pi-mid: #0284c7;
+  --pi-to: #059669;
   --docusaurus-highlighted-code-line-bg: rgba(0, 68, 244, 0.1);
 }
 
@@ -41,6 +50,16 @@ html[data-theme='dark'] {
   --cx-surface: #141923;
   --cx-subtle: #0b0e13;
   --cx-border: #2a3142;
+  --cx-line: #55617d;
+  --cx-accent: #00fabe;
+  --cx-edge: #3d4f7a;
+  --pi-bg: #14161c;
+  --pi-edge: #2a3142;
+  --pi-ink: #ffffff;
+  --pi-gold: #ffd166;
+  --pi-from: #2f55ff;
+  --pi-mid: #2fb7e8;
+  --pi-to: #5ff2b0;
   --docusaurus-highlighted-code-line-bg: rgba(89, 147, 255, 0.16);
 }
 
@@ -53,29 +72,25 @@ html[data-theme='dark'] .button--primary {
   color: #18181b;
 }
 
-/* The dark bar of the console, in both color modes */
+/* The bar follows the color mode, like the console */
 .navbar {
-  --ifm-navbar-background-color: #0b0e14;
-  --ifm-navbar-link-color: #a9bfe8;
-  --ifm-navbar-link-hover-color: #00fabe;
-  --ifm-menu-color: var(--ifm-font-color-base);
+  --ifm-navbar-background-color: #f3f5f9;
+  --ifm-navbar-link-color: #52596e;
+  --ifm-navbar-link-hover-color: var(--ifm-color-primary);
+  border-bottom: 1px solid var(--cx-border);
   box-shadow: none;
 }
 
-.navbar__inner,
-.navbar__inner .navbar__brand {
-  color: #fff;
+html[data-theme='dark'] .navbar {
+  --ifm-navbar-background-color: #0b0e14;
+  --ifm-navbar-link-color: #9aa8c7;
+  --ifm-navbar-link-hover-color: #00fabe;
 }
 
-.navbar__inner .navbar__link--active {
+html[data-theme='dark'] .navbar__inner .navbar__link--active {
   color: #00fabe;
 }
 
-.navbar__inner button {
-  color: #a9bfe8;
-}
-
-/* The mobile drawer follows the page, not the bar */
 .navbar-sidebar {
   --ifm-navbar-link-color: var(--ifm-font-color-base);
   --ifm-navbar-link-hover-color: var(--ifm-color-primary);
@@ -150,4 +165,127 @@ div[class*='announcementBar_'] button {
     display: inline-block;
     padding: 0.25rem 0;
   }
+}
+
+/* Cards share the console's periwinkle edge and gradient hover */
+.cx-card {
+  position: relative;
+  min-width: 0;
+  background: var(--cx-surface);
+  border: 1.5px solid var(--cx-edge);
+  border-radius: 12px;
+  transition: transform 160ms, box-shadow 160ms;
+}
+
+.cx-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ifm-global-shadow-md);
+}
+
+.cx-card::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  padding: 1.5px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1735f4, #22c3e6 30%, #f59e0b 55%, #ef4423 75%, #00c996);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms;
+}
+
+.cx-card:hover::after,
+.cx-card:focus-within::after {
+  opacity: 1;
+}
+
+/* Diagrams in the guides carry the same moving gradient */
+.docusaurus-mermaid-container .flowchart-link,
+.docusaurus-mermaid-container .messageLine0,
+.docusaurus-mermaid-container .messageLine1,
+.docusaurus-mermaid-container .transition {
+  stroke: url(#cx-beam) !important;
+  stroke-width: 1.5px !important;
+}
+
+.docusaurus-mermaid-container {
+  display: flex;
+  justify-content: center;
+  padding: 1.25rem;
+  background: var(--cx-subtle);
+  border: 1px solid var(--cx-border);
+  border-radius: 14px;
+}
+
+/* Sidebar: an icon per section */
+.nav-start {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E");
+}
+
+.nav-concepts {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9 5-9 5-9-5z M3 13l9 5 9-5'/%3E%3C/svg%3E");
+}
+
+.nav-guides {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4z M20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z'/%3E%3C/svg%3E");
+}
+
+.nav-operate {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/%3E%3C/svg%3E");
+}
+
+.nav-build {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5 M15 7l5 5-5 5'/%3E%3C/svg%3E");
+}
+
+.nav-reference {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M9 12h7 M9 16h7'/%3E%3C/svg%3E");
+}
+
+.nav-help {
+  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21a9 9 0 100-18 9 9 0 000 18z M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5 M12 17.5v.1'/%3E%3C/svg%3E");
+}
+
+.theme-doc-sidebar-menu > li > .menu__list-item-collapsible > a::before,
+.menu__list > li[class*='nav-'] > .menu__list-item-collapsible > a::before {
+  content: '';
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-right: 0.6rem;
+  flex-shrink: 0;
+  background: currentColor;
+  mask: var(--nav-icon) center / contain no-repeat;
+}
+
+.theme-doc-sidebar-menu > li > .menu__list-item-collapsible > a {
+  font-weight: 650;
+}
+
+/* Mermaid boxes in the site's colors instead of the stock yellow and purple */
+.docusaurus-mermaid-container .node :is(rect, circle, polygon, path),
+.docusaurus-mermaid-container .actor {
+  fill: var(--cx-surface) !important;
+  stroke: var(--cx-edge) !important;
+}
+
+.docusaurus-mermaid-container .cluster rect {
+  fill: var(--ifm-background-color) !important;
+  stroke: var(--cx-border) !important;
+}
+
+.docusaurus-mermaid-container :is(.nodeLabel, .cluster-label, .edgeLabel, .label, text.actor > tspan) {
+  color: var(--cx-ink) !important;
+}
+
+.docusaurus-mermaid-container .marker {
+  fill: var(--ifm-color-primary) !important;
+  stroke: var(--ifm-color-primary) !important;
+}
+
+.docusaurus-mermaid-container .edgeLabel,
+.docusaurus-mermaid-container .edgeLabel :is(p, rect) {
+  background: var(--cx-subtle) !important;
+  fill: var(--cx-subtle) !important;
 }

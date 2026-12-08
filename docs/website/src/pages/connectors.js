@@ -2,20 +2,12 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
-import { BookOpenText, BracketsCurly, Files, Folder, Globe, HardDrives, SlackLogo, UploadSimple } from '@phosphor-icons/react';
-import { siConfluence, siGithub, siGitlab, siGoogledrive, siJira, siNotion, siZendesk } from 'simple-icons';
+import PluginIcon from '@site/src/components/PluginIcon';
 import styles from './connectors.module.css';
-
-const brand = (icon) => function Brand() {
-  return <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d={icon.path} /></svg>;
-};
-const plain = (Icon) => function Plain() {
-  return <Icon size={28} weight="duotone" aria-hidden="true" />;
-};
 
 const CONNECTORS = [
   {
-    name: 'Folders', Mark: plain(Folder), permissions: 'From file front matter',
+    name: 'Folders', icon: 'files', permissions: 'From file front matter',
     reads: 'Markdown, text, HTML and CSV files on the server. PDF and Word with the documents module.',
     yaml: `spaces:
   handbook:
@@ -23,13 +15,13 @@ const CONNECTORS = [
     path: knowledge/handbook`,
   },
   {
-    name: 'Uploads', Mark: plain(UploadSimple),
+    name: 'Uploads', icon: 'upload',
     reads: 'Files you upload in the web console, organised in folders.',
     yaml: `connectors:
   - {type: upload}`,
   },
   {
-    name: 'SharePoint and OneDrive', module: 'sharepoint', Mark: plain(Files), permissions: 'Copies file permissions',
+    name: 'SharePoint and OneDrive', icon: 'sharepoint', module: 'sharepoint', permissions: 'Copies file permissions',
     reads: 'Files in a SharePoint library, a folder of it, or a OneDrive, through Microsoft Graph.',
     yaml: `connectors:
   - type: sharepoint
@@ -40,7 +32,7 @@ const CONNECTORS = [
     groups: {"Finance Team": finance}`,
   },
   {
-    name: 'Google Drive', module: 'google-drive', Mark: brand(siGoogledrive), permissions: 'Copies file permissions',
+    name: 'Google Drive', icon: 'google-drive', module: 'google-drive', permissions: 'Copies file permissions',
     reads: 'Files in a folder tree or a shared drive. Docs, Sheets and Slides are exported as text.',
     yaml: `connectors:
   - type: google-drive
@@ -49,7 +41,7 @@ const CONNECTORS = [
     groups: {"eng@acme.com": engineering}`,
   },
   {
-    name: 'S3 and compatible storage', module: 's3', Mark: plain(HardDrives), permissions: 'Access set per prefix',
+    name: 'S3 and compatible storage', icon: 's3', module: 's3', permissions: 'Access set per prefix',
     reads: 'Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage.',
     yaml: `connectors:
   - type: s3
@@ -60,25 +52,25 @@ const CONNECTORS = [
     prefixes: {"handbook/finance/": {read: [group:finance]}}`,
   },
   {
-    name: 'GitHub', module: 'github', Mark: brand(siGithub),
+    name: 'GitHub', icon: 'github', module: 'github',
     reads: 'Files from a repository at a branch or tag.',
     yaml: `connectors:
   - {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}`,
   },
   {
-    name: 'GitHub issues', module: 'github', Mark: brand(siGithub),
+    name: 'GitHub issues', icon: 'github-issues', module: 'github',
     reads: 'Issues, pull requests and discussions with their comments. Private repositories need an access list.',
     yaml: `connectors:
   - {type: github-issues, repo: acme/platform, token: env:GITHUB_TOKEN, include: [issues, pulls, discussions]}`,
   },
   {
-    name: 'GitLab', module: 'gitlab', Mark: brand(siGitlab),
+    name: 'GitLab', icon: 'gitlab', module: 'gitlab',
     reads: 'Files from a project on gitlab.com or your own server.',
     yaml: `connectors:
   - {type: gitlab, project: acme/platform, token: env:GITLAB_TOKEN}`,
   },
   {
-    name: 'Confluence', module: 'confluence', Mark: brand(siConfluence), permissions: 'Copies read restrictions',
+    name: 'Confluence', icon: 'confluence', module: 'confluence', permissions: 'Copies read restrictions',
     reads: 'Pages from a Confluence space.',
     yaml: `connectors:
   - type: confluence
@@ -88,7 +80,7 @@ const CONNECTORS = [
     token: env:CONFLUENCE_TOKEN`,
   },
   {
-    name: 'Jira Cloud', module: 'jira', Mark: brand(siJira),
+    name: 'Jira Cloud', icon: 'jira', module: 'jira',
     reads: 'Issue summary, status and description. Issues with a security level are skipped.',
     yaml: `connectors:
   - type: jira
@@ -98,19 +90,19 @@ const CONNECTORS = [
     token: env:JIRA_TOKEN`,
   },
   {
-    name: 'Notion', module: 'notion', Mark: brand(siNotion),
+    name: 'Notion', icon: 'notion', module: 'notion',
     reads: 'Every page shared with your integration.',
     yaml: `connectors:
   - {type: notion, token: env:NOTION_TOKEN}`,
   },
   {
-    name: 'Slack', module: 'slack', Mark: plain(SlackLogo),
+    name: 'Slack', icon: 'slack', module: 'slack',
     reads: 'Public channels, one document per channel and day. Private channels are refused.',
     yaml: `connectors:
   - {type: slack, channels: [C0123ABCD], token: env:SLACK_TOKEN}`,
   },
   {
-    name: 'Zendesk', module: 'zendesk', Mark: brand(siZendesk), permissions: 'Maps user segments',
+    name: 'Zendesk', icon: 'zendesk', module: 'zendesk', permissions: 'Maps user segments',
     reads: 'Published Help Center articles. Articles for segments you have not mapped are skipped.',
     yaml: `connectors:
   - type: zendesk
@@ -120,7 +112,7 @@ const CONNECTORS = [
     segments: {"Agents and admins": [group:support]}`,
   },
   {
-    name: 'ServiceNow', module: 'servicenow', Mark: plain(BookOpenText), permissions: 'Maps user criteria',
+    name: 'ServiceNow', icon: 'servicenow', module: 'servicenow', permissions: 'Maps user criteria',
     reads: 'Published Knowledge articles. Articles with criteria you have not mapped are skipped.',
     yaml: `connectors:
   - type: servicenow
@@ -130,13 +122,13 @@ const CONNECTORS = [
     criteria: {"IT staff": group:it}`,
   },
   {
-    name: 'Websites', module: 'sitemap', Mark: plain(Globe),
+    name: 'Websites', icon: 'sitemap', module: 'sitemap',
     reads: 'Pages listed in a sitemap, from the same host.',
     yaml: `connectors:
   - {type: sitemap, url: https://docs.acme.com/sitemap.xml}`,
   },
   {
-    name: 'JSON APIs', module: 'json-api', Mark: plain(BracketsCurly),
+    name: 'JSON APIs', icon: 'json', module: 'json-api',
     reads: 'Records from any JSON API, mapped to documents.',
     yaml: `connectors:
   - {type: json, name: tickets, url: https://api.acme.com/tickets, items: "$.data[*]"}`,
@@ -162,10 +154,10 @@ export default function Connectors() {
           set an access list on the connector.
         </p>
         <ul className={styles.grid}>
-          {CONNECTORS.map(({ name, module, Mark, reads, permissions, yaml }) => (
-            <li key={name}>
+          {CONNECTORS.map(({ name, module, icon, reads, permissions, yaml }) => (
+            <li key={name} className="cx-card">
               <div className={styles.head}>
-                <Mark />
+                <PluginIcon name={icon} kind="connector" size={48} />
                 <h2>{name}</h2>
               </div>
               <p>{reads}</p>

@@ -1,10 +1,5 @@
 .flow {
-  --back: #2563eb;
   margin: 0;
-}
-
-html[data-theme='dark'] .flow {
-  --back: #60a5fa;
 }
 
 .scroll {
@@ -69,44 +64,28 @@ html[data-theme='dark'] .flow {
   fill: #18181b;
 }
 
+/* The request's path carries the moving gradient; ingestion, which runs ahead of it, stays plain */
 .link {
   fill: none;
-  stroke-width: 2;
-  stroke-dasharray: 6 4;
+  stroke-width: 1.5;
 }
 
-.playing .link {
-  animation: march 0.7s linear infinite;
-}
-
-@keyframes march {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-
-.out {
-  stroke: var(--ifm-color-primary);
-}
-
+.out,
 .back {
-  stroke: var(--back);
+  stroke: url(#cx-beam);
 }
 
 .feed {
-  stroke: var(--cx-muted);
+  stroke: var(--cx-line);
 }
 
-.outHead {
+.outHead,
+.backHead {
   fill: var(--ifm-color-primary);
 }
 
-.backHead {
-  fill: var(--back);
-}
-
 .feedHead {
-  fill: var(--cx-muted);
+  fill: var(--cx-line);
 }
 
 .flow figcaption {

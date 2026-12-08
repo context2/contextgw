@@ -3,6 +3,7 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
 import catalog from '@site/src/data/catalog.json';
+import PluginIcon from '@site/src/components/PluginIcon';
 import styles from './connectors.module.css';
 
 // Categories match the console's Marketplace page.
@@ -53,8 +54,8 @@ export default function Marketplace() {
         </div>
         <ul className={styles.grid}>
           {view === 'Modules' ? modules.map((m) => (
-            <li key={m.name}>
-              <div className={styles.head}><h2>{m.title}</h2></div>
+            <li key={m.name} className="cx-card">
+              <div className={styles.head}><PluginIcon name={m.name} kind="connector" /><h2>{m.title}</h2></div>
               <span className={styles.badge}>Version {m.version}</span>
               <p>{m.description}</p>
               <div className={styles.footer}>
@@ -62,8 +63,8 @@ export default function Marketplace() {
               </div>
             </li>
           )) : parts.map((p) => (
-            <li key={`${p.kind}/${p.name}`}>
-              <div className={styles.head}><h2>{title(p.name)}</h2></div>
+            <li key={`${p.kind}/${p.name}`} className="cx-card">
+              <div className={styles.head}><PluginIcon name={p.name} kind={p.kind} /><h2>{title(p.name)}</h2></div>
               <span className={styles.badge}>{title(p.kind)}</span>
               <p>{p.description}</p>
               <div className={styles.footer}>
