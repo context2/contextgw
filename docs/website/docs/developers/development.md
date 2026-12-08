@@ -141,8 +141,8 @@ requirements. Builds are reproducible, so an unchanged module gives the same sha
 Module code lives under `marketplace/modules`, from which each module wheel installs one file into the `cxmodules` namespace package. That code is
 never part of the `cx` wheel. Register a new module's plugins with `_modules(...)` and `MARKETPLACE` in
 `src/core/plugins.py`, so configuration and the console know their names and loading one that is not installed names
-the module. Tests put `marketplace` on the import path. To try a connector from a checkout, run with
-`PYTHONPATH=marketplace`, or install its wheel from `dist/modules`.
+the module. Tests map `cxmodules` to that folder in `tests/conftest.py`. To try a connector from a checkout,
+install its wheel from `dist/modules`.
 
 ```bash
 export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules
