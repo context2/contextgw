@@ -1,4 +1,4 @@
-FROM node:24-slim AS console
+FROM node:26-slim AS console
 WORKDIR /console
 RUN npm install -g pnpm@9.12.3
 COPY console/package.json console/pnpm-lock.yaml ./
