@@ -95,6 +95,30 @@ connectors:
 
 Defaults: `items` is `$[*]`; each field maps to the key of the same name (`id`, `title`, `content`, `url`, `updated`). The connector makes one request and does not paginate. Give each JSON source in a space its own `name`, because sync tracks deletions per name.
 
+## GitLab, Jira, Notion, Slack and websites
+
+```yaml
+connectors:
+  - {type: gitlab, project: acme/platform, ref: main, token: env:GITLAB_TOKEN}   # base_url for your own server
+  - {type: jira, base_url: https://acme.atlassian.net, project: OPS, user: docs-bot@acme.com, token: env:JIRA_TOKEN}
+  - {type: notion, token: env:NOTION_TOKEN}
+  - {type: slack, channels: [C0123ABCD], token: env:SLACK_TOKEN, days: 90}
+  - {type: sitemap, url: https://docs.acme.com/sitemap.xml, include: /docs/, max_pages: 500}
+```
+
+:::warning
+These connectors do not copy permissions from the source. Everyone who can read the space can read what they index.
+Use `acl: {read: [group:name]}` on a connector to narrow it.
+:::
+
+| Connector | Reads | Needs |
+|---|---|---|
+| `gitlab` | Markdown, text and HTML files of a project | A token with `read_repository` for private projects |
+| `jira` | Issue summary, status and description, Jira Cloud only. Issues with a security level are skipped | An account email and API token |
+| `notion` | Every page shared with the integration | An internal integration token |
+| `slack` | Public channels, one document per channel and day. Private channels are refused | A bot token with `channels:read` and `channels:history`, with the bot in the channel |
+| `sitemap` | Pages on the sitemap's own host. More than `max_pages` fails the sync | Nothing |
+
 ## Uploads
 
 Connect an Upload source (`{type: upload}`) to a space in the console. Each such space gets a folder under `console.uploads_dir`, indexed under the source name `upload`.

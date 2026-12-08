@@ -93,6 +93,11 @@ PLUGIN_INFO = {
     ("connector", "json"): "Records from any JSON API, mapped to documents with JSONPath.",
     ("connector", "github"): "Files from a GitHub repository.",
     ("connector", "confluence"): "Pages from a Confluence space, keeping their read restrictions.",
+    ("connector", "gitlab"): "Files from a GitLab project.",
+    ("connector", "jira"): "Issues of a Jira Cloud project, except those with a security level.",
+    ("connector", "notion"): "Pages shared with a Notion integration.",
+    ("connector", "slack"): "Messages of public Slack channels, grouped by day.",
+    ("connector", "sitemap"): "Web pages listed in a sitemap.",
     ("parser", "markdown"): "Markdown, split into sections by heading.",
     ("parser", "text"): "Plain text, as one section.",
     ("parser", "html"): "HTML converted to Markdown, then split by heading.",
@@ -576,6 +581,9 @@ def _source(connector: dict) -> dict:
     """A connector as the console shows it: its type and where it reads from, never its credentials."""
     target = {"github": lambda c: c.get("repo"), "confluence": lambda c: f"{c.get('base_url')} ({c.get('space_key')})",
               "json": lambda c: c.get("url"), "files": lambda c: c.get("path"),
+              "gitlab": lambda c: c.get("project"), "jira": lambda c: f"{c.get('base_url')} ({c.get('project')})",
+              "notion": lambda c: "Pages shared with the integration", "sitemap": lambda c: c.get("url"),
+              "slack": lambda c: ", ".join(c.get("channels", [])),
               "upload": lambda c: "Uploaded in the console"}
     where = target.get(_name(connector), lambda c: None)(connector)
     return {"type": _name(connector), "target": public_url(str(where)) if where else None}

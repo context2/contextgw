@@ -13,6 +13,11 @@ const SOURCES: { type: SourceConfig['type']; label: string; icon: ReactNode; des
   { type: 'files', label: 'Folder', icon: <Folder size={16} />, description: 'Markdown, text, HTML and CSV files on this server.' },
   { type: 'github', label: 'GitHub', icon: <GitBranch size={16} />, description: 'Files from a repository at a branch or tag.' },
   { type: 'confluence', label: 'Confluence', icon: <Globe size={16} />, description: 'Pages from a Confluence space, with their read restrictions.' },
+  { type: 'gitlab', label: 'GitLab', icon: <GitBranch size={16} />, description: 'Files from a project at a branch or tag.' },
+  { type: 'jira', label: 'Jira', icon: <Globe size={16} />, description: 'Issues of a Jira Cloud project.' },
+  { type: 'notion', label: 'Notion', icon: <Globe size={16} />, description: 'Pages shared with an integration.' },
+  { type: 'slack', label: 'Slack', icon: <Globe size={16} />, description: 'Messages of public channels.' },
+  { type: 'sitemap', label: 'Website', icon: <Globe size={16} />, description: 'Pages listed in a sitemap.' },
   { type: 'json', label: 'JSON API', icon: <Braces size={16} />, description: 'Records from any JSON API, mapped to documents.' },
 ];
 export const CHUNKERS = [
@@ -31,6 +36,11 @@ export function sourceSummary(s: SourceConfig): string {
   if (s.type === 'files') return s.path;
   if (s.type === 'github') return `${s.repo}${s.path ? `/${s.path}` : ''} @ ${s.ref ?? 'main'}`;
   if (s.type === 'confluence') return `${s.space_key} on ${s.base_url}`;
+  if (s.type === 'gitlab') return `${s.project}${s.path ? `/${s.path}` : ''} @ ${s.ref ?? 'main'}`;
+  if (s.type === 'jira') return `${s.project} on ${s.base_url}`;
+  if (s.type === 'notion') return 'Pages shared with the integration';
+  if (s.type === 'slack') return s.channels.join(', ');
+  if (s.type === 'sitemap') return s.url;
   return `${s.name} (${s.url})`;
 }
 
@@ -257,6 +267,28 @@ const FIELDS: Record<SourceConfig['type'], { key: string; label: string; placeho
     { key: 'user', label: 'User', placeholder: 'docs-bot@acme.com', optional: true },
     { key: 'token', label: 'API token', placeholder: 'env:CONFLUENCE_TOKEN', optional: true, secret: true },
   ],
+  gitlab: [
+    { key: 'project', label: 'Project', placeholder: 'acme/platform-docs' },
+    { key: 'path', label: 'Folder', placeholder: 'docs', optional: true },
+    { key: 'ref', label: 'Branch or tag', placeholder: 'main', optional: true },
+    { key: 'base_url', label: 'GitLab URL', placeholder: 'https://gitlab.com', optional: true },
+    { key: 'token', label: 'Token', placeholder: 'env:GITLAB_TOKEN', optional: true, secret: true },
+  ],
+  jira: [
+    { key: 'base_url', label: 'Jira URL', placeholder: 'https://acme.atlassian.net' },
+    { key: 'project', label: 'Project key', placeholder: 'OPS' },
+    { key: 'user', label: 'User', placeholder: 'docs-bot@acme.com' },
+    { key: 'token', label: 'API token', placeholder: 'env:JIRA_TOKEN', secret: true },
+  ],
+  notion: [{ key: 'token', label: 'Integration token', placeholder: 'env:NOTION_TOKEN', secret: true }],
+  slack: [
+    { key: 'channels', label: 'Channel IDs, comma separated', placeholder: 'C0123ABCD, C0456EFGH' },
+    { key: 'token', label: 'Bot token', placeholder: 'env:SLACK_TOKEN', secret: true },
+  ],
+  sitemap: [
+    { key: 'url', label: 'Sitemap URL', placeholder: 'https://docs.acme.com/sitemap.xml' },
+    { key: 'include', label: 'Only URLs containing', placeholder: '/docs/', optional: true },
+  ],
   json: [
     { key: 'name', label: 'Name', placeholder: 'tickets' },
     { key: 'url', label: 'URL', placeholder: 'https://api.acme.com/tickets' },
@@ -271,6 +303,12 @@ function toSource(type: SourceConfig['type'], d: Draft): SourceConfig {
   if (type === 'files') return { type, path: d.path ?? '' };
   if (type === 'github') return { type, repo: d.repo ?? '', path: keep(d.path) ?? '', ref: keep(d.ref) ?? 'main', token: keep(d.token) ?? null };
   if (type === 'confluence') return { type, base_url: d.base_url ?? '', space_key: d.space_key ?? '', user: keep(d.user) ?? null, token: keep(d.token) ?? null };
+  if (type === 'gitlab') return { type, project: d.project ?? '', path: keep(d.path) ?? '', ref: keep(d.ref) ?? 'main',
+    base_url: keep(d.base_url) ?? 'https://gitlab.com', token: keep(d.token) ?? null };
+  if (type === 'jira') return { type, base_url: d.base_url ?? '', project: d.project ?? '', user: d.user ?? '', token: d.token?.trim() ?? '' };
+  if (type === 'notion') return { type, token: d.token?.trim() ?? '' };
+  if (type === 'slack') return { type, token: d.token?.trim() ?? '', channels: (d.channels ?? '').split(',').map((c) => c.trim()).filter(Boolean) };
+  if (type === 'sitemap') return { type, url: d.url ?? '', include: keep(d.include) ?? '' };
   return { type, name: d.name ?? '', url: d.url ?? '', items: keep(d.items) ?? '$[*]',
     headers: keep(d.authorization) ? { Authorization: d.authorization.trim() } : {} };
 }
