@@ -1,7 +1,23 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+import type { IconType } from 'react-icons';
 import {
-  Bot, Brain, Database, Gauge, House, Network, Plug, ScrollText,
-  Plus, Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store, KeyRound } from './icons';
+  PiBrainLight,
+  PiGaugeLight,
+  PiGearSixLight,
+  PiGraphLight,
+  PiKeyLight,
+  PiMagnifyingGlassLight,
+  PiPlugsConnectedLight,
+  PiRobotLight,
+  PiScrollLight,
+  PiShieldCheckLight,
+  PiSlidersHorizontalLight,
+  PiSquaresFourLight,
+  PiStackLight,
+  PiStorefrontLight,
+  PiTableLight,
+} from 'react-icons/pi';
+import { Plus, Search } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
 import Access from './pages/Access';
@@ -22,26 +38,26 @@ import Spaces from './pages/Spaces';
 import TablesPage from './pages/Tables';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
-import { AccountMenu, Brand, DocsLink, MenuButton, Sidebar, ThemeToggle } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, Sidebar, ThemeToggle } from './ui/Shell';
 
 const PAGES: {
-  id: string; label: string; icon: typeof House; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
+  id: string; label: string; icon: IconType; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
 }[] = [
-  { id: 'overview', label: 'Overview', icon: House, page: Overview, group: 'home' },
-  { id: 'spaces', label: 'Spaces', icon: Database, page: Spaces, group: 'knowledge' },
-  { id: 'tables', label: 'Tables', icon: Sheet, page: TablesPage, group: 'knowledge' },
-  { id: 'graph', label: 'Graph', icon: Network, page: GraphPage, group: 'knowledge' },
-  { id: 'connect', label: 'Connect', icon: Plug, page: Connect, group: 'agents' },
-  { id: 'agents', label: 'Agents', icon: Bot, page: Agents, group: 'agents' },
-  { id: 'search', label: 'Playground', icon: Search, page: SearchPage, group: 'agents' },
-  { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'security' },
-  { id: 'access', label: 'Access', icon: KeyRound, page: Access, group: 'security' },
-  { id: 'audit', label: 'Audit log', icon: ScrollText, page: Audit, group: 'observe' },
-  { id: 'quality', label: 'Quality', icon: Gauge, page: Quality, group: 'observe' },
-  { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'admin', keep: true },
-  { id: 'models', label: 'Models', icon: Brain, page: ModelsPage, group: 'admin' },
-  { id: 'runtime', label: 'Runtime', icon: SlidersHorizontal, page: RuntimePage, group: 'admin' },
-  { id: 'settings', label: 'Settings', icon: Cog, page: Settings, group: 'admin' },
+  { id: 'overview', label: 'Overview', icon: PiSquaresFourLight, page: Overview, group: 'home' },
+  { id: 'spaces', label: 'Spaces', icon: PiStackLight, page: Spaces, group: 'knowledge' },
+  { id: 'tables', label: 'Tables', icon: PiTableLight, page: TablesPage, group: 'knowledge' },
+  { id: 'graph', label: 'Graph', icon: PiGraphLight, page: GraphPage, group: 'knowledge' },
+  { id: 'connect', label: 'Connect', icon: PiPlugsConnectedLight, page: Connect, group: 'agents' },
+  { id: 'agents', label: 'Agents', icon: PiRobotLight, page: Agents, group: 'agents' },
+  { id: 'search', label: 'Playground', icon: PiMagnifyingGlassLight, page: SearchPage, group: 'agents' },
+  { id: 'guardrails', label: 'Guardrails', icon: PiShieldCheckLight, page: Guardrails, group: 'security' },
+  { id: 'access', label: 'Access', icon: PiKeyLight, page: Access, group: 'security' },
+  { id: 'audit', label: 'Audit log', icon: PiScrollLight, page: Audit, group: 'observe' },
+  { id: 'quality', label: 'Quality', icon: PiGaugeLight, page: Quality, group: 'observe' },
+  { id: 'marketplace', label: 'Marketplace', icon: PiStorefrontLight, page: Marketplace, group: 'admin', keep: true },
+  { id: 'models', label: 'Models', icon: PiBrainLight, page: ModelsPage, group: 'admin' },
+  { id: 'runtime', label: 'Runtime', icon: PiSlidersHorizontalLight, page: RuntimePage, group: 'admin' },
+  { id: 'settings', label: 'Settings', icon: PiGearSixLight, page: Settings, group: 'admin' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Agents' },
   { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' }, { id: 'admin', label: 'System' }];
@@ -82,8 +98,6 @@ function useMediaQuery(query: string) {
 
 function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const [collapsedByUser, setCollapsed] = useState<boolean | null>(null);
-  const collapsed = collapsedByUser ?? small;
   const [route, setRoute] = useState<Route>(readRoute);
   const byLink = useRef(false);
   useEffect(() => {
@@ -163,12 +177,10 @@ function Console() {
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
   const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={18} /> }));
-  const overlay = small && !collapsed;
   return (
     <Navigation.Provider value={go}>
       <div className="shell">
         <header className="topbar">
-          {small && collapsed && <MenuButton onClick={() => setCollapsed(false)} />}
           <Brand />
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
@@ -182,9 +194,7 @@ function Console() {
           <AccountMenu compact={small} />
         </header>
         <div className="body">
-          <Sidebar groups={GROUPS} pages={nav} active={route.page} collapsed={collapsed} overlay={overlay}
-            onGo={(page) => { go(page); if (small) setCollapsed(true); }} onToggle={() => setCollapsed(!collapsed)} />
-          {overlay && <div className="nav-scrim" role="presentation" onClick={() => setCollapsed(true)} />}
+          <Sidebar groups={GROUPS} pages={nav} active={route.page} onGo={go} />
           <main ref={anchor} className="main">
             <SectionContext.Provider value={entry.label}>
               <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />

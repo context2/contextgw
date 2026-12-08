@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt the documentation site: new home page, regrouped sidebar, icon cards and gradient diagrams.
 - Headline figures on Overview, Agents and Graph share one summary card.
 - Browser tabs show the page name only; the home pages show CXT2 Context Gateway.
+- The console sidebar is an icon rail with page names on hover; the system pages share one menu.
 - Lines in the knowledge graph and guardrail diagram carry a moving gradient; the traffic map shows it on hover.
 
 ### Removed
