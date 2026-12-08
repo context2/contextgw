@@ -48,6 +48,8 @@ const LINKS = [
   { d: 'M792 368 H920 V290', tone: 'feed' },
 ];
 
+const PATH = ['agent', 'gateway', 'identity', 'policy', 'retrieval', 'guardrails', 'audit'];
+
 export default function Architecture() {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -125,6 +127,29 @@ export default function Architecture() {
           })}
         </svg>
       </div>
+      <ol className={styles.steps}>
+        {PATH.map((key) => {
+          const n = NODES.find((x) => x.id === key);
+          const Icon = n.icon;
+          const inside = !['agent', 'gateway'].includes(key);
+          return (
+            <li key={key} className={[lit(key) && styles.on, inside && styles.inside, n.optional && styles.maybe].filter(Boolean).join(' ')}>
+              <Icon size={24} weight="duotone" aria-hidden="true" />
+              <b>{n.title}</b>
+              <span>{n.sub}</span>
+              {key === 'retrieval' && (
+                <div className={styles.chips}>
+                  {SPACES.map(([name, allowed]) => (
+                    <em key={name} className={scoped ? (allowed ? styles.yes : styles.no) : undefined}>
+                      {name}{scoped && !allowed && <Lock size={12} aria-label="not readable" />}
+                    </em>
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
       <figcaption>
         <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
         <span>{STEPS[step].text}</span>

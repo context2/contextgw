@@ -2,60 +2,98 @@
 
 <h1>Context Gateway</h1>
 
-Permission-aware context for AI agents. Every result is cited, filtered to what the caller may read,
-guardrailed and sized to a token budget.
+Context your agents are allowed to see. Every result is cited, filtered to what the caller may read, guardrailed and
+sized to a token budget.
 
 <br clear="left">
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.0.7-blue" alt="Version"></a>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python"></a>
-  <a href="docs/website/docs/userguide/rest.md"><img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="License"></a>
+  <img src="https://img.shields.io/badge/version-0.0.8-blue" alt="Version 0.0.8">
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python 3.11 or newer">
+  <img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP over streamable HTTP">
+  <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0 license">
 </p>
 
 ---
 
-Context Gateway (`cx`) answers agents' knowledge requests over MCP, REST and A2A, behind any AI gateway or none. It
-implements the [Context Interface Specification](CXI.md) (CXI), a vendor-neutral contract for serving context, in the
-spirit of CNI.
+Context Gateway (`cx`) is a self-hosted server between your AI agents and your knowledge. Agents ask over MCP, REST or
+A2A, directly or behind an AI gateway. It implements the Context Interface Specification (CXI, in `CXI.md`), a
+vendor-neutral contract for serving context.
+
+```mermaid
+flowchart LR
+    A[Agents and apps] -->|MCP, REST, A2A| I[Identity]
+    subgraph cx[Context Gateway]
+        I --> P[Policy] --> R[Retrieval] --> G[Guardrails] --> L[Budget and audit]
+    end
+    S[Your sources] -->|sync| X[(Spaces)]
+    R --> X
+```
 
 ## Features
 
 - **Isolation before ranking:** access is enforced inside every store query, so hidden documents never shape results.
 - **Delegation as intersection:** an agent acting for a user sees only what both may read.
+- **Limited tokens:** scopes restrict a token to search, read, write or admin.
 - **Hybrid retrieval:** keyword and vector search with small int8 models, reranking, freshness and a knowledge graph.
-- **Guardrails:** secrets and PII redaction, prompt-injection flags, per-space chains, and a bundled OPA policy.
-- **Memory, versions and audit:** per-agent memory, rollback to any space version, and every read audited.
-- **Pluggable:** stores, connectors, parsers, models and policies are chosen in `cx.yaml`.
+- **Guardrails:** secrets and PII redaction, prompt-injection flags, per-space chains and a bundled OPA policy.
+- **Audit you can check:** a hash-chained log, verified with `cx audit-verify`.
+- **Memory and versions:** per-agent memory, and rollback to any space version.
+- **Web console:** manage spaces, connectors, guardrails and tokens, and see why a caller can or cannot read a document.
 
 ## Quick start
 
+With Docker, including the console, OPA, Valkey, OpenTelemetry and Jaeger:
+
+```bash
+docker compose -f deploy/compose.yaml up --build -d
+docker compose -f deploy/compose.yaml exec provider cx token console-admin --group admins
+```
+
+Open `http://localhost:8080/console` and paste the token.
+
+From source, with Python 3.11 or newer:
+
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[onnx,documents,tiktoken]"
-.venv/bin/cx serve                                             # REST, MCP and the console on :8080
-.venv/bin/cx token console-admin --group admins             # sign in at http://localhost:8080/console
+make console                 # needs Node.js and pnpm
+.venv/bin/cx serve           # REST, MCP, A2A and the console on :8080
 ```
 
-Or run the full stack, with OPA, OpenTelemetry and Jaeger:
+## Search
+
+The sample configuration has three spaces: `engineering`, `company` and `finance`.
 
 ```bash
-docker compose -f deploy/compose.yaml up --build
+TOKEN=$(.venv/bin/cx token dev-assistant --group engineering)
+curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
 ```
 
-## Documentation
+This token reads `engineering` and `company`, never `finance`.
 
-- [Documentation site](https://cxt2.xyz), built from [docs/website](docs/website/README.md)
-- [Quickstart](docs/website/docs/get-started/quickstart.md)
-- [Features](docs/website/docs/key-features/features.md)
-- [Configuration reference](docs/website/docs/reference/configuration.md)
-- [Context Interface Specification](CXI.md)
-- [Development](docs/website/docs/developers/development.md)
+## Works with
+
+| Area | Supported |
+|---|---|
+| Sources | Folders, uploads, GitHub, GitLab, Confluence, Jira Cloud, Notion, Slack public channels, websites, JSON APIs |
+| Storage | SQLite, PostgreSQL with pgvector, Qdrant |
+| Identity and policy | Any OIDC provider's JWTs, space grants, document access lists, Open Policy Agent |
+| Operations | Docker, Kubernetes, Valkey, NATS, OpenTelemetry |
+| AI gateways | agentgateway, Kong, WSO2 AI Gateway |
+
+Only the Confluence connector copies read restrictions from its source. For the others, everyone who can read a space
+can read what is indexed into it.
+
+## Status
+
+Version 0.0.8. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `make test lint` before you open one; see [Development](docs/website/docs/developers/development.md).
+Issues and pull requests are welcome. Run `make test lint` before you open one. Report security problems privately, as
+described in `SECURITY.md`.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0.
