@@ -15,7 +15,7 @@ export function Logo({ size = 20, wordmark = true }: { size?: number; wordmark?:
   return (
     <span className="logo" style={{ fontSize: size * 0.8 }}>
       <Mark size={size} />
-      {wordmark && <span className="logo-word">CXT2</span>}
+      {wordmark && <span className="logo-word">Context Gateway</span>}
     </span>
   );
 }
