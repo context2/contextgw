@@ -2,10 +2,9 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { Access, Architecture } from '@site/src/components/Diagrams';
 import Logos from '@site/src/components/Logos';
+import { MobileArchitecture, MobileResults, MobileTasks } from '@site/src/components/Mobile';
 import styles from './index.module.css';
 
 const install = `git clone https://github.com/context2/cx.git && cd cx
@@ -104,8 +103,10 @@ export default function Home() {
               <Link className="button button--primary" to="/docs/get-started/quickstart">Quickstart</Link>
               <Link className="button button--outline button--secondary" href="https://github.com/context2">GitHub</Link>
             </div>
-            <CodeBlock language="bash">{install}</CodeBlock>
-            <p>The repository opens at release.</p>
+            <div className={styles.desktop}>
+              <CodeBlock language="bash">{install}</CodeBlock>
+              <p>The repository opens at release.</p>
+            </div>
           </div>
           <Access />
         </div>
@@ -113,6 +114,7 @@ export default function Home() {
       <Logos />
 
       <main className={`container ${styles.page}`}>
+        <div className={styles.desktop}>
         <section className={styles.sits}>
           <div>
             <h2>Architecture</h2>
@@ -129,22 +131,23 @@ export default function Home() {
             <CodeBlock key={r.title} language="json" title={r.title}>{r.code}</CodeBlock>
           ))}
         </div>
-        <div className={styles.responseTabs}>
-        <Tabs>
-          {responses.map((r) => (
-            <TabItem key={r.title} value={r.title} label={r.title.replace('Token in the ', '').replace(' group', ' token')}>
-              <CodeBlock language="json">{r.code}</CodeBlock>
-            </TabItem>
-          ))}
-        </Tabs>
-        </div>
         <p className={styles.note}>
           The finance token has no grant on the engineering space, so it gets company documents only. The responses are
           trimmed.
         </p>
+        </div>
+
+        <div className={styles.mobile}>
+          <h2>How a request works</h2>
+          <MobileArchitecture />
+          <h2>Same question, different answers</h2>
+          <p>Both ask: how do I roll back a deployment?</p>
+          <MobileResults />
+        </div>
 
         <h2>Where to go next</h2>
-        <dl className={styles.tasks}>
+        <div className={styles.mobile}><MobileTasks tasks={tasks} /></div>
+        <dl className={`${styles.tasks} ${styles.desktop}`}>
           {tasks.map(([task, links]) => (
             <div key={task}>
               <dt>{task}</dt>
