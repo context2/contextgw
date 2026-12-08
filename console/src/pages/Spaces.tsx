@@ -121,7 +121,7 @@ function SpaceList() {
         ) : (
           <div className="cards">
             {list.filtered.map((s) => (
-              <article key={s.space_id} className="card beam">
+              <article key={s.space_id} className="card">
                 <UnstyledButton className="card-body" onClick={() => go('spaces', s.space_id)}>
                   <Group gap={12} wrap="nowrap">
                     <Orb name={s.space_id} size={44} />
