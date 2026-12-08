@@ -43,7 +43,9 @@ export default function Marketplace() {
               <div className={styles.head}><h2>{name}</h2></div>
               <span className={styles.badge}>{group}</span>
               <p>{text}</p>
-              <CodeBlock language="bash">{`pip install -e ".[${id}]"`}</CodeBlock>
+              <div className={styles.footer}>
+                <CodeBlock language="bash">{`pip install -e ".[${id}]"`}</CodeBlock>
+              </div>
             </li>
           ))}
         </ul>

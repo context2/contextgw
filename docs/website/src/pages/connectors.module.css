@@ -16,14 +16,16 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   gap: 1rem;
-  align-items: start;
   margin: 2rem 0;
   padding: 0;
   list-style: none;
 }
 
 .grid li {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  margin: 0;
   padding: 1.25rem;
   background: var(--cx-surface);
   border: 1px solid var(--cx-border);
@@ -47,7 +49,7 @@
 }
 
 .badge {
-  display: inline-block;
+  align-self: flex-start;
   margin-bottom: 0.75rem;
   padding: 0.1rem 0.6rem;
   font-size: 0.8rem;
@@ -101,4 +103,17 @@
   color: #18181b;
   background: var(--cx-accent);
   border-color: var(--cx-accent);
+}
+
+.grid li > details,
+.footer {
+  margin-top: auto;
+}
+
+.grid details > summary {
+  margin: 0;
+}
+
+.footer :global(.theme-code-block) {
+  margin-bottom: 0;
 }
