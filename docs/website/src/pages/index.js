@@ -89,7 +89,7 @@ const tasks = [
 export default function Home() {
   return (
     <Layout
-      title="Context Gateway"
+      title="CXT2 Context Gateway"
       description="CXT2 Context Gateway serves permission-aware, cited and guardrailed context to AI agents over MCP, REST and A2A.">
       <header className={styles.hero}>
         <div className={`container ${styles.heroGrid}`}>
