@@ -58,9 +58,19 @@ class Pipeline:
         self.lock = threading.RLock()  # one writer at a time, so pushes never land in a version a sync then drops
         configure(cfg.analyzer)
 
-    def connectors(self, space: Space) -> list[Connector]:
-        found = [FilesConnector(space.path)] if space.path else []
-        return found + [plugins.load("connector", spec) for spec in space.connectors]
+    def connectors(self, space: Space, missing: set[str] | None = None) -> list[Connector]:
+        """The space's connectors. One whose marketplace module is not installed is left out and named in `missing`,
+        so its source counts as failed: nothing it indexed before is deleted, and the other sources still sync."""
+        found: list[Connector] = [FilesConnector(space.path)] if space.path else []
+        for spec in space.connectors:
+            try:
+                found.append(plugins.load("connector", spec))
+            except plugins.NotInstalled as e:
+                name = spec if isinstance(spec, str) else spec.get("name") or spec.get("type")
+                log.error("space %s: %s", space.space_id, e)
+                if missing is not None:
+                    missing.add(name)
+        return found
 
     def index(self, doc: SourceDocument, space_id: str, force: bool = False, known: dict | None = None) -> int:
         """Index one document; skipped when content, chunker and model are unchanged (unless forced). `known`
@@ -161,7 +171,7 @@ class Pipeline:
         known = self.store.hashes(space.space_id)
         self.unparsed.pop(space.space_id, None)
         self.quarantined.pop(space.space_id, None)
-        for connector in self.connectors(space):
+        for connector in self.connectors(space, failed):
             listed = seen[connector.name]  # an empty listing counts too, so a source emptied out is pruned
             try:
                 for doc in connector.list_changes():

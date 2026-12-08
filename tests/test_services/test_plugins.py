@@ -12,11 +12,12 @@ from cx.core.model import CXError, Principal, SourceDocument
 from cx.db.crud import SqliteStore
 from cx.guardrails.authorization import OpaPolicy
 from cx.providers.files import FilesConnector
-from cx.providers.saas import ConfluenceConnector, GitHubConnector
 from cx.services.context import Context
 from cx.services.ingest.chunkers import CodeChunker, WholeChunker
 from cx.services.ingest.parsers import HtmlParser, TextParser
 from cx.services.ingest.pipeline import Pipeline
+from cxmodules.confluence import ConfluenceConnector
+from cxmodules.github import GitHubConnector
 
 from ..conftest import DEV, OUTSIDER
 
@@ -125,7 +126,7 @@ def test_failed_connector_does_not_delete_documents(cfg, monkeypatch):
     pipeline = Pipeline(cfg, store)
     pipeline.sync()
     before = store.documents("company", "files")
-    monkeypatch.setattr(pipeline, "connectors", lambda space: [Broken()])
+    monkeypatch.setattr(pipeline, "connectors", lambda space, missing=None: [Broken()])
     pipeline.sync()
     assert store.documents("company", "files") == before
 
@@ -253,3 +254,46 @@ def test_operations_emit_spans(ctx):
         telemetry._tracer = trace.get_tracer("cx")
     [span] = exporter.get_finished_spans()
     assert span.name == "cx.search" and span.attributes["agent"] == "dev-assistant"
+
+
+# Marketplace modules
+
+def test_every_connector_but_folders_and_uploads_is_a_marketplace_module():
+    connectors = set(plugins.BUILTIN["connector"])
+    in_modules = {name for kind, name in plugins.MARKETPLACE if kind == "connector"}
+    assert in_modules == connectors - {"files", "upload"}
+    assert all(plugins.BUILTIN["connector"][name].startswith("cxmodules.") for name in in_modules)
+
+
+def test_an_uninstalled_module_says_what_to_install(monkeypatch):
+    real = plugins.importlib.import_module
+
+    def without_modules(name, *args):
+        if name.startswith("cxmodules."):
+            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+        return real(name, *args)
+
+    monkeypatch.setattr(plugins.importlib, "import_module", without_modules)
+    with pytest.raises(plugins.NotInstalled, match="'google-drive' module; install it from the marketplace"):
+        plugins.load("connector", {"type": "google-drive", "folder": "f", "token": "t"})
+
+
+def test_a_missing_module_fails_its_source_without_deleting_or_blocking_others(cfg, monkeypatch):
+    store = SqliteStore(cfg.db)
+    pipeline = Pipeline(cfg, store)
+    pipeline.sync()
+    before = store.documents("company", "files")
+    spaces = {**cfg.spaces, "company": replace(cfg.spaces["company"], connectors=[{"type": "notion", "token": "t"}])}
+    pipeline.cfg = replace(cfg, spaces=spaces)
+    load = plugins.load
+
+    def missing(kind, spec, **context):
+        if kind == "connector":
+            raise plugins.NotInstalled("the connector 'notion' comes from the 'notion' module")
+        return load(kind, spec, **context)
+
+    monkeypatch.setattr(plugins, "load", missing)
+    pipeline.sync()
+    assert store.documents("company", "files") == before
+    assert pipeline.status["company"]["failed_connectors"] == ["notion"]
+    assert pipeline.status["engineering"]["failed_connectors"] == []

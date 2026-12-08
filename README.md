@@ -86,6 +86,9 @@ Confluence, SharePoint, Google Drive, Zendesk and ServiceNow carry who may read 
 document whose permissions cannot be mapped is skipped rather than made public. For the other sources, everyone who can
 read a space can read what is indexed into it, unless the connector sets an access list.
 
+Only local folders and console uploads are part of cx. Every other connector is a marketplace module, installed from
+the console's Marketplace page when you need it, so the core install stays small.
+
 ## Status
 
 Version 0.0.8. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.

@@ -11,8 +11,8 @@ import pytest
 from cx.core.model import Chunk, CXError, Principal
 from cx.db.crud import SqliteStore
 from cx.db.models import mmr
-from cx.providers.apis import JsonConnector
 from cx.services.context import Context
+from cxmodules.json_api import JsonConnector
 
 from ..conftest import DEV, OUTSIDER
 

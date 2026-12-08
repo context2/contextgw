@@ -1,8 +1,9 @@
 import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {
-  siConfluence, siDocker, siGithub, siGitlab, siJaeger, siJira, siKong, siKubernetes, siModelcontextprotocol, siNatsdotio,
-  siNotion, siOpentelemetry, siPostgresql, siQdrant, siSqlite,
+  siCloudflare, siConfluence, siDocker, siGithub, siGitlab, siGooglecloudstorage, siGoogledrive, siJaeger, siJira, siKong,
+  siKubernetes, siMinio, siModelcontextprotocol, siNatsdotio, siNotion, siOpentelemetry, siPostgresql, siQdrant,
+  siSqlite, siZendesk,
 } from 'simple-icons';
 import styles from './styles.module.css';
 
@@ -13,6 +14,8 @@ const ITEMS = [
   ['Open Policy Agent', 'img/logos/opa.svg'], ['Valkey', valkey], ['NATS', siNatsdotio], ['OpenTelemetry', siOpentelemetry],
   ['Jaeger', siJaeger], ['Docker', siDocker], ['Kubernetes', siKubernetes], ['Kong', siKong], ['GitHub', siGithub],
   ['GitLab', siGitlab], ['Confluence', siConfluence], ['Jira', siJira], ['Notion', siNotion],
+  ['Google Drive', siGoogledrive], ['Zendesk', siZendesk], ['Cloudflare R2', siCloudflare], ['MinIO', siMinio],
+  ['Google Cloud Storage', siGooglecloudstorage],
 ];
 
 function Mark({ icon }) {

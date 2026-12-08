@@ -133,9 +133,16 @@ cd console && pnpm install && pnpm dev   # live reload on :3000, proxies /cx to 
 ## Publish marketplace modules
 
 `make modules` builds one wheel per module listed in `modules/marketplace.toml` into `dist/modules`, then asks before
-uploading them to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers the question in advance. A module wheel has no
-code: its dependencies are the extra's requirements from `pyproject.toml`, so pip fetches them from PyPI. Builds are
-reproducible, so unchanged requirements give the same sha256.
+uploading them to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers the question in advance. A module's dependencies
+are its extra's requirements from `pyproject.toml`, if it has an extra, and its code is
+`marketplace/cxmodules/<name>.py`, if that file exists. Connector modules carry code; feature modules carry only
+requirements. Builds are reproducible, so an unchanged module gives the same sha256.
+
+Module code lives under `marketplace/cxmodules`, a namespace package that each module wheel adds one file to, and is
+never part of the `cx` wheel. Register a new module's plugins with `_modules(...)` and `MARKETPLACE` in
+`src/core/plugins.py`, so configuration and the console know their names and loading one that is not installed names
+the module. Tests put `marketplace` on the import path. To try a connector from a checkout, run with
+`PYTHONPATH=marketplace`, or install its wheel from `dist/modules`.
 
 ```bash
 export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules
@@ -143,7 +150,7 @@ make modules
 ```
 
 Published versions are immutable. An upload adds only versions the bucket does not have, and fails if a version
-already exists with other content. If you change an extra's requirements, bump its version in
+already exists with other content. If you change a module's requirements or code, bump its version in
 `modules/marketplace.toml`.
 
 The bucket holds `index.json` (each module and version with its sha256, size, requirements, `requires_cx` and publish

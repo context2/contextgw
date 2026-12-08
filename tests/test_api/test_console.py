@@ -709,3 +709,17 @@ def test_issued_tokens_are_listed_revoked_and_renewed(cfg, dist, admin, auth):
         assert c.post(f"{BASE}/tokens/not-an-id/revoke", headers=admin).status_code in (400, 404)
         renew_revoked = c.post(f"{BASE}/tokens/{made['id']}/renew", json={"ttl_hours": 1}, headers=admin)
         assert renew_revoked.status_code == 400  # revoked stays revoked
+
+
+def test_connector_modules_install_only_from_the_marketplace(cfg, dist, admin, monkeypatch):
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or None)
+    with app_for(cfg, dist, console_allow_install=True) as c:
+        view = c.get(f"{BASE}/modules", headers=admin).json()
+        r = c.post(f"{BASE}/modules/install", json={"extra": "sharepoint"}, headers=admin)
+    sharepoint = next(x for x in view["extras"] if x["name"] == "sharepoint")
+    assert sharepoint["title"] == "SharePoint and OneDrive" and sharepoint["enables"] == ["connector: sharepoint"]
+    parts = {(m["kind"], m["name"]): m for m in view["modules"]}
+    assert parts[("connector", "sharepoint")]["extra"] == "sharepoint"
+    assert parts[("connector", "files")]["extra"] is None  # local folders stay in cx
+    assert r.status_code == 400 and "only from the marketplace" in r.json()["detail"] and calls == []

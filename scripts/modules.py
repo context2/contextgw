@@ -1,5 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Build marketplace modules into dist/modules and publish them to Cloudflare R2: build | upload."""
+"""Build marketplace modules into dist/modules and publish them to Cloudflare R2: build | upload.
+
+A module is an optional extra's requirements, its own code from marketplace/cxmodules/<name>.py, or both. Code ships
+only in its module's wheel, never in the cx wheel, so a gateway runs it only after installing that module."""
 
 import base64
 import hashlib
@@ -16,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist" / "modules"
+CODE = ROOT / "marketplace" / "cxmodules"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 INDEX_DAYS = 30  # how long a published index stays installable before it must be signed again
 EPOCH = (1980, 1, 1, 0, 0, 0)  # fixed timestamps keep wheels byte-for-byte reproducible
@@ -44,11 +48,23 @@ def requirements(extra: str, extras: dict[str, list[str]], seen: frozenset = fro
     return sorted(set(found), key=found.index)
 
 
-def wheel(name: str, version: str, requires: list[str], requires_cx: str) -> bytes:
-    """A metadata-only wheel whose dependencies are the module's requirements."""
+def code(name: str) -> dict[str, str]:
+    """The module's own code, as wheel paths to source: marketplace/cxmodules/<name with underscores>.py."""
+    source = CODE / f"{name.replace('-', '_')}.py"
+    return {f"cxmodules/{source.name}": source.read_text()} if source.exists() else {}
+
+
+def wheel(name: str, version: str, requires: list[str], requires_cx: str,
+          sources: dict[str, str] | None = None) -> bytes:
+    """A wheel with the module's code, if it has any, whose dependencies are the module's requirements. cx itself is
+    not a dependency: the console checks `requires_cx` before installing, and naming `cx` here would let pip fetch an
+    unrelated package of that name from PyPI."""
     info = f"cx_module_{name.replace('-', '_')}-{version}.dist-info"
-    manifest = {"name": name, "version": version, "requires": requires, "requires_cx": requires_cx}
+    sources = sources or {}
+    manifest = {"name": name, "version": version, "requires": requires, "requires_cx": requires_cx,
+                "code": sorted(sources)}
     files = {
+        **sources,
         f"{info}/METADATA": "\n".join([
             "Metadata-Version: 2.1", f"Name: {project(name)}", f"Version: {version}",
             f"Summary: Context Gateway marketplace module: {name}", "License: Apache-2.0", "Requires-Python: >=3.11",
@@ -85,16 +101,17 @@ def build() -> list[dict]:
     (OUT / "files").mkdir(parents=True, exist_ok=True)
     built = []
     for name, version in market["modules"].items():
-        if name not in extras:
-            raise SystemExit(f"module '{name}' is not an optional extra in pyproject.toml")
+        sources = code(name)
+        if name not in extras and not sources:
+            raise SystemExit(f"module '{name}' is neither an optional extra in pyproject.toml nor code in {CODE}")
         if not VERSION.match(version):
             raise SystemExit(f"module '{name}' has version '{version}'; use MAJOR.MINOR.PATCH")
-        requires = requirements(name, extras)
-        data = wheel(name, version, requires, requires_cx)
+        requires = requirements(name, extras) if name in extras else []
+        data = wheel(name, version, requires, requires_cx, sources)
         (OUT / "files" / wheel_name(name, version)).write_bytes(data)
         built.append({"name": name, "version": version, "file": f"files/{wheel_name(name, version)}",
                       "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "requires": requires,
-                      "requires_cx": requires_cx})
+                      "requires_cx": requires_cx, "code": sorted(sources)})
     (OUT / "built.json").write_text(json.dumps(built, indent=2) + "\n")
     unlisted = sorted(set(extras) - set(market["modules"]) - {"all", "dev", "otel", "valkey", "publish"})
     print(f"Built {len(built)} modules into {OUT}:")

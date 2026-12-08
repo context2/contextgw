@@ -15,9 +15,10 @@ from cx.core.model import CXError, Principal
 from cx.guardrails.authorization import OpaPolicy
 from cx.models.llm import chat
 from cx.providers import resilience
-from cx.providers.apis import JsonConnector
 from cx.providers.resilience import Breaker, CircuitOpen, public_url, request
-from cx.providers.saas import ConfluenceConnector, GitHubConnector
+from cxmodules.confluence import ConfluenceConnector
+from cxmodules.github import GitHubConnector
+from cxmodules.json_api import JsonConnector
 
 from ..conftest import OUTSIDER, Stub
 from .conftest import make_context

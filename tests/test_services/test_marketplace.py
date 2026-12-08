@@ -42,3 +42,15 @@ def test_the_pep503_index_links_each_wheel_with_its_sha256(modules):
     pages = modules._simple(index)
     assert 'href="cx-module-vector/"' in pages["simple/index.html"]
     assert f'href="../../files/w.whl#sha256={"ab" * 32}"' in pages["simple/cx-module-vector/index.html"]
+
+
+def test_connector_modules_carry_their_code_and_cx_does_not(modules):
+    built = {m["name"]: m for m in modules.build()}
+    sharepoint = built["sharepoint"]
+    assert sharepoint["code"] == ["cxmodules/sharepoint.py"] and sharepoint["requires"] == []
+    with zipfile.ZipFile(modules.OUT / sharepoint["file"]) as zf:
+        assert "class SharePointConnector" in zf.read("cxmodules/sharepoint.py").decode()
+        metadata = zf.read("cx_module_sharepoint-0.1.0.dist-info/METADATA").decode()
+    assert "Requires-Dist" not in metadata  # never `cx` itself, which pip could fetch from PyPI
+    assert built["json-api"]["requires"] == ["jsonpath-ng>=1.6"] and built["vector"]["code"] == []
+    assert not (ROOT / "modules" / "providers" / "saas.py").exists()  # the cx wheel ships no connector code

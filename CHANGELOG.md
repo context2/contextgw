@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Connectors other than local folders and console uploads are no longer part of cx. Each is a marketplace module
+  (`github`, `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api`, `sharepoint`, `google-drive`,
+  `s3`, `zendesk`, `servicenow`) whose wheel carries the connector's code, installed only from a marketplace. Install
+  the modules your spaces use before upgrading. A space whose connector module is missing logs which module to install
+  and treats that source as failed, so nothing is deleted. `jsonpath-ng` is no longer a core dependency.
+
 ### Added
 - Connectors that copy permissions from the source: `sharepoint` (SharePoint and OneDrive through Microsoft Graph),
   `google-drive`, `zendesk` (Help Center user segments) and `servicenow` (Knowledge user criteria). A document whose

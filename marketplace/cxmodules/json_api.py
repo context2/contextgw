@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""API providers: any JSON API, mapped to documents with JSONPath."""
+"""Any JSON API, mapped to documents with JSONPath."""
 
 import json
 from collections.abc import Iterator
