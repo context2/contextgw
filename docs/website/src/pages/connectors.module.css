@@ -1,0 +1,80 @@
+.page {
+  padding-top: 3rem;
+  padding-bottom: 4rem;
+}
+
+.lead {
+  max-width: 40rem;
+  font-size: 1.1rem;
+}
+
+.note {
+  color: var(--cx-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin: 2rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid li {
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 12px;
+}
+
+.head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.grid p {
+  margin-bottom: 0.75rem;
+}
+
+.badge {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--ifm-color-primary);
+  border: 1px solid var(--ifm-color-primary);
+  border-radius: 6px;
+}
+
+.grid summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grid pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.grid summary::after {
+  content: '+';
+  margin-left: auto;
+  color: var(--cx-muted);
+}
+
+.grid details[open] summary::after {
+  content: '−';
+}
