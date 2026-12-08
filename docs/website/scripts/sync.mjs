@@ -5,12 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = join(site, '..', '..');
-const repo = 'https://github.com/context2';
+const repo = 'https://github.com/context2/contextgw/blob/main/';
 
 function copy(source, target, frontMatter) {
   const text = readFileSync(join(root, source), 'utf8')
-    .replace(/\]\((?!https?:|#|mailto:)([^)]+)\)/g, () => `](${repo})`)
-    .replace(/https:\/\/github\.com\/context2\/cx(?!\.git)[^)\s>]*/g, repo);
+    .replace(/\]\((?!https?:|#|mailto:)([^)]+)\)/g, (_, path) => `](${repo}${path})`);
   mkdirSync(dirname(join(site, target)), { recursive: true });
   writeFileSync(join(site, target), `---\n${frontMatter}\n---\n\n${text}`);
 }

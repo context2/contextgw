@@ -1,11 +1,12 @@
-<img src="docs/website/static/img/logo.svg" width="96" height="96" align="left" alt="CXT2 logo">
-
-<h1>Context Gateway</h1>
-
-Context your agents are allowed to see. Every result is cited, filtered to what the caller may read, guardrailed and
-sized to a token budget.
-
-<br clear="left">
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/website/static/img/logo-dark.svg">
+    <img src="docs/website/static/img/logo-light.svg" width="96" height="96" alt="Context Gateway logo">
+  </picture>
+  <h1>Context Gateway</h1>
+  <p>Context your agents are allowed to see. Every result is cited, filtered to what the caller may read,<br>
+  guardrailed and sized to a token budget.</p>
+</div>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.0.1-blue" alt="Version 0.0.1">
@@ -19,16 +20,6 @@ sized to a token budget.
 Context Gateway (`cx`) is a self-hosted server between your AI agents and your knowledge. Agents ask over MCP, REST or
 A2A, directly or behind an AI gateway. It implements the Context Interface Specification (CXI, in `CXI.md`), a
 vendor-neutral contract for serving context.
-
-```mermaid
-flowchart LR
-    A[Agents and apps] -->|MCP, REST, A2A| I[Identity]
-    subgraph cx[Context Gateway]
-        I --> P[Policy] --> R[Retrieval] --> G[Guardrails] --> L[Budget and audit]
-    end
-    S[Your sources] -->|sync| X[(Spaces)]
-    R --> X
-```
 
 ## Features
 
