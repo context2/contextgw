@@ -38,7 +38,7 @@ module.exports = {
       items: [
         { type: 'docSidebar', sidebarId: 'docs', label: 'Documentation', position: 'left' },
         { to: '/connectors', label: 'Connectors', position: 'left' },
-        { to: '/docs/reference/specification', label: 'Specification', position: 'left' },
+        { to: '/marketplace', label: 'Marketplace', position: 'left' },
         { to: '/docs/releases', label: 'Releases', position: 'left' },
         { to: '/docs/developers/contributing', label: 'Community', position: 'left' },
         { href: repo, label: 'GitHub', position: 'right' },

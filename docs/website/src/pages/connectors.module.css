@@ -78,3 +78,27 @@
 .grid details[open] summary::after {
   content: '−';
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.filters button {
+  min-height: 40px;
+  padding: 0 0.9rem;
+  font: inherit;
+  color: var(--cx-ink);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed='true'] {
+  color: #18181b;
+  background: var(--cx-accent);
+  border-color: var(--cx-accent);
+}
