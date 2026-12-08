@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Table, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { ArrowDown, ArrowUp, ChevronRight, RefreshCw } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, type Status, useApi, useLive } from '../api';
 import { ErrorBlock, Page, TimeAgo, useGo } from '../ui';
-import { BarList, Donut, Legend, Sparkline, StackedBars } from '../ui/charts';
+import { Donut, Legend, Sparkline, StackedBars } from '../ui/charts';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
 
 const LIMIT = 1000;
@@ -119,11 +119,11 @@ export default function Overview() {
           )}
         </Panel>
         <Panel title="Top agents">
-          {!stats ? <Skeleton height={140} /> : <BarList items={stats.topAgents} color="--cx-chart-1" empty="No agents yet." />}
+          {!stats ? <Skeleton height={140} /> : <TopTable name="Agent" items={stats.topAgents} empty="No agents yet." />}
         </Panel>
         <Panel title="Top spaces">
           {!stats ? <Skeleton height={140} /> : (
-            <BarList items={stats.topSpaces} color="--cx-chart-2" empty="No space searched yet." onOpen={(name) => go('spaces', name)} />
+            <TopTable name="Space" items={stats.topSpaces} empty="No space searched yet." onOpen={(name) => go('spaces', name)} />
           )}
         </Panel>
         <Panel title="Spaces" aside={<Anchor size="xs" onClick={() => go('spaces')}>View all</Anchor>}>
@@ -131,7 +131,7 @@ export default function Overview() {
             : spaces.length === 0 ? <Quiet text="No spaces yet." /> : (
               <Stack gap={2} mx={-8}>
                 {spaces.slice(0, 5).map((space) => (
-                  <Row key={space.space_id} title={space.name ?? space.space_id} meta={`${space.document_count} docs`}
+                  <Row key={space.space_id} title={space.name ?? space.space_id} meta={`${space.document_count} ${space.document_count === 1 ? 'doc' : 'docs'}`}
                     onClick={() => go('spaces', space.space_id)} />
                 ))}
               </Stack>
@@ -161,6 +161,27 @@ export default function Overview() {
         )}
       </Panel>
     </Page>
+  );
+}
+
+function TopTable({ name, items, empty, onOpen }: {
+  name: string; items: { name: string; value: number }[]; empty: string; onOpen?: (name: string) => void;
+}) {
+  if (items.length === 0) return <Quiet text={empty} />;
+  return (
+    <Table verticalSpacing={8} horizontalSpacing={0}>
+      <Table.Thead>
+        <Table.Tr><Table.Th>{name}</Table.Th><Table.Th ta="right">Requests</Table.Th></Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {items.map((item) => (
+          <Table.Tr key={item.name}>
+            <Table.Td>{onOpen ? <Anchor size="sm" onClick={() => onOpen(item.name)}>{item.name}</Anchor> : item.name}</Table.Td>
+            <Table.Td ta="right" className="tabular">{item.value.toLocaleString()}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
   );
 }
 

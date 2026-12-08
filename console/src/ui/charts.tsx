@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { routeHref } from './context';
+import { Group, Stack, Table } from '@mantine/core';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 
 interface Series { name: string; color: string }
@@ -139,7 +139,7 @@ export function Donut({ title, slices, center }: {
   const length = 2 * Math.PI * radius;
   let used = 0;
   return (
-    <div className="split">
+    <Stack align="center" gap="md">
       <svg width={150} height={150} viewBox="0 0 150 150" role="img" aria-labelledby={id}>
         <title id={id}>{title}</title>
         <circle cx={75} cy={75} r={radius} fill="none" strokeWidth={18} style={{ stroke: 'var(--mantine-color-default-hover)' }} />
@@ -158,37 +158,19 @@ export function Donut({ title, slices, center }: {
           <div style={{ textAlign: 'center', lineHeight: 1.2 }}>{center}</div>
         </foreignObject>
       </svg>
-      <ul className="bars" style={{ flex: 1, minWidth: 140 }}>
-        {slices.map((s) => (
-          <li key={s.name} className="bar-head" style={{ margin: 0 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <i className="swatch" style={{ background: fill(s.color) }} />{s.name}
-            </span>
-            <span>{count(s.value)}{total > 0 && <span className="muted"> {Math.round((s.value / total) * 100)}%</span>}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export function BarList({ items, color, empty, onOpen }: {
-  items: { name: string; value: number }[]; color: string; empty: string; onOpen?: (name: string) => void;
-}) {
-  const top = Math.max(1, ...items.map((i) => i.value));
-  if (items.length === 0) return <span className="muted">{empty}</span>;
-  return (
-    <ul className="bars">
-      {items.map((item) => (
-        <li key={item.name}>
-          <div className="bar-head">
-            {onOpen ? <a href={routeHref('spaces', item.name)} onClick={(e) => { e.preventDefault(); onOpen(item.name); }}>{item.name}</a>
-              : <span>{item.name}</span>}
-            <span>{count(item.value)}</span>
-          </div>
-          <div className="bar-track" role="presentation"><div style={{ width: `${(item.value / top) * 100}%`, background: fill(color) }} /></div>
-        </li>
-      ))}
-    </ul>
+      <Table verticalSpacing={8} horizontalSpacing={0}>
+        <Table.Tbody>
+          {slices.map((s) => (
+            <Table.Tr key={s.name}>
+              <Table.Td>
+                <Group gap={8} wrap="nowrap"><i className="swatch" style={{ background: fill(s.color) }} />{s.name}</Group>
+              </Table.Td>
+              <Table.Td ta="right" className="tabular">{count(s.value)}</Table.Td>
+              <Table.Td ta="right" w={64} c="dimmed" className="tabular">{total > 0 ? Math.round((s.value / total) * 100) : 0}%</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Stack>
   );
 }
