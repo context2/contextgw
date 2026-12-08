@@ -9,7 +9,7 @@ curl -s localhost:8080/cx/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.0.7", "components": {"store": "sqlite", "events": "connected"}}
+{"status": "ok", "version": "0.0.8", "components": {"store": "sqlite", "events": "connected"}}
 ```
 
 No token is needed. Optional components report their state (for example `events: connecting` or `connected`), so orchestrators can wait for readiness.

@@ -39,4 +39,4 @@ The container image does not include the web console build. The Compose and Kube
 - Choose a store. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.0.7. APIs and configuration may change before 1.0.
+Context Gateway is at version 0.0.8. APIs and configuration may change before 1.0.

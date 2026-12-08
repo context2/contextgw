@@ -7,36 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-08
+
 ### Added
 - Connectors for GitLab, Jira Cloud, Notion, public Slack channels and websites listed in a sitemap.
 - Token scopes `cx:search`, `cx:read`, `cx:write` and `cx:admin` limit operations (`cx token --scope`).
 - The Docker image includes the web console.
 - `cx eval --compare <setting>=a,b` scores retrieval settings side by side.
-
-### Security
-- Search results no longer carry `metadata.context`, which could return a secret that redaction missed.
-- `cx.yaml` sets `console.allow_install: false`.
-- The marketplace index must be signed (Ed25519) and unexpired: set `console.marketplace_key`, and
-  `MARKETPLACE_SIGNING_KEY` when publishing.
-- The console keeps its token in an HttpOnly, SameSite=Strict cookie instead of `sessionStorage`.
-- The audit log is hash chained, keyed with `AUDIT_KEY` when set. `cx audit-verify` checks it.
-
-### Added
 - An Access page in the console, loading skeletons in place of placeholder dashes, `SECURITY.md`, dependency
   scanning, and a workflow that publishes the image to GHCR on a version tag.
 - `POST /cx/v1/admin/console/explain`: why a caller can or cannot read a document.
-
-### Changed
-- Environment variables drop the `CX_` prefix: `OPA_URL`, `VALKEY_URL`, `OTLP_ENDPOINT`, `PG_DSN`, `NATS_URL`,
-  `QDRANT_URL`, `WEBHOOK_SECRET`, `EGRESS_ALLOW` and `EGRESS_BLOCK_PRIVATE`. `CX_CONFIG`, `CX_TOKEN` and
-  `CX_RESTRICTED_TOKEN` become `GATEWAY_CONFIG`, `GATEWAY_TOKEN` and `GATEWAY_RESTRICTED_TOKEN`. Rename them in
-  existing deployments.
-- The admin group is `admins`, not `cx-admins`. Issue new admin tokens with `--group admins`.
-- The Kubernetes namespace is `cx-system`, and resource and gateway stack names drop the `cx-` prefix.
-- The documentation is a website in `docs/website`, published at https://cxt2.xyz. It replaces the files in `docs/`.
-- The website has a Research section with the paper. Repository links point to `context2/cx`.
-
-### Added
 - An `openai` embedder for any OpenAI-compatible `/embeddings` endpoint, with no extra: it uses `llm.upstream`
   by default, takes `dimensions` to shorten text-embedding-3 vectors, and `hyde: true` embeds each question with a
   short hypothetical answer from `llm.model`.
@@ -46,33 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   input size limits, per-user rate limits, an ONNX injection classifier, safety-classifier and remote guardrails,
   quarantine at ingest, a memory write gate, source trust levels, spotlighting, flags in the audit log, look-alike
   character normalisation, more secret patterns and Presidio mask and hash modes.
-
-### Security
-- `cx.yaml` now also runs `invisible-text`, `markup-sanitizer` and `exfiltration-links`, and rejects flagged memories.
-- Chat passthrough replies are guarded and their tokens count against the quota. Streams are held until complete;
-  `llm.guard_output: false` relays them unchecked.
-- Per-minute rate limits use a sliding window.
-
-### Removed
-- `console.demo` and `/cx/v1/console/demo-token`: the console always signs in with a token. A leftover `demo` key in
-  cx.yaml is ignored.
-
-### Changed
-- Valkey is a core dependency and bundled in `deploy/compose.yaml`. With `CX_VALKEY_URL` set, request counts,
-  rate limits and token quotas are kept in Valkey. `/cx/v1/usage` and the Agents page show requests today.
-- The console is built on Arco Design, in Context Gateway's colours, with dark mode, Arco icons and English text
-  throughout. Modules is now a view of the Marketplace (`#/modules` still works), Knowledge Graph is now Graph, Try
-  Search sits under Connect, and the Guardrails page shows the four layers as a request pipeline.
-- `/console` opens the console without a trailing slash.
-- Background sync can be turned on, off or retimed while the gateway runs.
-- The distribution package is now `cx`, so extras install as `pip install "cx[vector]"`. The product is still
-  Context Gateway. Reinstall an editable checkout (`pip install -e .`) to pick up the new name.
-
-### Fixed
-- A source whose listing comes back empty now has its old documents pruned; a folder source whose folder is
-  missing counts as a failure, so it never deletes anything.
-
-### Added
 - More content guardrails, all pure Python: `invisible-text` (zero-width, Unicode tag and bidi characters),
   `markup-sanitizer` (HTML comments, scripts, styles and hidden elements), `exfiltration-links` (external images,
   `javascript:` and `data:` URLs and payload-carrying links, with `allow_hosts`), `denylist` (`terms`, `patterns`,
@@ -163,6 +116,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   status or logs.
 
 ### Changed
+- Environment variables drop the `CX_` prefix: `OPA_URL`, `VALKEY_URL`, `OTLP_ENDPOINT`, `PG_DSN`, `NATS_URL`,
+  `QDRANT_URL`, `WEBHOOK_SECRET`, `EGRESS_ALLOW` and `EGRESS_BLOCK_PRIVATE`. `CX_CONFIG`, `CX_TOKEN` and
+  `CX_RESTRICTED_TOKEN` become `GATEWAY_CONFIG`, `GATEWAY_TOKEN` and `GATEWAY_RESTRICTED_TOKEN`. Rename them in
+  existing deployments.
+- The admin group is `admins`, not `cx-admins`. Issue new admin tokens with `--group admins`.
+- The Kubernetes namespace is `cx-system`, and resource and gateway stack names drop the `cx-` prefix.
+- The documentation is a website in `docs/website`, published at https://cxt2.xyz. It replaces the files in `docs/`.
+- Repository links point to the `context2` organisation.
+- Valkey is a core dependency and bundled in `deploy/compose.yaml`. With `CX_VALKEY_URL` set, request counts,
+  rate limits and token quotas are kept in Valkey. `/cx/v1/usage` and the Agents page show requests today.
+- The console is built on Arco Design, in Context Gateway's colours, with dark mode, Arco icons and English text
+  throughout. Modules is now a view of the Marketplace (`#/modules` still works), Knowledge Graph is now Graph, Try
+  Search sits under Connect, and the Guardrails page shows the four layers as a request pipeline.
+- `/console` opens the console without a trailing slash.
+- Background sync can be turned on, off or retimed while the gateway runs.
+- The distribution package is now `cx`, so extras install as `pip install "cx[vector]"`. The product is still
+  Context Gateway. Reinstall an editable checkout (`pip install -e .`) to pick up the new name.
 - `capabilities` and `health` no longer report a specification version.
 - Timeouts: 5 seconds for JWKS fetches (was 30), 10 seconds for the Qdrant client, a 10-second connect timeout for
   Postgres (with `pool_pre_ping`) and for the chat passthrough upstream.
@@ -171,6 +141,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Connector failures are logged as one redacted line instead of a traceback, since provider errors can quote
   credentialed URLs.
 - LLM errors no longer echo the upstream's error text.
+
+### Fixed
+- A source whose listing comes back empty now has its old documents pruned; a folder source whose folder is
+  missing counts as a failure, so it never deletes anything.
+- The bundled OPA policy loads, and the gateway Compose stacks include the services they depend on.
+- Documentation pages open directly at their URLs.
+
+### Removed
+- `console.demo` and `/cx/v1/console/demo-token`: the console always signs in with a token. A leftover `demo` key in
+  cx.yaml is ignored.
+
+### Security
+- Search results no longer carry `metadata.context`, which could return a secret that redaction missed.
+- `cx.yaml` sets `console.allow_install: false`.
+- The marketplace index must be signed (Ed25519) and unexpired: set `console.marketplace_key`, and
+  `MARKETPLACE_SIGNING_KEY` when publishing.
+- The console keeps its token in an HttpOnly, SameSite=Strict cookie instead of `sessionStorage`.
+- The audit log is hash chained, keyed with `AUDIT_KEY` when set. `cx audit-verify` checks it.
+- `cx.yaml` now also runs `invisible-text`, `markup-sanitizer` and `exfiltration-links`, and rejects flagged memories.
+- Chat passthrough replies are guarded and their tokens count against the quota. Streams are held until complete;
+  `llm.guard_output: false` relays them unchecked.
+- Per-minute rate limits use a sliding window.
 
 ## [0.0.7] - 2026-11-19
 
@@ -393,7 +385,9 @@ The first release of cx, a context gateway for AI agents.
 - SQL tables cover CSV files in local knowledge folders, with access checked per file.
 - SQLite supports a single writer. Use Postgres or Qdrant for multiple replicas.
 
-[Unreleased]: https://github.com/context2/cx/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/context2/cx/compare/v0.0.8...HEAD
+[0.0.8]: https://github.com/context2/cx/compare/v0.0.7...v0.0.8
+[0.0.7]: https://github.com/context2/cx/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/context2/cx/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/context2/cx/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/context2/cx/compare/v0.0.3...v0.0.4
