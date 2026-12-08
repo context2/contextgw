@@ -1,7 +1,7 @@
 import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {
-  siCloudflare, siConfluence, siDocker, siGithub, siGitlab, siGooglecloudstorage, siGoogledrive, siJaeger, siJira, siKong,
+  siCloudflare, siConfluence, siDocker, siGithub, siGitlab, siGoogledrive, siJaeger, siJira, siKong,
   siKubernetes, siMinio, siModelcontextprotocol, siNatsdotio, siNotion, siOpentelemetry, siPostgresql, siQdrant,
   siSqlite, siZendesk,
 } from 'simple-icons';
@@ -15,7 +15,6 @@ const ITEMS = [
   ['Jaeger', siJaeger], ['Docker', siDocker], ['Kubernetes', siKubernetes], ['Kong', siKong], ['GitHub', siGithub],
   ['GitLab', siGitlab], ['Confluence', siConfluence], ['Jira', siJira], ['Notion', siNotion],
   ['Google Drive', siGoogledrive], ['Zendesk', siZendesk], ['Cloudflare R2', siCloudflare], ['MinIO', siMinio],
-  ['Google Cloud Storage', siGooglecloudstorage],
 ];
 
 function Mark({ icon }) {
@@ -29,11 +28,17 @@ export default function Logos() {
     <section className={styles.logos} aria-labelledby="works-with">
       <div className="container">
         <h2 id="works-with">Works with</h2>
-        <ul>
-          {ITEMS.map(([name, icon]) => (
-            <li key={name}><Mark icon={icon} /><span>{name}</span></li>
-          ))}
-        </ul>
+        <div className={styles.window}>
+          <div className={styles.track}>
+            {[false, true].map((copy) => (
+              <ul key={String(copy)} aria-hidden={copy || undefined}>
+                {ITEMS.map(([name, icon]) => (
+                  <li key={name}><Mark icon={icon} /><span>{name}</span></li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

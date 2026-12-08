@@ -1,5 +1,5 @@
 .logos {
-  padding: 1.75rem 0;
+  padding: 1.5rem 0;
   text-align: center;
   border-bottom: 1px solid var(--cx-border);
 }
@@ -11,25 +11,47 @@
   color: var(--cx-muted);
 }
 
-.logos ul {
+.window {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+.track {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem 2rem;
+  width: max-content;
+  animation: slide 50s linear infinite;
+}
+
+.window:hover .track {
+  animation-play-state: paused;
+}
+
+@keyframes slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.track ul {
+  display: flex;
+  gap: 2.5rem;
   margin: 0;
-  padding: 0;
+  padding: 0 2.5rem 0 0;
   list-style: none;
 }
 
-.logos li {
+.track li {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
+  margin: 0;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--cx-muted);
 }
 
-.logos img {
+.track img {
   filter: grayscale(1);
 }
 
@@ -38,27 +60,26 @@
     padding: 1.25rem 0;
   }
 
-  .logos ul {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 0.5rem;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 85%, transparent);
+  .track ul {
+    gap: 1.75rem;
+    padding-right: 1.75rem;
   }
 
-  .logos li {
-    flex: none;
-    padding: 0.5rem 0.85rem;
+  .track li {
     font-size: 0.85rem;
-    white-space: nowrap;
-    border: 1px solid var(--cx-border);
-    border-radius: 999px;
-    scroll-snap-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    overflow-x: auto;
   }
 
-  .logos li:last-child {
-    margin-right: 3rem;
+  .track {
+    animation: none;
+  }
+
+  .track ul[aria-hidden] {
+    display: none;
   }
 }
