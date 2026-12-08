@@ -408,19 +408,19 @@
       "name": "vector",
       "title": "Vector Search",
       "description": "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "onnx",
       "title": "Small Models",
       "description": "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "train",
       "title": "Embedding Fine-Tuning",
       "description": "Fine-tune the embedding model on your own knowledge with cx train.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "postgres",
@@ -444,7 +444,7 @@
       "name": "tiktoken",
       "title": "Exact Token Counts",
       "description": "Count tokens with OpenAI's tokenizer, so token budgets are exact.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "multilingual",
@@ -480,7 +480,7 @@
       "name": "conformance",
       "title": "Conformance Kit",
       "description": "Check any context provider for discovery, schemas, errors, auth and isolation.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "github",
