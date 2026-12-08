@@ -442,13 +442,19 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .path > i[data-state='ok'] { background: rgb(var(--cx-success)); }
 .path > i[data-state='no'] { background: repeating-linear-gradient(90deg, rgb(var(--cx-danger)) 0 6px, transparent 6px 12px); }
 
-/* Connect: one tile per way in */
-.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.mantine-Tabs-tab.way { border: 1px solid var(--app-border); border-radius: 8px; text-align: left; justify-content: flex-start; }
-.mantine-Tabs-tab.way b, .mantine-Tabs-tab.way span span { display: block; }
-.mantine-Tabs-tab.way span { font-size: 12px; font-weight: 400; color: var(--app-muted); white-space: normal; }
-.mantine-Tabs-tab.way b { font-size: 14px; color: var(--mantine-color-text); }
-.mantine-Tabs-tab.way[data-active] { border-color: var(--mantine-color-anchor); box-shadow: inset 0 0 0 1px var(--mantine-color-anchor); }
+/* Connect: one tile per way in, icon beside its name and who it is for */
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 600px) { .ways { grid-template-columns: minmax(0, 1fr); } }
+.mantine-Tabs-tab.way { align-items: center; justify-content: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--app-border);
+  border-radius: 10px; text-align: left; white-space: normal; transition: border-color 140ms, background 140ms; }
+.mantine-Tabs-tab.way:hover { border-color: var(--mantine-color-anchor); background: transparent; }
+.way .mantine-Tabs-tabSection { margin: 0; }
+.way .mantine-Tabs-tabLabel { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.way b { font-size: 14px; line-height: 1.3; color: var(--mantine-color-text); }
+.way small { font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--app-muted); }
+.way-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--mantine-color-default-hover); color: var(--app-muted); }
+.mantine-Tabs-tab.way[data-active] { border-color: var(--mantine-color-anchor); background: color-mix(in srgb, var(--mantine-color-anchor) 9%, transparent); }
+.way[data-active] .way-icon { background: var(--mantine-color-anchor); color: var(--app-surface); }
 .split-box.boxed { scroll-margin-top: 68px; }
 
 /* Periwinkle card edge */

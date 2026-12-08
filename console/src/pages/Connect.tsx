@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Code, Group, MultiSelect, Select, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
-import { Braces, ExternalLink, Globe, KeyRound } from '../icons';
+import { Bot, Braces, ExternalLink, Globe, KeyRound, Network, Plug } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
 import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
@@ -19,8 +19,8 @@ const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
 ];
 
 const WAYS = [
-  { id: 'mcp', title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', title: 'REST', text: 'Services and scripts' },
-  { id: 'gateway', title: 'AI gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', title: 'A2A', text: 'Agent to agent' },
+  { id: 'mcp', icon: Plug, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: Braces, title: 'REST', text: 'Services and scripts' },
+  { id: 'gateway', icon: Network, title: 'AI gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: Bot, title: 'A2A', text: 'Agent to agent' },
 ];
 
 export default function Connect() {
@@ -142,7 +142,9 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
     <Tabs defaultValue="mcp" variant="unstyled">
       <Tabs.List className="ways">
         {WAYS.map((w) => (
-          <Tabs.Tab key={w.id} value={w.id} className="way"><b>{w.title}</b><span>{w.text}</span></Tabs.Tab>
+          <Tabs.Tab key={w.id} value={w.id} className="way" leftSection={<span className="way-icon"><w.icon size={22} /></span>}>
+            <b>{w.title}</b><small>{w.text}</small>
+          </Tabs.Tab>
         ))}
       </Tabs.List>
       {pane('mcp', <>
