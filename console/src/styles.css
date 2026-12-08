@@ -197,13 +197,6 @@ body {
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--app-muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .spark { display: block; width: 100%; height: 32px; margin-top: 8px; }
-.split { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-.bars { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.bar-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 6px; }
-.bar-head > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mantine-color-text); text-decoration: none; }
-.bar-head > :last-child { font-variant-numeric: tabular-nums; color: var(--app-muted); }
-.bar-track { height: 6px; border-radius: 3px; background: var(--mantine-color-default-hover); overflow: hidden; }
-.bar-track > div { height: 100%; border-radius: 3px; }
 
 /* Command palette */
 .palette-scrim { position: fixed; inset: 0; z-index: 400; display: flex; justify-content: center; align-items: flex-start;
