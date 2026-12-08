@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 gateway=$1 compose="deploy/gateways/$gateway/compose.yaml" cx=${CXT:-.venv/bin/cx}
 token=$($cx token dev-assistant --group engineering)
 json=(-H 'content-type: application/json' -H 'accept: application/json, text/event-stream')
-trap 'docker compose -f "$compose" down >/dev/null 2>&1' EXIT
+trap 'code=$?; [ $code = 0 ] || docker compose -f "$compose" logs --tail 40; docker compose -f "$compose" down >/dev/null 2>&1; exit $code' EXIT
 docker compose -f "$compose" up -d --build --wait >/dev/null
 
 case $gateway in
