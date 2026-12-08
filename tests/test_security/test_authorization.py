@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""0.0.7 · 2. Authorization: space and document ACLs, delegation, groups, fail-closed policy, revocation, isolation
+"""Authorization: space and document ACLs, delegation, groups, fail-closed policy, revocation, isolation
 before ranking, and cross-space and cross-tenant attempts. Each test runs on every available storage backend."""
 import json
 import threading

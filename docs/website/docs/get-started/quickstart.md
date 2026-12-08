@@ -18,8 +18,8 @@ The repository opens at release, so this clone command works from then.
 :::
 
 ```bash
-git clone https://github.com/context2/cx.git
-cd cx
+git clone https://github.com/context2/contextgw.git
+cd contextgw
 python3 -m venv .venv
 .venv/bin/pip install -e ".[onnx,documents,tiktoken]"
 ```
@@ -50,7 +50,7 @@ curl -s localhost:8080/cx/v1/health
 Expected result:
 
 ```json
-{"status":"ok","version":"0.0.8","components":{"store":"sqlite"}}
+{"status":"ok","version":"0.0.1","components":{"store":"sqlite"}}
 ```
 
 ## 4. Get a token and search

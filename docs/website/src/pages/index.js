@@ -7,7 +7,7 @@ import Logos from '@site/src/components/Logos';
 import { MobileArchitecture, MobileResults, MobileTasks } from '@site/src/components/Mobile';
 import styles from './index.module.css';
 
-const install = `git clone https://github.com/context2/cx.git && cd cx
+const install = `git clone https://github.com/context2/contextgw.git && cd contextgw
 docker compose -f deploy/compose.yaml up --build`;
 
 const request = `curl -s localhost:8080/cx/v1/search \\

@@ -11,8 +11,8 @@ The repository opens at release, so this clone command works from then.
 :::
 
 ```bash
-git clone https://github.com/context2/cx.git
-cd cx
+git clone https://github.com/context2/contextgw.git
+cd contextgw
 make install          # python3 -m venv .venv, then pip install -e ".[dev]"
 .venv/bin/cx serve    # REST, MCP and the console on :8080
 ```

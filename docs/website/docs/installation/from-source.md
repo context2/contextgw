@@ -15,8 +15,8 @@ The repository opens at release, so this clone command works from then.
 :::
 
 ```bash
-git clone https://github.com/context2/cx.git
-cd cx
+git clone https://github.com/context2/contextgw.git
+cd contextgw
 python3 -m venv .venv
 ```
 
@@ -43,7 +43,7 @@ For development, `make install` creates `.venv` with the `dev` extra.
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"` and `"version":"0.0.8"`.
+The result contains `"status":"ok"` and `"version":"0.0.1"`.
 
 `cx` with no command also starts the server.
 

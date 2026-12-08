@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""0.0.7 · 4. Security auditing: successes and denials, agent and user attribution, policy decisions, and no
+"""Security auditing: successes and denials, agent and user attribution, policy decisions, and no
 sensitive data in the log. Each test runs on every available storage backend."""
 import json
 from datetime import UTC, datetime, timedelta

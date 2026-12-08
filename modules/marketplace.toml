@@ -10,7 +10,7 @@
 # `probe` is the import that shows a feature module is installed; a code module's probe is its own code.
 
 [defaults]
-requires_cx = ">=0.0.7,<0.1"  # Context Gateway versions the modules work with
+requires_cx = ">=0.0.1,<0.1"  # Context Gateway versions the modules work with
 
 # Platforms each module's dependency lock is resolved for when it is published (scripts/modules.py upload). A gateway
 # on a platform no lock covers refuses to install that module rather than install an incomplete set of packages.

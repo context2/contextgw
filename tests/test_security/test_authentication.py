@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""0.0.7 · 1. Authentication: signatures, key rotation, expiry, issuer, audience, delegation and spoofing."""
+"""Authentication: signatures, key rotation, expiry, issuer, audience, delegation and spoofing."""
 import base64
 import hashlib
 import hmac

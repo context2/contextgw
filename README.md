@@ -8,7 +8,7 @@ sized to a token budget.
 <br clear="left">
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.8-blue" alt="Version 0.0.8">
+  <img src="https://img.shields.io/badge/version-0.0.1-blue" alt="Version 0.0.1">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python 3.11 or newer">
   <img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP over streamable HTTP">
   <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0 license">
@@ -91,7 +91,7 @@ the console's Marketplace page when you need it, so the core install stays small
 
 ## Status
 
-Version 0.0.8. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
+Version 0.0.1. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
 
 ## Contributing
 
