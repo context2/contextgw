@@ -3,6 +3,7 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
 import { Access, Architecture } from '@site/src/components/Diagrams';
+import Logos from '@site/src/components/Logos';
 import styles from './index.module.css';
 
 const install = `git clone https://github.com/context2/cx.git && cd cx
@@ -107,6 +108,7 @@ export default function Home() {
           <Access />
         </div>
       </header>
+      <Logos />
 
       <main className={`container ${styles.page}`}>
         <section className={styles.sits}>
