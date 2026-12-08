@@ -1,15 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Avatar, Badge, Button, Group, Menu, Popover, Stack, Text, Tooltip, UnstyledButton,
+import { ActionIcon, Badge, Button, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { type ReactNode, useEffect } from 'react';
-import { type Health, session, useApi } from '../api';
-import { BookOpen, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from '../icons';
+import { type ReactNode, useState } from 'react';
+import { session } from '../api';
+import { BookOpen, ChevronDown, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
-import type { Tone } from './status';
+import { Orb } from './Orb';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
+const CLOSED = 'cx-nav-closed';
 
 export function Sidebar(props: {
   groups: NavGroup[]; pages: NavPage[]; active: string; collapsed: boolean; overlay: boolean;
@@ -17,27 +18,39 @@ export function Sidebar(props: {
 }) {
   const { collapsed } = props;
   const toggle = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  const [closed, setClosed] = useState<string[]>(() => JSON.parse(localStorage.getItem(CLOSED) ?? '[]'));
+  const flip = (id: string) => setClosed((now) => {
+    const next = now.includes(id) ? now.filter((g) => g !== id) : [...now, id];
+    localStorage.setItem(CLOSED, JSON.stringify(next));
+    return next;
+  });
   return (
     <div className="nav-slot">
       <aside className="nav" data-collapsed={collapsed || undefined} data-open={props.overlay || undefined}>
-        <a className="nav-brand" href={routeHref('overview')} aria-label="Context Gateway home">
-          <Logo size={22} wordmark={!collapsed} />
-        </a>
         <nav className="nav-scroll" aria-label="Console">
-          {props.groups.map((group) => (
-            <div key={group.id} role="group" aria-label={group.label || 'Home'}>
-              {group.label && <div className="nav-heading">{group.label}</div>}
-              {props.pages.filter((p) => p.group === group.id).map((p) => (
-                <Tooltip key={p.id} label={p.label} position="right" disabled={!collapsed}>
-                  <a href={routeHref(p.id)} className="nav-item" aria-current={props.active === p.id ? 'page' : undefined}
-                    aria-label={collapsed ? p.label : undefined}
-                    onClick={(e) => { e.preventDefault(); props.onGo(p.id); }}>
-                    {p.icon}{!collapsed && p.label}
-                  </a>
-                </Tooltip>
-              ))}
-            </div>
-          ))}
+          {props.groups.map((group) => {
+            const pages = props.pages.filter((p) => p.group === group.id);
+            // The group holding the open page never hides it
+            const shut = !collapsed && closed.includes(group.id) && !pages.some((p) => p.id === props.active);
+            return (
+              <div key={group.id} role="group" aria-label={group.label || 'Home'} className="nav-group">
+                {group.label && (collapsed ? <hr className="nav-rule" /> : (
+                  <button type="button" className="nav-heading" aria-expanded={!shut} onClick={() => flip(group.id)}>
+                    {group.label}<ChevronDown size={14} />
+                  </button>
+                ))}
+                {!shut && pages.map((p) => (
+                  <Tooltip key={p.id} label={p.label} position="right" disabled={!collapsed}>
+                    <a href={routeHref(p.id)} className="nav-item" aria-current={props.active === p.id ? 'page' : undefined}
+                      aria-label={collapsed ? p.label : undefined}
+                      onClick={(e) => { e.preventDefault(); props.onGo(p.id); }}>
+                      {p.icon}{!collapsed && p.label}
+                    </a>
+                  </Tooltip>
+                ))}
+              </div>
+            );
+          })}
         </nav>
         <div className="nav-foot">
           <Tooltip label={toggle} position="right" disabled={!collapsed}>
@@ -51,34 +64,11 @@ export function Sidebar(props: {
   );
 }
 
-export function HealthPill() {
-  const health = useApi<Health>('/health');
-  useEffect(() => {
-    const timer = setInterval(health.refresh, 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  const h = health.data;
-  const tone: Tone = health.error ? 'danger' : !h ? 'neutral' : h.status === 'ok' ? 'success' : 'warning';
-  const text = health.error ? 'Unreachable' : !h ? 'Checking' : h.status === 'ok' ? 'Operational' : 'Degraded';
+export function Brand() {
   return (
-    <Popover position="bottom-end" width={260}>
-      <Popover.Target>
-        <button type="button" className="health" aria-label={`Gateway status: ${text}`}>
-          <i className={`dot tone-${tone}`} aria-hidden="true" />{text}
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Text size="xs" c="dimmed" mb={8}>Gateway</Text>
-        {health.error ? <Text size="sm">{health.error}</Text> : h && (
-          <Stack gap={6}>
-            <Group justify="space-between"><Text size="sm">Version</Text><Text size="sm" className="mono">{h.version}</Text></Group>
-            {Object.entries(h.components).map(([name, state]) => (
-              <Group key={name} justify="space-between"><Text size="sm" tt="capitalize">{name}</Text><Text size="sm">{String(state)}</Text></Group>
-            ))}
-          </Stack>
-        )}
-      </Popover.Dropdown>
-    </Popover>
+    <a className="brand" href={routeHref('overview')} aria-label="Context Gateway home">
+      <Logo size={24} />
+    </a>
   );
 }
 
@@ -113,9 +103,9 @@ export function AccountMenu({ compact }: { compact: boolean }) {
   return (
     <Menu width={240}>
       <Menu.Target>
-        <UnstyledButton aria-label="Account menu" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px', borderRadius: 6 }}>
-          <Avatar size={26} radius="xl" color="lime" variant="filled">{subject.charAt(0).toUpperCase()}</Avatar>
-          {!compact && <Text size="sm" maw={140} truncate>{subject}</Text>}
+        <UnstyledButton aria-label="Account menu" className="account">
+          <Orb name={subject} />
+          {!compact && <><Text size="sm" fw={600} maw={140} truncate>{subject}</Text><ChevronDown size={14} /></>}
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
