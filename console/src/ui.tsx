@@ -4,7 +4,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Copy, RefreshCw, Search } from './icons';
+import { ArrowDown, ArrowUp, Check, Copy, Info, RefreshCw, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 
@@ -12,7 +12,8 @@ export const useGo = () => useContext(Navigation);
 
 export function useTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} / CXT2`;
+    // The landing pages carry the product name; every other tab carries only its page
+    document.title = title === 'Overview' || title === 'Sign in' ? 'CXT2 Context Gateway' : title;
   }, [title]);
 }
 
@@ -127,6 +128,31 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
       <div className="stat-label">{label}</div>
       <div className="stat-value" data-text={text || undefined} title={typeof value === 'string' ? value : undefined}>{value}</div>
       {hint && <div className="stat-hint">{hint}</div>}
+    </Card>
+  );
+}
+
+// Headline figures in one card, a rule between each; an item with onClick opens what it counts
+export function Summary({ items }: { items: { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void }[] }) {
+  return (
+    <Card className="summary">
+      <h2>Summary</h2>
+      <div className="summary-row">
+        {items.map((item) => (
+          <div key={item.label} className="summary-item">
+            <span className="summary-label">
+              {item.label}
+              <Tooltip label={item.info} multiline maw={260}>
+                <span tabIndex={0} role="img" aria-label={item.info}><Info size={14} /></span>
+              </Tooltip>
+            </span>
+            <span className="summary-value">
+              {item.onClick ? <button type="button" onClick={item.onClick} aria-label={`Open ${item.label}`}>{item.value}</button> : item.value}
+              {item.extra}
+            </span>
+          </div>
+        ))}
+      </div>
     </Card>
   );
 }
