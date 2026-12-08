@@ -6,7 +6,7 @@ RUN pnpm install --frozen-lockfile
 COPY console ./
 RUN pnpm build
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
