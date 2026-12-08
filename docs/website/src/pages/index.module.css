@@ -38,6 +38,7 @@
   display: grid;
   grid-template-columns: 18rem minmax(0, 1fr);
   gap: 0 3rem;
+  align-items: center;
   margin-top: 3.5rem;
 }
 
@@ -64,30 +65,10 @@
   font-size: 0.9rem;
 }
 
-.tasks {
-  margin: 1rem 0 0;
-}
-
-.tasks > div {
-  display: grid;
-  grid-template-columns: 18rem minmax(0, 1fr);
-  gap: 0 1.5rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--cx-border);
-}
-
-.tasks dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.25rem;
-  margin: 0;
-}
-
 @media (max-width: 996px) {
   .heroGrid,
   .sits,
-  .responses,
-  .tasks > div {
+  .responses {
     grid-template-columns: minmax(0, 1fr);
   }
 }

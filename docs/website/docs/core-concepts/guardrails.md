@@ -1,6 +1,10 @@
 ---
+mdx:
+  format: mdx
 title: Guardrails
 ---
+
+import { GuardrailFan } from '@site/src/components/Fan';
 
 Context Gateway applies fixed code rules first and model checks second, on top of access control. Retrieved content is always treated as untrusted data.
 
@@ -9,6 +13,10 @@ Detectors only flag or redact what they recognise. Published adaptive attacks ev
 :::
 
 ## Where guardrails apply
+
+<GuardrailFan />
+
+Content checks run after retrieval, and replies are checked again on the chat passthrough.
 
 ```mermaid
 flowchart LR

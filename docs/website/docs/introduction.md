@@ -1,7 +1,11 @@
 ---
+mdx:
+  format: mdx
 title: Introduction
 slug: /
 ---
+
+import Cards from '@site/src/components/Cards';
 
 Context Gateway (`cx`) is an open-source context gateway for AI agents, from CXT2. Agents ask it for knowledge. It answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It also remembers what users tell their agents.
 
@@ -18,14 +22,14 @@ flowchart LR
 
 ## Why use it
 
-| Property | What it means |
-|---|---|
-| Isolation before ranking | Access is enforced inside every store query, so hidden documents never shape results or scores. |
-| Delegation as intersection | An agent acting for a user sees only what both may read. |
-| Hybrid retrieval | Keyword and vector search with small int8 models, reranking, freshness and a knowledge graph. |
-| Guardrails | Secret and PII redaction, prompt-injection flags, per-space chains and a bundled Open Policy Agent policy. |
-| Memory, versions and audit | Per-agent memory, rollback to any kept space version, and an audit record for reads and denials. |
-| Pluggable | Stores, connectors, parsers, models and policies are chosen in `cx.yaml`. |
+<Cards items={[
+  { icon: 'grants', title: 'Isolation before ranking', text: 'Access is enforced inside every store query, so hidden documents never shape results or scores.' },
+  { icon: 'pii-redaction', title: 'Delegation as intersection', text: 'An agent acting for a user sees only what both may read.' },
+  { icon: 'cross-encoder', title: 'Hybrid retrieval', text: 'Keyword and vector search with small int8 models, reranking, freshness and a knowledge graph.' },
+  { icon: 'secrets-redaction', title: 'Guardrails', text: 'Secret and PII redaction, prompt-injection flags, per-space chains and a bundled Open Policy Agent policy.' },
+  { icon: 'verbatim-memory', title: 'Memory, versions and audit', text: 'Per-agent memory, rollback to any kept space version, and an audit record for reads and denials.' },
+  { icon: 'links', title: 'Pluggable', text: 'Stores, connectors, parsers, models and policies are chosen in cx.yaml.' },
+]} />
 
 ## Try it
 
@@ -45,8 +49,8 @@ Context Gateway is at an early version (0.0.x). APIs and configuration may chang
 
 ## Where to go next
 
-- [Architecture](core-concepts/architecture.md): components, request flow and plug points.
-- [Concepts](core-concepts/concepts.md): the vocabulary used across these pages.
-- [Features and use cases](key-features/features.md).
-- [Quickstart](get-started/quickstart.md) and [installation options](installation/overview.md).
-- [Troubleshooting](troubleshooting.md) and [FAQ](faq.md).
+<Cards items={[
+  { icon: 'links', title: 'Architecture', text: 'Components, request flow and plug points.', to: '/docs/core-concepts/architecture' },
+  { icon: 'files', title: 'Concepts', text: 'The vocabulary used across these pages.', to: '/docs/core-concepts/concepts' },
+  { icon: 'safety-classifier', title: 'Features and use cases', text: 'What it does, and when to reach for it.', to: '/docs/key-features/features' },
+]} />

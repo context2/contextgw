@@ -2,9 +2,11 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
-import { Access, Architecture } from '@site/src/components/Diagrams';
+import { Architecture } from '@site/src/components/Diagrams';
+import Cards from '@site/src/components/Cards';
+import Fan, { GuardrailFan } from '@site/src/components/Fan';
 import Logos from '@site/src/components/Logos';
-import { MobileArchitecture, MobileResults, MobileTasks } from '@site/src/components/Mobile';
+import { MobileArchitecture, MobileResults } from '@site/src/components/Mobile';
 import styles from './index.module.css';
 
 const install = `git clone https://github.com/context2/contextgw.git && cd contextgw
@@ -61,29 +63,27 @@ const responses = [
   },
 ];
 
-const tasks = [
-  ['Try it on the sample documents', [['Quickstart', '/docs/get-started/quickstart']]],
-  ['Index your own files', [['First space', '/docs/get-started/first-space'], ['Connectors', '/docs/userguide/connectors']]],
-  ['Connect an agent or app', [
-    ['MCP', '/docs/userguide/mcp'],
-    ['REST', '/docs/userguide/rest'],
-    ['A2A', '/docs/userguide/a2a'],
-    ['AI gateways', '/docs/userguide/ai-gateways'],
-  ]],
-  ['Control who reads what', [
-    ['Identity and access', '/docs/core-concepts/identity-and-access'],
-    ['Policy', '/docs/administrator/policy'],
-    ['Guardrails', '/docs/core-concepts/guardrails'],
-  ]],
-  ['Deploy it', [
-    ['Docker Compose', '/docs/installation/docker-compose'],
-    ['Kubernetes', '/docs/installation/kubernetes'],
-    ['From source', '/docs/installation/from-source'],
-  ]],
-  ['Understand the design', [
-    ['Architecture', '/docs/core-concepts/architecture'],
-    ['CXI specification', '/docs/reference/specification'],
-  ]],
+const CALLERS = [
+  { title: 'Over MCP', text: 'Claude, Cursor, VS Code', icon: 'remote', to: '/docs/userguide/mcp' },
+  { title: 'Over REST', text: 'Services and scripts', icon: 'json', to: '/docs/userguide/rest' },
+  { title: 'Over A2A', text: 'Agent to agent', icon: 'conversation', to: '/docs/userguide/a2a' },
+  { title: 'Behind a gateway', text: 'Kong, WSO2, agentgateway', icon: 'links', to: '/docs/userguide/ai-gateways' },
+];
+
+const FEATURES = [
+  { icon: 'grants', title: 'Isolation before ranking', text: 'Access is enforced inside every store query, so hidden documents never shape results.', to: '/docs/core-concepts/identity-and-access' },
+  { icon: 'pii-redaction', title: 'Delegation as intersection', text: 'An agent acting for a user sees only what both may read.', to: '/docs/tutorials/delegated-access' },
+  { icon: 'cross-encoder', title: 'Hybrid retrieval', text: 'Keyword and vector search, reranking, freshness and a knowledge graph.', to: '/docs/core-concepts/retrieval' },
+  { icon: 'secrets-redaction', title: 'Guardrails', text: 'Secrets and personal data redaction, prompt injection flags, per-space chains.', to: '/docs/core-concepts/guardrails' },
+  { icon: 'verbatim-memory', title: 'Memory and versions', text: 'Per-agent memory, and rollback to any kept version of a space.', to: '/docs/userguide/memory' },
+  { icon: 'eval-and-train', title: 'Audit and limits', text: 'A record for every read and denial, with rate limits and token budgets.', to: '/docs/administrator/observability' },
+];
+
+const NEXT = [
+  { icon: 'upload', title: 'Index your own files', text: 'Create a space and fill it.', links: [['First space', '/docs/get-started/first-space'], ['Connectors', '/docs/userguide/connectors']] },
+  { icon: 'remote', title: 'Connect an agent', text: 'Over any of four protocols.', links: [['MCP', '/docs/userguide/mcp'], ['REST', '/docs/userguide/rest'], ['A2A', '/docs/userguide/a2a']] },
+  { icon: 'grants', title: 'Control who reads what', text: 'Grants, document lists and policy.', links: [['Access', '/docs/core-concepts/identity-and-access'], ['Policy', '/docs/administrator/policy']] },
+  { icon: 'files', title: 'Deploy it', text: 'On one host or a cluster.', links: [['Compose', '/docs/installation/docker-compose'], ['Kubernetes', '/docs/installation/kubernetes'], ['Source', '/docs/installation/from-source']] },
 ];
 
 export default function Home() {
@@ -100,41 +100,49 @@ export default function Home() {
               what the caller is allowed to read. Open source, Apache-2.0.
             </p>
             <div className={styles.actions}>
-              <Link className="button button--primary" to="/docs/get-started/quickstart">Quickstart</Link>
-              <Link className="button button--outline button--secondary" href="https://github.com/context2/contextgw">GitHub</Link>
+              <Link className="button button--primary button--lg" to="/docs/get-started/quickstart">Quickstart</Link>
+              <Link className="button button--outline button--secondary button--lg" href="https://github.com/context2/contextgw">GitHub</Link>
             </div>
             <div className={styles.desktop}>
               <CodeBlock language="bash">{install}</CodeBlock>
               <p>The repository opens at release.</p>
             </div>
           </div>
-          <Access />
+          <Fan label="Ways to connect" source={['Your agent', 'Asks with its token']} items={CALLERS} />
         </div>
       </header>
       <Logos />
 
       <main className={`container ${styles.page}`}>
-        <div className={styles.desktop}>
+        <h2>What you get</h2>
+        <Cards items={FEATURES} />
+
         <section className={styles.sits}>
           <div>
-            <h2>Architecture</h2>
-            <p>Where Context Gateway sits, and how one request travels through it.</p>
+            <h2>Four layers of guardrails</h2>
+            <p>Every request passes them in order. A check that cannot run denies the request.</p>
+            <Link to="/docs/core-concepts/guardrails">How guardrails work</Link>
           </div>
-          <Architecture />
+          <GuardrailFan />
         </section>
 
-        <h2>The same search from two callers</h2>
-        <p>Both send this request against the sample documents. Only the token differs.</p>
-        <CodeBlock language="bash">{request}</CodeBlock>
-        <div className={styles.responses}>
-          {responses.map((r) => (
-            <CodeBlock key={r.title} language="json" title={r.title}>{r.code}</CodeBlock>
-          ))}
-        </div>
-        <p className={styles.note}>
-          The finance token has no grant on the engineering space, so it gets company documents only. The responses are
-          trimmed.
-        </p>
+        <div className={styles.desktop}>
+          <h2>Architecture</h2>
+          <p>Where Context Gateway sits, and how one request travels through it.</p>
+          <Architecture />
+
+          <h2>The same search from two callers</h2>
+          <p>Both send this request against the sample documents. Only the token differs.</p>
+          <CodeBlock language="bash">{request}</CodeBlock>
+          <div className={styles.responses}>
+            {responses.map((r) => (
+              <CodeBlock key={r.title} language="json" title={r.title}>{r.code}</CodeBlock>
+            ))}
+          </div>
+          <p className={styles.note}>
+            The finance token has no grant on the engineering space, so it gets company documents only. The responses are
+            trimmed.
+          </p>
         </div>
 
         <div className={styles.mobile}>
@@ -146,17 +154,7 @@ export default function Home() {
         </div>
 
         <h2>Where to go next</h2>
-        <div className={styles.mobile}><MobileTasks tasks={tasks} /></div>
-        <dl className={`${styles.tasks} ${styles.desktop}`}>
-          {tasks.map(([task, links]) => (
-            <div key={task}>
-              <dt>{task}</dt>
-              <dd>
-                {links.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <Cards items={NEXT} />
       </main>
     </Layout>
   );
