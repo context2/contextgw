@@ -101,3 +101,36 @@ div[class*='announcementBar_'] a {
 div[class*='announcementBar_'] button {
   color: #18181b;
 }
+
+.bar-short {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .bar-long {
+    display: none;
+  }
+
+  .bar-short {
+    display: inline;
+  }
+
+  .footer {
+    padding: 2rem 0;
+  }
+
+  .footer__links.row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .footer__links .footer__col {
+    margin: 0;
+  }
+
+  .footer__link-item {
+    display: inline-block;
+    padding: 0.25rem 0;
+  }
+}

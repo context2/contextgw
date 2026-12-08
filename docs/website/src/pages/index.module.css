@@ -92,51 +92,55 @@
   }
 }
 
-.responseTabs {
+.mobile {
   display: none;
 }
 
-.page pre,
-.hero pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 700px) {
-  .hero {
-    padding: 2rem 0;
-  }
-
-  .hero h1 {
-    font-size: 2rem;
-  }
-
-  .actions > a {
-    flex: 1;
-  }
-
-  .hero pre,
-  .page pre {
-    font-size: 0.8rem;
-  }
-
-  .page h2 {
-    margin-top: 2.5rem;
-  }
-
-  .responses {
+  .desktop {
     display: none;
   }
 
-  .responseTabs {
+  .mobile {
     display: block;
   }
 
-  .tasks dd a {
-    padding: 0.35rem 0;
+  .hero {
+    padding: 2rem 0 1.5rem;
   }
 
-  .sits {
-    margin-top: 2rem;
+  .heroGrid {
+    gap: 2rem;
+  }
+
+  .hero h1 {
+    font-size: 2.25rem;
+    line-height: 1.1;
+  }
+
+  .lead {
+    font-size: 1.05rem;
+  }
+
+  .actions {
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+
+  .actions > a {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 48px;
+    font-size: 1rem;
+  }
+
+  .page {
+    padding-bottom: 3rem;
+  }
+
+  .page h2 {
+    margin: 2.5rem 0 0.75rem;
+    font-size: 1.4rem;
   }
 }

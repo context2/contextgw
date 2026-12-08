@@ -29,12 +29,12 @@ module.exports = {
     colorMode: { respectPrefersColorScheme: true },
     announcementBar: {
       id: 'release-soon',
-      content: `<strong>Context Gateway is releasing soon.</strong> <a href="${repo}">Follow along on GitHub →</a>`,
+      content: `<strong><span class="bar-long">Context Gateway is releasing soon.</span><span class="bar-short">Releasing soon.</span></strong> <a href="${repo}">Follow along<span class="bar-long"> on GitHub</span> →</a>`,
       isCloseable: true,
     },
     navbar: {
       title: 'CXT2',
-      logo: { alt: 'CXT2', src: 'img/logo.svg' },
+      logo: { alt: 'CXT2', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
       items: [
         { type: 'docSidebar', sidebarId: 'docs', label: 'Documentation', position: 'left' },
         { to: '/docs/reference/specification', label: 'Specification', position: 'left' },
