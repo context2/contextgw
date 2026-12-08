@@ -1,14 +1,15 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Group, Select, Skeleton, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Alert, Button, Card, Group, Select, Skeleton, Stack, Tabs, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Download, Plus, Store } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PLUGIN_INFO, type PluginInfo } from './pluginInfo';
 import {
-  CodeBlock, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Facts, ListShell, Page, Section, notify,
+  CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, ListShell, Page, Section, notify,
   useGo, useListing,
 } from '../ui';
 import { IdChip } from '../ui/IdChip';
+import { PluginIcon } from '../ui/PluginIcon';
 import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
 import { ModulesPanel } from './Modules';
@@ -88,7 +89,6 @@ export default function Marketplace({ id }: { id?: string }) {
       name: (m) => displayName(m.name).toLowerCase(),
     },
     sort: ['status', 'asc'],
-    pageSize: 25,
   });
 
   const chain = async (plugin: Plugin, add: boolean) => {
@@ -148,25 +148,6 @@ export default function Marketplace({ id }: { id?: string }) {
     return <Page title="Marketplace" description={description} tabs={tabs}><ModulesPanel /></Page>;
   }
 
-  const columns: Column<Plugin>[] = [
-    {
-      key: 'name', title: 'Plugin', sortable: true, width: '50%',
-      render: (m) => (
-        <div style={{ minWidth: 0 }}>
-          <Text size="sm" fw={500}>{displayName(m.name)}</Text>
-          <Text size="xs" c="dimmed" lineClamp={1}>{info(m).summary}</Text>
-        </div>
-      ),
-    },
-    { key: 'kind', title: 'Type', render: (m) => <Text size="sm" c="dimmed">{kindLabel(m.kind)}</Text> },
-    { key: 'status', title: 'Status', sortable: true, render: (m) => <StatusChip active={m.active} installed={m.installed} /> },
-    {
-      key: 'action', title: <span className="sr-only">Action</span>, align: 'right',
-      render: (m) => <PluginAction plugin={m} canInstall={canInstall} installing={!!m.extra && installing === m.extra}
-        busy={!!installing} onInstall={() => m.extra && install(m.extra)} onAdd={() => chain(m, true)} />,
-    },
-  ];
-
   return (
     <Page title="Marketplace" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
@@ -179,8 +160,40 @@ export default function Marketplace({ id }: { id?: string }) {
             <Select value={state} onChange={(v) => { if (v) { setState(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />
           </>
         }>
-        <DataTable label="Plugins" columns={columns} rows={inScope} listing={list} rowKey={(m) => `${m.kind}/${m.name}`}
-          onRowClick={(m) => go('marketplace', `${m.kind}/${m.name}`)} />
+        <Stack gap={32} mt={12}>
+          {CATEGORIES.map((c) => {
+            const found = list.filtered.filter((m) => categoryOf(m.kind) === c.id);
+            if (!found.length) return null;
+            return (
+              <section key={c.id} aria-label={c.label}>
+                <div className="section-head"><h2>{c.label}</h2></div>
+                <div className="catalog">
+                  {found.map((m) => {
+                    const open = () => go('marketplace', `${m.kind}/${m.name}`);
+                    const installable = !!m.extra && !m.installed && canInstall;
+                    const addable = usage(m).action === 'add-guardrail' && (m.installed || !m.extra);
+                    return (
+                      <article key={`${m.kind}/${m.name}`} className="tile beam">
+                        <UnstyledButton className="tile-body" onClick={open}>
+                          <Text fw={600}>{displayName(m.name)}</Text>
+                          <span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span>
+                          <Text size="sm" c="dimmed" lineClamp={2}>{info(m).summary}</Text>
+                          <StatusChip active={m.active} installed={m.installed} />
+                        </UnstyledButton>
+                        <div className="tile-foot">
+                          {installable || addable ? (
+                            <PluginAction plugin={m} canInstall={canInstall} installing={!!m.extra && installing === m.extra}
+                              busy={!!installing} onInstall={() => m.extra && install(m.extra)} onAdd={() => chain(m, true)} />
+                          ) : <Button variant="light" onClick={open}>View</Button>}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </Stack>
       </ListShell>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
@@ -194,12 +207,12 @@ function PluginAction(props: {
   const stop = (run: () => void) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); run(); };
   if (m.extra && !m.installed && props.canInstall) {
     return (
-      <Button size="xs" variant="default" leftSection={<Download size={13} />} loading={props.installing}
+      <Button size="xs" variant="light" leftSection={<Download size={13} />} loading={props.installing}
         disabled={props.busy && !props.installing} onClick={stop(props.onInstall)}>Install</Button>
     );
   }
   if (usage(m).action === 'add-guardrail' && (m.installed || !m.extra)) {
-    return <Button size="xs" variant="default" leftSection={<Plus size={13} />} onClick={stop(props.onAdd)}>Add</Button>;
+    return <Button size="xs" variant="light" leftSection={<Plus size={13} />} onClick={stop(props.onAdd)}>Add</Button>;
   }
   return null;
 }
@@ -243,7 +256,7 @@ function PluginPage(props: {
         </Alert>
       )}
       <Card>
-        <Group justify="space-between" mb="lg"><StatusChip active={m.active} installed={m.installed} /></Group>
+        <Group justify="space-between" mb="lg"><span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span><StatusChip active={m.active} installed={m.installed} /></Group>
         <Facts items={[
           ['ID', <IdChip key="n" value={m.name} label="plugin ID" />],
           ['Type', kindLabel(m.kind)],

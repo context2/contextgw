@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Anchor, Badge, Button, Group, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, RingProgress, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
 import { CircleCheck, CircleX, Play } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
@@ -23,6 +23,7 @@ export default function QualityPage() {
   const [k, setK] = useState('5');
   const [mode, setMode] = useState('auto');
   const [report, setReport] = useState<Report | null>(null);
+  const [failedOnly, setFailedOnly] = useState(false);
   const [kit, setKit] = useState<Conformance | null>(null);
   const [running, setRunning] = useState<'eval' | 'kit' | null>(null);
   const [error, setError] = useState<{ eval?: string; kit?: string }>({});
@@ -76,9 +77,13 @@ export default function QualityPage() {
           {report && (
             <>
               <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
-                <Stat label={`Recall@${report.k}`} value={Number(report[`recall@${report.k}`]).toFixed(2)} />
-                <Stat label="MRR" value={report.mrr.toFixed(2)} />
-                <Stat label="Hit@1" value={report['hit@1'].toFixed(2)} />
+                {([[`Recall@${report.k}`, Number(report[`recall@${report.k}`])], ['MRR', report.mrr], ['Hit@1', report['hit@1']]] as const).map(([label, value]) => (
+                  <Stack key={label} gap={0} align="center">
+                    <RingProgress size={104} thickness={9} roundCaps sections={[{ value: value * 100, color: value >= 0.8 ? 'green' : value >= 0.5 ? 'yellow' : 'red' }]}
+                      label={<Text ta="center" fw={700}>{value.toFixed(2)}</Text>} />
+                    <Text size="xs" c="dimmed">{label}</Text>
+                  </Stack>
+                ))}
                 <Stat label="Leaks" value={report.leaks.length} hint={report.leaks.length ? 'Must be zero' : 'None found'} />
               </SimpleGrid>
               <Text size="xs" c="dimmed">{report.cases} questions from {report.golden}, {report.mode} search.</Text>
@@ -113,8 +118,9 @@ export default function QualityPage() {
                 <b>{kit.checks.filter((c) => c.passed).length} of {kit.checks.length}</b> checks passed against <span className="mono">{kit.url}</span>.
                 {!kit.isolation && <Text span c="dimmed" size="sm"> Isolation skipped: this gateway does not sign its own tokens.</Text>}
               </Text>
+              <Switch label="Only failed checks" checked={failedOnly} onChange={(e) => setFailedOnly(e.currentTarget.checked)} />
               <div className="table-wrap">
-                {kit.checks.map((c) => (
+                {kit.checks.filter((c) => !failedOnly || !c.passed).map((c) => (
                   <Group key={c.name} className="row-divided" px="md" py={10} gap="sm" wrap="nowrap" align="flex-start">
                     {c.passed ? <CircleCheck size={16} style={{ color: 'rgb(var(--cx-success))', flexShrink: 0, marginTop: 2 }} />
                       : <CircleX size={16} style={{ color: 'rgb(var(--cx-danger))', flexShrink: 0, marginTop: 2 }} />}

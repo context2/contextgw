@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
   Bot, Brain, Database, Gauge, House, Network, Plug, ScrollText,
-  Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store, KeyRound } from './icons';
+  Plus, Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store, KeyRound } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
 import Access from './pages/Access';
@@ -22,29 +22,29 @@ import Spaces from './pages/Spaces';
 import TablesPage from './pages/Tables';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
-import { AccountMenu, DocsLink, HealthPill, MenuButton, Sidebar, ThemeToggle } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, MenuButton, Sidebar, ThemeToggle } from './ui/Shell';
 
 const PAGES: {
   id: string; label: string; icon: typeof House; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
 }[] = [
   { id: 'overview', label: 'Overview', icon: House, page: Overview, group: 'home' },
-  { id: 'connect', label: 'Connect', icon: Plug, page: Connect, group: 'home' },
-  { id: 'search', label: 'Playground', icon: Search, page: SearchPage, group: 'home' },
   { id: 'spaces', label: 'Spaces', icon: Database, page: Spaces, group: 'knowledge' },
   { id: 'tables', label: 'Tables', icon: Sheet, page: TablesPage, group: 'knowledge' },
   { id: 'graph', label: 'Graph', icon: Network, page: GraphPage, group: 'knowledge' },
-  { id: 'quality', label: 'Quality', icon: Gauge, page: Quality, group: 'knowledge' },
-  { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'governance' },
-  { id: 'access', label: 'Access', icon: KeyRound, page: Access, group: 'governance' },
-  { id: 'agents', label: 'Agents', icon: Bot, page: Agents, group: 'governance' },
-  { id: 'audit', label: 'Audit log', icon: ScrollText, page: Audit, group: 'governance' },
-  { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'integrations', keep: true },
+  { id: 'connect', label: 'Connect', icon: Plug, page: Connect, group: 'agents' },
+  { id: 'agents', label: 'Agents', icon: Bot, page: Agents, group: 'agents' },
+  { id: 'search', label: 'Playground', icon: Search, page: SearchPage, group: 'agents' },
+  { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'security' },
+  { id: 'access', label: 'Access', icon: KeyRound, page: Access, group: 'security' },
+  { id: 'audit', label: 'Audit log', icon: ScrollText, page: Audit, group: 'observe' },
+  { id: 'quality', label: 'Quality', icon: Gauge, page: Quality, group: 'observe' },
+  { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'admin', keep: true },
   { id: 'models', label: 'Models', icon: Brain, page: ModelsPage, group: 'admin' },
   { id: 'runtime', label: 'Runtime', icon: SlidersHorizontal, page: RuntimePage, group: 'admin' },
   { id: 'settings', label: 'Settings', icon: Cog, page: Settings, group: 'admin' },
 ];
-const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'governance', label: 'Governance' },
-  { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'System' }];
+const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Agents' },
+  { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' }, { id: 'admin', label: 'System' }];
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(session.active());
@@ -162,29 +162,29 @@ function Console() {
 
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
-  const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={16} /> }));
+  const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={18} /> }));
   const overlay = small && !collapsed;
   return (
     <Navigation.Provider value={go}>
       <div className="shell">
-        <Sidebar groups={GROUPS} pages={nav} active={route.page} collapsed={collapsed} overlay={overlay}
-          onGo={(page) => { go(page); if (small) setCollapsed(true); }} onToggle={() => setCollapsed(!collapsed)} />
-        {overlay && <div className="nav-scrim" role="presentation" onClick={() => setCollapsed(true)} />}
-        <div className="frame">
-          <header className="topbar">
-            {small && collapsed && <MenuButton onClick={() => setCollapsed(false)} />}
-            <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
-              onClick={() => setSearching(true)}>
-              <Search size={14} />
-              <span>Search</span>
-              <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
-            </button>
-            <div style={{ flex: 1 }} />
-            <HealthPill />
-            <DocsLink />
-            <ThemeToggle />
-            <AccountMenu compact={small} />
-          </header>
+        <header className="topbar">
+          {small && collapsed && <MenuButton onClick={() => setCollapsed(false)} />}
+          <Brand />
+          <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
+            onClick={() => setSearching(true)}>
+            <Search size={16} />
+            <span>Search pages and spaces</span>
+            <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
+          </button>
+          <button type="button" className="cta" onClick={() => go('connect')}><Plus size={16} /><span>Connect agent</span></button>
+          <DocsLink />
+          <ThemeToggle />
+          <AccountMenu compact={small} />
+        </header>
+        <div className="body">
+          <Sidebar groups={GROUPS} pages={nav} active={route.page} collapsed={collapsed} overlay={overlay}
+            onGo={(page) => { go(page); if (small) setCollapsed(true); }} onToggle={() => setCollapsed(!collapsed)} />
+          {overlay && <div className="nav-scrim" role="presentation" onClick={() => setCollapsed(true)} />}
           <main ref={anchor} className="main">
             <SectionContext.Provider value={entry.label}>
               <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />

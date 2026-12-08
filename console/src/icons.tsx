@@ -1,66 +1,112 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Lucide icons under the names the pages use; size and stroke are set once here.
-import * as L from 'lucide-react';
-import type { LucideProps } from 'lucide-react';
-import type { ComponentType } from 'react';
+// Phosphor icons under the names the pages use, duotone for places and plain for actions; size is set once here.
+import type { IconBaseProps, IconType } from 'react-icons';
+import {
+  PiArrowCounterClockwise,
+  PiArrowDown,
+  PiArrowSquareOut,
+  PiArrowUp,
+  PiArrowsClockwise,
+  PiBookOpenText,
+  PiBracketsCurly,
+  PiBrainDuotone,
+  PiCamera,
+  PiCaretDown,
+  PiCaretRight,
+  PiCaretUp,
+  PiCheck,
+  PiCheckCircleDuotone,
+  PiClockCounterClockwise,
+  PiCopy,
+  PiDotsSixVertical,
+  PiDownloadSimple,
+  PiFileText,
+  PiFolderSimple,
+  PiFolderSimplePlus,
+  PiGaugeDuotone,
+  PiGearSixDuotone,
+  PiGitBranch,
+  PiGlobe,
+  PiGraphDuotone,
+  PiKeyDuotone,
+  PiLockSimple,
+  PiMagnifyingGlass,
+  PiMoon,
+  PiPackage,
+  PiPencilSimple,
+  PiPlay,
+  PiPlugsConnectedDuotone,
+  PiPlus,
+  PiRobotDuotone,
+  PiScrollDuotone,
+  PiShieldCheckDuotone,
+  PiSidebarSimple,
+  PiSignOut,
+  PiSlidersHorizontalDuotone,
+  PiSquaresFourDuotone,
+  PiStackDuotone,
+  PiStorefrontDuotone,
+  PiSun,
+  PiTableDuotone,
+  PiTrash,
+  PiUploadSimple,
+  PiX,
+  PiXCircleDuotone,
+} from 'react-icons/pi';
 
-type IconProps = LucideProps;
-
-const icon = (Lucide: ComponentType<LucideProps>) => {
-  const Icon = ({ size = 18, strokeWidth = 1.75, ...rest }: IconProps) => (
-    <Lucide aria-hidden="true" focusable="false" size={size} strokeWidth={strokeWidth} {...rest} />
-  );
+const icon = (Phosphor: IconType) => {
+  const Icon = ({ size = 18, ...rest }: IconBaseProps) => <Phosphor aria-hidden="true" focusable="false" size={size} {...rest} />;
   return Icon;
 };
 
-export const ArrowDown = icon(L.ArrowDown);
-export const ArrowUp = icon(L.ArrowUp);
-export const BookOpen = icon(L.BookOpen);
-export const Bot = icon(L.Bot);
-export const Braces = icon(L.Braces);
-export const Brain = icon(L.Brain);
-export const Camera = icon(L.Camera);
-export const Check = icon(L.Check);
-export const ChevronDown = icon(L.ChevronDown);
-export const ChevronRight = icon(L.ChevronRight);
-export const ChevronUp = icon(L.ChevronUp);
-export const CircleCheck = icon(L.CircleCheck);
-export const CircleX = icon(L.CircleX);
-export const Copy = icon(L.Copy);
-export const Database = icon(L.Database);
-export const Download = icon(L.Download);
-export const ExternalLink = icon(L.ExternalLink);
-export const FileText = icon(L.FileText);
-export const Folder = icon(L.Folder);
-export const FolderPlus = icon(L.FolderPlus);
-export const Gauge = icon(L.Gauge);
-export const GitBranch = icon(L.GitBranch);
-export const Globe = icon(L.Globe);
-export const GripVertical = icon(L.GripVertical);
-export const History = icon(L.History);
-export const House = icon(L.House);
-export const KeyRound = icon(L.KeyRound);
-export const Lock = icon(L.Lock);
-export const LogOut = icon(L.LogOut);
-export const Moon = icon(L.Moon);
-export const Network = icon(L.Network);
-export const Package = icon(L.Package);
-export const PanelLeftClose = icon(L.PanelLeftClose);
-export const PanelLeftOpen = icon(L.PanelLeftOpen);
-export const Pencil = icon(L.Pencil);
-export const Play = icon(L.Play);
-export const Plug = icon(L.Plug);
-export const Plus = icon(L.Plus);
-export const RefreshCw = icon(L.RefreshCw);
-export const RotateCcw = icon(L.RotateCcw);
-export const ScrollText = icon(L.ScrollText);
-export const Search = icon(L.Search);
-export const Settings = icon(L.Settings);
-export const Sheet = icon(L.Sheet);
-export const ShieldCheck = icon(L.ShieldCheck);
-export const SlidersHorizontal = icon(L.SlidersHorizontal);
-export const Store = icon(L.Store);
-export const Sun = icon(L.Sun);
-export const Trash = icon(L.Trash);
-export const Upload = icon(L.Upload);
-export const X = icon(L.X);
+export const ArrowDown = icon(PiArrowDown);
+export const ArrowUp = icon(PiArrowUp);
+export const BookOpen = icon(PiBookOpenText);
+export const Bot = icon(PiRobotDuotone);
+export const Braces = icon(PiBracketsCurly);
+export const Brain = icon(PiBrainDuotone);
+export const Camera = icon(PiCamera);
+export const Check = icon(PiCheck);
+export const ChevronDown = icon(PiCaretDown);
+export const ChevronRight = icon(PiCaretRight);
+export const ChevronUp = icon(PiCaretUp);
+export const CircleCheck = icon(PiCheckCircleDuotone);
+export const CircleX = icon(PiXCircleDuotone);
+export const Copy = icon(PiCopy);
+export const Database = icon(PiStackDuotone);
+export const Download = icon(PiDownloadSimple);
+export const ExternalLink = icon(PiArrowSquareOut);
+export const FileText = icon(PiFileText);
+export const Folder = icon(PiFolderSimple);
+export const FolderPlus = icon(PiFolderSimplePlus);
+export const Gauge = icon(PiGaugeDuotone);
+export const GitBranch = icon(PiGitBranch);
+export const Globe = icon(PiGlobe);
+export const GripVertical = icon(PiDotsSixVertical);
+export const History = icon(PiClockCounterClockwise);
+export const House = icon(PiSquaresFourDuotone);
+export const KeyRound = icon(PiKeyDuotone);
+export const Lock = icon(PiLockSimple);
+export const LogOut = icon(PiSignOut);
+export const Moon = icon(PiMoon);
+export const Network = icon(PiGraphDuotone);
+export const Package = icon(PiPackage);
+export const PanelLeftClose = icon(PiSidebarSimple);
+export const PanelLeftOpen = icon(PiSidebarSimple);
+export const Pencil = icon(PiPencilSimple);
+export const Play = icon(PiPlay);
+export const Plug = icon(PiPlugsConnectedDuotone);
+export const Plus = icon(PiPlus);
+export const RefreshCw = icon(PiArrowsClockwise);
+export const RotateCcw = icon(PiArrowCounterClockwise);
+export const ScrollText = icon(PiScrollDuotone);
+export const Search = icon(PiMagnifyingGlass);
+export const Settings = icon(PiGearSixDuotone);
+export const Sheet = icon(PiTableDuotone);
+export const ShieldCheck = icon(PiShieldCheckDuotone);
+export const SlidersHorizontal = icon(PiSlidersHorizontalDuotone);
+export const Store = icon(PiStorefrontDuotone);
+export const Sun = icon(PiSun);
+export const Trash = icon(PiTrash);
+export const Upload = icon(PiUploadSimple);
+export const X = icon(PiX);

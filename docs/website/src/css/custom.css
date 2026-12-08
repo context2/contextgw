@@ -3,59 +3,82 @@
 @import '@fontsource-variable/geist-mono';
 
 :root {
-  --ifm-color-primary: #4d7c0f;
-  --ifm-color-primary-dark: #45700e;
-  --ifm-color-primary-darker: #416a0d;
-  --ifm-color-primary-darkest: #36570b;
-  --ifm-color-primary-light: #558810;
-  --ifm-color-primary-lighter: #598e11;
-  --ifm-color-primary-lightest: #65a30d;
+  --ifm-color-primary: #0044f4;
+  --ifm-color-primary-dark: #003ddc;
+  --ifm-color-primary-darker: #003acf;
+  --ifm-color-primary-darkest: #0030ab;
+  --ifm-color-primary-light: #0d51ff;
+  --ifm-color-primary-lighter: #1a5aff;
+  --ifm-color-primary-lightest: #4077ff;
   --ifm-background-color: #ffffff;
   --ifm-font-family-base: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ifm-font-family-monospace: 'Geist Mono Variable', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --ifm-heading-font-weight: 650;
   --ifm-global-radius: 8px;
   --ifm-code-font-size: 92%;
-  --cx-accent: #a3e635;
-  --cx-ink: #18181b;
-  --cx-muted: #52525b;
+  --cx-accent: #00fabe;
+  --cx-ink: #10245c;
+  --cx-muted: #52596e;
   --cx-surface: #ffffff;
-  --cx-subtle: #fafafa;
-  --cx-border: #e4e4e7;
-  --docusaurus-highlighted-code-line-bg: rgba(101, 163, 13, 0.14);
+  --cx-subtle: #f9fafb;
+  --cx-border: #e0e4ea;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 68, 244, 0.1);
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --ifm-color-primary: #a3e635;
-  --ifm-color-primary-dark: #95e01f;
-  --ifm-color-primary-darker: #8dda1a;
-  --ifm-color-primary-darkest: #74b315;
-  --ifm-color-primary-light: #b1ea51;
-  --ifm-color-primary-lighter: #b7ec5e;
-  --ifm-color-primary-lightest: #ccf28c;
-  --ifm-background-color: #0c0c0d;
-  --ifm-background-surface-color: #161618;
+  --ifm-color-primary: #5993ff;
+  --ifm-color-primary-dark: #3a7eff;
+  --ifm-color-primary-darker: #2a74ff;
+  --ifm-color-primary-darkest: #005af7;
+  --ifm-color-primary-light: #78a8ff;
+  --ifm-color-primary-lighter: #88b2ff;
+  --ifm-color-primary-lightest: #b8d1ff;
+  --ifm-background-color: #0e1116;
+  --ifm-background-surface-color: #141923;
   --cx-ink: #fafafa;
   --cx-muted: #b4b4bb;
-  --cx-surface: #161618;
-  --cx-subtle: #111113;
-  --cx-border: #2c2c31;
-  --docusaurus-highlighted-code-line-bg: rgba(163, 230, 53, 0.14);
+  --cx-surface: #141923;
+  --cx-subtle: #0b0e13;
+  --cx-border: #2a3142;
+  --docusaurus-highlighted-code-line-bg: rgba(89, 147, 255, 0.16);
 }
 
 html[data-theme='light'] {
   color-scheme: light;
 }
 
-/* Lime is light, so filled primary controls need dark text in dark mode. */
+/* The dark-mode blue is light, so filled primary controls need dark text. */
 html[data-theme='dark'] .button--primary {
   color: #18181b;
 }
 
+/* The dark bar of the console, in both color modes */
 .navbar {
-  border-bottom: 1px solid var(--cx-border);
+  --ifm-navbar-background-color: #0b0e14;
+  --ifm-navbar-link-color: #a9bfe8;
+  --ifm-navbar-link-hover-color: #00fabe;
+  --ifm-menu-color: var(--ifm-font-color-base);
   box-shadow: none;
+}
+
+.navbar__inner,
+.navbar__inner .navbar__brand {
+  color: #fff;
+}
+
+.navbar__inner .navbar__link--active {
+  color: #00fabe;
+}
+
+.navbar__inner button {
+  color: #a9bfe8;
+}
+
+/* The mobile drawer follows the page, not the bar */
+.navbar-sidebar {
+  --ifm-navbar-link-color: var(--ifm-font-color-base);
+  --ifm-navbar-link-hover-color: var(--ifm-color-primary);
 }
 
 .navbar__logo {
