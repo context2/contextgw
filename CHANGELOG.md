@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The connection method tiles on Connect wrapped their text unevenly.
+- Connect and the documentation home show the official MCP and A2A marks.
 - A space's Guardrails tab showed a loading placeholder forever when the space had no overrides.
 
 ## [0.0.1] - 2026-12-08

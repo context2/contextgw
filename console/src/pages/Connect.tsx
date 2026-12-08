@@ -1,9 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Code, Group, MultiSelect, Select, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
-import { Bot, Braces, ExternalLink, Globe, KeyRound, Network, Plug } from '../icons';
+import { Braces, ExternalLink, Globe, KeyRound, Network } from '../icons';
 import { type ReactNode, useState } from 'react';
+import { SiModelcontextprotocol } from 'react-icons/si';
+import { TbApi } from 'react-icons/tb';
 import { api, useApi } from '../api';
 import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
+import { A2AMark } from '../ui/A2AMark';
 import { LIFETIMES } from './Tokens';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number };
@@ -19,8 +22,8 @@ const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
 ];
 
 const WAYS = [
-  { id: 'mcp', icon: Plug, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: Braces, title: 'REST', text: 'Services and scripts' },
-  { id: 'gateway', icon: Network, title: 'AI gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: Bot, title: 'A2A', text: 'Agent to agent' },
+  { id: 'mcp', icon: SiModelcontextprotocol, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: TbApi, title: 'REST', text: 'Services and scripts' },
+  { id: 'gateway', icon: Network, title: 'AI gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: A2AMark, title: 'A2A', text: 'Agent to agent' },
 ];
 
 export default function Connect() {

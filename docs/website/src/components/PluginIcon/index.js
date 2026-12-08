@@ -2,13 +2,15 @@ import React, { useId } from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { SlackLogo } from '@phosphor-icons/react';
 import {
-  siConfluence, siGithub, siGitlab, siGoogledrive, siHuggingface, siJira, siNatsdotio, siNotion, siOnnx, siOpentelemetry,
+  siConfluence, siGithub, siGitlab, siGoogledrive, siHuggingface, siJira, siModelcontextprotocol, siNatsdotio, siNotion, siOnnx, siOpentelemetry,
   siPostgresql, siQdrant, siSqlite, siZendesk,
 } from 'simple-icons';
+import A2AMark from './A2AMark';
 import styles from './styles.module.css';
 
 // The console's plugin pictures (console/src/ui/PluginIcon.tsx). Vendor marks belong to their owners.
 const BRANDS = {
+  mcp: [siModelcontextprotocol],
   github: [siGithub], 'github-issues': [siGithub], gitlab: [siGitlab, '#fc6d26'], confluence: [siConfluence, '#2684ff'],
   jira: [siJira, '#2684ff'], notion: [siNotion], 'google-drive': [siGoogledrive, '#4285f4'], zendesk: [siZendesk],
   sqlite: [siSqlite, '#0f80cc'], postgres: [siPostgresql, '#4169e1'], qdrant: [siQdrant, '#dc244c'], nats: [siNatsdotio, '#27aae1'],
@@ -30,6 +32,8 @@ const file = (label) => (
 const shield = <path d="M24 5l15 6v11c0 10-6 17-15 21C15 39 9 32 9 22V11z" stroke={A} />;
 
 const DRAWINGS = {
+  api: <><path d="M13 8c-5 0-4 6-4 10s-1 6-5 6c4 0 5 2 5 6s-1 10 4 10 M35 8c5 0 4 6 4 10s1 6 5 6c-4 0-5 2-5 6s1 10-4 10" stroke={A} />
+    <text x="24" y="28.5" textAnchor="middle" fontSize="12" fontWeight="700" fill={B} stroke="none">API</text></>,
   key: <><circle cx="17" cy="24" r="9" stroke={A} /><path d="M26 24h17 M36 24v8 M43 24v6" stroke={B} /></>,
   person: <><rect x="6" y="10" width="36" height="28" rx="3" stroke={A} /><circle cx="17" cy="21" r="4" stroke={B} />
     <path d="M11 32c1-7 11-7 12 0 M28 20h9 M28 27h9" stroke={B} /></>,
@@ -55,9 +59,10 @@ const DRAWINGS = {
     <circle cx="11" cy="36" r="5" stroke={B} /><circle cx="37" cy="36" r="5" stroke={B} /></>,
 };
 
-const PLAIN = ['sort', 'chunks', 'upload', 'folder'];  // too busy for sparks
+const PLAIN = ['api', 'sort', 'chunks', 'upload', 'folder'];  // too busy for sparks
 
 const BY_NAME = {
+  rest: 'api',
   'secrets-redaction': 'key', 'pii-redaction': 'person', 'presidio-pii': 'person', 'network-pii': 'person',
   'prompt-injection-scan': 'alert', 'injection-classifier': 'alert', 'safety-classifier': 'guard', 'invisible-text': 'hidden',
   'markup-sanitizer': 'code', 'exfiltration-links': 'link', links: 'link', denylist: 'ban', remote: 'cloud', 'docling-serve': 'cloud',
@@ -77,6 +82,7 @@ export default function PluginIcon({ name, kind = 'guardrail', size = 48 }) {
   const brand = BRANDS[name];
   let art;
   if (name === 'opa') art = <img src={opa} alt="" width={size * 0.66} height={size * 0.66} />;
+  else if (name === 'a2a') art = <A2AMark size={size * 0.62} />;
   else if (name === 'slack') art = <SlackLogo size={size * 0.6} color="#e01e5a" weight="fill" />;
   else if (brand) {
     const [mark, color] = brand;

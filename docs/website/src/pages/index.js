@@ -64,9 +64,9 @@ const responses = [
 ];
 
 const CALLERS = [
-  { title: 'Over MCP', text: 'Claude, Cursor, VS Code', icon: 'remote', to: '/docs/userguide/mcp' },
-  { title: 'Over REST', text: 'Services and scripts', icon: 'json', to: '/docs/userguide/rest' },
-  { title: 'Over A2A', text: 'Agent to agent', icon: 'conversation', to: '/docs/userguide/a2a' },
+  { title: 'Over MCP', text: 'Claude, Cursor, VS Code', icon: 'mcp', to: '/docs/userguide/mcp' },
+  { title: 'Over REST', text: 'Services and scripts', icon: 'rest', to: '/docs/userguide/rest' },
+  { title: 'Over A2A', text: 'Agent to agent', icon: 'a2a', to: '/docs/userguide/a2a' },
   { title: 'Behind a gateway', text: 'Kong, WSO2, agentgateway', icon: 'links', to: '/docs/userguide/ai-gateways' },
 ];
 
