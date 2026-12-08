@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Redesigned the web console: new header and sidebar, light and dark themes, a live traffic map on Overview, an interactive
   knowledge graph, a guardrail layer diagram, card views, and new plugin and interface icons.
 - Recoloured the logo and documentation site to match.
+- Rebuilt the documentation site: new home page, regrouped sidebar, icon cards and gradient diagrams.
 - Headline figures on Overview, Agents and Graph share one summary card.
 - Browser tabs show the page name only; the home pages show CXT2 Context Gateway.
 - Lines in the knowledge graph and guardrail diagram carry a moving gradient; the traffic map shows it on hover.

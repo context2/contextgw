@@ -27,9 +27,6 @@
   min-width: 0;
   margin: 0;
   padding: 1.25rem;
-  background: var(--cx-surface);
-  border: 1px solid var(--cx-border);
-  border-radius: 12px;
 }
 
 .head {
@@ -95,14 +92,14 @@
   color: var(--cx-ink);
   background: var(--cx-surface);
   border: 1px solid var(--cx-border);
-  border-radius: 8px;
+  border-radius: 100px;
   cursor: pointer;
 }
 
 .filters button[aria-pressed='true'] {
-  color: #18181b;
-  background: var(--cx-accent);
-  border-color: var(--cx-accent);
+  color: #fff;
+  background: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
 }
 
 .grid li > details,

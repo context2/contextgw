@@ -1,30 +1,26 @@
-const group = (label, items, collapsed = true) => ({ type: 'category', label, collapsed, items });
+// Grouped by what the reader is doing. Page ids, and so URLs, are unchanged.
+const group = (label, items, extra = {}) => ({ type: 'category', label, collapsed: true, items, ...extra });
+const section = (icon, label, items, collapsed = true) => group(label, items, { className: `nav-${icon}`, collapsed });
 
 module.exports = {
   docs: [
-    'introduction',
-    group('Core Concepts', ['core-concepts/architecture', 'core-concepts/concepts', 'core-concepts/identity-and-access',
-      'core-concepts/retrieval', 'core-concepts/guardrails'], false),
-    'key-features/features',
-    group('Get Started', ['get-started/quickstart', 'get-started/first-space', 'get-started/connect-an-agent'], false),
-    group('Installation', ['installation/overview', 'installation/from-source', 'installation/docker-compose',
-      'installation/kubernetes', 'installation/optional-modules']),
-    group('Tutorials', ['tutorials/guard-llm-traffic', 'tutorials/delegated-access', 'tutorials/agent-memory']),
-    group('User Guide', [
-      group('Knowledge', ['userguide/spaces', 'userguide/connectors', 'userguide/documents', 'userguide/tables',
-        'userguide/versions']),
+    section('start', 'Start here', ['introduction', 'get-started/quickstart', 'get-started/first-space', 'get-started/connect-an-agent',
+      group('Install', ['installation/overview', 'installation/from-source', 'installation/docker-compose',
+        'installation/kubernetes', 'installation/optional-modules'])], false),
+    section('concepts', 'Concepts', ['core-concepts/architecture', 'core-concepts/concepts', 'core-concepts/identity-and-access',
+      'core-concepts/retrieval', 'core-concepts/guardrails', 'key-features/features']),
+    section('guides', 'Guides', [
+      group('Knowledge', ['userguide/spaces', 'userguide/connectors', 'userguide/documents', 'userguide/tables', 'userguide/versions']),
       group('Retrieval', ['userguide/search', 'userguide/augment', 'userguide/memory']),
-      group('Integrations', ['userguide/mcp', 'userguide/rest', 'userguide/a2a', 'userguide/ai-gateways']),
+      group('Connect', ['userguide/mcp', 'userguide/rest', 'userguide/a2a', 'userguide/ai-gateways']),
+      group('Tutorials', ['tutorials/guard-llm-traffic', 'tutorials/delegated-access', 'tutorials/agent-memory']),
     ]),
-    group('Administrator Guide', ['administrator/tokens', 'administrator/identity-provider', 'administrator/policy',
-      'administrator/guardrails', 'administrator/limits', 'administrator/storage', 'administrator/observability',
-      'administrator/console']),
-    group('Developer Guide', ['developers/contributing', 'developers/development', 'developers/plugins',
+    section('operate', 'Operate', ['administrator/console', 'administrator/tokens', 'administrator/identity-provider',
+      'administrator/policy', 'administrator/guardrails', 'administrator/limits', 'administrator/storage', 'administrator/observability']),
+    section('build', 'Build and extend', ['developers/contributing', 'developers/development', 'developers/plugins',
       'developers/modules', 'developers/conformance']),
-    group('Reference', ['reference/configuration', 'reference/cli', 'reference/rest-api', 'reference/environment',
+    section('reference', 'Reference', ['reference/configuration', 'reference/cli', 'reference/rest-api', 'reference/environment',
       'reference/flags-and-errors', 'reference/specification']),
-    'troubleshooting',
-    'faq',
-    'releases',
+    section('help', 'Help', ['troubleshooting', 'faq', 'releases']),
   ],
 };
