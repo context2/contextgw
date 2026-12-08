@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Button, Code, Group, SegmentedControl, Stack, Table, Text, Textarea } from '@mantine/core';
+import { Button, Code, Group, SegmentedControl, Stack, Table, Text, Textarea, UnstyledButton } from '@mantine/core';
 import { Play, Sheet } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, ViewSwitch, useGo, useListing } from '../ui';
 
 interface TableInfo { table: string; space_id: string; document_id?: string; columns: { name: string; example?: string }[] }
 interface Rows { columns: string[]; rows: unknown[][]; truncated?: boolean; sql?: string }
@@ -38,6 +38,8 @@ export default function TablesPage() {
     sorts: { table: (t) => t.table.toLowerCase() },
     sort: ['table', 'asc'],
   });
+  const [layout, setLayout] = useState('cards');
+  const pick = (sql: string) => { setTab('sql'); setText(sql); };
   const columns: Column<TableInfo>[] = [
     { key: 'table', title: 'Table', sortable: true, render: (t) => <Text size="sm" fw={500} className="mono">{t.table}</Text> },
     { key: 'space', title: 'Space', render: (t) => <Text size="sm" c="dimmed">{t.space_id}</Text> },
@@ -51,11 +53,31 @@ export default function TablesPage() {
     <Page title="Tables" description="CSV files in your spaces as read-only SQL tables, filtered to what you may read.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns" onRefresh={view.refresh}
+        toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
         empty={{ icon: <Sheet size={18} />, title: 'No readable tables',
           description: 'Add a CSV file to a space you can read.',
           action: <Button size="xs" variant="default" onClick={() => go('spaces')}>Open spaces</Button> }}>
-        <DataTable label="Tables" columns={columns} rows={tables} listing={list} rowKey={(t) => t.table}
-          onRowClick={(t) => { setTab('sql'); setText(`SELECT * FROM ${t.table} LIMIT 20`); }} />
+        {layout === 'table' ? (
+          <DataTable label="Tables" columns={columns} rows={tables} listing={list} rowKey={(t) => t.table}
+            onRowClick={(t) => pick(`SELECT * FROM ${t.table} LIMIT 20`)} />
+        ) : (
+          <div className="cards">
+            {list.filtered.map((t) => (
+              <article key={t.table} className="card beam">
+                <UnstyledButton className="card-body" onClick={() => pick(`SELECT * FROM ${t.table} LIMIT 20`)}>
+                  <Text fw={700} className="mono">{t.table}</Text>
+                  <Text size="xs" c="dimmed">{t.space_id} · {t.columns.length} columns</Text>
+                </UnstyledButton>
+                <Group gap={6} px={18} pb={16}>
+                  {t.columns.map((c) => (
+                    <button key={c.name} type="button" className="id-chip" title={c.example}
+                      onClick={() => pick(`SELECT ${c.name}, COUNT(*) FROM ${t.table} GROUP BY ${c.name} LIMIT 20`)}>{c.name}</button>
+                  ))}
+                </Group>
+              </article>
+            ))}
+          </div>
+        )}
       </ListShell>
       {tables.length > 0 && (
         <Section title="Query" actions={

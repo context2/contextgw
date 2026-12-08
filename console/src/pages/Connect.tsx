@@ -18,6 +18,11 @@ const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
   { title: 'Tables', text: 'Read-only SQL or questions over CSV tables.', tools: ['query_table', 'ask_table'] },
 ];
 
+const WAYS = [
+  { id: 'mcp', title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', title: 'REST', text: 'Services and scripts' },
+  { id: 'gateway', title: 'AI gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', title: 'A2A', text: 'Agent to agent' },
+];
+
 export default function Connect() {
   const info = useApi<{ mint: boolean; issuer: string; audience: string }>('/admin/console/connect');
   const [issued, setIssued] = useState<Issued | null>(null);
@@ -112,7 +117,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
       </form>
       {issued && (
         <Stack gap="sm">
-          <Alert color="lime" variant="light" title={`Token for ${issued.subject}`}>
+          <Alert color="blue" variant="light" title={`Token for ${issued.subject}`}>
             Copy it now. It is not stored and won't be shown again. The examples below already use it.
           </Alert>
           {issued.groups.length === 0 && (
@@ -134,12 +139,11 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
   const say = (text: ReactNode) => <Text size="sm" c="dimmed">{text}</Text>;
 
   return (
-    <Tabs defaultValue="mcp">
-      <Tabs.List>
-        <Tabs.Tab value="mcp">MCP</Tabs.Tab>
-        <Tabs.Tab value="rest">REST</Tabs.Tab>
-        <Tabs.Tab value="gateway">AI gateway</Tabs.Tab>
-        <Tabs.Tab value="a2a">A2A</Tabs.Tab>
+    <Tabs defaultValue="mcp" variant="unstyled">
+      <Tabs.List className="ways">
+        {WAYS.map((w) => (
+          <Tabs.Tab key={w.id} value={w.id} className="way"><b>{w.title}</b><span>{w.text}</span></Tabs.Tab>
+        ))}
       </Tabs.List>
       {pane('mcp', <>
         {say(<>For Claude, Cursor, VS Code and other MCP clients. Add this server to the client's configuration.</>)}

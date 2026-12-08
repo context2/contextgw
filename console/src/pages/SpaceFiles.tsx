@@ -164,7 +164,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
 
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
-        style={{ borderRadius: 8, outline: over ? '2px dashed var(--mantine-color-lime-5)' : 'none', outlineOffset: 2 }}>
+        style={{ borderRadius: 8, outline: over ? '2px dashed var(--mantine-color-blue-5)' : 'none', outlineOffset: 2 }}>
         {view.error ? <ErrorBlock error={view.error} /> : !data ? <Skeleton height={160} radius="md" />
           : rows.length === 0 ? (
             <EmptyBlock icon={<Folder size={18} />} title={folder ? 'Empty folder' : 'No files yet'}

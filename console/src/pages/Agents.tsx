@@ -1,12 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Button, Drawer, Group, Progress, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Drawer, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Bot, Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi, useLive } from '../api';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Stat, notify, relativeTime, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Stat, ViewSwitch, notify, relativeTime, useGo,
   useListing,
 } from '../ui';
+import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -25,6 +26,7 @@ export default function AgentsPage() {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
+  const [layout, setLayout] = useState('cards');
   const forget = async (body: Forget) => {
     await notify(api('/admin/console/memories/forget', 'POST', body), 'Forgotten');
     view.refresh();
@@ -69,7 +71,7 @@ export default function AgentsPage() {
                 <Text size="xs" className="tabular">{used.toLocaleString()} / {q.toLocaleString()}</Text>
                 <Text size="xs" c="dimmed">{Math.round(pct)}%</Text>
               </Group>
-              <Progress value={pct} size="sm" color={pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'lime'} />
+              <Progress value={pct} size="sm" color={pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue'} />
             </div>
           </Tooltip>
         );
@@ -105,8 +107,39 @@ export default function AgentsPage() {
         )}
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search agents or users" onRefresh={view.refresh}
+          toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
           empty={{ icon: <Bot size={18} />, title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
-          <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => setOpen(a.agent)} />
+          {layout === 'table' ? (
+            <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => setOpen(a.agent)} />
+          ) : (
+            <div className="cards">
+              {list.filtered.map((a) => {
+                const q = a.usage.tokens_per_day;
+                const pct = q ? Math.min(100, (usedOf(a) / q) * 100) : 0;
+                return (
+                  <article key={a.agent} className="card beam">
+                    <UnstyledButton className="card-body" onClick={() => setOpen(a.agent)}>
+                      <Group justify="space-between" wrap="nowrap">
+                        <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
+                          <Orb name={a.agent} size={44} />
+                          <Text fw={700} truncate>{a.agent}</Text>
+                        </Group>
+                        {!!q && (
+                          <RingProgress size={52} thickness={5} sections={[{ value: pct, color: pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue' }]}
+                            label={<Text size="10px" ta="center">{Math.round(pct)}%</Text>} />
+                        )}
+                      </Group>
+                      <Group gap={24}>
+                        {([['Requests today', a.usage.requests_today ?? 0], ['Memories', memories(a)], ['Users', a.owners.length]] as const).map(([label, n]) => (
+                          <div key={label}><b className="card-figure">{n.toLocaleString()}</b><Text size="xs" c="dimmed">{label}</Text></div>
+                        ))}
+                      </Group>
+                    </UnstyledButton>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </ListShell>
       </div>
 

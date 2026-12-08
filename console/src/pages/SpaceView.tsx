@@ -18,6 +18,7 @@ import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
 import { AddSource, CHUNKERS, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
+import { PluginIcon } from '../ui/PluginIcon';
 
 type Doc = SpaceDetail['documents'][number];
 
@@ -60,7 +61,7 @@ export default function SpaceView({ id }: { id: string }) {
             <Tabs.Tab value="sources">
               Connectors<Text span c="dimmed" size="xs">{count(space?.sources.filter((s) => s.type !== 'upload').length)}</Text>
             </Tabs.Tab>
-            <Tabs.Tab value="guardrails">Guardrails<Text span c="dimmed" size="xs">{count(space?.guardrails?.length || undefined)}</Text></Tabs.Tab>
+            <Tabs.Tab value="guardrails">Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? ` ${space.guardrails.length}` : '' : count()}</Text></Tabs.Tab>
             <Tabs.Tab value="versions">Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></Tabs.Tab>
             <Tabs.Tab value="access">Access</Tabs.Tab>
           </Tabs.List>
@@ -310,7 +311,7 @@ function SourceRow(props: {
   const info = sourceInfo(props.type);
   return (
     <Group px="md" py={12} gap="md" wrap="nowrap" className="row-divided" style={{ opacity: props.disconnected ? 0.55 : 1 }}>
-      <span style={{ color: 'var(--app-muted)', display: 'flex' }}>{info.icon}</span>
+      <PluginIcon name={props.type} kind="connector" size={36} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <Group gap={8}>
           <Text size="sm" fw={500}>{info.label}</Text>

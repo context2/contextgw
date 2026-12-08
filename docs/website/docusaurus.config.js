@@ -34,7 +34,7 @@ module.exports = {
     },
     navbar: {
       title: 'CXT2',
-      logo: { alt: 'CXT2', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
+      logo: { alt: 'CXT2', src: 'img/logo-dark.svg' },
       items: [
         { type: 'docSidebar', sidebarId: 'docs', label: 'Documentation', position: 'left' },
         { to: '/connectors', label: 'Connectors', position: 'left' },

@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, RefreshCw, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
@@ -39,8 +39,9 @@ export function Page(props: {
 }) {
   useTitle(props.title);
   const section = useContext(SectionContext);
+  const root = useRef<HTMLDivElement>(null);
   return (
-    <div className="page">
+    <div className="page" ref={root}>
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
       <header className="page-head">
         <div style={{ flex: 1, minWidth: 240 }}>
@@ -50,26 +51,71 @@ export function Page(props: {
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
+      <SectionNav root={root} />
       <Stack gap={32}>{props.children}</Stack>
     </div>
   );
 }
 
-export function Section({ title, description, actions, children, card = true }: {
-  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; card?: boolean;
-}) {
+export function ViewSwitch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <SegmentedControl value={value} onChange={onChange} aria-label="View" data={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />;
+}
+
+// Pages with three or more framed sections get a bar that jumps to each and marks the one in view
+function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
+  const [titles, setTitles] = useState<string[]>([]);
+  const [current, setCurrent] = useState(0);
+  const picked = useRef(false);  // a clicked section stays marked until you scroll yourself
+  const heads = () => [...(root.current?.querySelectorAll<HTMLElement>('.split-box.boxed h2') ?? [])];
+  useEffect(() => {
+    const found = heads().map((h) => h.textContent ?? '');
+    if (found.join() !== titles.join()) setTitles(found);
+  });
+  useEffect(() => {
+    const scroller = root.current?.closest('.main');
+    const release = () => { picked.current = false; };
+    const mark = () => {
+      if (picked.current) return;
+      const passed = heads().filter((h) => h.getBoundingClientRect().top < 200).length;
+      setCurrent(Math.max(0, passed - 1));
+    };
+    scroller?.addEventListener('scroll', mark, { passive: true });
+    scroller?.addEventListener('wheel', release, { passive: true });
+    scroller?.addEventListener('touchmove', release, { passive: true });
+    return () => {
+      scroller?.removeEventListener('scroll', mark);
+      scroller?.removeEventListener('wheel', release);
+      scroller?.removeEventListener('touchmove', release);
+    };
+  }, []);
+  if (titles.length < 3) return null;
   return (
-    <section>
-      {(title || actions) && (
-        <div className="section-head">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {title && <h2>{title}</h2>}
-            {description && <p>{description}</p>}
-          </div>
-          {actions}
-        </div>
-      )}
-      {card ? <Card>{children}</Card> : children}
+    <nav className="jump" aria-label="Sections">
+      {titles.map((t, i) => (
+        <button key={t} type="button" aria-current={i === current || undefined}
+          onClick={() => { picked.current = true; heads()[i]?.closest('.split-box')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</button>
+      ))}
+    </nav>
+  );
+}
+
+export function Section({ title, description, actions, children, card = true, split }: {
+  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; card?: boolean; split?: boolean;
+}) {
+  const head = (title || actions) && (
+    <div className="section-head">
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {title && <h2>{title}</h2>}
+        {description && <p>{description}</p>}
+      </div>
+      {actions && <div className="section-actions">{actions}</div>}
+    </div>
+  );
+  if (!card && !split) return <section>{head}{children}</section>;
+  // `split` joins a surrounding .split-form; a card section draws its own frame
+  return (
+    <section className={split ? 'split-box' : 'split-box boxed'}>
+      <div className="split">{head || <div />}<div style={{ minWidth: 0 }}>{children}</div></div>
     </section>
   );
 }
@@ -166,7 +212,7 @@ export function ListShell(props: {
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
   else if (filtered === 0) body = <EmptyBlock icon={<Search size={18} />} title="No matches" description="Try another keyword." />;
   return (
-    <div>
+    <div className="list-box">
       {(loading || error || count > 0) && (
         <div className="toolbar">
           <TextInput leftSection={<Search size={14} />} placeholder={props.placeholder} value={props.search}
@@ -288,7 +334,7 @@ export const matches = (search: string, ...fields: (string | null | undefined)[]
 export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
   try {
     const result = await work;
-    notifications.show({ message: success, color: 'lime', withBorder: true });
+    notifications.show({ message: success, color: 'blue', withBorder: true });
     return result;
   } catch (e) {
     notifications.show({ title: 'Could not complete', message: (e as Error).message, color: 'red', withBorder: true, autoClose: 8000 });
@@ -329,5 +375,5 @@ export function Grants({ value, empty = 'No one' }: { value: string[]; empty?: s
 }
 
 export function FormGrid({ children }: { children: ReactNode }) {
-  return <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg">{children}</SimpleGrid>;
+  return <SimpleGrid className="form-grid" cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg">{children}</SimpleGrid>;
 }

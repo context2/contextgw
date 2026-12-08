@@ -6,6 +6,7 @@ import { api, type Guardrails, type SpaceDetail, useApi } from '../api';
 import { ErrorBlock, Section, notify, useGo } from '../ui';
 import { displayName } from '../ui/names';
 import { spaceConfig } from './SpaceForm';
+import { PluginIcon } from '../ui/PluginIcon';
 
 const NONE: string[] = [];
 const LOCKED = ['secrets-redaction'];  // the gateway refuses to turn these off for a space
@@ -73,11 +74,12 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
           const value = running(name);
           return (
             <Group key={name} className="row-divided" px="md" py={12} gap="md" wrap="nowrap" align="flex-start">
+              <span className="tile-icon icon-sm"><PluginIcon name={name} size={44} /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Group gap={8}>
                   <Text size="sm" fw={500}>{displayName(name)}</Text>
                   {isDefault && <Badge color="gray">Default</Badge>}
-                  {value !== isDefault && <Badge color="lime">{value ? 'Added for this space' : 'Off for this space'}</Badge>}
+                  {value !== isDefault && <Badge color="blue">{value ? 'Added for this space' : 'Off for this space'}</Badge>}
                 </Group>
                 <Text size="sm" c="dimmed">{g?.description || 'A custom content guardrail.'}</Text>
                 {missing && (
