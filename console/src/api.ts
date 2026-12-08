@@ -120,7 +120,10 @@ interface SpaceStatus {
   pinned?: boolean;
   document_count: number;
   last_updated: string | null;
-  last_sync: { synced_at: string; version?: string | null; failed_connectors?: string[]; pinned?: boolean } | null;
+  last_sync: {
+    synced_at: string; version?: string | null; failed_connectors?: string[]; pinned?: boolean;
+    not_installed?: Record<string, string>;  // source -> the marketplace module it needs
+  } | null;
 }
 export interface Status {
   spaces: SpaceStatus[];
@@ -184,6 +187,9 @@ export interface Modules {
     version: string | null;  // the marketplace version installed here
     latest: string | null;  // the newest marketplace version for this gateway
     versions: string[];  // every published version, newest first
+    code: boolean;  // carries its own code (a connector module), so it installs only from the marketplace
+    uses: string[];  // where this gateway uses it, e.g. "space finance"; uninstalling is refused while any
+    blocked: string | null;  // why its code may not load here, e.g. it needs a newer gateway
   }[];
   install_enabled: boolean;
   marketplace: string | null;

@@ -2,17 +2,20 @@
 title: Optional modules
 ---
 
-The core runs on its own and stays small. Other features are enabled by installing a module and, for most of them, naming a plugin in `cx.yaml`. Anything not configured is not loaded.
+The core runs on its own and stays small: local folders, console uploads, SQLite, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `cx.yaml`. Anything not configured is not loaded.
 
-There are two kinds of module. Feature modules add third-party packages that code already in cx uses. Connector modules carry their own code, which is not part of cx at all, and are installed only from a marketplace.
+There are two kinds of module:
+
+- **Connector modules** carry their own code, which is not part of cx at all. Without the module, the connector does not exist on that gateway.
+- **Feature modules** add the third-party packages that code in cx needs, such as ONNX Runtime for the small models.
 
 ## Available modules
 
-| Extra | Adds | Enable with |
+| Module | Adds | Enable with |
 |---|---|---|
 | `onnx` | Small int8 embedder (bge-small, about 34 MB) and reranker (MiniLM, about 23 MB) on CPU. Also needed by `injection-classifier` | Automatic with `pipeline.embedder: auto` and `reranker: auto` |
 | `vector` | Sentence-transformers embeddings and a cross-encoder reranker | `pipeline.embedder: <model id>`, `pipeline.reranker: cross-encoder` |
-| `train` | Embedding fine-tuning with `cx train` (includes `vector`) | Run `cx train` |
+| `train` | Embedding fine-tuning with `cx train` | Run `cx train` |
 | `documents` | PDF and Word text, no models | Default parsers for PDF and Word |
 | `docling` | Layout-aware parsing in process | `pipeline.parsers` |
 | `tiktoken` | Exact token counts | Automatic with `pipeline.tokenizer: auto` |
@@ -23,103 +26,103 @@ There are two kinds of module. Feature modules add third-party packages that cod
 | `presidio` | PII detection with Microsoft Presidio | `presidio-pii` in `pipeline.guardrails` |
 | `quality` | Metrics for `cx eval` and `cx train` | Run `cx eval` |
 | `conformance` | `cx conformance` against any context provider | Run `cx conformance` |
-
-## Connector modules
-
-Local folders and console uploads are built in. Each other connector is its own module: `github` (files, issues, pull requests and discussions), `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api` (the `json` connector, which also installs `jsonpath-ng`), `sharepoint`, `google-drive`, `s3`, `zendesk` and `servicenow`. See [Connectors](../userguide/connectors.md) for each one's options.
-
-Connector modules have no pip extra and are not on PyPI. Install them from the console with a marketplace configured, or with pip from the marketplace's index.
-
-The `valkey` and `otel` extras still resolve but install nothing: both clients are part of the core. `all` includes every extra in the table except `docling` and `presidio`.
+| `github`, `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow` | One connector each (`github` has two, `json-api` is the `json` connector) | A space's `connectors`. See [Connectors](../userguide/connectors.md) |
 
 Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` turns reranking off.
 
-## Install with pip
+## Point the gateway at a marketplace
 
-From a source checkout:
-
-```bash
-.venv/bin/pip install -e ".[onnx,documents,tiktoken]"
-.venv/bin/pip install -e ".[postgres]"
-```
-
-Restart `cx serve` afterwards. To confirm vector search is on:
-
-```bash
-TOKEN=$(.venv/bin/cx token dev-assistant)
-curl -s localhost:8080/cx/v1/capabilities -H "Authorization: Bearer $TOKEN"
-```
-
-With an embedder, `search.modes` is `["keyword","vector","hybrid"]`. Without one it is `["keyword"]`.
-
-## PDF and Word files in a folder
-
-A space's `path:` picks up only `.md`, `.txt`, `.html` and `.csv` files. To index PDF or Word files from a folder, add a `files` connector with patterns:
-
-```yaml
-spaces:
-  handbook:
-    read: ["*"]
-    connectors:
-      - {type: files, path: knowledge/handbook, patterns: ["**/*.pdf", "**/*.docx"]}
-```
-
-Files uploaded in the console need no patterns.
-
-## Install from the console
-
-The **Modules** page lists the optional modules and whether each is installed and in use. Installing needs:
+A marketplace is a bucket of versioned module wheels with a signed index. Set it, and the public key its index is signed with:
 
 ```yaml
 console:
-  enabled: true
-  allow_install: true
-```
-
-Without a marketplace, the console runs `pip install` in the server's environment with only the requirements a feature module's extra declares; connector modules need a marketplace. `allow_install` is `false` by default. It does not work on the Kubernetes spec, whose root filesystem is read-only.
-
-## Install from a marketplace
-
-A marketplace is a public bucket of versioned module wheels named `cx-module-<name>`. Set its URL:
-
-```yaml
-console:
-  marketplace: https://modules.example.com    # replace with your own bucket URL
+  marketplace: https://modules.example.com    # replace with your marketplace
   marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # the PEM public key that signs the index
 ```
 
-The console then reads the bucket's `index.json`, picks the newest version whose `requires_cx` range fits your gateway, checks the wheel's sha256 against the index and installs it.
+Without a marketplace, modules cannot be installed.
 
-Without the console, use pip against the bucket's index:
+## Install, update and uninstall
+
+In the console, the **Marketplace** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there needs `console.allow_install: true`.
+
+From the command line, `cx module` does the same with the same checks:
 
 ```bash
-.venv/bin/pip install --extra-index-url https://modules.example.com/simple cx-module-qdrant==0.1.0
+cx module list                      # version installed, newest that fits, and where each is used
+cx module install sharepoint        # the newest version that fits; --version 0.1.0 for another
+cx module update sharepoint
+cx module uninstall sharepoint
 ```
 
-A feature module's wheel holds no code: its dependencies are the extra's requirements, which pip fetches from PyPI. A connector module's wheel holds the connector's code, as `cxmodules/<name>.py`, plus any requirements it has.
+`--marketplace` and `--key` (a PEM string or a file), or `MARKETPLACE_URL` and `MARKETPLACE_PUBLIC_KEY`, override the configuration.
+
+- **Install** downloads the module's wheel, checks it against the sha256 in the signed index, and installs it with its dependencies.
+- **Update** installs the newest version whose `requires_cx` range fits this gateway. A connector module's new code is used from the next sync; a feature module whose packages were already loaded asks for a restart, and the console offers one.
+- **Uninstall** is refused while anything uses the module, and says what: "in use: space finance" or "embedder onnx". Otherwise it removes the module and the packages only it installed. Packages another module or cx itself needs stay.
+
+A space whose connector module is missing keeps serving what it already indexed. Its sync status names the module (`not_installed`), and the console shows the space as needing a module, with a button to install it.
+
+## Pinned dependencies
+
+Each published version carries a lock in the signed index: every package it needs, at an exact version, with the sha256 of every file PyPI has for that version, resolved for each platform in `modules/marketplace.toml`. Modules install from it with `pip --require-hashes --no-deps`, so a package changed on PyPI after publication cannot be installed, even under a version number the lock names. Locks never include packages cx itself depends on, so a module never changes the gateway's own dependencies.
+
+A module is refused when:
+
+- its lock does not cover this gateway's platform;
+- it pins a package at a different version than an installed module does (the error names both).
+
+Versions published before locks existed get one at the next upload. Until then they install their requirements as ranges from PyPI, and the result says `"pinned": false`.
+
+## Compatibility at startup
+
+Each module declares the Context Gateway versions it works with (`requires_cx`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded, the log and the console say why, and the fix is to update it.
+
+## Bake modules into an image
+
+Where nothing can be installed at runtime, as with the read-only root filesystem of the [Kubernetes](./kubernetes.md) spec, install modules when the image is built:
+
+```bash
+docker build -t cx:local \
+  --build-arg CX_MODULES="sharepoint,s3" \
+  --build-arg MARKETPLACE_URL=https://modules.example.com \
+  --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .
+```
+
+Each one is installed with `cx module install`, so the same signature, sha256, version and lock checks apply.
+
+## Sites without internet access
+
+Mirror a marketplace, with every file its locks allow, into a folder:
+
+```bash
+python scripts/modules.py mirror https://modules.example.com ./cx-mirror
+```
+
+Serve the folder over HTTP inside your network and point gateways at it:
+
+```yaml
+console:
+  marketplace: https://modules.internal.example.com
+  marketplace_key: env:MARKETPLACE_PUBLIC_KEY
+  marketplace_offline: true    # dependencies from the mirror's deps/, never PyPI
+```
+
+The mirror keeps the signed index byte for byte, so it verifies with the same key. Its `deps/` folder holds only files whose hashes a lock names. Mirror again to take new versions.
+
+## Trust model
+
+A module's code runs inside the gateway, with the gateway's access to your stores, tokens and sources. Installing a module therefore means trusting whoever holds the marketplace's signing key.
+
+- The marketplace key is the root of trust. Keep its private half offline or in a secrets manager, and give gateways only the public half.
+- An index is accepted only with a valid signature and before its expiry (30 days after signing), and never when it is older than one the gateway has already seen since it started, so a stale or rolled-back index is refused. The expiry bounds how long an old index stays usable across restarts.
+- A wheel must match the sha256 its index gives, and its dependencies the hashes of its lock.
+- Installing needs an admin and `console.allow_install`, or shell access for `cx module`.
+- There is one trusted key per gateway. Modules from another publisher must be published through your marketplace, under your key, after you have reviewed them.
 
 ## Publish your own marketplace
 
-`modules/marketplace.toml` lists the modules and their versions. All are at `0.1.0` and require `cx >=0.0.7,<0.1`.
-
-```bash
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules   # R2_PREFIX is optional
-make modules
-```
-
-`make modules` builds wheels into `dist/modules`, then asks before uploading to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers in advance, and `make modules-upload` uploads what was built.
-
-The index must be signed. Create a key pair once, keep the private key secret and give gateways the public one:
-
-```bash
-openssl genpkey -algorithm ed25519 -out marketplace.key
-openssl pkey -in marketplace.key -pubout -out marketplace.pub
-export MARKETPLACE_SIGNING_KEY="$(cat marketplace.key)"   # before make modules
-```
-
-A signed index expires after 30 days. Run `make modules-upload` again to renew it.
-
-Published versions are immutable. If a module's requirements or code change, bump its version in `modules/marketplace.toml`. Serve the bucket publicly and use that URL as `console.marketplace`.
+See [Modules](../developers/modules.md) for building, checking and publishing modules.
 
 ## Third-party plugins
 

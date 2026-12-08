@@ -106,29 +106,8 @@ Enter a document ID, an agent, its groups and optionally the user it acts for. T
 
 ## Modules
 
-`GET /cx/v1/admin/console/modules` and `POST /cx/v1/admin/console/modules/install`. Installing runs `pip install` with only the requirements an extra declares, never an arbitrary package, and only when `allow_install` is true. See [Optional modules](../installation/optional-modules.md).
+`GET /cx/v1/admin/console/modules` lists every plugin and every marketplace module: the version installed, the newest that fits this gateway, where it is in use, and whether it is blocked. `POST .../modules/install` (`extra`, optional `version`), `POST .../modules/update` and `POST .../modules/uninstall` (`extra`) change them, only when `allow_install` is true and only from the configured marketplace.
 
-With `marketplace` set, a module installs as the `cx-module-<name>` wheel published there. The console reads the bucket's `index.json`, requires a valid signature from `marketplace_key` and an unexpired index, picks the newest version whose `requires_cx` range fits (or the requested `version`), downloads the wheel, checks its sha256 against the index and only then runs pip. The page shows installed and newest versions and offers updates.
-
-### Publish marketplace modules
-
-`make modules` builds one wheel per module in `modules/marketplace.toml` into `dist/modules`, then asks before uploading to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers for it; `make modules-upload` uploads what was built.
-
-```bash
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules  # R2_PREFIX is optional
-make modules
-```
-
-- A module wheel has no code. Its dependencies are the extra's requirements from `pyproject.toml`, so pip fetches them from PyPI.
-- Builds are reproducible: unchanged requirements give the same sha256.
-- Published versions are immutable. An upload adds only versions the bucket lacks, and fails if a version exists with other content. Change requirements, then bump the version in `modules/marketplace.toml`.
-- The bucket holds `index.json` (each version's sha256, size, requirements, `requires_cx` and publish time), wheels under `files/`, and a PEP 503 index under `simple/`.
-- Serve it publicly through a custom domain or an `r2.dev` URL, and set that as `console.marketplace`.
-
-A server without the console can install directly:
-
-```bash
-pip install --extra-index-url https://modules.example.com/simple cx-module-vector==0.1.0
-```
+Installs check the index signature and expiry, the wheel's sha256 and the dependency lock's hashes. Uninstalling is refused while the module is in use. A result with `restart_required` means a feature module's packages were already loaded; the page then offers a restart. See [Optional modules](../installation/optional-modules.md), and [Modules](../developers/modules.md) to publish your own.
 
 Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant. Operations are audited like any other. `/console` and `/console/` both open the UI.

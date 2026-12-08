@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Update and uninstall marketplace modules, in the console and with `cx module list|install|update|uninstall`.
+  Uninstalling is refused while anything uses the module, and removes the packages only it installed.
+- Module dependencies are pinned: each published version's lock, in the signed index, gives every package's exact
+  version and file hashes for each supported platform, and modules install with `pip --require-hashes --no-deps`.
+- At startup, installed modules whose `requires_cx` the gateway does not meet are blocked from loading.
+- `CX_MODULES` bakes modules into the Docker image; `scripts/modules.py mirror` and `console.marketplace_offline`
+  serve sites without internet access.
+- Sync status names connector modules a space needs (`not_installed`), and the console offers to install them.
+- `modules/marketplace.toml` describes every module (version, title, description, plugins), and code module wheels
+  register their plugins as `cx.plugins` entry points, so new modules load without a cx release.
+- CI checks that the cx wheel ships no module code and stays within a size budget, and tests fail when a module
+  changes without a version bump.
+
+### Changed
+- Modules install only from a marketplace; the console no longer falls back to pip extras from PyPI.
+- `onnx` and `quality` are 0.1.1, since their requirements changed after 0.1.0.
+
 ### Changed
 - Connectors other than local folders and console uploads are no longer part of cx. Each is a marketplace module
   (`github`, `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api`, `sharepoint`, `google-drive`,

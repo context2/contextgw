@@ -2,17 +2,23 @@
 """Plugin registry: a spec is a built-in name ("headings"), any importable "package.module:Class", or a mapping with
 a `type` and constructor options ({"type": "github", "repo": "org/docs"}). Third-party plugins need no registration.
 
-Plugins named in MARKETPLACE ship as marketplace modules, not in cx: their code is installed only from the
-marketplace, as the `cxmodules` package. Their names stay registered here, so configuration, the console and the
-catalogue know them, and loading one that is not installed says which module to install."""
+marketplace.toml describes every marketplace module. A code module's plugins are registered here by name, so
+configuration, the console and the catalogue know them, but their code is the `cxmodules` package that only the module
+installs; loading one that is not installed says which module to install. Modules not in marketplace.toml add plugins
+through the `cx.plugins` entry point group ("kind.name = package.module:Class")."""
 
 import importlib
+import importlib.metadata
 import inspect
+import tomllib
+from pathlib import Path
 from typing import Any
+
+import cx
 
 
 class NotInstalled(ImportError):
-    """A plugin whose marketplace module is not installed on this gateway."""
+    """A plugin whose marketplace module is not installed on this gateway, or may not be loaded by it."""
 
 
 def _names(module: str, **classes: str) -> dict[str, str]:
@@ -20,33 +26,28 @@ def _names(module: str, **classes: str) -> dict[str, str]:
     return {name.replace("_", "-"): f"cx.{module}:{cls}" for name, cls in classes.items()}
 
 
-def _modules(**modules: dict[str, str]) -> dict[str, str]:
-    """Plugin names mapped to classes in marketplace modules, given as module={name: Class}. Underscores in module
-    and plugin names read as hyphens in configuration; module files keep the underscores."""
-    return {name.replace("_", "-"): f"cxmodules.{module}:{cls}"
-            for module, classes in modules.items() for name, cls in classes.items()}
+def catalog() -> dict:
+    """marketplace.toml: in the cx package once installed, in modules/ beside src/ in a checkout."""
+    found = next(Path(p) / "marketplace.toml" for p in cx.__path__ if (Path(p) / "marketplace.toml").exists())
+    return tomllib.loads(found.read_text())
 
 
-# (kind, name) -> the marketplace module that provides it. Module names use hyphens; files use underscores.
-MARKETPLACE: dict[tuple[str, str], str] = {
-    ("connector", name): module for module, names in {
-        "github": ["github", "github-issues"], "confluence": ["confluence"], "gitlab": ["gitlab"], "jira": ["jira"],
-        "notion": ["notion"], "slack": ["slack"], "sitemap": ["sitemap"], "json-api": ["json"],
-        "sharepoint": ["sharepoint"], "google-drive": ["google-drive"], "s3": ["s3"], "zendesk": ["zendesk"],
-        "servicenow": ["servicenow"],
-    }.items() for name in names}
+MODULES: dict[str, dict] = catalog()["modules"]
+# (kind, name) -> the marketplace module that provides it, for code and feature modules alike.
+MARKETPLACE = {tuple(plugin.split(":")): name for name, m in MODULES.items() for plugin in m["provides"]}
+BLOCKED: dict[str, str] = {}  # module -> why its code may not be loaded here (incompatible, or uninstalled)
+
+
+def _code(kind: str) -> dict[str, str]:
+    """A kind's plugins whose code is in a code module."""
+    return {plugin.split(":")[1]: f"cxmodules.{name.replace('-', '_')}:{cls}" for name, m in MODULES.items()
+            if isinstance(m["provides"], dict)
+            for plugin, cls in m["provides"].items() if plugin.startswith(kind + ":")}
+
 
 PARSERS, ENRICH, LLM = "services.ingest.parsers", "services.ingest.enrich", "models.enrich"
 BUILTIN: dict[str, dict[str, str]] = {
-    "connector": {**_names("providers.files", files="FilesConnector", upload="UploadsConnector"),
-                  **_modules(github={"github": "GitHubConnector", "github_issues": "GitHubIssuesConnector"},
-                             confluence={"confluence": "ConfluenceConnector"}, gitlab={"gitlab": "GitLabConnector"},
-                             jira={"jira": "JiraConnector"}, notion={"notion": "NotionConnector"},
-                             slack={"slack": "SlackConnector"}, sitemap={"sitemap": "SitemapConnector"},
-                             json_api={"json": "JsonConnector"}, sharepoint={"sharepoint": "SharePointConnector"},
-                             google_drive={"google_drive": "GoogleDriveConnector"}, s3={"s3": "S3Connector"},
-                             zendesk={"zendesk": "ZendeskConnector"},
-                             servicenow={"servicenow": "ServiceNowConnector"})},
+    "connector": {**_names("providers.files", files="FilesConnector", upload="UploadsConnector"), **_code("connector")},
     "parser": {**_names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser"),
                **_names("models.docling", docling="DoclingParser"),
                **_names("models.documents", pdf="PdfParser", docx="DocxParser", docling_serve="DoclingServeParser")},
@@ -81,14 +82,18 @@ def load(kind: str, spec: str | dict | None, **context: Any) -> Any:
         return None
     options = {"type": spec} if isinstance(spec, str) else dict(spec)
     name = options.pop("type")
-    target = BUILTIN[kind].get(name, name)
+    found = importlib.metadata.entry_points(group="cx.plugins", name=f"{kind}.{name}")
+    target = BUILTIN[kind].get(name) or next((e.value for e in found), name)
     if ":" not in target:
-        raise ValueError(f"unknown {kind} '{name}'; use one of {sorted(BUILTIN[kind])} or 'module:Class'")
+        raise ValueError(f"unknown {kind} '{name}'; use one of {sorted(BUILTIN[kind])}, install a module that "
+                         "provides it, or give 'module:Class'")
     module, attr = target.split(":", 1)
+    needed = MARKETPLACE.get((kind, name))
+    if needed in BLOCKED:
+        raise NotInstalled(f"the {kind} '{name}' comes from the '{needed}' module, which {BLOCKED[needed]}")
     try:
         cls = getattr(importlib.import_module(module), attr)
     except ModuleNotFoundError as e:
-        needed = MARKETPLACE.get((kind, name))
         if needed and e.name and module.startswith(e.name):  # the module itself is missing, not one of its imports
             raise NotInstalled(f"the {kind} '{name}' comes from the '{needed}' module; install it from the "
                                "marketplace") from None

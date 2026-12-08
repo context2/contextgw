@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Command line: serve, reindex, eval, train, token."""
+"""Command line: serve, reindex, eval, train, token, and marketplace modules."""
 import json
 import os
 import sys
@@ -139,6 +139,62 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
         sys.exit("token minting needs a local JWKS file (identity.jwks)")
     print(security.mint(Path(cfg.jwks).parent, sub, groups=group or [], act=act, aud=cfg.audience, iss=cfg.issuer,
                         ttl=ttl, scopes=scope or []))
+
+
+module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)
+app.add_typer(module, name="module")
+Market = Annotated[str | None, typer.Option(envvar="MARKETPLACE_URL", help="default console.marketplace")]
+Key = Annotated[str | None, typer.Option(envvar="MARKETPLACE_PUBLIC_KEY", help="the index's public key (PEM or file)")]
+
+
+def replace_market(marketplace: str | None, key: str | None) -> Config:
+    """This configuration, with the marketplace and key given on the command line taking precedence."""
+    from dataclasses import replace
+    cfg = state["cfg"]
+    key = Path(key).read_text() if key and Path(key).is_file() else key
+    return replace(cfg, console_marketplace=marketplace or cfg.console_marketplace,
+                   console_marketplace_key=key or cfg.console_marketplace_key)
+
+
+def modules(action: str, *args, marketplace: str | None = None, key: str | None = None) -> None:
+    """Run one marketplace action and print its result as JSON."""
+    from cx.extensions import marketplace as market
+    cfg = replace_market(marketplace, key)
+    try:
+        print(json.dumps(getattr(market, action)(cfg, *args), indent=2))
+    except CXError as e:
+        print(e.message, file=sys.stderr)
+        raise typer.Exit(1) from None
+
+
+@module.command("list")
+def module_list(marketplace: Market = None, key: Key = None, as_json: Annotated[bool, typer.Option("--json")] = False):
+    """Every module: the version installed here, the newest that fits, and where it is in use."""
+    if as_json:
+        return modules("overview", marketplace=marketplace, key=key)
+    from cx.extensions import marketplace as market
+    print(f"{'MODULE':<14} {'INSTALLED':<10} {'LATEST':<8} IN USE")
+    for row in market.overview(replace_market(marketplace, key)):
+        installed = row["version"] or ("yes" if row["installed"] else "-")
+        print(f"{row['name']:<14} {installed:<10} {row['latest'] or '-':<8} {', '.join(row['uses']) or '-'}")
+
+
+@module.command("install")
+def module_install(name: str, version: str | None = None, marketplace: Market = None, key: Key = None):
+    """Install a module from the marketplace: the newest version that fits, or --version."""
+    modules("install", name, version, marketplace=marketplace, key=key)
+
+
+@module.command("update")
+def module_update(name: str, marketplace: Market = None, key: Key = None):
+    """Update an installed module to the newest version that fits this gateway."""
+    modules("update", name, marketplace=marketplace, key=key)
+
+
+@module.command("uninstall")
+def module_uninstall(name: str):
+    """Uninstall a module nothing uses, with the packages only it needed."""
+    modules("uninstall", name)
 
 
 @app.command("audit-verify")

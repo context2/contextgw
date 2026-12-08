@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Badge, Button, Code, Group, Progress, Select, Stack, Text, Tooltip } from '@mantine/core';
-import { Download, Package } from '../icons';
+import { Download, Package, Trash } from '../icons';
 import { useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ListShell, notify, useListing } from '../ui';
 import { displayName } from '../ui/names';
+import { RestartBanner } from '../ui/restart';
 import { INSTALL_BODY, RANK, STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
 
 type Extra = View['extras'][number];
@@ -15,23 +16,32 @@ export function ModulesPanel() {
   const [installing, setInstalling] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [status, setStatus] = useState('all');
+  const [restart, setRestart] = useState(false);
 
+  const run = async (extra: Extra, path: string, body: object, success: string) => {
+    setInstalling(extra.name);
+    const done = await notify(api<{ restart_required?: boolean }>(`/admin/console/modules/${path}`, 'POST', body), success);
+    setInstalling(null);
+    if (done?.restart_required) setRestart(true);
+    view.reload();
+  };
   const install = (extra: Extra) => {
-    const update = extra.installed && outdated(extra);
+    const update = !!extra.version && (outdated(extra) || !!extra.blocked);
     setConfirm({
       title: `${update ? 'Update' : 'Install'} the ${extra.name} module${extra.latest ? ` ${extra.latest}` : ''}?`,
       label: update ? 'Update' : 'Install',
       body: INSTALL_BODY,
-      run: async () => {
-        setInstalling(extra.name);
-        const version = extra.latest ?? undefined;
-        await notify(api('/admin/console/modules/install', 'POST', { extra: extra.name, version }),
-          `Installed the ${extra.name} module${version ? ` ${version}` : ''}`);
-        setInstalling(null);
-        view.reload();
-      },
+      run: () => (update
+        ? run(extra, 'update', { extra: extra.name }, `Updated the ${extra.name} module to ${extra.latest}`)
+        : run(extra, 'install', { extra: extra.name, version: extra.latest ?? undefined },
+          `Installed the ${extra.name} module${extra.latest ? ` ${extra.latest}` : ''}`)),
     });
   };
+  const uninstall = (extra: Extra) => setConfirm({
+    title: `Uninstall the ${extra.name} module?`, label: 'Uninstall', danger: true,
+    body: 'Its code and the packages only it needed are removed from this server. You can install it again later.',
+    run: () => run(extra, 'uninstall', { extra: extra.name }, `Uninstalled the ${extra.name} module`),
+  });
 
   const all = view.data?.extras ?? [];
   const extras = all.filter((x) => status === 'all' || statusOf(x) === status || (status === 'installed' && x.active));
@@ -69,18 +79,43 @@ export function ModulesPanel() {
         </Group>
       ),
     },
-    { key: 'status', title: 'Status', sortable: true, render: (x) => <StatusChip active={x.active} installed={x.installed} /> },
+    {
+      key: 'status', title: 'Status', sortable: true,
+      render: (x) => (x.blocked
+        ? <Tooltip label={`It ${x.blocked}`} multiline w={280}><Badge color="red" variant="light">Blocked</Badge></Tooltip>
+        : (
+          <Tooltip label={`In use: ${x.uses.join(', ')}`} disabled={!x.uses.length} multiline w={280}>
+            <span><StatusChip active={x.active} installed={x.installed} /></span>
+          </Tooltip>
+        )),
+    },
     {
       key: 'action', title: <span className="sr-only">Action</span>, align: 'right',
       render: (x) => {
-        const command = `pip install "cx[${x.name}]"`;
-        if (x.installed && !outdated(x)) return null;
-        if (!canInstall) return <Group gap={4} wrap="nowrap"><Code>{command}</Code><CopyButton value={command} label="Copy install command" /></Group>;
+        const needsUpdate = !!x.version && !!x.latest && (outdated(x) || !!x.blocked);
+        const command = `cx module ${needsUpdate ? 'update' : 'install'} ${x.name}`;
+        if (!canInstall) {
+          if (x.installed && !needsUpdate) return null;
+          return <Group gap={4} wrap="nowrap"><Code>{command}</Code><CopyButton value={command} label="Copy the command" /></Group>;
+        }
+        const busy = !!installing && installing !== x.name;
         return (
-          <Button size="xs" variant="default" leftSection={<Download size={13} />} loading={installing === x.name}
-            disabled={!!installing && installing !== x.name} onClick={() => install(x)}>
-            {x.installed ? `Update to ${x.latest}` : 'Install'}
-          </Button>
+          <Group gap={6} wrap="nowrap" justify="flex-end">
+            {(!x.installed || needsUpdate) && (
+              <Button size="xs" variant="default" leftSection={<Download size={13} />} loading={installing === x.name}
+                disabled={busy || (!x.latest && !!view.data?.marketplace)} onClick={() => install(x)}>
+                {needsUpdate ? `Update to ${x.latest}` : 'Install'}
+              </Button>
+            )}
+            {x.version && (
+              <Tooltip label={`In use: ${x.uses.join(', ')}`} disabled={!x.uses.length} multiline w={280}>
+                <Button size="xs" variant="subtle" color="red" leftSection={<Trash size={13} />}
+                  disabled={busy || installing === x.name || x.uses.length > 0} onClick={() => uninstall(x)}>
+                  Uninstall
+                </Button>
+              </Tooltip>
+            )}
+          </Group>
         );
       },
     },
@@ -88,14 +123,22 @@ export function ModulesPanel() {
 
   return (
     <Stack gap="md">
+      {restart && <RestartBanner>A module that was already loaded changed. Restart the gateway to finish.</RestartBanner>}
       {view.data && !view.data.install_enabled && (
         <Alert color="gray" variant="light">
-          Installing from the console is off on this gateway. Install modules on the server with <Code>pip install "cx[name]"</Code>.
+          Installing from the console is off on this gateway. Manage modules on the server with <Code>cx module</Code>.
+        </Alert>
+      )}
+      {view.data?.install_enabled && !view.data.marketplace && (
+        <Alert color="yellow" variant="light">
+          No marketplace is set, so modules cannot be installed. Set <Code>console.marketplace</Code> and{' '}
+          <Code>console.marketplace_key</Code> in cx.yaml.
         </Alert>
       )}
       {view.data?.marketplace && (
         <Text size="xs" c="dimmed">
-          Modules download from <span className="mono">{view.data.marketplace}</span> and are checked against their published sha256.
+          Modules download from <span className="mono">{view.data.marketplace}</span>. Each is checked against its signed
+          sha256, and its dependencies install from pinned, hashed versions.
         </Text>
       )}
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}

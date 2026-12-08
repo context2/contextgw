@@ -1,34 +1,203 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-# Marketplace modules (make modules): name = version; bump a version whenever its requirements or code change.
+# Marketplace modules: the one description of every module, read by cx, the console, the website catalogue and
+# `make modules`. Bump a module's version whenever its requirements or code change; tests compare each build with
+# modules/marketplace-builds.json and fail when content changed under a version that was already built.
+#
+# Each module has a version, a title and a description, and `provides`:
+# - a list of "kind:name" plugins whose code is in cx and needs the module's packages (a feature module), or
+# - a table of "kind:name" = "Class" for plugins whose code is the module's own, in marketplace/cxmodules/<module>.py
+#   with hyphens read as underscores (a code module).
+# `probe` is the import that shows a feature module is installed; a code module's probe is its own code.
 
 [defaults]
 requires_cx = ">=0.0.7,<0.1"  # Context Gateway versions the modules work with
 
-[modules]
-vector = "0.1.0"
-onnx = "0.1.0"
-train = "0.1.0"
-postgres = "0.1.0"
-qdrant = "0.1.0"
-nats = "0.1.0"
-tiktoken = "0.1.0"
-multilingual = "0.1.0"
-docling = "0.1.0"
-documents = "0.1.0"
-presidio = "0.1.0"
-quality = "0.1.0"
-conformance = "0.1.0"
-# Connectors: each module carries its own code from marketplace/cxmodules; json-api also installs jsonpath-ng.
-github = "0.1.0"
-confluence = "0.1.0"
-gitlab = "0.1.0"
-jira = "0.1.0"
-notion = "0.1.0"
-slack = "0.1.0"
-sitemap = "0.1.0"
-json-api = "0.1.0"
-sharepoint = "0.1.0"
-google-drive = "0.1.0"
-s3 = "0.1.0"
-zendesk = "0.1.0"
-servicenow = "0.1.0"
+# Platforms each module's dependency lock is resolved for when it is published (scripts/modules.py upload). A gateway
+# on a platform no lock covers refuses to install that module rather than install an incomplete set of packages.
+[[defaults.platforms]]
+platform = "manylinux_2_28_x86_64"
+python = "3.13"
+marker = 'sys_platform == "linux" and platform_machine == "x86_64"'
+
+[[defaults.platforms]]
+platform = "manylinux_2_28_aarch64"
+python = "3.13"
+marker = 'sys_platform == "linux" and platform_machine == "aarch64"'
+
+[[defaults.platforms]]
+platform = "macosx_11_0_arm64"
+python = "3.13"
+marker = 'sys_platform == "darwin" and platform_machine == "arm64"'
+
+# Feature modules: packages for plugins whose code is in cx.
+
+[modules.vector]
+version = "0.1.0"
+title = "Vector Search"
+description = "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker."
+provides = ["embedder:sentence-transformers", "reranker:cross-encoder"]
+probe = "sentence_transformers"
+
+[modules.onnx]
+version = "0.1.1"
+title = "Small Models"
+description = "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch."
+provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]
+probe = "onnxruntime"
+
+[modules.train]
+version = "0.1.0"
+title = "Embedding Fine-Tuning"
+description = "Fine-tune the embedding model on your own knowledge with `cx train`."
+provides = []
+probe = "datasets"
+
+[modules.postgres]
+version = "0.1.0"
+title = "PostgreSQL Store"
+description = "Keep spaces in PostgreSQL with pgvector, for production and many replicas."
+provides = ["store:postgres"]
+probe = "psycopg"
+
+[modules.qdrant]
+version = "0.1.0"
+title = "Qdrant Store"
+description = "Keep spaces in Qdrant for large vector collections, filtered before scoring."
+provides = ["store:qdrant"]
+probe = "qdrant_client"
+
+[modules.nats]
+version = "0.1.0"
+title = "NATS Events"
+description = "Take document changes in over NATS, and stream audit records out as CloudEvents."
+provides = ["events:nats"]
+probe = "nats"
+
+[modules.tiktoken]
+version = "0.1.0"
+title = "Exact Token Counts"
+description = "Count tokens with OpenAI's tokenizer, so token budgets are exact."
+provides = ["tokenizer:tiktoken"]
+probe = "tiktoken"
+
+[modules.multilingual]
+version = "0.1.0"
+title = "Multilingual Search"
+description = "Snowball stemming, so keyword search works beyond English."
+provides = ["analyzer:snowball"]
+probe = "snowballstemmer"
+
+[modules.docling]
+version = "0.1.0"
+title = "PDF and Office Parsing"
+description = "Layout-aware parsing of PDF and Word files with Docling, in process."
+provides = ["parser:docling"]
+probe = "docling"
+
+[modules.documents]
+version = "0.1.0"
+title = "PDF and Word Text"
+description = "Reads the text of PDF (page by page) and Word files, with no models."
+provides = ["parser:pdf", "parser:docx"]
+probe = "pypdfium2"
+
+[modules.presidio]
+version = "0.1.0"
+title = "Presidio PII Detection"
+description = "Find names, addresses and other personal data with Microsoft Presidio, then redact it."
+provides = ["guardrail:presidio-pii"]
+probe = "presidio_analyzer"
+
+[modules.quality]
+version = "0.1.1"
+title = "Retrieval Evaluation"
+description = "Score retrieval against a golden set with `cx eval`, and gate CI on it."
+provides = ["quality:eval-and-train"]
+probe = "ranx"
+
+[modules.conformance]
+version = "0.1.0"
+title = "Conformance Kit"
+description = "Check any context provider for discovery, schemas, errors, auth and isolation."
+provides = ["conformance:conformance-kit"]
+probe = "jsonschema"
+
+# Code modules: connectors whose code ships only in the module. json-api also installs jsonpath-ng.
+
+[modules.github]
+version = "0.1.0"
+title = "GitHub"
+description = "Files, issues, pull requests and discussions from GitHub repositories."
+provides = { "connector:github" = "GitHubConnector", "connector:github-issues" = "GitHubIssuesConnector" }
+
+[modules.confluence]
+version = "0.1.0"
+title = "Confluence"
+description = "Pages from Confluence spaces, keeping their read restrictions."
+provides = { "connector:confluence" = "ConfluenceConnector" }
+
+[modules.gitlab]
+version = "0.1.0"
+title = "GitLab"
+description = "Files from GitLab projects, on gitlab.com or your own server."
+provides = { "connector:gitlab" = "GitLabConnector" }
+
+[modules.jira]
+version = "0.1.0"
+title = "Jira Cloud"
+description = "Issues of Jira Cloud projects, except those with a security level."
+provides = { "connector:jira" = "JiraConnector" }
+
+[modules.notion]
+version = "0.1.0"
+title = "Notion"
+description = "Pages shared with a Notion integration."
+provides = { "connector:notion" = "NotionConnector" }
+
+[modules.slack]
+version = "0.1.0"
+title = "Slack"
+description = "Messages of public Slack channels, grouped by day."
+provides = { "connector:slack" = "SlackConnector" }
+
+[modules.sitemap]
+version = "0.1.0"
+title = "Websites"
+description = "Web pages listed in a sitemap, from the sitemap's own host."
+provides = { "connector:sitemap" = "SitemapConnector" }
+
+[modules.json-api]
+version = "0.1.0"
+title = "JSON APIs"
+description = "Records from any JSON API, mapped to documents with JSONPath."
+provides = { "connector:json" = "JsonConnector" }
+
+[modules.sharepoint]
+version = "0.1.0"
+title = "SharePoint and OneDrive"
+description = "Files from SharePoint and OneDrive through Microsoft Graph, keeping each file's permissions."
+provides = { "connector:sharepoint" = "SharePointConnector" }
+
+[modules.google-drive]
+version = "0.1.0"
+title = "Google Drive"
+description = "Files from Google Drive folders and shared drives, keeping each file's permissions."
+provides = { "connector:google-drive" = "GoogleDriveConnector" }
+
+[modules.s3]
+version = "0.1.0"
+title = "S3 and Compatible Storage"
+description = "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with access set per prefix."
+provides = { "connector:s3" = "S3Connector" }
+
+[modules.zendesk]
+version = "0.1.0"
+title = "Zendesk"
+description = "Help Center articles, with user segments mapped to groups."
+provides = { "connector:zendesk" = "ZendeskConnector" }
+
+[modules.servicenow]
+version = "0.1.0"
+title = "ServiceNow"
+description = "Knowledge articles, with user criteria mapped to groups."
+provides = { "connector:servicenow" = "ServiceNowConnector" }

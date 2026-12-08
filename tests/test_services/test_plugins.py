@@ -296,4 +296,6 @@ def test_a_missing_module_fails_its_source_without_deleting_or_blocking_others(c
     pipeline.sync()
     assert store.documents("company", "files") == before
     assert pipeline.status["company"]["failed_connectors"] == ["notion"]
+    assert pipeline.status["company"]["not_installed"] == {"notion": "notion"}  # source -> the module to install
     assert pipeline.status["engineering"]["failed_connectors"] == []
+    assert "not_installed" not in pipeline.status["engineering"]

@@ -32,6 +32,9 @@ Run every command from the repository root.
 
 ```bash
 docker build -t cx:local .
+# with connector modules baked in, for example:
+# docker build -t cx:local --build-arg CX_MODULES=sharepoint,s3 --build-arg MARKETPLACE_URL=https://modules.example.com \
+#   --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .
 ```
 
 Make it visible to the cluster with the command that matches yours:
@@ -116,7 +119,7 @@ for f in opa/cx.rego opa/data.json otel/collector.yaml; do diff "deploy/$f" "dep
 ## Before production
 
 - **Identity.** The image's `cx.yaml` uses the local development key set, kept on `state`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `cx.yaml` in a ConfigMap, mount it outside `/app`, set `GATEWAY_CONFIG` to it and make its relative paths absolute.
-- **Console.** Installing modules from the console does not work here, because the root filesystem is read-only.
+- **Modules.** Installing modules from the console does not work here, because the root filesystem is read-only. Bake the modules your spaces need into the image with `CX_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
 - **Network.** Valkey and Jaeger have no authentication. Restrict access to them with a NetworkPolicy.
 
 ## Remove

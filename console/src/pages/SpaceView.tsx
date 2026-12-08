@@ -42,8 +42,9 @@ export default function SpaceView({ id }: { id: string }) {
   };
   const reset = () => act(`/admin/console/spaces/${encodeURIComponent(id)}/reset`, 'Reset to the original setup, syncing now');
 
-  const status = !space ? null : space.last_sync?.failed_connectors?.length
-    ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
+  const missing = Object.keys(space?.last_sync?.not_installed ?? {}).length;
+  const status = !space ? null : (space.last_sync?.failed_connectors?.length ?? 0) > missing
+    ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : missing ? <StatusBadge tone="warning">Needs a module</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
   const count = (n?: number) => (n !== undefined ? ` ${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
@@ -102,6 +103,12 @@ export default function SpaceView({ id }: { id: string }) {
             <Alert color="yellow" variant="light">
               Pinned to {space.active} after a rollback, so syncs leave it alone. Resume syncs from Versions.
             </Alert>
+          )}
+          {Object.keys(space.last_sync?.not_installed ?? {}).length > 0 && (
+            <MissingModules missing={space.last_sync?.not_installed ?? {}} onInstalled={() => {
+              notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background');
+              view.refresh();
+            }} />
           )}
           {tab === 'documents' && (
             <EntityHeader status={status} config={spaceConfig(space)} configTitle={`${space.name} configuration`} facts={[
@@ -388,3 +395,33 @@ function Fact(props: { title: string; hint: string; children: ReactNode }) {
   );
 }
 
+
+
+function MissingModules({ missing, onInstalled }: { missing: Record<string, string>; onInstalled: () => void }) {
+  const [installing, setInstalling] = useState<string | null>(null);
+  const modules = [...new Set(Object.values(missing))];
+  const install = async (module: string) => {
+    setInstalling(module);
+    const done = await notify(api('/admin/console/modules/install', 'POST', { extra: module }), `Installed the ${module} module`);
+    setInstalling(null);
+    if (done) onInstalled();
+  };
+  return (
+    <Alert color="yellow" variant="light" title={`This space needs ${modules.length === 1 ? 'a module' : 'modules'} installed`}>
+      <Stack gap={8}>
+        <Text size="sm">
+          {Object.entries(missing).map(([source, module]) => `${source} needs the ${module} module`).join('; ')}.
+          Until it is installed, that source does not sync, and the documents it indexed before stay as they were.
+        </Text>
+        <Group gap={6}>
+          {modules.map((module) => (
+            <Button key={module} size="xs" variant="default" loading={installing === module}
+              disabled={!!installing && installing !== module} onClick={() => install(module)}>
+              Install {module}
+            </Button>
+          ))}
+        </Group>
+      </Stack>
+    </Alert>
+  );
+}

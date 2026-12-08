@@ -1,10 +1,19 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Build marketplace modules into dist/modules and publish them to Cloudflare R2: build | upload.
+"""Build marketplace modules into dist/modules, publish them to Cloudflare R2, and mirror a marketplace for sites
+without internet access: build | check | upload | mirror <url> <folder>.
 
-A module is an optional extra's requirements, its own code from marketplace/cxmodules/<name>.py, or both. Code ships
-only in its module's wheel, never in the cx wheel, so a gateway runs it only after installing that module."""
+modules/marketplace.toml describes every module. A module is an optional extra's requirements, its own code from
+marketplace/cxmodules/<name>.py, or both. Code ships only in its module's wheel, never in the cx wheel, so a gateway
+runs it only after installing that module.
+
+Every build is recorded in modules/marketplace-builds.json (module -> version -> sha256), and a build whose content
+changed under a recorded version fails: published versions are immutable, so a change needs a new version. Uploading
+also locks each new version's dependencies: exact versions with the sha256 of every file PyPI has for them, resolved
+for each platform in marketplace.toml, without the packages cx itself needs. Gateways install modules from that lock
+with `pip --require-hashes --no-deps`."""
 
 import base64
+import functools
 import hashlib
 import io
 import json
@@ -20,6 +29,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist" / "modules"
 CODE = ROOT / "marketplace" / "cxmodules"
+CATALOG = ROOT / "modules" / "marketplace.toml"
+BUILDS = ROOT / "modules" / "marketplace-builds.json"
+PYPI = "https://pypi.org/pypi"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 INDEX_DAYS = 30  # how long a published index stays installable before it must be signed again
 EPOCH = (1980, 1, 1, 0, 0, 0)  # fixed timestamps keep wheels byte-for-byte reproducible
@@ -55,16 +67,25 @@ def code(name: str) -> dict[str, str]:
 
 
 def wheel(name: str, version: str, requires: list[str], requires_cx: str,
-          sources: dict[str, str] | None = None) -> bytes:
-    """A wheel with the module's code, if it has any, whose dependencies are the module's requirements. cx itself is
-    not a dependency: the console checks `requires_cx` before installing, and naming `cx` here would let pip fetch an
-    unrelated package of that name from PyPI."""
+          sources: dict[str, str] | None = None, about: dict | None = None) -> bytes:
+    """A wheel with the module's code, if it has any, whose dependencies are the module's requirements, and a manifest
+    that describes it. A code module's plugins are also `cx.plugins` entry points, so a gateway can load them even when
+    its own marketplace.toml predates the module. cx itself is not a dependency: gateways check `requires_cx` before
+    installing, and naming `cx` here would let pip fetch an unrelated package of that name from PyPI."""
     info = f"cx_module_{name.replace('-', '_')}-{version}.dist-info"
-    sources = sources or {}
-    manifest = {"name": name, "version": version, "requires": requires, "requires_cx": requires_cx,
-                "code": sorted(sources)}
+    sources, about = sources or {}, about or {}
+    provides = about.get("provides", [])
+    manifest = {"name": name, "version": version, "title": about.get("title", name),
+                "description": about.get("description", ""), "provides": provides, "requires": requires,
+                "requires_cx": requires_cx, "code": sorted(sources)}
+    entry_points = {}
+    if sources and isinstance(provides, dict):
+        module = f"cxmodules.{name.replace('-', '_')}"
+        lines = [f"{plugin.replace(':', '.')} = {module}:{cls}" for plugin, cls in sorted(provides.items())]
+        entry_points = {f"{info}/entry_points.txt": "[cx.plugins]\n" + "\n".join(lines) + "\n"}
     files = {
         **sources,
+        **entry_points,
         f"{info}/METADATA": "\n".join([
             "Metadata-Version: 2.1", f"Name: {project(name)}", f"Version: {version}",
             f"Summary: Context Gateway marketplace module: {name}", "License: Apache-2.0", "Requires-Python: >=3.11",
@@ -92,27 +113,49 @@ def _write(zf: zipfile.ZipFile, path: str, data: bytes) -> None:
     zf.writestr(entry, data)
 
 
-def build() -> list[dict]:
-    """Build every module listed in modules/marketplace.toml into dist/modules."""
+def catalog() -> dict:
+    return tomllib.loads(CATALOG.read_text())
+
+
+def recorded() -> dict:
+    return json.loads(BUILDS.read_text()) if BUILDS.exists() else {}
+
+
+def build(record: bool = False) -> list[dict]:
+    """Build every module in marketplace.toml into dist/modules. Fails when a module's content changed under a
+    version already recorded; with `record`, adds the versions not yet recorded to marketplace-builds.json."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     extras = pyproject["project"]["optional-dependencies"]
-    market = tomllib.loads((ROOT / "modules" / "marketplace.toml").read_text())
+    market = catalog()
     requires_cx = market["defaults"]["requires_cx"]
     (OUT / "files").mkdir(parents=True, exist_ok=True)
     built = []
-    for name, version in market["modules"].items():
+    for name, about in market["modules"].items():
+        version = about["version"]
         sources = code(name)
+        if isinstance(about["provides"], dict) != bool(sources):
+            raise SystemExit(f"module '{name}': a table of provides needs code in {CODE}, and code needs one")
         if name not in extras and not sources:
             raise SystemExit(f"module '{name}' is neither an optional extra in pyproject.toml nor code in {CODE}")
         if not VERSION.match(version):
             raise SystemExit(f"module '{name}' has version '{version}'; use MAJOR.MINOR.PATCH")
         requires = requirements(name, extras) if name in extras else []
-        data = wheel(name, version, requires, requires_cx, sources)
+        data = wheel(name, version, requires, requires_cx, sources, about)
         (OUT / "files" / wheel_name(name, version)).write_bytes(data)
         built.append({"name": name, "version": version, "file": f"files/{wheel_name(name, version)}",
                       "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "requires": requires,
-                      "requires_cx": requires_cx, "code": sorted(sources)})
+                      "requires_cx": requires_cx, "code": sorted(sources), "title": about["title"],
+                      "description": about["description"], "provides": about["provides"]})
+    changed = check(built)
+    if changed:
+        raise SystemExit("content changed under a version already built; bump these in modules/marketplace.toml: "
+                         + ", ".join(changed))
     (OUT / "built.json").write_text(json.dumps(built, indent=2) + "\n")
+    if record:
+        builds = recorded()
+        for m in built:
+            builds.setdefault(m["name"], {}).setdefault(m["version"], m["sha256"])
+        BUILDS.write_text(json.dumps(builds, indent=2, sort_keys=True) + "\n")
     unlisted = sorted(set(extras) - set(market["modules"]) - {"all", "dev", "otel", "valkey", "publish"})
     print(f"Built {len(built)} modules into {OUT}:")
     for m in built:
@@ -120,6 +163,87 @@ def build() -> list[dict]:
     if unlisted:
         print(f"Not in modules/marketplace.toml, so not built: {', '.join(unlisted)}")
     return built
+
+
+def check(built: list[dict]) -> list[str]:
+    """The modules whose build differs from the one recorded for the same version, as "name version"."""
+    builds = recorded()
+    return [f"{m['name']} {m['version']}" for m in built
+            if builds.get(m["name"], {}).get(m["version"], m["sha256"]) != m["sha256"]]
+
+
+# Dependency locks
+
+@functools.cache
+def _resolve(requirements: tuple[str, ...], platform: str, python: str) -> dict[str, str]:
+    return resolve(list(requirements), platform, python)
+
+
+def core() -> list[str]:
+    """cx's own requirements, from pyproject.toml."""
+    return tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
+
+
+def tags(platform: str) -> list[str]:
+    """Every wheel tag a platform accepts: pip takes --platform literally, so manylinux_2_28 alone would miss the many
+    wheels built for older glibc, and macOS 14 would miss wheels for older macOS and universal2."""
+    if linux := re.fullmatch(r"manylinux_2_(\d+)_(\w+)", platform):
+        glibc, arch = int(linux.group(1)), linux.group(2)
+        return [f"manylinux_2_{v}_{arch}" for v in range(glibc, 16, -1)] + [f"manylinux2014_{arch}"]
+    if mac := re.fullmatch(r"macosx_(\d+)_0_(arm64|x86_64)", platform):
+        major, arch = int(mac.group(1)), mac.group(2)
+        newer = [f"macosx_{v}_0_{a}" for v in range(major, 10, -1) for a in (arch, "universal2")]
+        older = [f"macosx_10_{v}_{a}" for v in range(15, 8, -1) for a in ("universal2", "x86_64") if a != "x86_64"
+                 or arch == "x86_64"]
+        return newer + older
+    return [platform]
+
+
+def resolve(requirements: list[str], platform: str, python: str) -> dict[str, str]:
+    """package -> version pip resolves for `requirements` on one platform, from PyPI, binary wheels only."""
+    import subprocess
+    import tempfile
+    if not requirements:
+        return {}
+    with tempfile.TemporaryDirectory() as folder:
+        report = Path(folder) / "report.json"
+        command = [sys.executable, "-m", "pip", "install", "--dry-run", "--quiet", "--ignore-installed",
+                   "--only-binary=:all:", *[f"--platform={tag}" for tag in tags(platform)],
+                   "--python-version", python,
+                   "--target", str(Path(folder) / "target"), "--report", str(report), *requirements]
+        done = subprocess.run(command, capture_output=True, text=True)
+        if done.returncode:
+            raise SystemExit(f"cannot resolve {' '.join(requirements)} for {platform}: {done.stderr.strip()[-400:]}")
+        found = json.loads(report.read_text())["install"]
+    return {re.sub(r"[-_.]+", "-", i["metadata"]["name"]).lower(): i["metadata"]["version"] for i in found}
+
+
+def hashes(package: str, version: str) -> list[str]:
+    """The sha256 of every file PyPI has for one version of a package."""
+    import httpx
+    files = httpx.get(f"{PYPI}/{package}/{version}/json", timeout=30).raise_for_status().json()["urls"]
+    return sorted(f["digests"]["sha256"] for f in files)
+
+
+def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes) -> dict:
+    """A module's dependency lock: one requirement line per package and version, with every file's hash and, unless
+    every platform needs it, the markers of the platforms that do. Packages cx itself resolves to are left out: a
+    module never changes the gateway's own dependencies."""
+    if not requires:
+        return {"lock": [], "platforms": [p["marker"] for p in platforms]}
+    resolver = resolver or (lambda reqs, platform, python: _resolve(tuple(reqs), platform, python))
+    needed: dict[tuple[str, str], list[str]] = {}
+    for target in platforms:
+        gateway = resolver(core(), target["platform"], target["python"])
+        both = resolver([*core(), *requires], target["platform"], target["python"])
+        for package, version in both.items():
+            if package not in gateway:
+                needed.setdefault((package, version), []).append(target["marker"])
+    lines = []
+    for (package, version), markers in sorted(needed.items()):
+        where = "" if len(markers) == len(platforms) else " ; " + " or ".join(f"({m})" for m in markers)
+        lines.append(f"{package}=={version}{where} " + " ".join(f"--hash=sha256:{h}" for h in hasher(package, version)))
+    return {"lock": lines, "platforms": [p["marker"] for p in platforms]}
 
 
 # Publishing
@@ -174,6 +298,34 @@ def sign(index: dict) -> tuple[bytes, bytes]:
     return body, base64.b64encode(load_pem_private_key(pem.encode(), None).sign(body))
 
 
+def publish(index: dict, built: list[dict], locker=lock) -> tuple[dict, list[dict]]:
+    """The index with the built versions it lacks, each with its dependency lock, and the versions to upload. Versions
+    published before locks existed get theirs now: the lock is in the signed index, so the wheel is unchanged."""
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    platforms = catalog()["defaults"].get("platforms", [])
+    added, conflicts = [], []
+    for m in built:
+        module = index["modules"].setdefault(m["name"], {"latest": None, "versions": {}})
+        module.update({k: m[k] for k in ("title", "description", "provides") if k in m})
+        known = module["versions"].get(m["version"])
+        if known and known["sha256"] != m["sha256"]:
+            conflicts.append(f"{m['name']} {m['version']}")
+        elif not known:
+            added.append(m)
+            entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_cx")}
+            module["versions"][m["version"]] = entry | {"published": now}
+            module["latest"] = max(module["versions"], key=lambda v: tuple(map(int, v.split("."))))
+    if conflicts:
+        raise SystemExit(f"already published with other content: {', '.join(conflicts)}. "
+                         "Bump these versions in modules/marketplace.toml.")
+    for module in index["modules"].values():
+        for entry in module["versions"].values():
+            if "lock" not in entry:
+                entry.update(locker(entry.get("requires", []), platforms))
+    index["updated"] = now
+    return index, added
+
+
 def upload() -> None:
     """Publish dist/modules to R2: new versions only, then the index and the PEP 503 pages."""
     built_file = OUT / "built.json"
@@ -181,28 +333,11 @@ def upload() -> None:
         raise SystemExit("nothing built: run `python scripts/modules.py build` first")
     built = json.loads(built_file.read_text())
     s3, bucket = _client(), os.environ["R2_BUCKET"]
-    index = _remote_index(s3, bucket)
-    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    added, conflicts = [], []
-    for m in built:
-        module = index["modules"].setdefault(m["name"], {"latest": None, "versions": {}})
-        known = module["versions"].get(m["version"])
-        if known and known["sha256"] != m["sha256"]:
-            conflicts.append(f"{m['name']} {m['version']}")
-        elif not known:
-            added.append(m)
-    if conflicts:
-        raise SystemExit(f"already published with other content: {', '.join(conflicts)}. "
-                         "Bump these versions in modules/marketplace.toml.")
+    index, added = publish(_remote_index(s3, bucket), built)
     for m in added:
         s3.put_object(Bucket=bucket, Key=_key(m["file"]), Body=(OUT / m["file"]).read_bytes(),
                       ContentType="application/zip", CacheControl="public, max-age=31536000, immutable")
-        entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_cx")} | {"published": now}
-        module = index["modules"][m["name"]]
-        module["versions"][m["version"]] = entry
-        module["latest"] = max(module["versions"], key=lambda v: tuple(map(int, v.split("."))))
         print(f"  uploaded {project(m['name'])} {m['version']}")
-    index["updated"] = now
     body, signature = sign(index)  # signed even with nothing new, which renews the expiry
     for path, html in _simple(index).items():
         s3.put_object(Bucket=bucket, Key=_key(path), Body=html.encode(), ContentType="text/html",
@@ -214,8 +349,49 @@ def upload() -> None:
     print(f"Published {len(added)} module versions to r2://{bucket}/{_key('')}")
 
 
+# Mirrors
+
+def mirror(url: str, folder: str, fetch=None) -> int:
+    """Copy a marketplace into `folder` for a site without internet access: the signed index unchanged, every module
+    wheel, the PEP 503 pages, and in deps/ every file the dependency locks allow, with a page that links them. Serve
+    the folder over HTTP and set console.marketplace to it with console.marketplace_offline. Returns the number of
+    files copied."""
+    import httpx
+    fetch = fetch or (lambda u: httpx.get(u, timeout=120, follow_redirects=True).raise_for_status().content)
+    url, out = url.rstrip("/"), Path(folder)
+    body = fetch(f"{url}/index.json")
+    index = json.loads(body)
+    files = {"index.json": body, "index.json.sig": fetch(f"{url}/index.json.sig")}
+    allowed: dict[str, set[str]] = {}  # package==version -> the hashes the locks allow
+    for module in index["modules"].values():
+        for entry in module["versions"].values():
+            files[entry["file"]] = fetch(f"{url}/{entry['file']}")
+            for line in entry.get("lock", []):
+                pinned = line.split(" ", 1)[0]
+                allowed.setdefault(pinned, set()).update(re.findall(r"--hash=sha256:([0-9a-f]{64})", line))
+    files.update({path: html.encode() for path, html in _simple(index).items()})
+    links = []
+    for pinned, wanted in sorted(allowed.items()):
+        package, version = pinned.split("==")
+        for f in json.loads(fetch(f"{PYPI}/{package}/{version}/json"))["urls"]:
+            if f["digests"]["sha256"] in wanted:
+                files[f"deps/{f['filename']}"] = fetch(f["url"])
+                links.append(f'<a href="{escape(f["filename"])}#sha256={f["digests"]["sha256"]}">'
+                             f'{escape(f["filename"])}</a>')
+    page = "<!DOCTYPE html>\n<html><body>\n" + "\n".join(links) + "\n</body></html>\n"
+    files["deps/index.html"] = page.encode()
+    for path, data in files.items():
+        (out / path).parent.mkdir(parents=True, exist_ok=True)
+        (out / path).write_bytes(data)
+    print(f"Mirrored {len(files)} files from {url} into {out}")
+    return len(files)
+
+
 if __name__ == "__main__":
-    commands = {"build": build, "upload": upload}
-    if len(sys.argv) != 2 or sys.argv[1] not in commands:
-        raise SystemExit(f"usage: {sys.argv[0]} build|upload")
-    commands[sys.argv[1]]()
+    commands = {"build": lambda: build(record=True), "check": lambda: build(), "upload": upload}
+    if len(sys.argv) == 4 and sys.argv[1] == "mirror":
+        mirror(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 2 and sys.argv[1] in commands:
+        commands[sys.argv[1]]()
+    else:
+        raise SystemExit(f"usage: {sys.argv[0]} build|check|upload, or mirror <marketplace url> <folder>")

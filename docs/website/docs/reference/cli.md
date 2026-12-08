@@ -35,6 +35,7 @@ outbound TLS.
 | [`rollback`](#versions-snapshot-rollback-resume) | Serve an earlier version again |
 | [`resume`](#versions-snapshot-rollback-resume) | Let syncs update a rolled-back space again |
 | [`token`](#token) | Mint a development token |
+| [`module`](#module) | List, install, update and uninstall marketplace modules |
 | [`conformance`](#conformance) | Check a context provider over HTTP |
 
 ## serve
@@ -169,6 +170,23 @@ cx token console-admin --group admins           # sign in to the console
 cx token dev-assistant --group engineering      # an agent in a group
 cx token dev-assistant --act alice              # an agent acting for a user
 ```
+
+## module
+
+```bash
+cx module list [--json]
+cx module install NAME [--version X.Y.Z]
+cx module update NAME
+cx module uninstall NAME
+```
+
+| Option | Environment | Default |
+|---|---|---|
+| `--marketplace` | `MARKETPLACE_URL` | `console.marketplace` |
+| `--key` | `MARKETPLACE_PUBLIC_KEY` | `console.marketplace_key`. A PEM string or a file holding one |
+| `--version` | | The newest version whose `requires_cx` fits this gateway |
+
+`list` shows each module's installed version, the newest that fits, and where the configuration uses it. `install`, `update` and `uninstall` print the result as JSON and exit with status 1 and the reason when refused: no marketplace, a bad signature or sha256, a lock for other platforms, a clashing pin, or, for `uninstall`, a module still in use. See [Optional modules](../installation/optional-modules.md).
 
 ## conformance
 

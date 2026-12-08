@@ -44,6 +44,15 @@ jobs:
       - name: Default small models (int8 ONNX, downloaded from Hugging Face)
         run: pip install -e ".[onnx]" && pytest -q tests/test_services/test_onnx.py
 
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - name: The cx wheel ships no module code, stays in its size budget, and loads modules only once installed
+        run: python scripts/check_package.py
+
   console:
     runs-on: ubuntu-latest
     steps:

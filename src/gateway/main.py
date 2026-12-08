@@ -21,6 +21,8 @@ log = logging.getLogger("cx")
 
 
 def build_app(cfg: Config) -> FastAPI:
+    from cx.extensions import marketplace
+    marketplace.verify()  # installed modules this version of cx does not fit are never loaded
     if cfg.console_enabled:  # settings saved in the console replace the starting ones, before anything is built
         from cx.extensions import console
         console.preload(cfg)

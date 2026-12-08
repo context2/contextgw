@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-.PHONY: help install test lint eval serve smoke console start token modules modules-upload
+.PHONY: help install test lint eval serve smoke console start token modules modules-upload package-check
 .DEFAULT_GOAL := help
 
 VENV ?= .venv
@@ -20,6 +20,9 @@ test:  ## unit and contract tests
 
 lint:  ## ruff
 	$(BIN)/ruff check .
+
+package-check:  ## build the cx wheel, check it ships no module code, stays in its size budget, and loads modules
+	$(PYTHON) scripts/check_package.py
 
 eval:  ## retrieval quality gate
 	$(BIN)/cx eval --min-recall 0.9 --min-mrr 0.8
