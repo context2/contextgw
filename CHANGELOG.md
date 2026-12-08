@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Connectors that copy permissions from the source: `sharepoint` (SharePoint and OneDrive through Microsoft Graph),
+  `google-drive`, `zendesk` (Help Center user segments) and `servicenow` (Knowledge user criteria). A document whose
+  permissions cannot be mapped to a grant is skipped rather than made public.
+- An `s3` connector for S3, R2, MinIO and Cloud Storage, with request signing built in and access per key prefix.
+- A `github-issues` connector for issues, pull requests and discussions, with comments. A private repository needs
+  `acl`.
+
 ## [0.0.8] - 2026-12-08
 
 ### Added

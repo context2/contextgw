@@ -1,14 +1,16 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""SaaS providers: GitHub repositories and Confluence spaces. Confluence page restrictions become document ACLs."""
+"""SaaS providers: GitHub repositories, issues and discussions, and Confluence spaces. Confluence page restrictions
+become document ACLs."""
 
 import base64
 import json
+import time
 import urllib.parse
 from collections.abc import Iterator
 from pathlib import Path
 
 from cx.core.model import SourceDocument
-from cx.providers.base import PUBLIC, TYPES, HttpConnector, sha256, title
+from cx.providers.base import PUBLIC, TYPES, HttpConnector, iso, sha256, title
 from cx.providers.resilience import public_url
 
 
@@ -44,6 +46,108 @@ class GitHubConnector(HttpConnector):
                 metadata={"source": self.name, "source_url": f"https://github.com/{self.repo}/blob/{self.ref}/{p}",
                           "path": p},
                 content_hash=item["sha"])
+
+
+class GitHubIssuesConnector(HttpConnector):
+    """Issues, pull requests and discussions of a GitHub repository, each with its comments, updated in the last
+    `days` days (0 for all). A public repository's items get the space's readers; a private repository needs `acl`."""
+
+    name = "github-issues"
+    DISCUSSIONS = """query($owner: String!, $name: String!, $after: String) {
+      repository(owner: $owner, name: $name) {
+        discussions(first: 50, after: $after, orderBy: {field: UPDATED_AT, direction: DESC}) {
+          pageInfo { hasNextPage endCursor }
+          nodes { number title body url updatedAt category { name }
+                  comments(first: 50) { nodes { body author { login } } } }
+        }
+      }
+    }"""
+
+    def __init__(self, repo: str, token: str | None = None, include: list[str] | None = None, days: int = 365,
+                 comments: bool = True, acl: dict | None = None, api: str = "https://api.github.com"):
+        self.repo, self.acl, self.api, self.days, self.comments = repo, acl, api.rstrip("/"), days, comments
+        self.include = set(include or ["issues", "pulls"])
+        unknown = self.include - {"issues", "pulls", "discussions"}
+        if unknown:
+            raise ValueError(f"github-issues: unknown include {sorted(unknown)}")
+        if "discussions" in self.include and not token:
+            raise ValueError("github-issues: discussions need a token")
+        self.headers = {"Accept": "application/vnd.github+json"}
+        if token:
+            self.headers["Authorization"] = f"Bearer {token}"
+
+    def _since(self) -> str | None:
+        return iso(time.time() - self.days * 86400) if self.days else None
+
+    def _comments(self, number: int) -> list[str]:
+        found, page = [], 1
+        while True:
+            batch = self.fetch_json(f"{self.api}/repos/{self.repo}/issues/{number}/comments?per_page=100&page={page}")
+            found += [f"**{c['user']['login']}** wrote\n\n{c.get('body') or ''}" for c in batch]
+            if len(batch) < 100:
+                return found
+            page += 1
+
+    def _document(self, kind: str, number: int, name: str, body: str, url: str, updated: str, acl: dict):
+        return SourceDocument(
+            document_id=f"{self.repo}/{kind}/{number}", title=f"#{number} {name}", content=body.encode(),
+            content_type="text/markdown", acl=acl,
+            metadata={"source": self.name, "source_url": url, "last_updated": updated},
+            content_hash=sha256(f"{updated}:{json.dumps(acl, sort_keys=True)}".encode()))
+
+    def _issues(self, acl: dict) -> Iterator[SourceDocument]:
+        params = {"state": "all", "per_page": 100, "sort": "updated", "direction": "desc"}
+        if since := self._since():
+            params["since"] = since
+        page = 1
+        while True:
+            batch = self.fetch_json(f"{self.api}/repos/{self.repo}/issues?{urllib.parse.urlencode(params)}&page={page}")
+            for item in batch:
+                pull = "pull_request" in item
+                if ("pulls" if pull else "issues") not in self.include:
+                    continue
+                labels = ", ".join(label["name"] for label in item.get("labels", []))
+                state = "merged" if pull and (item["pull_request"] or {}).get("merged_at") else item["state"]
+                parts = [f"# {item['title']}", f"{'Pull request' if pull else 'Issue'} #{item['number']} is {state}"
+                         + (f", labelled {labels}." if labels else "."), item.get("body") or ""]
+                if self.comments and item.get("comments"):
+                    parts += ["## Comments", *self._comments(item["number"])]
+                yield self._document("pull" if pull else "issues", item["number"], item["title"], "\n\n".join(parts),
+                                     item["html_url"], item["updated_at"], acl)
+            if len(batch) < 100:
+                return
+            page += 1
+
+    def _discussions(self, acl: dict) -> Iterator[SourceDocument]:
+        owner, name = self.repo.split("/", 1)
+        since, after = self._since(), None
+        while True:
+            found = self.post(f"{self.api}/graphql", json={"query": self.DISCUSSIONS, "variables": {
+                "owner": owner, "name": name, "after": after}}).json()
+            if found.get("errors"):
+                raise ValueError(f"github-issues: GraphQL error {found['errors'][0].get('message')}")
+            discussions = found["data"]["repository"]["discussions"]
+            for d in discussions["nodes"]:
+                if since and d["updatedAt"] < since:
+                    return
+                replies = [f"**{(c.get('author') or {}).get('login', 'ghost')}** wrote\n\n{c['body']}"
+                           for c in d["comments"]["nodes"]]
+                body = "\n\n".join([f"# {d['title']}", f"Discussion #{d['number']} in {d['category']['name']}.",
+                                     d.get("body") or "", *(["## Comments", *replies] if replies else [])])
+                yield self._document("discussions", d["number"], d["title"], body, d["url"], d["updatedAt"], acl)
+            if not discussions["pageInfo"]["hasNextPage"]:
+                return
+            after = discussions["pageInfo"]["endCursor"]
+
+    def list_changes(self) -> Iterator[SourceDocument]:
+        private = self.fetch_json(f"{self.api}/repos/{self.repo}").get("private", True)
+        if private and not self.acl:
+            raise ValueError(f"github-issues: {self.repo} is private; set acl to the people who may read it")
+        acl = self.acl or PUBLIC
+        if self.include & {"issues", "pulls"}:
+            yield from self._issues(acl)
+        if "discussions" in self.include:
+            yield from self._discussions(acl)
 
 
 class ConfluenceConnector(HttpConnector):

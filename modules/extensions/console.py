@@ -98,6 +98,12 @@ PLUGIN_INFO = {
     ("connector", "notion"): "Pages shared with a Notion integration.",
     ("connector", "slack"): "Messages of public Slack channels, grouped by day.",
     ("connector", "sitemap"): "Web pages listed in a sitemap.",
+    ("connector", "github-issues"): "Issues, pull requests and discussions of a GitHub repository.",
+    ("connector", "sharepoint"): "Files in SharePoint or OneDrive, keeping each file's permissions.",
+    ("connector", "google-drive"): "Files in a Google Drive folder or shared drive, keeping each file's permissions.",
+    ("connector", "s3"): "Objects in S3, R2, MinIO or Cloud Storage, with access set per prefix.",
+    ("connector", "zendesk"): "Help Center articles, with user segments mapped to groups.",
+    ("connector", "servicenow"): "Knowledge articles, with user criteria mapped to groups.",
     ("parser", "markdown"): "Markdown, split into sections by heading.",
     ("parser", "text"): "Plain text, as one section.",
     ("parser", "html"): "HTML converted to Markdown, then split by heading.",
@@ -584,6 +590,12 @@ def _source(connector: dict) -> dict:
               "gitlab": lambda c: c.get("project"), "jira": lambda c: f"{c.get('base_url')} ({c.get('project')})",
               "notion": lambda c: "Pages shared with the integration", "sitemap": lambda c: c.get("url"),
               "slack": lambda c: ", ".join(c.get("channels", [])),
+              "github-issues": lambda c: c.get("repo"),
+              "sharepoint": lambda c: c.get("site") or c.get("user") or c.get("drive"),
+              "google-drive": lambda c: c.get("folder") or c.get("drive"),
+              "s3": lambda c: f"s3://{c.get('bucket')}/{c.get('prefix', '')}",
+              "zendesk": lambda c: c.get("base_url"),
+              "servicenow": lambda c: c.get("base_url"),
               "upload": lambda c: "Uploaded in the console"}
     where = target.get(_name(connector), lambda c: None)(connector)
     return {"type": _name(connector), "target": public_url(str(where)) if where else None}
