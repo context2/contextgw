@@ -23,15 +23,15 @@ provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]
 probe = "onnxruntime"
 ```
 
-- A **code module** gives `provides` as a table of `"kind:name" = "Class"`. Its code is `marketplace/cxmodules/<module>.py`, with hyphens in the module name read as underscores, and ships only in its wheel.
+- A **code module** gives `provides` as a table of `"kind:name" = "Class"`. Its code is `marketplace/modules/<module>.py`, with hyphens in the module name read as underscores, and ships only in its wheel.
 - A **feature module** gives `provides` as a list of plugins whose code is in cx, and `probe`, the import that shows its packages are installed. Its requirements are the optional extra of the same name in `pyproject.toml`.
 
 ## Write a connector module
 
-1. Write `marketplace/cxmodules/<module>.py` with a class that has a `name` and a `list_changes()` that yields `SourceDocument`s. Build on the SDK below.
+1. Write `marketplace/modules/<module>.py` with a class that has a `name` and a `list_changes()` that yields `SourceDocument`s. Build on the SDK below.
 2. Add the module to `modules/marketplace.toml` with `version = "0.1.0"`.
 3. If it needs third-party packages, add an extra with the module's name to `pyproject.toml`.
-4. Write tests. They import `cxmodules.<module>`, because tests put `marketplace` on the import path.
+4. Write tests. They import `cxmodules.<module>`, because `tests/conftest.py` maps that package name to `marketplace/modules`.
 5. Run `python scripts/modules.py build` to record the build, and `python scripts/catalog.py` to update the website catalogue.
 
 The registry picks the connector up from `marketplace.toml`: `cx.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `cx.plugins` entry points (`connector.sharepoint = cxmodules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.

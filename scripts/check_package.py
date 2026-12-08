@@ -52,7 +52,7 @@ def main() -> None:
         run(sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", "-w", str(work / "wheels"), str(ROOT))
         wheel = next((work / "wheels").glob("cx-*.whl"))
         names = zipfile.ZipFile(wheel).namelist()
-        code = sorted(p.name for p in (ROOT / "marketplace" / "cxmodules").glob("*.py"))
+        code = sorted(p.name for p in (ROOT / "marketplace" / "modules").glob("*.py"))
         leaked = [n for n in names if n.startswith("cxmodules/") or n.rsplit("/", 1)[-1] in code]
         if leaked:
             raise SystemExit(f"the cx wheel ships marketplace module code: {leaked}")

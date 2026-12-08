@@ -3,7 +3,7 @@
 without internet access: build | check | upload | mirror <url> <folder>.
 
 modules/marketplace.toml describes every module. A module is an optional extra's requirements, its own code from
-marketplace/cxmodules/<name>.py, or both. Code ships only in its module's wheel, never in the cx wheel, so a gateway
+marketplace/modules/<name>.py, or both. Code ships only in its module's wheel, never in the cx wheel, so a gateway
 runs it only after installing that module.
 
 Every build is recorded in modules/marketplace-builds.json (module -> version -> sha256), and a build whose content
@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist" / "modules"
-CODE = ROOT / "marketplace" / "cxmodules"
+CODE = ROOT / "marketplace" / "modules"
 CATALOG = ROOT / "modules" / "marketplace.toml"
 BUILDS = ROOT / "modules" / "marketplace-builds.json"
 PYPI = "https://pypi.org/pypi"
@@ -61,7 +61,7 @@ def requirements(extra: str, extras: dict[str, list[str]], seen: frozenset = fro
 
 
 def code(name: str) -> dict[str, str]:
-    """The module's own code, as wheel paths to source: marketplace/cxmodules/<name with underscores>.py."""
+    """The module's own code, as wheel paths to source: marketplace/modules/<name with underscores>.py."""
     source = CODE / f"{name.replace('-', '_')}.py"
     return {f"cxmodules/{source.name}": source.read_text()} if source.exists() else {}
 

@@ -1,6 +1,9 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
+import sys
 import threading
 import time
 from dataclasses import replace
@@ -21,6 +24,11 @@ from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Module wheels install these files as the `cxmodules` package, so tests import them under that name.
+_cxmodules = importlib.machinery.ModuleSpec("cxmodules", None, is_package=True)
+_cxmodules.submodule_search_locations = [str(ROOT / "marketplace" / "modules")]
+sys.modules["cxmodules"] = importlib.util.module_from_spec(_cxmodules)
 
 DEV = Principal("dev-assistant", None, ("group:engineering",))
 SECURITY = Principal("sec-assistant", None, ("group:engineering", "group:security"))
