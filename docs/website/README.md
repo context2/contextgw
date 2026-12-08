@@ -56,17 +56,5 @@ A broken link or broken Markdown link fails the build. A broken anchor only warn
 
 ## Deploy
 
-Netlify builds the site from `netlify.toml` at the repository root: base `docs/website`, command `npm run build`,
-publish directory `build`. Add `cxt2.xyz` as the custom domain in Netlify and point its DNS records there.
-
-## Password
-
-`netlify/edge-functions/password.js` asks for a password before Netlify serves any page, on every domain of the
-site. Set these under **Site configuration > Environment variables** in Netlify, then redeploy:
-
-| Variable | Value |
-|---|---|
-| `ENABLE_SITE_PASSWORD` | `true` to ask for a password; anything else leaves the site open |
-| `SITE_PASSWORD` | The password. With the prompt enabled and this empty, the site answers 503 |
-
-Any username works. The files in the repository are not affected.
+Vercel builds the site from `docs/website` with `npm run build` and publishes `build/`. Pushes to `main` deploy to
+[cxt2.xyz](https://cxt2.xyz).

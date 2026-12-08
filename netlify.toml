@@ -1,8 +1,0 @@
-# Builds the documentation site in docs/website.
-[build]
-  base = "docs/website"
-  command = "npm run build"
-  publish = "build"
-
-[build.environment]
-  NODE_VERSION = "24"
