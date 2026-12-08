@@ -31,7 +31,7 @@ dependencies = [
 
 [project.optional-dependencies]
 vector = ["sentence-transformers>=3", "numpy>=1.26"]
-onnx = ["onnxruntime>=1.18", "tokenizers>=0.19", "huggingface-hub>=0.23", "numpy>=1.26"]  # int8 models, no PyTorch
+onnx = ["onnxruntime>=1.32.0", "tokenizers>=0.19", "huggingface-hub>=0.23", "numpy>=1.26"]  # int8 models, no PyTorch
 train = ["cx[vector]", "datasets>=2.19", "accelerate>=0.30"]
 postgres = ["psycopg[binary]>=3.1", "pgvector>=0.3"]
 qdrant = ["qdrant-client>=1.10"]
