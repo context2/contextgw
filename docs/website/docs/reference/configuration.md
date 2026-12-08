@@ -221,6 +221,13 @@ access further inside its space.
 | `confluence` | `base_url` and `space_key` (required), `user`, `token`, `acl`, `page_size` (`50`). Page read restrictions become the document access list |
 | `json` | `url` (required), `items` (`$[*]`), `fields` (JSONPaths for `id`, `title`, `content`, `url`, `updated`), `headers`, `acl`, `content_type` (`text/markdown`), `name` (`json`; give each one in a space its own) |
 | `upload` | Created by the console for uploaded files |
+| `gitlab`, `jira`, `notion`, `slack`, `sitemap` | See [Connectors](../userguide/connectors.md#gitlab-jira-notion-slack-and-websites) |
+| `sharepoint` | `tenant`, `client_id`, `client_secret` (or `token`), one of `drive`, `site`, `user`, `path`, `groups`, `users` (`email`), `links` (`false`), `extensions` |
+| `google-drive` | one of `folder`, `drive`, `credentials` (or `token`), `subject`, `groups`, `domains`, `links` (`false`), `extensions` |
+| `s3` | `bucket`, `access_key`, `secret_key` (required), `prefix`, `region` (`us-east-1`), `endpoint`, `session_token`, `prefixes`, `acl`, `extensions` |
+| `zendesk` | `base_url`, `email`, `token` (required), `segments`, `locale` |
+| `servicenow` | `base_url` (required), `user` and `password`, or `token`, `knowledge_base`, `criteria`, `page_size` (`100`) |
+| `github-issues` | `repo` (required), `token`, `include` (`[issues, pulls]`), `days` (`365`), `comments` (`true`), `acl`, `api` |
 
 `acl` has the form `{read: [grant, ...]}`. Without one, and without permissions from the source, documents are readable
 by everyone who may read the space. A space's `path` is the short form of a `files` connector.

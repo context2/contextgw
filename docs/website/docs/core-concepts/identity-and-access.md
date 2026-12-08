@@ -77,7 +77,12 @@ A document with no access list of its own is readable by everyone who may read i
 |---|---|
 | Folder and upload sources | Front-matter `acl`, else the connector's `acl` option, else everyone in the space |
 | Confluence | The page's read restrictions (groups and users), else the connector's `acl`, else everyone in the space |
-| GitHub and JSON | The connector's `acl` option, else everyone in the space |
+| SharePoint and OneDrive | Each file's permissions: Entra groups, mapped SharePoint groups and users. Sharing links only with `links: true`. Files with no mappable permission are skipped |
+| Google Drive | Each file's permissions: users, groups, and discoverable domain or public sharing. Files with no mappable permission are skipped |
+| Zendesk | Everyone in the space for public articles, else the grants mapped from the article's user segments. Unmapped articles are skipped |
+| ServiceNow | Everyone in the space when no criteria apply, else the grants mapped from the article's or knowledge base's read criteria. Unmapped articles and articles with "cannot read" criteria are skipped |
+| S3 and compatible storage | The connector's `prefixes` (longest match), else its `acl`, else everyone in the space |
+| GitHub, GitLab, Jira, Notion, Slack, websites and JSON | The connector's `acl` option, else everyone in the space. `github-issues` requires `acl` for a private repository |
 | `ingest` and NATS | The `acl` in the message, default `*` |
 
 :::note

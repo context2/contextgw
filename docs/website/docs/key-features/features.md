@@ -8,7 +8,7 @@ title: Features and use cases
 
 - **Isolation before ranking.** Every store query is limited to what the caller may read before anything is scored.
 - **Knowledge spaces** with their own read and write grants: `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `*`.
-- **Document access lists** narrow access further, from front matter or the source system. Confluence page restrictions become the document's access list.
+- **Document access lists** narrow access further, from front matter or the source system. Confluence, SharePoint, Google Drive, Zendesk and ServiceNow permissions become the document's access list, and a document whose permissions cannot be mapped is skipped.
 - **Delegated identity.** An agent acting for a user (RFC 8693 `act`) sees only what both may read.
 - **Token validation by the gateway:** signature, issuer, audience and expiry, even behind another gateway.
 - **Pluggable policy:** grants in YAML, optionally narrowed by Open Policy Agent, which fails closed.
@@ -56,7 +56,7 @@ More in [Guardrails](../core-concepts/guardrails.md).
 
 ### Ingestion
 
-- Connectors: local folders, GitHub, Confluence, any JSON API (mapped with JSONPath), and console uploads.
+- Connectors: local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub files, issues and discussions, GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, ServiceNow, websites listed in a sitemap, and any JSON API (mapped with JSONPath).
 - Parsers: Markdown, plain text, HTML, CSV, PDF and Word text, and Docling for layout, tables and OCR.
 - Chunkers per space: by heading, whole document, or by code definition.
 - Incremental sync, push ingestion, and signed webhooks for immediate re-sync.
@@ -108,7 +108,7 @@ An optional admin interface at `/console` manages spaces and sources, tries sear
 
 - **Public, single-audience content** with no permissions to enforce. A plain vector database or hosted search API is simpler.
 - **Very large corpora with many writers on SQLite.** Use Postgres or Qdrant, and load-test first.
-- **Teams that need dozens of ready-made connectors today.** Coverage is folders, uploads, GitHub, Confluence and generic JSON.
+- **Teams that need dozens of ready-made connectors today.** There are 16 built in, listed in [Connectors](../userguide/connectors.md), including generic JSON.
 - **A finished end-user chat product.** The console is an administration interface, not an assistant for end users.
 
 Context Gateway is at an early version (0.0.x). APIs and configuration may change before 1.0.

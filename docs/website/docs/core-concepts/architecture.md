@@ -139,7 +139,7 @@ flowchart LR
 | Plug point | Default | Built-in options | Extra |
 |---|---|---|---|
 | Storage | SQLite file | Postgres with pgvector (HNSW), Qdrant | `postgres`, `qdrant` |
-| Connectors | files (a space's `path`) | `github`, `confluence`, `json`, `upload` (console) | none |
+| Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow`, `json`, `upload` (console) | none |
 | Parsers | by content type | `markdown`, `text`, `html`, `csv`, `pdf`, `docx`, `docling-serve`, `docling` | `documents` (`pdf`, `docx`), `docling` |
 | Chunker (per space) | `headings` | `whole`, `code` | none |
 | Embedder | `auto` | `onnx`, any sentence-transformers model | `onnx`, `vector` |
