@@ -32,21 +32,21 @@ marker = 'sys_platform == "darwin" and platform_machine == "arm64"'
 # Feature modules: packages for plugins whose code is in cx.
 
 [modules.vector]
-version = "0.1.0"
+version = "0.1.1"
 title = "Vector Search"
 description = "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker."
 provides = ["embedder:sentence-transformers", "reranker:cross-encoder"]
 probe = "sentence_transformers"
 
 [modules.onnx]
-version = "0.1.1"
+version = "0.1.2"
 title = "Small Models"
 description = "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch."
 provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]
 probe = "onnxruntime"
 
 [modules.train]
-version = "0.1.0"
+version = "0.1.1"
 title = "Embedding Fine-Tuning"
 description = "Fine-tune the embedding model on your own knowledge with `cx train`."
 provides = []
@@ -74,7 +74,7 @@ provides = ["events:nats"]
 probe = "nats"
 
 [modules.tiktoken]
-version = "0.1.0"
+version = "0.1.1"
 title = "Exact Token Counts"
 description = "Count tokens with OpenAI's tokenizer, so token budgets are exact."
 provides = ["tokenizer:tiktoken"]
@@ -116,7 +116,7 @@ provides = ["quality:eval-and-train"]
 probe = "ranx"
 
 [modules.conformance]
-version = "0.1.0"
+version = "0.1.1"
 title = "Conformance Kit"
 description = "Check any context provider for discovery, schemas, errors, auth and isolation."
 provides = ["conformance:conformance-kit"]
