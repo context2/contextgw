@@ -63,7 +63,7 @@ export default function TablesPage() {
         ) : (
           <div className="cards">
             {list.filtered.map((t) => (
-              <article key={t.table} className="card">
+              <article key={t.table} className="card beam">
                 <UnstyledButton className="card-body" onClick={() => pick(`SELECT * FROM ${t.table} LIMIT 20`)}>
                   <Text fw={700} className="mono">{t.table}</Text>
                   <Text size="xs" c="dimmed">{t.space_id} · {t.columns.length} columns</Text>

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Who called, through the gateway, into which spaces. Hover a row to light its line; click to open it.
+// Who called, through the gateway, into which spaces. Hover a row to run the gradient along its line; click to open it.
 import { type ReactNode, useId, useState } from 'react';
 import { Beam } from './Beam';
 import { Logo } from './Logo';
@@ -23,7 +23,7 @@ function Lines({ items, rows, hot, flip }: { items: Party[]; rows: number; hot: 
         const d = `M0 ${from} C ${WIDTH / 2} ${from}, ${WIDTH / 2} ${to}, ${WIDTH} ${to}`;
         return (
           <g key={p.id} data-hot={hot === p.id || undefined} data-quiet={p.count === 0 || undefined}>
-            <path d={d} className="flow-line" style={{ strokeWidth: 1 + p.count / peak, stroke: p.count > 0 ? `url(#${beam})` : undefined }} />
+            <path d={d} className="flow-line" style={{ strokeWidth: 1 + p.count / peak, stroke: hot === p.id ? `url(#${beam})` : undefined }} />
           </g>
         );
       })}

@@ -79,7 +79,7 @@ export default function SearchPage() {
           <Text size="xs" c="dimmed" mb="sm">{results.length} {results.length === 1 ? 'result' : 'results'} for “{asked}”</Text>
           <Stack gap="sm">
             {results.map((r, n) => (
-              <Card key={r.chunk_id} padding="md" className="result" onClick={() => setOpen(open === r.chunk_id ? null : r.chunk_id)}>
+              <Card key={r.chunk_id} padding="md" className="beam result" onClick={() => setOpen(open === r.chunk_id ? null : r.chunk_id)}>
                 <Group gap={8} mb={6} wrap="nowrap">
                   <Text size="xs" c="dimmed" className="mono">{n + 1}</Text>
                   <Text size="sm" fw={600} truncate style={{ flex: 1 }}>{r.metadata.title ?? r.document_id}</Text>
