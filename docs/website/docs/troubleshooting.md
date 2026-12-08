@@ -122,4 +122,4 @@ A pending pod usually means there is no default StorageClass. The first start do
 
 ## Still stuck?
 
-Open an [issue](https://github.com/context2) with the version from `/cx/v1/health`, the `request_id` and the relevant log lines. Remove tokens and secrets first.
+Open an [issue](https://github.com/context2/contextgw/issues) with the version from `/cx/v1/health`, the `request_id` and the relevant log lines. Remove tokens and secrets first.
