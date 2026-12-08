@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 // Who called, through the gateway, into which spaces. Hover a row to light its line; click to open it.
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
+import { Beam } from './Beam';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
 
@@ -9,19 +10,20 @@ const ROW = 58;
 const WIDTH = 200;
 
 function Lines({ items, rows, hot, flip }: { items: Party[]; rows: number; hot: string | null; flip?: boolean }) {
+  const beam = useId();
   const height = rows * ROW;
   const offset = ((rows - items.length) * ROW) / 2;
   const peak = Math.max(1, ...items.map((p) => p.count));
   return (
     <svg className="flow-lines" viewBox={`0 0 ${WIDTH} ${height}`} height={height} preserveAspectRatio="none" aria-hidden="true">
+      <defs><Beam id={beam} x={WIDTH} /></defs>
       {items.map((p, i) => {
         const y = offset + i * ROW + ROW / 2;
         const [from, to] = flip ? [height / 2, y] : [y, height / 2];
         const d = `M0 ${from} C ${WIDTH / 2} ${from}, ${WIDTH / 2} ${to}, ${WIDTH} ${to}`;
         return (
           <g key={p.id} data-hot={hot === p.id || undefined} data-quiet={p.count === 0 || undefined}>
-            <path d={d} className="flow-line" style={{ strokeWidth: 1.5 + (p.count / peak) * 3 }} />
-            {p.count > 0 && <path d={d} className="traffic-pulse" />}
+            <path d={d} className="flow-line" style={{ strokeWidth: 1 + p.count / peak, stroke: p.count > 0 ? `url(#${beam})` : undefined }} />
           </g>
         );
       })}

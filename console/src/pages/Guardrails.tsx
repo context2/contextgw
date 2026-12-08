@@ -88,7 +88,7 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
       </Group>
       <div className="guard-grid">
         {layer.guardrails.map((g) => (
-          <article key={g.name} className="beam guard-card" data-on={g.on || undefined}>
+          <article key={g.name} className="guard-card" data-on={g.on || undefined}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <span className="tile-icon"><PluginIcon name={LAYER_ICONS[layer.id] ?? 'chip'} size={56} /></span>
               {g.always ? <Badge color="gray" leftSection={<Lock size={11} />}>Always on</Badge>
@@ -151,7 +151,7 @@ function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved }: 
           description="Responses leave the gateway unchecked. Add secrets redaction at least."
           action={<Button size="xs" variant="default" leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>} />
       ) : (
-        <ol className="beam table-wrap chain" data-on>
+        <ol className="table-wrap chain" data-on>
           {chain.map((name, index) => (
             <li key={name} className="row-divided chain-item" draggable data-over={over === index && dragging !== null && dragging !== index || undefined}
               style={{ opacity: dragging === index ? 0.4 : 1 }}

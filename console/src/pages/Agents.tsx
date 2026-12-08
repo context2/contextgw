@@ -117,7 +117,7 @@ export default function AgentsPage() {
                 const q = a.usage.tokens_per_day;
                 const pct = q ? Math.min(100, (usedOf(a) / q) * 100) : 0;
                 return (
-                  <article key={a.agent} className="card beam">
+                  <article key={a.agent} className="card">
                     <UnstyledButton className="card-body" onClick={() => setOpen(a.agent)}>
                       <Group justify="space-between" wrap="nowrap">
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
