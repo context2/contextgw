@@ -36,7 +36,7 @@ probe = "onnxruntime"
 
 The registry picks the connector up from `marketplace.toml`: `cx.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `cx.plugins` entry points (`connector.sharepoint = cxmodules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.
 
-To try a connector from a checkout, run with `PYTHONPATH=marketplace`, or install its wheel from `dist/modules`.
+To try a connector from a checkout, install its wheel from `dist/modules`.
 
 ## The connector SDK
 
