@@ -50,6 +50,11 @@ references them.
 | `OPENAI_API_KEY` | `llm.api_key: env:OPENAI_API_KEY` |
 | `GITHUB_TOKEN` | A `github` connector's `token` |
 | `CONFLUENCE_TOKEN` | A `confluence` connector's `token` |
+| `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | A `sharepoint` connector's `client_id` and `client_secret` |
+| `GOOGLE_CREDENTIALS` | A `google-drive` connector's service account key, as JSON |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | An `s3` connector's `access_key` and `secret_key` |
+| `ZENDESK_TOKEN` | A `zendesk` connector's `token` |
+| `SERVICENOW_PASSWORD` | A `servicenow` connector's `password` |
 
 ## Model downloads and caches
 

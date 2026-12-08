@@ -16,8 +16,8 @@ import { ModulesPanel } from './Modules';
 type Plugin = View['modules'][number];
 
 const CATEGORIES: { id: string; label: string; kinds: string[] }[] = [
-  { id: 'stores', label: 'Stores', kinds: ['store'] },
-  { id: 'connectors', label: 'Connectors', kinds: ['connector', 'events'] },
+  { id: 'platform', label: 'Platform', kinds: ['store', 'events'] },
+  { id: 'connectors', label: 'Connectors', kinds: ['connector'] },
   { id: 'processing', label: 'Processing', kinds: ['parser', 'chunker', 'contextualizer', 'summarizer', 'extractor'] },
   { id: 'guardrails', label: 'Guardrails', kinds: ['guardrail', 'policy', 'limits'] },
   { id: 'models', label: 'Models', kinds: ['embedder', 'reranker', 'tokenizer', 'rewriter', 'memory', 'analyzer'] },

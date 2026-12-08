@@ -76,14 +76,15 @@ This token reads `engineering` and `company`, never `finance`.
 
 | Area | Supported |
 |---|---|
-| Sources | Folders, uploads, GitHub, GitLab, Confluence, Jira Cloud, Notion, Slack public channels, websites, JSON APIs |
+| Sources | Folders, uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, Slack public channels, Zendesk, ServiceNow, websites, JSON APIs |
 | Storage | SQLite, PostgreSQL with pgvector, Qdrant |
 | Identity and policy | Any OIDC provider's JWTs, space grants, document access lists, Open Policy Agent |
 | Operations | Docker, Kubernetes, Valkey, NATS, OpenTelemetry |
 | AI gateways | agentgateway, Kong, WSO2 AI Gateway |
 
-Only the Confluence connector copies read restrictions from its source. For the others, everyone who can read a space
-can read what is indexed into it.
+Confluence, SharePoint, Google Drive, Zendesk and ServiceNow carry who may read each document from the source, and a
+document whose permissions cannot be mapped is skipped rather than made public. For the other sources, everyone who can
+read a space can read what is indexed into it, unless the connector sets an access list.
 
 ## Status
 

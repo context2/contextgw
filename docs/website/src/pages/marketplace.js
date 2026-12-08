@@ -7,8 +7,8 @@ import styles from './connectors.module.css';
 
 // Categories match the console's Marketplace page.
 const CATEGORIES = {
-  Stores: ['store'],
-  Connectors: ['connector', 'events'],
+  Platform: ['store', 'events'],
+  Connectors: ['connector'],
   Processing: ['parser', 'chunker', 'contextualizer', 'summarizer', 'extractor'],
   Guardrails: ['guardrail', 'policy', 'limits'],
   Models: ['embedder', 'reranker', 'tokenizer', 'rewriter', 'memory', 'analyzer'],
@@ -18,7 +18,8 @@ const CATEGORIES = {
 const SPELLING = {
   llm: 'LLM', pii: 'PII', onnx: 'ONNX', csv: 'CSV', pdf: 'PDF', docx: 'DOCX', html: 'HTML', json: 'JSON', opa: 'OPA',
   nats: 'NATS', sqlite: 'SQLite', postgres: 'PostgreSQL', qdrant: 'Qdrant', github: 'GitHub', gitlab: 'GitLab',
-  openai: 'OpenAI', otel: 'OpenTelemetry', tiktoken: 'tiktoken',
+  openai: 'OpenAI', otel: 'OpenTelemetry', tiktoken: 'tiktoken', servicenow: 'ServiceNow', sharepoint: 'SharePoint',
+  s3: 'S3', google: 'Google', drive: 'Drive', jira: 'Jira',
 };
 const title = (name) => name.split('-')
   .map((word, i) => SPELLING[word] || (i ? word : word.replace(/^\w/, (c) => c.toUpperCase())))

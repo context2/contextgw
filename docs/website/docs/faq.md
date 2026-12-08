@@ -44,7 +44,7 @@ Not on SQLite on a single volume. For several replicas, use a shared store and s
 
 ### Which sources can it index?
 
-Local folders, console uploads, GitHub, Confluence and any JSON API. You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
+Local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, ServiceNow, websites listed in a sitemap, and any JSON API. See [Connectors](userguide/connectors.md). You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
 
 ### Can it run without internet access?
 

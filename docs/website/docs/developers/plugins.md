@@ -29,7 +29,7 @@ The registry in `src/core/plugins.py`:
 
 | Kind | Configured in | Built-in names |
 |---|---|---|
-| `connector` | `spaces.<id>.connectors` | `files`, `upload`, `json`, `github`, `confluence` |
+| `connector` | `spaces.<id>.connectors` | `files`, `upload`, `json`, `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow` |
 | `parser` | `pipeline.parsers` (by content type) | `markdown`, `text`, `html`, `csv`, `pdf`, `docx`, `docling`, `docling-serve` |
 | `chunker` | `spaces.<id>.chunker` | `headings`, `whole`, `code` |
 | `contextualizer` | `pipeline.contextualizer` | `lead`, `none`, `llm` |
