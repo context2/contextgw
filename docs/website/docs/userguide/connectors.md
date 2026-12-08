@@ -22,7 +22,7 @@ A connector pulls documents from a source system into a space, each with an acce
 | `zendesk` | Help Center articles, with their user segments | `zendesk` |
 | `servicenow` | Knowledge articles, with their user criteria | `servicenow` |
 
-Only local folders and console uploads are part of cx. Every other connector is a marketplace module: install it from the console's **Marketplace** page, or with pip from your marketplace's index (see [Optional modules](../installation/optional-modules.md#install-from-a-marketplace)), then restart. A space that names a connector whose module is not installed logs which module to install and treats that source as failed, so nothing it indexed before is removed and the space's other sources still sync.
+Only local folders and console uploads are part of cx. Every other connector is a marketplace module: install it from the console's **Marketplace** page, or with pip from your marketplace's index (see [Optional modules](../installation/optional-modules.md#install-update-and-uninstall)), then restart. A space that names a connector whose module is not installed logs which module to install and treats that source as failed, so nothing it indexed before is removed and the space's other sources still sync.
 
 Any importable `package.module:Class` also works. See [Plugins](../developers/plugins.md).
 

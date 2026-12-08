@@ -4,31 +4,22 @@ guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is 
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
 import asyncio
-import base64
-import hashlib
 import importlib
 import importlib.metadata
 import importlib.util
 import json
 import logging
 import re
-import subprocess
-import sys
-import tempfile
 import threading
 import time
 from collections import deque
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
 import jwt
-from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from packaging.specifiers import InvalidSpecifier, SpecifierSet
-from packaging.version import InvalidVersion, Version
 from pydantic import Field
 
 from cx.api.v1 import schemas as rq
@@ -40,71 +31,20 @@ from cx.extensions import console_models as models
 from cx.extensions import console_runtime as runtime
 from cx.extensions import console_security as security
 from cx.extensions import console_spaces as spaces
+from cx.extensions import marketplace as market
 from cx.guardrails import identity
-from cx.guardrails.content import SecretsRedaction, guard
-from cx.providers import resilience
+from cx.guardrails.content import guard
 from cx.providers.resilience import public_url
 from cx.services.context import Context, operation
-from cx.services.ingest.pipeline import DEFAULT_PARSERS
-from cx.services.retrieval.models import auto, auto_embedder
 
 log = logging.getLogger("cx")
 
-PACKAGE = "cx"  # the distribution name: pip install "cx[<extra>]"
-MODULE_PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<extra>
-CATALOG_TTL = 60.0  # seconds the marketplace index is cached
-_catalog: dict = {}
 HIDDEN_EXTRAS = ("all", "dev", "otel", "valkey", "publish")  # bundles, always-installed extras, release tooling
-# Built-in plugins that need an optional extra installed, and plugins whose code is a marketplace module.
-NEEDS = {"sentence-transformers": "vector", "cross-encoder": "vector", "onnx": "onnx", "tiktoken": "tiktoken",
-         "pdf": "documents", "docx": "documents", "injection-classifier": "onnx",
-         "presidio-pii": "presidio", "docling": "docling",
-         **{name: module for (_, name), module in plugins.MARKETPLACE.items()}}
-# Marketplace modules that carry code instead of only requirements: installable only from the marketplace.
-CODE_MODULES = sorted(set(plugins.MARKETPLACE.values()))
-# Modules that are not registry plugins: (module, kind, name, extra).
-OTHER_MODULES = [("providers", "store", "sqlite", None), ("providers", "store", "postgres", "postgres"),
-                 ("providers", "store", "qdrant", "qdrant"), ("providers", "events", "nats", "nats"),
-                 ("guardrails", "limits", "shared-rate-limits", None),
-                 ("core", "analyzer", "snowball", "multilingual"), ("extensions", "telemetry", "otel", None),
-                 ("extensions", "quality", "eval-and-train", "quality"),
-                 ("extensions", "conformance", "conformance-kit", "conformance")]
-# What each optional module is for: (title, description).
-EXTRA_INFO = {
-    "onnx": ("Small Models", "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX "
-             "on the CPU, with no PyTorch."),
-    "vector": ("Vector Search", "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder "
-               "reranker."),
-    "train": ("Embedding Fine-Tuning", "Fine-tune the embedding model on your own knowledge with `cx train`."),
-    "postgres": ("PostgreSQL Store", "Keep spaces in PostgreSQL with pgvector, for production and many replicas."),
-    "qdrant": ("Qdrant Store", "Keep spaces in Qdrant for large vector collections, filtered before scoring."),
-    "nats": ("NATS Events", "Take document changes in over NATS, and stream audit records out as CloudEvents."),
-    "tiktoken": ("Exact Token Counts", "Count tokens with OpenAI's tokenizer, so token budgets are exact."),
-    "multilingual": ("Multilingual Search", "Snowball stemming, so keyword search works beyond English."),
-    "documents": ("PDF and Word Text", "Reads the text of PDF (page by page) and Word files, with no models."),
-    "docling": ("PDF and Office Parsing", "Layout-aware parsing of PDF and Word files with Docling, in process."),
-    "presidio": ("Presidio PII Detection", "Find names, addresses and other personal data with Microsoft Presidio, "
-                 "then redact it."),
-    "quality": ("Retrieval Evaluation", "Score retrieval against a golden set with `cx eval`, and gate CI on it."),
-    "conformance": ("Conformance Kit", "Check any context provider for discovery, schemas, errors, auth and "
-                    "isolation."),
-    "github": ("GitHub", "Files, issues, pull requests and discussions from GitHub repositories."),
-    "confluence": ("Confluence", "Pages from Confluence spaces, keeping their read restrictions."),
-    "gitlab": ("GitLab", "Files from GitLab projects, on gitlab.com or your own server."),
-    "jira": ("Jira Cloud", "Issues of Jira Cloud projects, except those with a security level."),
-    "notion": ("Notion", "Pages shared with a Notion integration."),
-    "slack": ("Slack", "Messages of public Slack channels, grouped by day."),
-    "sitemap": ("Websites", "Web pages listed in a sitemap, from the sitemap's own host."),
-    "json-api": ("JSON APIs", "Records from any JSON API, mapped to documents with JSONPath."),
-    "sharepoint": ("SharePoint and OneDrive", "Files from SharePoint and OneDrive through Microsoft Graph, keeping "
-                   "each file's permissions."),
-    "google-drive": ("Google Drive", "Files from Google Drive folders and shared drives, keeping each file's "
-                     "permissions."),
-    "s3": ("S3 and Compatible Storage", "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with "
-           "access set per prefix."),
-    "zendesk": ("Zendesk", "Help Center articles, with user segments mapped to groups."),
-    "servicenow": ("ServiceNow", "Knowledge articles, with user criteria mapped to groups."),
-}
+# Parts that are not registry plugins: (module, kind, name). The marketplace module each needs is in marketplace.toml.
+OTHER_MODULES = [("providers", "store", "sqlite"), ("providers", "store", "postgres"), ("providers", "store", "qdrant"),
+                 ("providers", "events", "nats"), ("guardrails", "limits", "shared-rate-limits"),
+                 ("core", "analyzer", "snowball"), ("extensions", "telemetry", "otel"),
+                 ("extensions", "quality", "eval-and-train"), ("extensions", "conformance", "conformance-kit")]
 # What each plugin does, by (kind, name).
 PLUGIN_INFO = {
     ("connector", "files"): "Documents in a local folder, with front-matter for titles and access.",
@@ -176,13 +116,6 @@ PLUGIN_INFO = {
     ("conformance", "conformance-kit"): "`cx conformance` against any provider.",
 }
 # One import per extra that tells whether it is installed.
-PROBES = {"onnx": "onnxruntime", "vector": "sentence_transformers", "train": "datasets",
-          "postgres": "psycopg", "qdrant": "qdrant_client",
-          "nats": "nats", "tiktoken": "tiktoken", "multilingual": "snowballstemmer", "docling": "docling",
-          "documents": "pypdfium2", "presidio": "presidio_analyzer", "quality": "ranx", "conformance": "jsonschema",
-          **{m: f"cxmodules.{m.replace('-', '_')}" for m in CODE_MODULES}}
-
-
 class GuardrailUpdate(rq.Request):
     guardrails: list[str]
 
@@ -199,6 +132,10 @@ class FolderBody(rq.Request):
 
 class GuardrailTry(rq.Request):
     text: rq.Text
+
+
+class ModuleRef(rq.Request):
+    extra: rq.Text  # the module's name
 
 
 class Install(rq.Request):
@@ -235,80 +172,19 @@ class SpaceRef(rq.Request):
 
 # What is available, installed and in use
 
-def extras() -> dict[str, list[str]]:
-    """Each optional module and the requirements it installs: the extras in this package's own metadata, plus the
-    modules that carry code, which come only from the marketplace."""
+def needs(kind: str, name: str) -> str | None:
+    """The marketplace module a plugin needs installed, if any."""
+    return plugins.MARKETPLACE.get((kind, name))
+
+
+def packages() -> dict[str, list[str]]:
+    """Each feature module's requirements, from this package's own metadata, for display."""
     found: dict[str, list[str]] = {}
-    for requirement in importlib.metadata.metadata(PACKAGE).get_all("Requires-Dist") or []:
+    for requirement in importlib.metadata.metadata(market.PACKAGE).get_all("Requires-Dist") or []:
         marker = re.search(r"""extra\s*==\s*["']([\w-]+)["']""", requirement)
         if marker and marker.group(1) not in HIDDEN_EXTRAS:
             found.setdefault(marker.group(1), []).append(requirement.split(";")[0].strip())
-    for module in CODE_MODULES:
-        found.setdefault(module, [])
     return found
-
-
-def installed(extra: str | None) -> bool:
-    if extra is None:
-        return True
-    probe = PROBES.get(extra)
-    try:
-        return probe is not None and importlib.util.find_spec(probe) is not None
-    except ModuleNotFoundError:  # a missing parent package, for a dotted probe
-        return False
-
-
-def module_version(extra: str) -> str | None:
-    """The marketplace version of a module installed here, if it came from the marketplace."""
-    try:
-        return importlib.metadata.version(MODULE_PREFIX + extra)
-    except importlib.metadata.PackageNotFoundError:
-        return None
-
-
-def catalog(ctx: Context) -> dict:
-    """The marketplace's modules and versions from its index.json, cached for a minute; empty without a marketplace."""
-    url = (ctx.cfg.console_marketplace or "").rstrip("/")
-    if not url:
-        return {}
-    if _catalog.get("url") == url and time.monotonic() - _catalog["at"] < CATALOG_TTL:
-        return _catalog["modules"]
-    try:
-        index = _signed_index(url, ctx.cfg.console_marketplace_key)
-    except Exception as e:  # unreachable, unsigned, expired or rolled back: nothing is offered
-        log.warning("marketplace index refused: %s", type(e).__name__)
-        return {}
-    _catalog.update(url=url, at=time.monotonic(), modules=index.get("modules", {}), updated=index.get("updated", ""))
-    return _catalog["modules"]
-
-
-def _signed_index(url: str, key: str | None) -> dict:
-    """The index, only if signed by the configured key, unexpired and no older than the one last seen."""
-    if not key:
-        raise ValueError("console.marketplace_key is not set")
-    body = resilience.request("GET", f"{url}/index.json", timeout=10).content
-    signature = resilience.request("GET", f"{url}/index.json.sig", timeout=10).content
-    load_pem_public_key(key.encode()).verify(base64.b64decode(signature), body)
-    index = json.loads(body)
-    if datetime.fromisoformat(index["expires"]) <= datetime.now(UTC):
-        raise ValueError("expired")
-    if _catalog.get("url") == url and index.get("updated", "") < _catalog.get("updated", ""):
-        raise ValueError("older than the index already seen")
-    return index
-
-
-def _fits(entry: dict) -> bool:
-    """Whether a published version supports this gateway's version."""
-    try:
-        return Version(importlib.metadata.version(PACKAGE)) in SpecifierSet(entry.get("requires_cx", ""))
-    except (InvalidSpecifier, InvalidVersion):
-        return False
-
-
-def newest(versions: dict) -> str | None:
-    """The newest published version that supports this gateway."""
-    fitting = [v for v, entry in versions.items() if _fits(entry)]
-    return max(fitting, key=Version) if fitting else None
 
 
 def _chunking(ctx: Context, space) -> dict:
@@ -326,26 +202,7 @@ def _name(spec) -> str | None:
     return spec
 
 
-def in_use(cfg: Config) -> set[tuple[str, str]]:
-    """(kind, name) of every plugin the configuration uses."""
-    embedder = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
-    used = {("store", cfg.backend), ("policy", _name(cfg.policy)),
-            ("tokenizer", _name(auto("tokenizer", cfg.tokenizer))), ("reranker", _name(auto("reranker", cfg.reranker))),
-            ("embedder", _name(embedder)), ("memory", _name(cfg.memory)),
-            ("contextualizer", _name(cfg.contextualizer)), ("extractor", _name(cfg.extractor)),
-            ("rewriter", _name(cfg.rewriter)), ("summarizer", _name(cfg.summarizer))}
-    used |= {("guardrail", _name(g)) for g in cfg.guardrails}
-    used |= {("parser", _name(spec)) for spec in {**DEFAULT_PARSERS, **cfg.parsers}.values()}
-    for space in cfg.spaces.values():
-        used.add(("chunker", _name(space.chunker)))
-        if space.path:
-            used.add(("connector", "files"))
-        used |= {("connector", _name(c)) for c in space.connectors}
-        used |= {("guardrail", _name(g)) for g in space.guardrails}
-    optional = {("events", "nats"): cfg.nats, ("limits", "shared-rate-limits"): cfg.rate_store,
-                ("telemetry", "otel"): cfg.otlp_endpoint, ("analyzer", "snowball"): cfg.analyzer.startswith("snowball")}
-    used |= {plugin for plugin, on in optional.items() if on}
-    return used
+in_use = market.in_use
 
 
 def _guard(name: str, title: str, description: str, on: bool, setting: str, always: bool = False, **shown) -> dict:
@@ -394,8 +251,9 @@ def _layers(cfg) -> list[dict]:
 
 
 def _guardrails(ctx: Context) -> dict:
-    available = [{"name": name, "description": PLUGIN_INFO.get(("guardrail", name), ""), "extra": NEEDS.get(name),
-                  "installed": installed(NEEDS.get(name))} for name in plugins.BUILTIN["guardrail"]]
+    available = [{"name": name, "description": PLUGIN_INFO.get(("guardrail", name), ""),
+                  "extra": needs("guardrail", name), "installed": market.installed(needs("guardrail", name))}
+                 for name in plugins.BUILTIN["guardrail"]]
     return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
             "settings": security.current(ctx)}
 
@@ -404,82 +262,53 @@ def _guardrails(ctx: Context) -> dict:
 
 @operation(rq.Empty)
 def console_modules(ctx: Context, p, req) -> dict:
-    """Every plugin: which module it belongs to, the extra it needs, and whether it is installed and in use."""
+    """Every plugin and every marketplace module: what each is, the version installed and the newest that fits, and
+    where it is in use."""
     ctx.require_admin(p)
     used = in_use(ctx.cfg)
     found = []
     for kind, names in plugins.BUILTIN.items():
         for name, target in names.items():
             module = "providers" if target.startswith("cxmodules.") else target.split(".")[1]  # cx.<module>.<file>
-            found.append(("core" if module == "services" else module, kind, name, NEEDS.get(name)))
+            found.append(("core" if module == "services" else module, kind, name))
     modules = [{"module": module, "kind": kind, "name": name, "description": PLUGIN_INFO.get((kind, name), ""),
-                "extra": extra, "installed": installed(extra), "active": (kind, name) in used}
-               for module, kind, name, extra in found + OTHER_MODULES]
-    published = catalog(ctx)
-    bundles = []
-    for name, packages in sorted(extras().items()):
-        title, description = EXTRA_INFO.get(name, (name, ""))
-        enables = [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == name]
-        versions = published.get(name, {}).get("versions", {})
-        bundles.append({"name": name, "title": title, "description": description, "packages": packages,
-                        "enables": enables, "installed": installed(name),
-                        "active": any(m["active"] for m in modules if m["extra"] == name),
-                        "version": module_version(name), "latest": newest(versions),
-                        "versions": sorted(versions, key=Version, reverse=True)})
+                "extra": needs(kind, name), "installed": market.installed(needs(kind, name)),
+                "active": (kind, name) in used} for module, kind, name in found + OTHER_MODULES]
+    requirements = packages()
+    bundles = [{**row, "packages": requirements.get(row["name"], []), "active": bool(row["uses"]),
+                "enables": [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == row["name"]]}
+               for row in market.overview(ctx.cfg)]
     return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install,
             "marketplace": public_url(ctx.cfg.console_marketplace) if ctx.cfg.console_marketplace else None}
 
 
-@operation(Install)
-def console_install(ctx: Context, p, req: Install) -> dict:
-    """Install one optional extra's requirements into this server's environment with pip."""
+def _allowed(ctx: Context, p, name: str) -> None:
     ctx.require_admin(p)
     if not ctx.cfg.console_allow_install:
         raise CXError("forbidden", "installing modules from the console is turned off on this gateway")
-    known = extras()
-    if req.extra not in known:
-        raise CXError("not_found", f"no optional module '{req.extra}'")
-    packages = known[req.extra]
-    if ctx.cfg.console_marketplace:
-        return _install_published(ctx, req)
-    if req.extra in CODE_MODULES:
-        raise CXError("invalid_request", f"'{req.extra}' is installed only from the marketplace; set "
-                      "console.marketplace and console.marketplace_key")
-    if req.version:
-        raise CXError("invalid_request", "versions come from a marketplace; set console.marketplace to choose one")
-    _pip(*packages)
-    return {"extra": req.extra, "packages": packages, "installed": installed(req.extra)}
+    if name not in plugins.MODULES and name not in market.published(ctx.cfg):
+        raise CXError("not_found", f"no module '{name}'")
 
 
-def _install_published(ctx: Context, req: Install) -> dict:
-    """Download one module version from the marketplace, check its sha256 against the index, then pip install it."""
-    versions = catalog(ctx).get(req.extra, {}).get("versions", {})
-    version = req.version or newest(versions)
-    entry = versions.get(version or "")
-    if not entry:
-        raise CXError("not_found", f"the marketplace has no version of '{req.extra}' for this gateway"
-                      if not req.version else f"the marketplace has no '{req.extra}' {req.version}")
-    if not _fits(entry):
-        raise CXError("invalid_request", f"'{req.extra}' {version} needs Context Gateway {entry.get('requires_cx')}")
-    url = f"{ctx.cfg.console_marketplace.rstrip('/')}/{entry['file']}"
-    data = resilience.request("GET", url, timeout=60).content
-    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-        raise CXError("unavailable", f"'{req.extra}' {version} does not match the marketplace index; not installed")
-    with tempfile.TemporaryDirectory() as folder:
-        wheel = Path(folder) / entry["file"].rsplit("/", 1)[-1]
-        wheel.write_bytes(data)
-        _pip(str(wheel))
-    return {"extra": req.extra, "version": version, "packages": entry.get("requires", []),
-            "installed": installed(req.extra)}
+@operation(Install)
+def console_install(ctx: Context, p, req: Install) -> dict:
+    """Install a module, or a chosen version of it, from the marketplace."""
+    _allowed(ctx, p, req.extra)
+    return market.install(ctx.cfg, req.extra, req.version)
 
 
-def _pip(*args: str) -> None:
-    done = subprocess.run([sys.executable, "-m", "pip", "install", *args], capture_output=True, text=True,
-                          timeout=900)
-    importlib.invalidate_caches()
-    if done.returncode:
-        tail = SecretsRedaction().apply(done.stderr.strip()[-600:])[0]  # pip output can echo index credentials
-        raise CXError("unavailable", f"pip failed: {tail}")
+@operation(ModuleRef)
+def console_update(ctx: Context, p, req: ModuleRef) -> dict:
+    """Update an installed module to the newest version that fits this gateway."""
+    _allowed(ctx, p, req.extra)
+    return market.update(ctx.cfg, req.extra)
+
+
+@operation(ModuleRef)
+def console_uninstall(ctx: Context, p, req: ModuleRef) -> dict:
+    """Uninstall a module that nothing uses, with the packages only it needed."""
+    _allowed(ctx, p, req.extra)
+    return market.uninstall(ctx.cfg, req.extra)
 
 
 @operation(rq.Empty)
@@ -796,6 +625,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.post("/modules/install")
     def install(p: P, req: Install):
         return console_install(ctx, p, req)
+
+    @api.post("/modules/update")
+    def update(p: P, req: ModuleRef):
+        return console_update(ctx, p, req)
+
+    @api.post("/modules/uninstall")
+    def uninstall(p: P, req: ModuleRef):
+        return console_uninstall(ctx, p, req)
 
     @api.get("/connect")
     def connect(p: P):

@@ -1,0 +1,360 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""Marketplace modules on this gateway: what is published, installed and in use, and installing, updating and
+uninstalling them. The console and `cx module` both use it.
+
+Modules come only from the configured marketplace. Its index must be signed by the configured key and unexpired; a
+module's wheel must match the sha256 the index gives; and its dependencies install from the index's lock, exact
+versions with their hashes (`pip --require-hashes --no-deps`), so a changed package on PyPI cannot ride in on a signed
+module. At startup, an installed module whose `requires_cx` this gateway does not meet is blocked from loading."""
+
+import base64
+import hashlib
+import importlib
+import importlib.metadata
+import importlib.util
+import json
+import logging
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
+from packaging.markers import Marker
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
+
+from cx.core import plugins
+from cx.core.config import Config
+from cx.core.model import CXError
+from cx.guardrails.content import SecretsRedaction
+from cx.providers import resilience
+from cx.services.ingest.pipeline import DEFAULT_PARSERS
+from cx.services.retrieval.models import auto, auto_embedder
+
+log = logging.getLogger("cx")
+
+PACKAGE = "cx"  # this gateway's distribution
+PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<name>
+TTL = 60.0  # seconds the marketplace index is cached
+STATE = Path(sys.prefix) / "cx-modules.json"  # modules installed into this environment, with their locks
+_index: dict = {}
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _name(spec) -> str | None:
+    if spec is None:
+        return None
+    return spec if isinstance(spec, str) else spec.get("type")
+
+
+# What exists, and what is installed
+
+def is_code(name: str) -> bool:
+    """Whether the module carries its own code (cxmodules), rather than packages for code in cx."""
+    return isinstance(plugins.MODULES.get(name, {}).get("provides"), dict)
+
+
+def probe(name: str) -> str | None:
+    if is_code(name):
+        return f"cxmodules.{name.replace('-', '_')}"
+    return plugins.MODULES.get(name, {}).get("probe")
+
+
+def installed(name: str | None) -> bool:
+    if name is None:
+        return True
+    try:
+        found = probe(name)
+        return found is not None and importlib.util.find_spec(found) is not None
+    except ModuleNotFoundError:  # a missing parent package, for a dotted probe
+        return False
+
+
+def installed_version(name: str) -> str | None:
+    """The marketplace version of a module installed here, if it came from the marketplace."""
+    try:
+        return importlib.metadata.version(PREFIX + name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def gateway_version() -> str:
+    return importlib.metadata.version(PACKAGE)
+
+
+def fits(requires_cx: str | None) -> bool:
+    """Whether this gateway's version is in a module's `requires_cx` range."""
+    try:
+        return Version(gateway_version()) in SpecifierSet(requires_cx or "")
+    except (InvalidSpecifier, InvalidVersion):
+        return False
+
+
+def newest(versions: dict) -> str | None:
+    """The newest published version that supports this gateway."""
+    fitting = [v for v, entry in versions.items() if fits(entry.get("requires_cx"))]
+    return max(fitting, key=Version) if fitting else None
+
+
+def in_use(cfg: Config) -> set[tuple[str, str]]:
+    """(kind, name) of every plugin the configuration uses."""
+    embedder = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
+    used = {("store", cfg.backend), ("policy", _name(cfg.policy)),
+            ("tokenizer", _name(auto("tokenizer", cfg.tokenizer))), ("reranker", _name(auto("reranker", cfg.reranker))),
+            ("embedder", _name(embedder)), ("memory", _name(cfg.memory)),
+            ("contextualizer", _name(cfg.contextualizer)), ("extractor", _name(cfg.extractor)),
+            ("rewriter", _name(cfg.rewriter)), ("summarizer", _name(cfg.summarizer))}
+    used |= {("guardrail", _name(g)) for g in cfg.guardrails}
+    used |= {("parser", _name(spec)) for spec in {**DEFAULT_PARSERS, **cfg.parsers}.values()}
+    for space in cfg.spaces.values():
+        used.add(("chunker", _name(space.chunker)))
+        if space.path:
+            used.add(("connector", "files"))
+        used |= {("connector", _name(c)) for c in space.connectors}
+        used |= {("guardrail", _name(g)) for g in space.guardrails}
+    optional = {("events", "nats"): cfg.nats, ("limits", "shared-rate-limits"): cfg.rate_store,
+                ("telemetry", "otel"): cfg.otlp_endpoint, ("analyzer", "snowball"): cfg.analyzer.startswith("snowball")}
+    used |= {plugin for plugin, on in optional.items() if on}
+    return used
+
+
+def uses(cfg: Config, name: str) -> list[str]:
+    """Where the configuration uses a module: "space finance", "embedder onnx" and so on."""
+    found = []
+    for space in cfg.spaces.values():
+        if any(plugins.MARKETPLACE.get(("connector", _name(c))) == name for c in space.connectors):
+            found.append(f"space {space.space_id}")
+    found += sorted(f"{kind} {plugin}" for kind, plugin in in_use(cfg)
+                    if kind != "connector" and plugins.MARKETPLACE.get((kind, plugin)) == name)
+    return found
+
+
+# The signed index
+
+def signed_index(url: str, key: str | None) -> dict:
+    """The index, only if signed by the configured key, unexpired and no older than the one last seen."""
+    if not key:
+        raise ValueError("console.marketplace_key is not set")
+    body = resilience.request("GET", f"{url}/index.json", timeout=10).content
+    signature = resilience.request("GET", f"{url}/index.json.sig", timeout=10).content
+    load_pem_public_key(key.encode()).verify(base64.b64decode(signature), body)
+    index = json.loads(body)
+    if datetime.fromisoformat(index["expires"]) <= datetime.now(UTC):
+        raise ValueError("expired")
+    if _index.get("url") == url and index.get("updated", "") < _index.get("updated", ""):
+        raise ValueError("older than the index already seen")
+    return index
+
+
+def published(cfg: Config) -> dict:
+    """The marketplace's modules and versions, cached for a minute; empty without a marketplace or a valid index."""
+    url = (cfg.console_marketplace or "").rstrip("/")
+    if not url:
+        return {}
+    if _index.get("url") == url and time.monotonic() - _index["at"] < TTL:
+        return _index["modules"]
+    try:
+        index = signed_index(url, cfg.console_marketplace_key)
+    except Exception as e:  # unreachable, unsigned, expired or rolled back: nothing is offered
+        log.warning("marketplace index refused: %s", type(e).__name__)
+        return {}
+    _index.update(url=url, at=time.monotonic(), modules=index.get("modules", {}), updated=index.get("updated", ""))
+    return _index["modules"]
+
+
+# What this environment holds
+
+def state() -> dict:
+    """Modules installed here from the marketplace: name -> {"version", "lock"}."""
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(found: dict) -> None:
+    try:
+        STATE.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n")
+    except OSError as e:  # the module is installed; only the record of its lock is lost
+        log.warning("could not record installed modules in %s: %s", STATE, type(e).__name__)
+
+
+def _pins(lock: list[str]) -> dict[str, str]:
+    """package -> version for the lock lines that apply to this platform."""
+    found = {}
+    for line in lock:
+        try:
+            requirement = Requirement(line.split(" --hash", 1)[0])
+        except InvalidRequirement:
+            continue
+        if requirement.marker is None or requirement.marker.evaluate():
+            found[_norm(requirement.name)] = str(requirement.specifier).removeprefix("==")
+    return found
+
+
+def core_packages() -> set[str]:
+    """This gateway's own dependencies, installed: never removed when a module is."""
+    seen, pending = set(), [PACKAGE]
+    while pending:
+        name = _norm(pending.pop())
+        if name in seen:
+            continue
+        seen.add(name)
+        if not _has(name):
+            continue
+        for line in importlib.metadata.requires(name) or []:
+            requirement = Requirement(line)
+            if requirement.marker and not requirement.marker.evaluate({"extra": ""}):
+                continue  # an optional extra's, or another platform's
+            pending.append(requirement.name)
+    return seen
+
+
+def _has(name: str) -> bool:
+    try:
+        importlib.metadata.distribution(name)
+        return True
+    except importlib.metadata.PackageNotFoundError:
+        return False
+
+
+# Install, update and uninstall
+
+def pip(*args: str) -> None:
+    done = subprocess.run([sys.executable, "-m", "pip", *args], capture_output=True, text=True, timeout=900)
+    importlib.invalidate_caches()
+    if done.returncode:
+        tail = SecretsRedaction().apply(done.stderr.strip()[-600:])[0]  # pip output can echo index credentials
+        raise CXError("unavailable", f"pip failed: {tail}")
+
+
+def _unload(name: str) -> bool:
+    """Drop a module's already imported code, so the next load imports what is installed now. True when the module
+    also imported packages that only a restart frees (a feature module's)."""
+    if is_code(name):
+        sys.modules.pop(probe(name), None)
+        return False
+    top = (probe(name) or "").split(".")[0]
+    return bool(top) and top in sys.modules
+
+
+def install(cfg: Config, name: str, version: str | None = None) -> dict:
+    """Install, or update to, one published version of a module: the newest that fits this gateway by default."""
+    if not cfg.console_marketplace:
+        raise CXError("invalid_request", "modules install only from a marketplace; set console.marketplace and "
+                      "console.marketplace_key")
+    versions = published(cfg).get(name, {}).get("versions", {})
+    version = version or newest(versions)
+    entry = versions.get(version or "")
+    if not entry:
+        raise CXError("not_found", f"the marketplace has no version of '{name}' for this gateway"
+                      if not version else f"the marketplace has no '{name}' {version}")
+    if not fits(entry.get("requires_cx")):
+        raise CXError("invalid_request", f"'{name}' {version} needs Context Gateway {entry.get('requires_cx')}")
+    lock = entry.get("lock")
+    if lock is not None:
+        markers = entry.get("platforms") or []
+        if markers and not any(Marker(m).evaluate() for m in markers):
+            raise CXError("invalid_request", f"'{name}' {version} is locked for other platforms: {'; '.join(markers)}")
+        others = {pkg: (mod, ver) for mod, held in state().items() if mod != name
+                  for pkg, ver in _pins(held.get("lock") or []).items()}
+        clashes = [f"{pkg} {ver} (the {others[pkg][0]} module pins {others[pkg][1]})"
+                   for pkg, ver in _pins(lock).items() if pkg in others and others[pkg][1] != ver]
+        if clashes:
+            raise CXError("invalid_request", f"'{name}' {version} needs {', '.join(clashes)}")
+    url = cfg.console_marketplace.rstrip("/")
+    data = resilience.request("GET", f"{url}/{entry['file']}", timeout=60).content
+    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        raise CXError("unavailable", f"'{name}' {version} does not match the marketplace index; not installed")
+    before = installed_version(name)
+    with tempfile.TemporaryDirectory() as folder:
+        wheel = Path(folder) / entry["file"].rsplit("/", 1)[-1]
+        wheel.write_bytes(data)
+        if lock is None:  # published before locks: its requirements resolve from PyPI, as ranges
+            log.warning("module %s %s has no dependency lock; republish it to pin its dependencies", name, version)
+            pip("install", str(wheel))
+        else:
+            requirements = Path(folder) / "requirements.txt"
+            requirements.write_text("\n".join([f"{wheel} --hash=sha256:{entry['sha256']}", *lock]) + "\n")
+            offline = ["--no-index", "--find-links", f"{url}/deps/"] if cfg.console_marketplace_offline else []
+            pip("install", "--require-hashes", "--no-deps", *offline, "-r", str(requirements))
+    plugins.BLOCKED.pop(name, None)
+    restart = _unload(name) and before is not None and before != version
+    held = state()
+    held[name] = {"version": version, "lock": lock or []}
+    _save(held)
+    return {"extra": name, "version": version, "previous": before, "packages": entry.get("requires", []),
+            "pinned": lock is not None, "installed": installed(name), "restart_required": restart}
+
+
+def update(cfg: Config, name: str) -> dict:
+    """Update an installed module to the newest version that fits this gateway."""
+    current = installed_version(name)
+    if current is None:
+        raise CXError("not_found", f"the '{name}' module is not installed from the marketplace")
+    latest = newest(published(cfg).get(name, {}).get("versions", {}))
+    if latest is None or Version(latest) <= Version(current):
+        return {"extra": name, "version": current, "previous": current, "updated": False, "restart_required": False}
+    return {**install(cfg, name, latest), "updated": True}
+
+
+def uninstall(cfg: Config, name: str) -> dict:
+    """Remove a module and the packages only it needed. Refused while the configuration uses it."""
+    if installed_version(name) is None:
+        raise CXError("not_found", f"the '{name}' module is not installed from the marketplace")
+    if used := uses(cfg, name):
+        raise CXError("invalid_request", f"the '{name}' module is in use: {', '.join(used)}")
+    held = state()
+    others = {pkg for mod, entry in held.items() if mod != name for pkg in _pins(entry.get("lock") or [])}
+    keep = others | core_packages()
+    extra = sorted(pkg for pkg in _pins((held.get(name) or {}).get("lock") or []) if pkg not in keep and _has(pkg))
+    pip("uninstall", "-y", PREFIX + name, *extra)
+    restart = _unload(name)
+    if not is_code(name) and restart:
+        plugins.BLOCKED[name] = "was uninstalled; restart the gateway to finish"
+    held.pop(name, None)
+    _save(held)
+    return {"extra": name, "removed": [PREFIX + name, *extra], "restart_required": restart}
+
+
+# Startup
+
+def verify() -> dict[str, str]:
+    """Block every installed module whose `requires_cx` this gateway does not meet, so its code is never loaded."""
+    for dist in importlib.metadata.distributions():
+        found = _norm(dist.metadata.get("Name") or "")
+        if not found.startswith(PREFIX):
+            continue
+        name = found.removeprefix(PREFIX)
+        try:
+            manifest = json.loads(dist.read_text("cx-module.json") or "{}")
+        except ValueError:
+            manifest = {}
+        needed = manifest.get("requires_cx")
+        if needed and not fits(needed):
+            plugins.BLOCKED[name] = (f"needs Context Gateway {needed}, not {gateway_version()}; update the module "
+                                     "from the marketplace")
+            log.error("module %s %s is blocked: it %s", name, dist.version, plugins.BLOCKED[name])
+    return dict(plugins.BLOCKED)
+
+
+def overview(cfg: Config) -> list[dict]:
+    """Every module: what it is, the version installed here and the newest that fits, and where it is in use."""
+    index = published(cfg)
+    rows = []
+    for name in sorted({*plugins.MODULES, *index}):
+        about = plugins.MODULES.get(name) or index[name]
+        versions = index.get(name, {}).get("versions", {})
+        rows.append({"name": name, "title": about.get("title", name), "description": about.get("description", ""),
+                     "code": is_code(name), "installed": installed(name), "version": installed_version(name),
+                     "latest": newest(versions), "versions": sorted(versions, key=Version, reverse=True),
+                     "blocked": plugins.BLOCKED.get(name), "uses": uses(cfg, name)})
+    return rows

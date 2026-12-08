@@ -20,7 +20,7 @@ module.exports = {
       'administrator/guardrails', 'administrator/limits', 'administrator/storage', 'administrator/observability',
       'administrator/console']),
     group('Developer Guide', ['developers/contributing', 'developers/development', 'developers/plugins',
-      'developers/conformance']),
+      'developers/modules', 'developers/conformance']),
     group('Reference', ['reference/configuration', 'reference/cli', 'reference/rest-api', 'reference/environment',
       'reference/flags-and-errors', 'reference/specification']),
     'troubleshooting',

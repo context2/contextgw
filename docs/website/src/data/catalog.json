@@ -414,7 +414,7 @@
       "name": "onnx",
       "title": "Small Models",
       "description": "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "train",
@@ -474,7 +474,7 @@
       "name": "quality",
       "title": "Retrieval Evaluation",
       "description": "Score retrieval against a golden set with cx eval, and gate CI on it.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "conformance",

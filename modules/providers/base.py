@@ -1,7 +1,10 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Shared connector helpers: content types, hashing, HTTP fetching and document building. A connector pulls documents
-from a source system, each with an ACL: the source's own permissions where it has them, otherwise the connector's `acl`
-option. Connectors other than local folders and uploads ship as marketplace modules and build on these helpers."""
+"""The connector SDK: content types, hashing, HTTP fetching and document building. A connector pulls documents from a
+source system, each with an ACL: the source's own permissions where it has them, otherwise the connector's `acl`
+option. Connectors other than local folders and uploads ship as marketplace modules and build on these helpers.
+
+What `__all__` lists is a stable API for modules. Changing it incompatibly needs a new `requires_cx` range in
+modules/marketplace.toml, and tests/test_services/test_sdk.py fails until the change is deliberate."""
 
 import base64
 import hashlib
@@ -12,6 +15,9 @@ from pathlib import Path
 
 from cx.core.model import SourceDocument
 from cx.providers.resilience import public_url, request
+
+__all__ = ["PUBLIC", "TYPES", "HttpConnector", "TokenConnector", "basic_auth", "document", "iso", "mapped_grants",
+           "sha256", "source_acl", "title"]
 
 PUBLIC = {"read": ["*"]}
 TYPES = {".csv": "text/csv", ".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain",

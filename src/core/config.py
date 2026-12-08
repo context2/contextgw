@@ -79,8 +79,9 @@ class Config:
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     console_enabled: bool = False  # serve the web console at /console
     console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
-    console_marketplace: str | None = None  # R2 URL modules install from; none: extras from PyPI
+    console_marketplace: str | None = None  # the marketplace modules install from; none: modules cannot be installed
     console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
+    console_marketplace_offline: bool = False  # take module dependencies from the marketplace's deps/, not PyPI
     console_path: str = "console/dist"  # the built console (make console)
     console_spaces_file: str = ".cx/console-spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
@@ -97,7 +98,8 @@ SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", 
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
                         "memory_ttl_days summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
-            "console": "enabled allow_install marketplace marketplace_key path spaces_file files_root uploads_dir",
+            "console": "enabled allow_install marketplace marketplace_key marketplace_offline path spaces_file "
+                       "files_root uploads_dir",
             "": "policy admin"}
 
 

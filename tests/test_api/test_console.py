@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from cx.extensions import console
 from cx.extensions import console_spaces as spaces
+from cx.extensions import marketplace as market
 from cx.gateway.main import build_app
 
 from ..conftest import ROOT
@@ -105,36 +106,34 @@ def test_installing_is_off_unless_allowed(cfg, dist, admin, monkeypatch):
     assert r.status_code == 403 and "turned off" in r.json()["detail"] and calls == []
 
 
-def test_installing_runs_pip_for_the_extras_own_requirements(cfg, dist, admin, monkeypatch):
+def test_modules_install_only_from_a_marketplace(cfg, dist, admin, monkeypatch):
     calls = []
-
-    def fake_pip(args, **_):
-        calls.append(args)
-        return subprocess.CompletedProcess(args, 0, "", "")
-
-    monkeypatch.setattr(subprocess, "run", fake_pip)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a))
     with app_for(cfg, dist, console_allow_install=True) as c:
-        done = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
+        view = c.get(f"{BASE}/modules", headers=admin).json()
+        presidio = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
+        sharepoint = c.post(f"{BASE}/modules/install", json={"extra": "sharepoint"}, headers=admin)
         unknown = c.post(f"{BASE}/modules/install", json={"extra": "evil; rm -rf /"}, headers=admin)
         bundle = c.post(f"{BASE}/modules/install", json={"extra": "all"}, headers=admin)
-    assert done.status_code == 200 and done.json()["packages"] == console.extras()["presidio"]
-    assert calls == [[calls[0][0], "-m", "pip", "install", *console.extras()["presidio"]]]  # never arbitrary packages
+    assert presidio.status_code == 400 and "only from a marketplace" in presidio.json()["detail"]
+    assert sharepoint.status_code == 400 and calls == []
     assert unknown.status_code == 404 and bundle.status_code == 404
+    row = next(x for x in view["extras"] if x["name"] == "sharepoint")
+    assert row["title"] == "SharePoint and OneDrive" and row["enables"] == ["connector: sharepoint"] and row["code"]
+    parts = {(m["kind"], m["name"]): m for m in view["modules"]}
+    assert parts[("connector", "sharepoint")]["extra"] == "sharepoint"
+    assert parts[("connector", "files")]["extra"] is None  # local folders stay in cx
 
 
-def test_failed_installs_report_redacted_pip_output(cfg, dist, admin, monkeypatch):
-    def failing(args, **_):
-        return subprocess.CompletedProcess(args, 1, "", "ERROR: index https://u:hunter2secret@pypi.example failed")
-
-    monkeypatch.setattr(subprocess, "run", failing)
-    with app_for(cfg, dist, console_allow_install=True) as c:
-        r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
-    assert r.status_code == 503 and "pip failed" in r.json()["detail"] and "hunter2secret" not in r.text
+LOCK = ["presidio-x==1.2.0 --hash=sha256:" + "a" * 64]
 
 
-def marketplace(monkeypatch, wheel: bytes, sha256: str, expires: str = "2999-01-01T00:00:00+00:00"):
+def marketplace(monkeypatch, wheel: bytes, sha256: str, expires: str = "2999-01-01T00:00:00+00:00",
+                lock: list[str] | None = LOCK):
     """A stand-in R2 marketplace with presidio 0.1.0 and 0.2.0, and 9.0.0 for a future gateway."""
     entry = {"file": "files/cx_module_presidio-{}-py3-none-any.whl", "sha256": sha256, "requires": ["presidio-x"]}
+    if lock is not None:
+        entry |= {"lock": lock, "platforms": []}
     index = {"expires": expires, "updated": "2026-01-01T00:00:00Z", "modules": {"presidio": {"versions": {
         v: {**entry, "file": entry["file"].format(v), "requires_cx": cx} for v, cx in
         [("0.1.0", ">=0.0.1"), ("0.2.0", ">=0.0.1,<1"), ("9.0.0", ">=99")]}}}}
@@ -147,34 +146,73 @@ def marketplace(monkeypatch, wheel: bytes, sha256: str, expires: str = "2999-01-
         def __init__(self, url):
             self.content, self.url = served.get(url.rsplit("/", 1)[-1], wheel), url
 
-    monkeypatch.setattr(console, "_catalog", {})
-    monkeypatch.setattr(console.resilience, "request", lambda method, url, **_: fetched.append(url) or Answer(url))
+    monkeypatch.setattr(market, "_index", {})
+    monkeypatch.setattr(market.resilience, "request", lambda method, url, **_: fetched.append(url) or Answer(url))
     pem = key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode()
     return fetched, pem
 
 
-def test_marketplace_installs_the_newest_fitting_version_after_checking_its_sha256(cfg, dist, admin, monkeypatch):
+def pip_recorder(monkeypatch, tmp_path, returncode: int = 0, stderr: str = ""):
+    """Record pip's arguments and the requirements file it was given."""
+    calls = []
+    monkeypatch.setattr(market, "STATE", tmp_path / "cx-modules.json")
+
+    def run(args, **_):
+        given = args[args.index("-r") + 1] if "-r" in args else None
+        calls.append((args, Path(given).read_text() if given else None))
+        return subprocess.CompletedProcess(args, returncode, "", stderr)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return calls
+
+
+def test_marketplace_installs_the_newest_fitting_version_with_hashes(cfg, dist, admin, monkeypatch, tmp_path):
     import hashlib
     wheel = b"PK wheel bytes"
     fetched, key = marketplace(monkeypatch, wheel, hashlib.sha256(wheel).hexdigest())
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
+    calls = pip_recorder(monkeypatch, tmp_path)
     with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com/",
                  console_marketplace_key=key) as c:
         view = next(x for x in c.get(f"{BASE}/modules", headers=admin).json()["extras"] if x["name"] == "presidio")
         done = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
         future = c.post(f"{BASE}/modules/install", json={"extra": "presidio", "version": "9.0.0"}, headers=admin)
     assert view["latest"] == "0.2.0" and view["versions"] == ["9.0.0", "0.2.0", "0.1.0"]  # 9.0.0 needs a newer cx
-    assert done.status_code == 200 and done.json()["version"] == "0.2.0"
+    assert done.status_code == 200 and done.json()["version"] == "0.2.0" and done.json()["pinned"] is True
     assert fetched[-1] == "https://modules.example.com/files/cx_module_presidio-0.2.0-py3-none-any.whl"
-    assert calls[0][-1].endswith("cx_module_presidio-0.2.0-py3-none-any.whl") and len(calls) == 1
+    (args, requirements), = calls
+    assert args[3:7] == ["install", "--require-hashes", "--no-deps", "-r"]  # every package pinned and hashed
+    assert requirements.splitlines()[0].endswith(f"cx_module_presidio-0.2.0-py3-none-any.whl --hash=sha256:"
+                                                 f"{hashlib.sha256(wheel).hexdigest()}")
+    assert requirements.splitlines()[1:] == LOCK
+    assert json.loads((tmp_path / "cx-modules.json").read_text())["presidio"] == {"version": "0.2.0", "lock": LOCK}
     assert future.status_code == 400
 
 
-def test_marketplace_refuses_a_wheel_that_does_not_match_its_index(cfg, dist, admin, monkeypatch):
+def test_offline_installs_take_dependencies_from_the_mirror(cfg, dist, admin, monkeypatch, tmp_path):
+    import hashlib
+    _, key = marketplace(monkeypatch, b"w", hashlib.sha256(b"w").hexdigest())
+    calls = pip_recorder(monkeypatch, tmp_path)
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://mirror.internal",
+                 console_marketplace_key=key, console_marketplace_offline=True) as c:
+        assert c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin).status_code == 200
+    args = calls[0][0]
+    assert args[args.index("--no-index") + 1:args.index("--no-index") + 3] == ["--find-links",
+                                                                               "https://mirror.internal/deps/"]
+
+
+def test_failed_installs_report_redacted_pip_output(cfg, dist, admin, monkeypatch, tmp_path):
+    import hashlib
+    _, key = marketplace(monkeypatch, b"w", hashlib.sha256(b"w").hexdigest())
+    pip_recorder(monkeypatch, tmp_path, 1, "ERROR: index https://u:hunter2secret@pypi.example failed")
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com",
+                 console_marketplace_key=key) as c:
+        r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
+    assert r.status_code == 503 and "pip failed" in r.json()["detail"] and "hunter2secret" not in r.text
+
+
+def test_marketplace_refuses_a_wheel_that_does_not_match_its_index(cfg, dist, admin, monkeypatch, tmp_path):
     _, key = marketplace(monkeypatch, b"tampered", "0" * 64)
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a))
+    calls = pip_recorder(monkeypatch, tmp_path)
     with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com",
                  console_marketplace_key=key) as c:
         r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
@@ -192,6 +230,21 @@ def test_marketplace_refuses_an_index_with_the_wrong_key_or_past_its_expiry(cfg,
                  console_marketplace_key=key) as c:
         r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
     assert r.status_code == 404
+
+
+def test_update_and_uninstall_from_the_console(cfg, dist, admin, monkeypatch, tmp_path):
+    import hashlib
+    _, key = marketplace(monkeypatch, b"w", hashlib.sha256(b"w").hexdigest())
+    calls = pip_recorder(monkeypatch, tmp_path)
+    monkeypatch.setattr(market, "installed_version", lambda name: "0.1.0" if name == "presidio" else None)
+    with app_for(cfg, dist, console_allow_install=True, console_marketplace="https://modules.example.com",
+                 console_marketplace_key=key) as c:
+        updated = c.post(f"{BASE}/modules/update", json={"extra": "presidio"}, headers=admin)
+        removed = c.post(f"{BASE}/modules/uninstall", json={"extra": "presidio"}, headers=admin)
+        missing = c.post(f"{BASE}/modules/uninstall", json={"extra": "sharepoint"}, headers=admin)
+    assert updated.json()["updated"] is True and updated.json()["version"] == "0.2.0"
+    assert removed.status_code == 200 and calls[-1][0][3:6] == ["uninstall", "-y", "cx-module-presidio"]
+    assert missing.status_code == 404
 
 
 def test_console_cookie_works_only_with_the_marker_header(cfg, dist, token):
@@ -709,17 +762,3 @@ def test_issued_tokens_are_listed_revoked_and_renewed(cfg, dist, admin, auth):
         assert c.post(f"{BASE}/tokens/not-an-id/revoke", headers=admin).status_code in (400, 404)
         renew_revoked = c.post(f"{BASE}/tokens/{made['id']}/renew", json={"ttl_hours": 1}, headers=admin)
         assert renew_revoked.status_code == 400  # revoked stays revoked
-
-
-def test_connector_modules_install_only_from_the_marketplace(cfg, dist, admin, monkeypatch):
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or None)
-    with app_for(cfg, dist, console_allow_install=True) as c:
-        view = c.get(f"{BASE}/modules", headers=admin).json()
-        r = c.post(f"{BASE}/modules/install", json={"extra": "sharepoint"}, headers=admin)
-    sharepoint = next(x for x in view["extras"] if x["name"] == "sharepoint")
-    assert sharepoint["title"] == "SharePoint and OneDrive" and sharepoint["enables"] == ["connector: sharepoint"]
-    parts = {(m["kind"], m["name"]): m for m in view["modules"]}
-    assert parts[("connector", "sharepoint")]["extra"] == "sharepoint"
-    assert parts[("connector", "files")]["extra"] is None  # local folders stay in cx
-    assert r.status_code == 400 and "only from the marketplace" in r.json()["detail"] and calls == []
