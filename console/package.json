@@ -14,7 +14,7 @@
     "@mantine/notifications": "7.17.8",
     "lucide-react": "1.88.0",
     "react": "19.3.1",
-    "react-dom": "19.2.3"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
