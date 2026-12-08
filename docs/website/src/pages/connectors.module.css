@@ -117,3 +117,34 @@
 .footer :global(.theme-code-block) {
   margin-bottom: 0;
 }
+
+.search {
+  width: 100%;
+  max-width: 24rem;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font: inherit;
+  color: var(--cx-ink);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 8px;
+}
+
+@media (max-width: 700px) {
+  .grid {
+    gap: 0.5rem;
+  }
+
+  .grid li {
+    padding: 0.85rem 1rem;
+  }
+
+  .head {
+    margin-bottom: 0.25rem;
+  }
+
+  .grid p,
+  .badge {
+    margin-bottom: 0.35rem;
+  }
+}

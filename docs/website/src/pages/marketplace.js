@@ -2,53 +2,76 @@ import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import CodeBlock from '@theme/CodeBlock';
+import catalog from '@site/src/data/catalog.json';
 import styles from './connectors.module.css';
 
-// Names match the optional extras in pyproject.toml and modules/marketplace.toml.
-const MODULES = [
-  ['onnx', 'Small Models', 'Search', 'The default embedder and reranker as int8 ONNX on the CPU, with no PyTorch.'],
-  ['vector', 'Vector Search', 'Search', 'Sentence-transformers embeddings and a cross-encoder reranker.'],
-  ['multilingual', 'Multilingual Search', 'Search', 'Snowball stemming, so keyword search works beyond English.'],
-  ['tiktoken', 'Exact Token Counts', 'Search', 'Count tokens with OpenAI’s tokenizer, so token budgets are exact.'],
-  ['documents', 'PDF and Word Text', 'Documents', 'Reads the text of PDF and Word files, with no models.'],
-  ['docling', 'PDF and Office Parsing', 'Documents', 'Layout-aware parsing of PDF and Word files with Docling.'],
-  ['postgres', 'PostgreSQL Store', 'Storage', 'Keep spaces in PostgreSQL with pgvector, for production and many replicas.'],
-  ['qdrant', 'Qdrant Store', 'Storage', 'Keep spaces in Qdrant for large vector collections.'],
-  ['nats', 'NATS Events', 'Operations', 'Take document changes in over NATS, and stream audit records out.'],
-  ['presidio', 'Presidio PII Detection', 'Guardrails', 'Find names, addresses and other personal data, then redact it.'],
-  ['quality', 'Retrieval Evaluation', 'Quality', 'Score retrieval against a golden set with cx eval.'],
-  ['train', 'Embedding Fine-Tuning', 'Quality', 'Fine-tune the embedding model on your own knowledge with cx train.'],
-  ['conformance', 'Conformance Kit', 'Quality', 'Check any context provider for discovery, schemas, errors, auth and isolation.'],
-];
+// Categories match the console's Marketplace page.
+const CATEGORIES = {
+  Stores: ['store'],
+  Connectors: ['connector', 'events'],
+  Processing: ['parser', 'chunker', 'contextualizer', 'summarizer', 'extractor'],
+  Guardrails: ['guardrail', 'policy', 'limits'],
+  Models: ['embedder', 'reranker', 'tokenizer', 'rewriter', 'memory', 'analyzer'],
+  Extensions: ['telemetry', 'quality', 'conformance'],
+};
 
-const CATEGORIES = ['All', ...new Set(MODULES.map((m) => m[2]))];
+const SPELLING = {
+  llm: 'LLM', pii: 'PII', onnx: 'ONNX', csv: 'CSV', pdf: 'PDF', docx: 'DOCX', html: 'HTML', json: 'JSON', opa: 'OPA',
+  nats: 'NATS', sqlite: 'SQLite', postgres: 'PostgreSQL', qdrant: 'Qdrant', github: 'GitHub', gitlab: 'GitLab',
+  openai: 'OpenAI', otel: 'OpenTelemetry', tiktoken: 'tiktoken',
+};
+const title = (name) => name.split('-')
+  .map((word, i) => SPELLING[word] || (i ? word : word.replace(/^\w/, (c) => c.toUpperCase())))
+  .join(' ');
+const ORDER = Object.values(CATEGORIES).flat();
+const PARTS = [...catalog.parts].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 
 export default function Marketplace() {
-  const [category, setCategory] = useState('All');
+  const [view, setView] = useState('All');
+  const [query, setQuery] = useState('');
+  const matches = (...text) => text.join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  const parts = PARTS.filter((p) => (view === 'All' || CATEGORIES[view]?.includes(p.kind))
+    && matches(p.name, title(p.name), p.kind, p.description));
+  const modules = catalog.modules.filter((m) => matches(m.name, m.title, m.description));
+  const shown = view === 'Modules' ? modules.length : parts.length;
+
   return (
-    <Layout title="Marketplace" description="Optional modules for Context Gateway: models, parsers, stores, events, guardrails and evaluation.">
+    <Layout title="Marketplace" description="Every store, connector, parser, guardrail, model and optional module in Context Gateway.">
       <main className={`container ${styles.page}`}>
         <h1>Marketplace</h1>
         <p className={styles.lead}>
-          The core runs on its own. Add a module when you need it, with pip or from the console.
+          {catalog.parts.length} parts you can choose in <code>cx.yaml</code> or the console, and {catalog.modules.length}{' '}
+          optional modules that add the ones needing extra packages.
         </p>
+        <input className={styles.search} type="search" placeholder="Search the marketplace" aria-label="Search the marketplace"
+          value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className={styles.filters} role="group" aria-label="Category">
-          {CATEGORIES.map((c) => (
-            <button key={c} type="button" aria-pressed={c === category} onClick={() => setCategory(c)}>{c}</button>
+          {['All', ...Object.keys(CATEGORIES), 'Modules'].map((c) => (
+            <button key={c} type="button" aria-pressed={c === view} onClick={() => setView(c)}>{c}</button>
           ))}
         </div>
         <ul className={styles.grid}>
-          {MODULES.filter((m) => category === 'All' || m[2] === category).map(([id, name, group, text]) => (
-            <li key={id}>
-              <div className={styles.head}><h2>{name}</h2></div>
-              <span className={styles.badge}>{group}</span>
-              <p>{text}</p>
+          {view === 'Modules' ? modules.map((m) => (
+            <li key={m.name}>
+              <div className={styles.head}><h2>{m.title}</h2></div>
+              <span className={styles.badge}>Version {m.version}</span>
+              <p>{m.description}</p>
               <div className={styles.footer}>
-                <CodeBlock language="bash">{`pip install -e ".[${id}]"`}</CodeBlock>
+                <CodeBlock language="bash">{`pip install -e ".[${m.name}]"`}</CodeBlock>
+              </div>
+            </li>
+          )) : parts.map((p) => (
+            <li key={`${p.kind}/${p.name}`}>
+              <div className={styles.head}><h2>{title(p.name)}</h2></div>
+              <span className={styles.badge}>{title(p.kind)}</span>
+              <p>{p.description}</p>
+              <div className={styles.footer}>
+                <small className={styles.note}>{p.module ? `Needs the ${p.module} module` : 'Built in'}</small>
               </div>
             </li>
           ))}
         </ul>
+        {shown === 0 && <p className={styles.note}>Nothing matches your search.</p>}
         <p>
           Console installs are off by default. See <Link to="/docs/installation/optional-modules">optional modules</Link> to
           turn them on or to publish your own marketplace.
