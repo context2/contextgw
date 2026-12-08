@@ -29,7 +29,7 @@ flowchart LR
 
 ## Try it
 
-You need Python 3.11 or newer. Run this from a checkout of the [repository](https://github.com/context2):
+You need Python 3.11 or newer. Run this from a checkout of the [repository](https://github.com/context2/contextgw):
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[onnx,documents,tiktoken]"
