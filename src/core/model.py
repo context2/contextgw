@@ -45,6 +45,7 @@ class Principal:
     agent: str
     user: str | None = None
     groups: tuple[str, ...] = ()
+    scopes: tuple[str, ...] = ()  # cx:* token scopes; none means no operation limit
 
     def sets(self) -> list[list[str]]:
         """Grant sets that must all match; with a user, access is agent ∩ user."""

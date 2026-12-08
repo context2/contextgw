@@ -12,7 +12,7 @@ import { StatusBadge, type Tone } from '../ui/status';
 
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
-  id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number;
+  id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number; scopes?: string[];
   revoked_at: number | null; renews: string | null; status: Status;
 }
 interface Made { token: string; id: string; subject: string; expires_in: number }
@@ -84,6 +84,7 @@ export function TokensSection() {
       ),
     },
     { key: 'groups', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
+    { key: 'scopes', title: 'Limited to', render: (t) => <Text size="sm" c="dimmed">{t.scopes?.join(', ') || 'No limit'}</Text> },
     { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
     { key: 'issued_at', title: 'Issued', sortable: true, render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.issued_at)} /></Text> },
     {
@@ -130,7 +131,7 @@ export function TokensSection() {
 
       <Modal opened={!!renewing} onClose={() => setRenewing(null)} title={`Renew token for ${renewing?.subject ?? ''}`} size="sm">
         <Stack gap="md">
-          <Text size="sm" c="dimmed">A new token with the same agent, user and groups is issued, and this one is revoked.</Text>
+          <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
           <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
           <Group justify="flex-end" gap={8}>
             <Button variant="default" onClick={() => setRenewing(null)}>Cancel</Button>

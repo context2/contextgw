@@ -9,4 +9,5 @@ frontend
 research
 .hyperresearch
 console/node_modules
+console/dist
 docs

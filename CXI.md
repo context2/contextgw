@@ -408,6 +408,8 @@ This is the part that makes CXI gateway-independent.
 
 - When a user is present, the provider **MUST** apply the intersection of the agent's and the user's permissions.
 
+A provider **MAY** limit operations by token scope (`scope` [RFC 9068]). A scope narrows what a caller may do and **MUST NOT** widen it. The reference provider reads `cx:search`, `cx:read`, `cx:write` and `cx:admin`; a token with none of them is not limited.
+
 ### 6.2 Authorisation layers
 
 1. **Space policy:** who may read and write each space. This may be static grants or an external policy engine. An external engine that cannot be reached **MUST** fail closed.

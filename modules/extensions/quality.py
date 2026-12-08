@@ -13,6 +13,7 @@ from cx.core.model import Embedder, Principal
 from cx.db.crud import BaseStore, open_store
 from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
+from cx.services.retrieval.models import load_embedder
 
 
 def load_cases(path: str) -> list[dict]:
@@ -55,6 +56,25 @@ def evaluate_with(cfg: Config, embedder: Embedder | None, cases: list[dict], k: 
         store = open_store(scratch)
         sync(store, scratch, embedder)
         return evaluate(Context(scratch, store, embedder), cases, k)
+
+
+COMPARABLE = ("contextualizer", "embedder", "reranker", "analyzer")
+
+
+def compare_settings(cfg: Config, spec: str, cases: list[dict], k: int = 5) -> int:
+    """Score one setting's candidate values side by side; the exit code is 1 when any of them leaks."""
+    name, _, listed = spec.partition("=")
+    values = [v.strip() for v in listed.split(",") if v.strip()]
+    if name not in COMPARABLE or not values:
+        raise SystemExit(f"--compare takes <setting>=a,b with a setting from: {', '.join(COMPARABLE)}")
+    leaked = False
+    for value in values:
+        chosen = None if value == "null" or (value == "none" and name != "contextualizer") else value
+        candidate = replace(cfg, **{name: chosen})
+        r = evaluate_with(candidate, load_embedder(candidate), cases, k)
+        leaked = leaked or bool(r["leaks"])
+        print(f"{name}={value:<32} recall@{k}={r[f'recall@{k}']:.3f}  mrr={r['mrr']:.3f}  leaks={len(r['leaks'])}")
+    return int(leaked)
 
 
 def passed(report: dict, min_recall: float = 0.0, min_mrr: float = 0.0) -> bool:

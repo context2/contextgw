@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Code, Group, Select, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Code, Group, MultiSelect, Select, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, KeyRound } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
@@ -66,6 +66,7 @@ export default function Connect() {
 function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued: Issued | null }) {
   const [subject, setSubject] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
+  const [scopes, setScopes] = useState<string[]>([]);
   const [act, setAct] = useState('');
   const [hours, setHours] = useState('24');
   const [busy, setBusy] = useState(false);
@@ -82,7 +83,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
     if (!ready) return;
     setBusy(true);
     const made = await notify(api<Issued>('/admin/console/tokens', 'POST',
-      { subject, groups, act: act || null, ttl_hours: Number(hours) }), `Issued a token for ${subject}`);
+      { subject, groups, act: act || null, ttl_hours: Number(hours), scopes }), `Issued a token for ${subject}`);
     setBusy(false);
     if (made) onIssued(made);
   };
@@ -95,6 +96,8 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <TextInput label="Agent name" required placeholder="support-bot" value={subject}
               description="Grant it on a space as agent:<name>" error={tried && problems.subject}
               onChange={(e) => setSubject(e.currentTarget.value.trim())} />
+            <MultiSelect label="Limit to" description="Leave empty for no limit" value={scopes} onChange={setScopes}
+              data={[{ value: 'cx:search', label: 'Search only' }, { value: 'cx:read', label: 'Read' }, { value: 'cx:write', label: 'Write' }]} />
             <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
               description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
               onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />

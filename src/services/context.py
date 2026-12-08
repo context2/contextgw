@@ -25,6 +25,7 @@ from cx.db.crud import BaseStore
 from cx.db.models import diversify, highlights, mmr
 from cx.guardrails import audit
 from cx.guardrails.content import guard
+from cx.guardrails.identity import permits
 from cx.guardrails.output import spotlight
 from cx.guardrails.request import RateLimiter, verify_webhook
 from cx.models.llm import chat
@@ -141,6 +142,8 @@ def operation(schema: type[BaseModel], audit: bool = True):
             with telemetry.span(f"cx.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):  # audit in its trace
                 decided = DECISIONS.set([])
                 try:
+                    if not permits(p, fn.__name__):
+                        raise CXError("forbidden", "the token's scope does not allow this operation")
                     if limited:
                         self.limiter.check(p.agent, p.user)
                     out = fn(self, p, _validate(schema, req))
@@ -223,7 +226,7 @@ class Context:
             raise CXError("forbidden", f"space '{space_id}' is not writable")
 
     def require_admin(self, p: Principal) -> None:
-        if not self.cfg.admin or not p.can(self.cfg.admin):
+        if not self.cfg.admin or not p.can(self.cfg.admin) or not permits(p, "admin"):
             self._record(("admin", False))
             raise CXError("forbidden", "admin access required")
 
