@@ -113,18 +113,3 @@ export function StackedBars({ title, buckets, series, height = 240 }: {
     </div>
   );
 }
-
-export function Sparkline({ title, values, color }: { title: string; values: number[]; color: string }) {
-  const id = useId();
-  const top = Math.max(1, ...values);
-  const point = (v: number, i: number) => `${values.length > 1 ? (i / (values.length - 1)) * 100 : 50},${34 - (v / top) * 30}`;
-  const line = values.map(point).join(' ');
-  return (
-    <svg className="spark" viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-labelledby={id}>
-      <title id={id}>{title}</title>
-      <polygon points={`0,36 ${line} 100,36`} style={{ fill: fill(color), opacity: 0.12 }} />
-      <polyline points={line} fill="none" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round"
-        style={{ stroke: fill(color) }} />
-    </svg>
-  );
-}
