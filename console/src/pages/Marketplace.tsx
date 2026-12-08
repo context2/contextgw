@@ -173,7 +173,7 @@ export default function Marketplace({ id }: { id?: string }) {
                     const installable = !!m.extra && !m.installed && canInstall;
                     const addable = usage(m).action === 'add-guardrail' && (m.installed || !m.extra);
                     return (
-                      <article key={`${m.kind}/${m.name}`} className="tile beam">
+                      <article key={`${m.kind}/${m.name}`} className="tile">
                         <UnstyledButton className="tile-body" onClick={open}>
                           <Text fw={600}>{displayName(m.name)}</Text>
                           <span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span>

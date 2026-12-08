@@ -2,8 +2,9 @@
 // A force-directed graph: drag nodes, drag the ground to pan, scroll or use the buttons to zoom, hover to trace neighbours.
 import { ActionIcon } from '@mantine/core';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Plus, RotateCcw, Search } from '../icons';
+import { Beam } from './Beam';
 
 export type NodeKind = 'space' | 'document' | 'section' | 'entity';
 export interface GraphNode { id: string; kind: NodeKind; label: string }
@@ -40,6 +41,7 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   const [hover, setHover] = useState<string | null>(null);
   const box = useRef<SVGSVGElement>(null);
+  const beam = useId();
   const drag = useRef<{ id: string | null; last: Point; far: boolean } | null>(null);
 
   const fit = () => {
@@ -111,8 +113,9 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
     <div className="net">
       <svg ref={box} role="group" aria-label="Knowledge graph" onPointerDown={start(null)} onPointerMove={move} onPointerUp={end}>
         <defs>
+          <Beam id={beam} x={160} y={160} seconds={4} />
           <marker id="net-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0 0L8 4L0 8z" fill="#5993ff" />
+            <path d="M0 0L8 4L0 8z" fill="#22c3e6" />
           </marker>
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
@@ -123,7 +126,7 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
             const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
             const stop = e.kind === 'link' ? (length - RADIUS.document - 3) / length : 1;  // leave room for the arrowhead
             return (
-              <line key={`${e.kind}:${e.from}>${e.to}`} className="net-edge" data-kind={e.kind} data-off={off || undefined}
+              <line key={`${e.kind}:${e.from}>${e.to}`} className="net-edge" data-kind={e.kind} data-off={off || undefined} stroke={`url(#${beam})`}
                 x1={a.x} y1={a.y} x2={a.x + (b.x - a.x) * stop} y2={a.y + (b.y - a.y) * stop}
                 markerEnd={e.kind === 'link' ? 'url(#net-arrow)' : undefined} />
             );
