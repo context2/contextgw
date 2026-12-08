@@ -22,10 +22,6 @@ html[data-theme='dark'] .svg {
   stroke-width: 1.5;
 }
 
-.optional {
-  stroke-dasharray: 5 4;
-}
-
 .box.eng {
   stroke: var(--eng);
   stroke-opacity: 1;
@@ -44,8 +40,7 @@ html[data-theme='dark'] .svg {
   font-weight: 600;
 }
 
-.sub,
-.label {
+.sub {
   fill: var(--cx-muted);
   font-size: 12px;
 }

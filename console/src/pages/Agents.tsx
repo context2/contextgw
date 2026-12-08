@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Button, Drawer, Group, Progress, SimpleGrid, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Drawer, Group, Progress, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
 import { Bot, Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi, useLive } from '../api';
@@ -47,7 +47,7 @@ export default function AgentsPage() {
   });
   const users = new Set(agents.flatMap((a) => a.owners.map((o) => o.user ?? `${a.agent}:self`)));
   const quota = agents.find((a) => a.usage.tokens_per_day)?.usage.tokens_per_day ?? null;
-  const figure = (n: number | string) => (data ? n : '—');
+  const figure = (n: number | string) => (data ? n : view.error ? '—' : <Skeleton height={26} width={56} />);
   const selected = agents.find((a) => a.agent === open);
 
   const columns: Column<Agent>[] = [

@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
   Bot, Brain, Database, Gauge, House, Network, Plug, ScrollText,
-  Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store,
-} from './icons';
+  Search, Settings as Cog, Sheet, ShieldCheck, SlidersHorizontal, Store, KeyRound } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
+import Access from './pages/Access';
 import Agents from './pages/Agents';
 import Audit from './pages/Audit';
 import Connect from './pages/Connect';
@@ -35,6 +35,7 @@ const PAGES: {
   { id: 'graph', label: 'Graph', icon: Network, page: GraphPage, group: 'knowledge' },
   { id: 'quality', label: 'Quality', icon: Gauge, page: Quality, group: 'knowledge' },
   { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, page: Guardrails, group: 'governance' },
+  { id: 'access', label: 'Access', icon: KeyRound, page: Access, group: 'governance' },
   { id: 'agents', label: 'Agents', icon: Bot, page: Agents, group: 'governance' },
   { id: 'audit', label: 'Audit log', icon: ScrollText, page: Audit, group: 'governance' },
   { id: 'marketplace', label: 'Marketplace', icon: Store, page: Marketplace, group: 'integrations', keep: true },

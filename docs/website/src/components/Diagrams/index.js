@@ -16,13 +16,8 @@ function Box({ x, y, w, h = 52, title, sub, tone, icon: Icon }) {
   );
 }
 
-function Arrow({ d, id, tone, label, x, y }) {
-  return (
-    <g>
-      <path className={`${styles.line} ${tone ? styles[tone] : ''}`} d={d} markerEnd={`url(#${id})`} />
-      {label && <text className={styles.label} x={x} y={y}>{label}</text>}
-    </g>
-  );
+function Arrow({ d, id, tone }) {
+  return <path className={`${styles.line} ${tone ? styles[tone] : ''}`} d={d} markerEnd={`url(#${id})`} />;
 }
 
 function Head({ id, tone }) {

@@ -45,7 +45,7 @@ export default function SpaceView({ id }: { id: string }) {
   const status = !space ? null : space.last_sync?.failed_connectors?.length
     ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
-  const count = (n?: number) => (n === undefined ? '' : ` ${n}`);
+  const count = (n?: number) => (n !== undefined ? ` ${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
   return (
     <Page title={space?.name ?? id}
