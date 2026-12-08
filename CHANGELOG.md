@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recoloured the logo and documentation site to match.
 - Headline figures on Overview, Agents and Graph share one summary card.
 - Browser tabs show the page name only; the home pages show CXT2 Context Gateway.
-- Lines in the traffic map, knowledge graph and guardrail diagram carry a moving gradient.
+- Lines in the knowledge graph and guardrail diagram carry a moving gradient; the traffic map shows it on hover.
 
 ### Removed
 - The gateway status pill in the console header. Settings still shows the gateway's status.
