@@ -207,6 +207,11 @@ export type SourceConfig =
   | { type: 'files'; path: string }
   | { type: 'github'; repo: string; path?: string; ref?: string; token?: string | null }
   | { type: 'confluence'; base_url: string; space_key: string; user?: string | null; token?: string | null }
+  | { type: 'gitlab'; project: string; path?: string; ref?: string; base_url?: string; token?: string | null }
+  | { type: 'jira'; base_url: string; project: string; user: string; token: string }
+  | { type: 'notion'; token: string }
+  | { type: 'slack'; channels: string[]; token: string; days?: number }
+  | { type: 'sitemap'; url: string; include?: string }
   | { type: 'json'; name: string; url: string; items?: string; fields?: Record<string, string>; headers?: Record<string, string> };
 
 export interface SpaceConfig {

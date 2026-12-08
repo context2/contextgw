@@ -16,7 +16,9 @@ PARSERS, ENRICH, LLM = "services.ingest.parsers", "services.ingest.enrich", "mod
 BUILTIN: dict[str, dict[str, str]] = {
     "connector": {**_names("providers.files", files="FilesConnector", upload="UploadsConnector"),
                   **_names("providers.apis", json="JsonConnector"),
-                  **_names("providers.saas", github="GitHubConnector", confluence="ConfluenceConnector")},
+                  **_names("providers.saas", github="GitHubConnector", confluence="ConfluenceConnector"),
+                  **_names("providers.work", gitlab="GitLabConnector", jira="JiraConnector", notion="NotionConnector",
+                           slack="SlackConnector", sitemap="SitemapConnector")},
     "parser": {**_names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser"),
                **_names("models.docling", docling="DoclingParser"),
                **_names("models.documents", pdf="PdfParser", docx="DocxParser", docling_serve="DoclingServeParser")},

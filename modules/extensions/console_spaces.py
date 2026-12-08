@@ -71,8 +71,43 @@ class JsonSource(Source):
     headers: dict[str, Secret] = {}
 
 
-AnySource = Annotated[UploadSource | FilesSource | GitHubSource | ConfluenceSource | JsonSource,
-                     Field(discriminator="type")]
+class GitLabSource(Source):
+    type: Literal["gitlab"]
+    project: Annotated[str, StringConstraints(pattern=r"^[\w.-]+(/[\w.-]+)+$")]
+    path: str = ""
+    ref: Annotated[str, StringConstraints(min_length=1)] = "main"
+    base_url: WebUrl = "https://gitlab.com"
+    token: Secret | None = None
+
+
+class JiraSource(Source):
+    type: Literal["jira"]
+    base_url: WebUrl
+    project: Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]+$")]
+    user: Annotated[str, StringConstraints(min_length=1)]
+    token: Secret
+
+
+class NotionSource(Source):
+    type: Literal["notion"]
+    token: Secret
+
+
+class SlackSource(Source):
+    type: Literal["slack"]
+    channels: list[Annotated[str, StringConstraints(pattern=r"^[A-Z0-9]+$")]] = Field(min_length=1, max_length=50)
+    token: Secret
+    days: int = Field(90, ge=1, le=3650)
+
+
+class SitemapSource(Source):
+    type: Literal["sitemap"]
+    url: WebUrl
+    include: str = ""
+
+
+AnySource = Annotated[UploadSource | FilesSource | GitHubSource | ConfluenceSource | JsonSource | GitLabSource
+                      | JiraSource | NotionSource | SlackSource | SitemapSource, Field(discriminator="type")]
 
 
 class SpaceConfig(rq.Request):
