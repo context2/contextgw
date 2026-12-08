@@ -43,3 +43,17 @@ class HttpConnector:
     def fetch_json(self, url: str) -> dict:
         return json.loads(self.fetch(url))
 
+    def post(self, url: str, **kwargs):
+        """A POST with the same timeout, retries and breaker; `headers` default to the instance's own."""
+        kwargs.setdefault("headers", getattr(self, "headers", None) or {})
+        return request("POST", url, timeout=self.timeout, attempts=self.attempts, **kwargs)
+
+
+def source_acl(grants, everyone: bool = False) -> dict | None:
+    """The access list copied from a source: `*` when the source shares with everyone, else the grants that could be
+    mapped. None means no permission could be mapped, and the connector must skip the document (fail closed) rather
+    than fall back to the space's readers."""
+    if everyone:
+        return PUBLIC
+    grants = sorted(set(grants))
+    return {"read": grants} if grants else None

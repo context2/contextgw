@@ -26,6 +26,12 @@
     },
     {
       "kind": "connector",
+      "name": "github-issues",
+      "description": "Issues, pull requests and discussions of a GitHub repository.",
+      "module": null
+    },
+    {
+      "kind": "connector",
       "name": "confluence",
       "description": "Pages from a Confluence space, keeping their read restrictions.",
       "module": null
@@ -58,6 +64,36 @@
       "kind": "connector",
       "name": "sitemap",
       "description": "Web pages listed in a sitemap.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "sharepoint",
+      "description": "Files in SharePoint or OneDrive, keeping each file's permissions.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "google-drive",
+      "description": "Files in a Google Drive folder or shared drive, keeping each file's permissions.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "s3",
+      "description": "Objects in S3, R2, MinIO or Cloud Storage, with access set per prefix.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "zendesk",
+      "description": "Help Center articles, with user segments mapped to groups.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "servicenow",
+      "description": "Knowledge articles, with user criteria mapped to groups.",
       "module": null
     },
     {
