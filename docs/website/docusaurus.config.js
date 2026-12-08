@@ -29,7 +29,7 @@ module.exports = {
     colorMode: { respectPrefersColorScheme: true },
     announcementBar: {
       id: 'release-soon',
-      content: `<strong><span class="bar-long">Context Gateway is releasing soon.</span><span class="bar-short">Releasing soon.</span></strong> <a href="${repo}">Follow along<span class="bar-long"> on GitHub</span> →</a>`,
+      content: '<strong>Context Gateway is releasing soon.</strong>',
       isCloseable: true,
     },
     navbar: {
@@ -37,7 +37,8 @@ module.exports = {
       logo: { alt: 'CXT2', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
       items: [
         { type: 'docSidebar', sidebarId: 'docs', label: 'Documentation', position: 'left' },
-        { to: '/docs/reference/specification', label: 'Specification', position: 'left' },
+        { to: '/connectors', label: 'Connectors', position: 'left' },
+        { to: '/marketplace', label: 'Marketplace', position: 'left' },
         { to: '/docs/releases', label: 'Releases', position: 'left' },
         { to: '/docs/developers/contributing', label: 'Community', position: 'left' },
         { href: repo, label: 'GitHub', position: 'right' },

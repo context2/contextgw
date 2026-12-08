@@ -92,29 +92,11 @@ div[class*='announcementBar_'] {
   border-bottom: 0;
 }
 
-div[class*='announcementBar_'] a {
-  margin-left: 0.5rem;
-  font-weight: 600;
-  color: inherit;
-}
-
 div[class*='announcementBar_'] button {
   color: #18181b;
 }
 
-.bar-short {
-  display: none;
-}
-
 @media (max-width: 700px) {
-  .bar-long {
-    display: none;
-  }
-
-  .bar-short {
-    display: inline;
-  }
-
   .footer {
     padding: 2rem 0;
   }
