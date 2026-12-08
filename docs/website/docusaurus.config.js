@@ -1,6 +1,6 @@
 const { themes } = require('prism-react-renderer');
 
-const repo = 'https://github.com/context2';
+const repo = 'https://github.com/context2/contextgw';
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
@@ -21,7 +21,7 @@ module.exports = {
     ['@easyops-cn/docusaurus-search-local', { hashed: true, indexBlog: false, docsRouteBasePath: '/docs' }],
   ],
   presets: [['classic', {
-    docs: { sidebarPath: require.resolve('./sidebars.js') },
+    docs: { sidebarPath: require.resolve('./sidebars.js'), editUrl: `${repo}/edit/main/docs/website/` },
     blog: false,
     theme: { customCss: require.resolve('./src/css/custom.css') },
   }]],
@@ -52,12 +52,12 @@ module.exports = {
           { label: 'Installation', to: '/docs/installation/overview' },
         ] },
         { title: 'Community', items: [
-          { label: 'Issues', href: repo },
+          { label: 'Issues', href: `${repo}/issues` },
           { label: 'Contributing', to: '/docs/developers/contributing' },
         ] },
         { title: 'More', items: [
           { label: 'GitHub', href: repo },
-          { label: 'License (Apache-2.0)', href: repo },
+          { label: 'License (Apache-2.0)', href: `${repo}/blob/main/LICENSE` },
         ] },
       ],
       copyright: `Copyright © ${new Date().getFullYear()} CXT2.`,
