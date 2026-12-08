@@ -1,8 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Badge, Button, Group, Text, Tooltip } from '@mantine/core';
+import { Alert, Badge, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Camera, Copy, Database, Pencil, Plus, RefreshCw } from '../icons';
+import { useState } from 'react';
 import { api, type Status, useApi, useLive } from '../api';
-import { type Column, DataTable, ListShell, Page, TimeAgo, notify, useGo, useListing } from '../ui';
+import { type Column, DataTable, ListShell, Page, TimeAgo, ViewSwitch, notify, useGo, useListing } from '../ui';
+import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
 import SpaceForm from './SpaceForm';
@@ -42,6 +44,7 @@ function SpaceList() {
     sort: ['name', 'asc'],
   });
 
+  const [view, setView] = useState('cards');
   const snapshot = async (id: string) => {
     await notify(api(path(id, 'snapshot'), 'POST'), `Saved a snapshot of ${id}`);
     status.reload();
@@ -108,11 +111,40 @@ function SpaceList() {
       )}
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces" onRefresh={status.refresh}
+        toolbar={<ViewSwitch value={view} onChange={setView} />}
         empty={{ icon: <Database size={18} />, title: 'No spaces yet',
           description: 'Create a space, add files or connectors, and choose who may read it.',
           action: <Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button> }}>
-        <DataTable label="Spaces" columns={columns} rows={all} listing={list} rowKey={(s) => s.space_id}
-          onRowClick={(s) => go('spaces', s.space_id)} />
+        {view === 'table' ? (
+          <DataTable label="Spaces" columns={columns} rows={all} listing={list} rowKey={(s) => s.space_id}
+            onRowClick={(s) => go('spaces', s.space_id)} />
+        ) : (
+          <div className="cards">
+            {list.filtered.map((s) => (
+              <article key={s.space_id} className="card beam">
+                <UnstyledButton className="card-body" onClick={() => go('spaces', s.space_id)}>
+                  <Group gap={12} wrap="nowrap">
+                    <Orb name={s.space_id} size={44} />
+                    <div style={{ minWidth: 0 }}>
+                      <Text fw={700} truncate>{s.name ?? s.space_id}</Text>
+                      <Text size="xs" c="dimmed" className="mono" truncate>{s.space_id}</Text>
+                    </div>
+                  </Group>
+                  <Text size="sm" c="dimmed" lineClamp={2} mih={44}>{s.description}</Text>
+                  <Group justify="space-between">
+                    <Text size="sm"><b className="card-figure">{s.document_count.toLocaleString()}</b> documents</Text>
+                    {s.last_sync?.failed_connectors?.length ? <StatusBadge tone="danger">Sync failed</StatusBadge>
+                      : <Text size="xs" c="dimmed">Synced <TimeAgo iso={s.last_sync?.synced_at} /></Text>}
+                  </Group>
+                </UnstyledButton>
+                <div className="card-foot">
+                  <Button variant="subtle" leftSection={<Pencil size={14} />} onClick={() => go('spaces', `edit:${s.space_id}`)}>Edit</Button>
+                  <Button variant="subtle" leftSection={<Camera size={14} />} onClick={() => snapshot(s.space_id)}>Snapshot</Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </ListShell>
     </Page>
   );

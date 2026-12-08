@@ -1,8 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Button, Card, Group, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput } from '@mantine/core';
+import { Autocomplete, Button, Card, Group, Skeleton, Stack, TagsInput, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import { api } from '../api';
-import { ErrorBlock, Page } from '../ui';
+import { api, useApi } from '../api';
+import { ErrorBlock, FormGrid, Page, Section } from '../ui';
+import { Orb } from '../ui/Orb';
 import { StatusBadge } from '../ui/status';
 
 interface Decision { space_id: string; allowed: boolean; reason: string; space_read: string[]; document_read: string[] }
@@ -10,6 +11,9 @@ interface Decision { space_id: string; allowed: boolean; reason: string; space_r
 export default function Access() {
   const [form, setForm] = useState({ document_id: '', subject: '', act: '', groups: [] as string[] });
   const [state, setState] = useState<{ busy?: boolean; error?: string; results?: Decision[] }>({});
+  const graph = useApi<{ spaces: { documents: { document_id: string }[] }[] }>('/graph');
+  const agents = useApi<{ agents: { agent: string }[] }>('/admin/console/agents');
+  const documents = [...new Set(graph.data?.spaces.flatMap((s) => s.documents.map((d) => d.document_id)) ?? [])];
   const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
 
   const explain = async () => {
@@ -27,38 +31,45 @@ export default function Access() {
 
   return (
     <Page title="Access" description="Check why an agent can or cannot read a document.">
-      <Card>
+      <Section title="Request" description="The document, and who is asking for it.">
         <form onSubmit={(e) => { e.preventDefault(); void explain(); }}>
           <Stack>
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput label="Document ID" required value={form.document_id}
-                onChange={(e) => set({ document_id: e.currentTarget.value })} />
-              <TextInput label="Agent" required value={form.subject} onChange={(e) => set({ subject: e.currentTarget.value })} />
+            <FormGrid>
+              <Autocomplete label="Document ID" required size="md" data={documents} value={form.document_id}
+                onChange={(document_id) => set({ document_id })} />
+              <Autocomplete label="Agent" required size="md" data={agents.data?.agents.map((a) => a.agent) ?? []} value={form.subject}
+                onChange={(subject) => set({ subject })} />
               <TagsInput label="Groups" description="Press Enter after each one" value={form.groups}
                 onChange={(groups) => set({ groups })} />
               <TextInput label="Acting for" description="Optional user" value={form.act}
                 onChange={(e) => set({ act: e.currentTarget.value })} />
-            </SimpleGrid>
+            </FormGrid>
             <Group>
               <Button type="submit" loading={state.busy} disabled={!form.document_id.trim() || !form.subject.trim()}>Check access</Button>
             </Group>
           </Stack>
         </form>
-      </Card>
+      </Section>
       {state.busy && <Skeleton height={110} radius="md" />}
       {state.error && <ErrorBlock error={state.error} />}
-      {state.results?.map((r) => (
-        <Card key={r.space_id}>
-          <Group justify="space-between">
-            <Text fw={600}>{r.space_id}</Text>
-            <StatusBadge tone={r.allowed ? 'success' : 'danger'}>{r.allowed ? 'Can read' : 'Cannot read'}</StatusBadge>
-          </Group>
-          <Text size="sm" mt={6}>{r.allowed ? 'Both the space and the document allow this caller.' : `Blocked: ${r.reason}.`}</Text>
-          <Text size="xs" c="dimmed" mt={6}>
-            Space readers: {r.space_read.join(', ') || 'none'}. Document readers: {r.document_read.join(', ') || 'none'}.
-          </Text>
-        </Card>
-      ))}
+      {state.results?.map((r) => {
+        const space = r.reason !== 'no read grant on the space';
+        return (
+          <Card key={r.space_id}>
+            <Group justify="space-between" mb="md">
+              <Text size="sm">{r.allowed ? 'Both the space and the document allow this caller.' : `Blocked: ${r.reason}.`}</Text>
+              <StatusBadge tone={r.allowed ? 'success' : 'danger'}>{r.allowed ? 'Can read' : 'Cannot read'}</StatusBadge>
+            </Group>
+            <div className="path">
+              <div className="path-node" data-state="ok"><Orb name={form.subject} size={32} /><b>{form.subject}</b><span>caller</span></div>
+              <i data-state={space ? 'ok' : 'no'} />
+              <div className="path-node" data-state={space ? 'ok' : 'no'}><b>{r.space_id}</b><span>readers: {r.space_read.join(', ') || 'none'}</span></div>
+              <i data-state={r.allowed ? 'ok' : space ? 'no' : 'off'} />
+              <div className="path-node" data-state={r.allowed ? 'ok' : space ? 'no' : 'off'}><b>{form.document_id}</b><span>readers: {r.document_read.join(', ') || 'none'}</span></div>
+            </div>
+          </Card>
+        );
+      })}
     </Page>
   );
 }

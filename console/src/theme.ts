@@ -7,33 +7,33 @@ import {
 // Hints sit under the box, so boxes side by side line up whether or not each has a hint.
 const below = { inputWrapperOrder: ['label', 'input', 'description', 'error'] as ('label' | 'input' | 'description' | 'error')[] };
 
-const lime: [string, string, string, string, string, string, string, string, string, string] = [
-  '#f7fee7', '#ecfccb', '#d9f99d', '#bef264', '#a3e635', '#84cc16', '#65a30d', '#4d7c0f', '#3f6212', '#365314',
+type Shades = [string, string, string, string, string, string, string, string, string, string];
+const blue: Shades = [
+  '#eefaff', '#d6efff', '#bee2ff', '#8ac2ff', '#5993ff', '#306fff', '#0044f4', '#0030cc', '#002099', '#001466',
 ];
-const zinc: typeof lime = [
-  '#fafafa', '#f4f4f5', '#e4e4e7', '#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46', '#27272a', '#18181b',
+const gray: Shades = [
+  '#f9fafb', '#f0f2f5', '#e0e4ea', '#cdd3dd', '#afb7c5', '#6c7489', '#52596e', '#3a3f51', '#232633', '#0d0e14',
 ];
-const dark: typeof lime = [
-  '#e4e4e7', '#b4b4bb', '#8e8e96', '#63636b', '#3a3a40', '#2c2c31', '#1f1f23', '#161618', '#111113', '#0c0c0d',
+const dark: Shades = [
+  '#e0e4ea', '#afb7c5', '#8a92a6', '#5f677c', '#343946', '#2a2e39', '#1d2028', '#141518', '#0f1013', '#0a0b0d',
 ];
 
 export const theme = createTheme({
-  primaryColor: 'lime',
-  primaryShade: { light: 4, dark: 4 },
+  primaryColor: 'blue',
+  primaryShade: { light: 6, dark: 5 },
   autoContrast: true,
-  luminanceThreshold: 0.45,
-  colors: { lime, gray: zinc, dark },
-  black: '#18181b',
+  colors: { blue, gray, dark },
+  black: '#0d0e14',
   fontFamily: '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   fontFamilyMonospace: '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
   fontSizes: { xs: '12px', sm: '13px', md: '14px', lg: '16px', xl: '18px' },
   lineHeights: { xs: '1.45', sm: '1.5', md: '1.55', lg: '1.55', xl: '1.5' },
-  radius: { xs: '4px', sm: '6px', md: '8px', lg: '10px', xl: '14px' },
+  radius: { xs: '4px', sm: '4px', md: '6px', lg: '10px', xl: '16px' },
   defaultRadius: 'sm',
   headings: {
     fontWeight: '600',
     sizes: {
-      h1: { fontSize: '22px', lineHeight: '1.3' },
+      h1: { fontSize: '28px', lineHeight: '1.3' },
       h2: { fontSize: '17px', lineHeight: '1.35' },
       h3: { fontSize: '15px', lineHeight: '1.4' },
       h4: { fontSize: '14px', lineHeight: '1.4' },
@@ -42,7 +42,7 @@ export const theme = createTheme({
   cursorType: 'pointer',
   focusRing: 'auto',
   components: {
-    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500 } }),
+    Button: Button.extend({ defaultProps: { size: 'sm', fw: 600 } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', color: 'gray', size: 'md' } }),
     Badge: Badge.extend({ defaultProps: { variant: 'light', radius: 'sm', size: 'sm', tt: 'none', fw: 500 } }),
     Card: Card.extend({ defaultProps: { withBorder: true, padding: 'lg', radius: 'md' } }),
@@ -53,35 +53,36 @@ export const theme = createTheme({
     Popover: Popover.extend({ defaultProps: { shadow: 'md', radius: 'md' } }),
     Tooltip: Tooltip.extend({ defaultProps: { openDelay: 300, withArrow: false, fz: 'xs' } }),
     Table: Table.extend({ defaultProps: { verticalSpacing: 'sm', horizontalSpacing: 'md', highlightOnHover: true } }),
-    Tabs: Tabs.extend({ defaultProps: { color: 'lime' } }),
+    Tabs: Tabs.extend({ defaultProps: { color: 'blue' } }),
     InputWrapper: Input.Wrapper.extend({ defaultProps: below }),
-    TextInput: TextInput.extend({ defaultProps: { size: 'sm', ...below } }),
-    Textarea: Textarea.extend({ defaultProps: { size: 'sm', ...below } }),
-    PasswordInput: PasswordInput.extend({ defaultProps: below }),
-    NumberInput: NumberInput.extend({ defaultProps: below }),
-    TagsInput: TagsInput.extend({ defaultProps: below }),
-    MultiSelect: MultiSelect.extend({ defaultProps: below }),
-    Select: Select.extend({ defaultProps: { size: 'sm', allowDeselect: false, checkIconPosition: 'right', ...below } }),
+    TextInput: TextInput.extend({ defaultProps: { size: 'md', ...below } }),
+    Textarea: Textarea.extend({ defaultProps: { size: 'md', ...below } }),
+    PasswordInput: PasswordInput.extend({ defaultProps: { size: 'md', ...below } }),
+    NumberInput: NumberInput.extend({ defaultProps: { size: 'md', ...below } }),
+    TagsInput: TagsInput.extend({ defaultProps: { size: 'md', ...below } }),
+    MultiSelect: MultiSelect.extend({ defaultProps: { size: 'md', ...below } }),
+    Select: Select.extend({ defaultProps: { size: 'md', allowDeselect: false, checkIconPosition: 'right', ...below } }),
     Switch: Switch.extend({ defaultProps: { size: 'sm' } }),
     SegmentedControl: SegmentedControl.extend({ defaultProps: { size: 'sm' } }),
   },
 });
 
-// Lime is a fill, not a text color: links and accents on light surfaces use the deeper shade so they stay readable.
 export const resolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {
-    '--mantine-color-anchor': lime[7],
-    '--app-bg': '#fafafa',
+    '--mantine-color-anchor': blue[6],
+    '--app-bg': gray[0],
     '--app-surface': '#ffffff',
-    '--app-border': zinc[2],
-    '--app-muted': zinc[5],
+    '--app-border': gray[2],
+    '--app-muted': gray[5],
+    '--app-title': '#10245c',
   },
   dark: {
-    '--mantine-color-anchor': lime[4],
+    '--mantine-color-anchor': blue[4],
     '--app-bg': dark[9],
     '--app-surface': dark[7],
     '--app-border': dark[5],
     '--app-muted': dark[2],
+    '--app-title': '#ffffff',
   },
 });

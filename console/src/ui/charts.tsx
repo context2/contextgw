@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Group, Stack, Table } from '@mantine/core';
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 
 interface Series { name: string; color: string }
 interface Bucket { label: string; values: number[]; tick?: string }  // tick: the short axis label, empty for none
@@ -127,50 +126,5 @@ export function Sparkline({ title, values, color }: { title: string; values: num
       <polyline points={line} fill="none" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round"
         style={{ stroke: fill(color) }} />
     </svg>
-  );
-}
-
-export function Donut({ title, slices, center }: {
-  title: string; slices: { name: string; value: number; color: string }[]; center: ReactNode;
-}) {
-  const id = useId();
-  const total = slices.reduce((a, s) => a + s.value, 0);
-  const radius = 50;
-  const length = 2 * Math.PI * radius;
-  let used = 0;
-  return (
-    <Stack align="center" gap="md">
-      <svg width={150} height={150} viewBox="0 0 150 150" role="img" aria-labelledby={id}>
-        <title id={id}>{title}</title>
-        <circle cx={75} cy={75} r={radius} fill="none" strokeWidth={18} style={{ stroke: 'var(--mantine-color-default-hover)' }} />
-        {total > 0 && slices.map((s) => {
-          const part = (s.value / total) * length;
-          const circle = (
-            <circle key={s.name} cx={75} cy={75} r={radius} fill="none" strokeWidth={18} transform="rotate(-90 75 75)"
-              strokeDasharray={`${part} ${length - part}`} strokeDashoffset={-used} style={{ stroke: fill(s.color) }}>
-              <title>{`${s.name}: ${count(s.value)} (${Math.round((s.value / total) * 100)}%)`}</title>
-            </circle>
-          );
-          used += part;
-          return circle;
-        })}
-        <foreignObject x={35} y={55} width={80} height={40}>
-          <div style={{ textAlign: 'center', lineHeight: 1.2 }}>{center}</div>
-        </foreignObject>
-      </svg>
-      <Table verticalSpacing={8} horizontalSpacing={0}>
-        <Table.Tbody>
-          {slices.map((s) => (
-            <Table.Tr key={s.name}>
-              <Table.Td>
-                <Group gap={8} wrap="nowrap"><i className="swatch" style={{ background: fill(s.color) }} />{s.name}</Group>
-              </Table.Td>
-              <Table.Td ta="right" className="tabular">{count(s.value)}</Table.Td>
-              <Table.Td ta="right" w={64} c="dimmed" className="tabular">{total > 0 ? Math.round((s.value / total) * 100) : 0}%</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Stack>
   );
 }

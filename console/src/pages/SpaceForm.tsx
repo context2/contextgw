@@ -3,22 +3,23 @@ import {
   ActionIcon, Alert, Button, Card, Group, NumberInput, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput,
   Textarea, Tooltip, UnstyledButton,
 } from '@mantine/core';
-import { Braces, FileText, Folder, GitBranch, Globe, Plus, Trash, Upload, X } from '../icons';
+import { FileText, Plus, Trash, X } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
 import { Page, Section, notify, useGo } from '../ui';
+import { PluginIcon } from '../ui/PluginIcon';
 
-const SOURCES: { type: SourceConfig['type']; label: string; icon: ReactNode; description: string }[] = [
-  { type: 'upload', label: 'Uploads', icon: <Upload size={16} />, description: 'Files uploaded in the console.' },
-  { type: 'files', label: 'Folder', icon: <Folder size={16} />, description: 'Markdown, text, HTML and CSV files on this server.' },
-  { type: 'github', label: 'GitHub', icon: <GitBranch size={16} />, description: 'Files from a repository at a branch or tag.' },
-  { type: 'confluence', label: 'Confluence', icon: <Globe size={16} />, description: 'Pages from a Confluence space, with their read restrictions.' },
-  { type: 'gitlab', label: 'GitLab', icon: <GitBranch size={16} />, description: 'Files from a project at a branch or tag.' },
-  { type: 'jira', label: 'Jira', icon: <Globe size={16} />, description: 'Issues of a Jira Cloud project.' },
-  { type: 'notion', label: 'Notion', icon: <Globe size={16} />, description: 'Pages shared with an integration.' },
-  { type: 'slack', label: 'Slack', icon: <Globe size={16} />, description: 'Messages of public channels.' },
-  { type: 'sitemap', label: 'Website', icon: <Globe size={16} />, description: 'Pages listed in a sitemap.' },
-  { type: 'json', label: 'JSON API', icon: <Braces size={16} />, description: 'Records from any JSON API, mapped to documents.' },
+const SOURCES: { type: SourceConfig['type']; label: string; description: string }[] = [
+  { type: 'upload', label: 'Uploads', description: 'Files uploaded in the console.' },
+  { type: 'files', label: 'Folder', description: 'Markdown, text, HTML and CSV files on this server.' },
+  { type: 'github', label: 'GitHub', description: 'Files from a repository at a branch or tag.' },
+  { type: 'confluence', label: 'Confluence', description: 'Pages from a Confluence space, with their read restrictions.' },
+  { type: 'gitlab', label: 'GitLab', description: 'Files from a project at a branch or tag.' },
+  { type: 'jira', label: 'Jira', description: 'Issues of a Jira Cloud project.' },
+  { type: 'notion', label: 'Notion', description: 'Pages shared with an integration.' },
+  { type: 'slack', label: 'Slack', description: 'Messages of public channels.' },
+  { type: 'sitemap', label: 'Website', description: 'Pages listed in a sitemap.' },
+  { type: 'json', label: 'JSON API', description: 'Records from any JSON API, mapped to documents.' },
 ];
 export const CHUNKERS = [
   { value: 'headings', label: 'By heading', hint: 'Docs, wikis, runbooks', size: 1600, overlap: 200 },
@@ -59,7 +60,7 @@ function SourceLine({ type, target, note, dim, action }: { type: string; target:
   const info = sourceInfo(type);
   return (
     <Group px="md" py={10} gap="md" wrap="nowrap" className="row-divided" style={{ opacity: dim ? 0.55 : 1 }}>
-      <span style={{ color: 'var(--app-muted)', display: 'flex' }}>{info.icon}</span>
+      <PluginIcon name={type} kind="connector" size={36} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <Group gap={8}><Text size="sm" fw={500}>{info.label}</Text>{note && <Text size="xs" c="dimmed">{note}</Text>}</Group>
         <Text size="xs" c="dimmed" className="mono" truncate>{target}</Text>
@@ -121,11 +122,11 @@ export default function SpaceForm({ id }: { id?: string }) {
   return (
     <Page title={id ? `Edit ${space?.name ?? id}` : 'New space'} crumbs={crumbs}
       description={id ? undefined : 'A collection your agents search, with its own access rules and sources.'}>
-      <div style={{ maxWidth: 760 }}>
-        <Stack gap={32}>
+      <Stack gap={24}>
           {error && <Alert color="red" variant="light" withCloseButton onClose={() => setError('')}>{error}</Alert>}
 
-          <Section title="Details">
+          <div className="split-form">
+          <Section split title="Details">
             <Stack gap="md">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <TextInput label="Name" required placeholder="People handbook" value={form.name}
@@ -144,7 +145,7 @@ export default function SpaceForm({ id }: { id?: string }) {
             </Stack>
           </Section>
 
-          <Section title="Access" description="Documents can narrow reading further.">
+          <Section split title="Access" description="Documents can narrow reading further.">
             <Stack gap="md">
               <Grants label="Read" required error={tried && form.read.length === 0} value={form.read}
                 onChange={(v) => set('read', v)} placeholder="group:engineering" />
@@ -152,7 +153,7 @@ export default function SpaceForm({ id }: { id?: string }) {
             </Stack>
           </Section>
 
-          <Section title="Indexing" description="How documents are split into passages for search.">
+          <Section split title="Indexing" description="How documents are split into passages for search.">
             <SimpleGrid cols={{ base: 1, sm: 3 }}>
               <Select label="Chunking" value={form.chunker} onChange={(v) => v && set('chunker', v as SpaceConfig['chunker'])}
                 data={CHUNKERS.map((c) => ({ value: c.value, label: c.label }))} description={chunking.hint} />
@@ -165,7 +166,7 @@ export default function SpaceForm({ id }: { id?: string }) {
             </SimpleGrid>
           </Section>
 
-          <Section card={false} title="Connectors" description="External systems this space syncs from. Upload files from the space's Files tab."
+          <Section split title="Connectors" description="External systems this space syncs from. Upload files from the space's Files tab."
             actions={<Button size="xs" variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
             <Stack gap="md">
               {(inherited.length > 0 || connectors.length > 0) && (
@@ -208,13 +209,13 @@ export default function SpaceForm({ id }: { id?: string }) {
                 onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
             </Stack>
           </Section>
+          </div>
 
           <Group gap={8}>
             <Button loading={saving} onClick={save}>{id ? 'Save changes' : 'Create space'}</Button>
             <Button variant="default" disabled={saving} onClick={() => go('spaces', id)}>Cancel</Button>
           </Group>
-        </Stack>
-      </div>
+      </Stack>
     </Page>
   );
 }
@@ -347,7 +348,7 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           {SOURCES.filter((s) => s.type !== 'upload' && s.type !== 'files').map((s) => (
             <UnstyledButton key={s.type} className="choice" onClick={() => setType(s.type)}>
-              <span style={{ color: 'var(--app-muted)', display: 'flex' }}>{s.icon}</span>
+              <PluginIcon name={s.type} kind="connector" size={40} />
               <Text size="sm" fw={500} mt={8}>{s.label}</Text>
               <Text size="xs" c="dimmed">{s.description}</Text>
             </UnstyledButton>
@@ -365,7 +366,7 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
           })}
           {testing && <Skeleton height={40} />}
           {test && (test.ok ? (
-            <Alert color="lime" variant="light" title={test.documents.length ? `Connected · first ${test.documents.length} documents` : 'Connected · no documents yet'}>
+            <Alert color="blue" variant="light" title={test.documents.length ? `Connected · first ${test.documents.length} documents` : 'Connected · no documents yet'}>
               {test.documents.map((d) => (
                 <Group key={d.document_id} gap={6} mt={4} wrap="nowrap">
                   <FileText size={13} /><Text size="xs" truncate>{d.title}</Text>

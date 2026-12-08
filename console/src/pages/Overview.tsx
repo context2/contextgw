@@ -1,11 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Table, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { ArrowDown, ArrowUp, ChevronRight, RefreshCw } from '../icons';
+import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
+import { ArrowDown, ArrowUp, RefreshCw } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, type Status, useApi, useLive } from '../api';
 import { ErrorBlock, Page, TimeAgo, useGo } from '../ui';
-import { Donut, Legend, Sparkline, StackedBars } from '../ui/charts';
+import { Legend, Sparkline, StackedBars } from '../ui/charts';
+import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
+import { PluginIcon } from '../ui/PluginIcon';
+import { TrafficMap } from '../ui/TrafficMap';
 
 const LIMIT = 1000;
 const HOUR = 3_600_000;
@@ -15,7 +18,6 @@ const RANGES = [
   { id: '7d', label: '7d', name: '7 days', ms: 168 * HOUR, buckets: 28 },
 ];
 const OP_COLORS = ['--cx-chart-1', '--cx-chart-2', '--cx-chart-3', '--cx-chart-4', '--cx-chart-5'];
-const OUTCOME_COLORS = { Succeeded: '--cx-success', Denied: '--cx-warning', Failed: '--cx-danger' } as const;
 
 type Range = (typeof RANGES)[number];
 interface Metric { total: number; previous: number; spark: number[] }
@@ -55,17 +57,15 @@ function analyse(records: AuditRecord[], range: Range, now: number) {
   }));
   const agents = new Map<string, number>();
   const spaces = new Map<string, number>();
-  const outcomes = { Succeeded: 0, Denied: 0, Failed: 0 };
   current.forEach((r) => {
     agents.set(r.agent, (agents.get(r.agent) ?? 0) + 1);
     r.spaces.forEach((s) => spaces.set(s, (spaces.get(s) ?? 0) + 1));
-    outcomes[outcome(r)] += 1;
   });
   const oldest = records.length ? Math.min(...times) : now;
   return {
     requests: metric(() => true), denied: metric((r) => outcome(r) === 'Denied'), failed: metric((r) => outcome(r) === 'Failed'),
     agents: metric(() => true, (r) => r.agent), series: names.map((name, i) => ({ name, color: OP_COLORS[i] })), buckets,
-    topAgents: top(agents, 5), topSpaces: top(spaces, 5), outcomes, empty: current.length === 0,
+    topAgents: top(agents, 5), spaceCounts: spaces, empty: current.length === 0,
     covered: records.length < LIMIT || oldest <= start - range.ms,
   };
 }
@@ -98,90 +98,48 @@ export default function Overview() {
         </Group>
       }>
       {audit.error && <ErrorBlock error={audit.error} />}
+      {!stats ? <Skeleton height={300} radius="lg" /> : (
+        <TrafficMap onAgent={() => go('agents')} onSpace={(id) => go('spaces', id)}
+          agents={stats.topAgents.map((a) => ({ id: a.name, label: a.name, count: a.value }))}
+          spaces={spaces.map((sp) => ({ id: sp.space_id, label: sp.name ?? sp.space_id, count: stats.spaceCounts.get(sp.space_id) ?? 0 }))
+            .sort((x, y) => y.count - x.count).slice(0, 5)}
+          center={<><b>{stats.requests.total.toLocaleString()}</b><span>requests, last {range.name}</span></>} />
+      )}
+      {status.error && <ErrorBlock error={status.error} />}
+
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
-        <Kpi label="Requests" failed={!!audit.error} metric={stats?.requests} range={range} color="--cx-chart-1" covered={stats?.covered} />
-        <Kpi label="Denied" failed={!!audit.error} metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse />
-        <Kpi label="Failed" failed={!!audit.error} metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse />
-        <Kpi label="Active agents" failed={!!audit.error} metric={stats?.agents} range={range} color="--cx-chart-2" covered={stats?.covered} />
+        <Kpi label="Requests" icon="shared-rate-limits" failed={!!audit.error} metric={stats?.requests} range={range} color="--cx-chart-1" covered={stats?.covered} />
+        <Kpi label="Denied" icon="denylist" failed={!!audit.error} metric={stats?.denied} range={range} color="--cx-warning" covered={stats?.covered} worse />
+        <Kpi label="Failed" icon="prompt-injection-scan" failed={!!audit.error} metric={stats?.failed} range={range} color="--cx-danger" covered={stats?.covered} worse />
+        <Kpi label="Active agents" icon="links-graph" failed={!!audit.error} metric={stats?.agents} range={range} color="--cx-chart-2" covered={stats?.covered} />
       </SimpleGrid>
 
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
-        <Panel title="Requests" aside={stats && !stats.empty && <Legend series={stats.series} />} span={2}>
+        <Panel title="Requests by operation" aside={stats && !stats.empty && <Legend series={stats.series} />} span={2}>
           {!stats ? <Skeleton height={240} /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
             : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
         </Panel>
-        <Panel title="Outcomes">
-          {!stats ? <Skeleton height={240} /> : stats.empty ? <Quiet text="Nothing to compare yet." /> : (
-            <Donut title="Requests by outcome"
-              center={<><b style={{ fontSize: 18 }}>{stats.requests.total.toLocaleString()}</b><div className="muted">requests</div></>}
-              slices={(Object.keys(OUTCOME_COLORS) as (keyof typeof OUTCOME_COLORS)[]).map((name) => (
-                { name: name === 'Succeeded' ? 'Allowed' : name, value: stats.outcomes[name], color: OUTCOME_COLORS[name] }))} />
+        <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit log</Anchor>}>
+          {audit.loading && !records ? <Skeleton height={240} /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
+            <Stack gap={14}>
+              {records.slice(0, 5).map((r) => (
+                <Group key={r.request_id} gap={10} wrap="nowrap">
+                  <Orb name={r.agent} size={30} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Text size="sm" className="mono" truncate>{r.op}</Text>
+                    <Text size="xs" c="dimmed" truncate>{r.agent}{r.spaces.length > 0 && ` on ${r.spaces.join(', ')}`} · <TimeAgo iso={r.ts} /></Text>
+                  </div>
+                  <Tooltip label={outcome(r)}><i className={`dot tone-${OUTCOME_TONE[outcome(r)]}`} aria-label={outcome(r)} /></Tooltip>
+                </Group>
+              ))}
+            </Stack>
           )}
-        </Panel>
-        <Panel title="Top agents">
-          {!stats ? <Skeleton height={140} /> : <TopTable name="Agent" items={stats.topAgents} empty="No agents yet." />}
-        </Panel>
-        <Panel title="Top spaces">
-          {!stats ? <Skeleton height={140} /> : (
-            <TopTable name="Space" items={stats.topSpaces} empty="No space searched yet." onOpen={(name) => go('spaces', name)} />
-          )}
-        </Panel>
-        <Panel title="Spaces" aside={<Anchor size="xs" onClick={() => go('spaces')}>View all</Anchor>}>
-          {status.error ? <Text size="sm" c="red">{status.error}</Text> : status.loading ? <Skeleton height={140} />
-            : spaces.length === 0 ? <Quiet text="No spaces yet." /> : (
-              <Stack gap={2} mx={-8}>
-                {spaces.slice(0, 5).map((space) => (
-                  <Row key={space.space_id} title={space.name ?? space.space_id} meta={`${space.document_count} ${space.document_count === 1 ? 'doc' : 'docs'}`}
-                    onClick={() => go('spaces', space.space_id)} />
-                ))}
-              </Stack>
-            )}
         </Panel>
       </SimpleGrid>
       {stats && !stats.covered && (
         <Text size="xs" c="dimmed">Based on the latest {LIMIT.toLocaleString()} audit events, so earlier periods are partial.</Text>
       )}
-
-      <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit log</Anchor>}>
-        {audit.loading && !records ? <Skeleton height={160} /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
-          <Stack gap={0}>
-            {records.slice(0, 6).map((r) => (
-              <Group key={r.request_id} gap="md" py={10} wrap="nowrap" style={{ borderTop: '1px solid var(--app-border)' }}>
-                <i className={`dot tone-${OUTCOME_TONE[outcome(r)]}`} aria-hidden="true" />
-                <Text size="sm" style={{ flex: 1, minWidth: 0 }} truncate>
-                  <b style={{ fontWeight: 500 }}>{r.agent}</b> <span style={{ color: 'var(--app-muted)' }}>called</span>{' '}
-                  <span className="mono">{r.op}</span>
-                  {r.spaces.length > 0 && <span style={{ color: 'var(--app-muted)' }}> on {r.spaces.join(', ')}</span>}
-                  {r.error && <span style={{ color: 'var(--app-muted)' }}> · {r.error.replaceAll('_', ' ')}</span>}
-                </Text>
-                <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}><TimeAgo iso={r.ts} /></Text>
-              </Group>
-            ))}
-          </Stack>
-        )}
-      </Panel>
     </Page>
-  );
-}
-
-function TopTable({ name, items, empty, onOpen }: {
-  name: string; items: { name: string; value: number }[]; empty: string; onOpen?: (name: string) => void;
-}) {
-  if (items.length === 0) return <Quiet text={empty} />;
-  return (
-    <Table verticalSpacing={8} horizontalSpacing={0}>
-      <Table.Thead>
-        <Table.Tr><Table.Th>{name}</Table.Th><Table.Th ta="right">Requests</Table.Th></Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {items.map((item) => (
-          <Table.Tr key={item.name}>
-            <Table.Td>{onOpen ? <Anchor size="sm" onClick={() => onOpen(item.name)}>{item.name}</Anchor> : item.name}</Table.Td>
-            <Table.Td ta="right" className="tabular">{item.value.toLocaleString()}</Table.Td>
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
   );
 }
 
@@ -192,8 +150,8 @@ function Quiet({ text }: { text: string }) {
 function Panel({ title, aside, children, span }: { title: string; aside?: ReactNode; children: ReactNode; span?: number }) {
   return (
     <Card style={span ? { gridColumn: `span ${span}` } : undefined} className="panel">
-      <Group justify="space-between" mb="md" gap="sm">
-        <Text size="sm" fw={600}>{title}</Text>
+      <Group justify="space-between" gap="sm" className="panel-head">
+        <Text fw={700}>{title}</Text>
         {aside}
       </Group>
       {children}
@@ -201,15 +159,20 @@ function Panel({ title, aside, children, span }: { title: string; aside?: ReactN
   );
 }
 
-function Kpi({ label, metric, range, color, worse, covered, failed }: {
-  label: string; metric?: Metric; range: Range; color: string; worse?: boolean; covered?: boolean; failed?: boolean;
+function Kpi({ label, icon, metric, range, color, worse, covered, failed }: {
+  label: string; icon: string; metric?: Metric; range: Range; color: string; worse?: boolean; covered?: boolean; failed?: boolean;
 }) {
   const change = metric && covered && metric.previous > 0 ? (metric.total - metric.previous) / metric.previous : null;
+  const go = useGo();
   const tone = change === null || change === 0 ? 'neutral' : worse ? (change > 0 ? 'danger' : 'success') : 'neutral';
   return (
-    <Card padding="md">
-      <Text size="xs" c="dimmed">{label}</Text>
-      <Group gap={8} align="baseline" mt={4}>
+    <Card padding="md" className="beam kpi" role="link" tabIndex={0} title="Open the audit log"
+      onClick={() => go('audit')} onKeyDown={(e) => { if (e.key === 'Enter') go('audit'); }}>
+      <Group gap={12} wrap="nowrap">
+      <PluginIcon name={icon} size={48} />
+      <div>
+      <Text size="sm" c="dimmed">{label}</Text>
+      <Group gap={8} align="baseline">
         {metric ? <span className="stat-value" style={{ marginTop: 0 }}>{metric.total.toLocaleString()}</span>
           : failed ? <span className="stat-value" style={{ marginTop: 0 }}>—</span> : <Skeleton height={26} width={56} />}
         {change !== null && (
@@ -220,18 +183,10 @@ function Kpi({ label, metric, range, color, worse, covered, failed }: {
           </Tooltip>
         )}
       </Group>
+      </div>
+      </Group>
       {metric ? <Sparkline title={`${label}, last ${range.name}: ${metric.spark.join(', ')}`} values={metric.spark} color={color} />
         : !failed && <Skeleton height={32} mt={8} />}
     </Card>
-  );
-}
-
-function Row({ title, meta, onClick }: { title: string; meta: string; onClick: () => void }) {
-  return (
-    <UnstyledButton onClick={onClick} className="list-row">
-      <Text size="sm" truncate style={{ flex: 1 }}>{title}</Text>
-      <Text size="xs" c="dimmed">{meta}</Text>
-      <ChevronRight size={14} style={{ color: 'var(--app-muted)' }} />
-    </UnstyledButton>
   );
 }
