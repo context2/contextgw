@@ -69,7 +69,6 @@ dev-mode-dirs = [".editable"]  # editable installs: .editable/cx links to src/, 
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-pythonpath = ["marketplace"]  # marketplace module code (cxmodules), which the cx wheel does not ship
 
 [tool.ruff]
 line-length = 120
