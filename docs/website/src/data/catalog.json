@@ -1,0 +1,450 @@
+{
+  "parts": [
+    {
+      "kind": "connector",
+      "name": "files",
+      "description": "Documents in a local folder, with front-matter for titles and access.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "upload",
+      "description": "Files uploaded in the console, organised in folders inside each space.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "json",
+      "description": "Records from any JSON API, mapped to documents with JSONPath.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "github",
+      "description": "Files from a GitHub repository.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "confluence",
+      "description": "Pages from a Confluence space, keeping their read restrictions.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "gitlab",
+      "description": "Files from a GitLab project.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "jira",
+      "description": "Issues of a Jira Cloud project, except those with a security level.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "notion",
+      "description": "Pages shared with a Notion integration.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "slack",
+      "description": "Messages of public Slack channels, grouped by day.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "sitemap",
+      "description": "Web pages listed in a sitemap.",
+      "module": null
+    },
+    {
+      "kind": "parser",
+      "name": "markdown",
+      "description": "Markdown, split into sections by heading.",
+      "module": null
+    },
+    {
+      "kind": "parser",
+      "name": "text",
+      "description": "Plain text, as one section.",
+      "module": null
+    },
+    {
+      "kind": "parser",
+      "name": "html",
+      "description": "HTML converted to Markdown, then split by heading.",
+      "module": null
+    },
+    {
+      "kind": "parser",
+      "name": "csv",
+      "description": "CSV rows as searchable text, and as tables for SQL.",
+      "module": null
+    },
+    {
+      "kind": "parser",
+      "name": "docling",
+      "description": "PDF and Office files, with their layout, inside the gateway.",
+      "module": "docling"
+    },
+    {
+      "kind": "parser",
+      "name": "pdf",
+      "description": "A PDF's text layer, one section per page. No models.",
+      "module": "documents"
+    },
+    {
+      "kind": "parser",
+      "name": "docx",
+      "description": "A Word file's paragraphs and tables, split at its headings.",
+      "module": "documents"
+    },
+    {
+      "kind": "parser",
+      "name": "docling-serve",
+      "description": "Docling as its own service: layout, tables and OCR, with no PyTorch in the gateway.",
+      "module": null
+    },
+    {
+      "kind": "contextualizer",
+      "name": "lead",
+      "description": "Adds the document's title and opening to each chunk before indexing.",
+      "module": null
+    },
+    {
+      "kind": "contextualizer",
+      "name": "none",
+      "description": "Indexes chunks as they are.",
+      "module": null
+    },
+    {
+      "kind": "contextualizer",
+      "name": "llm",
+      "description": "An LLM writes a sentence placing each chunk in its document.",
+      "module": null
+    },
+    {
+      "kind": "extractor",
+      "name": "links",
+      "description": "Links between documents, and entities declared in front-matter.",
+      "module": null
+    },
+    {
+      "kind": "extractor",
+      "name": "llm",
+      "description": "Links, plus services, teams and people an LLM finds.",
+      "module": null
+    },
+    {
+      "kind": "rewriter",
+      "name": "conversation",
+      "description": "Turns a short follow-up into a standalone query.",
+      "module": null
+    },
+    {
+      "kind": "rewriter",
+      "name": "llm",
+      "description": "An LLM rewrites the conversation as one search query.",
+      "module": null
+    },
+    {
+      "kind": "chunker",
+      "name": "headings",
+      "description": "One chunk per heading section, split when long.",
+      "module": null
+    },
+    {
+      "kind": "chunker",
+      "name": "whole",
+      "description": "The whole document as one chunk, for tickets and threads.",
+      "module": null
+    },
+    {
+      "kind": "chunker",
+      "name": "code",
+      "description": "One chunk per function or class.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "secrets-redaction",
+      "description": "Removes API keys, tokens, passwords, private keys and credentials in URLs.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "pii-redaction",
+      "description": "Removes email addresses, phone numbers, card numbers and social security numbers.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "prompt-injection-scan",
+      "description": "Flags text that tries to instruct the model, so agents treat it as data.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "presidio-pii",
+      "description": "Finds and removes personal data with Presidio models.",
+      "module": "presidio"
+    },
+    {
+      "kind": "guardrail",
+      "name": "network-pii",
+      "description": "Removes IPv4 and IPv6 addresses.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "invisible-text",
+      "description": "Removes zero-width, tag and bidi characters that hide instructions.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "markup-sanitizer",
+      "description": "Removes HTML comments, scripts, styles and hidden elements.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "exfiltration-links",
+      "description": "Neutralizes external images, script URLs and links that carry payloads.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "denylist",
+      "description": "Removes the terms and patterns you list.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "injection-classifier",
+      "description": "Flags prompt injection with a small ONNX model on the CPU.",
+      "module": "onnx"
+    },
+    {
+      "kind": "guardrail",
+      "name": "safety-classifier",
+      "description": "Flags harmful content with a safety model you host.",
+      "module": null
+    },
+    {
+      "kind": "guardrail",
+      "name": "remote",
+      "description": "Calls a guardrail service of your own, or an adapter to a managed one.",
+      "module": null
+    },
+    {
+      "kind": "embedder",
+      "name": "sentence-transformers",
+      "description": "Embeds text for vector and hybrid search.",
+      "module": "vector"
+    },
+    {
+      "kind": "embedder",
+      "name": "onnx",
+      "description": "bge-small as int8 ONNX: 34 MB, CPU only, no PyTorch. The default.",
+      "module": "onnx"
+    },
+    {
+      "kind": "embedder",
+      "name": "openai",
+      "description": "OpenAI-compatible embeddings API, by default llm.upstream; optional HyDE.",
+      "module": null
+    },
+    {
+      "kind": "reranker",
+      "name": "cross-encoder",
+      "description": "Re-orders the top results with a cross-encoder.",
+      "module": "vector"
+    },
+    {
+      "kind": "reranker",
+      "name": "onnx",
+      "description": "MiniLM cross-encoder as int8 ONNX: 23 MB, CPU only.",
+      "module": "onnx"
+    },
+    {
+      "kind": "tokenizer",
+      "name": "chars",
+      "description": "Estimates tokens as four characters each.",
+      "module": null
+    },
+    {
+      "kind": "tokenizer",
+      "name": "tiktoken",
+      "description": "Counts tokens exactly, as OpenAI models do.",
+      "module": "tiktoken"
+    },
+    {
+      "kind": "policy",
+      "name": "grants",
+      "description": "Space access from each space's read and write grants.",
+      "module": null
+    },
+    {
+      "kind": "policy",
+      "name": "opa",
+      "description": "Space access decided by Open Policy Agent; denies when it is down.",
+      "module": null
+    },
+    {
+      "kind": "memory",
+      "name": "verbatim",
+      "description": "Keeps what users say as memories, replacing near-duplicates.",
+      "module": null
+    },
+    {
+      "kind": "memory",
+      "name": "llm",
+      "description": "An LLM extracts facts and updates or deletes old ones.",
+      "module": null
+    },
+    {
+      "kind": "summarizer",
+      "name": "llm",
+      "description": "An LLM adds a summary chunk to long documents.",
+      "module": null
+    },
+    {
+      "kind": "store",
+      "name": "sqlite",
+      "description": "One local file, with full-text and vector search. The default.",
+      "module": null
+    },
+    {
+      "kind": "store",
+      "name": "postgres",
+      "description": "PostgreSQL with pgvector and HNSW, for production.",
+      "module": "postgres"
+    },
+    {
+      "kind": "store",
+      "name": "qdrant",
+      "description": "Qdrant, for large vector collections.",
+      "module": "qdrant"
+    },
+    {
+      "kind": "events",
+      "name": "nats",
+      "description": "Ingest over NATS, and the audit stream out.",
+      "module": "nats"
+    },
+    {
+      "kind": "limits",
+      "name": "shared-rate-limits",
+      "description": "Rate limits and quotas shared across replicas.",
+      "module": null
+    },
+    {
+      "kind": "analyzer",
+      "name": "snowball",
+      "description": "Stemming for keyword search in other languages.",
+      "module": "multilingual"
+    },
+    {
+      "kind": "telemetry",
+      "name": "otel",
+      "description": "OpenTelemetry traces for every operation.",
+      "module": null
+    },
+    {
+      "kind": "quality",
+      "name": "eval-and-train",
+      "description": "cx eval and cx train.",
+      "module": "quality"
+    },
+    {
+      "kind": "conformance",
+      "name": "conformance-kit",
+      "description": "cx conformance against any provider.",
+      "module": "conformance"
+    }
+  ],
+  "modules": [
+    {
+      "name": "vector",
+      "title": "Vector Search",
+      "description": "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "onnx",
+      "title": "Small Models",
+      "description": "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "train",
+      "title": "Embedding Fine-Tuning",
+      "description": "Fine-tune the embedding model on your own knowledge with cx train.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "postgres",
+      "title": "PostgreSQL Store",
+      "description": "Keep spaces in PostgreSQL with pgvector, for production and many replicas.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "qdrant",
+      "title": "Qdrant Store",
+      "description": "Keep spaces in Qdrant for large vector collections, filtered before scoring.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "nats",
+      "title": "NATS Events",
+      "description": "Take document changes in over NATS, and stream audit records out as CloudEvents.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "tiktoken",
+      "title": "Exact Token Counts",
+      "description": "Count tokens with OpenAI's tokenizer, so token budgets are exact.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "multilingual",
+      "title": "Multilingual Search",
+      "description": "Snowball stemming, so keyword search works beyond English.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "docling",
+      "title": "PDF and Office Parsing",
+      "description": "Layout-aware parsing of PDF and Word files with Docling, in process.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "documents",
+      "title": "PDF and Word Text",
+      "description": "Reads the text of PDF (page by page) and Word files, with no models.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "presidio",
+      "title": "Presidio PII Detection",
+      "description": "Find names, addresses and other personal data with Microsoft Presidio, then redact it.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "quality",
+      "title": "Retrieval Evaluation",
+      "description": "Score retrieval against a golden set with cx eval, and gate CI on it.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "conformance",
+      "title": "Conformance Kit",
+      "description": "Check any context provider for discovery, schemas, errors, auth and isolation.",
+      "version": "0.1.0"
+    }
+  ]
+}
