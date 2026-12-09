@@ -7,14 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- The `deploy` workflow passes the repository variable `PORT` to the gateway, and its health check follows it.
-
 ## [0.1.0] - 2026-12-09
 
 ### Added
 - On a phone or a narrow window the rail becomes a hamburger menu: one drawer with every section and its pages.
 - `GATEWAY_VALUES` holds a file or the text of `values.yaml` itself.
+- The `deploy` workflow passes the repository variable `PORT` to the gateway, and its health check follows it.
 
 ### Changed
 - Notifications open at the top right, below the header, with a colored icon, a title and a close button. Errors stay
