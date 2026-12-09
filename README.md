@@ -9,7 +9,7 @@
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.3-blue" alt="Version 0.0.3">
+  <img src="https://img.shields.io/badge/version-0.0.4-blue" alt="Version 0.0.4">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python 3.11 or newer">
   <img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP over streamable HTTP">
   <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0 license">
@@ -42,7 +42,7 @@ docker run -p 8080:8080 \
   -e QDRANT_URL=https://qdrant.example.com:6333 \
   -e QDRANT_API_KEY=*** \
   -v data:/data \
-  ghcr.io/context2/contextgw:0.0.3
+  ghcr.io/context2/contextgw:0.0.4
 ```
 
 Or try it with local PostgreSQL and Qdrant:
@@ -93,7 +93,7 @@ the console's Marketplace page when you need it, so the core install stays small
 
 ## Status
 
-Version 0.0.3. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
+Version 0.0.4. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
 
 ## Contributing
 

@@ -57,7 +57,7 @@ With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@p
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"` and `"version":"0.0.3"`.
+The result contains `"status":"ok"` and `"version":"0.0.4"`.
 
 `cx` with no command also starts the server.
 

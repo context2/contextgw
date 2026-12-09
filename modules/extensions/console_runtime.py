@@ -1,9 +1,9 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """What the console can run and tune beyond spaces, models and guardrails: the runtime settings (result limits, the
 cache, background sync, the keyword analyzer, freshness, memory and versions), syncing on demand, every agent's memories
-and token usage, the golden-set evaluation and the conformance kit.
+and token usage, recent traces, the golden-set evaluation and the conformance kit.
 
-Infrastructure (NATS, PostgreSQL, Qdrant) and telemetry (the bundled OpenTelemetry Collector and Jaeger) are set before
+Infrastructure (NATS, PostgreSQL, Qdrant) and telemetry (the OpenTelemetry Collector inside the image) are set before
 the gateway starts, in cx.yaml and the compose file, and are never changed here. Settings apply at once and outlast a
 restart."""
 
@@ -23,6 +23,7 @@ from cx.api.v1 import schemas as rq
 from cx.core.config import Config
 from cx.core.model import CXError
 from cx.db.models import configure
+from cx.extensions import telemetry
 from cx.extensions.console_spaces import read_file, save_setting
 from cx.guardrails import identity
 from cx.guardrails.content import guard
@@ -215,6 +216,31 @@ def console_forget(ctx: Context, p, req: ForgetMemories) -> dict:
 
 
 # Quality: the golden set and the conformance kit
+
+class TraceList(rq.Request):
+    limit: int = Field(200, ge=1, le=1000)
+
+
+class TraceRef(rq.Request):
+    trace_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
+
+
+@operation(TraceList)
+def console_traces(ctx: Context, p, req: TraceList) -> dict:
+    """Recent traces this gateway handled, newest first; the console's own calls are left out."""
+    ctx.require_admin(p)
+    return {"traces": telemetry.traces(req.limit, hidden=("cx.console_", "cx.admin_"))}
+
+
+@operation(TraceRef)
+def console_trace(ctx: Context, p, req: TraceRef) -> dict:
+    """One trace's spans, timed from its start."""
+    ctx.require_admin(p)
+    found = telemetry.trace_spans(req.trace_id)
+    if not found:
+        raise CXError("not_found", f"trace '{req.trace_id}' is not held by this gateway")
+    return {"trace_id": req.trace_id, "spans": found}
+
 
 class EvaluateRequest(rq.Request):
     k: int = Field(5, ge=1, le=50)

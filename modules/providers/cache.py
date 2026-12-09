@@ -9,6 +9,8 @@ import threading
 
 from cachetools import TTLCache
 
+from cx.extensions import telemetry
+
 log = logging.getLogger("cx")
 GENERATION = "contextgw:cache:generation"
 
@@ -47,7 +49,9 @@ class ValkeyCache:
 
     def get(self, key: str) -> dict | None:
         try:
-            found = self.db.get(self._key(key))
+            with telemetry.span("cx.cache.get") as span:
+                found = self.db.get(self._key(key))
+                span.set_attribute("hit", found is not None)
         except Exception as e:
             log.warning("result cache unavailable: %s", type(e).__name__)
             return None

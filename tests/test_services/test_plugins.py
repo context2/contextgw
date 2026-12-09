@@ -252,8 +252,10 @@ def test_operations_emit_spans(ctx):
         ctx.search(DEV, {"query": "deploy"})
     finally:
         telemetry._tracer = trace.get_tracer("cx")
-    [span] = exporter.get_finished_spans()
-    assert span.name == "cx.search" and span.attributes["agent"] == "dev-assistant"
+    finished = {s.name: s for s in exporter.get_finished_spans()}
+    span = finished["cx.search"]
+    assert span.attributes["agent"] == "dev-assistant"
+    assert finished["cx.store.keyword"].parent.span_id == span.context.span_id  # the store's work is a child span
 
 
 # Marketplace modules

@@ -72,7 +72,8 @@ jobs:
         with: { context: ., load: true, tags: "contextgw:local" }
       - name: The image starts its bundled services and refuses to run without a database
         run: |
-          docker run --rm --entrypoint sh contextgw:local -c 'valkey-server --version && nats-server --version && opa version'
+          docker run --rm --entrypoint sh contextgw:local -c 'valkey-server --version && nats-server --version && opa version && otelcol --version'
+          docker run --rm -e OTLP_ENDPOINT=http://collector.example:4318 --entrypoint otelcol contextgw:local validate --config /etc/contextgw/otel/collector.yaml
           set +e; timeout 120 docker run --rm contextgw:local > log 2>&1; code=$?; set -e
           cat log; test "$code" = 1 && grep -q "set DB_DSN and QDRANT_URL" log
 

@@ -16,6 +16,7 @@ import {
   PiStackLight,
   PiStorefrontLight,
   PiTableLight,
+  PiTreeStructureLight,
 } from 'react-icons/pi';
 import { Plus, Search } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -36,6 +37,7 @@ import Settings from './pages/Settings';
 import SignIn from './pages/SignIn';
 import Spaces from './pages/Spaces';
 import TablesPage from './pages/Tables';
+import Traces from './pages/Traces';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
 import { AccountMenu, Brand, DocsLink, Sidebar, ThemeToggle } from './ui/Shell';
@@ -53,6 +55,7 @@ const PAGES: {
   { id: 'guardrails', label: 'Guardrails', icon: PiShieldCheckLight, page: Guardrails, group: 'security' },
   { id: 'access', label: 'Access', icon: PiKeyLight, page: Access, group: 'security' },
   { id: 'audit', label: 'Audit log', icon: PiScrollLight, page: Audit, group: 'observe' },
+  { id: 'traces', label: 'Traces', icon: PiTreeStructureLight, page: Traces, group: 'observe' },
   { id: 'quality', label: 'Quality', icon: PiGaugeLight, page: Quality, group: 'observe' },
   { id: 'marketplace', label: 'Marketplace', icon: PiStorefrontLight, page: Marketplace, group: 'admin', keep: true },
   { id: 'models', label: 'Models', icon: PiBrainLight, page: ModelsPage, group: 'admin' },

@@ -25,9 +25,9 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 
 ## The image
 
-`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.3`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
+`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.4`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
 
-- It runs the gateway plus Valkey, NATS and Open Policy Agent. Those three listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
+- It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
 - It listens on port 8080. Container arguments are passed to `cx` (default `serve`).
 - `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow` are set. Override each to use an external service.
@@ -41,7 +41,7 @@ docker run -p 8080:8080 \
   -e QDRANT_URL=https://qdrant.example.com:6333 \
   -e QDRANT_API_KEY=*** \
   -v data:/data \
-  ghcr.io/context2/contextgw:0.0.3
+  ghcr.io/context2/contextgw:0.0.4
 ```
 
 There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export traces. See [Observability](../administrator/observability.md).
@@ -51,7 +51,6 @@ There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export 
 | Port | Service |
 |---|---|
 | 8080 | `cx`: REST (`/cx/v1`), MCP (`/mcp`), A2A (`/a2a`) and the console (`/console`) |
-| 16686 | Jaeger trace UI (Compose, profile `tracing`) |
 
 ## Before production
 
@@ -59,4 +58,4 @@ There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export 
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.0.3. APIs and configuration may change before 1.0.
+Context Gateway is at version 0.0.4. APIs and configuration may change before 1.0.

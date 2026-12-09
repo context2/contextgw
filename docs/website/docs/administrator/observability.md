@@ -9,7 +9,7 @@ curl -s localhost:8080/cx/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.0.3", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
+{"status": "ok", "version": "0.0.4", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
 ```
 
 No token is needed. `postgres` and `qdrant` report each database. `events` appears when NATS is configured. Optional components report their state (for example `events: connecting` or `connected`), so orchestrators can wait for readiness.
@@ -58,14 +58,17 @@ telemetry:
 - Traces go to `/v1/traces` and logs to `/v1/logs`. The service name is `cx`.
 - OpenTelemetry is part of the base install.
 
-## Jaeger for development
+## Traces in the console
 
-The image has no OpenTelemetry Collector and no Jaeger. With `OTLP_ENDPOINT` set, the gateway exports OTLP straight to it; unset, traces stay local. `deploy/compose.yaml` has Jaeger under the optional `tracing` profile:
+The console's **Traces** page (Observability) lists the requests this gateway handled recently: operation, agent, status, span count and duration. Open one to see its spans as a waterfall: the operation, then the store's keyword search, the Qdrant vector search, the row lookup and the cache, each with its attributes. An audit record's trace ID links to its trace.
 
-```bash
-OTLP_ENDPOINT=http://jaeger:4318 docker compose -f deploy/compose.yaml --profile local --profile tracing up
-open http://localhost:16686      # Jaeger UI
-```
+- Each gateway keeps its latest 5,000 spans in memory, so the page shows what that replica handled since it started. For a cluster-wide history, forward traces with `OTLP_ENDPOINT`.
+- The console's own calls are left out.
+- Span attributes never hold content, queries or tokens.
+
+## The bundled collector
+
+The image carries the OpenTelemetry Collector. When `OTLP_ENDPOINT` is set, the entrypoint starts it on `127.0.0.1:4318`, points the gateway at it, and the collector batches and forwards traces and audit events to `OTLP_ENDPOINT`. Unset, the collector does not run and traces stay in the console. Its configuration is `/etc/contextgw/otel/collector.yaml`; mount your own over it to add backends, headers or sampling.
 
 To send the audit trail to your own system, point `OTLP_ENDPOINT` at your collector and route the `cx.audit` log events there.
 

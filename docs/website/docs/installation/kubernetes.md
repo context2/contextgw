@@ -104,7 +104,7 @@ The database no longer limits the gateway to one replica, but Valkey and NATS ar
 kubectl -n contextgw logs deploy/contextgw
 ```
 
-There is no collector or Jaeger in the spec. Set `OTLP_ENDPOINT` on the Deployment to your OpenTelemetry collector to export traces.
+Recent traces are on the console's Traces page; each pod shows the requests it handled. Set `OTLP_ENDPOINT` on the Deployment and the collector inside the image forwards traces to your backend.
 
 ## Change the policy
 
