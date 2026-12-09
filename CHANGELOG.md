@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   readable text and a small close button.
 - Installing or updating a module from the Marketplace or the Modules page starts at once, with the button showing
   progress, and ends in a notification. There is no dialog to confirm first.
+- The expanded desktop menu uses the same icons as the collapsed rail.
 
 ### Added
 - A module's page in the Marketplace has an Uninstall module button; it asks before it removes anything.
