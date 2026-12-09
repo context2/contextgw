@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { Beam } from './Beam';
 import { PluginIcon } from './PluginIcon';
 
-export interface FlowLayer { id: string; title: string; detail: string; icon: string }
+interface FlowLayer { id: string; title: string; detail: string; icon: string }
 
 const ROW = 76;
 const WIDTH = 320;

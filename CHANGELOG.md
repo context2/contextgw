@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed, one 16px icon size and a soft focus ring. Inputs, icon buttons, segmented controls and menus follow.
 - The refresh buttons are gone from the lists and the Overview; pages reload after an action.
 - The sidebar text is smaller, in the expanded menu and on a phone.
+- Unused code is removed from the console: the notifications package, the styles of the old Marketplace cards, an unused
+  icon and unused exports.
 - Every `deploy` starts clean: the previous container and its log are removed, the new container starts, and older gateway
   images are deleted. A deploy no longer leaves a container running when the image and configuration are unchanged. The
   downloaded models stay in `/var/lib/contextgw/cache` on the host, and the health check waits up to ten minutes.

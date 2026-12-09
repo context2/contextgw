@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
 
-export interface Party { id: string; label: string; count: number }
+interface Party { id: string; label: string; count: number }
 const ROW = 58;
 const WIDTH = 200;
 

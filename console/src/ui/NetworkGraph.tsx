@@ -6,7 +6,7 @@ import { type PointerEvent, useEffect, useId, useMemo, useRef, useState } from '
 import { Plus, RotateCcw, Search } from '../icons';
 import { Beam } from './Beam';
 
-export type NodeKind = 'space' | 'document' | 'section' | 'entity';
+type NodeKind = 'space' | 'document' | 'section' | 'entity';
 export interface GraphNode { id: string; kind: NodeKind; label: string }
 export interface GraphEdge { from: string; to: string; kind: 'contains' | 'link' | 'mention' }
 
