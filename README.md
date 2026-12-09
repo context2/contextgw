@@ -1,8 +1,6 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/website/static/img/logo-dark.svg">
-    <img src="docs/website/static/img/logo-light.svg" width="40" height="40" align="center" alt="">
-  </picture>
+  <img src="docs/website/static/img/logo-light.svg#gh-light-mode-only" width="40" height="40" align="absmiddle" alt="">
+  <img src="docs/website/static/img/logo-dark.svg#gh-dark-mode-only" width="40" height="40" align="absmiddle" alt="">
   Context Gateway
 </h1>
 
