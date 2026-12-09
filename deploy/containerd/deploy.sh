@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs as root on the containerd host: replaces the contextgw container only when the image or its configuration
-# changed, then mints a token. The configuration, when there is one, is passed to the gateway as GATEWAY_VALUES.
+# Runs as root on the containerd host: removes the previous contextgw container, its log and its old images, starts the
+# container from the image given, then mints a token. The configuration, when there is one, is passed to the gateway as GATEWAY_VALUES.
 set -euo pipefail
 
 image=$1
@@ -36,22 +36,21 @@ if [ -s "$config_file" ]; then
   # A configuration the gateway cannot read stops the deploy here, while the old container still runs
   ctr run --rm "${config_args[@]}" "$image" "check-$$" cx check || { echo "GATEWAY_VALUES is not a valid configuration; nothing was changed"; exit 1; }
 fi
-running=$(ctr containers info "$name" 2>/dev/null | grep -o '"contextgw.digest": "[^"]*"' | cut -d'"' -f4 || true)
+# Every deploy starts clean: the old container and its log go, then the new one starts. The data is in the bucket or the
+# database, not in the container.
+status=updated
+stop
+if ctr containers info "$name" >/dev/null 2>&1; then ctr containers delete "$name"; fi
+: > /var/log/contextgw.log
+ctr run --detach --net-host --env-file "$env_file" ${config_args[@]+"${config_args[@]}"} \
+  --label "contextgw.digest=$digest" --label "contextgw.config=$config_hash" \
+  --log-uri file:///var/log/contextgw.log "$image" "$name"
+echo "$name started from $image ($digest)"
 
-running_config=$(ctr containers info "$name" 2>/dev/null | grep -o '"contextgw.config": "[^"]*"' | cut -d'"' -f4 || true)
-
-if [ "$running" = "$digest" ] && [ "$running_config" = "$config_hash" ] && [ "$(state)" = RUNNING ]; then
-  status=unchanged
-  echo "$name already runs $image ($digest) with this configuration"
-else
-  status=updated
-  stop
-  if ctr containers info "$name" >/dev/null 2>&1; then ctr containers delete "$name"; fi
-  ctr run --detach --net-host --env-file "$env_file" ${config_args[@]+"${config_args[@]}"} \
-    --label "contextgw.digest=$digest" --label "contextgw.config=$config_hash" \
-    --log-uri file:///var/log/contextgw.log "$image" "$name"
-  echo "$name started from $image ($digest)"
-fi
+# Older gateway images are not needed any more
+ctr images ls -q | grep '^ghcr.io/context2/contextgw:' | grep -vxF "$image" | while read -r old; do
+  ctr images rm "$old" >/dev/null && echo "removed $old"
+done || true
 
 for _ in $(seq 120); do
   if curl -fsS "http://127.0.0.1:$port/cx/v1/health" >/dev/null 2>&1; then break; fi
