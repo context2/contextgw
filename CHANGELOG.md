@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Redesigned the web console: new header and sidebar, light and dark themes, a live traffic map on Overview, an interactive
   knowledge graph, a guardrail layer diagram, card views, and new plugin and interface icons.
 - Recoloured the logo and documentation site to match.
+- The documentation site is a hub: search and quickstarts on the home page, a sidebar per area, and a Plugin Hub with a
+  page per plugin that replaces the Marketplace and Connectors pages. It moves to contextgw.cxt2.xyz.
 - Rebuilt the documentation site: new home page, regrouped sidebar, icon cards and gradient diagrams.
 - Headline figures on Overview, Agents and Graph share one summary card.
 - Browser tabs show the page name only; the home pages show CXT2 Context Gateway.
@@ -22,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The connection method tiles on Connect wrapped their text unevenly.
+- Hovering a card drew a second ring inside its border.
 - Connect and the documentation home show the official MCP and A2A marks.
 - A space's Guardrails tab showed a loading placeholder forever when the space had no overrides.
 
