@@ -1,30 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The dialogs for installing, updating and removing a module, and the call behind them.
+// Installing and updating run at once; removing a module asks first. The call behind them.
 import { api, type Modules } from '../api';
-import { type ConfirmState, announce } from '../ui';
+import { type ConfirmState, announce, toast } from '../ui';
 import { PluginIcon } from './PluginIcon';
 
 export type ModuleExtra = Modules['extras'][number];
-
-const list = (items: string[], none: string) => (items.length ? items.join(', ') : none);
-
-export function installState(x: ModuleExtra, update: boolean, run: () => Promise<unknown>): ConfirmState {
-  const version = x.latest ?? x.version;
-  return {
-    icon: <PluginIcon name={x.name} kind="connector" size={44} />,
-    title: `${update ? 'Update' : 'Install'} the ${x.title} module?`,
-    subtitle: [version && `Version ${version}`, update && x.version && `from ${x.version}`].filter(Boolean).join(' · ') || undefined,
-    body: 'The module is downloaded from the marketplace, checked against its published hash and installed on this server. '
-      + 'This can take a minute, and it stays installed.',
-    details: [
-      ['Adds', list(x.enables, 'Nothing by itself')],
-      ['Needs', list(x.packages, 'No extra packages')],
-      ['Restart', update && x.version ? 'May be needed after an update' : 'Not needed'],
-    ],
-    label: update ? 'Update' : 'Install',
-    run,
-  };
-}
 
 export function uninstallState(x: ModuleExtra, run: () => Promise<unknown>): ConfirmState {
   return {
@@ -43,4 +23,13 @@ export async function moduleCall(path: 'install' | 'update' | 'uninstall', body:
   const done = await api<{ restart_required?: boolean }>(`/admin/console/modules/${path}`, 'POST', body);
   announce(success);
   return done;
+}
+
+/** The same call without a dialog behind it: a failure is reported as a notification. */
+export async function moduleNow(path: 'install' | 'update', body: object, success: string, failure: string) {
+  try {
+    return await moduleCall(path, body, success);
+  } catch (e) {
+    toast('error', (e as Error).message, failure);
+  }
 }

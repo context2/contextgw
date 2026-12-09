@@ -3,8 +3,8 @@ import { Alert, Badge, Button, Code, Group, Progress, Select, Stack, Text, Toolt
 import { Download, Package, Trash } from '../icons';
 import { useState } from 'react';
 import { type Modules as View, useApi } from '../api';
-import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ListShell, useListing } from '../ui';
-import { installState, moduleCall, uninstallState } from '../ui/moduleDialog';
+import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ListShell, toast, useListing } from '../ui';
+import { moduleCall, moduleNow, uninstallState } from '../ui/moduleDialog';
 import { displayName } from '../ui/names';
 import { RestartBanner } from '../ui/restart';
 import { RANK, STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
@@ -22,19 +22,20 @@ export function ModulesPanel() {
   const run = async (extra: Extra, path: 'install' | 'update' | 'uninstall', body: object, success: string) => {
     setInstalling(extra.name);
     try {
-      const done = await moduleCall(path, body, success);
-      if (done.restart_required) setRestart(true);
-    } finally {  // a failure goes on to the dialog, which shows it
+      const done = path === 'uninstall'
+        ? await moduleCall(path, body, success)  // a failure goes on to the dialog, which shows it
+        : await moduleNow(path, body, success, `Could not ${path} ${extra.title}`);
+      if (done?.restart_required) setRestart(true);
+    } finally {
       setInstalling(null);
       view.reload();
     }
   };
   const install = (extra: Extra) => {
     const update = !!extra.version && (outdated(extra) || !!extra.blocked);
-    setConfirm(installState(extra, update, () => (update
-      ? run(extra, 'update', { extra: extra.name }, `Updated the ${extra.title} module to ${extra.latest}`)
-      : run(extra, 'install', { extra: extra.name, version: extra.latest ?? undefined },
-        `Installed the ${extra.title} module${extra.latest ? ` ${extra.latest}` : ''}`))));
+    if (update) return run(extra, 'update', { extra: extra.name }, `Updated the ${extra.title} module to ${extra.latest}`);
+    return run(extra, 'install', { extra: extra.name, version: extra.latest ?? undefined },
+      `Installed the ${extra.title} module${extra.latest ? ` ${extra.latest}` : ''}`);
   };
   const uninstall = (extra: Extra) => setConfirm(uninstallState(extra, () =>
     run(extra, 'uninstall', { extra: extra.name }, `Uninstalled the ${extra.title} module`)));
@@ -105,10 +106,15 @@ export function ModulesPanel() {
             )}
             {x.version && (
               <Tooltip label={`In use: ${x.uses.join(', ')}`} disabled={!x.uses.length} multiline w={280}>
+                <span>
                 <Button variant="subtle" color="red" leftSection={<Trash size={13} />}
-                  disabled={busy || installing === x.name || x.uses.length > 0} onClick={() => uninstall(x)}>
+                  disabled={busy || installing === x.name} data-blocked={x.uses.length > 0 || undefined}
+                  onClick={() => (x.uses.length
+                    ? toast('info', `Remove it from ${x.uses.join(', ')} first, then uninstall.`, `${x.title} is in use`)
+                    : uninstall(x))}>
                   Uninstall
                 </Button>
+                </span>
               </Tooltip>
             )}
           </Group>

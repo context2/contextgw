@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Changed
+- Notifications are calmer: a small tinted icon, a bold title (Done, or Something went wrong, unless the message has its own),
+  readable text and a small close button.
+- Installing or updating a module from the Marketplace or the Modules page starts at once, with the button showing
+  progress, and ends in a notification. There is no dialog to confirm first.
+
+### Added
+- A module's page in the Marketplace has an Uninstall module button; it asks before it removes anything.
+
+### Fixed
+- Uninstall looked dead when the module was in use. It now says where the module is used and what to remove it from first.
+- A failed install or update is reported as an error notification instead of leaving the page unchanged.
+
 ## [0.1.0-1] - 2026-12-09
 
 ### Changed
@@ -185,7 +200,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.0-1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/context2/contextgw/compare/v0.1.0-1...v0.1.1
 [0.1.0-1]: https://github.com/context2/contextgw/compare/v0.1.0...v0.1.0-1
 [0.1.0]: https://github.com/context2/contextgw/compare/v0.0.9...v0.1.0
 [0.0.9]: https://github.com/context2/contextgw/compare/v0.0.8...v0.0.9

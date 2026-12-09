@@ -358,13 +358,14 @@ export const matches = (search: string, ...fields: (string | null | undefined)[]
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
 type ToastKind = 'success' | 'error' | 'info';
-const TOAST = { success: ['green', <CircleCheck key="ok" size={16} />], error: ['red', <CircleX key="no" size={16} />],
-  info: ['blue', <Info key="i" size={16} />] } as const;
+const TITLE = { success: 'Done', error: 'Something went wrong', info: 'Note' } as const;
+const TOAST = { success: ['green', <CircleCheck key="ok" size={18} />], error: ['red', <CircleX key="no" size={18} />],
+  info: ['blue', <Info key="i" size={18} />] } as const;
 
 /** The console's one notification: a colored icon, a title when there is one, and a close button. Errors stay longer. */
 export function toast(kind: ToastKind, message: string, title?: string) {
   const [color, icon] = TOAST[kind];
-  notifications.show({ title, message, color, icon, autoClose: kind === 'error' ? 10000 : 4000, className: 'toast' });
+  notifications.show({ title: title ?? TITLE[kind], message, color, icon, autoClose: kind === 'error' ? 10000 : 4000, className: 'toast' });
 }
 export const announce = (message: string) => toast('success', message);
 
