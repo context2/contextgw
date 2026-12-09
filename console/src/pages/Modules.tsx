@@ -107,7 +107,7 @@ export function ModulesPanel() {
             {x.version && (
               <Tooltip label={`In use: ${x.uses.join(', ')}`} disabled={!x.uses.length} multiline w={280}>
                 <span>
-                <Button variant="subtle" color="red" leftSection={<Trash size={13} />}
+                <Button variant="default" className="btn-danger" leftSection={<Trash size={13} />}
                   disabled={busy || installing === x.name} data-blocked={x.uses.length > 0 || undefined}
                   onClick={() => (x.uses.length
                     ? toast('info', `Remove it from ${x.uses.join(', ')} first, then uninstall.`, `${x.title} is in use`)

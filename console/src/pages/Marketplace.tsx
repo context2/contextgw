@@ -268,7 +268,7 @@ function PluginPage(props: {
   if (use.action === 'models' && usable) actions.push(<Button key="models" variant="default" onClick={() => props.onGo('models')}>Open models</Button>);
   if (props.onUninstall && m.installed) {
     actions.push(
-      <Button key="uninstall" variant="default" color="red" leftSection={<Trash size={14} />} loading={props.installing}
+      <Button key="uninstall" variant="default" className="btn-danger" leftSection={<Trash size={14} />} loading={props.installing}
         disabled={props.busy && !props.installing} onClick={props.onUninstall}>
         Uninstall module
       </Button>,

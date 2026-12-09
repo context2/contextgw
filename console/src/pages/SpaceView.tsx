@@ -373,7 +373,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
             <Text size="sm" fw={500}>Delete space</Text>
             <Text size="sm" c="dimmed">Removes the space and its documents. Agents lose access at once.</Text>
           </div>
-          <Button color="red" variant="light" leftSection={<Trash size={14} />} onClick={() => setConfirm({
+          <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={() => setConfirm({
             title: `Delete ${space.name}?`, label: 'Delete', run: onDelete, danger: true,
             body: `Its ${space.documents.length} documents are removed. Connected systems are not touched.${
               original ? ' You can restore it later from Spaces.' : ''}`,

@@ -150,7 +150,7 @@ export default function AgentsPage() {
               <div key={o.user ?? '-'}>
                 <Group justify="space-between" mb={8}>
                   <Text size="sm" fw={600}>{o.user ? `For ${o.user}` : 'Acting alone'} <Text span c="dimmed" size="xs">{o.memories.length}</Text></Text>
-                  <Button size="compact-xs" variant="subtle" color="red"
+                  <Button size="compact-xs" variant="default" className="btn-danger"
                     onClick={() => askForget({ agent: selected.agent, user: o.user }, `what ${selected.agent} remembers for ${o.user ?? 'itself'}`)}>
                     Forget all
                   </Button>
