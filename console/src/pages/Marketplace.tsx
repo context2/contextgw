@@ -1,18 +1,18 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Card, Group, Select, Skeleton, Stack, Tabs, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { Download, Plus, Store } from '../icons';
+import { Download, Plus, Store, Trash } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PLUGIN_INFO, type PluginInfo } from './pluginInfo';
 import {
-  CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, ListShell, Page, Section, notify,
+  CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, ListShell, Page, Section, notify, toast,
   useGo, useListing,
 } from '../ui';
 import { IdChip } from '../ui/IdChip';
 import { PluginIcon } from '../ui/PluginIcon';
 import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
-import { installState, moduleCall } from '../ui/moduleDialog';
+import { moduleCall, moduleNow, uninstallState } from '../ui/moduleDialog';
 import { ModulesPanel } from './Modules';
 
 type Plugin = View['modules'][number];
@@ -98,13 +98,29 @@ export default function Marketplace({ id }: { id?: string }) {
       add ? `Added ${displayName(plugin.name)} to the guardrails` : `Removed ${displayName(plugin.name)} from the guardrails`);
     if (done) view.refresh();
   };
-  const install = (name: string) => {
+  const install = async (name: string) => {
     const extra = view.data?.extras.find((x) => x.name === name);
     if (!extra) return;
-    setConfirm(installState(extra, false, async () => {
+    setInstalling(name);
+    try {
+      await moduleNow('install', { extra: name, version: extra.latest ?? undefined }, `Installed the ${extra.title} module`,
+        `Could not install ${extra.title}`);
+    } finally {
+      setInstalling(null);
+      view.reload();
+    }
+  };
+  const uninstall = (name: string) => {
+    const extra = view.data?.extras.find((x) => x.name === name);
+    if (!extra) return;
+    if (extra.uses.length) {
+      toast('info', `Remove it from ${extra.uses.join(', ')} first, then uninstall.`, `${extra.title} is in use`);
+      return;
+    }
+    setConfirm(uninstallState(extra, async () => {
       setInstalling(name);
       try {
-        await moduleCall('install', { extra: name }, `Installed the ${extra.title} module`);
+        await moduleCall('uninstall', { extra: name }, `Uninstalled the ${extra.title} module`);
       } finally {  // a failure goes on to the dialog, which shows it
         setInstalling(null);
         view.reload();
@@ -141,6 +157,8 @@ export default function Marketplace({ id }: { id?: string }) {
       <>
         <PluginPage plugin={plugin} canInstall={canInstall} installing={installing === plugin.extra} busy={!!installing}
           onInstall={() => plugin.extra && install(plugin.extra)} onAdd={() => chain(plugin, true)}
+          onUninstall={plugin.extra && view.data?.extras.find((x) => x.name === plugin.extra)?.version
+            ? () => plugin.extra && uninstall(plugin.extra) : undefined}
           onRemove={() => removeFromChain(plugin)} onGo={(page) => go(page)} />
         <Confirm state={confirm} onClose={() => setConfirm(null)} />
       </>
@@ -222,7 +240,7 @@ function PluginAction(props: {
 
 function PluginPage(props: {
   plugin: Plugin; canInstall: boolean; installing: boolean; busy: boolean;
-  onInstall: () => void; onAdd: () => void; onRemove: () => void; onGo: (page: string) => void;
+  onInstall: () => void; onAdd: () => void; onRemove: () => void; onGo: (page: string) => void; onUninstall?: () => void;
 }) {
   const m = props.plugin;
   const about = info(m);
@@ -248,6 +266,14 @@ function PluginPage(props: {
   }
   if (use.action === 'spaces' && usable) actions.push(<Button key="spaces" variant="default" onClick={() => props.onGo('spaces')}>Open spaces</Button>);
   if (use.action === 'models' && usable) actions.push(<Button key="models" variant="default" onClick={() => props.onGo('models')}>Open models</Button>);
+  if (props.onUninstall && m.installed) {
+    actions.push(
+      <Button key="uninstall" variant="default" color="red" leftSection={<Trash size={14} />} loading={props.installing}
+        disabled={props.busy && !props.installing} onClick={props.onUninstall}>
+        Uninstall module
+      </Button>,
+    );
+  }
 
   return (
     <Page title={displayName(m.name)} description={about.summary}
