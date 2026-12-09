@@ -1,6 +1,10 @@
 ---
+mdx:
+  format: mdx
 title: Identity and access
 ---
+
+import Diagram from '@site/src/components/Diagram';
 
 Every call needs a bearer token (`Authorization: Bearer <JWT>`), even behind a gateway. `cx` validates it itself and takes identity only from the signed token, never from headers.
 
@@ -39,16 +43,7 @@ Group and role claims can only produce `group:` and `role:` grants. A claim cann
 
 When a token names a user, two checks must both pass:
 
-```mermaid
-flowchart TB
-    R[Access list on a space or document] --> A{"Does it name<br/>agent:sub or * ?"}
-    R --> U{"Does it name user:sub,<br/>one of the token's groups or roles, or * ?"}
-    A -->|yes| AND{both}
-    U -->|yes| AND
-    AND --> OK[Allowed]
-    A -->|no| NO[Denied]
-    U -->|no| NO
-```
+<Diagram name="access" />
 
 Without a user, the agent's name, groups, roles and `*` are matched together.
 

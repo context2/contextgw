@@ -62,6 +62,7 @@ const DRAWINGS = {
 const PLAIN = ['api', 'sort', 'chunks', 'upload', 'folder'];  // too busy for sparks
 
 const BY_NAME = {
+  'chip-kit': 'chip',
   rest: 'api',
   'secrets-redaction': 'key', 'pii-redaction': 'person', 'presidio-pii': 'person', 'network-pii': 'person',
   'prompt-injection-scan': 'alert', 'injection-classifier': 'alert', 'safety-classifier': 'guard', 'invisible-text': 'hidden',

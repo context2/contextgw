@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   knowledge graph, a guardrail layer diagram, card views, and new plugin and interface icons.
 - Recoloured the logo and documentation site to match.
 - Connector module code moved from `marketplace/modules` to `modules/connectors`.
-- The documentation site is a hub: search and quickstarts on the home page, a sidebar per area, and a Plugin Hub with a
-  page per plugin that replaces the Marketplace and Connectors pages. It moves to contextgw.cxt2.xyz.
+- The documentation site is a hub: an index of every page on the home page, a sidebar per area, and a Marketplace with a
+  page per plugin that takes in the Connectors page. Diagrams are drawn in the site's own style. It moves to contextgw.cxt2.xyz.
 - Headline figures on Overview, Agents and Graph share one summary card.
 - Browser tabs show the page name only; the home pages show CXT2 Context Gateway.
 - Connect shows the official MCP and A2A marks.

@@ -16,7 +16,7 @@ module.exports = {
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'warn',
   markdown: { format: 'detect', mermaid: true, hooks: { onBrokenMarkdownLinks: 'throw' } },
-  plugins: [require.resolve('./src/plugins/plugin-pages.js')],
+  plugins: [require.resolve('./src/plugins/plugin-pages.js'), require.resolve('./src/plugins/docs-index.js')],
   themes: [
     '@docusaurus/theme-mermaid',
     ['@easyops-cn/docusaurus-search-local', { hashed: true, indexBlog: false, docsRouteBasePath: '/docs' }],
@@ -47,7 +47,7 @@ module.exports = {
           { type: 'docSidebar', sidebarId: 'build', label: 'Build and extend' },
         ] },
         { type: 'docSidebar', sidebarId: 'reference', label: 'Reference', position: 'right' },
-        { to: '/plugins', label: 'Plugins', position: 'right' },
+        { to: '/marketplace', label: 'Marketplace', position: 'right' },
         { href: repo, label: 'GitHub', position: 'right' },
         { to: '/docs/get-started/quickstart', label: 'Quickstart', position: 'right', className: 'navbar-cta' },
       ],

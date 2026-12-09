@@ -1,0 +1,67 @@
+.figure {
+  display: flex;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  background: var(--cx-subtle);
+  border: 1px solid var(--cx-border);
+  border-radius: 14px;
+}
+
+.figure > svg {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.box {
+  fill: var(--cx-surface);
+  stroke: var(--cx-edge);
+  stroke-width: 1.5;
+}
+
+.title,
+.sub,
+.label {
+  text-anchor: middle;
+}
+
+.title {
+  fill: var(--cx-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sub {
+  fill: var(--cx-muted);
+  font-size: 11px;
+}
+
+.label {
+  fill: var(--cx-muted);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--cx-subtle);
+  stroke-width: 4px;
+}
+
+/* the same moving gradient as the rest of the site */
+.line {
+  fill: none;
+  stroke: url(#cx-beam);
+  stroke-width: 1.5;
+}
+
+.line[data-dashed] {
+  stroke-dasharray: 5 4;
+}
+
+.head {
+  fill: var(--ifm-color-primary);
+}
+
+.life {
+  stroke: var(--cx-line);
+  stroke-dasharray: 3 5;
+}

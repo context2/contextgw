@@ -19,7 +19,7 @@ export default function PluginPage({ plugin }) {
     <Layout title={plugin.title} description={plugin.description}>
       <main className={`container ${styles.page}`}>
         <div>
-          <nav className={styles.crumbs} aria-label="Breadcrumb"><Link to="/">Home</Link> / <Link to="/plugins">Plugin Hub</Link></nav>
+          <nav className={styles.crumbs} aria-label="Breadcrumb"><Link to="/">Home</Link> / <Link to="/marketplace">Marketplace</Link></nav>
           <div className={styles.head}><PluginIcon name={plugin.name} kind={plugin.kind} size={48} /><h1>{plugin.title}</h1></div>
           <div className={styles.tabs} role="tablist">
             {tabs.map((t) => <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t}</button>)}

@@ -4,6 +4,8 @@ mdx:
 title: Guardrails
 ---
 
+import Diagram from '@site/src/components/Diagram';
+
 import { GuardrailFan } from '@site/src/components/Fan';
 
 Context Gateway applies fixed code rules first and model checks second, on top of access control. Retrieved content is always treated as untrusted data.
@@ -18,12 +20,7 @@ Detectors only flag or redact what they recognise. Published adaptive attacks ev
 
 Content checks run after retrieval, and replies are checked again on the chat passthrough.
 
-```mermaid
-flowchart LR
-    I[Identity] --> A[Authorization] --> L[Request limits] --> R[Retrieval] --> C[Content chain] --> M[Agent or LLM]
-    M -.->|chat passthrough reply| O[Reply checks]
-    S[Sources] -.->|optional quarantine| R
-```
+<Diagram name="guardrails" />
 
 Content guardrails run on the strings returned to a caller (content, metadata, table rows and recalled memories), in the order listed. Redaction happens on the way out: the store keeps the source text. Content flagged as prompt injection is marked, not changed, so the agent decides.
 

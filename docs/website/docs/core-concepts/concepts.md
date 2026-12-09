@@ -1,6 +1,10 @@
 ---
+mdx:
+  format: mdx
 title: Concepts
 ---
+
+import Diagram from '@site/src/components/Diagram';
 
 ## Terms
 
@@ -83,14 +87,7 @@ Entities (from front matter, or found by the `llm` extractor) and links between 
 
 With versioning on (`versions.keep`, 5 by default), every sync that changes a space builds the next version (`v1`, `v2`, and so on).
 
-```mermaid
-flowchart LR
-    A[Active v3] -->|sync with changes| B[Build v4<br/>copy-on-write]
-    B -->|every connector succeeded| C[Activate v4]
-    B -->|a connector failed| D[Discard v4<br/>keep serving v3]
-    C -->|rollback to v3| E[Serve v3, space pinned]
-    E -->|resume| A
-```
+<Diagram name="versions" />
 
 - Readers never see a half-built version. A sync that changes nothing creates no version.
 - A version shares unchanged content with the one before it, so only changed documents take new space.

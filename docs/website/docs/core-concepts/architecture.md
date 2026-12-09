@@ -1,37 +1,14 @@
 ---
+mdx:
+  format: mdx
 title: Architecture
 ---
 
+import Diagram from '@site/src/components/Diagram';
+
 Context Gateway is one process that serves several bindings over a single core. Each operation is implemented once. REST, MCP and A2A only authenticate the caller and pass the request through.
 
-```mermaid
-flowchart TB
-    subgraph Callers
-        AG[Agents and apps]
-        GW[AI or API gateway<br/>optional]
-    end
-    subgraph CX[Context Gateway]
-        B[Bindings<br/>REST /cx/v1, MCP /mcp, A2A /a2a,<br/>chat passthrough]
-        ID[Identity<br/>JWT and JWKS]
-        CORE[Context core<br/>validate, limit, authorize, audit]
-        RET[Retrieval]
-        GR[Guardrail chain]
-        ING[Ingestion pipeline]
-        B --> ID --> CORE --> RET --> GR
-        ING
-    end
-    POL[Space grants<br/>and optional OPA]
-    ST[(Store)]
-    AUD[(Audit log)]
-    SRC[Sources]
-    AG --> B
-    GW --> B
-    CORE --> POL
-    RET --> ST
-    ING --> ST
-    CORE --> AUD
-    SRC --> ING
-```
+<Diagram name="architecture" />
 
 ## Two contracts
 
@@ -42,28 +19,7 @@ The [CXI specification](../reference/specification.md) defines two boundaries:
 
 ## Request flow
 
-```mermaid
-sequenceDiagram
-    participant A as Agent
-    participant B as Binding
-    participant C as Context core
-    participant P as Policy
-    participant S as Store
-    participant G as Guardrails
-    A->>B: search request with bearer token
-    B->>B: validate signature, issuer, audience, expiry
-    B->>C: principal and request
-    C->>C: rate limit and quota check, validate input
-    C->>P: which spaces may this principal read?
-    P-->>C: allowed spaces
-    C->>S: query scoped to spaces and grants
-    S-->>C: visible candidates
-    C->>C: rank, rerank, diversify, expand
-    C->>G: content and metadata
-    G-->>C: redacted text and flags, cut to token budget
-    C->>C: write audit record
-    C-->>A: cited results
-```
+<Diagram name="search" />
 
 [Retrieval](retrieval.md) describes the ranking steps. [Identity and access](identity-and-access.md) describes authentication and authorization.
 
@@ -120,11 +76,7 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 
 ## Ingestion
 
-```mermaid
-flowchart LR
-    C[Connector] --> P[Parser<br/>by content type] --> CH[Chunker<br/>per space] --> E[Enrich<br/>context, links, summary] --> EM[Embedder<br/>optional] --> S[(Store)]
-    PUSH[ingest API or NATS] --> P
-```
+<Diagram name="ingestion" />
 
 - Sync runs at startup, every `pipeline.sync_interval` seconds, on a signed webhook, on `cx reindex`, and when an admin asks for it.
 - Sync is incremental: unchanged documents are skipped, and access-list changes apply on the next sync.

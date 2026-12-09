@@ -1,28 +1,16 @@
 ---
+mdx:
+  format: mdx
 title: Retrieval
 ---
+
+import Diagram from '@site/src/components/Diagram';
 
 This page explains how `cx` turns a question into cited passages. For request fields and examples, see [Search](../userguide/search.md) and [Augment](../userguide/augment.md).
 
 ## Search pipeline
 
-```mermaid
-flowchart TB
-    Q[Query] --> SC[Resolve readable spaces]
-    SC --> CA{Cached?}
-    CA -->|yes| OUT[Results]
-    CA -->|no| KW[Keyword search BM25]
-    CA -->|no| VE[Vector search]
-    KW --> F[Reciprocal rank fusion]
-    VE --> F
-    F --> FR[Freshness boost]
-    FR --> RR[Reranker, if any]
-    RR --> M[Diversity MMR]
-    M --> D[De-duplicate and cap per document]
-    D --> EX[Expand neighbours]
-    EX --> G[Guardrails and token budget]
-    G --> OUT
-```
+<Diagram name="retrieval" />
 
 Access filtering happens inside the keyword and vector queries, before any scoring.
 
