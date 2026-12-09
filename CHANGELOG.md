@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-1] - 2026-12-09
+
+### Changed
+- The browser tab of the home pages reads Context Gateway, without CXT2.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
@@ -180,7 +185,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.0-1...HEAD
+[0.1.0-1]: https://github.com/context2/contextgw/compare/v0.1.0...v0.1.0-1
 [0.1.0]: https://github.com/context2/contextgw/compare/v0.0.9...v0.1.0
 [0.0.9]: https://github.com/context2/contextgw/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/context2/contextgw/compare/v0.0.7...v0.0.8

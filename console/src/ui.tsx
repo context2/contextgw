@@ -13,7 +13,7 @@ export const useGo = () => useContext(Navigation);
 export function useTitle(title: string) {
   useEffect(() => {
     // The landing pages carry the product name; every other tab carries only its page
-    document.title = title === 'Overview' || title === 'Sign in' ? 'CXT2 Context Gateway' : title;
+    document.title = title === 'Overview' || title === 'Sign in' ? 'Context Gateway' : title;
   }, [title]);
 }
 

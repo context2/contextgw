@@ -32,7 +32,7 @@ export default function Home() {
     if (text) history.push(`${search}?q=${encodeURIComponent(query.trim())}`);
   };
   return (
-    <Layout title="CXT2 Context Gateway" description="Documentation for CXT2 Context Gateway: permission-aware, cited and guardrailed context for AI agents.">
+    <Layout title="Context Gateway" description="Documentation for CXT2 Context Gateway: permission-aware, cited and guardrailed context for AI agents.">
       <header className={styles.hero}>
         <div className="container">
           <h1>Context Gateway documentation</h1>
