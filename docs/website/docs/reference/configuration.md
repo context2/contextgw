@@ -2,12 +2,12 @@
 title: Configuration
 ---
 
-One YAML file, `cx.yaml`, declares the spaces, the identity provider and each plug point. This page lists every key.
+One YAML file, `values.yaml`, declares the spaces, the identity provider and each plug point. This page lists every key.
 
 ## Which file is used
 
-1. The file given with `-c` / `--config` or `GATEWAY_CONFIG`. The value may instead be the YAML text itself, when it spans several lines or starts with `{`; relative paths in it resolve against the working directory.
-2. Otherwise `./cx.yaml`, if it exists.
+1. The file given with `-c` / `--config` or `GATEWAY_VALUES`. The value may instead be the YAML text itself, when it spans several lines or starts with `{`; relative paths in it resolve against the working directory.
+2. Otherwise `./values.yaml`, if it exists.
 3. Otherwise the built-in defaults.
 
 A configuration that cannot be read stops the gateway with the problem on standard error. `cx check` does the same reading and exits, so a deploy can test a configuration first.
@@ -25,7 +25,7 @@ A configuration that cannot be read stops the gateway with the problem on standa
 | Omitted or `null` keys | Take the default in the tables below |
 
 :::note
-**Default** below means the value used when your file omits the key. The `cx.yaml` shipped in the repository sets only
+**Default** below means the value used when your file omits the key. The `values.yaml` shipped in the repository sets only
 `identity`, `admin` and `spaces`; everything else takes these defaults.
 :::
 
@@ -182,7 +182,7 @@ use `[group:admins]`. A file without the key closes the admin API.
 Set `console.allow_install: true` only if admins should be able to install modules.
 
 Changes made in the console (spaces, guardrails, identity, authorization, limits, models and runtime settings) are
-saved to `spaces_file` and, while the console is enabled, replace the values from `cx.yaml` at startup. `cx.yaml` is never rewritten.
+saved to `spaces_file` and, while the console is enabled, replace the values from `values.yaml` at startup. `values.yaml` is never rewritten.
 :::
 
 ## spaces

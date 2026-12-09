@@ -42,13 +42,13 @@ jobs:
 
       - name: Configuration
         env:
-          GATEWAY_CONFIG: ${{ vars.GATEWAY_CONFIG }}
+          GATEWAY_VALUES: ${{ vars.GATEWAY_VALUES }}
         run: |
-          # The GATEWAY_CONFIG repository variable is the text of cx.yaml. Without it the image's own cx.yaml applies.
-          if [ -n "${GATEWAY_CONFIG//[[:space:]]/}" ]; then
-            printf '%s\n' "$GATEWAY_CONFIG" | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/cx.yaml'
+          # The GATEWAY_VALUES repository variable is the text of values.yaml. Without it the image's own values.yaml applies.
+          if [ -n "${GATEWAY_VALUES//[[:space:]]/}" ]; then
+            printf '%s\n' "$GATEWAY_VALUES" | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/values.yaml'
           else
-            sudo rm -f /etc/contextgw/cx.yaml
+            sudo rm -f /etc/contextgw/values.yaml
           fi
 
       - name: Run or update contextgw

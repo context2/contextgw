@@ -16,7 +16,7 @@ console:
   allow_install: true  # admins install and uninstall modules ; false turns it off
   marketplace: https://modules.example.com   # optional: install versioned modules from this bucket
   path: console/dist
-  spaces_file: .cx/spaces.yaml       # console changes, in the data directory; cx.yaml is never rewritten
+  spaces_file: .cx/spaces.yaml       # console changes, in the data directory; values.yaml is never rewritten
   uploads_dir: .cx/uploads                   # uploaded files, a folder per space
   files_root: .                              # folder sources must be inside this folder
 ```
@@ -69,7 +69,7 @@ See [Knowledge spaces](../userguide/spaces.md#manage-spaces-in-the-console), [up
 
 - A change that would refuse the admin making it, by token or admin grant, is rejected.
 - URLs with passwords, and secrets, are accepted only as `env:NAME` references.
-- The console never shows `cx.yaml`: it is the starting configuration.
+- The console never shows `values.yaml`: it is the starting configuration.
 
 ## Runtime
 
@@ -86,7 +86,7 @@ See [Knowledge spaces](../userguide/spaces.md#manage-spaces-in-the-console), [up
 | `versions_keep` | 0 to 100 |
 | `golden` | A golden set file on the host |
 
-Storage, NATS and OpenTelemetry are set in `cx.yaml` and the deployment, not here.
+Storage, NATS and OpenTelemetry are set in `values.yaml` and the deployment, not here.
 
 ## Quality
 

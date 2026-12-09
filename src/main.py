@@ -16,12 +16,12 @@ from cx.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
-ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="GATEWAY_CONFIG")]
+ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="GATEWAY_VALUES")]
 
 
-# -c and GATEWAY_CONFIG take a file or the YAML text itself; with neither, config.load reads ./cx.yaml.
+# -c and GATEWAY_VALUES take a file or the YAML text itself; with neither, config.load reads ./values.yaml.
 @app.callback(invoke_without_command=True)
-def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./cx.yaml if present, else built-in defaults
+def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./values.yaml if present, else built-in defaults
     truststore.inject_into_ssl()  # every outbound TLS call trusts the OS certificate store, as company proxies need
     if ctx.invoked_subcommand == "conformance":  # checks a remote provider: no local configuration
         return

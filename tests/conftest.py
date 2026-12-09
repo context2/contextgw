@@ -46,7 +46,7 @@ def cfg(tmp_path):
     """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection."""
     keys = tmp_path / "keys"
     security.ensure_dev_keys(keys)
-    base = config.load(ROOT / "cx.yaml")
+    base = config.load(ROOT / "values.yaml")
     with scratch(replace(base, dsn=DSN, qdrant_url=QDRANT)) as isolated:
         yield replace(isolated, jwks=str(keys / "jwks.json"), audit=str(tmp_path / "audit.jsonl"),
                       embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly

@@ -98,7 +98,7 @@ Run `cx rollback <space> --to <version>`, fix the source, then `cx resume <space
 
 ### How do I add a plug-in?
 
-Write a class that follows the interface and name it as `package.module:Class` in `cx.yaml`. See [Plug-ins](developers/plugins.md).
+Write a class that follows the interface and name it as `package.module:Class` in `values.yaml`. See [Plug-ins](developers/plugins.md).
 
 ### How do I check another provider against CXI?
 

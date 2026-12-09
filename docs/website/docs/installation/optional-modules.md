@@ -2,7 +2,7 @@
 title: Optional modules
 ---
 
-The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `cx.yaml`. Anything not configured is not loaded.
+The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `values.yaml`. Anything not configured is not loaded.
 
 There are two kinds of module:
 

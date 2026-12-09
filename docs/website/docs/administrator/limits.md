@@ -41,7 +41,7 @@ curl -s localhost:8080/cx/v1/usage -H "Authorization: Bearer $TOKEN"
 
 `cache_ttl` caches search results. Entries are keyed by the request and the caller's grants, so callers never share one. Any sync or ingest change clears the cache.
 
-With `cache_store` set (`cx.yaml` uses `env:VALKEY_URL`), results are cached in Valkey and shared by replicas. Changes invalidate every entry through a generation counter. A Valkey outage counts as a cache miss, never an error. Without `cache_store`, the cache is in the process, up to 1024 entries.
+With `cache_store` set (`values.yaml` uses `env:VALKEY_URL`), results are cached in Valkey and shared by replicas. Changes invalidate every entry through a generation counter. A Valkey outage counts as a cache miss, never an error. Without `cache_store`, the cache is in the process, up to 1024 entries.
 
 ## Fixed bounds
 
@@ -57,6 +57,6 @@ With `cache_store` set (`cx.yaml` uses `env:VALKEY_URL`), results are cached in 
 
 ## Change at runtime
 
-In the console, the Guardrails page edits `rate_per_minute`, `tokens_per_day` and `rate_store`; the Runtime page edits result limits and `cache_ttl`. `user_rate_per_minute` is set in `cx.yaml` only. Saved settings replace the starting ones at startup. See [Console](console.md).
+In the console, the Guardrails page edits `rate_per_minute`, `tokens_per_day` and `rate_store`; the Runtime page edits result limits and `cache_ttl`. `user_rate_per_minute` is set in `values.yaml` only. Saved settings replace the starting ones at startup. See [Console](console.md).
 
 A gateway in front can add coarse rate limits; the bundled [Kong](../userguide/ai-gateways.md) configuration allows 120 requests a minute.

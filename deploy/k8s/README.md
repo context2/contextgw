@@ -55,7 +55,7 @@ curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
 ```
 
-The group must match `admin:` in `cx.yaml`. See [Tokens](../../docs/website/docs/administrator/tokens.md).
+The group must match `admin:` in `values.yaml`. See [Tokens](../../docs/website/docs/administrator/tokens.md).
 
 ## Policy
 

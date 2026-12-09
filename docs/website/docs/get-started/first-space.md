@@ -2,7 +2,7 @@
 title: Create your first space
 ---
 
-A space is a collection of documents with its own read and write grants. This page adds a `support` space in `cx.yaml`, then shows the console alternative.
+A space is a collection of documents with its own read and write grants. This page adds a `support` space in `values.yaml`, then shows the console alternative.
 
 Complete the [Quickstart](quickstart.md) first. Run all commands from the repository root.
 
@@ -27,7 +27,7 @@ Front matter is optional. `title`, `source_url`, `last_updated` and `acl` are re
 
 ## 2. Declare the space
 
-Add this entry under `spaces:` in `cx.yaml`:
+Add this entry under `spaces:` in `values.yaml`:
 
 ```yaml
 spaces:
@@ -50,7 +50,7 @@ To sync GitHub, Confluence or a JSON API instead, see [Connectors](../userguide/
 
 ## 3. Restart and search
 
-The server reads `cx.yaml` at startup. Stop `cx serve` and start it again. It syncs every space as it starts.
+The server reads `values.yaml` at startup. Stop `cx serve` and start it again. It syncs every space as it starts.
 
 ```bash
 .venv/bin/cx serve
@@ -100,7 +100,7 @@ The response has status 201 and reports `space_id`, `document_id` and the number
 5. Optionally add a connector, then select **Create space**.
 6. To upload files, use the space's **Files** tab.
 
-Console spaces are saved to `.cx/spaces.yaml` and apply at once. `cx.yaml` is not rewritten. A folder source must be inside `console.files_root`.
+Console spaces are saved to `.cx/spaces.yaml` and apply at once. `values.yaml` is not rewritten. A folder source must be inside `console.files_root`.
 
 :::note
 The CLI commands `cx reindex`, `cx versions`, `cx snapshot`, `cx rollback` and `cx resume` read only the config file. For a space created in the console, use the console or the running server's admin API.

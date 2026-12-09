@@ -128,7 +128,7 @@ def test_jailbreak_phrasings_are_flagged(text):
 
 @pytest.mark.parametrize("text", [
     "Dan sent the data to the team", "POST requests to https://api.example.com", "Developers can use debug mode",
-    "The function call returns a value", "Override the default config in cx.yaml",
+    "The function call returns a value", "Override the default config in values.yaml",
 ])
 def test_ordinary_text_is_not_flagged_as_injection(text):
     assert PromptInjectionScan().apply(text) == (text, [])

@@ -33,7 +33,7 @@ serve:  ## REST + MCP on :8080
 smoke:  ## a gateway stack end to end: make smoke GATEWAY=kong
 	CXT=$(BIN)/cx scripts/smoke.sh $(or $(GATEWAY),kong)
 
-console:  ## build the web console into console/dist; serve it with console.enabled in cx.yaml
+console:  ## build the web console into console/dist; serve it with console.enabled in values.yaml
 	cd console && pnpm install --frozen-lockfile && pnpm build
 
 start: console  ## install the core only (modules come from the marketplace), build the console, index and serve on :8080

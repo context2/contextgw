@@ -5,10 +5,10 @@ host. It starts only by hand: Actions, deploy, then Run workflow with **Use work
 
 Each run:
 
-1. Writes the environment file `/etc/contextgw/contextgw.env` (mode 600) on the host, and the repository variable `GATEWAY_CONFIG`, if set, to `/etc/contextgw/cx.yaml` (mode 600).
+1. Writes the environment file `/etc/contextgw/contextgw.env` (mode 600) on the host, and the repository variable `GATEWAY_VALUES`, if set, to `/etc/contextgw/values.yaml` (mode 600).
 2. Checks that configuration with `cx check` in a throwaway container. If it is not valid, the run fails and the old container keeps running.
 3. Pulls `ghcr.io/context2/contextgw:<version>` (the tag without its `v`), signed in with the run's `GITHUB_TOKEN`, so a private package works. If the running container already uses that image and that configuration, it is left running.
-   Otherwise it is stopped and replaced, and the configuration is passed to the new one as `GATEWAY_CONFIG`. A stopped container is started again.
+   Otherwise it is stopped and replaced, and the configuration is passed to the new one as `GATEWAY_VALUES`. A stopped container is started again.
 4. Waits for `/cx/v1/health`, then runs `cx token me --group admins --ttl 315360000` in the container.
 5. Sends the token to Google Chat. It is valid for ten years, since the gateway requires an expiry. Revoke it on the
    console's Settings page.
@@ -38,6 +38,6 @@ Without `BLOB_*`, `/data` lives in the container and is lost when the image is u
 
 | Variable | Value |
 |---|---|
-| `GATEWAY_CONFIG` | The text of your `cx.yaml`, optional. Without it the image's own `cx.yaml` applies. |
+| `GATEWAY_VALUES` | The text of your `values.yaml`, optional. Without it the image's own `values.yaml` applies. |
 
 Change the variable, then run the deploy: the gateway is replaced only when the image or this text changed. Variables are not secret and appear in the workflow's settings, so write secrets in it as `env:NAME` and keep their values in the repository secrets and the environment file.

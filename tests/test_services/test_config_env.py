@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""GATEWAY_CONFIG is a file or the YAML text itself, as a deploy sets it."""
+"""GATEWAY_VALUES is a file or the YAML text itself, as a deploy sets it."""
 import pytest
 from typer.testing import CliRunner
 
@@ -32,7 +32,7 @@ def test_a_path_is_still_a_path(tmp_path):
 
 
 def test_text_beats_the_file_in_the_working_folder(monkeypatch, tmp_path):
-    (tmp_path / "cx.yaml").write_text("identity: {issuer: https://file, audience: cx}\n")
+    (tmp_path / "values.yaml").write_text("identity: {issuer: https://file, audience: cx}\n")
     monkeypatch.chdir(tmp_path)
     assert config.load(YAML).issuer == "https://idp.example"
 
@@ -54,10 +54,10 @@ def test_bad_text_says_what_is_wrong(monkeypatch, tmp_path, text, message):
 
 def test_the_environment_variable_reaches_the_command_line(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("GATEWAY_CONFIG", YAML)
+    monkeypatch.setenv("GATEWAY_VALUES", YAML)
     done = CliRunner().invoke(app, ["check"])
     assert done.exit_code == 0 and "configuration ok" in done.output
-    monkeypatch.setenv("GATEWAY_CONFIG", "- just\n- a list")
+    monkeypatch.setenv("GATEWAY_VALUES", "- just\n- a list")
     bad = CliRunner().invoke(app, ["check"])
     assert bad.exit_code == 1 and "must be a mapping" in bad.output
 
@@ -71,3 +71,11 @@ def test_the_old_console_file_name_is_moved_to_spaces_yaml(monkeypatch, tmp_path
     assert cfg.console_spaces_file == str(tmp_path / "data" / "spaces.yaml")
     assert (tmp_path / "data" / "spaces.yaml").read_text() == "spaces: {}\n"
     assert not (tmp_path / "data" / "console-spaces.yaml").exists()
+
+
+def test_values_yaml_is_the_default_file_and_cx_yaml_is_not_read(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "cx.yaml").write_text("identity: {issuer: https://old-name, audience: cx}\n")
+    assert config.load().issuer == config.DEFAULTS["identity"]["issuer"]
+    (tmp_path / "values.yaml").write_text("identity: {issuer: https://values, audience: cx}\n")
+    assert config.load().issuer == "https://values"

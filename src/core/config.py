@@ -88,7 +88,7 @@ class Config:
     console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
     console_marketplace_offline: bool = False  # take module dependencies from the marketplace's deps/, not PyPI
     console_path: str = "console/dist"  # the built console (make console)
-    console_spaces_file: str = ".cx/spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
+    console_spaces_file: str = ".cx/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
     console_uploads_dir: str = ".cx/uploads"  # files uploaded in the console, a folder per space
 
@@ -146,13 +146,13 @@ def is_text(value: str | os.PathLike | None) -> bool:
 
 
 def load(path: str | os.PathLike | None = None) -> Config:
-    """The configuration in `path`, which is a file or the YAML text itself (GATEWAY_CONFIG may hold either). With
-    none, ./cx.yaml when it exists, else the built-in defaults."""
+    """The configuration in `path`, which is a file or the YAML text itself (GATEWAY_VALUES may hold either). With
+    none, ./values.yaml when it exists, else the built-in defaults."""
     text = str(path) if is_text(path) else ""
     if text:
         path = None
-    elif path is None and Path("cx.yaml").exists():
-        path = "cx.yaml"
+    elif path is None and Path("values.yaml").exists():
+        path = "values.yaml"
     root = Path(path).resolve().parent if path else Path.cwd()  # text has no folder: the working one stands in
     data = Path(os.environ.get("DATA_DIR") or root / ".cx").resolve()
     source = f"{path}" if path else "the configuration text"

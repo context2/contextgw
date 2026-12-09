@@ -174,7 +174,7 @@ export default function SpaceForm({ id }: { id?: string }) {
                   {inherited.map((s) => {
                     const keep = (form.inherited ?? []).includes(s.index);
                     return (
-                      <SourceLine key={`i${s.index}`} type={s.type} target={s.target ?? '—'} note="cx.yaml" dim={!keep}
+                      <SourceLine key={`i${s.index}`} type={s.type} target={s.target ?? '—'} note="values.yaml" dim={!keep}
                         action={keep ? (
                           <Tooltip label="Disconnect">
                             <ActionIcon aria-label={`Disconnect ${sourceInfo(s.type).label}`}

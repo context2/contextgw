@@ -42,7 +42,7 @@ With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@p
 
 ## 3. Index and start the server
 
-The repository's `cx.yaml` defines three spaces: `engineering`, `company` and `finance`. The first two have sample documents under `examples/knowledge/`.
+The repository's `values.yaml` defines three spaces: `engineering`, `company` and `finance`. The first two have sample documents under `examples/knowledge/`.
 
 ```bash
 .venv/bin/cx reindex
@@ -116,7 +116,7 @@ In another terminal, print an admin token:
 .venv/bin/cx token console-admin --group admins
 ```
 
-Open `http://localhost:8080/console` and paste the token. The group must match a grant in `admin:` in `cx.yaml`, which is `group:admins`.
+Open `http://localhost:8080/console` and paste the token. The group must match a grant in `admin:` in `values.yaml`, which is `group:admins`.
 
 :::note
 An admin grant opens the console and the admin API. It does not grant access to spaces. With the sample configuration, a token in group `admins` alone can read only the `company` space.

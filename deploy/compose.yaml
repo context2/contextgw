@@ -45,7 +45,7 @@ services:
     volumes: ["qdrant-data:/qdrant/storage"]
 
   # Docling as its own service for layout, tables and OCR (docker compose --profile docling up).
-  # Choose it on the console's Models page, or in cx.yaml: parsers: {application/pdf: {type: docling-serve, url: ...}}
+  # Choose it on the console's Models page, or in values.yaml: parsers: {application/pdf: {type: docling-serve, url: ...}}
   docling:
     image: quay.io/docling-project/docling-serve-cpu:latest
     profiles: ["docling"]

@@ -29,16 +29,16 @@ docker exec contextgw cx token me --group admins
 Uploads, settings, the audit log and modules installed from the console are kept in the bucket under `contextgw/`.
 Without `BLOB_*`, mount a volume instead: `-v data:/data`.
 
-To use your own `cx.yaml`, mount it over the image's file:
+To use your own `values.yaml`, mount it over the image's file:
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN=... -e QDRANT_URL=... -e QDRANT_API_KEY=... \
-  -v "$PWD/cx.yaml:/app/cx.yaml:ro" \
+  -v "$PWD/values.yaml:/app/values.yaml:ro" \
   ghcr.io/context2/contextgw:latest
 ```
 
-Or mount it elsewhere and set `GATEWAY_CONFIG`, for example `-v "$PWD/cx.yaml:/config/cx.yaml:ro" -e GATEWAY_CONFIG=/config/cx.yaml`.
+Or mount it elsewhere and set `GATEWAY_VALUES`, for example `-v "$PWD/values.yaml:/config/values.yaml:ro" -e GATEWAY_VALUES=/config/values.yaml`.
 Relative paths that do not exist beside the file are found in `/app`. Keys you leave out take their
 [defaults](https://contextgw.cxt2.xyz/docs/reference/configuration).
 

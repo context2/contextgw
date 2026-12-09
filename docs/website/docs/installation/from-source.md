@@ -66,11 +66,11 @@ The result contains `"status":"ok"` and `"version":"0.1.0"`.
 ```bash
 .venv/bin/cx serve --host 127.0.0.1 --port 9000
 HOST=127.0.0.1 PORT=9000 .venv/bin/cx serve
-.venv/bin/cx -c path/to/cx.yaml serve
-GATEWAY_CONFIG=path/to/cx.yaml .venv/bin/cx serve
+.venv/bin/cx -c path/to/values.yaml serve
+GATEWAY_VALUES=path/to/values.yaml .venv/bin/cx serve
 ```
 
-The default host is `0.0.0.0`. Without `-c` or `GATEWAY_CONFIG`, `cx` reads `./cx.yaml`. Relative paths in a config file resolve against its folder, or against the working directory when nothing exists there. Values written as `env:NAME` come from environment variables. Paths under `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the config file.
+The default host is `0.0.0.0`. Without `-c` or `GATEWAY_VALUES`, `cx` reads `./values.yaml`. Relative paths in a config file resolve against its folder, or against the working directory when nothing exists there. Values written as `env:NAME` come from environment variables. Paths under `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the config file.
 
 With no config file at all, the server still starts (given `DB_DSN` and `QDRANT_URL`) with local sign-in, no spaces, admins in group `admins`, and every other key at its default.
 
@@ -82,7 +82,7 @@ All keys are listed in [Configuration](../reference/configuration.md).
 make console
 ```
 
-This runs `pnpm install --frozen-lockfile` and `pnpm build` in `console/`, writing `console/dist`. The console is on by default and served from `console/dist`, so `cx.yaml` needs no change.
+This runs `pnpm install --frozen-lockfile` and `pnpm build` in `console/`, writing `console/dist`. The console is on by default and served from `console/dist`, so `values.yaml` needs no change.
 
 Restart the server, then print a sign-in token:
 

@@ -30,7 +30,7 @@ class OpenAIEmbedder:
         self.cfg = cfg
         self.url = (url or cfg.llm_upstream or "").rstrip("/")
         if not self.url:
-            raise ValueError("the openai embedder needs `url` or llm.upstream in cx.yaml")
+            raise ValueError("the openai embedder needs `url` or llm.upstream in values.yaml")
         self.api_key = api_key if api_key is not None else cfg.llm_api_key
         self.model = model
         self.requested = dimensions

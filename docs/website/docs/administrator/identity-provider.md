@@ -60,7 +60,7 @@ An unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_me
 
 ## On Kubernetes
 
-The image's `cx.yaml` uses the local development key set. Before production, put your own `cx.yaml` in a ConfigMap, mount it and set `GATEWAY_CONFIG` to it. Relative paths still resolve against `/app`. See [Kubernetes](../installation/kubernetes.md).
+The image's `values.yaml` uses the local development key set. Before production, put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`. See [Kubernetes](../installation/kubernetes.md).
 
 ## Change it from the console
 

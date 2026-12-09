@@ -3,14 +3,14 @@ title: Environment variables
 ---
 
 Context Gateway reads the variables below itself. Anything else comes in through `env:NAME` references in
-[`cx.yaml`](./configuration.md), where you choose the names.
+[`values.yaml`](./configuration.md), where you choose the names.
 
 ## Command line and server
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GATEWAY_CONFIG` | `./cx.yaml` if present | Configuration file, same as `-c`, or the text of `cx.yaml` itself. In the image, `/app/cx.yaml`. The containerd deploy sets it from the repository variable of the same name |
-| `DATA_DIR` | `./.cx` beside the config file | Where paths under `.cx/` in `cx.yaml` resolve. `/data` in the image |
+| `GATEWAY_VALUES` | `./values.yaml` if present | Configuration file, same as `-c`, or the text of `values.yaml` itself. In the image, `/app/values.yaml`. The containerd deploy sets it from the repository variable of the same name |
+| `DATA_DIR` | `./.cx` beside the config file | Where paths under `.cx/` in `values.yaml` resolve. `/data` in the image |
 | `HOST` | `0.0.0.0` | Listen address of `cx serve` |
 | `PORT` | `8080` | Listen port of `cx serve` |
 | `GATEWAY_TOKEN` | none | Token for `cx conformance` |
@@ -18,7 +18,7 @@ Context Gateway reads the variables below itself. Anything else comes in through
 
 ## Store
 
-These take precedence over the `storage` keys in `cx.yaml`.
+These take precedence over the `storage` keys in `values.yaml`.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -55,7 +55,7 @@ before the call, so it does not stop DNS rebinding. Use an egress proxy where th
 
 ## Services the gateway reads by itself
 
-Used when `cx.yaml` does not set the key. A value in the file wins.
+Used when `values.yaml` does not set the key. A value in the file wins.
 
 | Variable | Setting | Default in the image |
 |---|---|---|

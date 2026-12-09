@@ -25,7 +25,7 @@ import Diagram from '@site/src/components/Diagram';
 
 ## Knowledge spaces
 
-A space is declared in `cx.yaml` (or created in the console) with its access grants and its sources:
+A space is declared in `values.yaml` (or created in the console) with its access grants and its sources:
 
 ```yaml
 spaces:
