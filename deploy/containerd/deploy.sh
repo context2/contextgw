@@ -5,6 +5,8 @@ set -euo pipefail
 image=$1
 name=contextgw
 env_file=/etc/contextgw/contextgw.env
+auth=""
+if [ ! -t 0 ]; then IFS= read -r auth || true; fi  # user:token for a private registry, on standard input
 exec 3>&1 1>&2
 
 state() { ctr tasks ls | awk -v name="$name" '$1 == name {print $3}'; }
@@ -18,7 +20,7 @@ stop() {
   if [ -n "$(state)" ]; then ctr tasks delete "$name"; fi
 }
 
-ctr images pull "$image" >/dev/null
+ctr images pull ${auth:+--user "$auth"} "$image" >/dev/null
 digest=$(ctr images ls "name==$image" | awk 'NR == 2 {print $3}')
 running=$(ctr containers info "$name" 2>/dev/null | grep -o '"contextgw.digest": "[^"]*"' | cut -d'"' -f4 || true)
 

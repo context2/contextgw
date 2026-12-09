@@ -9,7 +9,7 @@ on:
 
 concurrency: { group: deploy, cancel-in-progress: false }
 
-permissions: { contents: read }
+permissions: { contents: read, packages: read }
 
 jobs:
   containerd:
@@ -38,8 +38,10 @@ jobs:
 
       - name: Run or update contextgw
         id: deploy
+        env:
+          REGISTRY_AUTH: ${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}
         run: |
-          out=$(sudo bash deploy/containerd/deploy.sh "$IMAGE")
+          out=$(sudo bash deploy/containerd/deploy.sh "$IMAGE" <<< "$REGISTRY_AUTH")
           token=$(sed -n 's/^token=//p' <<< "$out")
           echo "::add-mask::$token"
           [ -n "$token" ] || { echo "no token returned"; exit 1; }
