@@ -52,7 +52,7 @@ export default function TablesPage() {
   return (
     <Page title="Tables" description="CSV files in your spaces as read-only SQL tables, filtered to what you may read.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns" onRefresh={view.refresh}
+        search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns"
         toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
         empty={{ icon: <Sheet size={18} />, title: 'No readable tables',
           description: 'Add a CSV file to a space you can read.',

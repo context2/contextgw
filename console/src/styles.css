@@ -495,26 +495,6 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .mantine-Button-root[data-size='compact-xs'], .mantine-Button-root[data-size='compact-sm'] { --button-height: 28px; --button-padding-x: 10px; }
 .mantine-ActionIcon-root { --ai-size: 34px; }
 
-/* Notifications */
-.mantine-Notifications-root[data-position='top-right'] { top: 68px; right: 16px; width: min(420px, calc(100vw - 24px)); }
-.toast.mantine-Notification-root { position: relative; overflow: hidden; align-items: flex-start; gap: 12px; padding: 14px 12px 16px 16px;
-  border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-surface); box-shadow: 0 10px 30px rgb(0 0 0 / 18%), 0 2px 6px rgb(0 0 0 / 10%);
-  animation: toast-in .22s cubic-bezier(.2, .8, .2, 1); }
-.toast.mantine-Notification-root::before { display: block; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; border-radius: 0;
-  background: var(--notification-color); }
-.toast.mantine-Notification-root::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--notification-color);
-  opacity: .55; transform-origin: left; animation: toast-life var(--toast-ms, 4000ms) linear forwards; }
-.toast.mantine-Notification-root:hover::after { animation-play-state: paused; }
-.toast .mantine-Notification-icon { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; background: none; color: var(--notification-color); }
-.toast .mantine-Notification-icon svg { width: 22px; height: 22px; }
-.toast .mantine-Notification-body { padding: 0; }
-.toast .mantine-Notification-title { margin-bottom: 2px; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--mantine-color-text); }
-.toast .mantine-Notification-description { font-size: 13px; line-height: 1.5; color: var(--mantine-color-text); opacity: .8; overflow-wrap: anywhere; }
-.toast .mantine-Notification-closeButton { align-self: flex-start; width: 26px; height: 26px; min-width: 26px; min-height: 26px; border-radius: 8px; color: var(--app-muted); }
-.toast .mantine-Notification-closeButton:hover { background: var(--mantine-color-default-hover); color: var(--mantine-color-text); }
-@keyframes toast-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
-@keyframes toast-life { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .toast.mantine-Notification-root { animation: none; } .toast.mantine-Notification-root::after { animation: none; display: none; } }
 
 /* Hamburger menu */
 .menu-button { flex-shrink: 0; border-color: var(--nav-border); background: var(--nav-raised); color: var(--nav-text); }
@@ -523,7 +503,7 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .menu-drawer { background: var(--nav-bg); color: var(--nav-text); }
 .menu-group { padding: 10px 12px 4px; }
 .menu-group h3 { margin: 6px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nav-heading); }
-.menu-item { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; font-weight: 500;
+.menu-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 500;
   color: var(--nav-text); text-decoration: none; }
 .menu-item:hover { background: var(--nav-raised); color: var(--nav-text-hover); text-decoration: none; }
 .menu-item[aria-current='page'] { background: var(--nav-active-bg); color: var(--nav-strong); font-weight: 600; }
@@ -555,14 +535,13 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
   .summary-item { padding: 0 12px; }
   .dialog-foot { flex-wrap: wrap; }
   .dialog-foot > * { flex: 1 1 auto; }
-  .mantine-Notifications-root[data-position='top-right'] { top: 64px; right: 12px; }
 }
 
 /* The desktop menu, opened: every page with its name, beside the page */
 .rail-full { width: 240px; flex-shrink: 0; overflow-y: auto; padding: 4px 8px 16px; scrollbar-width: none; }
 .rail-full .menu-group { padding: 8px 0 0; }
-.rail-full .menu-item { height: 36px; font-size: 14px; padding: 0 12px; gap: 10px; }
-.rail-full .menu-group h3 { margin: 4px 12px 6px; }
+.rail-full .menu-item { height: 34px; font-size: 13px; padding: 0 12px; gap: 10px; }
+.rail-full .menu-group h3 { margin: 4px 12px 6px; font-size: 10.5px; }
 .rail-full .menu-item svg { flex-shrink: 0; }
 .rail-full .menu-item > svg { width: 20px; height: 20px; }
 
@@ -575,18 +554,59 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .side-toggle:focus-visible { outline: 2px solid var(--nav-active-text); outline-offset: 2px; }
 .rail-full { padding-top: 10px; }
 
-/* Buttons: one family. Primary is solid, the rest are quiet outlines, and a destructive action is an outline that turns red. */
-.mantine-Button-root { --button-radius: 8px; letter-spacing: 0; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .05s ease; }
-.mantine-Button-root:active:not(:disabled):not([data-loading]) { transform: translateY(1px); }
-.mantine-Button-root[data-variant='filled'] { box-shadow: 0 1px 2px rgb(0 0 0 / 18%); }
-.mantine-Button-root[data-variant='filled']:hover:not(:disabled) { box-shadow: 0 2px 8px rgb(0 0 0 / 22%); }
-.mantine-Button-root[data-variant='default'] { border-color: var(--app-border-strong, var(--mantine-color-default-border)); box-shadow: 0 1px 1px rgb(0 0 0 / 5%); }
-.mantine-Button-root[data-variant='default']:hover:not(:disabled) { background: var(--mantine-color-default-hover); }
-.mantine-Button-root:disabled, .mantine-Button-root[data-disabled] { opacity: .5; box-shadow: none; }
-.mantine-Button-root:focus-visible { outline: 2px solid var(--mantine-color-blue-5); outline-offset: 2px; }
-.mantine-Button-root.btn-danger { color: var(--mantine-color-red-7); border-color: color-mix(in srgb, var(--mantine-color-red-6) 40%, transparent); background: transparent; }
-.mantine-Button-root.btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--mantine-color-red-6) 10%, transparent); border-color: var(--mantine-color-red-6); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root.btn-danger { color: var(--mantine-color-red-4); }
-.mantine-ActionIcon-root { border-radius: 8px; transition: background-color .15s ease, color .15s ease; }
 .mantine-Modal-content, .mantine-Popover-dropdown, .mantine-Menu-dropdown { border-radius: 12px; }
 .mantine-Card-root { transition: border-color .15s ease, box-shadow .15s ease; }
+
+/* The result of an action, inline at the top of the page */
+.flash { position: sticky; top: 8px; z-index: 5; display: flex; align-items: flex-start; gap: 10px; margin: 0 0 20px; padding: 12px 12px 12px 14px;
+  border: 1px solid var(--app-border); border-left: 4px solid var(--flash-color); border-radius: 10px; background: var(--app-surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 10%); animation: flash-in .18s ease-out; }
+.flash[data-kind='success'] { --flash-color: var(--mantine-color-green-6); }
+.flash[data-kind='error'] { --flash-color: var(--mantine-color-red-6); }
+.flash[data-kind='info'] { --flash-color: var(--mantine-color-blue-6); }
+.flash-icon { display: grid; place-items: center; height: 20px; color: var(--flash-color); }
+.flash-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.flash-text strong { margin-right: 8px; }
+.flash-close { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--app-muted); cursor: pointer; }
+.flash-close:hover { background: var(--mantine-color-default-hover); color: var(--mantine-color-text); }
+@keyframes flash-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+
+/* A module's state, on its own card or row */
+.module-note { min-height: 20px; font-size: 12.5px; line-height: 20px; color: var(--app-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.module-note > span { display: inline-flex; align-items: center; gap: 6px; height: 20px; vertical-align: top; }
+.module-note[data-kind='done'] { color: var(--mantine-color-green-7); font-weight: 600; }
+.module-note[data-kind='error'] { color: var(--mantine-color-red-7); }
+.module-note[data-kind='working'] { color: var(--mantine-color-text); }
+[data-mantine-color-scheme='dark'] .module-note[data-kind='done'] { color: var(--mantine-color-green-4); }
+[data-mantine-color-scheme='dark'] .module-note[data-kind='error'] { color: var(--mantine-color-red-4); }
+.module-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--app-border); }
+.tile-body .module-note { text-align: left; }
+.tile-foot .mantine-Group-root { flex: 1; gap: 0; }
+.tile-foot .mantine-Group-root .mantine-Button-root + .mantine-Button-root { border-left: 1px solid var(--app-border); }
+.tile-foot .module-confirm { flex-wrap: wrap; gap: 6px; padding: 8px 10px; justify-content: center; }
+.tile-foot .module-confirm .mantine-Button-root { flex: 0 0 auto; height: 32px; border-radius: 8px; }
+.tile-foot .module-confirm p { flex-basis: 100%; text-align: center; margin: 0; }
+
+/* The Marketplace as a list: the same row for a plugin and a module */
+.mlist { display: flex; flex-direction: column; border: 1px solid var(--app-border); border-radius: 12px; overflow: hidden; background: var(--app-surface); }
+.mrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 130px 250px; align-items: center; gap: 16px; padding: 14px 18px; transition: background-color .12s ease; }
+.mrow + .mrow { border-top: 1px solid var(--app-border); }
+.mrow:hover { background: var(--mantine-color-default-hover); }
+.mrow-icon { display: grid; place-items: center; width: 44px; height: 44px; }
+.mrow-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mrow-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.mrow-name { font-size: 15px; font-weight: 650; color: var(--mantine-color-text); }
+.mrow-link { text-align: left; }
+.mrow-link:hover .mrow-name { color: var(--mantine-color-anchor); text-decoration: underline; }
+.mrow-status { display: flex; align-items: center; }
+.mrow-actions { display: flex; align-items: center; justify-content: flex-end; }
+.mrow-actions .module-confirm { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .mrow { grid-template-columns: 44px minmax(0, 1fr); row-gap: 10px; }
+  .mrow-status, .mrow-actions { grid-column: 2; justify-content: flex-start; }
+}
+
+/* Nothing moves while a module installs: buttons keep one width, and each row keeps its height */
+.mrow-actions .mantine-Button-root { min-width: 112px; }
+.mrow-main { min-height: 68px; justify-content: center; }

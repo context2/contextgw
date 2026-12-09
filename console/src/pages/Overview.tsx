@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
-import { ArrowDown, ArrowUp, RefreshCw } from '../icons';
+import { Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
+import { ArrowDown, ArrowUp } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, type Status, useApi, useLive } from '../api';
 import { ErrorBlock, Page, Summary, TimeAgo, useGo } from '../ui';
@@ -88,11 +88,6 @@ export default function Overview() {
         <Group gap={8}>
           <SegmentedControl value={rangeId} onChange={setRangeId} aria-label="Time range"
             data={RANGES.map((r) => ({ value: r.id, label: r.label }))} />
-          <Tooltip label="Refresh">
-            <ActionIcon variant="default" aria-label="Refresh" onClick={() => { audit.refresh(); status.refresh(); }}>
-              <RefreshCw size={15} />
-            </ActionIcon>
-          </Tooltip>
         </Group>
       }>
       {audit.error && <ErrorBlock error={audit.error} />}

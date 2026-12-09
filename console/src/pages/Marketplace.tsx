@@ -1,18 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Group, Select, Skeleton, Stack, Tabs, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { Download, Plus, Store, Trash } from '../icons';
+import { Alert, Button, Card, Group, Select, Skeleton, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Plus, Store } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PLUGIN_INFO, type PluginInfo } from './pluginInfo';
-import {
-  CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, ListShell, Page, Section, notify, toast,
-  useGo, useListing,
-} from '../ui';
+import { CodeBlock, ErrorBlock, Facts, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { IdChip } from '../ui/IdChip';
+import { MarketRow } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
-import { moduleCall, moduleNow, uninstallState } from '../ui/moduleDialog';
+import { type Extra, ModuleButtons, ModuleNote, type ModuleActions, outdated, useModuleActions } from '../ui/moduleActions';
 import { ModulesPanel } from './Modules';
 
 type Plugin = View['modules'][number];
@@ -73,10 +71,10 @@ export default function Marketplace({ id }: { id?: string }) {
   const go = useGo();
   const [category, setCategory] = useState('all');
   const [state, setState] = useState('all');
-  const [installing, setInstalling] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const actions = useModuleActions(view.reload);
   const plugins = view.data?.modules ?? [];
   const canInstall = !!view.data?.install_enabled;
+  const extraOf = (m: Plugin) => (m.extra ? view.data?.extras.find((x) => x.name === m.extra) : undefined);
 
   const inScope = plugins
     .filter((m) => category === 'all' || categoryOf(m.kind) === category)
@@ -87,7 +85,7 @@ export default function Marketplace({ id }: { id?: string }) {
       status: (m) => `${RANK[statusOf(m)]}${displayName(m.name).toLowerCase()}`,
       name: (m) => displayName(m.name).toLowerCase(),
     },
-    sort: ['status', 'asc'],
+    sort: ['name', 'asc'],  // a fixed order: a row stays where it is while it installs
   });
 
   const chain = async (plugin: Plugin, add: boolean) => {
@@ -98,40 +96,6 @@ export default function Marketplace({ id }: { id?: string }) {
       add ? `Added ${displayName(plugin.name)} to the guardrails` : `Removed ${displayName(plugin.name)} from the guardrails`);
     if (done) view.refresh();
   };
-  const install = async (name: string) => {
-    const extra = view.data?.extras.find((x) => x.name === name);
-    if (!extra) return;
-    setInstalling(name);
-    try {
-      await moduleNow('install', { extra: name, version: extra.latest ?? undefined }, `Installed the ${extra.title} module`,
-        `Could not install ${extra.title}`);
-    } finally {
-      setInstalling(null);
-      view.reload();
-    }
-  };
-  const uninstall = (name: string) => {
-    const extra = view.data?.extras.find((x) => x.name === name);
-    if (!extra) return;
-    if (extra.uses.length) {
-      toast('info', `Remove it from ${extra.uses.join(', ')} first, then uninstall.`, `${extra.title} is in use`);
-      return;
-    }
-    setConfirm(uninstallState(extra, async () => {
-      setInstalling(name);
-      try {
-        await moduleCall('uninstall', { extra: name }, `Uninstalled the ${extra.title} module`);
-      } finally {  // a failure goes on to the dialog, which shows it
-        setInstalling(null);
-        view.reload();
-      }
-    }));
-  };
-  const removeFromChain = (m: Plugin) => setConfirm({
-    title: `Remove ${displayName(m.name)} from the guardrails?`, label: 'Remove', danger: true,
-    body: 'Responses will no longer pass through it. You can add it back at any time.', run: () => chain(m, false),
-  });
-
   const showing = id === 'modules' ? 'modules' : 'plugins';
   const tabs = (
     <Tabs value={showing} onChange={(v) => (v === 'modules' ? go('marketplace', 'modules') : go('marketplace'))}>
@@ -154,14 +118,8 @@ export default function Marketplace({ id }: { id?: string }) {
       );
     }
     return (
-      <>
-        <PluginPage plugin={plugin} canInstall={canInstall} installing={installing === plugin.extra} busy={!!installing}
-          onInstall={() => plugin.extra && install(plugin.extra)} onAdd={() => chain(plugin, true)}
-          onUninstall={plugin.extra && view.data?.extras.find((x) => x.name === plugin.extra)?.version
-            ? () => plugin.extra && uninstall(plugin.extra) : undefined}
-          onRemove={() => removeFromChain(plugin)} onGo={(page) => go(page)} />
-        <Confirm state={confirm} onClose={() => setConfirm(null)} />
-      </>
+      <PluginPage plugin={plugin} extra={extraOf(plugin)} actions={actions} canInstall={canInstall}
+        onAdd={() => chain(plugin, true)} onRemove={() => chain(plugin, false)} onGo={(page) => go(page)} />
     );
   }
 
@@ -172,7 +130,7 @@ export default function Marketplace({ id }: { id?: string }) {
   return (
     <Page title="Marketplace" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search plugins" onRefresh={view.refresh}
+        search={list.search} onSearch={list.setSearch} placeholder="Search plugins"
         empty={{ icon: <Store size={18} />, title: 'No plugins', description: 'The gateway reports no plugins.' }}
         toolbar={
           <>
@@ -188,26 +146,20 @@ export default function Marketplace({ id }: { id?: string }) {
             return (
               <section key={c.id} aria-label={c.label}>
                 <div className="section-head"><h2>{c.label}</h2></div>
-                <div className="catalog">
+                <div className="mlist">
                   {found.map((m) => {
                     const open = () => go('marketplace', `${m.kind}/${m.name}`);
-                    const installable = !!m.extra && !m.installed && canInstall;
+                    const x = extraOf(m);
                     const addable = usage(m).action === 'add-guardrail' && (m.installed || !m.extra);
+                    const manage = !!x && canInstall && (!x.version || outdated(x) || !!x.blocked || x.uses.length === 0);
                     return (
-                      <article key={`${m.kind}/${m.name}`} className="tile beam">
-                        <UnstyledButton className="tile-body" onClick={open}>
-                          <Text fw={600}>{displayName(m.name)}</Text>
-                          <span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span>
-                          <Text size="sm" c="dimmed" lineClamp={2}>{info(m).summary}</Text>
-                          <StatusChip active={m.active} installed={m.installed} />
-                        </UnstyledButton>
-                        <div className="tile-foot">
-                          {installable || addable ? (
-                            <PluginAction plugin={m} canInstall={canInstall} installing={!!m.extra && installing === m.extra}
-                              busy={!!installing} onInstall={() => m.extra && install(m.extra)} onAdd={() => chain(m, true)} />
-                          ) : <Button variant="light" onClick={open}>View</Button>}
-                        </div>
-                      </article>
+                      <MarketRow key={`${m.kind}/${m.name}`} icon={<PluginIcon name={m.name} kind={m.kind} size={44} />}
+                        title={displayName(m.name)} id={m.name} description={info(m).summary} onOpen={open}
+                        status={<StatusChip active={m.active} installed={m.installed} />}
+                        note={x && <ModuleNote x={x} actions={actions} />}
+                        actions={manage && x ? <ModuleButtons x={x} actions={actions} canInstall={canInstall} />
+                          : addable ? <Button variant="default" leftSection={<Plus size={13} />} onClick={() => chain(m, true)}>Add</Button>
+                            : <Button variant="default" onClick={open}>View</Button>} />
                     );
                   })}
                 </div>
@@ -216,31 +168,13 @@ export default function Marketplace({ id }: { id?: string }) {
           })}
         </Stack>
       </ListShell>
-      <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
   );
 }
 
-function PluginAction(props: {
-  plugin: Plugin; canInstall: boolean; installing: boolean; busy: boolean; onInstall: () => void; onAdd: () => void;
-}) {
-  const m = props.plugin;
-  const stop = (run: () => void) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); run(); };
-  if (m.extra && !m.installed && props.canInstall) {
-    return (
-      <Button variant="light" leftSection={<Download size={13} />} loading={props.installing}
-        disabled={props.busy && !props.installing} onClick={stop(props.onInstall)}>Install</Button>
-    );
-  }
-  if (usage(m).action === 'add-guardrail' && (m.installed || !m.extra)) {
-    return <Button variant="light" leftSection={<Plus size={13} />} onClick={stop(props.onAdd)}>Add</Button>;
-  }
-  return null;
-}
-
 function PluginPage(props: {
-  plugin: Plugin; canInstall: boolean; installing: boolean; busy: boolean;
-  onInstall: () => void; onAdd: () => void; onRemove: () => void; onGo: (page: string) => void; onUninstall?: () => void;
+  plugin: Plugin; extra?: Extra; actions: ModuleActions; canInstall: boolean;
+  onAdd: () => void; onRemove: () => void; onGo: (page: string) => void;
 }) {
   const m = props.plugin;
   const about = info(m);
@@ -249,14 +183,6 @@ function PluginPage(props: {
   const command = m.extra ? `cx module install ${m.extra}` : '';
 
   const actions: ReactNode[] = [];
-  if (m.extra && !m.installed && props.canInstall) {
-    actions.push(
-      <Button key="install" leftSection={<Download size={14} />} loading={props.installing}
-        disabled={props.busy && !props.installing} onClick={props.onInstall}>
-        Install {m.extra} module
-      </Button>,
-    );
-  }
   if (use.action === 'add-guardrail' && usable) actions.push(<Button key="add" leftSection={<Plus size={14} />} onClick={props.onAdd}>Add to guardrails</Button>);
   if (use.action === 'remove-guardrail') {
     actions.push(
@@ -266,14 +192,6 @@ function PluginPage(props: {
   }
   if (use.action === 'spaces' && usable) actions.push(<Button key="spaces" variant="default" onClick={() => props.onGo('spaces')}>Open spaces</Button>);
   if (use.action === 'models' && usable) actions.push(<Button key="models" variant="default" onClick={() => props.onGo('models')}>Open models</Button>);
-  if (props.onUninstall && m.installed) {
-    actions.push(
-      <Button key="uninstall" variant="default" className="btn-danger" leftSection={<Trash size={14} />} loading={props.installing}
-        disabled={props.busy && !props.installing} onClick={props.onUninstall}>
-        Uninstall module
-      </Button>,
-    );
-  }
 
   return (
     <Page title={displayName(m.name)} description={about.summary}
@@ -292,6 +210,12 @@ function PluginPage(props: {
           ['Category', categoryLabel(m.kind)],
           ['Ships with', m.extra ? `${m.extra} module` : 'Core'],
         ]} />
+        {props.extra && props.canInstall && (
+          <div className="module-row">
+            <ModuleNote x={props.extra} actions={props.actions} />
+            <ModuleButtons x={props.extra} actions={props.actions} canInstall={props.canInstall} />
+          </div>
+        )}
       </Card>
       <Section title="What it does"><Text size="sm">{about.about}</Text></Section>
       <Section title="Best for"><Text size="sm">{about.bestFor}</Text></Section>

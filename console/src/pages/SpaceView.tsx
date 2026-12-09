@@ -121,7 +121,7 @@ export default function SpaceView({ id }: { id: string }) {
               ['Managed by', space.managed === 'console' ? 'Console' : 'values.yaml'],
             ]} />
           )}
-          {tab === 'documents' && <Documents space={space} onRefresh={view.refresh} />}
+          {tab === 'documents' && <Documents space={space} />}
           {tab === 'files' && <SpaceFiles space={space} onConnect={connectUploads} />}
           {tab === 'sources' && <Sources space={space} onChange={view.refresh} onReset={reset} />}
           {tab === 'guardrails' && <SpaceGuardrails space={space} onSaved={view.refresh} />}
@@ -138,7 +138,7 @@ export default function SpaceView({ id }: { id: string }) {
   );
 }
 
-function Documents({ space, onRefresh }: { space: SpaceDetail; onRefresh: () => void }) {
+function Documents({ space }: { space: SpaceDetail }) {
   const go = useGo();
   const [source, setSource] = useState('all');
   const sources = [...new Set(space.documents.map((d) => d.source ?? 'unknown'))].sort();
@@ -176,7 +176,7 @@ function Documents({ space, onRefresh }: { space: SpaceDetail; onRefresh: () => 
   ];
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
-      search={list.search} onSearch={list.setSearch} placeholder="Search documents" onRefresh={onRefresh}
+      search={list.search} onSearch={list.setSearch} placeholder="Search documents"
       empty={{ icon: <FileText size={18} />, title: 'No documents yet',
         description: 'Upload files or add a connector. Documents appear here once indexed.' }}
       toolbar={sources.length > 1 && (
