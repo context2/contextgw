@@ -1,12 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The CXT2 mark: a ring of context with one coloured arc set apart, the piece that passes through to the agent.
+// The CXT2 mark: a ring of context leaning forward, one coloured arc set apart and the core it carries to the agent.
 function Mark({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden={true}
       style={{ flexShrink: 0, display: 'block' }}>
-      <path d="M14.847 4.953A7.6 7.6 0 1 0 14.847 19.047" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" />
-      <path d="M18.445 7.973A7.6 7.6 0 0 1 18.445 16.027" fill="none" stroke="var(--logo-accent, #00fabe)" strokeWidth={3.2}
+      <path d="M10.420 4.566A7.6 7.6 0 1 0 17.648 17.085" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" />
+      <path d="M15.091 5.057A7.6 7.6 0 0 1 19.558 12.794" fill="none" stroke="var(--logo-accent, #00fabe)" strokeWidth={3.2}
         strokeLinecap="round" />
+      <circle cx="12" cy="12" r="1.8" fill="var(--logo-accent, #00fabe)" />
     </svg>
   );
 }
