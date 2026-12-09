@@ -37,12 +37,15 @@ if [ -s "$config_file" ]; then
   ctr run --rm "${config_args[@]}" "$image" "check-$$" cx check || { echo "GATEWAY_VALUES is not a valid configuration; nothing was changed"; exit 1; }
 fi
 # Every deploy starts clean: the old container and its log go, then the new one starts. The data is in the bucket or the
-# database, not in the container.
+# database, not in the container. The downloaded models stay on the host, so only the first deploy waits for them.
+cache=/var/lib/contextgw/cache
+mkdir -p "$cache" && chown 10001:10001 "$cache"  # 10001 is the gateway's user in the image
 status=updated
 stop
 if ctr containers info "$name" >/dev/null 2>&1; then ctr containers delete "$name"; fi
 : > /var/log/contextgw.log
-ctr run --detach --net-host --env-file "$env_file" ${config_args[@]+"${config_args[@]}"} \
+ctr run --detach --net-host --env-file "$env_file" \
+  --mount "type=bind,src=$cache,dst=/data/cache,options=rbind:rw" ${config_args[@]+"${config_args[@]}"} \
   --label "contextgw.digest=$digest" --label "contextgw.config=$config_hash" \
   --log-uri file:///var/log/contextgw.log "$image" "$name"
 echo "$name started from $image ($digest)"
@@ -52,7 +55,7 @@ ctr images ls -q | grep '^ghcr.io/context2/contextgw:' | grep -vxF "$image" | wh
   ctr images rm "$old" >/dev/null && echo "removed $old"
 done || true
 
-for _ in $(seq 120); do
+for _ in $(seq 300); do  # ten minutes: the first start downloads the models
   if curl -fsS "http://127.0.0.1:$port/cx/v1/health" >/dev/null 2>&1; then break; fi
   sleep 2
 done

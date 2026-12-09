@@ -7,7 +7,7 @@ Each run:
 
 1. Writes the environment file `/etc/contextgw/contextgw.env` (mode 600) on the host, and the repository variable `GATEWAY_VALUES`, if set, to `/etc/contextgw/values.yaml` (mode 600).
 2. Checks that configuration with `cx check` in a throwaway container. If it is not valid, the run fails and the old container keeps running.
-3. Pulls `ghcr.io/context2/contextgw:<version>` (the tag without its `v`), signed in with the run's `GITHUB_TOKEN`, so a private package works. The previous container and its log are removed, the new container starts from the image with the configuration passed as `GATEWAY_VALUES`, and the older gateway images are deleted. Nothing is kept in the container: the data lives in the bucket and the database.
+3. Pulls `ghcr.io/context2/contextgw:<version>` (the tag without its `v`), signed in with the run's `GITHUB_TOKEN`, so a private package works. The previous container and its log are removed, the new container starts from the image with the configuration passed as `GATEWAY_VALUES`, and the older gateway images are deleted. Nothing is kept in the container: the data lives in the bucket and the database. The downloaded models are kept in `/var/lib/contextgw/cache` on the host, so only the first deploy waits for them (up to ten minutes).
 4. Waits for `/cx/v1/health`, then runs `cx token me --group admins --ttl 315360000` in the container.
 5. Sends the token to Google Chat. It is valid for ten years, since the gateway requires an expiry. Revoke it on the
    console's Settings page.
