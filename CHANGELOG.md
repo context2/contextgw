@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Every `deploy` starts clean: the previous container and its log are removed, the new container starts, and older gateway
-  images are deleted. A deploy no longer leaves a container running when the image and configuration are unchanged.
+  images are deleted. A deploy no longer leaves a container running when the image and configuration are unchanged. The
+  downloaded models stay in `/var/lib/contextgw/cache` on the host, and the health check waits up to ten minutes.
 
 ## [0.1.2] - 2026-12-09
 
