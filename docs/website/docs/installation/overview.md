@@ -2,7 +2,7 @@
 title: Installation overview
 ---
 
-Context Gateway (`cx`) is a Python application. It runs on its own with SQLite and no other services. Other components are opt-in.
+Context Gateway is a Python application. It runs on its own with SQLite and no other services. Other components are opt-in.
 
 ## Choose a method
 

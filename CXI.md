@@ -1,6 +1,6 @@
 # Context Interface Specification (CXI)
 
-> CXI is a vendor-neutral contract for serving knowledge context to AI agents, in the spirit of the Container Network Interface (CNI). The specification defines the contract, and any provider or gateway can adopt it. Context Gateway (`cx`) is a provider that implements CXI.
+> CXI is a vendor-neutral contract for serving knowledge context to AI agents, in the spirit of the Container Network Interface (CNI). The specification defines the contract, and any provider or gateway can adopt it. Context Gateway is a provider that implements CXI.
 
 | | |
 |---|---|

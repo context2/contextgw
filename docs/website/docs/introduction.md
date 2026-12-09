@@ -9,7 +9,7 @@ import Diagram from '@site/src/components/Diagram';
 
 import Cards from '@site/src/components/Cards';
 
-Context Gateway (`cx`) is an open-source context gateway for AI agents, from CXT2. Agents ask it for knowledge. It answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It also remembers what users tell their agents.
+Context Gateway is an open-source context gateway for AI agents, from CXT2. Agents ask it for knowledge. It answers with passages that are cited, filtered to what the caller may read, guardrailed, and sized to a token budget. It also remembers what users tell their agents.
 
 It answers over MCP, REST and A2A, behind any AI gateway or none. It implements the [Context Interface Specification](reference/specification.md) (CXI), a vendor-neutral contract for serving context, in the spirit of the Container Network Interface (CNI).
 

@@ -32,6 +32,10 @@ const file = (label) => (
 const shield = <path d="M24 5l15 6v11c0 10-6 17-15 21C15 39 9 32 9 22V11z" stroke={A} />;
 
 const DRAWINGS = {
+  agent: <><rect x="8" y="16" width="32" height="24" rx="8" stroke={A} /><path d="M24 16V9 M4 25v6 M44 25v6 M19 33h10" stroke={A} />
+    <circle cx="24" cy="7" r="2.5" stroke={B} /><circle cx="18" cy="26" r="2.2" fill={B} stroke="none" /><circle cx="30" cy="26" r="2.2" fill={B} stroke="none" /></>,
+  magnifier: <><circle cx="21" cy="21" r="13" stroke={A} /><path d="m31 31 10 10" stroke={B} /><path d="M15 21h12 M15 26h7" stroke={B} /></>,
+  gateway: <><path d="M29.7 9.9A15.2 15.2 0 1 0 29.7 38.1" stroke={A} strokeWidth="5" /><path d="M36.9 15.9a15.2 15.2 0 0 1 0 16.2" stroke={B} strokeWidth="5" /></>,
   api: <><path d="M13 8c-5 0-4 6-4 10s-1 6-5 6c4 0 5 2 5 6s-1 10 4 10 M35 8c5 0 4 6 4 10s1 6 5 6c-4 0-5 2-5 6s1 10-4 10" stroke={A} />
     <text x="24" y="28.5" textAnchor="middle" fontSize="12" fontWeight="700" fill={B} stroke="none">API</text></>,
   key: <><circle cx="17" cy="24" r="9" stroke={A} /><path d="M26 24h17 M36 24v8 M43 24v6" stroke={B} /></>,
@@ -59,9 +63,10 @@ const DRAWINGS = {
     <circle cx="11" cy="36" r="5" stroke={B} /><circle cx="37" cy="36" r="5" stroke={B} /></>,
 };
 
-const PLAIN = ['api', 'sort', 'chunks', 'upload', 'folder'];  // too busy for sparks
+const PLAIN = ['gateway', 'api', 'sort', 'chunks', 'upload', 'folder'];  // too busy for sparks
 
 const BY_NAME = {
+  agent: 'agent', search: 'magnifier', gateway: 'gateway',
   'chip-kit': 'chip',
   rest: 'api',
   'secrets-redaction': 'key', 'pii-redaction': 'person', 'presidio-pii': 'person', 'network-pii': 'person',
@@ -75,7 +80,7 @@ const BY_KIND = {
   guardrail: 'guard', policy: 'guard', embedder: 'chip', reranker: 'sort', chunker: 'chunks', tokenizer: 'chunks',
   rewriter: 'chat', memory: 'memory', summarizer: 'chip', contextualizer: 'chip', extractor: 'nodes', connector: 'cloud', limits: 'gauge',
 };
-const FILES = { markdown: 'MD', text: 'TXT', html: 'HTML', csv: 'CSV', pdf: 'PDF', docx: 'DOC', docling: 'DOC', json: 'JSON', code: 'CODE' };
+const FILES = { log: 'LOG', markdown: 'MD', text: 'TXT', html: 'HTML', csv: 'CSV', pdf: 'PDF', docx: 'DOC', docling: 'DOC', json: 'JSON', code: 'CODE' };
 
 export default function PluginIcon({ name, kind = 'guardrail', size = 48 }) {
   const id = useId().replace(/:/g, '');

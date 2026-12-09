@@ -1,15 +1,22 @@
 import React, { useId } from 'react';
+import PluginIcon from '@site/src/components/PluginIcon';
 import { FLOWS, SEQUENCES } from './data';
 import styles from './styles.module.css';
 
-const COL = 200;
-const ROW = 92;
-const W = 156;
-const H = 62;
+const COL = 228;
+const ROW = 96;
+const W = 184;
+const H = 66;
+const ICON = 34;
 
-// Leaves and enters a box on the sides that face each other
+// The marketplace's picture, inside the SVG
+function Icon({ name, x, y }) {
+  return <foreignObject x={x} y={y} width={ICON} height={ICON}><PluginIcon name={name} size={ICON} /></foreignObject>;
+}
+
+// Boxes on different rows join top to bottom, so a line never runs across a neighbour; level ones join side to side
 function curve(a, b) {
-  if (Math.abs(b.x - a.x) >= W) {
+  if (Math.abs(b.y - a.y) < H) {
     const dir = b.x > a.x ? 1 : -1;
     const [x1, x2] = [a.x + (dir * W) / 2, b.x - (dir * W) / 2];
     const mid = (x1 + x2) / 2;
@@ -39,12 +46,25 @@ function Flow({ flow }) {
   const arrow = useId().replace(/:/g, '');
   const at = Object.fromEntries(flow.nodes.map(([id, col, row]) => [id, { x: col * (flow.column || COL) + W / 2 + 4, y: row * ROW + H / 2 + 4 }]));
   const back = flow.edges.some(([from, to]) => at[to].y === at[from].y && at[to].x < at[from].x - COL);
-  const width = Math.max(...Object.values(at).map((p) => p.x)) + W / 2 + 4;
+  const width = Math.max(...Object.values(at).map((p) => p.x)) + W / 2 + (flow.group ? 22 : 4);
   const floor = Math.max(...Object.values(at).map((p) => p.y)) + H / 2;
-  const height = floor + 4 + (back ? 30 : 0);
+  const height = floor + (flow.group ? 30 : 4) + (back ? 30 : 0);
   return (
     <svg viewBox={`0 0 ${width} ${height}`} style={{ maxWidth: width, minWidth: Math.min(width, 640) }} role="img" aria-label={flow.label}>
       <defs><Arrow id={arrow} /></defs>
+      {flow.group && (() => {
+        const inside = flow.group.nodes.map((id) => at[id]);
+        const left = Math.min(...inside.map((p) => p.x)) - W / 2 - 16;
+        const top = Math.min(...inside.map((p) => p.y)) - H / 2 - 28;
+        const right = Math.max(...inside.map((p) => p.x)) + W / 2 + 16;
+        const bottom = Math.max(...inside.map((p) => p.y)) + H / 2 + 20;
+        return (
+          <g>
+            <rect x={left} y={top} width={right - left} height={bottom - top} rx="16" className={styles.group} />
+            <text x={left + 14} y={top + 18} className={styles.groupLabel}>{flow.group.label}</text>
+          </g>
+        );
+      })()}
       {flow.edges.map(([from, to, label, dashed]) => {
         const a = at[from];
         const b = at[to];
@@ -58,12 +78,14 @@ function Flow({ flow }) {
       })}
       {flow.nodes.map(([id, , , title, ...lines]) => {
         const { x, y } = at[id];
+        const h = Math.max(H, 34 + lines.length * 13);
         const top = y - (lines.length * 13) / 2 + 4;
         return (
           <g key={id}>
-            <rect x={x - W / 2} y={y - H / 2} width={W} height={H} rx="10" className={styles.box} />
-            <text x={x} y={top} className={styles.title}>{title}</text>
-            {lines.map((line, i) => <text key={line} x={x} y={top + 15 + i * 13} className={styles.sub}>{line}</text>)}
+            <rect x={x - W / 2} y={y - h / 2} width={W} height={h} rx="12" className={styles.box} />
+            <Icon name={flow.icons[id]} x={x - W / 2 + 10} y={y - ICON / 2} />
+            <text x={x - W / 2 + 54} y={top} className={styles.title}>{title}</text>
+            {lines.map((line, i) => <text key={line} x={x - W / 2 + 54} y={top + 15 + i * 13} className={styles.sub}>{line}</text>)}
           </g>
         );
       })}
@@ -76,19 +98,20 @@ function Sequence({ sequence }) {
   const gap = 160;
   const x = (i) => i * gap + gap / 2;
   const width = sequence.actors.length * gap;
-  const height = 60 + sequence.steps.length * 42;
+  const height = 100 + sequence.steps.length * 42;
   return (
     <svg viewBox={`0 0 ${width} ${height}`} style={{ maxWidth: width, minWidth: Math.min(width, 640) }} role="img" aria-label={sequence.label}>
       <defs><Arrow id={arrow} /></defs>
       {sequence.actors.map((name, i) => (
         <g key={name}>
-          <line x1={x(i)} y1="40" x2={x(i)} y2={height} className={styles.life} />
-          <rect x={x(i) - 64} y="4" width="128" height="34" rx="9" className={styles.box} />
-          <text x={x(i)} y="26" className={styles.title}>{name}</text>
+          <line x1={x(i)} y1="76" x2={x(i)} y2={height} className={styles.life} />
+          <rect x={x(i) - 66} y="4" width="132" height="72" rx="12" className={styles.box} />
+          <Icon name={sequence.icons[i]} x={x(i) - ICON / 2} y={12} />
+          <text x={x(i)} y="66" className={styles.title} style={{ textAnchor: 'middle' }}>{name}</text>
         </g>
       ))}
       {sequence.steps.map(([from, to, message], n) => {
-        const y = 74 + n * 42;
+        const y = 112 + n * 42;
         const text = `${n + 1}. ${message}`;
         if (from === to) {
           const left = from > sequence.actors.length / 2;

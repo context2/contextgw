@@ -248,12 +248,11 @@ div[class*='announcementBar_'] button {
   fill: var(--cx-subtle) !important;
 }
 
-/* Header: search first, then menus and one call to action */
+/* Header: search first, then the menus */
 .navbar__items:first-child { flex: 0 1 auto; margin-right: 1.5rem; }
 .navbar__items--right { flex: 1; }
 .navbar__items--right > [class*='navbarSearchContainer'] { order: -1; margin-right: auto; }
 .navbar__link { font-size: 0.92rem; font-weight: 500; }
-.navbar__item.navbar-cta { margin-left: 0.5rem; margin-right: 1rem; padding: 0.4rem 0.9rem; font-weight: 700; color: #04143a !important; background: #00fabe; border-radius: 6px; }
 
 /* Documentation pages */
 .theme-doc-markdown h1 { font-size: 2.1rem; letter-spacing: -0.025em; }
@@ -270,4 +269,9 @@ div[class*='announcementBar_'] button {
 [class*='cardTitleIcon_'],
 [class*='cardTitle_'] > span[aria-hidden] {
   display: none;
+}
+
+/* Search results never run past the screen */
+.navbar [class*='dropdownMenu_'] {
+  max-width: calc(100vw - 1.5rem);
 }

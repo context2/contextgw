@@ -2,7 +2,7 @@
 title: Quickstart
 ---
 
-Run Context Gateway (`cx`) from a source checkout, index the sample knowledge and search it.
+Run Context Gateway from a source checkout, index the sample knowledge and search it.
 
 ## Before you begin
 

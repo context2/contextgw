@@ -21,10 +21,22 @@
   stroke-width: 1.5;
 }
 
-.title,
-.sub,
 .label {
   text-anchor: middle;
+}
+
+.group {
+  fill: none;
+  stroke: var(--cx-edge);
+  stroke-dasharray: 5 4;
+}
+
+.groupLabel {
+  fill: var(--cx-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .title {

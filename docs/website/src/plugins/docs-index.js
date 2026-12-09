@@ -14,7 +14,8 @@ module.exports = function docsIndex(context) {
   return {
     name: 'docs-index',
     async contentLoaded({ actions }) {
-      const sections = Object.entries(sidebars).map(([key, [root]]) => {
+      const sections = sidebars.docs.map((root) => {
+        const key = root.link.slug.slice(1);
         const groups = [{ label: null, pages: [] }];
         root.items.forEach((item) => {
           if (typeof item === 'string') groups[0].pages.push(page(item));

@@ -1,6 +1,6 @@
 # CXT2 documentation website
 
-The source of [contextgw.cxt2.xyz](https://contextgw.cxt2.xyz), the documentation site for Context Gateway (`cx`). It is built with
+The source of [contextgw.cxt2.xyz](https://contextgw.cxt2.xyz), the documentation site for Context Gateway. It is built with
 Docusaurus 3.
 
 ## Requirements

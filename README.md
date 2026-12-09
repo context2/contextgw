@@ -17,7 +17,7 @@
 
 ---
 
-Context Gateway (`cx`) is a self-hosted server between your AI agents and your knowledge. Agents ask over MCP, REST or
+Context Gateway is a self-hosted server between your AI agents and your knowledge. Agents ask over MCP, REST or
 A2A, directly or behind an AI gateway. It implements the Context Interface Specification (CXI, in `CXI.md`), a
 vendor-neutral contract for serving context.
 

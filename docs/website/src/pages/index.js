@@ -13,7 +13,7 @@ const STEPS = [
   ['Create a space', 'Point it at documents and say who may read them.', '/docs/get-started/first-space', 'upload'],
   ['Connect an agent', 'Over MCP, REST, A2A or your AI gateway.', '/docs/get-started/connect-an-agent', 'mcp'],
 ];
-const ICONS = { start: 'upload', concepts: 'links', guides: 'files', operate: 'safety-classifier', build: 'chip-kit', reference: 'markup-sanitizer' };
+const ICONS = { 'get-started': 'upload', concepts: 'links', guides: 'files', operate: 'safety-classifier', build: 'chip-kit', reference: 'markup-sanitizer' };
 const FEATURED = ['store-postgres', 'connector-github', 'connector-confluence', 'connector-slack', 'connector-notion', 'connector-jira', 'store-qdrant', 'policy-opa'];
 
 export default function Home() {
