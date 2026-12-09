@@ -2,7 +2,7 @@
 title: Optional modules
 ---
 
-The core runs on its own and stays small: local folders, console uploads, SQLite, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `cx.yaml`. Anything not configured is not loaded.
+The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `cx.yaml`. Anything not configured is not loaded.
 
 There are two kinds of module:
 
@@ -19,8 +19,6 @@ There are two kinds of module:
 | `documents` | PDF and Word text, no models | Default parsers for PDF and Word |
 | `docling` | Layout-aware parsing in process | `pipeline.parsers` |
 | `tiktoken` | Exact token counts | Automatic with `pipeline.tokenizer: auto` |
-| `postgres` | PostgreSQL with pgvector | `storage.backend: postgres`, `storage.dsn` |
-| `qdrant` | Qdrant store | `storage.backend: qdrant`, `storage.url` |
 | `nats` | NATS ingest and audit events | `events.nats` |
 | `multilingual` | Snowball stemming | `pipeline.analyzer: snowball:<language>` |
 | `presidio` | PII detection with Microsoft Presidio | `presidio-pii` in `pipeline.guardrails` |
@@ -29,6 +27,8 @@ There are two kinds of module:
 | `github`, `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow` | One connector each (`github` has two, `json-api` is the `json` connector) | A space's `connectors`. See [Connectors](../userguide/connectors.md) |
 
 Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` turns reranking off.
+
+The PostgreSQL driver and the Qdrant client are part of the base install, so there are no `postgres` or `qdrant` modules. The `cx[postgres]` and `cx[qdrant]` extras still resolve but are empty.
 
 ## Point the gateway at a marketplace
 
@@ -44,7 +44,9 @@ Without a marketplace, modules cannot be installed.
 
 ## Install, update and uninstall
 
-In the console, the **Marketplace** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there needs `console.allow_install: true`.
+In the console, the **Marketplace** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there is on by default; `console.allow_install: false` turns it off.
+
+In the image, modules installed from the console go to `/data/python` (`PYTHONUSERBASE`, `pip --user`), so they survive restarts and work with a read-only root filesystem. Modules baked in at build time stay in the image and cannot be uninstalled from the console.
 
 From the command line, `cx module` does the same with the same checks:
 
@@ -80,10 +82,10 @@ Each module declares the Context Gateway versions it works with (`requires_cx`).
 
 ## Bake modules into an image
 
-Where nothing can be installed at runtime, as with the read-only root filesystem of the [Kubernetes](./kubernetes.md) spec, install modules when the image is built:
+To ship modules with the image, or where nothing can be installed at runtime, install them when the image is built:
 
 ```bash
-docker build -t cx:local \
+docker build -t contextgw:local \
   --build-arg CX_MODULES="sharepoint,s3" \
   --build-arg MARKETPLACE_URL=https://modules.example.com \
   --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .

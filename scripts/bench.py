@@ -2,18 +2,20 @@
 """Store benchmark: seed N synthetic chunks, then time searches, a version copy and an unchanged sync check.
 
 Usage:
-  python scripts/bench.py --chunks 100000                         # SQLite in a temporary folder
-  python scripts/bench.py --chunks 100000 --dsn postgresql://...  # Postgres with pgvector
+  python scripts/bench.py --chunks 100000 --dsn "$DB_DSN" --qdrant "$QDRANT_URL"
+Each run uses its own schema and collection, dropped afterwards.
 Targets: search p95 under 50 ms at 100k chunks on Postgres; an unchanged sync check under 1 s.
 """
 import argparse
 import random
 import statistics
-import tempfile
 import time
+from dataclasses import replace
 
+from cx.core import config
 from cx.core.model import Chunk
-from cx.providers.sql import PostgresStore, SqliteStore
+from cx.db.crud import open_store
+from cx.providers.sql import scratch
 
 WORDS = [f"term{i}" for i in range(5000)]
 DIMS = 64
@@ -39,10 +41,15 @@ def main() -> None:
     ap.add_argument("--chunks", type=int, default=20_000)
     ap.add_argument("--docs-per-batch", type=int, default=500)
     ap.add_argument("--queries", type=int, default=200)
-    ap.add_argument("--dsn")
+    ap.add_argument("--dsn", required=True)
+    ap.add_argument("--qdrant", required=True)
     args = ap.parse_args()
+    with scratch(replace(config.load(), dsn=args.dsn, qdrant_url=args.qdrant)) as cfg:
+        run(args, open_store(cfg, DIMS))
+
+
+def run(args, store) -> None:
     rng = random.Random(7)
-    store = PostgresStore(args.dsn, DIMS) if args.dsn else SqliteStore(f"{tempfile.mkdtemp()}/bench.db")
     principals = [["agent:bench", "*"]]
 
     def vec() -> list[float]:

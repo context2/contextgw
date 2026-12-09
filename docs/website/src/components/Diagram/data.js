@@ -10,15 +10,15 @@ export const FLOWS = {
     edges: [['a', 'g'], ['g', 'api', 'CXI'], ['api', 'core'], ['core', 'pl']],
   },
   intro: {
-    icons: { a: 'agent', g: 'links', src: 'files', cx: 'gateway', s: 'sqlite', llm: 'chip-kit' },
+    icons: { a: 'agent', g: 'links', src: 'files', cx: 'gateway', s: 'postgres', llm: 'chip-kit' },
     column: 260,
     label: 'Agents reach Context Gateway directly or through an AI gateway. It syncs from sources, keeps a store and can call an LLM.',
     nodes: [['a', 0, 0, 'Agents and apps'], ['g', 1, 0, 'AI gateway', 'optional'], ['src', 1, 1, 'Sources', 'folders, GitHub,', 'Confluence, JSON APIs'],
-      ['cx', 2, 0.5, 'Context Gateway'], ['s', 3, 0, 'Store', 'SQLite, Postgres, Qdrant'], ['llm', 3, 1, 'LLM upstream']],
+      ['cx', 2, 0.5, 'Context Gateway'], ['s', 3, 0, 'Store', 'PostgreSQL + Qdrant'], ['llm', 3, 1, 'LLM upstream']],
     edges: [['a', 'g'], ['g', 'cx', 'MCP, REST, A2A'], ['src', 'cx', 'sync'], ['cx', 's'], ['cx', 'llm', 'optional', 'dashed']],
   },
   architecture: {
-    icons: { ag: 'agent', gw: 'links', b: 'mcp', id: 'pii-redaction', core: 'gateway', ret: 'search', gr: 'safety-classifier', pol: 'opa', aud: 'log', st: 'sqlite', ing: 'headings', src: 'files' },
+    icons: { ag: 'agent', gw: 'links', b: 'mcp', id: 'pii-redaction', core: 'gateway', ret: 'search', gr: 'safety-classifier', pol: 'opa', aud: 'log', st: 'postgres', ing: 'headings', src: 'files' },
     label: 'Callers reach the bindings. Identity and the context core check each request, retrieval and guardrails answer it, and ingestion fills the store.',
     nodes: [['ag', 0, 0, 'Agents and apps'], ['gw', 0, 1, 'AI or API gateway', 'optional'], ['b', 1, 0.5, 'Bindings', 'REST, MCP, A2A,', 'chat passthrough'],
       ['id', 2, 0.5, 'Identity', 'JWT and JWKS'], ['core', 3, 0.5, 'Context core', 'validate, limit,', 'authorize, audit'], ['ret', 3, 1.9, 'Retrieval'], ['gr', 3, 3.2, 'Guardrail chain'],
@@ -26,14 +26,14 @@ export const FLOWS = {
     edges: [['ag', 'b'], ['gw', 'b'], ['b', 'id'], ['id', 'core'], ['core', 'ret'], ['ret', 'gr'], ['core', 'pol'], ['core', 'aud'], ['ret', 'st'], ['src', 'ing'], ['ing', 'st']],
   },
   ingestion: {
-    icons: { c: 'links', push: 'nats', p: 'markdown', ch: 'headings', e: 'chip-kit', em: 'links-graph', s: 'sqlite' },
+    icons: { c: 'links', push: 'nats', p: 'markdown', ch: 'headings', e: 'chip-kit', em: 'links-graph', s: 'postgres' },
     label: 'A connector or a pushed document is parsed, chunked, enriched, optionally embedded and stored.',
     nodes: [['c', 0, 0, 'Connector'], ['push', 0, 1, 'Ingest API or NATS'], ['p', 1, 0.5, 'Parser', 'by content type'], ['ch', 2, 0.5, 'Chunker', 'per space'],
       ['e', 3, 0.5, 'Enrich', 'context, links,', 'summary'], ['em', 3, 1.8, 'Embedder', 'optional'], ['s', 2, 1.8, 'Store']],
     edges: [['c', 'p'], ['push', 'p'], ['p', 'ch'], ['ch', 'e'], ['e', 'em'], ['em', 's']],
   },
   versions: {
-    icons: { a: 'sqlite', b: 'headings', c: 'safety-classifier', d: 'denylist', e: 'verbatim-memory' },
+    icons: { a: 'postgres', b: 'headings', c: 'safety-classifier', d: 'denylist', e: 'verbatim-memory' },
     column: 270,
     label: 'A sync builds a new version. It is activated only if every connector succeeded; a rollback pins the space until resumed.',
     nodes: [['a', 0, 0, 'Active v3'], ['b', 1, 0, 'Build v4', 'copy-on-write'], ['c', 2, 0, 'Activate v4'], ['d', 2, 1.2, 'Discard v4', 'keep serving v3'], ['e', 3, 0, 'Serve v3', 'space pinned']],
@@ -67,7 +67,7 @@ export const SEQUENCES = {
   search: {
     label: 'A search request passes the binding, the context core, policy, the store and the guardrails before cited results return.',
     actors: ['Agent', 'Binding', 'Context core', 'Policy', 'Store', 'Guardrails'],
-    icons: ['agent', 'mcp', 'gateway', 'opa', 'sqlite', 'safety-classifier'],
+    icons: ['agent', 'mcp', 'gateway', 'opa', 'postgres', 'safety-classifier'],
     // [from, to, message]; from === to is a step inside one actor
     steps: [[0, 1, 'search request with bearer token'], [1, 1, 'verify signature, issuer, audience, expiry'], [1, 2, 'principal and request'], [2, 2, 'limits, quota, input'],
       [2, 3, 'which spaces?'], [3, 2, 'allowed spaces'], [2, 4, 'scoped query'], [4, 2, 'visible candidates'], [2, 2, 'rank, rerank, expand'],

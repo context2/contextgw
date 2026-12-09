@@ -1,6 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """AI safety and privacy: secrets and PII redaction, prompt injection, malicious documents, memory
-poisoning, citation and provenance integrity. Each test runs on every available storage backend."""
+poisoning, citation and provenance integrity."""
 import re
 
 import pytest
@@ -109,12 +109,12 @@ def test_pii_patterns_are_redacted(text, leak):
     assert leak not in redacted and flags == ["pii_redacted"]
 
 
-def test_pii_redaction_is_opt_in_and_applies_everywhere(cfg, backend):
+def test_pii_redaction_is_opt_in_and_applies_everywhere(cfg):
     note = "Escalations go to jane.doe@example.com or +1 415 555 0132."
-    plain = make_context(cfg, backend)
+    plain = make_context(cfg)
     push(plain, DEV, "escalation", note)
     assert "jane.doe@example.com" in plain.fetch_document(DEV, {"document_id": "escalation"})["content"]
-    redacting = make_context(cfg, backend, guardrails=["secrets-redaction", "pii-redaction", "prompt-injection-scan"])
+    redacting = make_context(cfg, guardrails=["secrets-redaction", "pii-redaction", "prompt-injection-scan"])
     push(redacting, DEV, "escalation", note)
     for where, text in outputs(redacting, DEV, "escalations go to", "escalation").items():
         assert "jane.doe@example.com" not in text and "555 0132" not in text, where
@@ -185,7 +185,7 @@ def test_hostile_document_ids_stay_in_their_space(sctx, doc_id):
 
 
 @pytest.mark.parametrize("field", ["document_id", "content", "title"])
-def test_nul_bytes_are_rejected_alike_on_every_backend(sctx, field):
+def test_nul_bytes_are_rejected(sctx, field):
     req = {"space_id": "engineering", "document_id": "nul", "content": "zebraquokka", field: "a\x00b"}
     with pytest.raises(CXError) as e:
         sctx.ingest(DEV, req)

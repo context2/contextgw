@@ -38,7 +38,7 @@ modules/               plug-ins, installed as cx.<module>
   extensions/          evaluation and training, conformance kit, A2A, telemetry, web console
 spec/                  cxi.openapi.yaml, the machine-readable specification
 console/               the web console, served at /console (make console)
-deploy/                compose.yaml, gateway stacks, the Kubernetes spec, OPA policy, collector config
+deploy/                compose.yaml, gateway stacks, the Kubernetes spec, OPA policy, the image entrypoint
 examples/              sample knowledge spaces and the golden question set
 tests/                 test_api, test_services, test_security
 scripts/               smoke.sh (a gateway stack end to end), bench.py (store benchmark), modules.py
@@ -69,13 +69,21 @@ checkout, `src/__init__.py` finds `modules/` beside it, and editable installs go
 
 ## Tests and checks
 
+The tests need PostgreSQL and Qdrant. They default to `DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw` and
+`QDRANT_URL=http://localhost:6333`, and each test uses its own throwaway schema and collection. A quick way to run both:
+
 ```bash
-.venv/bin/pytest -q                   # unit and contract tests (SQLite, in-memory Qdrant)
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
+docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
+```
+
+```bash
+.venv/bin/pytest -q                   # unit and contract tests
 .venv/bin/ruff check .
 scripts/smoke.sh kong                 # a gateway stack end to end (also: agentgateway)
 ```
 
-Tests against live services switch on when their variable is set. See
+Tests against NATS and Valkey switch on when their variable is set. See
 [Environment variables](../reference/environment.md#tests).
 
 | Directory | Covers |
@@ -93,14 +101,14 @@ The core stays under 3,000 lines of Python until 1.0, counted with `wc -l` over 
 
 | Job | Steps |
 |---|---|
-| `test` | Python 3.13 with Postgres (pgvector), Qdrant, NATS and Valkey services: ruff, the core line budget, pytest, the retrieval quality gate, then the ONNX model tests |
+| `test` | Python 3.13 with PostgreSQL, Qdrant, NATS and Valkey services: ruff, the core line budget, pytest, the retrieval quality gate, then the ONNX model tests |
 | `console` | `make console` with pnpm and Node 24 |
 | `gateways` | After `test`: `scripts/smoke.sh` for `kong` and `agentgateway` |
 
 To match the `test` job locally, install the same extras:
 
 ```bash
-.venv/bin/pip install -e ".[dev,documents,postgres,qdrant,nats,otel,tiktoken,valkey,multilingual]"
+.venv/bin/pip install -e ".[dev,documents,nats,tiktoken,multilingual]"
 ```
 
 CI does not set `TRAIN_TEST`, so the real fine-tuning test does not run there.
@@ -114,20 +122,19 @@ cd console && pnpm install && pnpm dev   # live reload on :3000, proxies /cx to 
 
 ## Design notes
 
-- **Reads take no lock.** SQLite keeps vectors in memory and scores only the rows the caller may see. Postgres takes
-  the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25.
+- **Reads take no lock.** Qdrant filters on the caller's access payload before scoring, and hits are re-checked
+  against Postgres. Postgres takes the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25.
 - **Syncs batch their work.** All document hashes are looked up in one query, and chunks are embedded in batches
   of 256.
-- **Ranking is shared.** Backends only return candidates the caller may see. BM25 and fusion run in one place, so
-  every backend ranks the same way and passes the same isolation contract (`tests/test_services/test_stores.py`).
+- **Ranking is shared.** The store only returns candidates the caller may see. BM25 and fusion run in one place, and
+  the store passes the isolation contract in `tests/test_services/test_stores.py`.
 - **NATS never blocks.** The connection retries in the background, and search keeps working while NATS is down.
   Messages on `cx.ingest` carry `op` (`upsert` or `delete`), `space_id`, `document_id`, `content` and `acl`.
 
 ## Benchmark a store
 
 ```bash
-.venv/bin/python scripts/bench.py --chunks 100000                          # SQLite in a temporary folder
-.venv/bin/python scripts/bench.py --chunks 100000 --dsn "$PG_DSN"       # Postgres with pgvector
+.venv/bin/python scripts/bench.py --chunks 100000 --dsn "$DB_DSN"       # PostgreSQL
 ```
 
 ## Publish marketplace modules

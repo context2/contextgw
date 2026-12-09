@@ -44,8 +44,8 @@ The registry in `src/core/plugins.py`:
 | `memory` | `pipeline.memory` | `verbatim`, `llm` |
 
 :::note
-Storage backends, keyword analyzers and event transports are not loaded through the registry. `storage.backend` is
-`sqlite`, `postgres` or `qdrant`; adding another means changing `src/db/crud.py`.
+Storage, keyword analyzers and event transports are not loaded through the registry. The store is always PostgreSQL
+and Qdrant; changing it means changing `src/db/crud.py`.
 :::
 
 :::warning

@@ -12,7 +12,7 @@ from ..conftest import DEV, OUTSIDER, SECURITY
 
 def test_capabilities_are_honest(ctx):
     caps = ctx.capabilities(DEV)
-    assert caps["provider"] == {"name": "cx", "version": "0.0.2"}
+    assert caps["provider"] == {"name": "cx", "version": "0.0.3"}
     assert caps["search"] | {"filters": None} == {"modes": ["keyword"], "max_top_k": 50, "supports_token_budget": True,
                                                   "supports_filters": True, "filters": None}
     assert set(caps["bindings"]) == {"mcp", "rest", "a2a"} and caps["rest_base"] == "/cx/v1"

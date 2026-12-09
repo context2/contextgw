@@ -11,6 +11,7 @@ import yaml
 from cx.core.config import Config
 from cx.core.model import Embedder, Principal
 from cx.db.crud import BaseStore, open_store
+from cx.providers.sql import scratch
 from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
 from cx.services.retrieval.models import load_embedder
@@ -51,11 +52,10 @@ def evaluate(ctx: Context, cases: list[dict], k: int = 5, mode: str | None = Non
 
 def evaluate_with(cfg: Config, embedder: Embedder | None, cases: list[dict], k: int = 5) -> dict:
     """Evaluate a candidate model on a throwaway index, leaving the live store untouched."""
-    with tempfile.TemporaryDirectory() as tmp:
-        scratch = replace(cfg, backend="sqlite", db=f"{tmp}/eval.db", audit=f"{tmp}/audit.jsonl")
-        store = open_store(scratch)
-        sync(store, scratch, embedder)
-        return evaluate(Context(scratch, store, embedder), cases, k)
+    with tempfile.TemporaryDirectory() as tmp, scratch(replace(cfg, audit=f"{tmp}/audit.jsonl")) as throwaway:
+        store = open_store(throwaway, embedder and embedder.dimensions)
+        sync(store, throwaway, embedder)
+        return evaluate(Context(throwaway, store, embedder), cases, k)
 
 
 COMPARABLE = ("contextualizer", "embedder", "reranker", "analyzer")

@@ -6,6 +6,7 @@ title: Install from source
 
 - Python 3.11 or newer
 - `git`
+- PostgreSQL and Qdrant, for example in Docker
 - Node.js and pnpm, for the web console only
 
 ## Install
@@ -32,6 +33,19 @@ Then pick one:
 
 For development, `make install` creates `.venv` with the `dev` extra.
 
+## Start PostgreSQL and Qdrant
+
+The store needs both. For a local try:
+
+```bash
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
+docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
+export DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw
+export QDRANT_URL=http://localhost:6333
+```
+
+With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@pg.example.com:5432/contextgw`), `QDRANT_URL` and, if needed, `QDRANT_API_KEY`. Without `DB_DSN` or `QDRANT_URL`, `cx` exits with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`.
+
 ## Index and serve
 
 ```bash
@@ -43,7 +57,7 @@ For development, `make install` creates `.venv` with the `dev` extra.
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"` and `"version":"0.0.2"`.
+The result contains `"status":"ok"` and `"version":"0.0.3"`.
 
 `cx` with no command also starts the server.
 
@@ -56,9 +70,9 @@ HOST=127.0.0.1 PORT=9000 .venv/bin/cx serve
 GATEWAY_CONFIG=path/to/cx.yaml .venv/bin/cx serve
 ```
 
-The default host is `0.0.0.0`. Without `-c` or `GATEWAY_CONFIG`, `cx` reads `./cx.yaml`. Relative paths in a config file resolve against its folder. Values written as `env:NAME` come from environment variables.
+The default host is `0.0.0.0`. Without `-c` or `GATEWAY_CONFIG`, `cx` reads `./cx.yaml`. Relative paths in a config file resolve against its folder. Values written as `env:NAME` come from environment variables. Paths under `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the config file.
 
-With no config file at all, the server still starts with local sign-in, no spaces, admins in group `admins` and the console endpoints on.
+With no config file at all, the server still starts (given `DB_DSN` and `QDRANT_URL`) with local sign-in, no spaces, admins in group `admins` and the console endpoints on.
 
 All keys are listed in [Configuration](../reference/configuration.md).
 
@@ -86,7 +100,7 @@ make token ADMIN=me TTL=28800
 Both print an admin token. Open `http://localhost:8080/console` and paste it.
 
 :::caution
-`console.allow_install` is `false`. Set it to `true` only if console admins should be able to run `pip install` for optional modules on this host.
+`console.allow_install` is on by default, so console admins can run `pip install` and `pip uninstall` for optional modules on this host. Set it to `false` to turn that off.
 :::
 
 To work on the console with live reload, run `cd console && pnpm install && pnpm dev`. It serves on port 3000 and sends API calls to the local `cx serve`.

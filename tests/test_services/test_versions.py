@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from cx.core.model import CXError, Principal
-from cx.db.crud import SqliteStore
+from cx.db.crud import open_store
 from cx.services.context import Context
 
 from ..conftest import DEV, ROOT
@@ -19,7 +19,7 @@ def live(cfg, tmp_path):
     """A context whose spaces sync from a writable copy of the sample knowledge."""
     shutil.copytree(ROOT / "examples" / "knowledge", tmp_path / "knowledge")
     spaces = {sid: replace(s, path=s.path and str(tmp_path / "knowledge" / sid)) for sid, s in cfg.spaces.items()}
-    return Context(replace(cfg, spaces=spaces), SqliteStore(cfg.db))
+    return Context(replace(cfg, spaces=spaces), open_store(cfg))
 
 
 def holidays(ctx) -> bool:
@@ -64,7 +64,7 @@ def test_snapshots_and_admin_checks(live):
 
 
 def test_versioning_can_be_turned_off(cfg):
-    ctx = Context(replace(cfg, versions_keep=0), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, versions_keep=0), open_store(cfg))
     ctx.pipeline.sync()
     assert ctx.store.versions("company")["versions"] == [] and ctx.pipeline.status["company"]["version"] is None
     assert ctx.search(DEV, {"query": "onboarding"})["results"]

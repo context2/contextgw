@@ -5,22 +5,19 @@ services:
   provider:
     extends: { file: ../../compose.yaml, service: provider }
     ports: !reset []
+    volumes:
+      - data:/data
+      - ../../../.cx/jwks.json:/data/jwks.json:ro  # the keys `cx token` signs with
     networks: [gateway-network]
 
-  valkey:
-    extends: { file: ../../compose.yaml, service: valkey }
+  postgres:
+    extends: { file: ../../compose.yaml, service: postgres }
+    profiles: !reset []
     networks: [gateway-network]
 
-  opa:
-    extends: { file: ../../compose.yaml, service: opa }
-    networks: [gateway-network]
-
-  otel-collector:
-    extends: { file: ../../compose.yaml, service: otel-collector }
-    networks: [gateway-network]
-
-  jaeger:
-    extends: { file: ../../compose.yaml, service: jaeger }
+  qdrant:
+    extends: { file: ../../compose.yaml, service: qdrant }
+    profiles: !reset []
     networks: [gateway-network]
 
   gateway-controller:
@@ -44,7 +41,9 @@ services:
 
 volumes:
   controller-data: {}
-  valkey-data: {}
+  data: {}
+  postgres-data: {}
+  qdrant-data: {}
 
 networks:
   gateway-network: {}

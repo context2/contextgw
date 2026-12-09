@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.db.crud import SqliteStore
+from cx.db.crud import open_store
 from cx.extensions.quality import evaluate, load_cases, passed, training_pairs
 from cx.gateway.main import build_app
 from cx.services.context import Context
@@ -21,7 +21,7 @@ GOLDEN = str(ROOT / "examples" / "eval" / "golden.yaml")
 
 @pytest.fixture
 def vctx(cfg):
-    store = SqliteStore(cfg.db)
+    store = open_store(cfg)
     sync(store, cfg, HashEmbedder())
     return Context(cfg, store, HashEmbedder())
 
@@ -37,7 +37,7 @@ def live_cfg(cfg, tmp_path):
 # Ingestion
 
 def test_sync_picks_up_new_and_deleted_files(live_cfg):
-    store = SqliteStore(live_cfg.db)
+    store = open_store(live_cfg)
     sync(store, live_cfg)
     folder = live_cfg.spaces["company"].path
     with open(f"{folder}/holidays.md", "w") as f:
@@ -49,7 +49,7 @@ def test_sync_picks_up_new_and_deleted_files(live_cfg):
 
 
 def test_an_emptied_source_is_pruned_but_a_missing_one_is_not(live_cfg):
-    store = SqliteStore(live_cfg.db)
+    store = open_store(live_cfg)
     sync(store, live_cfg)
     folder = live_cfg.spaces["company"].path
     assert store.documents("company", "files")
@@ -101,7 +101,7 @@ def test_changing_the_model_reembeds(cfg):
     class Other(HashEmbedder):
         model_id = "hash-64-v2"
 
-    store = SqliteStore(cfg.db)
+    store = open_store(cfg)
     assert sync(store, cfg, HashEmbedder()) > 0
     assert sync(store, cfg, HashEmbedder()) == 0
     assert sync(store, cfg, Other()) > 0

@@ -2,28 +2,31 @@
 title: Install with Docker Compose
 ---
 
-`deploy/compose.yaml` builds Context Gateway and runs it with its companion services.
+`deploy/compose.yaml` builds the Context Gateway image and runs it. The image bundles Valkey, NATS and Open Policy Agent, so the gateway needs only PostgreSQL and Qdrant.
 
 | Service | Role | Published port |
 |---|---|---|
-| `provider` | Context Gateway | 8080 |
-| `valkey` | Request and token counters | none |
-| `opa` | Open Policy Agent with the policy in `deploy/opa` | none |
-| `otel-collector` | Receives traces and audit events | none |
-| `jaeger` | Trace UI | 16686 |
+| `provider` | Context Gateway, with Valkey, NATS and OPA inside | 8080 |
+| `postgres` | PostgreSQL 17 (user, password and database `contextgw`), profile `local` | none |
+| `qdrant` | Qdrant `v1.20.3`, profile `local` | none |
+| `jaeger` | Optional trace UI, profile `tracing` | 16686 |
 | `docling` | Optional document parsing, profile `docling` | 5001 |
 
-The image is based on `python:3.13-slim` and installs the `onnx`, `documents` and `tiktoken` extras.
-
-:::caution
-The image does not include the web console build, so `/console` is not served.
-:::
+The image is based on `python:3.15-slim` and installs the `onnx`, `documents`, `tiktoken` and `nats` extras. See [The image](overview.md#the-image) for what runs inside it.
 
 ## Start
 
-From the repository root:
+From the repository root, with local databases:
 
 ```bash
+docker compose -f deploy/compose.yaml --profile local up --build -d --wait
+```
+
+With your own databases, set `DB_DSN` and `QDRANT_URL` and run without the profile:
+
+```bash
+export DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw
+export QDRANT_URL=https://qdrant.example.com:6333 QDRANT_API_KEY=***
 docker compose -f deploy/compose.yaml up --build -d --wait
 ```
 
@@ -33,7 +36,7 @@ The models are downloaded when the server first starts, so the container needs o
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"`. The trace UI is at `http://localhost:16686`.
+The result contains `"status":"ok"`.
 
 ## Get a token and search
 
@@ -49,18 +52,32 @@ curl -s localhost:8080/cx/v1/search \
 
 The results include the `service-deployment` document.
 
+## Admin token
+
+```bash
+docker compose -f deploy/compose.yaml exec provider cx token me --group admins
+```
+
 ## Configuration and data
 
-- The repository's `.cx/` folder is mounted at `/app/.cx`. It holds the SQLite store, the audit log and the development keys.
-- `cx.yaml` and `examples/` are copied into the image. After you change them, run `up --build` again.
+- The named volume `data` is mounted at `/data`. It holds uploads, the audit log, console settings, the development keys, installed modules and model caches. No database lives there.
+- `cx.yaml` and `examples/` are copied into the image. After you change them, run `up --build` again, or mount your own file and set `GATEWAY_CONFIG` to it.
 - A folder source must exist inside the container. Copy it into the image or add a volume.
-- Compose sets `OPA_URL`, `VALKEY_URL` and `OTLP_ENDPOINT` for the provider.
+- Compose passes `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `OTLP_ENDPOINT` to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
 - Other environment variables, such as an LLM API key, are not passed through. Add them under `environment:` of the `provider` service.
+
+## Optional: traces
+
+```bash
+OTLP_ENDPOINT=http://jaeger:4318 docker compose -f deploy/compose.yaml --profile local --profile tracing up --build -d
+```
+
+The trace UI is at `http://localhost:16686`. See [Observability](../administrator/observability.md).
 
 ## Optional: Docling
 
 ```bash
-docker compose -f deploy/compose.yaml --profile docling up --build -d
+docker compose -f deploy/compose.yaml --profile local --profile docling up --build -d
 ```
 
 Then set the parser in `cx.yaml` and rebuild:
@@ -75,7 +92,7 @@ If you set `DOCLING_SERVE_API_KEY` for the Docling service, add `api_key: env:DO
 
 ## Behind an AI gateway
 
-Each stack under `deploy/gateways/` reuses the same provider service and puts a gateway in front of it. Stop the stack above first.
+Each stack under `deploy/gateways/` runs the provider with `postgres` and `qdrant`, and puts a gateway in front of it. It mounts your local `.cx/jwks.json` into `/data/jwks.json`. Stop the stack above first.
 
 ```bash
 .venv/bin/cx token dev-assistant     # creates .cx/jwks.json if it does not exist
@@ -93,4 +110,4 @@ With a source install, `make smoke GATEWAY=kong` or `make smoke GATEWAY=agentgat
 docker compose -f deploy/compose.yaml down
 ```
 
-Add `-v` to also delete the Valkey volume. The `.cx/` folder on your machine is kept.
+Add `-v` to also delete the `data`, `postgres-data` and `qdrant-data` volumes.

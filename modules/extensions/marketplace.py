@@ -14,6 +14,7 @@ import importlib.metadata
 import importlib.util
 import json
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -41,7 +42,7 @@ log = logging.getLogger("cx")
 PACKAGE = "cx"  # this gateway's distribution
 PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<name>
 TTL = 60.0  # seconds the marketplace index is cached
-STATE = Path(sys.prefix) / "cx-modules.json"  # modules installed into this environment, with their locks
+STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "cx-modules.json"  # installed modules, with locks
 _index: dict = {}
 
 
@@ -107,7 +108,7 @@ def newest(versions: dict) -> str | None:
 def in_use(cfg: Config) -> set[tuple[str, str]]:
     """(kind, name) of every plugin the configuration uses."""
     embedder = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
-    used = {("store", cfg.backend), ("policy", _name(cfg.policy)),
+    used = {("store", "postgres"), ("store", "qdrant"), ("policy", _name(cfg.policy)),
             ("tokenizer", _name(auto("tokenizer", cfg.tokenizer))), ("reranker", _name(auto("reranker", cfg.reranker))),
             ("embedder", _name(embedder)), ("memory", _name(cfg.memory)),
             ("contextualizer", _name(cfg.contextualizer)), ("extractor", _name(cfg.extractor)),

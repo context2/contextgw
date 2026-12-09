@@ -2,58 +2,61 @@
 title: Storage
 ---
 
-| Backend | Use | Install |
-|---|---|---|
-| `sqlite` (default) | One local file with full-text and vector search; single writer | built in |
-| `postgres` | PostgreSQL with pgvector and HNSW | `pip install -e ".[postgres]"` |
-| `qdrant` | Qdrant for large vector collections | `pip install -e ".[qdrant]"` |
+The store is always PostgreSQL and Qdrant together. Both are external and both are required.
 
-SQLite and Postgres share one SQLAlchemy Core store. Backends only return candidates the caller may see, and BM25 and rank fusion run in one place, so every backend ranks alike and passes the same isolation tests (`tests/test_services/test_stores.py`).
+| Service | Holds |
+|---|---|
+| PostgreSQL | Content rows, grants, the version registry, memories, and keyword search (`tsvector`) |
+| Qdrant | The vectors only |
 
-## SQLite
+Plain PostgreSQL works. pgvector is not needed, so a managed Postgres without the vector extension is fine. The PostgreSQL driver (`psycopg`) is part of the base install; Qdrant is reached over its REST API, with no client library.
+
+## Configure
 
 ```yaml
 storage:
-  backend: sqlite
-  db: .cx/cx.db
+  dsn: env:DB_DSN                  # postgresql://contextgw:***@pg.example.com:5432/contextgw
+  qdrant_url: env:QDRANT_URL       # https://qdrant.example.com:6333
+  qdrant_api_key: env:QDRANT_API_KEY
+  qdrant_collection: contextgw
   audit: .cx/audit.jsonl
 ```
 
-Run one writer. The Kubernetes manifests keep one replica with the `Recreate` strategy for this reason.
+`DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over `cx.yaml`. If `DB_DSN` or `QDRANT_URL` is missing, the gateway exits at startup:
 
-## PostgreSQL
-
-```yaml
-storage:
-  backend: postgres
-  dsn: env:PG_DSN       # postgresql://user:password@host:5432/db
-  audit: .cx/audit.jsonl
+```text
+set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant
 ```
 
-The gateway creates the `vector` extension and its tables, so the role needs permission to, or create the extension beforehand. Each embedding dimension gets its own vector table.
+The gateway creates its tables. The role needs permission to create them.
 
-## Qdrant
+## How the two work together
 
-```yaml
-storage:
-  backend: qdrant
-  url: http://localhost:6333     # or ":memory:" for tests
-  collection: cx
-```
+- Each Qdrant point's id is the Postgres content row id.
+- Its payload carries `spaces`, `acl`, `source` and `last_updated`, so access filtering happens inside Qdrant before scoring.
+- Vector hits are re-checked against Postgres.
+- Qdrant writes happen inside the Postgres transaction. A failed vector write rolls the rows back.
 
-The collection is created on first start with the embedder's dimensions. If you add an embedder or change dimensions, use a new `collection` and re-index.
+Keyword search takes the top 1,000 candidates by `ts_rank` before BM25. BM25 and rank fusion run in one place, and the store passes the isolation tests in `tests/test_services/test_stores.py`.
+
+## Qdrant collection
+
+The collection (default `contextgw`) is created on first start with the embedder's dimensions. If it exists with a different vector size than the embedder, startup fails with an error. Set `QDRANT_COLLECTION` to a new collection and re-index.
 
 ## What lives on disk
 
+Paths under `.cx/` in `cx.yaml` resolve against `DATA_DIR`, by default `./.cx` beside the config file. In the image `DATA_DIR=/data`.
+
 | Path | Content |
 |---|---|
-| `.cx/cx.db` | SQLite store |
-| `.cx/audit.jsonl` | [Audit log](observability.md), kept locally with every backend |
-| `.cx/private.pem`, `.cx/jwks.json`, `.cx/tokens.json` | [Local keys and issued tokens](tokens.md) |
-| `.cx/console-spaces.yaml` | Spaces and settings saved in the [console](console.md) |
-| `.cx/uploads/` | Uploaded files |
+| `audit.jsonl` | [Audit log](observability.md) |
+| `private.pem`, `jwks.json`, `tokens.json` | [Local development keys and issued tokens](tokens.md) |
+| `console-spaces.yaml` | Spaces and settings saved in the [console](console.md) |
+| `uploads/` | Uploaded files |
+| `python/` | Modules installed from the console (in the image) |
+| `cache/huggingface`, `cache/tiktoken` | Model caches (in the image) |
 
-Back up this directory. Pushed documents and memories exist only in the store, so back it up too.
+The data directory holds files only, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works on Kubernetes. Back it up. Pushed documents and memories exist only in PostgreSQL and Qdrant, so back those up too.
 
 ## Re-index and re-embed
 
@@ -62,14 +65,14 @@ cx reindex                                  # incremental sync, then exit
 curl -s -X POST "localhost:8080/cx/v1/admin/sync?force=true" -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-Changing the embedding model re-embeds synced documents on the next sync. With the console enabled, a restart after the change also re-embeds stored space documents, including pushed ones. Memories keep their old vectors until updated.
+Changing the embedding model re-embeds synced documents on the next sync. With the console enabled, a restart after the change also re-embeds stored space documents, including pushed ones. Memories keep their old vectors until updated. If the new model has a different vector size, use a new `QDRANT_COLLECTION`.
 
 [Space versions](../userguide/versions.md) share unchanged content, so history costs little.
 
 ## Multiple replicas
 
-Use Postgres or Qdrant, and share [rate limit counters](limits.md) through Valkey. Replicas see each other's version changes within about five seconds. The audit log, console settings and local keys are files on each host.
+The store does not limit you to one replica. Share the [rate limit counters](limits.md) and the [result cache](limits.md) through an external Valkey (`VALKEY_URL`); the image's own Valkey is per container. Replicas see each other's version changes within about five seconds. The audit log, console settings and local keys are files in the data directory.
 
-## Custom backend
+## Custom store
 
-`storage.backend` accepts `sqlite`, `postgres` or `qdrant`. See [Plugins](../developers/plugins.md) for the store contract.
+The store is not a plug point. See [Plugins](../developers/plugins.md).

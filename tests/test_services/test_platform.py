@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from cx.core.model import Chunk, CXError, Principal
-from cx.db.crud import SqliteStore
+from cx.db.crud import open_store
 from cx.db.models import mmr
 from cx.services.context import Context
 from cxmodules.json_api import JsonConnector
@@ -21,7 +21,7 @@ ALICE = Principal("dev-assistant", "alice", ("group:engineering",))
 
 
 def fresh(cfg, **changes) -> Context:
-    ctx = Context(replace(cfg, **changes), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, **changes), open_store(cfg))
     ctx.pipeline.sync()
     return ctx
 

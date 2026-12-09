@@ -1,7 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """The operations agents call. `Context` implements each once; REST, MCP and A2A only authenticate and pass through."""
 
-import copy
 import json
 import re
 import threading
@@ -13,7 +12,6 @@ from functools import lru_cache, wraps
 from pathlib import Path
 from uuid import uuid4
 
-from cachetools import TTLCache
 from pydantic import BaseModel, ValidationError
 
 import cx.extensions.telemetry as telemetry
@@ -29,6 +27,7 @@ from cx.guardrails.identity import permits
 from cx.guardrails.output import spotlight
 from cx.guardrails.request import RateLimiter, verify_webhook
 from cx.models.llm import chat
+from cx.providers.cache import open_cache
 from cx.services import memory
 from cx.services.ingest.pipeline import Pipeline
 from cx.services.retrieval.models import auto
@@ -188,9 +187,9 @@ class Context:
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute)
-        self.cache = TTLCache(maxsize=1024, ttl=cfg.cache_ttl) if cfg.cache_ttl else None  # keyed by caller grants
+        self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
-        self.components: dict[str, Callable[[], str]] = {}  # optional parts reporting their state
+        self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states
         self.modes = ["keyword", "vector", "hybrid"] if embedder else ["keyword"]
         Path(cfg.audit).parent.mkdir(parents=True, exist_ok=True)
         Path(cfg.audit).touch()
@@ -296,10 +295,9 @@ class Context:
 
     def _search(self, p: Principal, req: rq.SearchRequest) -> dict:
         spaces = self._scope(p, req.spaces)  # resolved first, so a revoked grant is never served from the cache
-        key = (req.model_dump_json(), str(p.sets()), tuple(spaces))  # same request, grants and scope: same answer
-        with self._lock:
-            if self.cache is not None and key in self.cache:
-                return copy.deepcopy(self.cache[key])
+        key = json.dumps([req.model_dump_json(), p.sets(), spaces])  # same request, grants and scope: same answer
+        if self.cache and (cached := self.cache.get(key)) is not None:
+            return cached
         mode = req.mode or self.modes[-1]
         if mode not in self.modes:
             raise CXError("invalid_request", f"mode '{mode}' is not supported; available: {self.modes}")
@@ -319,9 +317,8 @@ class Context:
         if req.expand:
             hits = self._expand(p, hits, req.expand)
         out = self._results(hits, req.token_budget, req.query)
-        with self._lock:
-            if self.cache is not None:
-                self.cache[key] = copy.deepcopy(out)
+        if self.cache:
+            self.cache.set(key, out)
         return out
 
     @operation(rq.FetchRequest)
@@ -517,9 +514,8 @@ class Context:
         return {"space_id": space_id, "accepted": True}
 
     def _invalidate(self) -> None:
-        with self._lock:
-            if self.cache is not None:
-                self.cache.clear()
+        if self.cache:
+            self.cache.clear()
 
     @operation(rq.RememberRequest)
     def remember(self, p, req: rq.RememberRequest) -> dict:
@@ -577,7 +573,7 @@ class Context:
         return {"forgotten": [chunk.chunk_id for chunk in mine]}
 
     def health(self) -> dict:
-        components = {"store": self.cfg.backend}
+        components = {"store": "postgres+qdrant"}
         for name, state in self.components.items():
             components[name] = state()
         return {"status": "ok", "version": VERSION, "components": components}

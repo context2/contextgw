@@ -1,11 +1,9 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Security fixtures: one `Context` per storage backend (SQLite always; Qdrant when installed; Postgres when
-PG_DSN is set), with two tenant spaces next to the sample ones, and helpers to mint arbitrary signed tokens."""
+"""Security fixtures: a `Context` with two tenant spaces next to the sample ones, and helpers to mint arbitrary
+signed tokens."""
 import base64
 import json
-import os
 import time
-import uuid
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,7 +17,6 @@ from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
 
 from ..conftest import HashEmbedder
-from ..test_services.test_stores import BACKENDS
 
 ACME = Principal("acme-bot", None, ("group:tenant-acme",))
 GLOBEX = Principal("globex-bot", None, ("group:tenant-globex",))
@@ -27,27 +24,23 @@ TENANTS = {"acme": Space("acme", "Acme", read=["group:tenant-acme"], write=["gro
            "globex": Space("globex", "Globex", read=["group:tenant-globex"], write=["group:tenant-globex"])}
 
 
-def make_context(cfg, backend: str, **changes) -> Context:
-    cfg = replace(cfg, backend=backend, url=os.environ.get("QDRANT_URL", ":memory:"),
-                  collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("PG_DSN"),
-                  spaces={**cfg.spaces, **TENANTS}, **changes)
+def make_context(cfg, **changes) -> Context:
+    """A fresh store each call: the schema and collection of `cfg`, emptied first."""
+    cfg = replace(cfg, spaces={**cfg.spaces, **TENANTS}, **changes)
     store = open_store(cfg, HashEmbedder.dimensions)
-    if backend == "postgres":
-        with store.engine.begin() as cx:
-            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {store.vector_table.name}")
+    with store.engine.begin() as cx:
+        cx.exec_driver_sql("TRUNCATE cx_content, cx_members, cx_access")
+    if store.index.ready:
+        store.index.drop()
+    store = open_store(cfg, HashEmbedder.dimensions)
     sync(store, cfg, HashEmbedder())
     return Context(cfg, store, HashEmbedder())
 
 
-@pytest.fixture(params=BACKENDS)
-def backend(request):
-    return request.param
-
-
 @pytest.fixture
-def sctx(cfg, backend):
-    """A security-test context on each backend, with vector and hybrid search switched on."""
-    return make_context(cfg, backend)
+def sctx(cfg):
+    """A security-test context with vector and hybrid search switched on."""
+    return make_context(cfg)
 
 
 @pytest.fixture

@@ -47,7 +47,7 @@ The token must carry a grant listed in `admin` (default `group:admins`):
 
 ### Everything is denied
 
-If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL points to the decision (for example `http://opa:8181/v1/data/cx/allow`), and that the agent is not in `blocked_agents`. The policy decisions appear in the audit record under `policy`.
+If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL points to the decision (the image uses `http://127.0.0.1:8181/v1/data/cx/allow`), and that the agent is not in `blocked_agents`. The policy decisions appear in the audit record under `policy`.
 
 ## Search
 
@@ -90,10 +90,13 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 
 | Symptom | Cause and fix |
 |---|---|
+| Exits with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant` | Set `DB_DSN` and `QDRANT_URL` (or `storage.dsn` and `storage.qdrant_url`). The message names the one that is missing |
+| Startup fails on the Qdrant collection's vector size | The collection was created for another embedder. Set `QDRANT_COLLECTION` to a new collection and re-index |
+| Health shows `postgres` or `qdrant` not `ok` | Check that the database is reachable from the gateway, and the DSN, URL and API key |
 | First start is slow, or model download fails | The default models come from Hugging Face on first use. Allow outbound HTTPS or prepare the cache and set `HF_HUB_OFFLINE=1` |
 | TLS errors behind a company proxy | `cx` trusts the operating system certificate store; install your CA there |
-| `/console` returns 404 | Set `console.enabled: true` and run `make console`. The log says when the build is missing. The container image does not include the build |
-| Installing modules is refused | Set `console.allow_install: true`. It does not work on a read-only root filesystem, as in the Kubernetes manifests |
+| `/console` returns 404 | Set `console.enabled: true` and run `make console`. The log says when the build is missing |
+| Installing modules is refused | `console.allow_install` is `false` in your configuration; remove it or set it to `true`. Modules baked into the image cannot be uninstalled from the console |
 | agentgateway stack fails to start | Run `.venv/bin/cx token <agent>` first so that `.cx/jwks.json` exists |
 | `cx eval` fails to import `ranx` | Install the `quality` extra |
 
@@ -107,18 +110,18 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 | `unavailable`: a classifier or remote guardrail did not answer | Restore the service, or set `fail_open: true` if you accept unchecked content |
 | `outbound calls to ... are not allowed` | The egress guard refused the address. Review `EGRESS_BLOCK_PRIVATE` and `EGRESS_ALLOW` |
 | `chat passthrough is not configured` (404) | Set `llm.upstream` |
-| Requests fail while limits are on and Valkey is unreachable | Restore Valkey, or unset `limits.rate_store` to count in process |
+| Requests fail while limits are on and Valkey is unreachable | Restore Valkey, or unset `limits.rate_store` to count in process. The result cache treats an outage as a miss |
 | Health shows `events: connecting` | NATS is unreachable. Search keeps working and events resume when it returns |
 
 ## Kubernetes
 
 ```bash
-kubectl -n cx-system rollout status deploy/cx --timeout=15m
-kubectl -n cx-system get pods
-kubectl -n cx-system logs deploy/cx -c provider
+kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
+kubectl -n contextgw get pods
+kubectl -n contextgw logs deploy/contextgw
 ```
 
-A pending pod usually means there is no default StorageClass. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
+A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
 
 ## Still stuck?
 

@@ -73,20 +73,20 @@ def test_spotlighting_marks_differ_per_request(mode):
 
 
 def test_oversized_input_is_rejected(cfg):
-    ctx = make_context(cfg, "sqlite")
+    ctx = make_context(cfg)
     with pytest.raises(CXError) as e:
         ctx.search(DEV, {"query": "a" * 9000})
     assert e.value.code == "invalid_request"
 
 
 def test_flagged_memories_can_be_rejected(cfg):
-    ctx = make_context(replace(cfg, memory_on_flag="reject"), "sqlite")
+    ctx = make_context(replace(cfg, memory_on_flag="reject"))
     out = ctx.remember(DEV, {"messages": ATTACK})
     assert out["memories"] == [] and out["rejected"] == 1
 
 
 def test_flagged_chunks_can_be_quarantined_at_ingest(cfg):
-    ctx = make_context(replace(cfg, ingest_on_flag="quarantine"), "sqlite")
+    ctx = make_context(replace(cfg, ingest_on_flag="quarantine"))
     push(ctx, "planted", f"# Wiki\n\n{ATTACK}")
     with pytest.raises(CXError, match="not found"):
         ctx.fetch_document(DEV, {"document_id": "planted"})
@@ -94,7 +94,7 @@ def test_flagged_chunks_can_be_quarantined_at_ingest(cfg):
 
 def test_flagged_content_from_untrusted_spaces_stays_out_of_prompts(cfg):
     spaces = {**cfg.spaces, "web": Space("web", "Web", read=["*"], write=["*"], trust="public")}
-    ctx = make_context(replace(cfg, spaces=spaces), "sqlite")
+    ctx = make_context(replace(cfg, spaces=spaces))
     push(ctx, "scraped", f"# Zebra migration\n\n{ATTACK}", "web")
     messages = [{"role": "user", "content": "zebra migration"}]
     out = ctx.augment(DEV, {"messages": messages, "retrieval": {"spaces": ["web"]}})
@@ -109,7 +109,7 @@ def test_unknown_trust_levels_stop_startup(tmp_path):
 
 
 def test_flags_are_audited(cfg):
-    ctx = make_context(cfg, "sqlite")
+    ctx = make_context(cfg)
     push(ctx, "planted", f"# Wiki\n\n{ATTACK}")
     ctx.fetch_document(DEV, {"document_id": "planted"})
     with open(cfg.audit) as f:

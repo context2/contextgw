@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from cx.core.model import Chunk, CXError, Principal
-from cx.db.crud import SqliteStore
+from cx.db.crud import open_store
 from cx.db.models import Analyzer, configure, diversify, terms
 from cx.services.context import Context
 from cx.services.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
@@ -21,7 +21,7 @@ DEPLOY = {"query": "roll back a deployment"}
 
 
 def fresh(cfg, **changes) -> Context:
-    ctx = Context(replace(cfg, **changes), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, **changes), open_store(cfg))
     ctx.pipeline.sync()
     return ctx
 
@@ -47,7 +47,7 @@ def test_auto_embedder_falls_back_without_models(cfg, monkeypatch):
                     reason="sentence-transformers not installed")
 def test_auto_embedder_turns_on_hybrid_search(cfg):
     embedder = load_embedder(replace(cfg, embedder="auto"))
-    ctx = Context(cfg, SqliteStore(cfg.db), embedder)
+    ctx = Context(cfg, open_store(cfg), embedder)
     ctx.pipeline.sync()
     assert ctx.modes[-1] == "hybrid"
     hit = ctx.search(DEV, {"query": "undo a broken release"})["results"][0]  # no shared keywords with "Rollback"

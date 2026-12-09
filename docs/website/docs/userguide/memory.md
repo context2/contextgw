@@ -53,7 +53,7 @@ pipeline:
 - Expired memories are removed when that owner's memories are next read.
 - `memory_on_flag` defaults to `store` if omitted; the shipped `cx.yaml` sets `reject`. The gate needs a guardrail that raises `possible_prompt_injection` in `pipeline.guardrails`.
 
-Memories are one-chunk documents in a reserved space with a single owner grant, so every backend, search mode and guardrail applies to them. They are not [versioned](versions.md).
+Memories are one-chunk documents in a reserved space with a single owner grant, so every search mode and guardrail applies to them. They are not [versioned](versions.md).
 
 ## Administration
 

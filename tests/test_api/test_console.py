@@ -86,13 +86,14 @@ def test_modules_list_every_part_and_its_status(cfg, dist, admin):
     parts = {(m["module"], m["kind"], m["name"]): m for m in view["modules"]}
     assert parts[("guardrails", "guardrail", "secrets-redaction")]["active"] is True
     assert parts[("guardrails", "guardrail", "pii-redaction")]["active"] is False
-    sqlite = parts[("providers", "store", "sqlite")]
-    assert (sqlite["extra"], sqlite["installed"], sqlite["active"]) == (None, True, True) and sqlite["description"]
+    for store in ("postgres", "qdrant"):
+        part = parts[("providers", "store", store)]
+        assert (part["extra"], part["installed"], part["active"]) == (None, True, True) and part["description"]
     assert all(m["description"] for m in view["modules"])  # every part says what it does
     assert parts[("models", "embedder", "sentence-transformers")]["extra"] == "vector"
     assert {m["module"] for m in view["modules"]} == {"providers", "guardrails", "models", "extensions", "core"}
     extras = {x["name"] for x in view["extras"]}
-    assert {"vector", "postgres", "presidio"} <= extras and not {"all", "dev"} & extras
+    assert {"vector", "presidio"} <= extras and not {"all", "dev", "postgres", "qdrant"} & extras
     presidio = next(x for x in view["extras"] if x["name"] == "presidio")
     assert presidio["title"] == "Presidio PII Detection" and presidio["enables"] == ["guardrail: presidio-pii"]
     assert view["install_enabled"] is False
@@ -719,17 +720,13 @@ def test_a_space_can_set_its_chunk_size_and_overlap(cfg, dist, docs_root, admin)
         assert engineering["chunk_size"] is None and engineering["chunk_effective"] == {"size": 1600, "overlap": 200}
 
 
-def test_vectors_from_an_earlier_model_are_skipped_not_fatal(tmp_path):
+def test_a_collection_from_another_embedder_is_refused_clearly(cfg):
     from cx.core.model import Chunk
-    from cx.providers.sql import SqliteStore
+    from cx.db.crud import open_store
 
-    store = SqliteStore(str(tmp_path / "mixed.db"))
-    old = Chunk("s:old:0", "old", "s", "written with the old model", {"title": "old"})
-    new = Chunk("s:new:0", "new", "s", "written with the new model", {"title": "new"})
-    store.upsert([old], [[1.0, 0.0, 0.0, 0.0]])  # four dimensions
-    store.upsert([new], [[1.0, 0.0, 0.0]])  # three
-    hits = store.search("", [1.0, 0.0, 0.0], ["s"], [["*"]], None, 5)
-    assert [chunk.document_id for chunk, _ in hits] == ["new"]
+    open_store(cfg).upsert([Chunk("s:a:0", "a", "s", "four dimensions", {"title": "a"})], [[1.0, 0.0, 0.0, 0.0]])
+    with pytest.raises(ValueError, match="4-dimension vectors but the embedder makes 3"):
+        open_store(cfg, 3)
 
 
 def test_issued_tokens_are_listed_revoked_and_renewed(cfg, dist, admin, auth):
