@@ -11,6 +11,8 @@ import {
   PiBracketsCurly,
   PiCamera,
   PiCaretDown,
+  PiCaretLeft,
+  PiCaretRight,
   PiCaretUp,
   PiCheck,
   PiCheckCircleDuotone,
@@ -63,6 +65,8 @@ export const Braces = icon(PiBracketsCurly);
 export const Camera = icon(PiCamera);
 export const Check = icon(PiCheck);
 export const ChevronDown = icon(PiCaretDown);
+export const ChevronLeft = icon(PiCaretLeft);
+export const ChevronRight = icon(PiCaretRight);
 export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);
 export const CircleX = icon(PiXCircleDuotone);
