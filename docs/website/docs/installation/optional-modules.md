@@ -40,6 +40,12 @@ console:
   marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # the PEM public key that signs the index
 ```
 
+Or set `MARKETPLACE_URL` and `MARKETPLACE_PUBLIC_KEY`, which take precedence, for example on the image:
+
+```bash
+docker run ... -e MARKETPLACE_URL=https://modules.example.com -e MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" ...
+```
+
 Without a marketplace, modules cannot be installed.
 
 ## Install, update and uninstall

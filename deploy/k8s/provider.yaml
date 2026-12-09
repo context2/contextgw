@@ -7,6 +7,8 @@ stringData:
   DB_DSN: postgresql://contextgw:change-me@postgres.example.com:5432/contextgw
   QDRANT_URL: https://qdrant.example.com:6333
   QDRANT_API_KEY: ""
+  MARKETPLACE_URL: ""  # where console installs come from, with the PEM key that signs its index
+  MARKETPLACE_PUBLIC_KEY: ""
 ---
 # /data holds files only (uploads, audit log, module installs, model caches), so blob storage CSI volumes suit it.
 # Set storageClassName to your blob class, e.g. azureblob-fuse-premium or an S3 Mountpoint class.

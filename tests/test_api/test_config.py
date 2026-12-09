@@ -53,7 +53,11 @@ def test_environment_overrides_storage_and_data_paths(tmp_path, monkeypatch):
     monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333")
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("ALLOW", "true")
+    monkeypatch.setenv("MARKETPLACE_URL", "https://modules.example.com")
+    monkeypatch.setenv("MARKETPLACE_PUBLIC_KEY", "-----BEGIN PUBLIC KEY-----")
     cfg = config.load(tmp_path / "cx.yaml")
+    assert cfg.console_marketplace == "https://modules.example.com"
+    assert cfg.console_marketplace_key == "-----BEGIN PUBLIC KEY-----"
     assert (cfg.dsn, cfg.qdrant_url) == ("postgresql://env/db", "http://qdrant:6333")
     assert cfg.qdrant_collection == "contextgw"
     assert Path(cfg.audit) == tmp_path / "data" / "audit.jsonl" and cfg.console_allow_install is True

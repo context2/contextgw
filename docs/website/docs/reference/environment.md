@@ -27,6 +27,15 @@ These take precedence over the `storage` keys in `cx.yaml`.
 | `QDRANT_API_KEY` | none | Qdrant API key |
 | `QDRANT_COLLECTION` | `contextgw` | Qdrant collection |
 
+## Marketplace
+
+These take precedence over `console.marketplace` and `console.marketplace_key` in `cx.yaml`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MARKETPLACE_URL` | none | Marketplace modules install from; unset, none can be installed |
+| `MARKETPLACE_PUBLIC_KEY` | none | PEM public key the marketplace index is signed with, for example `"$(cat marketplace.pub)"` |
+
 Without `DB_DSN` or `QDRANT_URL`, the gateway exits at startup with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`, or names the one that is missing.
 
 ## Outbound calls

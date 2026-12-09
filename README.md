@@ -9,12 +9,23 @@
 ## Run
 
 ```bash
-docker run -p 8080:8080 \
-  -e DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw \
+docker run -d --name contextgw -p 8080:8080 \
+  -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
   -e QDRANT_URL=https://qdrant.example.com:6333 \
+  -e QDRANT_API_KEY=*** \
   -v data:/data \
   ghcr.io/context2/contextgw:latest
 ```
+
+The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
+`http://localhost:8080/console` and sign in with a token:
+
+```bash
+docker exec contextgw cx token me --group admins
+```
+
+To install modules from the console, also pass `-e MARKETPLACE_URL=...` and
+`-e MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)"`.
 
 Or locally, with PostgreSQL and Qdrant included:
 

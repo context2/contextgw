@@ -25,7 +25,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 
 ## The image
 
-`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.4`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
+`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.5`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
 
 - It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
@@ -36,15 +36,30 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
 
 ```bash
-docker run -p 8080:8080 \
-  -e DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw \
+docker run -d --name contextgw -p 8080:8080 \
+  -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
   -e QDRANT_URL=https://qdrant.example.com:6333 \
   -e QDRANT_API_KEY=*** \
   -v data:/data \
-  ghcr.io/context2/contextgw:0.0.4
+  ghcr.io/context2/contextgw:0.0.5
 ```
 
-There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export traces. See [Observability](../administrator/observability.md).
+The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
+`http://localhost:8080/console` and sign in with a token:
+
+```bash
+docker exec contextgw cx token me --group admins
+```
+
+Optional variables:
+
+| Variable | Meaning |
+|---|---|
+| `MARKETPLACE_URL`, `MARKETPLACE_PUBLIC_KEY` | Install modules from the console. See [Optional modules](optional-modules.md) |
+| `OTLP_ENDPOINT` | Forward traces through the bundled OpenTelemetry Collector. See [Observability](../administrator/observability.md) |
+| `QDRANT_COLLECTION` | Qdrant collection, default `contextgw` |
+
+Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL or Qdrant is unreachable.
 
 ## Ports
 
@@ -58,4 +73,4 @@ There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export 
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.0.4. APIs and configuration may change before 1.0.
+Context Gateway is at version 0.0.5. APIs and configuration may change before 1.0.
