@@ -3,5 +3,6 @@
 __pycache__/
 *.egg-info/
 .pytest_cache/
-/models/  # fine-tuned embedders (cx train); not modules/models
+# fine-tuned embedders (cx train); not modules/models
+/models/
 /dist/

@@ -249,8 +249,6 @@ body {
 .muted { color: var(--app-muted); font-size: 12px; }
 .delta { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: rgb(var(--tone)); }
 .delta.tone-neutral { color: var(--app-muted); }
-.list-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; }
-.list-row:hover { background: var(--mantine-color-default-hover); }
 @media (max-width: 1200px) { .panel { grid-column: auto !important; } }
 .row-divided + .row-divided { border-top: 1px solid var(--app-border); }
 .choice { display: block; width: 100%; padding: 14px; border: 1px solid var(--app-border); border-radius: 8px; text-align: left;
@@ -259,7 +257,6 @@ body {
 .choice[data-active] { border-color: var(--mantine-color-blue-5); }
 .doc-body { margin: 0; padding: 20px 24px; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word;
   font-family: var(--mantine-font-family-monospace); font-size: 13px; line-height: 1.7; }
-.guard-row { padding: 14px 16px; }
 .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 24px; margin: 12px 0 0; }
 .settings dt { font-size: 12px; color: var(--app-muted); }
 .settings dd { margin: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

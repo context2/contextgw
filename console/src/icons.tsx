@@ -9,10 +9,8 @@ import {
   PiArrowsClockwise,
   PiBookOpenText,
   PiBracketsCurly,
-  PiBrainDuotone,
   PiCamera,
   PiCaretDown,
-  PiCaretRight,
   PiCaretUp,
   PiCheck,
   PiCheckCircleDuotone,
@@ -23,9 +21,7 @@ import {
   PiFileText,
   PiFolderSimple,
   PiFolderSimplePlus,
-  PiGaugeDuotone,
   PiGearSixDuotone,
-  PiGitBranch,
   PiGlobe,
   PiGraphDuotone,
   PiInfoFill,
@@ -41,10 +37,7 @@ import {
   PiRobotDuotone,
   PiScrollDuotone,
   PiShieldCheckDuotone,
-  PiSidebarSimple,
   PiSignOut,
-  PiSlidersHorizontalDuotone,
-  PiSquaresFourDuotone,
   PiStackDuotone,
   PiStorefrontDuotone,
   PiSun,
@@ -65,11 +58,9 @@ export const ArrowUp = icon(PiArrowUp);
 export const BookOpen = icon(PiBookOpenText);
 export const Bot = icon(PiRobotDuotone);
 export const Braces = icon(PiBracketsCurly);
-export const Brain = icon(PiBrainDuotone);
 export const Camera = icon(PiCamera);
 export const Check = icon(PiCheck);
 export const ChevronDown = icon(PiCaretDown);
-export const ChevronRight = icon(PiCaretRight);
 export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);
 export const CircleX = icon(PiXCircleDuotone);
@@ -80,21 +71,16 @@ export const ExternalLink = icon(PiArrowSquareOut);
 export const FileText = icon(PiFileText);
 export const Folder = icon(PiFolderSimple);
 export const FolderPlus = icon(PiFolderSimplePlus);
-export const Gauge = icon(PiGaugeDuotone);
-export const GitBranch = icon(PiGitBranch);
 export const Globe = icon(PiGlobe);
 export const GripVertical = icon(PiDotsSixVertical);
 export const History = icon(PiClockCounterClockwise);
 export const Info = icon(PiInfoFill);
-export const House = icon(PiSquaresFourDuotone);
 export const KeyRound = icon(PiKeyDuotone);
 export const Lock = icon(PiLockSimple);
 export const LogOut = icon(PiSignOut);
 export const Moon = icon(PiMoon);
 export const Network = icon(PiGraphDuotone);
 export const Package = icon(PiPackage);
-export const PanelLeftClose = icon(PiSidebarSimple);
-export const PanelLeftOpen = icon(PiSidebarSimple);
 export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
 export const Plug = icon(PiPlugsConnectedDuotone);
@@ -106,7 +92,6 @@ export const Search = icon(PiMagnifyingGlass);
 export const Settings = icon(PiGearSixDuotone);
 export const Sheet = icon(PiTableDuotone);
 export const ShieldCheck = icon(PiShieldCheckDuotone);
-export const SlidersHorizontal = icon(PiSlidersHorizontalDuotone);
 export const Store = icon(PiStorefrontDuotone);
 export const Sun = icon(PiSun);
 export const Trash = icon(PiTrash);

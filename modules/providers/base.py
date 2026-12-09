@@ -23,7 +23,7 @@ PUBLIC = {"read": ["*"]}
 TYPES = {".csv": "text/csv", ".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain",
          ".html": "text/html", ".htm": "text/html", ".pdf": "application/pdf",
          ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-         **{ext: "text/x-code" for ext in (".py", ".go", ".js", ".ts", ".java", ".rs", ".bal", ".rb", ".cs")}}
+         **dict.fromkeys((".py", ".go", ".js", ".ts", ".java", ".rs", ".bal", ".rb", ".cs"), "text/x-code")}
 
 
 def sha256(data: bytes) -> str:

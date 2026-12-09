@@ -5,7 +5,6 @@
 tests
 models
 deploy/gateways/wso2/wso2apip-ai-gateway-*
-frontend
 research
 .hyperresearch
 console/node_modules

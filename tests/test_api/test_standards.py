@@ -90,7 +90,7 @@ def test_rate_limited_responses_say_when_to_retry(cfg, auth):
 # OpenID Connect Discovery and RFC 8414
 
 @pytest.fixture
-def issuer(stub):  # noqa: F811
+def issuer(stub):
     key = RSAKey.generate_key(2048, {"kid": "k1", "use": "sig", "alg": "RS256"})
     stub.routes["/jwks"] = (200, {}, {"keys": [key.as_dict(private=False)]})
     identity.discover.cache_clear()

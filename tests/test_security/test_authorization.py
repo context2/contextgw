@@ -146,7 +146,7 @@ def opa():
     state = {"reply": {"result": True}, "status": 200, "delay": 0.0, "calls": 0}
 
     class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802
+        def do_POST(self):
             state["calls"] += 1
             self.rfile.read(int(self.headers["Content-Length"]))
             time.sleep(state["delay"])

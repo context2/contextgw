@@ -107,7 +107,7 @@ class Tables:
             db.close()
         sources = []  # the tables the query names, for citations and the audit record
         for name, (sid, doc_id, _) in tables.items():
-            if re.search(rf"\b{name}\b", sql, re.I):
+            if re.search(rf"\b{name}\b", sql, re.IGNORECASE):
                 sources.append({"space_id": sid, "document_id": doc_id, "table": name})
         columns = [column[0] for column in cursor.description or []]
         return {"columns": columns, "rows": [list(row) for row in rows[:max_rows]],

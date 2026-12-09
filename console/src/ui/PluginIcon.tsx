@@ -5,7 +5,7 @@ import { type CSSProperties, type ReactNode, useId } from 'react';
 import { FaSlack } from 'react-icons/fa6';
 import {
   SiConfluence, SiGithub, SiGitlab, SiGoogledrive, SiHuggingface, SiJira, SiNatsdotio, SiNotion, SiOnnx,
-  SiOpentelemetry, SiPostgresql, SiQdrant, SiSqlite, SiZendesk,
+  SiOpentelemetry, SiPostgresql, SiQdrant, SiZendesk,
 } from 'react-icons/si';
 import { TbBrandAws, TbBrandOpenai } from 'react-icons/tb';
 import opa from '../assets/opa.svg';
@@ -14,7 +14,7 @@ import opa from '../assets/opa.svg';
 const BRANDS: Record<string, [typeof SiGithub, string?]> = {
   github: [SiGithub], 'github-issues': [SiGithub], gitlab: [SiGitlab, '#fc6d26'], confluence: [SiConfluence, '#2684ff'],
   jira: [SiJira, '#2684ff'], notion: [SiNotion], slack: [FaSlack, '#e01e5a'], 'google-drive': [SiGoogledrive, '#4285f4'],
-  s3: [TbBrandAws, '#ff9900'], zendesk: [SiZendesk], sqlite: [SiSqlite, '#0f80cc'], postgres: [SiPostgresql, '#4169e1'],
+  s3: [TbBrandAws, '#ff9900'], zendesk: [SiZendesk], postgres: [SiPostgresql, '#4169e1'],
   qdrant: [SiQdrant, '#dc244c'], nats: [SiNatsdotio, '#27aae1'], otel: [SiOpentelemetry, '#f5a800'],
   openai: [TbBrandOpenai], tiktoken: [TbBrandOpenai], onnx: [SiOnnx], 'sentence-transformers': [SiHuggingface, '#ff9d00'],
 };

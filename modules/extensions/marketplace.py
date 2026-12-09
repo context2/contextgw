@@ -129,10 +129,8 @@ def in_use(cfg: Config) -> set[tuple[str, str]]:
 
 def uses(cfg: Config, name: str) -> list[str]:
     """Where the configuration uses a module: "space finance", "embedder onnx" and so on."""
-    found = []
-    for space in cfg.spaces.values():
-        if any(plugins.MARKETPLACE.get(("connector", _name(c))) == name for c in space.connectors):
-            found.append(f"space {space.space_id}")
+    found = [f"space {space.space_id}" for space in cfg.spaces.values()
+             if any(plugins.MARKETPLACE.get(("connector", _name(c))) == name for c in space.connectors)]
     found += sorted(f"{kind} {plugin}" for kind, plugin in in_use(cfg)
                     if kind != "connector" and plugins.MARKETPLACE.get((kind, plugin)) == name)
     return found

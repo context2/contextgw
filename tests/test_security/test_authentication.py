@@ -110,7 +110,7 @@ def jwks_server():
     state = {"keys": [], "hits": 0}
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):  # noqa: N802
+        def do_GET(self):
             state["hits"] += 1
             body = json.dumps({"keys": state["keys"]}).encode()
             self.send_response(200)

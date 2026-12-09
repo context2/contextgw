@@ -420,7 +420,7 @@ class Context:
         prompt = (f"Write one SQLite SELECT statement that answers the question using only these tables:\n{schema}\n"
                   "Answer with the SQL only.")
         sql = chat(self.cfg, prompt, req.question)
-        sql = re.sub(r"^```(?:sql)?|```$", "", sql.strip(), flags=re.M).strip()
+        sql = re.sub(r"^```(?:sql)?|```$", "", sql.strip(), flags=re.MULTILINE).strip()
         return {"sql": sql, **self._rows(self.tables.query(visible, sql))}
 
     @operation(rq.IngestRequest)
@@ -590,7 +590,7 @@ class Context:
 
         def boost(chunk: Chunk) -> float:
             try:
-                updated = datetime.fromisoformat(str(chunk.metadata.get("last_updated")).replace("Z", "+00:00"))
+                updated = datetime.fromisoformat(str(chunk.metadata.get("last_updated")))
             except ValueError:
                 return 1.0
             if updated.tzinfo is None:

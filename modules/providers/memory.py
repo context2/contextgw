@@ -45,7 +45,7 @@ class LlmMemory(LlmPlugin):
         memories = "\n".join(f"{i}: {t}" for i, t in known.items()) or "(none)"
         answer = self.ask(f"Existing memories:\n{memories}\n\nNew messages:\n" + "\n".join(said), 500)
         try:
-            ops = json.loads(re.sub(r"^```(?:json)?|```$", "", answer.strip(), flags=re.M))
+            ops = json.loads(re.sub(r"^```(?:json)?|```$", "", answer.strip(), flags=re.MULTILINE))
         except ValueError:
             raise CXError("unavailable", "the LLM answered with invalid memory operations") from None
         return [op for op in ops if isinstance(op, dict)] if isinstance(ops, list) else []

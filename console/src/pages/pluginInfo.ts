@@ -281,7 +281,7 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
     about: 'Each operation runs in a span that joins the caller\'s W3C trace, and each audit record carries its trace '
       + 'and span ids. Set an OTLP endpoint to export traces and audit events to your collector.',
     bestFor: 'Every gateway. Export when you run an observability stack.',
-    setup: 'telemetry:\n  otlp_endpoint: http://otel-collector:4318',
+    setup: 'telemetry:\n  otlp_endpoint: env:OTLP_ENDPOINT',
   },
   'quality/eval-and-train': {
     summary: 'Scores retrieval against a golden set with cx eval, and fine-tunes the embedder with cx train.',

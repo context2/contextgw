@@ -8,7 +8,7 @@ from cx.core.model import SourceDocument
 from cx.db.models import terms
 
 _LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+\.md)(?:#[^)]*)?\)|\[\[([^\]|#]+)")
-_FOLLOW_UP = re.compile(r"\b(it|its|that|this|they|them|those|these|there|he|she)\b", re.I)
+_FOLLOW_UP = re.compile(r"\b(it|its|that|this|they|them|those|these|there|he|she)\b", re.IGNORECASE)
 
 
 def _lead(parsed: dict, size: int = 160) -> str:
@@ -40,11 +40,8 @@ class LinkExtractor:
     def extract(self, doc: SourceDocument, parsed: dict) -> dict:
         declared = doc.metadata.get("entities") or {}
         if isinstance(declared, dict):  # {"service": ["billing"], "team": "sre"} -> ["service:billing", "team:sre"]
-            pairs = []
-            for kind, names in declared.items():
-                for name in names if isinstance(names, list) else [names]:
-                    pairs.append(f"{kind}:{name}")
-            declared = pairs
+            declared = [f"{kind}:{name}" for kind, names in declared.items()
+                        for name in (names if isinstance(names, list) else [names])]
         text = "\n".join(s["text"] for s in parsed["sections"])
         here = posixpath.dirname(doc.document_id)
         links = list(doc.metadata.get("related") or [])
