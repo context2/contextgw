@@ -7,16 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- The configuration file is `values.yaml`, was `cx.yaml`, and its environment variable is `GATEWAY_VALUES`, was
-  `GATEWAY_CONFIG`. Neither old name is read: rename a mounted file and the variable that points at it, and the repository
-  variable of the `deploy` workflow.
-
 ## [0.1.0] - 2026-12-09
 
 ### Added
 - On a phone or a narrow window the rail becomes a hamburger menu: one drawer with every section and its pages.
-- `GATEWAY_CONFIG` holds a file or the text of `cx.yaml` itself.
+- `GATEWAY_VALUES` holds a file or the text of `values.yaml` itself.
 
 ### Changed
 - Notifications open at the top right, below the header, with a colored icon, a title and a close button. Errors stay
@@ -26,7 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pages fit a phone: page headers and toolbars stack, tabs scroll sideways, and a wide table scrolls inside itself, so the
   page never scrolls sideways.
 - The `deploy` workflow takes no input: run it from a release tag and it deploys that release's image.
-- `CX_CONFIG`, added in 0.0.9, is now `GATEWAY_CONFIG`. Rename the repository variable set for 0.0.9.
+- The configuration file is `values.yaml`, was `cx.yaml`, and its variable is `GATEWAY_VALUES`, which replaces
+  `GATEWAY_CONFIG` and the `CX_CONFIG` of 0.0.9. No old name is read: rename a mounted file, the variable that points at it,
+  and the repository variable of the `deploy` workflow.
 - Modules declare support for Context Gateway 0.0.1 up to, not including, 0.2, so they install on 0.1; every module has a
   new version.
 - The spaces and settings saved in the console are `spaces.yaml`, was `console-spaces.yaml`, and the record of installed
