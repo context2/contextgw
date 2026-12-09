@@ -3,6 +3,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import os
 import sys
 import threading
 import time
@@ -15,11 +16,12 @@ from fastapi.testclient import TestClient
 
 from cx.core import config
 from cx.core.model import Principal
-from cx.db.crud import SqliteStore, terms
+from cx.db.crud import open_store, terms
 from cx.gateway.main import build_app
 from cx.guardrails import identity as security
 from cx.providers import resilience
 from cx.providers.resilience import Breaker
+from cx.providers.sql import scratch
 from cx.services.context import Context
 from cx.services.ingest.pipeline import sync
 
@@ -35,17 +37,23 @@ SECURITY = Principal("sec-assistant", None, ("group:engineering", "group:securit
 OUTSIDER = Principal("random-bot")
 
 
+DSN = os.environ.get("DB_DSN", "postgresql://postgres:cx@localhost:5432/cx")
+QDRANT = os.environ.get("QDRANT_URL", "http://localhost:6333")
+
+
 @pytest.fixture
 def cfg(tmp_path):
+    """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection."""
     keys = tmp_path / "keys"
     security.ensure_dev_keys(keys)
     base = config.load(ROOT / "cx.yaml")
-    return replace(base, jwks=str(keys / "jwks.json"), db=str(tmp_path / "cx.db"),
-                   audit=str(tmp_path / "audit.jsonl"),
-                   embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
-                   rate_store=None,  # counters stay in process unless a test opts into Valkey
-                   memory_on_flag="store",  # tests opt into rejection
-                   console_spaces_file=str(tmp_path / "console.yaml"))  # never the repository's .cx
+    with scratch(replace(base, dsn=DSN, qdrant_url=QDRANT)) as isolated:
+        yield replace(isolated, jwks=str(keys / "jwks.json"), audit=str(tmp_path / "audit.jsonl"),
+                      embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
+                      rate_store=None, cache_store=None,  # in process unless a test opts into Valkey
+                      memory_on_flag="store",  # tests opt into rejection
+                      console_spaces_file=str(tmp_path / "console.yaml"),  # never the repository's .cx
+                      console_uploads_dir=str(tmp_path / "uploads"))
 
 
 @pytest.fixture
@@ -64,7 +72,7 @@ def auth(token):
 
 @pytest.fixture
 def ctx(cfg):
-    store = SqliteStore(cfg.db)
+    store = open_store(cfg)
     sync(store, cfg)
     return Context(cfg, store)
 

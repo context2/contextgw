@@ -9,13 +9,13 @@ import pytest
 
 from cx.core import plugins
 from cx.core.model import CXError, Principal, SourceDocument
-from cx.db.crud import SqliteStore
+from cx.db.crud import open_store
 from cx.guardrails.authorization import OpaPolicy
 from cx.providers.files import FilesConnector
 from cx.services.context import Context
 from cx.services.ingest.chunkers import CodeChunker, WholeChunker
 from cx.services.ingest.parsers import HtmlParser, TextParser
-from cx.services.ingest.pipeline import Pipeline
+from cx.services.ingest.pipeline import Pipeline, sync
 from cxmodules.confluence import ConfluenceConnector
 from cxmodules.github import GitHubConnector
 
@@ -122,7 +122,7 @@ class Broken:
 
 
 def test_failed_connector_does_not_delete_documents(cfg, monkeypatch):
-    store = SqliteStore(cfg.db)
+    store = open_store(cfg)
     pipeline = Pipeline(cfg, store)
     pipeline.sync()
     before = store.documents("company", "files")
@@ -132,7 +132,7 @@ def test_failed_connector_does_not_delete_documents(cfg, monkeypatch):
 
 
 def test_changing_the_chunker_reindexes(cfg):
-    store = SqliteStore(cfg.db)
+    store = open_store(cfg)
     Pipeline(cfg, store).sync()
     whole = replace(cfg, spaces={k: replace(s, chunker="whole") for k, s in cfg.spaces.items()})
     assert Pipeline(whole, store).sync() > 0
@@ -142,7 +142,7 @@ def test_changing_the_chunker_reindexes(cfg):
 # Serving plug points
 
 def test_configured_guardrails_apply(cfg):
-    ctx = Context(replace(cfg, guardrails=["pii-redaction"]), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, guardrails=["pii-redaction"]), open_store(cfg))
     ctx.pipeline.sync()
     ctx.ingest(DEV, {"space_id": "engineering", "document_id": "contact", "content": "# Contact\nmail ops@example.com"})
     hit = ctx.search(DEV, {"query": "contact mail"})["results"][0]
@@ -150,7 +150,7 @@ def test_configured_guardrails_apply(cfg):
 
 
 def test_reranker_plugin_reorders(cfg):
-    plain = Context(cfg, SqliteStore(cfg.db))
+    plain = Context(cfg, open_store(cfg))
     plain.pipeline.sync()
     reranked = Context(replace(cfg, reranker="tests.test_services.test_plugins:ReverseReranker"), plain.store)
     query = {"query": "deploy rollback canary", "top_k": 3}
@@ -160,7 +160,7 @@ def test_reranker_plugin_reorders(cfg):
 
 
 def test_rate_limit_per_agent(cfg):
-    ctx = Context(replace(cfg, rate_per_minute=2), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, rate_per_minute=2), open_store(cfg))
     ctx.list_spaces(DEV)
     ctx.list_spaces(DEV)
     ctx.list_spaces(OUTSIDER)  # separate budget
@@ -170,7 +170,7 @@ def test_rate_limit_per_agent(cfg):
 
 
 def test_admin_sync_requires_admin(cfg):
-    ctx = Context(replace(cfg, admin=["group:admins"]), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, admin=["group:admins"]), open_store(cfg))
     with pytest.raises(CXError):
         ctx.sync(DEV)
     assert ctx.sync(ADMIN)["chunks"] > 0
@@ -200,7 +200,7 @@ def opa():
 
 
 def test_opa_policy_decides_spaces(cfg, opa):
-    ctx = Context(replace(cfg, policy={"type": "opa", "url": opa}), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, policy={"type": "opa", "url": opa}), open_store(cfg))
     assert ctx.readable(DEV) == ["engineering", "company"]
     assert ctx.readable(OUTSIDER) == ["company"]
     with pytest.raises(CXError):
@@ -215,7 +215,7 @@ def test_opa_unreachable_fails_closed():
 
 @pytest.mark.skipif(not __import__("importlib").util.find_spec("tiktoken"), reason="tiktoken not installed")
 def test_tiktoken_budgets_are_exact(cfg):
-    ctx = Context(replace(cfg, tokenizer={"type": "tiktoken"}), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, tokenizer={"type": "tiktoken"}), open_store(cfg))
     ctx.pipeline.sync()
     res = ctx.search(DEV, {"query": "deploy canary rollback", "token_budget": 7})
     assert res["usage"]["tokens_returned"] == sum(ctx.tokens.count(r["content"]) for r in res["results"]) <= 7
@@ -228,7 +228,7 @@ def test_rate_limit_is_shared_across_replicas(cfg):
 
     shared = replace(cfg, rate_per_minute=2, rate_store=os.environ["VALKEY_URL"])
     agent = Principal(f"bot-{uuid.uuid4().hex[:6]}")
-    first, second = Context(shared, SqliteStore(cfg.db)), Context(shared, SqliteStore(cfg.db))
+    first, second = Context(shared, open_store(cfg)), Context(shared, open_store(cfg))
     first.list_spaces(agent)
     second.list_spaces(agent)
     with pytest.raises(CXError, match="per minute"):
@@ -279,7 +279,7 @@ def test_an_uninstalled_module_says_what_to_install(monkeypatch):
 
 
 def test_a_missing_module_fails_its_source_without_deleting_or_blocking_others(cfg, monkeypatch):
-    store = SqliteStore(cfg.db)
+    store = open_store(cfg)
     pipeline = Pipeline(cfg, store)
     pipeline.sync()
     before = store.documents("company", "files")
@@ -299,3 +299,31 @@ def test_a_missing_module_fails_its_source_without_deleting_or_blocking_others(c
     assert pipeline.status["company"]["not_installed"] == {"notion": "notion"}  # source -> the module to install
     assert pipeline.status["engineering"]["failed_connectors"] == []
     assert "not_installed" not in pipeline.status["engineering"]
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("VALKEY_URL"), reason="set VALKEY_URL")
+def test_result_cache_is_shared_across_replicas_and_cleared_on_change(cfg):
+    import os
+
+    shared = replace(cfg, cache_ttl=60, cache_store=os.environ["VALKEY_URL"])
+    first, second = Context(shared, open_store(cfg)), Context(shared, open_store(cfg))
+    sync(first.store, shared)
+    reads = []
+    for ctx in (first, second):
+        search = ctx.store.search
+        ctx.store.search = lambda *a, search=search: reads.append(1) or search(*a)
+    query = {"query": f"deploy canary rollback {os.urandom(4).hex()}"}
+    answer = first.search(DEV, query)["results"]
+    assert second.search(DEV, query)["results"] == answer and len(reads) == 1
+    second._invalidate()
+    first.search(DEV, query)
+    assert len(reads) == 2
+
+
+def test_result_cache_outage_is_a_miss():
+    from cx.providers.cache import ValkeyCache
+
+    cache = ValkeyCache("valkey://127.0.0.1:9", 60)
+    cache.set("k", {"v": 1})
+    assert cache.get("k") is None
+    cache.clear()

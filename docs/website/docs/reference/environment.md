@@ -9,11 +9,25 @@ Context Gateway reads few variables itself. Most come in through `env:NAME` refe
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GATEWAY_CONFIG` | `./cx.yaml` if present | Configuration file, same as `-c` |
+| `GATEWAY_CONFIG` | `./cx.yaml` if present | Configuration file, same as `-c`. In the image, `/app/cx.yaml` |
+| `DATA_DIR` | `./.cx` beside the config file | Where paths under `.cx/` in `cx.yaml` resolve. `/data` in the image |
 | `HOST` | `0.0.0.0` | Listen address of `cx serve` |
 | `PORT` | `8080` | Listen port of `cx serve` |
 | `GATEWAY_TOKEN` | none | Token for `cx conformance` |
 | `GATEWAY_RESTRICTED_TOKEN` | none | Narrower token for the isolation checks of `cx conformance` |
+
+## Store
+
+These take precedence over the `storage` keys in `cx.yaml`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DB_DSN` | none, required | PostgreSQL connection string, for example `postgresql://contextgw:***@pg.example.com:5432/contextgw` |
+| `QDRANT_URL` | none, required | Qdrant URL |
+| `QDRANT_API_KEY` | none | Qdrant API key |
+| `QDRANT_COLLECTION` | `contextgw` | Qdrant collection |
+
+Without `DB_DSN` or `QDRANT_URL`, the gateway exits at startup with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`, or names the one that is missing.
 
 ## Outbound calls
 
@@ -30,13 +44,18 @@ before the call, so it does not stop DNS rebinding. Use an egress proxy where th
 
 ## Referenced by the shipped cx.yaml
 
-| Variable | Setting | Set by `deploy/compose.yaml` |
+| Variable | Setting | Default in the image |
 |---|---|---|
-| `VALKEY_URL` | `limits.rate_store` | `valkey://valkey:6379` |
-| `OPA_URL` | `policy.url` | `http://opa:8181/v1/data/cx/allow` |
-| `OTLP_ENDPOINT` | `telemetry.otlp_endpoint` | `http://otel-collector:4318` |
+| `DB_DSN` | `storage.dsn` | none |
+| `QDRANT_URL` | `storage.qdrant_url` | none |
+| `QDRANT_API_KEY` | `storage.qdrant_api_key` | none |
+| `VALKEY_URL` | `limits.rate_store`, `limits.cache_store` | `valkey://127.0.0.1:6379` |
+| `NATS_URL` | `events.nats` | `nats://127.0.0.1:4222` |
+| `OPA_URL` | `policy.url` | `http://127.0.0.1:8181/v1/data/cx/allow` |
+| `OTLP_ENDPOINT` | `telemetry.otlp_endpoint` | none: traces stay local |
+| `CONSOLE_ALLOW_INSTALL` | `console.allow_install` | none (off). `true`, `1`, `yes` or `on` turns it on |
 
-The Kubernetes spec sets the same three, with OPA and the collector on `127.0.0.1`.
+Valkey, NATS and OPA run inside the image on `127.0.0.1`. Set the variable to use an external service instead.
 
 ## Names used in examples
 
@@ -45,7 +64,6 @@ references them.
 
 | Variable | Typical use |
 |---|---|
-| `PG_DSN` | `storage.dsn: env:PG_DSN` |
 | `WEBHOOK_SECRET` | `pipeline.webhook_secret: env:WEBHOOK_SECRET` |
 | `OPENAI_API_KEY` | `llm.api_key: env:OPENAI_API_KEY` |
 | `GITHUB_TOKEN` | A `github` connector's `token` |
@@ -66,7 +84,7 @@ These belong to the underlying libraries.
 | `HF_HUB_OFFLINE` | `1` never downloads models |
 | `TIKTOKEN_CACHE_DIR` | Where `tiktoken` caches encodings |
 
-The Kubernetes spec keeps `HF_HOME` and `TIKTOKEN_CACHE_DIR` on the state volume, so downloads survive restarts.
+The image sets `HF_HOME=/data/cache/huggingface` and `TIKTOKEN_CACHE_DIR=/data/cache/tiktoken`, so downloads survive restarts.
 
 ## Deployment stacks
 
@@ -99,8 +117,8 @@ The Kubernetes spec keeps `HF_HOME` and `TIKTOKEN_CACHE_DIR` on the state volume
 
 | Variable | Enables |
 |---|---|
-| `PG_DSN` | Postgres contract and security tests |
-| `QDRANT_URL` | A Qdrant server instead of in-memory Qdrant |
+| `DB_DSN` | PostgreSQL for the tests (default `postgresql://postgres:cx@localhost:5432/cx`) |
+| `QDRANT_URL` | Qdrant for the tests (default `http://localhost:6333`) |
 | `NATS_URL` | NATS round trip and audit stream |
 | `VALKEY_URL` | Rate limits and request counts shared across replicas |
 | `TRAIN_TEST` | `1` runs a real fine-tune, which downloads a model |

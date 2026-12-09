@@ -1,0 +1,72 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""The search result cache: in Valkey when a URL is given, shared by every replica, else in this process. Clearing
+bumps a generation number that every key includes, so stale entries are never read and simply expire."""
+import copy
+import hashlib
+import json
+import logging
+import threading
+
+from cachetools import TTLCache
+
+log = logging.getLogger("cx")
+GENERATION = "cx:cache:generation"
+
+
+class LocalCache:
+    def __init__(self, ttl: int):
+        self.entries = TTLCache(maxsize=1024, ttl=ttl)
+        self.lock = threading.Lock()
+
+    def get(self, key: str) -> dict | None:
+        with self.lock:
+            found = self.entries.get(key)
+        return copy.deepcopy(found)
+
+    def set(self, key: str, value: dict) -> None:
+        with self.lock:
+            self.entries[key] = copy.deepcopy(value)
+
+    def clear(self) -> None:
+        with self.lock:
+            self.entries.clear()
+
+
+class ValkeyCache:
+    """Errors from Valkey count as a miss, so an outage slows searches down but never fails them."""
+
+    def __init__(self, url: str, ttl: int):
+        import redis
+
+        self.db = redis.Redis.from_url(url.replace("valkey://", "redis://", 1), socket_timeout=1)
+        self.ttl = ttl
+
+    def _key(self, key: str) -> str:
+        generation = self.db.get(GENERATION) or b"0"
+        return f"cx:cache:{generation.decode()}:{hashlib.sha256(key.encode()).hexdigest()}"
+
+    def get(self, key: str) -> dict | None:
+        try:
+            found = self.db.get(self._key(key))
+        except Exception as e:
+            log.warning("result cache unavailable: %s", type(e).__name__)
+            return None
+        return json.loads(found) if found else None
+
+    def set(self, key: str, value: dict) -> None:
+        try:
+            self.db.set(self._key(key), json.dumps(value), ex=self.ttl)
+        except Exception as e:
+            log.warning("result cache unavailable: %s", type(e).__name__)
+
+    def clear(self) -> None:
+        try:
+            self.db.incr(GENERATION)
+        except Exception as e:
+            log.warning("result cache not cleared: %s", type(e).__name__)
+
+
+def open_cache(url: str | None, ttl: int) -> LocalCache | ValkeyCache | None:
+    if not ttl:
+        return None
+    return ValkeyCache(url, ttl) if url else LocalCache(ttl)

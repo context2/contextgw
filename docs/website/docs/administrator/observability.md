@@ -9,10 +9,10 @@ curl -s localhost:8080/cx/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.0.2", "components": {"store": "sqlite", "events": "connected"}}
+{"status": "ok", "version": "0.0.3", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
 ```
 
-No token is needed. Optional components report their state (for example `events: connecting` or `connected`), so orchestrators can wait for readiness.
+No token is needed. `postgres` and `qdrant` report each database. `events` appears when NATS is configured. Optional components report their state (for example `events: connecting` or `connected`), so orchestrators can wait for readiness.
 
 ## Admin status
 
@@ -24,7 +24,7 @@ Per space: `document_count`, `last_updated`, active `version`, `pinned` and `las
 
 ## Audit log
 
-Every operation, including denials, appends one JSON line to `storage.audit` (default `.cx/audit.jsonl`):
+Every operation, including denials, appends one JSON line to `storage.audit` (default `.cx/audit.jsonl`, in the data directory):
 
 ```json
 {"ts": "2026-11-18T06:00:00.123+00:00", "request_id": "req_0123456789ab", "agent": "dev-assistant",
@@ -58,23 +58,24 @@ telemetry:
 - Traces go to `/v1/traces` and logs to `/v1/logs`. The service name is `cx`.
 - OpenTelemetry is part of the base install.
 
-## Bundled collector and Jaeger
+## Jaeger for development
+
+The image has no OpenTelemetry Collector and no Jaeger. With `OTLP_ENDPOINT` set, the gateway exports OTLP straight to it; unset, traces stay local. `deploy/compose.yaml` has Jaeger under the optional `tracing` profile:
 
 ```bash
-docker compose -f deploy/compose.yaml up --build
+OTLP_ENDPOINT=http://jaeger:4318 docker compose -f deploy/compose.yaml --profile local --profile tracing up
 open http://localhost:16686      # Jaeger UI
 ```
 
-`deploy/otel/collector.yaml` receives OTLP (HTTP 4318, gRPC 4317), sends traces to Jaeger and summarises logs on stdout. To send the audit trail to your own system, add an exporter to the `logs` pipeline.
+To send the audit trail to your own system, point `OTLP_ENDPOINT` at your collector and route the `cx.audit` log events there.
 
 On Kubernetes:
 
 ```bash
-kubectl -n cx-system logs deploy/cx -c provider
-kubectl -n cx-system port-forward svc/jaeger 16686:16686
+kubectl -n cx-system logs deploy/cx
 ```
 
-Jaeger there keeps traces in memory. It and Valkey have no authentication, so restrict them with a NetworkPolicy.
+Set `OTLP_ENDPOINT` on the Deployment to export traces.
 
 ## Stream audit records over NATS
 

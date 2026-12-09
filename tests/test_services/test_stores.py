@@ -1,7 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""One contract, every backend: isolation and ranking must behave identically."""
-import os
-import uuid
+"""The store contract: isolation, ranking and versions on PostgreSQL with Qdrant."""
+
 from dataclasses import replace
 
 import pytest
@@ -15,29 +14,11 @@ from cx.services.ingest.pipeline import sync
 from ..conftest import ROOT, HashEmbedder
 
 PUBLIC = [["agent:x", "*"]]
-BACKENDS = [
-    "sqlite",
-    pytest.param("qdrant", marks=pytest.mark.skipif(not __import__("importlib").util.find_spec("qdrant_client"),
-                                                    reason="qdrant-client not installed")),
-    pytest.param("postgres", marks=pytest.mark.skipif(not os.environ.get("PG_DSN"),
-                                                      reason="set PG_DSN to a database with pgvector")),
-]
-
-
-@pytest.fixture(params=BACKENDS)
-def backend_cfg(request, cfg):
-    name = request.param
-    return replace(cfg, backend=name, url=os.environ.get("QDRANT_URL", ":memory:"),
-                   collection=f"t{uuid.uuid4().hex}", dsn=os.environ.get("PG_DSN"))
 
 
 @pytest.fixture
-def store(backend_cfg):
-    s = open_store(backend_cfg, HashEmbedder.dimensions)
-    yield s
-    if backend_cfg.backend == "postgres":
-        with s.engine.begin() as cx:
-            cx.exec_driver_sql(f"TRUNCATE cx_content, cx_members, cx_access, {s.vector_table.name}")
+def store(cfg):
+    return open_store(cfg, HashEmbedder.dimensions)
 
 
 def chunk(cid, doc, space, text, read=("*",)):
@@ -112,12 +93,11 @@ def test_filters_and_hostile_queries(store):
         store.search("!!!", None, ["a"], PUBLIC, {}, 5)
 
 
-def test_full_stack_golden_set(backend_cfg):
-    store = open_store(backend_cfg, HashEmbedder.dimensions)
-    sync(store, backend_cfg, HashEmbedder())
+def test_full_stack_golden_set(cfg, store):
+    sync(store, cfg, HashEmbedder())
     for mode in ("keyword", "hybrid"):
         cases = load_cases(str(ROOT / "examples/eval/golden.yaml"))
-        report = evaluate(Context(backend_cfg, store, HashEmbedder()), cases, mode=mode)
+        report = evaluate(Context(cfg, store, HashEmbedder()), cases, mode=mode)
         assert report["leaks"] == [] and report["recall@5"] == 1.0, (mode, report)
 
 
@@ -198,3 +178,35 @@ def test_versions_share_content_rows(cfg):
     put(store, chunk("c3", "d3", "a", "three"))
     store.finish("a", ok=True, keep=5)
     assert rows() == 3  # only the new document added content
+
+
+def test_versions_keep_vectors_in_step(store):
+    put(store, chunk("c1", "d1", "a", "rotate credentials"))
+    store.snapshot("a", "frozen")
+    vector = HashEmbedder().embed(["rotate credentials"])[0]
+    assert ids(store.search("", vector, ["a"], PUBLIC, {}, 5)) == ["c1"]
+    store.delete_document("a", "d1")
+    assert store.search("", vector, ["a"], PUBLIC, {}, 5) == []
+    store.rollback("a", "v1")
+    assert ids(store.search("", vector, ["a"], PUBLIC, {}, 5)) == ["c1"]  # the frozen version still has its vector
+
+
+def test_a_failed_vector_write_rolls_the_rows_back(store, monkeypatch):
+    def down(points):
+        raise ConnectionError("qdrant is down")
+
+    monkeypatch.setattr(store.index, "put", down)
+    with pytest.raises(ConnectionError):
+        put(store, chunk("c1", "d1", "a", "rotate credentials"))
+    assert store.chunks(["a"], PUBLIC) == []
+
+
+def test_health_reports_both_databases(store):
+    assert {name: state() for name, state in store.components.items()} == {"postgres": "ok", "qdrant": "ok"}
+
+
+def test_the_store_needs_both_databases(cfg):
+    with pytest.raises(ValueError, match="set QDRANT_URL"):
+        open_store(replace(cfg, qdrant_url=None))
+    with pytest.raises(ValueError, match="set DB_DSN and QDRANT_URL"):
+        open_store(replace(cfg, dsn=None, qdrant_url=None))

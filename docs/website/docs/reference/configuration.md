@@ -14,9 +14,10 @@ One YAML file, `cx.yaml`, declares the spaces, the identity provider and each pl
 
 | Rule | Detail |
 |---|---|
-| Environment references | A value that is exactly `env:NAME` is replaced by the variable `NAME`, at any depth. If it is unset, the value is empty: a setting takes its default, and a plugin option receives no value |
-| Relative paths | Resolved against the folder of the configuration file: `identity.jwks`, `storage.db`, `storage.audit`, `storage.url`, `pipeline.golden`, `console.path`, `console.spaces_file`, `console.files_root`, `console.uploads_dir`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
-| Not rewritten | Values containing `://` and `:memory:` |
+| Environment references | A value that is exactly `env:NAME` is replaced by the variable `NAME`, at any depth. If it is unset, the value is empty: a setting takes its default, and a plugin option receives no value. A boolean setting given this way is true for `1`, `true`, `yes` or `on` |
+| Data directory | Paths starting with `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the configuration file. In the image `DATA_DIR=/data` |
+| Relative paths | Other relative paths resolve against the folder of the configuration file: `identity.jwks`, `storage.audit`, `pipeline.golden`, `console.path`, `console.spaces_file`, `console.files_root`, `console.uploads_dir`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
+| Not rewritten | Values containing `://` |
 | Plugin specs | A built-in name, `package.module:Class`, or a mapping with `type` and constructor options. See [Writing plugins](../developers/plugins.md) |
 | Omitted or `null` keys | Take the default in the tables below |
 
@@ -51,12 +52,13 @@ A local key set is for development. Anyone who can read its private key can mint
 
 | Key | Default | Meaning |
 |---|---|---|
-| `backend` | `sqlite` | `sqlite`, `postgres` or `qdrant` |
-| `db` | `.cx/cx.db` | SQLite database file |
+| `dsn` | none | PostgreSQL connection string, required. The shipped file uses `env:DB_DSN` |
+| `qdrant_url` | none | Qdrant URL, required. Include the scheme. The shipped file uses `env:QDRANT_URL` |
+| `qdrant_api_key` | none | Qdrant API key. The shipped file uses `env:QDRANT_API_KEY` |
+| `qdrant_collection` | `contextgw` | Qdrant collection. Use a new one when the embedder's vector size changes |
 | `audit` | `.cx/audit.jsonl` | Audit log, one JSON record per line |
-| `dsn` | none | Postgres connection string, for example `env:PG_DSN` (`postgres` extra) |
-| `url` | none | Qdrant URL, or `:memory:` (`qdrant` extra). Include the scheme |
-| `collection` | `cx` | Qdrant collection |
+
+`DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over these keys. Without a DSN or a Qdrant URL, the gateway exits at startup. See [Storage](../administrator/storage.md).
 
 ## limits
 
@@ -68,7 +70,8 @@ A local key set is for development. Anyone who can read its private key can mint
 | `user_rate_per_minute` | `0` | | Requests per minute per user across agents; `0` disables |
 | `rate_store` | none | `env:VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
 | `tokens_per_day` | `0` | | Returned tokens per agent per day; `0` disables |
-| `cache_ttl` | `0` | | Seconds to cache search results, keyed by request and caller grants; any write clears it |
+| `cache_ttl` | `0` | | Seconds to cache search results, keyed by request and caller grants; any sync or ingest change clears it |
+| `cache_store` | none | `env:VALKEY_URL` | `valkey://` URL that shares the result cache across replicas; unset keeps it in the process. An outage counts as a miss |
 
 ## pipeline
 
@@ -144,7 +147,7 @@ restrict them in NATS.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `otlp_endpoint` | none | OTLP/HTTP collector base URL for traces and audit events. The shipped file uses `env:OTLP_ENDPOINT` |
+| `otlp_endpoint` | none | OTLP/HTTP base URL for traces and audit events. The gateway exports straight to it; unset, traces stay local. The shipped file uses `env:OTLP_ENDPOINT` |
 
 ## llm
 
@@ -166,7 +169,7 @@ use `[group:admins]`. A file without the key closes the admin API.
 | Key | Default | Shipped | Meaning |
 |---|---|---|---|
 | `enabled` | `false` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
-| `allow_install` | `false` | `false` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
+| `allow_install` | `false` | `env:CONSOLE_ALLOW_INSTALL` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
 | `marketplace` | none | | URL of the module marketplace. Modules install only from it; unset, none can be installed |
 | `marketplace_key` | none | | PEM public key the marketplace index must be signed with |
 | `marketplace_offline` | `false` | | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |
@@ -327,8 +330,9 @@ identity:
   resource: https://cx.example.com
 
 storage:
-  backend: postgres
-  dsn: env:PG_DSN
+  dsn: env:DB_DSN
+  qdrant_url: env:QDRANT_URL
+  qdrant_api_key: env:QDRANT_API_KEY
 
 pipeline:
   sync_interval: 300

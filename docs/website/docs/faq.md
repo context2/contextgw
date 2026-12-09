@@ -28,7 +28,7 @@ No. It runs behind one, or on its own. Its chat passthrough adds context and for
 
 ### Do I need an LLM or an external service?
 
-No. By default it runs with SQLite and, with the `onnx` extra, small local models. An LLM upstream is needed only for the chat passthrough, `ask_table` and the `llm` plug-ins.
+It needs PostgreSQL and Qdrant, which can run on your own hosts. With the `onnx` extra it uses small local models. An LLM upstream is needed only for the chat passthrough, `ask_table` and the `llm` plug-ins.
 
 ### Which gateways work with it?
 
@@ -36,11 +36,11 @@ Any that can proxy MCP or HTTP and forward the caller's token. The repository in
 
 ### Which stores are supported?
 
-SQLite (default), Postgres with pgvector, and Qdrant. See [Storage](administrator/storage.md).
+PostgreSQL and Qdrant together: PostgreSQL holds content, grants, versions and keyword search, and Qdrant holds the vectors. pgvector is not needed. See [Storage](administrator/storage.md).
 
 ### Can I run more than one replica?
 
-Not on SQLite on a single volume. For several replicas, use a shared store and share limit counters through Valkey or Redis.
+Yes. The store does not limit you to one. Valkey and NATS run inside each container, so point `VALKEY_URL` and `NATS_URL` at external instances to share the result cache, limit counters and events.
 
 ### Which sources can it index?
 

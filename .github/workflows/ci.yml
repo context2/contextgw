@@ -9,12 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: postgres:17
         env: { POSTGRES_PASSWORD: cx, POSTGRES_DB: cx }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-retries 30
       qdrant:
-        image: qdrant/qdrant:v1.15.1
+        image: qdrant/qdrant:v1.20.3
         ports: ["6333:6333"]
       nats:
         image: nats:2.11
@@ -23,7 +23,7 @@ jobs:
         image: valkey/valkey:8.1
         ports: ["6379:6379"]
     env:
-      PG_DSN: postgresql://postgres:cx@localhost:5432/cx
+      DB_DSN: postgresql://postgres:cx@localhost:5432/cx
       QDRANT_URL: http://localhost:6333
       NATS_URL: nats://localhost:4222
       VALKEY_URL: valkey://localhost:6379
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
-      - run: pip install -e ".[dev,documents,postgres,qdrant,nats,otel,tiktoken,valkey,multilingual]"
+      - run: pip install -e ".[dev,documents,nats,tiktoken,multilingual]"
       - run: ruff check .
       - name: Python line budget for the core (3000 until 1.0; modules/ is not counted)
         run: |
@@ -62,6 +62,19 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: console/pnpm-lock.yaml }
       - run: make console
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with: { context: ., load: true, tags: "cx:local" }
+      - name: The image starts its bundled services and refuses to run without a database
+        run: |
+          docker run --rm --entrypoint sh cx:local -c 'valkey-server --version && nats-server --version && opa version'
+          set +e; timeout 120 docker run --rm cx:local > log 2>&1; code=$?; set -e
+          cat log; test "$code" = 1 && grep -q "set DB_DSN and QDRANT_URL" log
 
   gateways:
     needs: test

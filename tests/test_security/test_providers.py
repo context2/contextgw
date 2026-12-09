@@ -49,7 +49,7 @@ def source_config(cfg, stub: Stub, feed_url: str | None = None):
 
 def test_each_credential_reaches_only_its_own_source(cfg, stub):
     serve_sources(stub)
-    make_context(source_config(cfg, stub), "sqlite")
+    make_context(source_config(cfg, stub))
     github = [h for p, h in stub.seen if not p.startswith("/api/")]
     feed = [h for p, h in stub.seen if p.startswith("/api/")]
     assert github and feed
@@ -59,7 +59,7 @@ def test_each_credential_reaches_only_its_own_source(cfg, stub):
 
 def test_credentials_never_reach_callers_audit_or_status(cfg, stub, caplog):
     serve_sources(stub)
-    ctx = make_context(source_config(cfg, stub), "sqlite")
+    ctx = make_context(source_config(cfg, stub))
     reader = Principal("reader")
     admin = Principal("ops", None, ("group:admins",))
     seen = [ctx.search(reader, {"query": "ledger worker refund policy"}), ctx.graph(reader), ctx.list_spaces(reader),
@@ -98,7 +98,7 @@ def test_failed_connector_logs_are_redacted(cfg, stub, caplog):
     serve_sources(stub)
     stub.routes["/api/items"] = (401, {}, {"error": "bad key"})
     with caplog.at_level(logging.ERROR, "cx"):
-        ctx = make_context(source_config(cfg, stub), "sqlite")
+        ctx = make_context(source_config(cfg, stub))
         ctx.pipeline.sync(spaces=["feed"])
     assert ctx.pipeline.status["feed"]["failed_connectors"] == ["feed"]
     assert "connector feed failed" in caplog.text and "HTTPStatusError" in caplog.text
@@ -204,7 +204,7 @@ def test_one_failing_provider_does_not_trip_another(stub, other):
 
 def test_sync_with_a_failing_provider_keeps_the_served_version(cfg, stub):
     serve_sources(stub)
-    ctx = make_context(source_config(cfg, stub), "sqlite")
+    ctx = make_context(source_config(cfg, stub))
     reader = Principal("reader")
     assert {r["document_id"] for r in ctx.search(reader, {"query": "refund policy", "spaces": ["feed"]})["results"]}
     stub.routes["/api/items"] = (503, {}, b"")

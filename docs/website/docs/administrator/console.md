@@ -13,10 +13,10 @@ make console                                  # builds into console/dist (needs 
 ```yaml
 console:
   enabled: true        # serve /console and its admin endpoints
-  allow_install: false # let admins install optional modules; runs pip on this host
+  allow_install: env:CONSOLE_ALLOW_INSTALL  # true, 1, yes or on lets admins install modules; runs pip
   marketplace: https://modules.example.com   # optional: install versioned modules from this bucket
   path: console/dist
-  spaces_file: .cx/console-spaces.yaml       # console changes; cx.yaml is never rewritten
+  spaces_file: .cx/console-spaces.yaml       # console changes, in the data directory; cx.yaml is never rewritten
   uploads_dir: .cx/uploads                   # uploaded files, a folder per space
   files_root: .                              # folder sources must be inside this folder
 ```
@@ -32,7 +32,7 @@ Open `http://localhost:8080/console` and paste the token. The tab keeps it in se
 Leave `allow_install` off unless you want admins to run `pip` on the host.
 :::
 
-The container image does not include the console build, so `/console` is not served from it.
+The container image includes the console build, so `/console` is served from it.
 
 For development, `cd console && pnpm install && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
 
@@ -107,6 +107,8 @@ Enter a document ID, an agent, its groups and optionally the user it acts for. T
 ## Modules
 
 `GET /cx/v1/admin/console/modules` lists every plugin and every marketplace module: the version installed, the newest that fits this gateway, where it is in use, and whether it is blocked. `POST .../modules/install` (`extra`, optional `version`), `POST .../modules/update` and `POST .../modules/uninstall` (`extra`) change them, only when `allow_install` is true and only from the configured marketplace.
+
+In the image, modules installed from the console go to `/data/python` (`PYTHONUSERBASE`, `pip --user`), so they survive restarts and work with a read-only root filesystem. Modules baked in at build time (`--build-arg CX_MODULES=...`) stay in the image and cannot be uninstalled from the console.
 
 Installs check the index signature and expiry, the wheel's sha256 and the dependency lock's hashes. Uninstalling is refused while the module is in use. A result with `restart_required` means a feature module's packages were already loaded; the page then offers a restart. See [Optional modules](../installation/optional-modules.md), and [Modules](../developers/modules.md) to publish your own.
 

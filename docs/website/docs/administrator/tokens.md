@@ -88,7 +88,7 @@ When the console signs you out or calls start failing as unauthorized, mint a ne
 
 ```bash
 docker compose -f deploy/compose.yaml exec provider cx token console-admin --group admins
-kubectl -n cx-system exec deploy/cx -c provider -- cx token console-admin --group admins --ttl 3600
+kubectl -n cx-system exec deploy/cx -- cx token console-admin --group admins --ttl 3600
 ```
 
 ## Issue and revoke in the console

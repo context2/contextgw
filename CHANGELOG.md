@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-09
+
+### Added
+- One self-contained image, `ghcr.io/context2/contextgw`, for linux/amd64 and linux/arm64. Valkey, NATS and Open Policy
+  Agent run inside it on 127.0.0.1. It runs as a non-root user with a read-only root filesystem, and exits when any of
+  its processes does.
+- `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` (default `contextgw`) take precedence over `cx.yaml`.
+- `DATA_DIR`: paths under `.cx/` resolve against it. In the image it is `/data`, which holds files only, so a blob
+  storage CSI volume works on Kubernetes.
+- Search results can be cached in Valkey (`limits.cache_store`), shared by replicas and cleared on any change. A Valkey
+  outage counts as a cache miss.
+- Health reports PostgreSQL and Qdrant.
+- `console.allow_install` reads `CONSOLE_ALLOW_INSTALL`; boolean settings given through `env:` accept true, 1, yes and
+  on. In the image, modules installed from the console go to `/data`, so installs and uninstalls outlast restarts.
+
+### Changed
+- The store is PostgreSQL and Qdrant together, both required. PostgreSQL holds content, grants, versions and keyword
+  search; Qdrant holds the vectors. Vector writes share the PostgreSQL transaction. pgvector is no longer needed.
+- `psycopg` is a core dependency and Qdrant is reached over its REST API, so the `postgres` and `qdrant` marketplace
+  modules are gone.
+- `cx eval` scores on a throwaway schema and collection.
+- Compose runs the image with PostgreSQL and Qdrant under the `local` profile and Jaeger under `tracing`. Kubernetes
+  runs one container with a Secret and a ReadWriteMany volume.
+- The image is built on Python 3.14, since ONNX Runtime has no Python 3.15 wheels.
+
+### Removed
+- SQLite storage, and the `storage.backend` and `storage.db` settings.
+- The bundled OpenTelemetry Collector and Jaeger: set `OTLP_ENDPOINT` to export traces.
+
 ## [0.0.2] - 2026-12-09
 
 ### Changed
@@ -49,6 +78,7 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/context2/contextgw/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/context2/contextgw/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/context2/contextgw/releases/tag/v0.0.1

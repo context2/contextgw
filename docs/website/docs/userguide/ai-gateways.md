@@ -23,7 +23,7 @@ identity:
 
 ## Bundled stacks
 
-Run these from the repository root. Each extends the `provider` service of `deploy/compose.yaml` (with OPA, Valkey, the OpenTelemetry Collector and Jaeger). Create the local key set first, for example with `cx token dev-assistant`.
+Run these from the repository root. Each extends the `provider` service of `deploy/compose.yaml` (the image, with Valkey, NATS and OPA inside) and runs `postgres` and `qdrant` beside it. Create the local key set first, for example with `cx token dev-assistant`; the stack mounts `.cx/jwks.json` into `/data/jwks.json`.
 
 ### agentgateway
 

@@ -52,20 +52,6 @@ description = "Fine-tune the embedding model on your own knowledge with `cx trai
 provides = []
 probe = "datasets"
 
-[modules.postgres]
-version = "0.1.0"
-title = "PostgreSQL Store"
-description = "Keep spaces in PostgreSQL with pgvector, for production and many replicas."
-provides = ["store:postgres"]
-probe = "psycopg"
-
-[modules.qdrant]
-version = "0.1.0"
-title = "Qdrant Store"
-description = "Keep spaces in Qdrant for large vector collections, filtered before scoring."
-provides = ["store:qdrant"]
-probe = "qdrant_client"
-
 [modules.nats]
 version = "0.1.0"
 title = "NATS Events"

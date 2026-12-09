@@ -1,9 +1,10 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Configuration: one YAML file declares the spaces (who may read and write, where documents come from), the identity
-provider and each plug point. ``env:NAME`` values come from the environment; relative paths resolve against the file."""
+provider and each plug point. ``env:NAME`` values come from the environment; relative paths resolve against the file,
+and paths under ``.cx/`` against the data directory (``DATA_DIR``)."""
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -34,12 +35,11 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
-    db: str = ".cx/cx.db"  # sqlite file
     audit: str = ".cx/audit.jsonl"
-    backend: str = "sqlite"  # sqlite | postgres | qdrant
-    dsn: str | None = None  # postgres connection string
-    url: str | None = None  # qdrant url, or ":memory:"
-    collection: str = "cx"  # qdrant collection
+    dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
+    qdrant_url: str | None = None  # Qdrant: the vectors
+    qdrant_api_key: str | None = None
+    qdrant_collection: str = "contextgw"
     nats: str | None = None  # NATS server url; unset disables events
     max_top_k: int = 50
     default_top_k: int = 10
@@ -48,6 +48,7 @@ class Config:
     rate_store: str | None = None  # valkey:// or redis:// to share limits across replicas
     tokens_per_day: int = 0  # per agent, counting returned tokens; 0 disables
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
+    cache_store: str | None = None  # valkey:// to share the result cache across replicas
     embedder: Spec = None
     reranker: Spec = None
     tokenizer: Spec = "chars"
@@ -90,9 +91,10 @@ class Config:
 
 # YAML section -> Config fields it holds ("" is the top level); keys under `llm`, `versions` and `console` get it as a
 # prefix.
-SECTIONS = {"storage": "db audit backend dsn url collection", "events": "nats", "telemetry": "otlp_endpoint",
+SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", "events": "nats",
+            "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
-                      "cache_ttl",
+                      "cache_ttl cache_store",
             "llm": "upstream api_key model guard_output grounding",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
@@ -122,6 +124,10 @@ def resolve_env(value: Any) -> Any:
     return value
 
 
+# Environment variables that take precedence over the file.
+ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_API_KEY",
+       "qdrant_collection": "QDRANT_COLLECTION"}
+
 # With no configuration file at all: local development sign-in (keys made on first run), no spaces yet (create them
 # in the console), admins in group admins, and the console on.
 DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".cx/jwks.json"},
@@ -133,12 +139,15 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if path is None and Path("cx.yaml").exists():
         path = "cx.yaml"
     root = Path(path).resolve().parent if path else Path.cwd()
+    data = Path(os.environ.get("DATA_DIR") or root / ".cx").resolve()
     raw = resolve_env(yaml.safe_load(Path(path).read_text()) or {}) if path else DEFAULTS
 
     def file(value: str | None) -> str | None:
-        """A path relative to the config file, made absolute; URLs, `:memory:` and None pass through."""
-        if value is None or "://" in value or value == ":memory:":
+        """A path made absolute: `.cx/...` in the data directory, others beside the config file; URLs pass through."""
+        if value is None or "://" in value:
             return value
+        if Path(value).parts[:1] == (".cx",):
+            return str(data.joinpath(*Path(value).parts[1:]))
         return str((root / value).resolve())
 
     def model(spec: Spec) -> Spec:
@@ -167,16 +176,20 @@ def load(path: str | os.PathLike | None = None) -> Config:
         for key in keys.split():
             if values.get(key) is not None:
                 given[prefix + key] = values[key]
+    given |= {key: os.environ[name] for key, name in ENV.items() if os.environ.get(name)}
 
     identity = raw.get("identity") or DEFAULTS["identity"]  # a file's own identity is taken as it is
     jwks = identity.get("jwks", "auto")
     if jwks != "auto":
         jwks = file(jwks)
     cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"), **given)
-    for key in ("db", "audit", "url", "golden", "console_path", "console_spaces_file", "console_files_root",
+    for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))
     cfg.embedder = model(cfg.embedder)
+    for f in fields(cfg):
+        if f.type is bool and isinstance(getattr(cfg, f.name), str):  # from env:NAME
+            setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
     _one_of(cfg.ingest_on_flag, ("index", "quarantine"), "ingest_on_flag")

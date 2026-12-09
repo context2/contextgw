@@ -8,6 +8,7 @@ Run Context Gateway from a source checkout, index the sample knowledge and searc
 
 - Python 3.11 or newer
 - `git` and `curl`
+- Docker, to run PostgreSQL and Qdrant (or your own instances)
 - Outbound HTTPS on the first run, to download the small ONNX models and the tokenizer data
 - Node.js and pnpm, only if you want the web console
 
@@ -26,7 +27,20 @@ python3 -m venv .venv
 
 These extras add the small int8 embedding and reranking models, PDF and Word text, and exact token counts. See [Optional modules](../installation/optional-modules.md).
 
-## 2. Index and start the server
+## 2. Start PostgreSQL and Qdrant
+
+The store needs both. For a local try:
+
+```bash
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
+docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
+export DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw
+export QDRANT_URL=http://localhost:6333
+```
+
+With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@pg.example.com:5432/contextgw`), `QDRANT_URL` and, if needed, `QDRANT_API_KEY`. Without `DB_DSN` or `QDRANT_URL`, `cx` exits with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`.
+
+## 3. Index and start the server
 
 The repository's `cx.yaml` defines three spaces: `engineering`, `company` and `finance`. The first two have sample documents under `examples/knowledge/`.
 
@@ -39,7 +53,7 @@ The repository's `cx.yaml` defines three spaces: `engineering`, `company` and `f
 
 The first run also creates a development signing key and key set in `.cx/`.
 
-## 3. Check health
+## 4. Check health
 
 Open a second terminal in the same folder.
 
@@ -50,10 +64,10 @@ curl -s localhost:8080/cx/v1/health
 Expected result:
 
 ```json
-{"status":"ok","version":"0.0.2","components":{"store":"sqlite"}}
+{"status":"ok","version":"0.0.3","components":{"store":"postgres+qdrant","postgres":"ok","qdrant":"ok"}}
 ```
 
-## 4. Get a token and search
+## 5. Get a token and search
 
 ```bash
 TOKEN=$(.venv/bin/cx token dev-assistant --group engineering)
@@ -87,7 +101,7 @@ The top result comes from the `service-deployment` document. The response is sho
 
 Without a token the same call returns HTTP 401.
 
-## 5. Optional: open the web console
+## 6. Optional: open the web console
 
 The repository's `cx.yaml` already sets `console.enabled: true`. You only need to build the UI and restart the server.
 

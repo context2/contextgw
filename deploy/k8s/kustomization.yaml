@@ -4,11 +4,3 @@ namespace: cx-system
 resources:
   - namespace.yaml
   - provider.yaml
-  - valkey.yaml
-  - jaeger.yaml
-# files/ holds copies: kustomize's load restrictor rejects ../ paths and symlinks under plain `kubectl apply -k`.
-configMapGenerator:
-  - name: opa
-    files: [files/cx.rego, files/data.json]
-  - name: otel-collector
-    files: [files/collector.yaml]

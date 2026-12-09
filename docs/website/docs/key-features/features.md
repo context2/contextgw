@@ -70,9 +70,10 @@ More in [Guardrails](../core-concepts/guardrails.md).
 
 - Admin API: sync status, memory counts, a filterable audit log and forced re-indexing.
 - Per-agent and per-user rate limits and daily token quotas, in process or shared through Valkey or Redis.
-- A permission-safe result cache.
-- Health endpoint and OpenTelemetry traces.
-- SQLite, Postgres with pgvector, or Qdrant.
+- A permission-safe result cache, in process or shared through Valkey.
+- Health endpoint and OpenTelemetry traces exported straight to an OTLP endpoint.
+- One self-contained image with Valkey, NATS and OPA inside, non-root and read-only.
+- PostgreSQL for content, grants and keyword search, Qdrant for vectors.
 - Components selected in `cx.yaml` by name or `module:Class`.
 
 ### Web console
@@ -107,7 +108,7 @@ An optional admin interface at `/console` manages spaces and sources, tries sear
 ## When it is not the right tool
 
 - **Public, single-audience content** with no permissions to enforce. A plain vector database or hosted search API is simpler.
-- **Very large corpora with many writers on SQLite.** Use Postgres or Qdrant, and load-test first.
+- **Very large corpora with many writers.** Load-test PostgreSQL and Qdrant first.
 - **Teams that need dozens of ready-made connectors today.** Local folders and uploads are built in, and 14 more, including generic JSON, are marketplace modules. See [Connectors](../userguide/connectors.md).
 - **A finished end-user chat product.** The console is an administration interface, not an assistant for end users.
 

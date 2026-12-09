@@ -8,26 +8,19 @@ export interface PluginInfo {
 }
 
 export const PLUGIN_INFO: Record<string, PluginInfo> = {
-  'store/sqlite': {
-    summary: 'A single local database file with full-text and vector search. The default store, with nothing to run.',
-    about: 'Keeps every space, version, chunk and embedding in one SQLite file. Keyword search uses SQLite full-text '
-      + 'indexes, and vector search works when an embedder is set. Access rules are applied inside each query.',
-    bestFor: 'Local development, demos and single-instance deployments.',
-    setup: 'storage:\n  backend: sqlite\n  db: .cx/cx.db',
-  },
   'store/postgres': {
-    summary: 'PostgreSQL with pgvector and HNSW indexes, for production and many gateway replicas.',
-    about: 'Stores spaces in PostgreSQL, with pgvector for embeddings and HNSW indexes for fast vector search. '
-      + 'Several gateway replicas can share one database.',
-    bestFor: 'Production deployments, high availability, and teams already running PostgreSQL.',
-    setup: 'storage:\n  backend: postgres\n  dsn: env:PG_DSN',
+    summary: 'PostgreSQL holds content, grants, versions and keyword search. Required, next to Qdrant.',
+    about: 'Every chunk is one row shared by the versions that hold it, with its grants in an indexed table that each '
+      + 'read filters on. Keyword search uses tsvector. Plain PostgreSQL works: pgvector is not needed.',
+    bestFor: 'Every deployment: it is the system of record, so gateway replicas can share it.',
+    setup: 'storage:\n  dsn: env:DB_DSN',
   },
   'store/qdrant': {
-    summary: 'Qdrant vector database, for very large collections filtered before scoring.',
-    about: 'Stores chunks and embeddings in a Qdrant collection. Access filters run inside Qdrant before scoring, so '
-      + 'hidden documents never affect ranking.',
-    bestFor: 'Millions of chunks, or when you already run Qdrant.',
-    setup: 'storage:\n  backend: qdrant\n  url: http://qdrant:6333\n  collection: cx',
+    summary: 'Qdrant holds the vectors, filtered by access before scoring. Required, next to PostgreSQL.',
+    about: 'Each point is keyed by its PostgreSQL row and carries the spaces, grants, source and update time it is '
+      + 'filtered on, so hidden documents never affect ranking. Vector writes share the PostgreSQL transaction.',
+    bestFor: 'Every deployment: semantic and hybrid search.',
+    setup: 'storage:\n  qdrant_url: env:QDRANT_URL\n  qdrant_api_key: env:QDRANT_API_KEY\n  qdrant_collection: contextgw',
   },
 
   'connector/files': {

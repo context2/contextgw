@@ -86,11 +86,11 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 
 ## Plug points
 
-`cx` runs on its own with no external services. Other components are opt-in through `cx.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
+`cx` needs PostgreSQL and Qdrant. Other components are opt-in through `cx.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
 
 | Plug point | Default | Built-in options | Extra |
 |---|---|---|---|
-| Storage | SQLite file | Postgres with pgvector (HNSW), Qdrant | `postgres`, `qdrant` |
+| Storage | PostgreSQL and Qdrant, always | none | none |
 | Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow`, `json`, `upload` (console) | none |
 | Parsers | by content type | `markdown`, `text`, `html`, `csv`, `pdf`, `docx`, `docling-serve`, `docling` | `documents` (`pdf`, `docx`), `docling` |
 | Chunker (per space) | `headings` | `whole`, `code` | none |
@@ -99,7 +99,7 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 | Tokenizer | `auto` | `tiktoken`, `chars` | `tiktoken` |
 | Guardrails | see [Guardrails](guardrails.md) | `pii-redaction`, `network-pii`, `presidio-pii`, `denylist` and other content rules, plus `injection-classifier`, `safety-classifier`, `remote` | `presidio`, `onnx` |
 | Access policy | space grants | `grants`, `opa` | none |
-| Rate-limit store | in process | Valkey or Redis | none |
+| Rate-limit and result cache store | in process | Valkey or Redis | none |
 | Events | off | NATS | `nats` |
 | Telemetry | off until `telemetry.otlp_endpoint` is set | OpenTelemetry over OTLP | none |
 | Analyzer | `english` | `simple`, `snowball:<language>` | `multilingual` for Snowball |
@@ -113,18 +113,18 @@ The `auto` values depend on what is installed. See [Retrieval](retrieval.md#mode
 
 ## Storage and isolation
 
-Backends only return candidates that the caller may see. BM25 and rank fusion run in one shared place, so all three backends follow the same ranking and isolation contract.
+The store only returns candidates that the caller may see. BM25 and rank fusion run in one shared place.
 
-- **SQLite** (default): one file, FTS5 for keywords, and an in-memory vector matrix where only the caller's rows are scored.
-- **Postgres**: `tsvector` and pgvector with HNSW. Keyword search takes the top 1,000 candidates by `ts_rank` (term frequency only) before BM25.
-- **Qdrant**: native vector search, filtered on a grants payload before scoring.
+- **PostgreSQL**: content rows, grants, the version registry, memories and keyword search (`tsvector`). Keyword search takes the top 1,000 candidates by `ts_rank` (term frequency only) before BM25. pgvector is not needed.
+- **Qdrant**: the vectors only. Each point's id is the Postgres row id, and its payload carries `spaces`, `acl`, `source` and `last_updated`, so access filtering happens before scoring. Vector hits are re-checked against Postgres.
+- Qdrant writes happen inside the Postgres transaction, so a failed vector write rolls the rows back.
 
 ## Deployment shapes
 
 | Shape | Where to read |
 |---|---|
 | From source | [From source](../installation/from-source.md) |
-| Docker Compose with OPA, Valkey, OpenTelemetry Collector and Jaeger | [Docker Compose](../installation/docker-compose.md) |
+| One image with Valkey, NATS and OPA inside, run with Docker Compose | [Docker Compose](../installation/docker-compose.md) |
 | Kubernetes, namespace `cx-system` | [Kubernetes](../installation/kubernetes.md) |
 | Behind agentgateway, Kong or WSO2 AI Gateway | [AI gateways](../userguide/ai-gateways.md) |
 

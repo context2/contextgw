@@ -87,7 +87,7 @@ Edit the lists in `deploy/opa/data.json`:
 {"cx": {"blocked_agents": ["rogue-bot"], "read_only_spaces": ["company"]}}
 ```
 
-Add your own deny rules in the Rego. Run it with Compose (already wired in `deploy/compose.yaml`) or by hand:
+Add your own deny rules in the Rego. The image runs OPA on `127.0.0.1` with these files, or run it by hand:
 
 ```bash
 opa run --server --addr=127.0.0.1:8181 deploy/opa/cx.rego deploy/opa/data.json
@@ -96,12 +96,7 @@ export OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow
 
 Restart OPA after editing the files, unless you run it with a watch option.
 
-On Kubernetes, OPA is a sidecar. Edit the originals, then refresh the copies Kustomize uses:
-
-```bash
-cp deploy/opa/cx.rego deploy/opa/data.json deploy/otel/collector.yaml deploy/k8s/files/
-kubectl apply -k deploy/k8s
-```
+In the image the policies are at `/etc/cx/opa`. To change them in Compose or on Kubernetes, rebuild the image, or mount your own `cx.rego` and `data.json` over `/etc/cx/opa` and restart the container. To use an external OPA instead, set `OPA_URL`.
 
 ## Your own policy
 

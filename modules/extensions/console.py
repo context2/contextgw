@@ -39,9 +39,10 @@ from cx.services.context import Context, operation
 
 log = logging.getLogger("cx")
 
-HIDDEN_EXTRAS = ("all", "dev", "otel", "valkey", "publish")  # bundles, always-installed extras, release tooling
+# Bundles, always-installed extras and release tooling.
+HIDDEN_EXTRAS = ("all", "dev", "otel", "valkey", "postgres", "qdrant", "publish")
 # Parts that are not registry plugins: (module, kind, name). The marketplace module each needs is in marketplace.toml.
-OTHER_MODULES = [("providers", "store", "sqlite"), ("providers", "store", "postgres"), ("providers", "store", "qdrant"),
+OTHER_MODULES = [("providers", "store", "postgres"), ("providers", "store", "qdrant"),
                  ("providers", "events", "nats"), ("guardrails", "limits", "shared-rate-limits"),
                  ("core", "analyzer", "snowball"), ("extensions", "telemetry", "otel"),
                  ("extensions", "quality", "eval-and-train"), ("extensions", "conformance", "conformance-kit")]
@@ -105,9 +106,8 @@ PLUGIN_INFO = {
     ("memory", "verbatim"): "Keeps what users say as memories, replacing near-duplicates.",
     ("memory", "llm"): "An LLM extracts facts and updates or deletes old ones.",
     ("summarizer", "llm"): "An LLM adds a summary chunk to long documents.",
-    ("store", "sqlite"): "One local file, with full-text and vector search. The default.",
-    ("store", "postgres"): "PostgreSQL with pgvector and HNSW, for production.",
-    ("store", "qdrant"): "Qdrant, for large vector collections.",
+    ("store", "postgres"): "PostgreSQL: content, grants, versions and keyword search.",
+    ("store", "qdrant"): "Qdrant: the vectors, filtered by access before scoring.",
     ("events", "nats"): "Ingest over NATS, and the audit stream out.",
     ("limits", "shared-rate-limits"): "Rate limits and quotas shared across replicas.",
     ("analyzer", "snowball"): "Stemming for keyword search in other languages.",

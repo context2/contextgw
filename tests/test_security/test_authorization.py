@@ -1,6 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Authorization: space and document ACLs, delegation, groups, fail-closed policy, revocation, isolation
-before ranking, and cross-space and cross-tenant attempts. Each test runs on every available storage backend."""
+before ranking, and cross-space and cross-tenant attempts."""
 import json
 import threading
 import time
@@ -131,9 +131,9 @@ def test_group_grants_read_and_write(sctx):
     denied(lambda: push(sctx, DEV, "finance", "x", "y"))
 
 
-def test_roles_are_grants_too(cfg, backend):
+def test_roles_are_grants_too(cfg):
     spaces = {**cfg.spaces, "ops": replace(cfg.spaces["finance"], space_id="ops", read=["role:sre"], write=[])}
-    ctx = make_context(replace(cfg, spaces=spaces), backend)
+    ctx = make_context(replace(cfg, spaces=spaces))
     assert "ops" in {s["space_id"] for s in ctx.list_spaces(Principal("x", None, ("role:sre",)))["spaces"]}
     assert "ops" not in {s["space_id"] for s in ctx.list_spaces(Principal("x", None, ("group:sre",)))["spaces"]}
 
@@ -191,8 +191,8 @@ def test_opa_failures_are_not_cached(opa):
     assert policy.allows(DEV, "engineering", "read") is True  # recovered at once
 
 
-def test_opa_outage_denies_every_operation(cfg, backend):
-    ctx = make_context(cfg, backend, policy={"type": "opa", "url": "http://127.0.0.1:9/v1/data/cx/allow"})
+def test_opa_outage_denies_every_operation(cfg):
+    ctx = make_context(cfg, policy={"type": "opa", "url": "http://127.0.0.1:9/v1/data/cx/allow"})
     assert ctx.list_spaces(DEV)["spaces"] == []
     assert ctx.search(DEV, {"query": "deploy"})["results"] == []
     denied(lambda: ctx.search(DEV, {"query": "deploy", "spaces": ["engineering"]}))
@@ -201,7 +201,7 @@ def test_opa_outage_denies_every_operation(cfg, backend):
     assert ctx.graph(DEV)["spaces"] == [] and ctx.list_tables(DEV)["tables"] == []
 
 
-def test_opa_receives_the_full_principal(opa, cfg, backend):
+def test_opa_receives_the_full_principal(opa, cfg):
     url, state = opa
     seen = []
 
@@ -210,7 +210,7 @@ def test_opa_receives_the_full_principal(opa, cfg, backend):
             seen.append((p.agent, p.user, p.groups, space_id, action))
             return super().allows(p, space_id, action)
 
-    ctx = make_context(cfg, backend)
+    ctx = make_context(cfg)
     ctx.policy = Recording(url)
     ctx.list_spaces(Principal("dev-assistant", "alice", ("group:engineering",)))
     assert ("dev-assistant", "alice", ("group:engineering",), "engineering", "read") in seen
@@ -219,8 +219,8 @@ def test_opa_receives_the_full_principal(opa, cfg, backend):
 # Revocation
 
 @pytest.mark.parametrize("cache_ttl", [0, 60])
-def test_revoking_a_space_grant_applies_at_once(cfg, backend, cache_ttl):
-    ctx = make_context(cfg, backend, cache_ttl=cache_ttl)
+def test_revoking_a_space_grant_applies_at_once(cfg, cache_ttl):
+    ctx = make_context(cfg, cache_ttl=cache_ttl)
     query = {"query": "deploy service rollback"}
     assert "engineering" in {r["space_id"] for r in ctx.search(DEV, query)["results"]}
     ctx.cfg.spaces["engineering"].read.remove("group:engineering")
@@ -370,40 +370,3 @@ def test_cross_tenant_memories(sctx):
     assert sctx.recall(globex_alice, {"query": "account number"})["results"] == []
     assert sctx.forget(globex_alice, {})["forgotten"] == []
     assert sctx.recall(acme_alice, {"query": "account number"})["results"]
-
-
-def test_backends_enforce_identical_isolation(cfg):
-    """The same principals and queries see exactly the same documents, and get the same denials, on every backend."""
-    from ..test_services.test_stores import BACKENDS
-
-    available = [b if isinstance(b, str) else b.values[0] for b in BACKENDS
-                 if isinstance(b, str) or not any(m.args[0] for m in b.marks)]
-    principals = [DEV, SECURITY, OUTSIDER, FINANCE, ACME, GLOBEX,
-                  Principal("dev-assistant", "alice", ("group:engineering", "group:security"))]
-    queries = ["deploy token rollback", "leaked deploy token", "vendor onboarding billing", "budget"]
-
-    def fingerprint(ctx) -> list:
-        push(ctx, ACME, "acme", "pricing", "Acme pricing discount")
-        push(ctx, SECURITY, "engineering", "sec-only", "deploy token rotation steps", read=["group:security"])
-        out = []
-        for p in principals:
-            out.append(sorted((s["space_id"], s["document_count"]) for s in ctx.list_spaces(p)["spaces"]))
-            for q in queries:
-                for mode in MODES:
-                    out.append(sorted(docs(ctx.search(p, {"query": q, "mode": mode, "top_k": 50}))))
-            for doc in ("service-deployment", INCIDENT, "pricing", "sec-only", "onboarding"):
-                try:
-                    out.append(ctx.fetch_document(p, {"document_id": doc})["space_id"])
-                except CXError as e:
-                    out.append(e.code)
-            try:
-                ctx.search(p, {"query": "x", "spaces": ["engineering"]})
-                out.append("ok")
-            except CXError as e:
-                out.append(e.code)
-        return out
-
-    prints = {b: fingerprint(make_context(cfg, b)) for b in available}
-    assert len(prints) >= 2, "needs a second backend (qdrant-client, or PG_DSN)"
-    first = next(iter(prints.values()))
-    assert all(p == first for p in prints.values()), {b: p == first for b, p in prints.items()}

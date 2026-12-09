@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from cx.core.model import CXError, Principal
-from cx.db.crud import SqliteStore
+from cx.db.crud import open_store
 from cx.providers.memory import LlmMemory
 from cx.services.context import Context
 
@@ -85,7 +85,7 @@ def test_augment_recalls_memories_and_can_remember(ctx):
 
 
 def test_memories_are_searched_by_vector_too(cfg):
-    ctx = Context(cfg, SqliteStore(cfg.db), HashEmbedder())
+    ctx = Context(cfg, open_store(cfg), HashEmbedder())
     ctx.remember(ALICE, {"messages": "staging cluster lives in frankfurt"})
     assert contents(ctx.recall(ALICE, {"query": "frankfurt staging"})) == ["staging cluster lives in frankfurt"]
 
@@ -103,14 +103,14 @@ def test_llm_memory_applies_only_operations_on_the_callers_memories(ctx, monkeyp
 
 
 def test_user_scope_shares_memories_across_the_users_agents(cfg):
-    ctx = Context(replace(cfg, memory_scope="user"), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, memory_scope="user"), open_store(cfg))
     ctx.remember(ALICE, {"messages": "I am vegetarian"})
     assert contents(ctx.recall(ALICE_ELSEWHERE, {})) == ["I am vegetarian"]
     assert ctx.recall(BOB, {})["results"] == [] and ctx.recall(DEV, {})["results"] == []
 
 
 def test_expired_memories_are_forgotten(cfg):
-    ctx = Context(replace(cfg, memory_ttl_days=30), SqliteStore(cfg.db))
+    ctx = Context(replace(cfg, memory_ttl_days=30), open_store(cfg))
     ctx.remember(ALICE, {"messages": "I live in Lisbon"})
     [old] = ctx.store.chunks(["_memory"], [])
     old.metadata["last_updated"] = "2020-01-01T00:00:00Z"

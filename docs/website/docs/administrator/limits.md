@@ -13,6 +13,7 @@ limits:
   rate_store: env:VALKEY_URL   # shared counters; unset: this process
   tokens_per_day: 0          # per agent, counting returned tokens; 0 disables
   cache_ttl: 0               # seconds to cache search results per caller; 0 disables
+  cache_store: env:VALKEY_URL  # shared cache; unset: this process
 ```
 
 ## Rate limits and token quotas
@@ -20,7 +21,7 @@ limits:
 - Over a limit, calls get `rate_limited` (HTTP 429) with `Retry-After` in seconds.
 - The daily quota counts tokens returned to the agent. On the chat passthrough it also counts the model's reply usage.
 - Admin and console operations are never limited, so a low agent limit cannot lock admins out.
-- Counters live in the process unless `rate_store` is set. Use Valkey or Redis (`valkey://` or `redis://`) to share them across replicas. `deploy/compose.yaml` and the Kubernetes manifests bundle Valkey and set `VALKEY_URL`.
+- Counters live in the process unless `rate_store` is set. Use Valkey or Redis (`valkey://` or `redis://`) to share them across replicas. The image runs Valkey on `127.0.0.1` and sets `VALKEY_URL` to it; point `VALKEY_URL` at an external instance to share counters between replicas.
 - With a limit enabled, keep the store reachable: limit checks need it.
 
 ## Check usage
@@ -38,7 +39,9 @@ curl -s localhost:8080/cx/v1/usage -H "Authorization: Bearer $TOKEN"
 
 ## Result cache
 
-`cache_ttl` caches search results, up to 1024 entries. Entries are keyed by the request and the caller's grants, so callers never share one. Any write clears the cache.
+`cache_ttl` caches search results. Entries are keyed by the request and the caller's grants, so callers never share one. Any sync or ingest change clears the cache.
+
+With `cache_store` set (`cx.yaml` uses `env:VALKEY_URL`), results are cached in Valkey and shared by replicas. Changes invalidate every entry through a generation counter. A Valkey outage counts as a cache miss, never an error. Without `cache_store`, the cache is in the process, up to 1024 entries.
 
 ## Fixed bounds
 

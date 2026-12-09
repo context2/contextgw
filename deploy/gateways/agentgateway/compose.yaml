@@ -5,18 +5,17 @@ services:
   provider:
     extends: { file: ../../compose.yaml, service: provider }
     ports: !reset []
+    volumes:
+      - data:/data
+      - ../../../.cx/jwks.json:/data/jwks.json:ro  # the keys `cx token` signs with
 
-  valkey:
-    extends: { file: ../../compose.yaml, service: valkey }
+  postgres:
+    extends: { file: ../../compose.yaml, service: postgres }
+    profiles: !reset []
 
-  opa:
-    extends: { file: ../../compose.yaml, service: opa }
-
-  otel-collector:
-    extends: { file: ../../compose.yaml, service: otel-collector }
-
-  jaeger:
-    extends: { file: ../../compose.yaml, service: jaeger }
+  qdrant:
+    extends: { file: ../../compose.yaml, service: qdrant }
+    profiles: !reset []
 
   agentgateway:
     image: cr.agentgateway.dev/agentgateway:v1.7.0
@@ -29,4 +28,6 @@ services:
       provider: { condition: service_healthy }
 
 volumes:
-  valkey-data: {}
+  data: {}
+  postgres-data: {}
+  qdrant-data: {}

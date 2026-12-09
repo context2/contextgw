@@ -5,46 +5,39 @@ title: Install on Kubernetes
 The spec in `deploy/k8s` is applied with Kustomize through `kubectl`.
 
 :::caution
-This spec has not been proven on a real cluster. Treat it as a starting point and test it before you rely on it. The container image also has no web console build, so `/console` is not served.
+This spec has not been proven on a real cluster. Treat it as a starting point and test it before you rely on it.
 :::
 
 ## Layout
 
-All resources are in namespace `cx-system`.
+All resources are in namespace `cx-system`. One Deployment, `cx`, runs one container: the [image](overview.md#the-image) with the gateway, Valkey (result cache and rate counters), NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
 
-| Workload | Containers | Service | State |
-|---|---|---|---|
-| `cx` | `provider`, `opa`, `otel-collector` | `cx:8080` | PVC `state` (5Gi) on `/app/.cx` |
-| `valkey` | `valkey` | `valkey:6379` | PVC `valkey-data` (1Gi) on `/data` |
-| `jaeger` | `jaeger` | `jaeger:16686`, `jaeger:4318` | in memory |
+| Needs | How |
+|---|---|
+| PostgreSQL | `DB_DSN` in the `cx` Secret |
+| Qdrant | `QDRANT_URL` and `QDRANT_API_KEY` in the `cx` Secret |
+| Files | ReadWriteMany PVC `data` on `/data`: uploads, the audit log, console settings, installed modules, model caches |
 
-The gateway reaches OPA and the collector on `127.0.0.1`. The default store is SQLite on `state`, so keep `cx` at one replica.
+The Secret reaches the container through `envFrom`. `/data` holds no database, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works. Set the PVC's `storageClassName` to it. The root filesystem is read-only and the container runs as non-root; the gateway writes only to `/data` and `/tmp`.
 
 ## Requirements
 
-- Docker and `kubectl`
-- A cluster with a default StorageClass
+- `kubectl`
+- A cluster with a ReadWriteMany StorageClass, such as a blob storage CSI class
+- PostgreSQL and Qdrant reachable from the cluster
 - Outbound HTTPS from the pod, to download the ONNX models from Hugging Face on first start
 
 Run every command from the repository root.
 
-## 1. Build the image
+## 1. Set the Secret
+
+Edit the Secret in `deploy/k8s/provider.yaml`, or create it yourself and delete it from the file:
 
 ```bash
-docker build -t cx:local .
-# with connector modules baked in, for example:
-# docker build -t cx:local --build-arg CX_MODULES=sharepoint,s3 --build-arg MARKETPLACE_URL=https://modules.example.com \
-#   --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .
+kubectl -n cx-system create secret generic cx \
+  --from-literal=DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw \
+  --from-literal=QDRANT_URL=https://qdrant.example.com:6333 --from-literal=QDRANT_API_KEY=***
 ```
-
-Make it visible to the cluster with the command that matches yours:
-
-```bash
-kind load docker-image cx:local     # kind
-minikube image load cx:local        # minikube
-```
-
-For a remote cluster, push the image to your registry and add an `images:` entry to `deploy/k8s/kustomization.yaml`.
 
 ## 2. Deploy
 
@@ -53,7 +46,16 @@ kubectl apply -k deploy/k8s
 kubectl -n cx-system rollout status deploy/cx --timeout=15m
 ```
 
-The startup probe allows up to 10 minutes for the first model download and index.
+The Deployment uses `ghcr.io/context2/contextgw`. The startup probe allows up to 10 minutes for the first model download into `/data`.
+
+To use an image you built, push it to your registry and add an `images:` entry to `deploy/k8s/kustomization.yaml`:
+
+```bash
+docker build -t cx:local .
+# with connector modules baked in, for example:
+# docker build -t cx:local --build-arg CX_MODULES=sharepoint,s3 --build-arg MARKETPLACE_URL=https://modules.example.com \
+#   --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .
+```
 
 ## 3. Check it
 
@@ -69,14 +71,14 @@ In another:
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"`.
+The result contains `"status":"ok"`, with `postgres` and `qdrant` both `ok`.
 
 ## 4. Get tokens
 
 An agent token that can read the sample `engineering` space:
 
 ```bash
-TOKEN=$(kubectl -n cx-system exec deploy/cx -c provider -- cx token dev-assistant --group engineering)
+TOKEN=$(kubectl -n cx-system exec deploy/cx -- cx token dev-assistant --group engineering)
 
 curl -s localhost:8080/cx/v1/search \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
@@ -86,46 +88,38 @@ curl -s localhost:8080/cx/v1/search \
 An admin token for the admin API:
 
 ```bash
-ADMIN=$(kubectl -n cx-system exec deploy/cx -c provider -- cx token console-admin --group admins --ttl 3600)
+ADMIN=$(kubectl -n cx-system exec deploy/cx -- cx token console-admin --group admins --ttl 3600)
 curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"
 ```
 
 The group must match `admin:` in `cx.yaml`.
 
+## Replicas
+
+The database no longer limits the gateway to one replica, but Valkey and NATS are per pod: with more replicas, each keeps its own result cache and rate counters. To share them, point `VALKEY_URL` and `NATS_URL` at external instances.
+
 ## Logs and traces
 
 ```bash
-kubectl -n cx-system logs deploy/cx -c provider
-kubectl -n cx-system port-forward svc/jaeger 16686:16686
+kubectl -n cx-system logs deploy/cx
 ```
 
-Open `http://localhost:16686`. Traces are held in memory and lost when Jaeger restarts.
+There is no collector or Jaeger in the spec. Set `OTLP_ENDPOINT` on the Deployment to your OpenTelemetry collector to export traces.
 
-## Change the policy or collector config
+## Change the policy
 
-`deploy/k8s/files/` holds copies of `deploy/opa/cx.rego`, `deploy/opa/data.json` and `deploy/otel/collector.yaml`, because Kustomize rejects files outside `deploy/k8s`. Edit the originals, refresh the copies and apply:
-
-```bash
-cp deploy/opa/cx.rego deploy/opa/data.json deploy/otel/collector.yaml deploy/k8s/files/
-kubectl apply -k deploy/k8s
-```
-
-Check for drift. No output means the copies match.
-
-```bash
-for f in opa/cx.rego opa/data.json otel/collector.yaml; do diff "deploy/$f" "deploy/k8s/files/${f#*/}"; done
-```
+The image carries `deploy/opa/cx.rego` and `deploy/opa/data.json` at `/etc/cx/opa`. To change them, edit and rebuild the image, or mount your own over `/etc/cx/opa`.
 
 ## Before production
 
-- **Identity.** The image's `cx.yaml` uses the local development key set, kept on `state`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `cx.yaml` in a ConfigMap, mount it outside `/app`, set `GATEWAY_CONFIG` to it and make its relative paths absolute.
-- **Modules.** Installing modules from the console does not work here, because the root filesystem is read-only. Bake the modules your spaces need into the image with `CX_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
-- **Network.** Valkey and Jaeger have no authentication. Restrict access to them with a NetworkPolicy.
+- **Identity.** The image's `cx.yaml` uses the local development key set, kept on `/data`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `cx.yaml` in a ConfigMap, mount it outside `/app`, set `GATEWAY_CONFIG` to it and make its relative paths absolute.
+- **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. Installing needs `CONSOLE_ALLOW_INSTALL`. You can also bake modules into the image with `CX_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
+- **Network.** Restrict access to PostgreSQL and Qdrant to the gateway.
 
 ## Remove
 
 :::danger
-This deletes the namespace, including both volumes and all stored data.
+This deletes the namespace, including the `data` volume. PostgreSQL and Qdrant are not touched.
 :::
 
 ```bash

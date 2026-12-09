@@ -383,7 +383,7 @@ def test_github_discussions_stop_at_the_window(monkeypatch):
 # End to end: copied permissions decide who finds what
 
 def test_copied_permissions_are_enforced_at_search(cfg, monkeypatch):
-    ctx = make_context(cfg, "sqlite")
+    ctx = make_context(cfg)
     sp = SharePointConnector(token="t", drive="d1", groups={"Finance": "finance"})
     routes(sp, monkeypatch, sharepoint_drive({
         "budget": [{"grantedToV2": {"group": {"id": "1", "displayName": "Finance"}}}],

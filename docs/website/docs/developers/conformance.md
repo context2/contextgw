@@ -75,7 +75,7 @@ seeded data, so test them in your own suite.
 ## How Context Gateway tests itself
 
 The test suite checks isolation, identity, token budgets, error codes and injection flags, and the storage contract
-runs against every backend. `tests/test_api/test_conformance.py` runs the kit against a live server over HTTP, and
+runs against PostgreSQL and Qdrant. `tests/test_api/test_conformance.py` runs the kit against a live server over HTTP, and
 checks that it catches a provider that leaks. See [Development](./development.md#continuous-integration).
 
 The console's Quality page can also run the kit against its own gateway.

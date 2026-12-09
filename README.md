@@ -9,7 +9,7 @@
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.2-blue" alt="Version 0.0.2">
+  <img src="https://img.shields.io/badge/version-0.0.3-blue" alt="Version 0.0.3">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python 3.11 or newer">
   <img src="https://img.shields.io/badge/MCP-streamable%20HTTP-black" alt="MCP over streamable HTTP">
   <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0 license">
@@ -34,16 +34,27 @@ vendor-neutral contract for serving context.
 
 ## Quick start
 
-With Docker, including the console, OPA, Valkey, OpenTelemetry and Jaeger:
+The store is PostgreSQL and Qdrant. With Docker, one image carries the gateway, the console, Valkey, NATS and OPA:
 
 ```bash
-docker compose -f deploy/compose.yaml up --build -d
-docker compose -f deploy/compose.yaml exec provider cx token console-admin --group admins
+docker run -p 8080:8080 \
+  -e DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw \
+  -e QDRANT_URL=https://qdrant.example.com:6333 \
+  -e QDRANT_API_KEY=*** \
+  -v data:/data \
+  ghcr.io/context2/contextgw:0.0.3
+```
+
+Or try it with local PostgreSQL and Qdrant:
+
+```bash
+docker compose -f deploy/compose.yaml --profile local up --build -d
+docker compose -f deploy/compose.yaml exec provider cx token me --group admins
 ```
 
 Open `http://localhost:8080/console` and paste the token.
 
-From source, with Python 3.11 or newer:
+From source, with Python 3.11 or newer, and `DB_DSN` and `QDRANT_URL` set:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[onnx,documents,tiktoken]"
@@ -68,9 +79,9 @@ This token reads `engineering` and `company`, never `finance`.
 | Area | Supported |
 |---|---|
 | Sources | Folders, uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, Slack public channels, Zendesk, ServiceNow, websites, JSON APIs |
-| Storage | SQLite, PostgreSQL with pgvector, Qdrant |
+| Storage | PostgreSQL + Qdrant |
 | Identity and policy | Any OIDC provider's JWTs, space grants, document access lists, Open Policy Agent |
-| Operations | Docker, Kubernetes, Valkey, NATS, OpenTelemetry |
+| Operations | One Docker image (linux/amd64, linux/arm64), Kubernetes, Valkey, NATS, OpenTelemetry |
 | AI gateways | agentgateway, Kong, WSO2 AI Gateway |
 
 Confluence, SharePoint, Google Drive, Zendesk and ServiceNow carry who may read each document from the source, and a
@@ -82,7 +93,7 @@ the console's Marketplace page when you need it, so the core install stays small
 
 ## Status
 
-Version 0.0.2. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
+Version 0.0.3. APIs and configuration may change before 1.0. See `CHANGELOG.md` for what changed.
 
 ## Contributing
 

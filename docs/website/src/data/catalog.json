@@ -350,21 +350,15 @@
     },
     {
       "kind": "store",
-      "name": "sqlite",
-      "description": "One local file, with full-text and vector search. The default.",
+      "name": "postgres",
+      "description": "PostgreSQL: content, grants, versions and keyword search.",
       "module": null
     },
     {
       "kind": "store",
-      "name": "postgres",
-      "description": "PostgreSQL with pgvector and HNSW, for production.",
-      "module": "postgres"
-    },
-    {
-      "kind": "store",
       "name": "qdrant",
-      "description": "Qdrant, for large vector collections.",
-      "module": "qdrant"
+      "description": "Qdrant: the vectors, filtered by access before scoring.",
+      "module": null
     },
     {
       "kind": "events",
@@ -421,18 +415,6 @@
       "title": "Embedding Fine-Tuning",
       "description": "Fine-tune the embedding model on your own knowledge with cx train.",
       "version": "0.1.2"
-    },
-    {
-      "name": "postgres",
-      "title": "PostgreSQL Store",
-      "description": "Keep spaces in PostgreSQL with pgvector, for production and many replicas.",
-      "version": "0.1.0"
-    },
-    {
-      "name": "qdrant",
-      "title": "Qdrant Store",
-      "description": "Keep spaces in Qdrant for large vector collections, filtered before scoring.",
-      "version": "0.1.0"
     },
     {
       "name": "nats",

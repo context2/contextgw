@@ -1,21 +1,18 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Opening a store: SQLite is the default; the others load only when configured."""
+"""Opening the store: PostgreSQL holds content, grants and versions; Qdrant holds the vectors."""
 
 from cx.core.config import Config
-from cx.providers.sql import SqliteStore
 
 from .models import BaseStore, terms
 
-__all__ = ["BaseStore", "SqliteStore", "open_store", "terms"]
+__all__ = ["BaseStore", "open_store", "terms"]
 
 
 def open_store(cfg: Config, dimensions: int | None = None) -> BaseStore:
-    if cfg.backend == "sqlite":
-        return SqliteStore(cfg.db)
-    if cfg.backend == "postgres":
-        from cx.providers.sql import PostgresStore
-        return PostgresStore(cfg.dsn, dimensions)
-    if cfg.backend == "qdrant":
-        from cx.providers.qdrant import QdrantStore
-        return QdrantStore(cfg.url, cfg.collection, dimensions)
-    raise ValueError(f"unknown storage backend '{cfg.backend}'; use sqlite, postgres or qdrant")
+    missing = [name for name, value in (("DB_DSN", cfg.dsn), ("QDRANT_URL", cfg.qdrant_url)) if not value]
+    if missing:
+        raise ValueError(f"set {' and '.join(missing)}: the store needs PostgreSQL and Qdrant")
+    from cx.providers.qdrant import QdrantIndex
+    from cx.providers.sql import PostgresStore
+    index = QdrantIndex(cfg.qdrant_url, cfg.qdrant_collection, dimensions, cfg.qdrant_api_key)
+    return PostgresStore(cfg.dsn, index)

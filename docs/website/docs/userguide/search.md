@@ -120,4 +120,4 @@ Nothing is trained on the golden set. Vector candidates pass the same access che
 
 ## Performance
 
-Reads take no lock. SQLite keeps vectors in memory and scores only rows the caller may see. Postgres takes the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25. Syncs look up all document hashes in one query and embed chunks in batches of 256. `scripts/bench.py` measures search, versioning and sync at any size. See [Storage](../administrator/storage.md).
+Reads take no lock. Qdrant filters on the caller's access payload before scoring, and hits are re-checked against Postgres. Postgres takes the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25. Syncs look up all document hashes in one query and embed chunks in batches of 256. `scripts/bench.py` measures search, versioning and sync at any size. See [Storage](../administrator/storage.md).

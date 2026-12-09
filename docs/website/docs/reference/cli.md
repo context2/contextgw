@@ -79,7 +79,7 @@ cx eval --compare contextualizer=none,lead     # or embedder, reranker, analyzer
 | `--min-recall` | `0.0` | Fail below this recall@k |
 | `--min-mrr` | `0.0` | Fail below this mean reciprocal rank |
 
-Needs the `quality` extra. It indexes into a temporary SQLite store, so the live store is not touched, and runs each
+Needs the `quality` extra. It indexes into a throwaway PostgreSQL schema and Qdrant collection, dropped afterwards, so the live store is not touched, and runs each
 case as its own principal. It prints a JSON report with recall@k, MRR, hit@1, misses and leaks. It exits with status 1
 on any leak or a score below a threshold, so it works as a CI gate.
 
