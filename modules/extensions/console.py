@@ -326,6 +326,8 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
         chain = [plugins.load("guardrail", name) for name in req.guardrails]
     except (ImportError, ValueError) as e:
         raise CXError("invalid_request", f"cannot load guardrail: {e}") from None
+    except TypeError as e:  # one that needs settings the console cannot give it, such as a classifier's url and model
+        raise CXError("invalid_request", f"a guardrail needs settings first: {e}. Set them in values.yaml") from None
     ctx.guardrails = chain
     ctx.cfg.guardrails = list(req.guardrails)
     spaces.save_setting(ctx, "guardrails", list(req.guardrails))

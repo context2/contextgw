@@ -106,7 +106,7 @@ export default function AgentsPage() {
           </Text>
         )}
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
-          search={list.search} onSearch={list.setSearch} placeholder="Search agents or users" onRefresh={view.refresh}
+          search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
           empty={{ icon: <Bot size={18} />, title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
           {layout === 'table' ? (

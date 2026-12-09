@@ -110,7 +110,7 @@ function SpaceList() {
         </Alert>
       )}
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search spaces" onRefresh={status.refresh}
+        search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         toolbar={<ViewSwitch value={view} onChange={setView} />}
         empty={{ icon: <Database size={18} />, title: 'No spaces yet',
           description: 'Create a space, add files or connectors, and choose who may read it.',

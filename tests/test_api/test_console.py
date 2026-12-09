@@ -290,6 +290,9 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
         assert "jane.doe@example.com" not in tried["text"] and "pii_redacted" in tried["flags"]
         bad = c.put(f"{BASE}/guardrails", json={"guardrails": ["no-such-guardrail"]}, headers=admin)
         assert bad.status_code == 400
+        needs = c.put(f"{BASE}/guardrails", json={"guardrails": ["safety-classifier"]}, headers=admin)
+        # a classifier without a url is an error, not a crash
+        assert needs.status_code == 400 and "needs settings" in needs.text
         engineer = auth("dev-assistant", groups=["engineering"])
         assert c.put(f"{BASE}/guardrails", json={"guardrails": []}, headers=engineer).status_code == 403
     with app_for(cfg, dist) as c:  # a restart keeps the chain saved in the console

@@ -68,7 +68,7 @@ function TraceList() {
   return (
     <Page title="Traces" description="Recent requests this gateway handled, span by span. Set OTLP_ENDPOINT to keep them in your tracing backend too.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs" onRefresh={view.reload}
+        search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
         empty={{ icon: <ScrollText size={18} />, title: 'No traces yet', description: 'Traces appear here as agents call the gateway.' }}
         toolbar={
           <>

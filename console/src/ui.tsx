@@ -2,11 +2,11 @@
 import {
   ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, CircleCheck, CircleX, Copy, Info, RefreshCw, Search } from './icons';
+import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
+import { FlashBar, flash } from './ui/flash';
 
 export const useGo = () => useContext(Navigation);
 
@@ -52,6 +52,7 @@ export function Page(props: {
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
+      <FlashBar />
       <SectionNav root={root} />
       <Stack gap={32}>{props.children}</Stack>
     </div>
@@ -229,7 +230,7 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
-  toolbar?: ReactNode; onRefresh?: () => void; children: ReactNode;
+  toolbar?: ReactNode; children: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
@@ -244,12 +245,6 @@ export function ListShell(props: {
           <TextInput leftSection={<Search size={14} />} placeholder={props.placeholder} value={props.search}
             aria-label={props.placeholder} onChange={(e) => props.onSearch(e.currentTarget.value)} w={280} maw="100%" />
           {props.toolbar}
-          <span className="grow" />
-          {props.onRefresh && (
-            <Tooltip label="Refresh">
-              <ActionIcon aria-label="Refresh" onClick={props.onRefresh}><RefreshCw size={15} /></ActionIcon>
-            </Tooltip>
-          )}
         </div>
       )}
       {body}
@@ -357,18 +352,8 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-type ToastKind = 'success' | 'error' | 'info';
-const TITLE = { success: 'Done', error: 'Something went wrong', info: 'Note' } as const;
-const TOAST = { success: ['green', <CircleCheck key="ok" size={18} />], error: ['red', <CircleX key="no" size={18} />],
-  info: ['blue', <Info key="i" size={18} />] } as const;
-
-/** The console's one notification: a colored icon, a title when there is one, and a close button. Errors stay longer. */
-export function toast(kind: ToastKind, message: string, title?: string) {
-  const [color, icon] = TOAST[kind];
-  const ms = kind === 'error' ? 10000 : 4000;
-  notifications.show({ title: title ?? TITLE[kind], message, color, icon, autoClose: ms, className: `toast toast-${kind}`,
-    style: { '--toast-ms': `${ms}ms` } as CSSProperties });
-}
+/** The console's one message for the result of an action: inline at the top of the page. */
+export const toast = flash;
 export const announce = (message: string) => toast('success', message);
 
 export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {

@@ -7,10 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
 ### Changed
+- The Marketplace is a list: a plugin and a module share one row, with an icon, the name, what it does, its state and its
+  buttons. Install, update and uninstall happen in the row, with their progress and result on the row itself. Rows keep
+  their size and place while a module installs. Uninstall asks in the row, and a module in use says where it is used.
+- No more popup notifications. The result of an action is one message at the top of the page; an error stays until it is
+  closed.
+- Buttons are redrawn: pill shaped, a solid blue main action, neutral outlines for the rest, red only where something is
+  removed, one 16px icon size and a soft focus ring. Inputs, icon buttons, segmented controls and menus follow.
+- The refresh buttons are gone from the lists and the Overview; pages reload after an action.
+- The sidebar text is smaller, in the expanded menu and on a phone.
 - Every `deploy` starts clean: the previous container and its log are removed, the new container starts, and older gateway
   images are deleted. A deploy no longer leaves a container running when the image and configuration are unchanged. The
   downloaded models stay in `/var/lib/contextgw/cache` on the host, and the health check waits up to ten minutes.
+
+### Fixed
+- Adding a guardrail that needs settings, such as the safety classifier without a URL and model, answers with a clear error
+  in the console instead of failing with a server error.
 
 ## [0.1.2] - 2026-12-09
 
@@ -217,7 +232,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/context2/contextgw/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/context2/contextgw/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/context2/contextgw/compare/v0.1.0-1...v0.1.1
 [0.1.0-1]: https://github.com/context2/contextgw/compare/v0.1.0...v0.1.0-1

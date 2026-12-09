@@ -114,7 +114,7 @@ export function TokensSection() {
             <Alert color="gray" variant="light">Tokens come from your identity provider. Manage them there.</Alert>
           ) : (
             <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
-              search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups" onRefresh={view.refresh}
+              search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups"
               empty={{ icon: <KeyRound size={18} />, title: 'No tokens issued yet',
                 description: 'Tokens issued on Connect or with cx token appear here.',
                 action: <Button onClick={() => go('connect')}>Issue token</Button> }}

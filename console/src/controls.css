@@ -1,0 +1,90 @@
+/* Controls: buttons, icon buttons and inputs, drawn once for the whole console.
+   Flat and quiet. One solid blue for the main action, outlines for the rest, red only where something is removed. */
+:root {
+  --btn-line: var(--mantine-color-gray-3);
+  --btn-hover: var(--mantine-color-gray-0);
+  --btn-radius: 8px;
+  --btn-ring: color-mix(in srgb, var(--mantine-color-blue-6) 28%, transparent);
+}
+[data-mantine-color-scheme='dark'] {
+  --btn-line: var(--mantine-color-dark-4);
+  --btn-hover: var(--mantine-color-dark-5);
+  --btn-ring: color-mix(in srgb, var(--mantine-color-blue-5) 40%, transparent);
+}
+
+/* Buttons */
+.mantine-Button-root {
+  --button-radius: 100px; --button-height: 36px; --button-padding-x: 16px; --button-fz: 14px;
+  font-weight: 600; letter-spacing: 0; box-shadow: none;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
+}
+.mantine-Button-root:where([data-size^='compact']) { --button-height: 28px; --button-padding-x: 10px; --button-fz: 13px; }
+.mantine-Button-root[data-size='xs'] { --button-height: 30px; --button-padding-x: 12px; }
+.mantine-Button-root[data-size='md'], .mantine-Button-root[data-size='lg'] { --button-height: 40px; --button-padding-x: 20px; }
+.mantine-Button-root:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--btn-ring); }
+.mantine-Button-root:active:not(:disabled):not([data-loading]) { filter: brightness(.95); }
+.mantine-Button-root::before { display: none; }
+
+/* The variants set properties directly: Mantine hands the colours to a button as inline variables, which a variable here cannot beat. */
+.mantine-Button-root:not(:disabled):not([data-disabled]) { --btn-bg: transparent; --btn-fg: inherit; --btn-bd: transparent; --btn-bg-hover: transparent; }
+
+/* primary: solid blue, in the same pill shape. The gradient edge belongs to the Connect agent button alone. */
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-6); color: #fff; border: 1px solid transparent; }
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) { background: var(--mantine-color-blue-7); }
+[data-mantine-color-scheme='dark'] .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-5); }
+[data-mantine-color-scheme='dark'] .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) { background: var(--mantine-color-blue-4); }
+
+/* secondary: a neutral outline */
+.mantine-Button-root[data-variant='default']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: var(--app-surface); color: var(--mantine-color-text); border: 1px solid var(--btn-line); }
+.mantine-Button-root[data-variant='default']:not(.btn-danger):hover:not(:disabled):not([data-loading]) { background: var(--btn-hover); border-color: color-mix(in srgb, var(--btn-line) 55%, var(--mantine-color-text)); }
+[data-mantine-color-scheme='dark'] .mantine-Button-root[data-variant='default']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: transparent; }
+
+/* accent outline: the quiet blue button */
+.mantine-Button-root[data-variant='light']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-blue-6); border: 1px solid color-mix(in srgb, var(--mantine-color-blue-6) 45%, transparent); }
+.mantine-Button-root[data-variant='light']:not(.btn-danger):hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-blue-6) 9%, transparent); }
+[data-mantine-color-scheme='dark'] .mantine-Button-root[data-variant='light']:not(.btn-danger):not(:disabled):not([data-disabled]) { color: var(--mantine-color-blue-3); border-color: color-mix(in srgb, var(--mantine-color-blue-4) 50%, transparent); }
+
+/* text button */
+.mantine-Button-root[data-variant='subtle']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-blue-6); border: 1px solid transparent; }
+.mantine-Button-root[data-variant='subtle']:not(.btn-danger):hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-blue-6) 9%, transparent); }
+[data-mantine-color-scheme='dark'] .mantine-Button-root[data-variant='subtle']:not(.btn-danger):not(:disabled):not([data-disabled]) { color: var(--mantine-color-blue-3); }
+
+/* destructive: an outline that turns red; a red button on its own is the solid confirmation */
+.mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-red-8); border: 1px solid color-mix(in srgb, var(--mantine-color-red-6) 45%, transparent); }
+.mantine-Button-root.btn-danger:hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-red-6) 9%, transparent); border-color: var(--mantine-color-red-6); }
+[data-mantine-color-scheme='dark'] .mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { color: var(--mantine-color-red-4); }
+
+/* disabled and loading keep the shape: grey, flat, no pointer */
+.mantine-Button-root:disabled, .mantine-Button-root[data-disabled] { background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-5); border: 1px solid transparent; opacity: 1; cursor: not-allowed; }
+[data-mantine-color-scheme='dark'] .mantine-Button-root:disabled, [data-mantine-color-scheme='dark'] .mantine-Button-root[data-disabled] { background: var(--mantine-color-dark-6); color: var(--mantine-color-dark-3); }
+.mantine-Button-root[data-loading] { cursor: progress; }
+.mantine-Button-root[data-loading]:disabled { background: inherit; }
+
+/* Icon buttons */
+.mantine-ActionIcon-root { --ai-size: 32px; --ai-radius: var(--btn-radius); border-radius: var(--btn-radius); transition: background-color .14s ease, color .14s ease, box-shadow .14s ease; }
+.mantine-ActionIcon-root[data-variant='subtle'], .mantine-ActionIcon-root[data-variant='transparent'] { color: var(--app-muted); }
+.mantine-ActionIcon-root[data-variant='subtle']:hover:not(:disabled) { background: var(--btn-hover); color: var(--mantine-color-text); }
+.mantine-ActionIcon-root:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--btn-ring); }
+
+/* Inputs */
+.mantine-Input-input, .mantine-InputWrapper-root .mantine-Input-input { --input-radius: var(--btn-radius); --input-bd: var(--btn-line); --input-bg: var(--app-surface); border-radius: var(--btn-radius); transition: border-color .14s ease, box-shadow .14s ease; }
+[data-mantine-color-scheme='dark'] .mantine-Input-input { --input-bg: transparent; }
+.mantine-Input-input:hover:not(:disabled):not(:focus) { border-color: color-mix(in srgb, var(--btn-line) 55%, var(--mantine-color-text)); }
+.mantine-Input-input:focus, .mantine-Input-input:focus-within { border-color: var(--mantine-color-blue-6); box-shadow: 0 0 0 3px var(--btn-ring); outline: 0; }
+.mantine-Input-input:disabled { background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-5); }
+[data-mantine-color-scheme='dark'] .mantine-Input-input:disabled { background: var(--mantine-color-dark-6); }
+.mantine-Input-input[data-error] { border-color: var(--mantine-color-red-6); }
+
+/* Segmented controls, pagination, menu rows */
+.mantine-SegmentedControl-root { --sc-radius: var(--btn-radius); border-radius: var(--btn-radius); background: var(--btn-hover); padding: 3px; }
+.mantine-SegmentedControl-indicator { border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.mantine-SegmentedControl-label { font-weight: 600; }
+.mantine-Pagination-control { border-radius: var(--btn-radius); border-color: var(--btn-line); }
+.mantine-Menu-item { border-radius: 6px; }
+.mantine-Menu-item:hover { background: var(--btn-hover); }
+
+/* One icon size inside buttons, whatever size a page asked for: 16px, like the Connect agent button, and 14px in compact ones */
+.mantine-Button-section svg { width: 16px; height: 16px; flex-shrink: 0; }
+.mantine-Button-root:where([data-size^='compact']) .mantine-Button-section svg { width: 14px; height: 14px; }
+.mantine-Button-section { margin-inline-end: 8px; }
+.mantine-Button-section[data-position='right'] { margin-inline-start: 8px; margin-inline-end: 0; }

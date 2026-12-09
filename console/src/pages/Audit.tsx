@@ -98,7 +98,6 @@ export default function Audit() {
       }>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
-        onRefresh={() => { setAnchor(new Date()); records.reload(); }}
         empty={{ icon: <ScrollText size={18} />, title: 'No events' }}
         toolbar={
           <>
