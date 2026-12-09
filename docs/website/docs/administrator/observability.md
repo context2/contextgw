@@ -12,7 +12,31 @@ curl -s localhost:8080/cx/v1/health
 {"status": "ok", "version": "0.0.4", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
 ```
 
-No token is needed. `postgres` and `qdrant` report each database. `events` appears when NATS is configured. Optional components report their state (for example `events: connecting` or `connected`), so orchestrators can wait for readiness.
+No token is needed. `postgres` and `qdrant` report each database. `events` appears when NATS is configured. Optional components report their state (for example `events: connecting` or `connected`).
+
+For probes, use the two routes below. Neither needs a token.
+
+| Route | Answers | Use it for |
+|---|---|---|
+| `GET /cx/v1/health/live` | 200 `{"status": "ok"}` while the process serves | Liveness and startup probes |
+| `GET /cx/v1/health/ready` | The health body: 200, or 503 while PostgreSQL or Qdrant is unreachable | Readiness probes and load balancers |
+
+A replica that loses a database stops getting traffic but is not restarted, and comes back when the database does. NATS does not affect readiness.
+
+## Store consistency
+
+PostgreSQL holds the content and Qdrant the vectors. Vector writes happen inside the PostgreSQL transaction, but the two cannot commit together, so a failure between them can leave a vector behind. Check them against each other:
+
+```bash
+cx store check            # report; exit status 1 when they disagree
+cx store check --repair   # fix it
+```
+
+```json
+{"rows": 1520, "points": 1521, "stray": 1, "missing": 0, "stale": 0, "repaired": false}
+```
+
+PostgreSQL is the source of truth. `stray` points belong to no row and are deleted. `missing` rows have no vector and are embedded again with the configured model; without an embedding model they are not counted. `stale` points carry the wrong spaces or grants and are rewritten. If the Qdrant collection is lost, `--repair` rebuilds it from PostgreSQL. Writes wait while the check runs, on every replica; searches do not.
 
 ## Admin status
 

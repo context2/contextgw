@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `GET /cx/v1/health/live` and `GET /cx/v1/health/ready`. Readiness answers 503 while PostgreSQL or Qdrant is
+  unreachable; the Kubernetes probes and the Compose health check use them.
+- `cx store check` compares Qdrant with PostgreSQL: vectors with no row, rows with no vector and vectors with the wrong
+  spaces or grants. `--repair` fixes them, and rebuilds a lost Qdrant collection from PostgreSQL.
+
 ## [0.0.4] - 2026-12-09
 
 ### Added

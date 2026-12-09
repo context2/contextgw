@@ -35,6 +35,7 @@ outbound TLS.
 | [`rollback`](#versions-snapshot-rollback-resume) | Serve an earlier version again |
 | [`resume`](#versions-snapshot-rollback-resume) | Let syncs update a rolled-back space again |
 | [`token`](#token) | Mint a development token |
+| [`store check`](#store-check) | Compare Qdrant with PostgreSQL, and repair them |
 | [`module`](#module) | List, install, update and uninstall marketplace modules |
 | [`conformance`](#conformance) | Check a context provider over HTTP |
 
@@ -170,6 +171,17 @@ cx token console-admin --group admins           # sign in to the console
 cx token dev-assistant --group engineering      # an agent in a group
 cx token dev-assistant --act alice              # an agent acting for a user
 ```
+
+## store check
+
+```bash
+cx store check [--repair]
+```
+
+Compares the vectors in Qdrant with the rows in PostgreSQL and prints the counts as JSON: `stray` points with no
+row, `missing` rows with no vector, and `stale` points whose spaces or grants differ. It exits with status 1 when any
+is found. `--repair` deletes stray points, embeds missing rows again and rewrites stale ones, and rebuilds a lost
+collection. Writes wait while it runs. See [Store consistency](../administrator/observability.md#store-consistency).
 
 ## module
 

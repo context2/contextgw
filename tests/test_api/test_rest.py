@@ -1,11 +1,29 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import pytest
+from fastapi.testclient import TestClient
+
+from cx.gateway.main import build_app
+from cx.providers.qdrant import QdrantIndex
 
 
 def test_health_is_public_and_openapi_is_served(client):
     assert client.get("/cx/v1/health").json()["status"] == "ok"
     paths = client.get("/cx/v1/openapi.json").json()["paths"]
     assert {"/cx/v1/search", "/cx/v1/spaces", "/cx/v1/documents/{document_id}"} <= set(paths)
+
+
+def test_liveness_and_readiness(client):
+    assert client.get("/cx/v1/health/live").json() == {"status": "ok"}
+    ready = client.get("/cx/v1/health/ready")
+    assert ready.status_code == 200 and ready.json()["components"]["postgres"] == "ok"
+
+
+def test_not_ready_while_a_database_is_down(cfg, monkeypatch):
+    monkeypatch.setattr(QdrantIndex, "ping", lambda self: "unavailable")
+    with TestClient(build_app(cfg)) as c:
+        ready = c.get("/cx/v1/health/ready")
+        assert ready.status_code == 503 and ready.json()["components"]["qdrant"] == "unavailable"
+        assert c.get("/cx/v1/health/live").status_code == 200
 
 
 def test_search_end_to_end(client, auth):

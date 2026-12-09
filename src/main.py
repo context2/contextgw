@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Command line: serve, reindex, eval, train, token, and marketplace modules."""
+"""Command line: serve, reindex, eval, train, token, store checks and marketplace modules."""
 import json
 import os
 import sys
@@ -40,19 +40,25 @@ def serve(host: str = os.environ.get("HOST", "0.0.0.0"), port: int = int(os.envi
     uvicorn.run(build_app(state["cfg"]), host=host, port=port)
 
 
-def synced(embedder=None):
-    """The configured store, synced with the given embedder (none: keyword only)."""
+def opened(embed: bool = True):
+    """The configured store and embedder (none: keyword only); the store is made for the embedder's dimensions."""
     from cx.db.crud import open_store
+    from cx.services.retrieval.models import load_embedder
+    embedder = load_embedder(state["cfg"]) if embed else None
+    return open_store(state["cfg"], embedder and embedder.dimensions), embedder
+
+
+def synced(embed: bool = True):
+    """The configured store, synced."""
     from cx.services.ingest.pipeline import sync
-    store = open_store(state["cfg"], embedder and embedder.dimensions)
+    store, embedder = opened(embed)
     return store, sync(store, state["cfg"], embedder)
 
 
 @app.command()
 def reindex():
     """Sync knowledge into the store and exit."""
-    from cx.services.retrieval.models import load_embedder
-    print(f"indexed {synced(load_embedder(state['cfg']))[1]} chunks")
+    print(f"indexed {synced()[1]} chunks")
 
 
 @app.command("eval")
@@ -77,7 +83,7 @@ def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "mode
     from cx.extensions.quality import evaluate_with, finetune, load_cases, training_pairs
     from cx.models.embedders import SentenceEmbedder
     cfg = state["cfg"]
-    store, _ = synced()
+    store, _ = synced(embed=False)
     pairs = training_pairs(store, list(cfg.spaces))
     print(f"training on {len(pairs)} pairs from {len(cfg.spaces)} spaces")
     finetune(pairs, base, out, epochs, batch_size)
@@ -93,14 +99,10 @@ def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "mode
 
 def versioned(space: str, action: str, *args) -> None:
     """Run one version action on a space through the configured store, and print its registry."""
-    from cx.db.crud import open_store
-    from cx.services.retrieval.models import load_embedder
-    cfg = state["cfg"]
-    if space not in cfg.spaces:
+    if space not in state["cfg"].spaces:
         sys.exit(f"unknown space '{space}'")
-    embedder = load_embedder(cfg)  # for its dimensions: versions copy vectors too
     try:
-        print(json.dumps(getattr(open_store(cfg, embedder and embedder.dimensions), action)(space, *args), indent=2))
+        print(json.dumps(getattr(opened()[0], action)(space, *args), indent=2))
     except CXError as e:
         sys.exit(e.message)
 
@@ -195,6 +197,19 @@ def module_update(name: str, marketplace: Market = None, key: Key = None):
 def module_uninstall(name: str):
     """Uninstall a module nothing uses, with the packages only it needed."""
     modules("uninstall", name)
+
+
+store = typer.Typer(help="The store: check Qdrant against PostgreSQL.", no_args_is_help=True)
+app.add_typer(store, name="store")
+
+
+@store.command("check")
+def store_check(repair: Annotated[bool, typer.Option(help="delete stray points, re-embed missing rows")] = False):
+    """Compare Qdrant with PostgreSQL; non-zero exit on drift left unrepaired."""
+    found, embedder = opened()
+    report = found.check(embedder, repair)
+    print(json.dumps(report, indent=2))
+    sys.exit(0 if repair or not (report["stray"] or report["missing"] or report["stale"]) else 1)
 
 
 @app.command("audit-verify")

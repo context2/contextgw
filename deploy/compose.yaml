@@ -19,7 +19,7 @@ services:
       postgres: { condition: service_healthy, required: false }
       qdrant: { condition: service_started, required: false }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health/ready')"]
       interval: 5s
       retries: 60
 
