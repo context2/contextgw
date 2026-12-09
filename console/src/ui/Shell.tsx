@@ -7,7 +7,7 @@ import { BookOpen, ChevronDown, LogOut, Menu2, Moon, PanelLeftClose, Sun, X } fr
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
-import { RailGradient, RailIcon } from './RailIcon';
+import { RailGradient, RailIcon, hasRailIcon } from './RailIcon';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
@@ -42,6 +42,7 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
   if (wide) {
     return (
       <nav className="rail-full" aria-label="Console">
+        <RailGradient />
         <div className="rail-full-head">
           <span>Menu</span>
           <Tooltip label="Collapse the menu" position="right" openDelay={80}>
@@ -53,7 +54,7 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
             {g.label && <h3>{g.label}</h3>}
             {props.pages.filter((p) => p.group === g.id).map((p) => (
               <a key={p.id} href={routeHref(p.id)} className="menu-item" aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
-                {p.icon}{p.label}
+                {hasRailIcon(p.id) ? <RailIcon name={p.id} /> : p.icon}{p.label}
               </a>
             ))}
           </div>
