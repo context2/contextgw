@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Measured at 143.8 MB and 90 packages on macOS arm64 with Python 3.13 (December 2026); Linux wheels differ in size.
-SIZE_MB = 160  # installed size of `pip install cx` and its dependencies, in MB
+SIZE_MB = 180  # installed size of `pip install cx` and its dependencies, in MB; psycopg since PostgreSQL is required
 PACKAGES = 92  # distributions `pip install cx` installs, cx included
 
 PROBE = """

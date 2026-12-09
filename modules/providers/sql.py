@@ -32,7 +32,7 @@ def engine(dsn: str) -> sa.Engine:
 @contextmanager
 def scratch(cfg: Config):
     """A throwaway store: the configuration pointed at a new schema and collection, both dropped afterwards."""
-    name = f"cx_scratch_{uuid4().hex[:12]}"
+    name = f"contextgw_scratch_{uuid4().hex[:12]}"
     admin = engine(cfg.dsn)
     with admin.begin() as cx:
         cx.exec_driver_sql(f'CREATE SCHEMA "{name}"')

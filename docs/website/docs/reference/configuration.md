@@ -169,7 +169,7 @@ use `[group:admins]`. A file without the key closes the admin API.
 | Key | Default | Shipped | Meaning |
 |---|---|---|---|
 | `enabled` | `false` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
-| `allow_install` | `false` | `env:CONSOLE_ALLOW_INSTALL` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
+| `allow_install` | `true` | `true` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
 | `marketplace` | none | | URL of the module marketplace. Modules install only from it; unset, none can be installed |
 | `marketplace_key` | none | | PEM public key the marketplace index must be signed with |
 | `marketplace_offline` | `false` | | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |

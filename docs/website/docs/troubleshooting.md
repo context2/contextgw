@@ -96,7 +96,7 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 | First start is slow, or model download fails | The default models come from Hugging Face on first use. Allow outbound HTTPS or prepare the cache and set `HF_HUB_OFFLINE=1` |
 | TLS errors behind a company proxy | `cx` trusts the operating system certificate store; install your CA there |
 | `/console` returns 404 | Set `console.enabled: true` and run `make console`. The log says when the build is missing |
-| Installing modules is refused | Set `console.allow_install: true`, or `CONSOLE_ALLOW_INSTALL=true` with the shipped `cx.yaml`. Modules baked into the image cannot be uninstalled from the console |
+| Installing modules is refused | `console.allow_install` is `false` in your configuration; remove it or set it to `true`. Modules baked into the image cannot be uninstalled from the console |
 | agentgateway stack fails to start | Run `.venv/bin/cx token <agent>` first so that `.cx/jwks.json` exists |
 | `cx eval` fails to import `ranx` | Install the `quality` extra |
 
@@ -116,9 +116,9 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 ## Kubernetes
 
 ```bash
-kubectl -n cx-system rollout status deploy/cx --timeout=15m
-kubectl -n cx-system get pods
-kubectl -n cx-system logs deploy/cx
+kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
+kubectl -n contextgw get pods
+kubectl -n contextgw logs deploy/contextgw
 ```
 
 A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).

@@ -69,7 +69,7 @@ admin: [group:admins]  # may call the admin API and use the console
 
 console:
   enabled: true  # serve the web console at /console (build it first: make console)
-  allow_install: env:CONSOLE_ALLOW_INSTALL  # true lets console admins install and uninstall modules (pip)
+  allow_install: true  # console admins install and uninstall modules (pip); false turns it off
   # marketplace: https://modules.example.com  # install versioned modules from R2 (make modules publishes them)
   # marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # required with marketplace: verifies the signed index
   path: console/dist

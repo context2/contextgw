@@ -79,7 +79,7 @@ class Config:
     llm_grounding: bool = False  # have the upstream model judge whether replies are grounded
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     console_enabled: bool = False  # serve the web console at /console
-    console_allow_install: bool = False  # let admins install optional modules from the console (runs pip)
+    console_allow_install: bool = True  # let admins install and uninstall modules from the console (runs pip)
     console_marketplace: str | None = None  # the marketplace modules install from; none: modules cannot be installed
     console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
     console_marketplace_offline: bool = False  # take module dependencies from the marketplace's deps/, not PyPI

@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Search results can be cached in Valkey (`limits.cache_store`), shared by replicas and cleared on any change. A Valkey
   outage counts as a cache miss.
 - Health reports PostgreSQL and Qdrant.
-- `console.allow_install` reads `CONSOLE_ALLOW_INSTALL`; boolean settings given through `env:` accept true, 1, yes and
-  on. In the image, modules installed from the console go to `/data`, so installs and uninstalls outlast restarts.
+- Console admins can install and uninstall modules by default (`console.allow_install: false` turns it off). In the
+  image, modules installed from the console go to `/data`, so installs and uninstalls outlast restarts.
+- Boolean settings given through `env:` accept true, 1, yes and on.
 
 ### Changed
 - The store is PostgreSQL and Qdrant together, both required. PostgreSQL holds content, grants, versions and keyword

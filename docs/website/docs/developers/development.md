@@ -69,11 +69,11 @@ checkout, `src/__init__.py` finds `modules/` beside it, and editable installs go
 
 ## Tests and checks
 
-The tests need PostgreSQL and Qdrant. They default to `DB_DSN=postgresql://postgres:cx@localhost:5432/cx` and
+The tests need PostgreSQL and Qdrant. They default to `DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw` and
 `QDRANT_URL=http://localhost:6333`, and each test uses its own throwaway schema and collection. A quick way to run both:
 
 ```bash
-docker run -d -e POSTGRES_PASSWORD=cx -e POSTGRES_DB=cx -p 5432:5432 postgres:17
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
 docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
 ```
 

@@ -53,7 +53,6 @@ before the call, so it does not stop DNS rebinding. Use an egress proxy where th
 | `NATS_URL` | `events.nats` | `nats://127.0.0.1:4222` |
 | `OPA_URL` | `policy.url` | `http://127.0.0.1:8181/v1/data/cx/allow` |
 | `OTLP_ENDPOINT` | `telemetry.otlp_endpoint` | none: traces stay local |
-| `CONSOLE_ALLOW_INSTALL` | `console.allow_install` | none (off). `true`, `1`, `yes` or `on` turns it on |
 
 Valkey, NATS and OPA run inside the image on `127.0.0.1`. Set the variable to use an external service instead.
 
@@ -117,7 +116,7 @@ The image sets `HF_HOME=/data/cache/huggingface` and `TIKTOKEN_CACHE_DIR=/data/c
 
 | Variable | Enables |
 |---|---|
-| `DB_DSN` | PostgreSQL for the tests (default `postgresql://postgres:cx@localhost:5432/cx`) |
+| `DB_DSN` | PostgreSQL for the tests (default `postgresql://contextgw:contextgw@localhost:5432/contextgw`) |
 | `QDRANT_URL` | Qdrant for the tests (default `http://localhost:6333`) |
 | `NATS_URL` | NATS round trip and audit stream |
 | `VALKEY_URL` | Rate limits and request counts shared across replicas |

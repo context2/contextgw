@@ -72,7 +72,7 @@ To send the audit trail to your own system, point `OTLP_ENDPOINT` at your collec
 On Kubernetes:
 
 ```bash
-kubectl -n cx-system logs deploy/cx
+kubectl -n contextgw logs deploy/contextgw
 ```
 
 Set `OTLP_ENDPOINT` on the Deployment to export traces.

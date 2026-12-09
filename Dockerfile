@@ -28,10 +28,10 @@ ARG MARKETPLACE_PUBLIC_KEY=""
 RUN for module in $(echo "$CX_MODULES" | tr ',' ' '); do cx module install "$module" || exit 1; done
 COPY cx.yaml ./
 COPY examples ./examples
-COPY deploy/opa /etc/cx/opa
-COPY deploy/image /etc/cx
+COPY deploy/opa /etc/contextgw/opa
+COPY deploy/image /etc/contextgw
 COPY --from=console /console/dist ./console/dist
-RUN useradd --uid 10001 --user-group --no-create-home --home-dir /tmp cx && mkdir /data && chown cx:cx /data
+RUN useradd --uid 10001 --user-group --no-create-home --home-dir /tmp contextgw && mkdir /data && chown contextgw:contextgw /data
 ENV DATA_DIR=/data \
     HOME=/tmp \
     HF_HOME=/data/cache/huggingface \
@@ -45,5 +45,5 @@ ENV DATA_DIR=/data \
 USER 10001
 VOLUME /data
 EXPOSE 8080
-ENTRYPOINT ["tini", "-g", "--", "/etc/cx/entrypoint.sh"]
+ENTRYPOINT ["tini", "-g", "--", "/etc/contextgw/entrypoint.sh"]
 CMD ["serve"]

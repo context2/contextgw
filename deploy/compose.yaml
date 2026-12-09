@@ -2,12 +2,12 @@
 # /data. With your own databases, set DB_DSN and QDRANT_URL; for local ones: docker compose --profile local up.
 # Traces go to OTLP_ENDPOINT; Jaeger is here for development: --profile tracing, with OTLP_ENDPOINT=http://jaeger:4318.
 # Gateway stacks live in deploy/gateways/<name>/compose.yaml and extend these services.
-name: cx
+name: contextgw
 
 services:
   provider:
     build: ..
-    image: cx:local
+    image: contextgw:local
     ports: ["8080:8080"]
     volumes: ["data:/data"]
     environment:
@@ -15,7 +15,6 @@ services:
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
-      CONSOLE_ALLOW_INSTALL: ${CONSOLE_ALLOW_INSTALL:-false}
     depends_on:
       postgres: { condition: service_healthy, required: false }
       qdrant: { condition: service_started, required: false }

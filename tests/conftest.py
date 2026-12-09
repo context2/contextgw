@@ -37,7 +37,7 @@ SECURITY = Principal("sec-assistant", None, ("group:engineering", "group:securit
 OUTSIDER = Principal("random-bot")
 
 
-DSN = os.environ.get("DB_DSN", "postgresql://postgres:cx@localhost:5432/cx")
+DSN = os.environ.get("DB_DSN", "postgresql://contextgw:contextgw@localhost:5432/contextgw")
 QDRANT = os.environ.get("QDRANT_URL", "http://localhost:6333")
 
 

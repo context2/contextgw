@@ -13,7 +13,7 @@ make console                                  # builds into console/dist (needs 
 ```yaml
 console:
   enabled: true        # serve /console and its admin endpoints
-  allow_install: env:CONSOLE_ALLOW_INSTALL  # true, 1, yes or on lets admins install modules; runs pip
+  allow_install: true  # admins install and uninstall modules (runs pip); false turns it off
   marketplace: https://modules.example.com   # optional: install versioned modules from this bucket
   path: console/dist
   spaces_file: .cx/console-spaces.yaml       # console changes, in the data directory; cx.yaml is never rewritten

@@ -10,7 +10,7 @@ import threading
 from cachetools import TTLCache
 
 log = logging.getLogger("cx")
-GENERATION = "cx:cache:generation"
+GENERATION = "contextgw:cache:generation"
 
 
 class LocalCache:
@@ -43,7 +43,7 @@ class ValkeyCache:
 
     def _key(self, key: str) -> str:
         generation = self.db.get(GENERATION) or b"0"
-        return f"cx:cache:{generation.decode()}:{hashlib.sha256(key.encode()).hexdigest()}"
+        return f"contextgw:cache:{generation.decode()}:{hashlib.sha256(key.encode()).hexdigest()}"
 
     def get(self, key: str) -> dict | None:
         try:

@@ -10,7 +10,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 |---|---|---|
 | [From source](from-source.md) | The `cx` command in a virtual environment, optional console | Development and single-host setups |
 | [Docker Compose](docker-compose.md) | The image, with local PostgreSQL and Qdrant under a profile | Trying the full stack on one machine |
-| [Kubernetes](kubernetes.md) | A Kustomize spec in namespace `cx-system` | A starting point for a cluster. It has not been proven on a real cluster |
+| [Kubernetes](kubernetes.md) | A Kustomize spec in namespace `contextgw` | A starting point for a cluster. It has not been proven on a real cluster |
 
 ## Requirements
 
@@ -31,7 +31,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
 - It listens on port 8080. Container arguments are passed to `cx` (default `serve`).
 - `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow` are set. Override each to use an external service.
-- The policies from `deploy/opa` are at `/etc/cx/opa`. Mount your own over it to change them.
+- The policies from `deploy/opa` are at `/etc/contextgw/opa`. Mount your own over it to change them.
 - The configuration is `/app/cx.yaml`. Set `GATEWAY_CONFIG` to use your own mounted file.
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
 

@@ -96,7 +96,7 @@ export OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow
 
 Restart OPA after editing the files, unless you run it with a watch option.
 
-In the image the policies are at `/etc/cx/opa`. To change them in Compose or on Kubernetes, rebuild the image, or mount your own `cx.rego` and `data.json` over `/etc/cx/opa` and restart the container. To use an external OPA instead, set `OPA_URL`.
+In the image the policies are at `/etc/contextgw/opa`. To change them in Compose or on Kubernetes, rebuild the image, or mount your own `cx.rego` and `data.json` over `/etc/contextgw/opa` and restart the container. To use an external OPA instead, set `OPA_URL`.
 
 ## Your own policy
 

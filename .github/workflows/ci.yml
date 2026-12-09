@@ -10,9 +10,9 @@ jobs:
     services:
       postgres:
         image: postgres:17
-        env: { POSTGRES_PASSWORD: cx, POSTGRES_DB: cx }
+        env: { POSTGRES_USER: contextgw, POSTGRES_PASSWORD: contextgw, POSTGRES_DB: contextgw }
         ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+        options: --health-cmd "pg_isready -U contextgw" --health-interval 2s --health-retries 30
       qdrant:
         image: qdrant/qdrant:v1.20.3
         ports: ["6333:6333"]
@@ -23,7 +23,7 @@ jobs:
         image: valkey/valkey:8.1
         ports: ["6379:6379"]
     env:
-      DB_DSN: postgresql://postgres:cx@localhost:5432/cx
+      DB_DSN: postgresql://contextgw:contextgw@localhost:5432/contextgw
       QDRANT_URL: http://localhost:6333
       NATS_URL: nats://localhost:4222
       VALKEY_URL: valkey://localhost:6379
@@ -69,11 +69,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
-        with: { context: ., load: true, tags: "cx:local" }
+        with: { context: ., load: true, tags: "contextgw:local" }
       - name: The image starts its bundled services and refuses to run without a database
         run: |
-          docker run --rm --entrypoint sh cx:local -c 'valkey-server --version && nats-server --version && opa version'
-          set +e; timeout 120 docker run --rm cx:local > log 2>&1; code=$?; set -e
+          docker run --rm --entrypoint sh contextgw:local -c 'valkey-server --version && nats-server --version && opa version'
+          set +e; timeout 120 docker run --rm contextgw:local > log 2>&1; code=$?; set -e
           cat log; test "$code" = 1 && grep -q "set DB_DSN and QDRANT_URL" log
 
   gateways:

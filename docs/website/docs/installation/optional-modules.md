@@ -44,7 +44,7 @@ Without a marketplace, modules cannot be installed.
 
 ## Install, update and uninstall
 
-In the console, the **Marketplace** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there needs `console.allow_install: true`. The shipped `cx.yaml` reads it from `CONSOLE_ALLOW_INSTALL` (`true`, `1`, `yes` or `on`).
+In the console, the **Marketplace** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there is on by default; `console.allow_install: false` turns it off.
 
 In the image, modules installed from the console go to `/data/python` (`PYTHONUSERBASE`, `pip --user`), so they survive restarts and work with a read-only root filesystem. Modules baked in at build time stay in the image and cannot be uninstalled from the console.
 
@@ -85,7 +85,7 @@ Each module declares the Context Gateway versions it works with (`requires_cx`).
 To ship modules with the image, or where nothing can be installed at runtime, install them when the image is built:
 
 ```bash
-docker build -t cx:local \
+docker build -t contextgw:local \
   --build-arg CX_MODULES="sharepoint,s3" \
   --build-arg MARKETPLACE_URL=https://modules.example.com \
   --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .

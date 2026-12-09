@@ -100,7 +100,7 @@ make token ADMIN=me TTL=28800
 Both print an admin token. Open `http://localhost:8080/console` and paste it.
 
 :::caution
-`console.allow_install` reads `CONSOLE_ALLOW_INSTALL` and is off unless that is `true`, `1`, `yes` or `on`. Turn it on only if console admins should be able to run `pip install` for optional modules on this host.
+`console.allow_install` is on by default, so console admins can run `pip install` and `pip uninstall` for optional modules on this host. Set it to `false` to turn that off.
 :::
 
 To work on the console with live reload, run `cd console && pnpm install && pnpm dev`. It serves on port 3000 and sends API calls to the local `cx serve`.

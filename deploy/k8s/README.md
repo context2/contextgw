@@ -4,7 +4,7 @@ Run every command from the repository root.
 
 ## Layout
 
-One Deployment, `cx`, runs the image with everything it bundles: the gateway, Valkey (result cache and rate counters),
+One Deployment, `contextgw`, runs the image with everything it bundles: the gateway, Valkey (result cache and rate counters),
 NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
 
 | Needs | How |
@@ -21,14 +21,14 @@ NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
 Edit the Secret in `provider.yaml`, or create it yourself and delete it from the file:
 
 ```bash
-kubectl -n cx-system create secret generic cx \
+kubectl -n contextgw create secret generic contextgw \
   --from-literal=DB_DSN=postgresql://contextgw:***@postgres:5432/contextgw \
   --from-literal=QDRANT_URL=http://qdrant:6333 --from-literal=QDRANT_API_KEY=
 ```
 
 ```bash
 kubectl apply -k deploy/k8s
-kubectl -n cx-system rollout status deploy/cx --timeout=15m
+kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
 ```
 
 The first start downloads the ONNX models from Hugging Face into `/data`, so the pod needs outbound HTTPS. To use an
@@ -42,15 +42,15 @@ its own result cache and rate counters. To share them, point `VALKEY_URL` and `N
 ## Use
 
 ```bash
-kubectl -n cx-system port-forward svc/cx 8080:8080
+kubectl -n contextgw port-forward svc/contextgw 8080:8080
 curl -s localhost:8080/cx/v1/health
-kubectl -n cx-system logs deploy/cx
+kubectl -n contextgw logs deploy/contextgw
 ```
 
 ## Admin token
 
 ```bash
-TOKEN=$(kubectl -n cx-system exec deploy/cx -- cx token console-admin --group admins --ttl 3600)
+TOKEN=$(kubectl -n contextgw exec deploy/contextgw -- cx token console-admin --group admins --ttl 3600)
 curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
 ```
@@ -60,4 +60,4 @@ The group must match `admin:` in `cx.yaml`. See [Tokens](../../docs/website/docs
 ## Policy
 
 The image carries `deploy/opa/cx.rego` and `deploy/opa/data.json`. To change them, edit and rebuild the image, or mount
-your own over `/etc/cx/opa`.
+your own over `/etc/contextgw/opa`.
