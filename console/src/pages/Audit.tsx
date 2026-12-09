@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Button, Chip, Drawer, Group, SegmentedControl, Select, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Chip, Drawer, Group, SegmentedControl, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { Braces, Copy, Download, ScrollText } from '../icons';
 import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
-import { type Column, DataTable, ListShell, Page, useListing } from '../ui';
+import { type Column, DataTable, ListShell, Page, useGo, useListing } from '../ui';
 import { useCopy } from '../ui/copy';
 import { Filter } from '../ui/Filter';
 import { IdChip } from '../ui/IdChip';
@@ -157,6 +157,7 @@ function stamp(iso: string, zone: 'utc' | 'local'): string {
 
 function Details({ record, time }: { record: AuditRecord; time: (iso: string) => string }) {
   const [copied, copy] = useCopy();
+  const go = useGo();
   const fields = useMemo(() => {
     const rows: [string, ReactNode][] = [
       ['Request ID', <IdChip key="id" value={record.request_id} label="request ID" />],
@@ -169,7 +170,10 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
       ['Documents', record.document_ids.join(', ') || '—'],
     ];
     if (record.policy) rows.push(['Policy', <pre key="policy" className="code">{JSON.stringify(record.policy, null, 2)}</pre>]);
-    rows.push(['Trace ID', record.trace_id ?? '—'], ['Span ID', record.span_id ?? '—']);
+    const traceId = record.trace_id;
+    rows.push(['Trace ID', traceId
+      ? <Anchor key="trace" component="button" type="button" className="mono" onClick={() => go('traces', traceId)}>{traceId}</Anchor>
+      : '—'], ['Span ID', record.span_id ?? '—']);
     const shown = new Set(['ts', 'request_id', 'agent', 'user', 'op', 'error', 'spaces', 'document_ids', 'policy', 'trace_id', 'span_id']);
     for (const [key, value] of Object.entries(record)) {
       if (shown.has(key) || value === undefined || value === null) continue;
@@ -178,7 +182,7 @@ function Details({ record, time }: { record: AuditRecord; time: (iso: string) =>
         typeof value === 'object' ? <pre key={key} className="code">{JSON.stringify(value, null, 2)}</pre> : String(value)]);
     }
     return rows;
-  }, [record, time]);
+  }, [record, time, go]);
   return (
     <Stack gap="lg">
       <Group justify="space-between">

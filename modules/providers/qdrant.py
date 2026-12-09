@@ -7,6 +7,7 @@ from collections import defaultdict
 import httpx
 
 from cx.db.models import Scope
+from cx.extensions import telemetry
 
 KEYWORDS = ("spaces", "acl", "source")
 PAGE = 1024
@@ -47,9 +48,10 @@ class QdrantIndex:
             return
         if not self.ready:
             self._ensure(len(points[0][1]))
-        for i in range(0, len(points), PAGE):
-            batch = [{"id": rid, "vector": vector, "payload": payload} for rid, vector, payload in points[i:i + PAGE]]
-            self._call("PUT", f"/collections/{self.name}/points", {"points": batch})
+        with telemetry.span("cx.qdrant.upsert", points=len(points)):
+            for i in range(0, len(points), PAGE):
+                batch = [{"id": rid, "vector": v, "payload": payload} for rid, v, payload in points[i:i + PAGE]]
+                self._call("PUT", f"/collections/{self.name}/points", {"points": batch})
 
     def respace(self, ids: list[int], change) -> None:
         """Rewrite `spaces` on these points with `change`; points left in no space are deleted."""
@@ -76,8 +78,9 @@ class QdrantIndex:
             must.append(_match("source", source))
         if after := scope.filters.get("updated_after"):
             must.append({"key": "last_updated", "range": {"gt": after}})
-        found = self._call("POST", f"/collections/{self.name}/points/query",
-                           {"query": vector, "filter": {"must": must}, "limit": limit})
+        with telemetry.span("cx.qdrant.search", limit=limit):
+            found = self._call("POST", f"/collections/{self.name}/points/query",
+                               {"query": vector, "filter": {"must": must}, "limit": limit})
         return {int(p["id"]): float(p["score"]) for p in found["points"]}
 
     def drop(self) -> None:

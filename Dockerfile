@@ -9,6 +9,7 @@ RUN pnpm build
 FROM valkey/valkey:8.1 AS valkey
 FROM nats:2.11 AS nats
 FROM openpolicyagent/opa:1.23.0-static AS opa
+FROM otel/opentelemetry-collector:0.166.0 AS otel
 
 FROM python:3.14-slim
 WORKDIR /app
@@ -16,6 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf 
 COPY --from=valkey /usr/local/bin/valkey-server /usr/local/bin/
 COPY --from=nats /nats-server /usr/local/bin/
 COPY --from=opa /opa /usr/local/bin/
+COPY --from=otel /otelcol /usr/local/bin/
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY modules ./modules

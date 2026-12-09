@@ -759,3 +759,23 @@ def test_issued_tokens_are_listed_revoked_and_renewed(cfg, dist, admin, auth):
         assert c.post(f"{BASE}/tokens/not-an-id/revoke", headers=admin).status_code in (400, 404)
         renew_revoked = c.post(f"{BASE}/tokens/{made['id']}/renew", json={"ttl_hours": 1}, headers=admin)
         assert renew_revoked.status_code == 400  # revoked stays revoked
+
+
+def test_traces_show_each_request_span_by_span(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        found = c.post("/cx/v1/search", json={"query": "roll back a deployment", "mode": "keyword"},
+                       headers=auth("dev-assistant", groups=["engineering"])).json()
+        c.get(f"{BASE}/modules", headers=admin)
+        assert c.get(f"{BASE}/traces", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
+        listed = c.get(f"{BASE}/traces", headers=admin).json()["traces"]
+        search = next(t for t in listed if t["attributes"].get("request_id") == found["request_id"])
+        assert search["name"] == "cx.search" and search["attributes"]["agent"] == "dev-assistant"
+        assert search["spans"] >= 2 and not search["error"]
+        assert not any(t["name"].startswith("cx.console_") for t in listed)  # the console's own calls stay out
+        spans = c.get(f"{BASE}/traces/{search['trace_id']}", headers=admin).json()["spans"]
+        root, *children = spans
+        assert root["parent_id"] is None or root["parent_id"] not in {s["span_id"] for s in spans}
+        assert "cx.store.keyword" in {s["name"] for s in children}
+        assert all(s["offset_ms"] >= 0 and s["duration_ms"] >= 0 for s in spans)
+        assert c.get(f"{BASE}/traces/{'0' * 32}", headers=admin).status_code == 404
+        assert c.get(f"{BASE}/traces/not-a-trace", headers=admin).status_code == 400

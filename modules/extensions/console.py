@@ -760,6 +760,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def agents(p: P):
         return runtime.console_agents(ctx, p, {})
 
+    @api.get("/traces")
+    def traces(p: P, limit: int = 200):
+        return runtime.console_traces(ctx, p, {"limit": limit})
+
+    @api.get("/traces/{trace_id}")
+    def trace(p: P, trace_id: str):
+        return runtime.console_trace(ctx, p, {"trace_id": trace_id})
+
     @api.post("/memories/forget")
     def forget(p: P, req: runtime.ForgetMemories):
         return runtime.console_forget(ctx, p, req)

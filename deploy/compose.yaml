@@ -1,6 +1,6 @@
-# Context Gateway as one image: Valkey, NATS and OPA run inside it. It needs PostgreSQL and Qdrant, and keeps its files in
+# Context Gateway as one image: Valkey, NATS, OPA and the OpenTelemetry Collector run inside it. It needs PostgreSQL and Qdrant, and keeps its files in
 # /data. With your own databases, set DB_DSN and QDRANT_URL; for local ones: docker compose --profile local up.
-# Traces go to OTLP_ENDPOINT; Jaeger is here for development: --profile tracing, with OTLP_ENDPOINT=http://jaeger:4318.
+# The console's Traces page shows recent requests; set OTLP_ENDPOINT to forward traces to your backend as well.
 # Gateway stacks live in deploy/gateways/<name>/compose.yaml and extend these services.
 name: contextgw
 
@@ -40,11 +40,6 @@ services:
     image: qdrant/qdrant:v1.20.3
     profiles: ["local"]
     volumes: ["qdrant-data:/qdrant/storage"]
-
-  jaeger:
-    image: jaegertracing/jaeger:2.23.0
-    profiles: ["tracing"]
-    ports: ["16686:16686"]
 
   # Docling as its own service for layout, tables and OCR (docker compose --profile docling up).
   # Choose it on the console's Models page, or in cx.yaml: parsers: {application/pdf: {type: docling-serve, url: ...}}

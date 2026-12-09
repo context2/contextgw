@@ -9,7 +9,6 @@ title: Install with Docker Compose
 | `provider` | Context Gateway, with Valkey, NATS and OPA inside | 8080 |
 | `postgres` | PostgreSQL 17 (user, password and database `contextgw`), profile `local` | none |
 | `qdrant` | Qdrant `v1.20.3`, profile `local` | none |
-| `jaeger` | Optional trace UI, profile `tracing` | 16686 |
 | `docling` | Optional document parsing, profile `docling` | 5001 |
 
 The image is based on `python:3.15-slim` and installs the `onnx`, `documents`, `tiktoken` and `nats` extras. See [The image](overview.md#the-image) for what runs inside it.
@@ -66,13 +65,9 @@ docker compose -f deploy/compose.yaml exec provider cx token me --group admins
 - Compose passes `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `OTLP_ENDPOINT` to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
 - Other environment variables, such as an LLM API key, are not passed through. Add them under `environment:` of the `provider` service.
 
-## Optional: traces
+## Traces
 
-```bash
-OTLP_ENDPOINT=http://jaeger:4318 docker compose -f deploy/compose.yaml --profile local --profile tracing up --build -d
-```
-
-The trace UI is at `http://localhost:16686`. See [Observability](../administrator/observability.md).
+Recent traces are on the console's **Traces** page. To forward them to your own backend as well, set `OTLP_ENDPOINT`; the collector inside the image sends them on. See [Observability](../administrator/observability.md).
 
 ## Optional: Docling
 

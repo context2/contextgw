@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from cx.core.config import Config
 from cx.core.model import Chunk
 from cx.db.models import BaseStore, Scope, bm25, index_text, terms
+from cx.extensions import telemetry
 from cx.providers.qdrant import QdrantIndex
 
 CANDIDATES = 1000  # keyword candidates, by ts_rank: term frequency only, so hidden rows can't sway it
@@ -97,7 +98,7 @@ class PostgresStore(BaseStore):
     def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         content = self.content
         points = []
-        with self.lock, self.engine.begin() as cx:
+        with telemetry.span("cx.store.upsert", chunks=len(chunks)), self.lock, self.engine.begin() as cx:
             replaced = [(space, self._unlink(cx, space, document)) for space, document in
                         {(c.space_id, c.document_id) for c in chunks}]
             for chunk, vector in zip(chunks, vectors or [None] * len(chunks), strict=True):
@@ -154,6 +155,10 @@ class PostgresStore(BaseStore):
     # Reads: every query below is scoped to what the caller may see
 
     def _keyword(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
+        with telemetry.span("cx.store.keyword", limit=limit):
+            return self._keyword_search(q, scope, limit)
+
+    def _keyword_search(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
         content, where = self.content, self._where(scope)
         corpus = self._select(sa.func.count().label("n"), sa.func.avg(content.c.length).label("avgdl"))
         corpus = self._rows(corpus.where(*where))[0]
@@ -174,8 +179,9 @@ class PostgresStore(BaseStore):
         if not best:
             return []
         content = self.content
-        rows = self._rows(self._select(content, self.members.c.space_id)
-                          .where(content.c.rid.in_(list(best)), *self._where(scope)))
+        with telemetry.span("cx.store.rows", rows=len(best)):
+            rows = self._rows(self._select(content, self.members.c.space_id)
+                              .where(content.c.rid.in_(list(best)), *self._where(scope)))
         hits = [(self._chunk(row), best[row["rid"]]) for row in rows]
         return sorted(hits, key=lambda hit: (-hit[1], hit[0].chunk_id))
 

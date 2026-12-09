@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-09
+
+### Added
+- A Traces page in the console: recent requests with their operation, agent, status and duration, and each one's spans
+  as a waterfall with their attributes. Each gateway keeps its latest 5,000 spans in memory. Audit records link to
+  their trace.
+- Spans for the store's keyword search, the Qdrant vector search, the row lookup, writes and the result cache, as
+  children of each operation's span.
+- The OpenTelemetry Collector in the image. With `OTLP_ENDPOINT` set it runs on 127.0.0.1, receives the gateway's
+  traces and audit events, and forwards them; its configuration is `/etc/contextgw/otel/collector.yaml`.
+
+### Removed
+- Jaeger from the Compose file: traces are in the console.
+
 ## [0.0.3] - 2026-12-09
 
 ### Added
@@ -79,7 +93,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/context2/contextgw/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/context2/contextgw/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/context2/contextgw/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/context2/contextgw/releases/tag/v0.0.1
