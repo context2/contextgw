@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Module wheels install these files as the `cxmodules` package, so tests import them under that name.
 _cxmodules = importlib.machinery.ModuleSpec("cxmodules", None, is_package=True)
-_cxmodules.submodule_search_locations = [str(ROOT / "marketplace" / "modules")]
+_cxmodules.submodule_search_locations = [str(ROOT / "modules" / "connectors")]
 sys.modules["cxmodules"] = importlib.util.module_from_spec(_cxmodules)
 
 DEV = Principal("dev-assistant", None, ("group:engineering",))
