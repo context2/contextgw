@@ -76,7 +76,7 @@ Branch on `code`. The `error` member repeats the older CXI 0.3 shape and is depr
 | `more than N requests per minute for this user` | `rate_limited` | `limits.user_rate_per_minute` |
 | `the daily quota of N tokens is used up` | `rate_limited` | `limits.tokens_per_day`; see `GET /cx/v1/usage` |
 | `chat passthrough is not configured (llm.upstream)` | `not_found` | Set `llm.upstream` |
-| `this feature needs llm.upstream in cx.yaml` | `unavailable` | Set `llm.upstream` |
+| `this feature needs llm.upstream in values.yaml` | `unavailable` | Set `llm.upstream` |
 | `the safety classifier did not answer` | `unavailable` | The classifier endpoint, or `fail_open` |
 | `the remote guardrail did not answer` | `unavailable` | The guardrail endpoint, or `fail_open` |
 | `installing modules from the console is turned off on this gateway` | `forbidden` | `console.allow_install` |

@@ -35,7 +35,7 @@ COPY --from=modules /marketplace /usr/local/share/contextgw/marketplace
 # Modules installed at build time: --build-arg CX_MODULES="sharepoint,s3". Those installed from the console go to /data.
 ARG CX_MODULES=""
 RUN for module in $(echo "$CX_MODULES" | tr ',' ' '); do cx module install "$module" || exit 1; done
-COPY cx.yaml ./
+COPY values.yaml ./
 COPY examples ./examples
 COPY deploy/opa /etc/contextgw/opa
 COPY deploy/image /etc/contextgw

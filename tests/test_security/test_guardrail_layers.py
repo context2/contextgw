@@ -103,9 +103,9 @@ def test_flagged_content_from_untrusted_spaces_stays_out_of_prompts(cfg):
 
 
 def test_unknown_trust_levels_stop_startup(tmp_path):
-    (tmp_path / "cx.yaml").write_text("spaces:\n  a:\n    trust: pubic\n")
+    (tmp_path / "values.yaml").write_text("spaces:\n  a:\n    trust: pubic\n")
     with pytest.raises(ValueError, match="trust"):
-        config.load(tmp_path / "cx.yaml")
+        config.load(tmp_path / "values.yaml")
 
 
 def test_flags_are_audited(cfg):

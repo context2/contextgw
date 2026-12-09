@@ -11,7 +11,7 @@ from cx.providers.resilience import CircuitOpen, request
 
 def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
     if not cfg.llm_upstream:
-        raise CXError("unavailable", "this feature needs llm.upstream in cx.yaml")
+        raise CXError("unavailable", "this feature needs llm.upstream in values.yaml")
     headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
     body = {"model": cfg.llm_model, "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}

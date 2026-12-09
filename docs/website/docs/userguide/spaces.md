@@ -6,7 +6,7 @@ A space is a named, isolated collection of knowledge. It has its own readers, wr
 
 ## Define a space
 
-Spaces are declared in `cx.yaml`. The key is the space id.
+Spaces are declared in `values.yaml`. The key is the space id.
 
 ```yaml
 spaces:
@@ -36,7 +36,7 @@ spaces:
 | `guardrails`, `guardrails_off` | none | Guardrails added to or skipped for this space. See [Guardrails](../administrator/guardrails.md) |
 | `trust` | `internal` | `internal`, `external` or `public`. Anything but `internal` is guarded harder |
 
-Relative paths resolve against the folder that holds `cx.yaml`.
+Relative paths resolve against the folder that holds `values.yaml`.
 
 ## Grants
 
@@ -67,14 +67,14 @@ Repeat `space` for several spaces, or omit it for all. Links to documents you ca
 With the [console](../administrator/console.md) enabled, admins can create and edit spaces and their data sources (upload, folder, GitHub, Confluence or any JSON API), each with a connection test.
 
 - A new space id is 1 to 40 characters: lowercase letters, digits and `-`, starting with a letter or digit. `_memory` and `_versions` are reserved.
-- Changes are saved to `console.spaces_file`, loaded at startup, applied at once and synced in the background. `cx.yaml` is never rewritten.
-- A space from `cx.yaml` can be edited too. The change is saved as an override. Its own sources are kept or disconnected by position, so their credentials never pass through the console.
-- `POST /cx/v1/admin/console/spaces/{id}/reset` returns such a space to exactly what `cx.yaml` says.
+- Changes are saved to `console.spaces_file`, loaded at startup, applied at once and synced in the background. `values.yaml` is never rewritten.
+- A space from `values.yaml` can be edited too. The change is saved as an override. Its own sources are kept or disconnected by position, so their credentials never pass through the console.
+- `POST /cx/v1/admin/console/spaces/{id}/reset` returns such a space to exactly what `values.yaml` says.
 - Disconnecting a source removes the documents it brought in.
-- Deleting a space removes its documents. A deleted `cx.yaml` space stays deleted across restarts. The Spaces page offers to restore it (`GET /cx/v1/admin/console/spaces-removed` lists them).
+- Deleting a space removes its documents. A deleted `values.yaml` space stays deleted across restarts. The Spaces page offers to restore it (`GET /cx/v1/admin/console/spaces-removed` lists them).
 - Tokens and auth headers are accepted only as `env:NAME` references. Folders must be inside `console.files_root`.
 - Chunk size (`chunk_size`, 200 to 20000 characters) and overlap (`chunk_overlap`, 0 to 5000) are set with the space's chunking.
-- `trust` can be set only in `cx.yaml`.
+- `trust` can be set only in `values.yaml`.
 
 | Endpoint | Purpose |
 |---|---|

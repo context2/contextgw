@@ -93,7 +93,7 @@ pipeline:
   memory_on_flag: reject    # or store
 ```
 
-`memory: llm` needs `llm.upstream`. See [Guard LLM traffic](guard-llm-traffic.md) for that setting. Restart the server after editing `cx.yaml`.
+`memory: llm` needs `llm.upstream`. See [Guard LLM traffic](guard-llm-traffic.md) for that setting. Restart the server after editing `values.yaml`.
 
 An agent acting alone always keeps its own memories, whatever the scope.
 

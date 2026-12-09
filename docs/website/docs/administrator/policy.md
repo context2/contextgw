@@ -30,7 +30,7 @@ An agent acting alone is matched by its own name, the token's groups and roles, 
 
 Front-matter `acl.read`, a pushed `acl`, Confluence page restrictions or a connector's `acl` option narrow access inside a space. The store filters on them before scoring.
 
-Unknown and forbidden spaces get the same answer. Unreadable documents are `not_found`. Grant changes in `cx.yaml` take effect on restart, console changes at once, and document ACL changes on the next sync.
+Unknown and forbidden spaces get the same answer. Unreadable documents are `not_found`. Grant changes in `values.yaml` take effect on restart, console changes at once, and document ACL changes on the next sync.
 
 The console suggests grants already used by spaces and admins, plus agents and users seen calling (`GET /cx/v1/admin/console/grants`). Admins using the console's space and document views see every document.
 

@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The web console (`console.enabled` in cx.yaml): the built UI at /console, and admin endpoints for modules and
+"""The web console (`console.enabled` in values.yaml): the built UI at /console, and admin endpoints for modules and
 guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is validated, rate-limited, audited and
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
@@ -213,7 +213,7 @@ def _guard(name: str, title: str, description: str, on: bool, setting: str, alwa
 
 def _layers(cfg) -> list[dict]:
     """The guardrails before content, one layer per stage in request order. Each fails closed; they are set in
-    cx.yaml, so the console shows them as they are."""
+    values.yaml, so the console shows them as they are."""
     policy = cfg.policy if isinstance(cfg.policy, dict) else {"type": cfg.policy or "grants"}
     key_source, key_location = security.key_set(cfg.jwks)
     return [
@@ -784,7 +784,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return runtime.conformance(ctx, str(request.base_url), token)
 
     app.include_router(api)
-    spaces.load(ctx)  # the spaces created in the console, kept apart from cx.yaml
+    spaces.load(ctx)  # the spaces created in the console, kept apart from values.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")

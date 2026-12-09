@@ -86,7 +86,7 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 
 ## Plug points
 
-`cx` needs PostgreSQL and Qdrant. Other components are opt-in through `cx.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
+`cx` needs PostgreSQL and Qdrant. Other components are opt-in through `values.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
 
 | Plug point | Default | Built-in options | Extra |
 |---|---|---|---|

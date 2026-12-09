@@ -118,7 +118,7 @@ export default function SpaceView({ id }: { id: string }) {
               ['Chunks', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
               [space.pinned ? 'Serving (pinned)' : 'Serving', <span key="v" className="mono">{space.active ?? '—'}</span>],
               ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
-              ['Managed by', space.managed === 'console' ? 'Console' : 'cx.yaml'],
+              ['Managed by', space.managed === 'console' ? 'Console' : 'values.yaml'],
             ]} />
           )}
           {tab === 'documents' && <Documents space={space} onRefresh={view.refresh} />}
@@ -284,7 +284,7 @@ function Sources({ space, onChange, onReset }: {
         )) : (
           <div className="table-wrap">
             {space.inherited_sources.map((s) => (
-              <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin="cx.yaml"
+              <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin="values.yaml"
                 failed={failed.includes(s.type)} disconnected={!s.kept}
                 onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
                   save({ inherited: kept.filter((i) => i !== s.index) }, 'Disconnected, syncing now'))}

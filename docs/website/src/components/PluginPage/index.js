@@ -32,7 +32,7 @@ export default function PluginPage({ plugin }) {
               {plugin.bestFor && <><h2>Best for</h2><p>{plugin.bestFor}</p></>}
             </>
           )}
-          {tab === 'Configuration' && <><p>Set it in <code>cx.yaml</code>:</p><CodeBlock language="yaml">{setup}</CodeBlock></>}
+          {tab === 'Configuration' && <><p>Set it in <code>values.yaml</code>:</p><CodeBlock language="yaml">{setup}</CodeBlock></>}
           {tab === 'Install' && (
             <>
               <p>This plugin ships in the <code>{plugin.module}</code> module.</p>

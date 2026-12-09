@@ -23,7 +23,7 @@ It answers over MCP, REST and A2A, behind any AI gateway or none. It implements 
   { icon: 'cross-encoder', title: 'Hybrid retrieval', text: 'Keyword and vector search with small int8 models, reranking, freshness and a knowledge graph.' },
   { icon: 'secrets-redaction', title: 'Guardrails', text: 'Secret and PII redaction, prompt-injection flags, per-space chains and a bundled Open Policy Agent policy.' },
   { icon: 'verbatim-memory', title: 'Memory, versions and audit', text: 'Per-agent memory, rollback to any kept space version, and an audit record for reads and denials.' },
-  { icon: 'links', title: 'Pluggable', text: 'Stores, connectors, parsers, models and policies are chosen in cx.yaml.' },
+  { icon: 'links', title: 'Pluggable', text: 'Stores, connectors, parsers, models and policies are chosen in values.yaml.' },
 ]} />
 
 ## Try it

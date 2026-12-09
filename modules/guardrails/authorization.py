@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Authorization guardrails: space-level policy (grants in cx.yaml, or Open Policy Agent). Document ACLs are enforced
+"""Authorization guardrails: space policy (grants in values.yaml, or Open Policy Agent). Document ACLs are enforced
 by the store on top, before any ranking. Every policy fails closed."""
 
 import json
@@ -13,7 +13,7 @@ from cx.providers.resilience import Breaker, CircuitOpen
 
 
 class GrantsPolicy:
-    """Read and write grant lists from the spaces in cx.yaml, read live, so a revoked grant applies at once."""
+    """Read and write grant lists from the spaces in values.yaml, read live, so a revoked grant applies at once."""
 
     def __init__(self, cfg: Config):
         self.cfg = cfg

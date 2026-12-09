@@ -84,7 +84,7 @@ A document with no access list of its own is readable by everyone who may read i
 The Confluence connector reads the restrictions listed on each page itself. Verify how restrictions inherited from parent pages behave in your Confluence before relying on them, and set a connector `acl` or space grants as a backstop.
 :::
 
-`cx.yaml` is read at startup, so restart after editing grants there. Grant changes made in the console apply at once. Permission changes in a source system apply at the next sync.
+`values.yaml` is read at startup, so restart after editing grants there. Grant changes made in the console apply at once. Permission changes in a source system apply at the next sync.
 
 ## Open Policy Agent
 
@@ -106,7 +106,7 @@ OPA fails closed. Only a literal `true` allows. An error, timeout or other answe
 
 ## Administrators
 
-The `admin` grants in `cx.yaml` decide who may call the admin API (`/cx/v1/admin/*`) and use the console. The default is:
+The `admin` grants in `values.yaml` decide who may call the admin API (`/cx/v1/admin/*`) and use the console. The default is:
 
 ```yaml
 admin: [group:admins]

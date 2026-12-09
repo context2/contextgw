@@ -54,7 +54,7 @@ A gateway with a request callout can use this endpoint directly. See [Augment](.
 
 ## 4. Keep untrusted sources out of prompts
 
-Mark a space that holds outside content. In `cx.yaml`:
+Mark a space that holds outside content. In `values.yaml`:
 
 ```yaml
 spaces:

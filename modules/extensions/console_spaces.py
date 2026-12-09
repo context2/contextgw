@@ -1,7 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Spaces and data sources managed from the console. They are kept in their own file (`console.spaces_file`), never
-in cx.yaml, and loaded at startup; changes apply at once and sync in the background. A space from cx.yaml can be
-changed here too: the change is saved as an override in the same file, and cx.yaml itself is never rewritten. Its own
+in values.yaml, and loaded at startup; changes apply at once and sync in the background. A space from values.yaml can be
+changed here too: the change is saved as an override in the same file, and values.yaml is never rewritten. Its own
 sources are kept by index (`inherited`), so their credentials never pass through the console. Secrets are only ever
 `env:NAME` references, and folders must sit inside `console.files_root`."""
 
@@ -120,7 +120,7 @@ class SpaceConfig(rq.Request):
     chunk_size: int | None = Field(None, ge=200, le=20000)  # characters per chunk; none keeps the chunker's own
     chunk_overlap: int | None = Field(None, ge=0, le=5000)  # characters repeated between neighbouring chunks
     sources: list[AnySource] = []
-    inherited: list[int] = []  # for a cx.yaml space: which of its own sources to keep, by position
+    inherited: list[int] = []  # for a values.yaml space: which of its own sources to keep, by position
     guardrails: list[rq.Text] = Field([], max_length=20)  # content guardrails turned on for this space
     guardrails_off: list[rq.Text] = Field([], max_length=20)  # gateway guardrails this space skips
 
@@ -175,19 +175,19 @@ def removed(ctx: Context) -> list[str]:
 
 
 def managed(ctx: Context) -> set[str]:
-    """Ids of the spaces the console created (not cx.yaml spaces it overrides)."""
+    """Ids of the spaces the console created (not values.yaml spaces it overrides)."""
     return {sid for sid in _read(ctx) if sid not in _yaml(ctx)}
 
 
 def _yaml(ctx: Context) -> dict[str, Space]:
-    """The spaces exactly as cx.yaml defines them, captured before any console override applies."""
+    """The spaces exactly as values.yaml defines them, captured before any console override applies."""
     if not hasattr(ctx, "_yaml_spaces"):
         ctx._yaml_spaces = {sid: deepcopy(space) for sid, space in ctx.cfg.spaces.items()}
     return ctx._yaml_spaces
 
 
 def yaml_sources(space: Space) -> list[dict]:
-    """A cx.yaml space's own sources in order: its folder first, then its connectors (as loaded, so never shown)."""
+    """A values.yaml space's own sources in order: its folder first, then its connectors (as loaded, so never shown)."""
     return ([{"type": "files", "path": space.path}] if space.path else []) + list(space.connectors)
 
 
@@ -266,7 +266,7 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors = [own[i] for i in kept if not (path and i == 0)]
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
-    trust = before.trust if before else "internal"  # set in cx.yaml only
+    trust = before.trust if before else "internal"  # set in values.yaml only
     ctx.cfg.spaces[sid] = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                                 list(config.get("write", [])), path, connectors, chunker_spec(config),
                                 list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
@@ -282,9 +282,9 @@ def _apply(ctx: Context, config: dict) -> None:
 
 
 def load(ctx: Context) -> None:
-    """At startup: bring back the spaces the console created or changed, and drop the cx.yaml spaces it removed. One
+    """At startup: bring back the spaces the console created or changed, and drop the values.yaml spaces it removed. One
     that no longer applies is skipped, not fatal."""
-    _yaml(ctx)  # capture cx.yaml before anything overrides it
+    _yaml(ctx)  # capture values.yaml before anything overrides it
     for config in _read(ctx).values():
         try:
             if config.get("deleted"):
@@ -301,7 +301,7 @@ def load(ctx: Context) -> None:
 @operation(SpaceConfig)
 def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     ctx.require_admin(p)
-    req = req.model_copy(update={"inherited": []})  # a new space has no cx.yaml sources to keep
+    req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
     with _lock:
         if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
@@ -314,7 +314,7 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
 
 @operation(SpaceConfig)
 def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
-    """Change a space. For a cx.yaml space the change is saved as an override; cx.yaml is left as it is."""
+    """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
     ctx.require_admin(p)
     _check(ctx, req)
     with _lock:
@@ -345,7 +345,7 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
         ctx.cfg.spaces.pop(req.space_id, None)
         ctx.pipeline.chunkers.pop(req.space_id, None)
         stored.pop(req.space_id, None)
-        if req.space_id in _yaml(ctx):  # cx.yaml still lists it, so remember that it was removed
+        if req.space_id in _yaml(ctx):  # values.yaml still lists it, so remember that it was removed
             stored[req.space_id] = {"space_id": req.space_id, "deleted": True}
         _write(ctx, stored)
     ctx.pipeline.changed()
@@ -354,7 +354,7 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
 
 @operation(SpaceRef)
 def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
-    """Undo the console's changes to a cx.yaml space: it goes back to exactly what cx.yaml says, and syncs."""
+    """Undo the console's changes to a values.yaml space: it goes back to exactly what values.yaml says, and syncs."""
     ctx.require_admin(p)
     with _lock:
         original = _yaml(ctx).get(req.space_id)
@@ -396,7 +396,7 @@ def stored_sources(ctx: Context, space_id: str) -> list[dict]:
 
 
 def inherited(ctx: Context, space_id: str) -> tuple[list[dict], list[int], bool]:
-    """For a cx.yaml space: its own sources, which of them are kept, and whether the console has changed it."""
+    """For a values.yaml space: its own sources, which of them are kept, and whether the console has changed it."""
     original = _yaml(ctx).get(space_id)
     if original is None:
         return [], [], False

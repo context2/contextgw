@@ -21,7 +21,7 @@ QDRANT_URL=https://qdrant.example.com:6333
 QDRANT_API_KEY=***
 ```
 
-The `storage` keys in `cx.yaml` are optional:
+The `storage` keys in `values.yaml` are optional:
 
 ```yaml
 storage:
@@ -29,7 +29,7 @@ storage:
   audit: .cx/audit.jsonl
 ```
 
-`DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over `cx.yaml`. If `DB_DSN` or `QDRANT_URL` is missing, the gateway exits at startup:
+`DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over `values.yaml`. If `DB_DSN` or `QDRANT_URL` is missing, the gateway exits at startup:
 
 ```text
 set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant
@@ -52,7 +52,7 @@ The collection (default `contextgw`) is created on first start with the embedder
 
 ## What lives on disk
 
-Paths under `.cx/` in `cx.yaml` resolve against `DATA_DIR`, by default `./.cx` beside the config file. In the image `DATA_DIR=/data`.
+Paths under `.cx/` in `values.yaml` resolve against `DATA_DIR`, by default `./.cx` beside the config file. In the image `DATA_DIR=/data`.
 
 | Path | Content |
 |---|---|

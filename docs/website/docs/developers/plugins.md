@@ -2,7 +2,7 @@
 title: Writing plugins
 ---
 
-Most components of Context Gateway are plugins, chosen in [`cx.yaml`](../reference/configuration.md). A plugin spec
+Most components of Context Gateway are plugins, chosen in [`values.yaml`](../reference/configuration.md). A plugin spec
 takes one of these forms:
 
 ```yaml
@@ -23,7 +23,7 @@ The registry in `src/core/plugins.py`:
 3. Imports the class and creates it. For `policy`, `memory`, `contextualizer`, `extractor`, `summarizer` and
    `rewriter` plugins, a constructor that declares a `cfg` parameter also receives the loaded configuration.
 
-`env:NAME` values in `cx.yaml` are replaced from the environment before the plugin sees them.
+`env:NAME` values in `values.yaml` are replaced from the environment before the plugin sees them.
 
 ## Plugin kinds
 

@@ -121,7 +121,7 @@ spaces:
     guardrails_off: [network-pii]   # skipped here; never secrets-redaction
 ```
 
-A space that is not `internal` also gets the injection scan and the hidden text, markup and exfiltration link guardrails. Flagged content from it never enters an augmented prompt. The trust level is passed to OPA as `input.trust`. Set `trust` in `cx.yaml`.
+A space that is not `internal` also gets the injection scan and the hidden text, markup and exfiltration link guardrails. Flagged content from it never enters an augmented prompt. The trust level is passed to OPA as `input.trust`. Set `trust` in `values.yaml`.
 
 ## At ingest and on memory writes
 

@@ -13,10 +13,10 @@ cx [-c FILE] [COMMAND] [ARGS] [OPTIONS]
 
 | Option | Environment | Meaning |
 |---|---|---|
-| `-c`, `--config FILE` | `GATEWAY_CONFIG` | Configuration file, or the YAML text itself. Without it, `./cx.yaml` if present, else the [built-in defaults](./configuration.md#without-a-configuration-file) |
+| `-c`, `--config FILE` | `GATEWAY_VALUES` | Configuration file, or the YAML text itself. Without it, `./values.yaml` if present, else the [built-in defaults](./configuration.md#without-a-configuration-file) |
 | `--help` | | Show help |
 
-Put `-c` before the command: `cx -c path/to/cx.yaml serve`. Running `cx` with no command serves.
+Put `-c` before the command: `cx -c path/to/values.yaml serve`. Running `cx` with no command serves.
 
 Every command except `conformance` loads the configuration first. If `identity.jwks` names a local file that does not
 exist, a development key set is created in its folder. All commands trust the operating system's certificate store for

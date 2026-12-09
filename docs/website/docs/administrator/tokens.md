@@ -25,7 +25,7 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 make token ADMIN=me TTL=28800        # the same, for 8 hours
 ```
 
-Open `http://localhost:8080/console` and paste the token. It works because `cx.yaml` names the admins:
+Open `http://localhost:8080/console` and paste the token. It works because `values.yaml` names the admins:
 
 ```yaml
 admin: [group:admins]   # may call the admin API and use the console

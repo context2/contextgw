@@ -4,7 +4,7 @@ cache, background sync, the keyword analyzer, freshness, memory and versions), s
 and token usage, recent traces, the golden-set evaluation and the conformance kit.
 
 Infrastructure (NATS, PostgreSQL, Qdrant) and telemetry (the OpenTelemetry Collector inside the image) are set before
-the gateway starts, in cx.yaml and the compose file, and are never changed here. Settings apply at once and outlast a
+the gateway starts, in values.yaml and the compose file, and are never changed here. Settings apply at once, outlast a
 restart."""
 
 import copy

@@ -32,7 +32,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - It listens on port 8080. Container arguments are passed to `cx` (default `serve`).
 - `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow` are set. Override each to use an external service.
 - The policies from `deploy/opa` are at `/etc/contextgw/opa`. Mount your own over it to change them.
-- The configuration is `/app/cx.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_CONFIG` to it, or set `GATEWAY_CONFIG` to the text of the file itself. See [Your own cx.yaml](#your-own-cxyaml).
+- The configuration is `/app/values.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_VALUES` to it, or set `GATEWAY_VALUES` to the text of the file itself. See [Your own values.yaml](#your-own-valuesyaml).
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
 
 ```bash
@@ -63,18 +63,18 @@ Optional variables:
 
 Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL or Qdrant is unreachable.
 
-## Your own cx.yaml
+## Your own values.yaml
 
-The image's `cx.yaml` sets only the development identity, `admin` and the sample spaces. To use your own, mount it over it:
+The image's `values.yaml` sets only the development identity, `admin` and the sample spaces. To use your own, mount it over it:
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN=... -e QDRANT_URL=... -e QDRANT_API_KEY=... \
-  -v "$PWD/cx.yaml:/app/cx.yaml:ro" \
+  -v "$PWD/values.yaml:/app/values.yaml:ro" \
   ghcr.io/context2/contextgw:0.1.0
 ```
 
-Or mount it elsewhere and set `GATEWAY_CONFIG`: `-v "$PWD/cx.yaml:/config/cx.yaml:ro" -e GATEWAY_CONFIG=/config/cx.yaml`.
+Or mount it elsewhere and set `GATEWAY_VALUES`: `-v "$PWD/values.yaml:/config/values.yaml:ro" -e GATEWAY_VALUES=/config/values.yaml`.
 
 - Relative paths resolve beside the file. If nothing exists there, the same path under `/app` is used, so you do not need to make them absolute.
 - Keys you leave out take their [defaults](../reference/configuration.md). `VALKEY_URL`, `NATS_URL`, `OPA_URL` and `OTLP_ENDPOINT` still apply unless the file sets those keys.
@@ -112,7 +112,7 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 
 ## Before production
 
-- Point `identity` in `cx.yaml` at your identity provider. The default is a local development key set, and anyone who can read it can mint tokens. See [Identity provider](../administrator/identity-provider.md).
+- Point `identity` in `values.yaml` at your identity provider. The default is a local development key set, and anyone who can read it can mint tokens. See [Identity provider](../administrator/identity-provider.md).
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 

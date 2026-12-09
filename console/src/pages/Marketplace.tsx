@@ -40,13 +40,13 @@ function usage(m: Plugin): Use {
       : { text: 'Add it to the end of the content guardrail chain. It applies to every response at once.', action: 'add-guardrail' };
   }
   if (m.kind === 'connector' && m.name === 'upload') return { text: 'Open a space, go to Files and turn on uploads.', action: 'spaces' };
-  if (m.kind === 'connector' && m.name === 'files') return { text: 'Set as a space\'s folder in cx.yaml. To add files in the console, use a space\'s Files tab.' };
+  if (m.kind === 'connector' && m.name === 'files') return { text: 'Set as a space\'s folder in values.yaml. To add files in the console, use a space\'s Files tab.' };
   if (m.kind === 'connector') return { text: 'Add it to a space from the space\'s Connectors tab.', action: 'spaces' };
   if (m.kind === 'chunker') return { text: 'Choose it as a space\'s chunking when you create or edit the space.', action: 'spaces' };
   if (MODEL_KINDS.includes(m.kind)) return { text: 'Choose it on the Models page. It applies to the whole gateway.', action: 'models' };
   if (m.kind === 'quality') return { text: 'A command line tool: cx eval scores retrieval, cx train fine-tunes.' };
   if (m.kind === 'conformance') return { text: 'A command line tool: run cx conformance against any context provider.' };
-  return { text: 'Chosen in cx.yaml when the gateway starts.' };
+  return { text: 'Chosen in values.yaml when the gateway starts.' };
 }
 
 type State = 'active' | 'installed' | 'needed' | 'missing';
@@ -280,7 +280,7 @@ function PluginPage(props: {
           <Text size="sm">{!usable && '2. '}{use.text}</Text>
           {about.setup && (
             <>
-              <Text size="sm" c="dimmed">Or set it in cx.yaml:</Text>
+              <Text size="sm" c="dimmed">Or set it in values.yaml:</Text>
               <CodeBlock code={about.setup} />
             </>
           )}

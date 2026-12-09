@@ -15,7 +15,7 @@ async function verify(token: string): Promise<string | null> {
   if (!res) return 'The gateway is unreachable. Check that cx serve is running.';
   if (res.ok) return null;
   if (res.status === 401) return 'This token is not valid here, or it has expired.';
-  if (res.status === 403) return 'This token has no admin grant. Issue one for a group listed under admin in cx.yaml.';
+  if (res.status === 403) return 'This token has no admin grant. Issue one for a group listed under admin in values.yaml.';
   const body = await res.json().catch(() => ({}));
   return body.detail ?? `Sign in failed (${res.status}).`;
 }
@@ -69,7 +69,7 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
               <Text size="sm" c="dimmed">On the gateway host, run:</Text>
               <CodeBlock code={COMMAND} />
               <Text size="xs" c="dimmed">
-                The group must be listed under <span className="mono">admin</span> in cx.yaml. The token stays in this tab only.
+                The group must be listed under <span className="mono">admin</span> in values.yaml. The token stays in this tab only.
               </Text>
             </Stack>
           </Stack>

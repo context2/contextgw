@@ -34,7 +34,7 @@ probe = "onnxruntime"
 4. Write tests. They import `cxmodules.<module>`, because `tests/conftest.py` maps that package name to `modules/connectors`.
 5. Run `python scripts/modules.py build` to record the build, and `python scripts/catalog.py` to update the website catalogue.
 
-The registry picks the connector up from `marketplace.toml`: `cx.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `cx.plugins` entry points (`connector.sharepoint = cxmodules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.
+The registry picks the connector up from `marketplace.toml`: `values.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `cx.plugins` entry points (`connector.sharepoint = cxmodules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.
 
 To try a connector from a checkout, install its wheel from `dist/modules`.
 

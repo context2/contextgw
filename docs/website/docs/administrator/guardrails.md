@@ -62,7 +62,7 @@ pipeline:
 ```
 
 :::caution
-Keep `secrets-redaction` in the chain. A space cannot turn it off, but a chain you write yourself, in `cx.yaml` or the console, runs only what it lists.
+Keep `secrets-redaction` in the chain. A space cannot turn it off, but a chain you write yourself, in `values.yaml` or the console, runs only what it lists.
 :::
 
 ## Model guardrails

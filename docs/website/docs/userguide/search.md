@@ -78,7 +78,7 @@ pipeline:
 | Reranker | `Xenova/ms-marco-MiniLM-L-6-v2`, int8 ONNX (23 MB); off if not installed | `onnx`, `cross-encoder` | `onnx`; `vector` |
 | Tokenizer | `tiktoken` if installed, else `chars` (4 characters per token) | `chars`, `tiktoken` | `tiktoken` |
 
-If `cx.yaml` omits these keys, all three are `auto`. `capabilities` reports the modes actually available.
+If `values.yaml` omits these keys, all three are `auto`. `capabilities` reports the modes actually available.
 
 The default models download from Hugging Face on first use. Set `HF_HOME` to choose where, or `HF_HUB_OFFLINE=1` to never download.
 

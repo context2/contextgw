@@ -60,7 +60,7 @@ docker compose -f deploy/compose.yaml exec provider cx token me --group admins
 ## Configuration and data
 
 - The named volume `data` is mounted at `/data`. It holds uploads, the audit log, console settings, the development keys, installed modules and model caches. No database lives there.
-- `cx.yaml` and `examples/` are copied into the image. After you change them, run `up --build` again, or mount your own file over `/app/cx.yaml`, or elsewhere with `GATEWAY_CONFIG` set to it.
+- `values.yaml` and `examples/` are copied into the image. After you change them, run `up --build` again, or mount your own file over `/app/values.yaml`, or elsewhere with `GATEWAY_VALUES` set to it.
 - A folder source must exist inside the container. Copy it into the image or add a volume.
 - Compose passes `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `OTLP_ENDPOINT` to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
 - Other environment variables, such as an LLM API key, are not passed through. Add them under `environment:` of the `provider` service.
@@ -75,7 +75,7 @@ Recent traces are on the console's **Traces** page. To forward them to your own 
 docker compose -f deploy/compose.yaml --profile local --profile docling up --build -d
 ```
 
-Then set the parser in `cx.yaml` and rebuild:
+Then set the parser in `values.yaml` and rebuild:
 
 ```yaml
 pipeline:

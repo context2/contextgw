@@ -31,7 +31,7 @@ def dist(tmp_path):
 
 
 def app_for(cfg, dist, **console_options):
-    options = {"console_enabled": True, "console_allow_install": False,  # whatever cx.yaml says
+    options = {"console_enabled": True, "console_allow_install": False,  # whatever values.yaml says
                "console_path": str(dist), **console_options}
     return TestClient(build_app(replace(cfg, **options)))
 
@@ -52,7 +52,8 @@ def test_console_serves_the_ui_and_needs_admin(cfg, dist, admin, auth):
         assert "Context Gateway console" in c.get("/console/").text
         assert "Context Gateway console" in c.get("/console").text  # no trailing slash needed
         assert "Context Gateway console" in c.get("/console/guardrails/content").text  # deep links load the app
-        assert "Context Gateway console" in c.get("/console/..%2Fcx.yaml").text  # paths outside the build get the app
+        # paths outside the build get the app
+        assert "Context Gateway console" in c.get("/console/..%2Fvalues.yaml").text
         assert c.get(f"{BASE}/modules").status_code == 401
         assert c.get(f"{BASE}/modules", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         assert c.get(f"{BASE}/modules", headers=admin).status_code == 200
@@ -392,7 +393,7 @@ def test_create_a_space_with_a_folder_source(cfg, dist, docs_root, admin, auth):
         assert c.get(f"{BASE}/spaces/engineering", headers=admin).json()["managed"] == "config"
     saved = yaml.safe_load((docs_root.parent / "spaces.yaml").read_text())
     assert saved["spaces"]["handbook"]["name"] == "Handbook"
-    assert "handbook" not in yaml.safe_load(Path(ROOT / "cx.yaml").read_text())["spaces"]  # cx.yaml untouched
+    assert "handbook" not in yaml.safe_load(Path(ROOT / "values.yaml").read_text())["spaces"]  # values.yaml untouched
     with console_app(cfg, dist, docs_root) as c:  # a restart brings it back
         assert wait_for(lambda: c.get(f"{BASE}/spaces/handbook", headers=admin).status_code == 200)
 
@@ -482,8 +483,8 @@ def test_the_event_stream_announces_writes_and_syncs():
 
 def test_cx_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs_root, admin, auth):
     from copy import deepcopy
-    original = yaml.safe_load(Path(ROOT / "cx.yaml").read_text())
-    fresh = lambda: deepcopy(cfg.spaces)  # noqa: E731 -- each start reads cx.yaml afresh
+    original = yaml.safe_load(Path(ROOT / "values.yaml").read_text())
+    fresh = lambda: deepcopy(cfg.spaces)  # noqa: E731 -- each start reads values.yaml afresh
     with console_app(cfg, dist, docs_root, spaces=fresh()) as c:
         view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
         assert view["managed"] == "config" and view["overridden"] is False
@@ -503,20 +504,20 @@ def test_cx_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs
         assert view["editable_sources"][0]["name"] == "feed"
         assert c.get(f"{BASE}/spaces/engineering", headers=engineer).status_code == 403  # still admin-only view
 
-        # Disconnecting its cx.yaml folder removes the documents that came from it.
+        # Disconnecting its values.yaml folder removes the documents that came from it.
         assert c.put(f"{BASE}/spaces/engineering", json={**changed, "inherited": [], "sources": []},
                      headers=admin).status_code == 200
         view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
         assert view["documents"] == [] and view["inherited_sources"][0]["kept"] is False
 
-        # Reset brings back exactly what cx.yaml says.
+        # Reset brings back exactly what values.yaml says.
         assert c.post(f"{BASE}/spaces/engineering/reset", headers=admin).json()["reset"] is True
         assert wait_for(lambda: c.get(f"{BASE}/spaces/engineering", headers=admin).json()["documents"])
         view = c.get(f"{BASE}/spaces/engineering", headers=admin).json()
         assert view["overridden"] is False and view["read"] == original["spaces"]["engineering"]["read"]
-        assert c.post(f"{BASE}/spaces/handbook/reset", headers=admin).status_code == 400  # not in cx.yaml
+        assert c.post(f"{BASE}/spaces/handbook/reset", headers=admin).status_code == 400  # not in values.yaml
 
-        # Deleting a cx.yaml space sticks across restarts, though cx.yaml still lists it.
+        # Deleting a values.yaml space sticks across restarts, though values.yaml still lists it.
         assert c.delete(f"{BASE}/spaces/engineering", headers=admin).json()["deleted"] is True
     with console_app(cfg, dist, docs_root, spaces=fresh()) as c:
         assert c.get(f"{BASE}/spaces/engineering", headers=admin).status_code == 404
@@ -536,7 +537,7 @@ def test_inherited_sources_must_exist():
         spaces._check(ctx, config)
     clash = spaces.SpaceConfig.model_validate({**HANDBOOK, "space_id": "eng", "inherited": [0]})
     with pytest.raises(Exception, match="own name"):
-        spaces._check(ctx, clash)  # its cx.yaml folder and a console folder would both be "files"
+        spaces._check(ctx, clash)  # its values.yaml folder and a console folder would both be "files"
 
 
 EDITABLE = ("issuer", "audience", "jwks", "policy", "admin")

@@ -74,7 +74,7 @@ More in [Guardrails](../core-concepts/guardrails.md).
 - Health endpoint and OpenTelemetry traces exported straight to an OTLP endpoint.
 - One self-contained image with Valkey, NATS and OPA inside, non-root and read-only.
 - PostgreSQL for content, grants and keyword search, Qdrant for vectors.
-- Components selected in `cx.yaml` by name or `module:Class`.
+- Components selected in `values.yaml` by name or `module:Class`.
 
 ### Web console
 

@@ -29,10 +29,10 @@ cx versions engineering                          # list versions and the active 
 cx snapshot engineering --label before-migration # freeze the current content under a label
 cx rollback engineering --to v3                  # serve an earlier version
 cx resume engineering                            # let syncs update it again
-cx -c path/to/cx.yaml versions engineering       # use another config file
+cx -c path/to/values.yaml versions engineering       # use another config file
 ```
 
-The CLI knows only the spaces in `cx.yaml`. For spaces created in the console, use the console or the admin API.
+The CLI knows only the spaces in `values.yaml`. For spaces created in the console, use the console or the admin API.
 
 ## Admin API
 

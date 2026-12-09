@@ -6,7 +6,7 @@ When an agent acts for a user, it sees only what **both** may read. This tutoria
 
 ## Before you begin
 
-Complete the [Quickstart](../get-started/quickstart.md), with the repository's unchanged `cx.yaml`, and keep `cx serve` running.
+Complete the [Quickstart](../get-started/quickstart.md), with the repository's unchanged `values.yaml`, and keep `cx serve` running.
 
 The relevant access rules are:
 

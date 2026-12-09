@@ -369,7 +369,7 @@ function LayerForm({ layer, settings, onDone }: {
               <FormSection title="Space policy">
                 <Text size="sm">
                   {d.policy === 'opa' && d.opa_url ? 'Grants, then the bundled Open Policy Agent' : 'Grants'}
-                  <Text span c="dimmed" size="sm"> · set before startup in cx.yaml and deploy/opa</Text>
+                  <Text span c="dimmed" size="sm"> · set before startup in values.yaml and deploy/opa</Text>
                 </Text>
               </FormSection>
               <FormSection title="Admin access" description="The gateway refuses a change that removes your own admin access.">

@@ -199,8 +199,8 @@ request bodies.
 | POST | `/guardrails/try` | Run sample text through the chain |
 | POST | `/spaces` | Create a space |
 | GET, PUT, DELETE | `/spaces/{space_id}` | Read, change or delete a space |
-| GET | `/spaces-removed` | Spaces from `cx.yaml` that were deleted |
-| POST | `/spaces/{space_id}/reset` | Return a space to what `cx.yaml` says |
+| GET | `/spaces-removed` | Spaces from `values.yaml` that were deleted |
+| POST | `/spaces/{space_id}/reset` | Return a space to what `values.yaml` says |
 | GET, POST, DELETE | `/spaces/{space_id}/files` | List, upload or delete (`path`) uploaded files |
 | POST | `/spaces/{space_id}/folders` | Create an upload folder |
 | GET, DELETE | `/spaces/{space_id}/documents/{document_id}` | Read a document, or remove an uploaded or pushed one |

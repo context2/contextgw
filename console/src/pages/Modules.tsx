@@ -128,7 +128,7 @@ export function ModulesPanel() {
       {view.data?.install_enabled && !view.data.marketplace && (
         <Alert color="yellow" variant="light">
           No marketplace is set, so modules cannot be installed. Set <Code>console.marketplace</Code> and{' '}
-          <Code>console.marketplace_key</Code> in cx.yaml.
+          <Code>console.marketplace_key</Code> in values.yaml.
         </Alert>
       )}
       {view.data?.marketplace === 'built in' && (
