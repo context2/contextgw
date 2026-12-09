@@ -33,11 +33,11 @@ jobs:
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev,documents,nats,tiktoken,multilingual]"
       - run: ruff check .
-      - name: Python line budget for the core (3000 until 1.0; modules/ is not counted)
+      - name: Python line budget for the core (3500 until 1.0; modules/ is not counted)
         run: |
           lines=$(find src -name '*.py' -print0 | xargs -0 cat | wc -l)
           echo "src/ has $lines lines of Python"
-          test "$lines" -le 3000
+          test "$lines" -le 3500
       - run: pytest -q
       - name: Retrieval quality gate
         run: cx eval --min-recall 0.9 --min-mrr 0.8

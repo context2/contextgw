@@ -167,7 +167,7 @@ export default function SpaceForm({ id }: { id?: string }) {
           </Section>
 
           <Section split title="Connectors" description="External systems this space syncs from. Upload files from the space's Files tab."
-            actions={<Button size="xs" variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
+            actions={<Button variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
             <Stack gap="md">
               {(inherited.length > 0 || connectors.length > 0) && (
                 <div className="table-wrap">
@@ -183,7 +183,7 @@ export default function SpaceForm({ id }: { id?: string }) {
                             </ActionIcon>
                           </Tooltip>
                         ) : (
-                          <Button size="xs" variant="default" onClick={() => set('inherited', [...(form.inherited ?? []), s.index])}>
+                          <Button variant="default" onClick={() => set('inherited', [...(form.inherited ?? []), s.index])}>
                             Reconnect
                           </Button>
                         )} />
@@ -377,9 +377,9 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
             <Alert color="red" variant="light" title="Could not connect">{test.error}</Alert>
           ))}
           <Group gap={8}>
-            <Button size="xs" disabled={!complete} onClick={() => { props.onAdd(toSource(type, draft)); close(); }}>Add connector</Button>
-            <Button size="xs" variant="default" disabled={!complete} loading={testing} onClick={runTest}>Test connection</Button>
-            <Button size="xs" variant="subtle" color="gray" onClick={() => { setType(null); setTest(null); }}>Back</Button>
+            <Button disabled={!complete} onClick={() => { props.onAdd(toSource(type, draft)); close(); }}>Add connector</Button>
+            <Button variant="default" disabled={!complete} loading={testing} onClick={runTest}>Test connection</Button>
+            <Button variant="subtle" color="gray" onClick={() => { setType(null); setTest(null); }}>Back</Button>
           </Group>
         </Stack>
       )}

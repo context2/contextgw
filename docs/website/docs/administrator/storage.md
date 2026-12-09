@@ -58,7 +58,7 @@ Paths under `.cx/` in `cx.yaml` resolve against `DATA_DIR`, by default `./.cx` b
 |---|---|
 | `audit.jsonl` | [Audit log](observability.md) |
 | `private.pem`, `jwks.json`, `tokens.json` | [Local development keys and issued tokens](tokens.md) |
-| `console-spaces.yaml` | Spaces and settings saved in the [console](console.md) |
+| `spaces.yaml` | Spaces and settings saved in the [console](console.md) |
 | `uploads/` | Uploaded files |
 | `python/` | Modules installed from the console (in the image) |
 | `cache/huggingface`, `cache/tiktoken` | Model caches (in the image) |

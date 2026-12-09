@@ -19,7 +19,7 @@ state: dict[str, Config] = {}
 ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="GATEWAY_CONFIG")]
 
 
-# With no -c and no GATEWAY_CONFIG, config.load reads CX_CONFIG (the YAML text itself), then ./cx.yaml.
+# -c and GATEWAY_CONFIG take a file or the YAML text itself; with neither, config.load reads ./cx.yaml.
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./cx.yaml if present, else built-in defaults
     truststore.inject_into_ssl()  # every outbound TLS call trusts the OS certificate store, as company proxies need

@@ -199,7 +199,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
   return (
     <Section card={false} title="Versions"
       description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
-      actions={space.pinned && <Button size="xs" onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
+      actions={space.pinned && <Button onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
       {list.length === 0 ? (
         <EmptyBlock icon={<History size={18} />} title="No versions yet" description="The next sync that changes this space creates one." />
       ) : (
@@ -217,7 +217,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
                   <Meta items={[`${v.documents} documents`, <TimeAgo key="c" iso={v.created} action="Created" />]} />
                 </div>
                 {!serving && (
-                  <Button size="xs" variant="default" leftSection={<RotateCcw size={13} />}
+                  <Button variant="default" leftSection={<RotateCcw size={13} />}
                     onClick={() => setConfirm({
                       title: `Roll back to ${v.version}?`, label: 'Roll back',
                       body: 'Agents get this version at once. Syncs pause until you resume them.',
@@ -261,14 +261,14 @@ function Sources({ space, onChange, onReset }: {
       actions={
         <Group gap={8}>
           {space.overridden && (
-            <Button variant="default" size="xs" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
+            <Button variant="default" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
               title: 'Reset to the original setup?', label: 'Reset', run: onReset,
               body: 'Access, chunking and sources return to how this space started, then it syncs.',
             })}>
               Reset
             </Button>
           )}
-          <Button size="xs" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add connector</Button>
+          <Button leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add connector</Button>
         </Group>
       }>
       <Stack gap="md">
@@ -280,7 +280,7 @@ function Sources({ space, onChange, onReset }: {
         {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
           <EmptyBlock icon={<Plug size={18} />} title="No connectors"
             description="Sync from GitHub, Confluence or any JSON API. To add your own files, use Files."
-            action={<Button size="xs" leftSection={<Plus size={13} />} onClick={() => setAdding(true)}>Add connector</Button>} />
+            action={<Button leftSection={<Plus size={13} />} onClick={() => setAdding(true)}>Add connector</Button>} />
         )) : (
           <div className="table-wrap">
             {space.inherited_sources.map((s) => (
@@ -320,7 +320,7 @@ function SourceRow(props: {
         <Text size="xs" c="dimmed" className="mono" truncate>{props.target}</Text>
       </div>
       {props.disconnected ? (
-        <Button size="xs" variant="default" onClick={props.onReconnect}>Reconnect</Button>
+        <Button variant="default" onClick={props.onReconnect}>Reconnect</Button>
       ) : (
         <>
           <StatusBadge tone={props.failed ? 'danger' : 'success'}>{props.failed ? 'Failed' : 'Connected'}</StatusBadge>
@@ -346,14 +346,14 @@ function Access({ space, onEdit, onDelete, onReset }: {
         actions={
           <Group gap={8}>
             {space.overridden && (
-              <Button variant="default" size="xs" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
+              <Button variant="default" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
                 title: 'Reset to the original setup?', label: 'Reset', run: onReset,
                 body: 'Access, chunking and sources return to how this space started, then it syncs.',
               })}>
                 Reset
               </Button>
             )}
-            <Button size="xs" variant="default" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit</Button>
+            <Button variant="default" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit</Button>
           </Group>
         }>
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xl">
@@ -416,7 +416,7 @@ function MissingModules({ missing, onInstalled }: { missing: Record<string, stri
         </Text>
         <Group gap={6}>
           {modules.map((module) => (
-            <Button key={module} size="xs" variant="default" loading={installing === module}
+            <Button key={module} variant="default" loading={installing === module}
               disabled={!!installing && installing !== module} onClick={() => install(module)}>
               Install {module}
             </Button>

@@ -16,7 +16,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme} cssVariablesResolver={resolver} defaultColorScheme="auto"
       colorSchemeManager={colorSchemeManager}>
-      <Notifications position="bottom-right" limit={3} />
+      <Notifications position="top-right" limit={4} zIndex={1000} />
       <App />
     </MantineProvider>
   </StrictMode>,

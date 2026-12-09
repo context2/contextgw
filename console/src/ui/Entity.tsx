@@ -32,7 +32,7 @@ export function EntityHeader(props: { status?: ReactNode; facts: [string, ReactN
         <Group justify="space-between" mb="lg">
           <div>{props.status}</div>
           {props.config !== undefined && (
-            <Button variant="default" size="xs" leftSection={<Braces size={14} />} onClick={() => setOpen(true)}>
+            <Button variant="default" leftSection={<Braces size={14} />} onClick={() => setOpen(true)}>
               Configuration
             </Button>
           )}

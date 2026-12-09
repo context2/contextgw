@@ -24,8 +24,8 @@ def test_builds_are_reproducible_and_carry_the_extras_requirements(modules):
     assert [m["sha256"] for m in first] == [m["sha256"] for m in again]
     vector = next(m for m in first if m["name"] == "vector")
     with zipfile.ZipFile(modules.OUT / vector["file"]) as zf:
-        metadata = zf.read("cx_module_vector-0.1.1.dist-info/METADATA").decode()
-        manifest = json.loads(zf.read("cx_module_vector-0.1.1.dist-info/cx-module.json"))
+        metadata = zf.read(f"cx_module_vector-{vector['version']}.dist-info/METADATA").decode()
+        manifest = json.loads(zf.read(f"cx_module_vector-{vector['version']}.dist-info/cx-module.json"))
     assert "Name: cx-module-vector" in metadata and "Requires-Dist: sentence-transformers>=3" in metadata
     assert manifest["requires_cx"] == vector["requires_cx"]
 
@@ -50,7 +50,7 @@ def test_connector_modules_carry_their_code_and_cx_does_not(modules):
     assert sharepoint["code"] == ["cxmodules/sharepoint.py"] and sharepoint["requires"] == []
     with zipfile.ZipFile(modules.OUT / sharepoint["file"]) as zf:
         assert "class SharePointConnector" in zf.read("cxmodules/sharepoint.py").decode()
-        metadata = zf.read("cx_module_sharepoint-0.1.0.dist-info/METADATA").decode()
+        metadata = zf.read(f"cx_module_sharepoint-{sharepoint['version']}.dist-info/METADATA").decode()
     assert "Requires-Dist" not in metadata  # never `cx` itself, which pip could fetch from PyPI
     assert built["json-api"]["requires"] == ["jsonpath-ng>=1.6"] and built["vector"]["code"] == []
     assert not (ROOT / "modules" / "providers" / "saas.py").exists()  # the cx wheel ships no connector code
@@ -68,8 +68,8 @@ def test_every_built_version_is_recorded_so_a_forgotten_bump_fails(modules):
 def test_code_modules_describe_themselves_and_register_entry_points(modules):
     built = {m["name"]: m for m in modules.build()}
     with zipfile.ZipFile(modules.OUT / built["github"]["file"]) as zf:
-        manifest = json.loads(zf.read("cx_module_github-0.1.0.dist-info/cx-module.json"))
-        points = zf.read("cx_module_github-0.1.0.dist-info/entry_points.txt").decode()
+        manifest = json.loads(zf.read(f"cx_module_github-{built['github']['version']}.dist-info/cx-module.json"))
+        points = zf.read(f"cx_module_github-{built['github']['version']}.dist-info/entry_points.txt").decode()
     assert manifest["title"] == "GitHub" and manifest["provides"]["connector:github-issues"] == "GitHubIssuesConnector"
     assert points.splitlines() == ["[cx.plugins]", "connector.github = cxmodules.github:GitHubConnector",
                                    "connector.github-issues = cxmodules.github:GitHubIssuesConnector"]

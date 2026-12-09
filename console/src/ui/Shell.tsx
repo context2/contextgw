@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Badge, Group, Menu, Text, Tooltip, UnstyledButton,
+import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { session } from '../api';
-import { BookOpen, ChevronDown, LogOut, Moon, Sun } from '../icons';
+import { BookOpen, ChevronDown, LogOut, Menu2, Moon, Sun, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -62,6 +62,35 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
         </Menu>
       </div>
     </nav>
+  );
+}
+
+// On a small screen the rail is a hamburger menu: one drawer with every section and its pages.
+export function MobileMenu(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ActionIcon className="menu-button" variant="default" aria-label="Open the menu" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Menu2 size={20} />
+      </ActionIcon>
+      <Drawer opened={open} onClose={() => setOpen(false)} position="left" size="min(320px, 88vw)" padding={0} withCloseButton={false}
+        classNames={{ content: 'menu-drawer' }}>
+        <nav aria-label="Console">
+          <div className="menu-head"><Logo size={24} /><ActionIcon variant="subtle" aria-label="Close the menu" onClick={() => setOpen(false)}><X size={18} /></ActionIcon></div>
+          {props.groups.map((g) => (
+            <div key={g.id} role="group" aria-label={g.label || 'Home'} className="menu-group">
+              {g.label && <h3>{g.label}</h3>}
+              {props.pages.filter((p) => p.group === g.id).map((p) => (
+                <a key={p.id} href={routeHref(p.id)} className="menu-item" aria-current={props.active === p.id ? 'page' : undefined}
+                  onClick={(e) => { e.preventDefault(); setOpen(false); props.onGo(p.id); }}>
+                  {p.icon}{p.label}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </Drawer>
+    </>
   );
 }
 

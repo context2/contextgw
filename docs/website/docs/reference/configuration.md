@@ -6,10 +6,9 @@ One YAML file, `cx.yaml`, declares the spaces, the identity provider and each pl
 
 ## Which file is used
 
-1. The file given with `-c` / `--config` or `GATEWAY_CONFIG`.
-2. Otherwise the YAML text in the `CX_CONFIG` environment variable, if it is not empty. Relative paths in it resolve against the working directory.
-3. Otherwise `./cx.yaml`, if it exists.
-4. Otherwise the built-in defaults.
+1. The file given with `-c` / `--config` or `GATEWAY_CONFIG`. The value may instead be the YAML text itself, when it spans several lines or starts with `{`; relative paths in it resolve against the working directory.
+2. Otherwise `./cx.yaml`, if it exists.
+3. Otherwise the built-in defaults.
 
 A configuration that cannot be read stops the gateway with the problem on standard error. `cx check` does the same reading and exits, so a deploy can test a configuration first.
 
@@ -175,7 +174,7 @@ use `[group:admins]`. A file without the key closes the admin API.
 | `marketplace_key` | none | PEM public key the marketplace index must be signed with |
 | `marketplace_offline` | `false` | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |
 | `path` | `console/dist` | Folder of the built console |
-| `spaces_file` | `.cx/console-spaces.yaml` | Where console changes are saved |
+| `spaces_file` | `.cx/spaces.yaml` | Where console changes are saved |
 | `files_root` | `.` | Folder sources created in the console must be inside this folder |
 | `uploads_dir` | `.cx/uploads` | Files uploaded in the console, one folder per space |
 

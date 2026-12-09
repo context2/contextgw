@@ -136,10 +136,10 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
           </Group>
         </nav>
         <Group gap={8}>
-          <Button variant="default" size="xs" leftSection={<FolderPlus size={14} />} onClick={() => setNaming(true)} disabled={naming}>
+          <Button variant="default" leftSection={<FolderPlus size={14} />} onClick={() => setNaming(true)} disabled={naming}>
             New folder
           </Button>
-          <Button size="xs" leftSection={<Upload size={14} />} onClick={() => picker.current?.click()} loading={busy}>Upload</Button>
+          <Button leftSection={<Upload size={14} />} onClick={() => picker.current?.click()} loading={busy}>Upload</Button>
           <input ref={picker} type="file" multiple accept={ACCEPT} hidden aria-label="Upload files"
             onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
         </Group>
@@ -147,12 +147,12 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
 
       {naming && (
         <Group gap={8} align="flex-start">
-          <TextInput size="xs" autoFocus placeholder="Folder name" value={name} aria-label="Folder name" style={{ flex: 1 }}
+          <TextInput autoFocus placeholder="Folder name" value={name} aria-label="Folder name" style={{ flex: 1 }}
             error={nameBad && 'Letters, numbers, spaces and - _ . ( ); not starting with a dot.'}
             onChange={(e) => setName(e.currentTarget.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && NAME.test(name.trim())) createFolder(); }} />
-          <Button size="xs" disabled={!NAME.test(name.trim())} onClick={createFolder}>Create</Button>
-          <Button size="xs" variant="default" onClick={() => { setNaming(false); setName(''); }}>Cancel</Button>
+          <Button disabled={!NAME.test(name.trim())} onClick={createFolder}>Create</Button>
+          <Button variant="default" onClick={() => { setNaming(false); setName(''); }}>Cancel</Button>
         </Group>
       )}
 

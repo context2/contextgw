@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
+### Added
+- On a phone or a narrow window the rail becomes a hamburger menu: one drawer with every section and its pages.
+- `GATEWAY_CONFIG` holds a file or the text of `cx.yaml` itself.
+
+### Changed
+- Notifications open at the top right, below the header, with a colored icon, a title and a close button. Errors stay
+  for ten seconds. On a phone they use the full width.
+- Buttons and inputs share one size on every page, and compact buttons are only for rows of a table.
+- The Overview map no longer animates.
+- Pages fit a phone: page headers and toolbars stack, tabs scroll sideways, and a wide table scrolls inside itself, so the
+  page never scrolls sideways.
+- The `deploy` workflow takes no input: run it from a release tag and it deploys that release's image.
+- `CX_CONFIG`, added in 0.0.9, is now `GATEWAY_CONFIG`. Rename the repository variable set for 0.0.9.
+- Modules declare support for Context Gateway 0.0.1 up to, not including, 0.2, so they install on 0.1; every module has a
+  new version.
+- The spaces and settings saved in the console are `spaces.yaml`, was `console-spaces.yaml`, and the record of installed
+  modules is `modules.json`, was `cx-modules.json`, in the data volume and the bucket. A gateway
+  moves the old files when it starts.
+- The Python line budget for the core is 3500 until 1.0, up from 3000.
+
+### Fixed
+- A toast container could cover the page on a phone and swallow taps.
+
 ## [0.0.9] - 2026-12-09
 
 ### Added
@@ -150,7 +175,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.9...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/context2/contextgw/compare/v0.0.9...v0.1.0
 [0.0.9]: https://github.com/context2/contextgw/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/context2/contextgw/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/context2/contextgw/compare/v0.0.6...v0.0.7

@@ -1,10 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Group, Loader, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { api } from '../api';
 import { RefreshCw } from '../icons';
-import { Dialog } from '../ui';
+import { Dialog, toast } from '../ui';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -22,14 +21,14 @@ export function RestartBanner({ children, seconds = 120 }: { children: React.Rea
       await wait(1000);
     }
     setState(null);
-    notifications.show({ color: 'red', title: 'Gateway did not come back', message: 'Check its logs.' });
+    toast('error', 'Check its logs.', 'Gateway did not come back');
   };
   return (
     <>
       <Alert color="yellow" variant="light">
         <Group justify="space-between" gap="sm">
           <Text size="sm" style={{ flex: 1, minWidth: 240 }}>{children}</Text>
-          <Button size="xs" variant="default" leftSection={<RefreshCw size={13} />} onClick={() => setState('ask')}>Restart</Button>
+          <Button variant="default" leftSection={<RefreshCw size={13} />} onClick={() => setState('ask')}>Restart</Button>
         </Group>
       </Alert>
       <Dialog opened={state !== null} onClose={() => state === 'ask' && setState(null)} busy={state === 'waiting'} icon={<RefreshCw size={22} />}
@@ -57,8 +56,8 @@ export function SaveBar({ dirty, saving, ready = true, onSave, onDiscard }: {
     <div className="savebar-float" role="status">
       <Text size="sm">Unsaved changes</Text>
       <Group gap={8}>
-        <Button size="xs" variant="subtle" color="gray" disabled={saving} onClick={onDiscard}>Discard</Button>
-        <Button size="xs" loading={saving} disabled={!ready} onClick={onSave}>Save</Button>
+        <Button variant="subtle" color="gray" disabled={saving} onClick={onDiscard}>Discard</Button>
+        <Button loading={saving} disabled={!ready} onClick={onSave}>Save</Button>
       </Group>
     </div>
   );

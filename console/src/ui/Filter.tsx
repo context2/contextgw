@@ -26,7 +26,7 @@ export function Filter({ label, options, value, onChange, all }: {
       <Popover.Dropdown p={0}>
         {items.length > 8 && (
           <div style={{ padding: 8, borderBottom: '1px solid var(--app-border)' }}>
-            <TextInput size="xs" leftSection={<Search size={12} />} placeholder={`Find ${label.toLowerCase()}`} value={query}
+            <TextInput leftSection={<Search size={12} />} placeholder={`Find ${label.toLowerCase()}`} value={query}
               onChange={(e) => setQuery(e.currentTarget.value)} />
           </div>
         )}

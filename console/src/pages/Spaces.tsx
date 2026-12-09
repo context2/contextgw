@@ -104,7 +104,7 @@ function SpaceList() {
           <Group gap={8}>
             <Text size="sm">Removed spaces from the startup config can be restored.</Text>
             {removed.data.spaces.map((id) => (
-              <Button key={id} size="xs" variant="default" onClick={() => restore(id)}>Restore {id}</Button>
+              <Button key={id} variant="default" onClick={() => restore(id)}>Restore {id}</Button>
             ))}
           </Group>
         </Alert>

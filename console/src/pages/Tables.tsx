@@ -56,7 +56,7 @@ export default function TablesPage() {
         toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
         empty={{ icon: <Sheet size={18} />, title: 'No readable tables',
           description: 'Add a CSV file to a space you can read.',
-          action: <Button size="xs" variant="default" onClick={() => go('spaces')}>Open spaces</Button> }}>
+          action: <Button variant="default" onClick={() => go('spaces')}>Open spaces</Button> }}>
         {layout === 'table' ? (
           <DataTable label="Tables" columns={columns} rows={tables} listing={list} rowKey={(t) => t.table}
             onRowClick={(t) => pick(`SELECT * FROM ${t.table} LIMIT 20`)} />

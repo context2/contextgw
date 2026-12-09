@@ -27,13 +27,13 @@ def env(cfg, monkeypatch, tmp_path):
     published = {"notion": {"versions": {v: {**entry, "file": entry["file"].format(v)} for v in ("0.1.0", "0.2.0")}}}
     monkeypatch.setattr(market, "published", lambda cfg: published)
     monkeypatch.setattr(market.resilience, "request", lambda method, url, **_: SimpleNamespace(content=WHEEL))
-    monkeypatch.setattr(market, "STATE", tmp_path / "cx-modules.json")
+    monkeypatch.setattr(market, "STATE", tmp_path / "modules.json")
     monkeypatch.setattr(market, "installed", lambda name: True)  # pip is not run, so nothing is really importable
     calls = []
     monkeypatch.setattr(subprocess, "run",
                         lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
     cfg = replace(cfg, console_marketplace="https://modules.example.com", console_marketplace_key="pem")
-    return SimpleNamespace(cfg=cfg, published=published, calls=calls, state=tmp_path / "cx-modules.json")
+    return SimpleNamespace(cfg=cfg, published=published, calls=calls, state=tmp_path / "modules.json")
 
 
 def test_a_lock_for_other_platforms_is_refused(env):

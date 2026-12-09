@@ -98,14 +98,14 @@ export function ModulesPanel() {
         return (
           <Group gap={6} wrap="nowrap" justify="flex-end">
             {(!x.installed || needsUpdate) && (
-              <Button size="xs" variant="default" leftSection={<Download size={13} />} loading={installing === x.name}
+              <Button variant="default" leftSection={<Download size={13} />} loading={installing === x.name}
                 disabled={busy || (!x.latest && !!view.data?.marketplace)} onClick={() => install(x)}>
                 {needsUpdate ? `Update to ${x.latest}` : 'Install'}
               </Button>
             )}
             {x.version && (
               <Tooltip label={`In use: ${x.uses.join(', ')}`} disabled={!x.uses.length} multiline w={280}>
-                <Button size="xs" variant="subtle" color="red" leftSection={<Trash size={13} />}
+                <Button variant="subtle" color="red" leftSection={<Trash size={13} />}
                   disabled={busy || installing === x.name || x.uses.length > 0} onClick={() => uninstall(x)}>
                   Uninstall
                 </Button>

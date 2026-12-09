@@ -44,7 +44,7 @@ log = logging.getLogger("cx")
 PACKAGE = "cx"  # this gateway's distribution
 PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<name>
 TTL = 60.0  # seconds the marketplace index is cached
-STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "cx-modules.json"  # installed modules, with locks
+STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "modules.json"  # installed modules, with locks
 BUNDLED = Path(sys.prefix) / "share" / "contextgw" / "marketplace"  # the image's own modules
 _index: dict = {}
 
@@ -64,7 +64,18 @@ def ensure_path() -> None:
         site.addsitedir(folder)
     importlib.invalidate_caches()
 
+def migrate_state() -> None:
+    """Before 0.1.0 the record was cx-modules.json: keep it under its new name, and drop it once the new one exists."""
+    old = STATE.with_name("cx-modules.json")
+    try:
+        if old.exists():
+            old.unlink() if STATE.exists() else old.replace(STATE)
+    except OSError as e:
+        log.warning("cannot move %s to %s: %s", old, STATE, type(e).__name__)
+
+
 ensure_path()
+migrate_state()
 
 
 def _norm(name: str) -> str:

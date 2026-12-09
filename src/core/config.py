@@ -4,6 +4,7 @@ provider and each plug point. ``env:NAME`` values come from the environment; rel
 else the working directory, and paths under ``.cx/`` against the data directory (``DATA_DIR``)."""
 
 import os
+from contextlib import suppress
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -87,7 +88,7 @@ class Config:
     console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
     console_marketplace_offline: bool = False  # take module dependencies from the marketplace's deps/, not PyPI
     console_path: str = "console/dist"  # the built console (make console)
-    console_spaces_file: str = ".cx/console-spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
+    console_spaces_file: str = ".cx/spaces.yaml"  # spaces created in the console; cx.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
     console_uploads_dir: str = ".cx/uploads"  # files uploaded in the console, a folder per space
 
@@ -139,19 +140,28 @@ class ConfigError(ValueError):
     """The configuration cannot be read; the message says where."""
 
 
+def is_text(value: str | os.PathLike | None) -> bool:
+    """Whether a configuration value is the YAML itself rather than a path: it spans lines or is a `{...}` mapping."""
+    return isinstance(value, str) and ("\n" in value.strip() or value.lstrip().startswith("{"))
+
+
 def load(path: str | os.PathLike | None = None) -> Config:
-    """The configuration in `path`; with none, the YAML text in CX_CONFIG, else ./cx.yaml when it exists, else the
-    built-in defaults. A path always wins over CX_CONFIG."""
-    text = os.environ.get("CX_CONFIG", "").strip() if path is None else ""
-    if path is None and not text and Path("cx.yaml").exists():
+    """The configuration in `path`, which is a file or the YAML text itself (GATEWAY_CONFIG may hold either). With
+    none, ./cx.yaml when it exists, else the built-in defaults."""
+    text = str(path) if is_text(path) else ""
+    if text:
+        path = None
+    elif path is None and Path("cx.yaml").exists():
         path = "cx.yaml"
-    root = Path(path).resolve().parent if path else Path.cwd()  # CX_CONFIG has no folder: the working one stands in
+    root = Path(path).resolve().parent if path else Path.cwd()  # text has no folder: the working one stands in
     data = Path(os.environ.get("DATA_DIR") or root / ".cx").resolve()
-    source = f"{path}" if path else "CX_CONFIG"
+    source = f"{path}" if path else "the configuration text"
     try:
         parsed = yaml.safe_load(Path(path).read_text() if path else text) if path or text else None
     except yaml.YAMLError as e:
         raise ConfigError(f"{source} is not valid YAML: {e}") from None
+    except OSError as e:
+        raise ConfigError(f"cannot read {source}: {e.strerror}") from None
     if parsed is not None and not isinstance(parsed, dict):
         raise ConfigError(f"{source} must be a mapping of settings, not a {type(parsed).__name__}")
     raw = resolve_env(parsed or {}) if path or text else DEFAULTS
@@ -197,6 +207,11 @@ def load(path: str | os.PathLike | None = None) -> Config:
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))
+    saved = Path(cfg.console_spaces_file)
+    old = saved.with_name("console-spaces.yaml")  # the name before 0.1.0: moved, or dropped when the new one exists
+    if saved.name == "spaces.yaml" and old.exists():
+        with suppress(OSError):
+            old.unlink() if saved.exists() else old.replace(saved)
     cfg.embedder = model(cfg.embedder)
     for f in fields(cfg):
         if f.type is bool and isinstance(getattr(cfg, f.name), str):  # from env:NAME

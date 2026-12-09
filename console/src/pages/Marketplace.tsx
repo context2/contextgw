@@ -210,12 +210,12 @@ function PluginAction(props: {
   const stop = (run: () => void) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); run(); };
   if (m.extra && !m.installed && props.canInstall) {
     return (
-      <Button size="xs" variant="light" leftSection={<Download size={13} />} loading={props.installing}
+      <Button variant="light" leftSection={<Download size={13} />} loading={props.installing}
         disabled={props.busy && !props.installing} onClick={stop(props.onInstall)}>Install</Button>
     );
   }
   if (usage(m).action === 'add-guardrail' && (m.installed || !m.extra)) {
-    return <Button size="xs" variant="light" leftSection={<Plus size={13} />} onClick={stop(props.onAdd)}>Add</Button>;
+    return <Button variant="light" leftSection={<Plus size={13} />} onClick={stop(props.onAdd)}>Add</Button>;
   }
   return null;
 }

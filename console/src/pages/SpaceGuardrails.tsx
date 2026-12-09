@@ -53,14 +53,14 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
       actions={
         <Group gap={8}>
           {changed > 0 && !dirty && (
-            <Button size="xs" variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} onClick={() => { setOn([]); setOff([]); }}>
+            <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} onClick={() => { setOn([]); setOff([]); }}>
               Use defaults
             </Button>
           )}
           {dirty && (
             <>
-              <Button size="xs" variant="subtle" color="gray" disabled={saving} onClick={() => { setOn(savedOn); setOff(savedOff); }}>Discard</Button>
-              <Button size="xs" loading={saving} onClick={save}>Save</Button>
+              <Button variant="subtle" color="gray" disabled={saving} onClick={() => { setOn(savedOn); setOff(savedOff); }}>Discard</Button>
+              <Button loading={saving} onClick={save}>Save</Button>
             </>
           )}
         </Group>

@@ -107,7 +107,7 @@ export function TokensSection() {
 
   return (
     <Section card={false} title="Tokens" description="Tokens issued with this gateway's key set. A revoked token is refused on its next request."
-      actions={<Button size="xs" leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
+      actions={<Button leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
       {view.error ? <ErrorBlock error={view.error} />
         : !view.data ? <Skeleton height={160} radius="md" />
           : !view.data.managed ? (
@@ -117,7 +117,7 @@ export function TokensSection() {
               search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups" onRefresh={view.refresh}
               empty={{ icon: <KeyRound size={18} />, title: 'No tokens issued yet',
                 description: 'Tokens issued on Connect or with cx token appear here.',
-                action: <Button size="xs" onClick={() => go('connect')}>Issue token</Button> }}
+                action: <Button onClick={() => go('connect')}>Issue token</Button> }}
               toolbar={(
                 <SegmentedControl value={status} onChange={(v) => setStatus(v as 'all' | Status)} aria-label="Status"
                   data={[

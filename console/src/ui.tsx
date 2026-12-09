@@ -4,7 +4,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Copy, Info, RefreshCw, Search } from './icons';
+import { ArrowDown, ArrowUp, Check, CircleCheck, CircleX, Copy, Info, RefreshCw, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 
@@ -182,7 +182,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
   const [copied, copy] = useCopy();
   return (
     <Tooltip label={copied ? 'Copied' : label}>
-      <ActionIcon aria-label={label} onClick={() => copy(value)} size="sm">
+      <ActionIcon aria-label={label} onClick={() => copy(value)}>
         {copied ? <Check size={14} /> : <Copy size={14} />}
       </ActionIcon>
     </Tooltip>
@@ -343,7 +343,7 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
             {(listing.page - 1) * listing.pageSize + 1}–{Math.min(listing.page * listing.pageSize, total)} of {total}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Select size="xs" w={110} aria-label="Rows per page" value={String(listing.pageSize)}
+            <Select w={110} aria-label="Rows per page" value={String(listing.pageSize)}
               data={['10', '25', '50'].map((n) => ({ value: n, label: `${n} / page` }))}
               onChange={(v) => v && listing.setPageSize(Number(v))} />
             {listing.pages > 1 && <Pagination size="sm" total={listing.pages} value={listing.page} onChange={listing.setPage} />}
@@ -357,7 +357,16 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-export const announce = (message: string) => notifications.show({ message, color: 'blue', withBorder: true });
+type ToastKind = 'success' | 'error' | 'info';
+const TOAST = { success: ['green', <CircleCheck key="ok" size={16} />], error: ['red', <CircleX key="no" size={16} />],
+  info: ['blue', <Info key="i" size={16} />] } as const;
+
+/** The console's one notification: a colored icon, a title when there is one, and a close button. Errors stay longer. */
+export function toast(kind: ToastKind, message: string, title?: string) {
+  const [color, icon] = TOAST[kind];
+  notifications.show({ title, message, color, icon, autoClose: kind === 'error' ? 10000 : 4000, className: 'toast' });
+}
+export const announce = (message: string) => toast('success', message);
 
 export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
   try {
@@ -365,7 +374,7 @@ export async function notify<T>(work: Promise<T>, success: string): Promise<T | 
     announce(success);
     return result;
   } catch (e) {
-    notifications.show({ title: 'Could not complete', message: (e as Error).message, color: 'red', withBorder: true, autoClose: 8000 });
+    toast('error', (e as Error).message, 'Could not complete');
   }
 }
 
