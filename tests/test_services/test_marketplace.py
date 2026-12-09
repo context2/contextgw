@@ -24,8 +24,8 @@ def test_builds_are_reproducible_and_carry_the_extras_requirements(modules):
     assert [m["sha256"] for m in first] == [m["sha256"] for m in again]
     vector = next(m for m in first if m["name"] == "vector")
     with zipfile.ZipFile(modules.OUT / vector["file"]) as zf:
-        metadata = zf.read("cx_module_vector-0.1.0.dist-info/METADATA").decode()
-        manifest = json.loads(zf.read("cx_module_vector-0.1.0.dist-info/cx-module.json"))
+        metadata = zf.read("cx_module_vector-0.1.1.dist-info/METADATA").decode()
+        manifest = json.loads(zf.read("cx_module_vector-0.1.1.dist-info/cx-module.json"))
     assert "Name: cx-module-vector" in metadata and "Requires-Dist: sentence-transformers>=3" in metadata
     assert manifest["requires_cx"] == vector["requires_cx"]
 
