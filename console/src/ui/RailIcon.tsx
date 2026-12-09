@@ -16,6 +16,7 @@ const ART: Record<string, ReactNode> = {
   guardrails: <><path d="M12 3.5 19 6v5.5c0 4.6-2.8 7.6-7 9-4.2-1.4-7-4.4-7-9V6z" /><path d="m8.8 11.8 2.3 2.3 4.3-4.4" /></>,
   access: <><circle cx="8" cy="15.5" r="4.5" /><path d="m11.3 12.3 8.2-8.2M16 7.600l2.8 2.8M13.6 10l2 2" /></>,
   audit: <><path d="M6 3.5h8.5L19 8v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1-1.5z" /><path d="M14 3.8V8.5h4.6M8.5 12.5h7M8.5 16h5" /></>,
+  traces: <><rect x="3.5" y="4.5" width="11" height="3" rx="1.5" /><rect x="7.5" y="10.5" width="10" height="3" rx="1.5" /><rect x="11.5" y="16.5" width="9" height="3" rx="1.5" /><path d="M5.5 7.5V12h2M9.5 13.5V18h2" /></>,
   quality: <><path d="M4 17.5a8.5 8.5 0 1 1 16 0" /><path d="m12 14.5 4-4.5" />{dot(12, 14.8)}<path d="M7.5 20.5h9" /></>,
   marketplace: <><path d="M4.5 10v9a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-9" /><path d="M3 8.5 5 4h14l2 4.500a2.25 2.25 0 0 1-4.5.300 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0A2.25 2.25 0 0 1 3 8.500z" /><path d="M10 20.5v-5h4v5" /></>,
   system: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
