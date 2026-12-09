@@ -12,7 +12,7 @@ Context Gateway reads the variables below itself. Anything else comes in through
 | `GATEWAY_VALUES` | `./values.yaml` if present | Configuration file, same as `-c`, or the text of `values.yaml` itself. In the image, `/app/values.yaml`. The containerd deploy sets it from the repository variable of the same name |
 | `DATA_DIR` | `./.cx` beside the config file | Where paths under `.cx/` in `values.yaml` resolve. `/data` in the image |
 | `HOST` | `0.0.0.0` | Listen address of `cx serve` |
-| `PORT` | `8080` | Listen port of `cx serve` |
+| `PORT` | `8080` | Listen port of `cx serve`. With the image, set it and publish the same port: `-e PORT=80 -p 80:80` |
 | `GATEWAY_TOKEN` | none | Token for `cx conformance` |
 | `GATEWAY_RESTRICTED_TOKEN` | none | Narrower token for the isolation checks of `cx conformance` |
 

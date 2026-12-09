@@ -35,8 +35,9 @@ jobs:
           BLOB_URL: ${{ secrets.BLOB_URL }}
           BLOB_ACCESS_KEY: ${{ secrets.BLOB_ACCESS_KEY }}
           BLOB_SECRET_KEY: ${{ secrets.BLOB_SECRET_KEY }}
+          PORT: ${{ vars.PORT }}
         run: |
-          for name in DB_DSN QDRANT_URL QDRANT_API_KEY BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY; do
+          for name in DB_DSN QDRANT_URL QDRANT_API_KEY BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY PORT; do
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
           done | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/contextgw.env'
 

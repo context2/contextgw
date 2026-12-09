@@ -7,6 +7,9 @@ image=$1
 name=contextgw
 env_file=/etc/contextgw/contextgw.env
 config_file=/etc/contextgw/values.yaml  # the deploy's GATEWAY_VALUES variable; none means the image's own values.yaml
+port=$(sed -n 's/^PORT=//p' "$env_file" 2>/dev/null | tail -1 || true)  # the deploy's PORT variable; none means 8080
+port=${port:-8080}
+[[ "$port" =~ ^[0-9]+$ ]] || { echo "PORT must be a number, not '$port'" >&2; exit 1; }
 token_ttl=315360000  # ten years: the gateway requires an expiry, so this is as close to none as it gets
 auth=""
 if [ ! -t 0 ]; then IFS= read -r auth || true; fi  # user:token for a private registry, on standard input
@@ -51,10 +54,10 @@ else
 fi
 
 for _ in $(seq 120); do
-  if curl -fsS http://127.0.0.1:8080/cx/v1/health >/dev/null 2>&1; then break; fi
+  if curl -fsS "http://127.0.0.1:$port/cx/v1/health" >/dev/null 2>&1; then break; fi
   sleep 2
 done
-curl -fsS http://127.0.0.1:8080/cx/v1/health >/dev/null
+curl -fsS "http://127.0.0.1:$port/cx/v1/health" >/dev/null
 
 token=$(ctr tasks exec --exec-id "token-$(date +%s)-$RANDOM" "$name" cx token me --group admins --ttl "$token_ttl")
 printf 'status=%s\ndigest=%s\ntoken=%s\n' "$status" "$digest" "$token" >&3

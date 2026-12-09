@@ -18,7 +18,7 @@ Each run:
 - A self-hosted runner, with the label `self-hosted`.
 - containerd with `ctr`, and `curl`.
 - The runner's user has passwordless `sudo`.
-- The container uses the host network: the gateway listens on port 8080, and Valkey, NATS and OPA on `127.0.0.1`
+- The container uses the host network: the gateway listens on port 8080, or on the `PORT` variable below, and Valkey, NATS and OPA on `127.0.0.1`
   ports 6379, 4222 and 8181. Those ports must be free.
 - Logs go to `/var/log/contextgw.log`.
 
@@ -38,6 +38,7 @@ Without `BLOB_*`, `/data` lives in the container and is lost when the image is u
 
 | Variable | Value |
 |---|---|
+| `PORT` | The port the gateway listens on, optional. The default is 8080. The host network is shared, so the port must be free. A port below 1024 needs `sysctl net.ipv4.ip_unprivileged_port_start=80` (or lower) on the host, because the container does not run as root. |
 | `GATEWAY_VALUES` | The text of your `values.yaml`, optional. Without it the image's own `values.yaml` applies. |
 
 Change the variable, then run the deploy: the gateway is replaced only when the image or this text changed. Variables are not secret and appear in the workflow's settings, so write secrets in it as `env:NAME` and keep their values in the repository secrets and the environment file.
