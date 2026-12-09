@@ -7,7 +7,7 @@ from http import HTTPStatus
 from typing import Protocol
 from uuid import uuid4
 
-VERSION = "0.0.8"  # this product
+VERSION = "0.0.9"  # this product
 ISO = "%Y-%m-%dT%H:%M:%SZ"  # timestamp format of stored metadata, always UTC
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,

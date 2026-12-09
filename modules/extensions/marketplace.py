@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import site
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,24 @@ TTL = 60.0  # seconds the marketplace index is cached
 STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "cx-modules.json"  # installed modules, with locks
 BUNDLED = Path(sys.prefix) / "share" / "contextgw" / "marketplace"  # the image's own modules
 _index: dict = {}
+
+
+def ensure_path() -> None:
+    """Make the folder modules install into exist and be searched by this process. Python searches the user site
+    only when it existed at startup, so on a fresh data volume the first install would land where nothing looks."""
+    if not (site.ENABLE_USER_SITE and os.environ.get("PYTHONUSERBASE")):  # the image installs modules for its user
+        return
+    folder = site.getusersitepackages()
+    try:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        log.warning("cannot create %s for modules: %s", folder, type(e).__name__)
+        return
+    if folder not in sys.path:
+        site.addsitedir(folder)
+    importlib.invalidate_caches()
+
+ensure_path()
 
 
 def _norm(name: str) -> str:
@@ -197,6 +216,7 @@ def state() -> dict:
 
 def _save(found: dict) -> None:
     try:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n")
     except OSError as e:  # the module is installed; only the record of its lock is lost
         log.warning("could not record installed modules in %s: %s", STATE, type(e).__name__)
@@ -244,8 +264,9 @@ def _has(name: str) -> bool:
 # Install, update and uninstall
 
 def pip(*args: str) -> None:
+    ensure_path()
     done = subprocess.run([sys.executable, "-m", "pip", *args], capture_output=True, text=True, timeout=900)
-    importlib.invalidate_caches()
+    ensure_path()
     if done.returncode:
         tail = SecretsRedaction().apply(done.stderr.strip()[-600:])[0]  # pip output can echo index credentials
         raise CXError("unavailable", f"pip failed: {tail}")
@@ -306,6 +327,8 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
     held = state()
     held[name] = {"version": version, "lock": lock or []}
     _save(held)
+    if not installed(name):  # pip succeeded but the gateway cannot load it: say so, not "installed"
+        raise CXError("unavailable", f"'{name}' {version} was installed but cannot be loaded; restart the gateway")
     return {"extra": name, "version": version, "previous": before, "packages": entry.get("requires", []),
             "pinned": lock is not None, "installed": installed(name), "restart_required": restart}
 

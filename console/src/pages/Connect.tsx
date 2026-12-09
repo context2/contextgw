@@ -173,11 +173,11 @@ curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $GATEW
         <CodeBlock code={`curl -s ${origin}/cx/v1/augment \\
   -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" \\
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
-        {say('Or, with an upstream LLM set, use CXT2 as an OpenAI base URL:')}
+        {say('Or, with an upstream LLM set, use Context Gateway as an OpenAI base URL:')}
         <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=$GATEWAY_TOKEN`} />
       </>)}
       {pane('a2a', <>
-        {say(<>For agents that delegate over Agent2Agent. CXT2 publishes an agent card and answers <Code>message/send</Code>.</>)}
+        {say(<>For agents that delegate over Agent2Agent. Context Gateway publishes an agent card and answers <Code>message/send</Code>.</>)}
         <CodeBlock code={`curl -s ${origin}/.well-known/agent-card.json
 
 curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{

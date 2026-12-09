@@ -28,6 +28,7 @@ def env(cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(market, "published", lambda cfg: published)
     monkeypatch.setattr(market.resilience, "request", lambda method, url, **_: SimpleNamespace(content=WHEEL))
     monkeypatch.setattr(market, "STATE", tmp_path / "cx-modules.json")
+    monkeypatch.setattr(market, "installed", lambda name: True)  # pip is not run, so nothing is really importable
     calls = []
     monkeypatch.setattr(subprocess, "run",
                         lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
@@ -53,6 +54,12 @@ def test_pins_for_another_platform_do_not_clash(env):
     elsewhere = 'httpx-extra==2.0 ; sys_platform == "plan9" --hash=sha256:x'
     env.state.write_text(json.dumps({"slack": {"version": "0.1.0", "lock": [elsewhere]}}))
     assert market.install(env.cfg, "notion")["version"] == "0.2.0"
+
+
+def test_an_install_the_gateway_cannot_load_is_an_error_not_a_success(env, monkeypatch):
+    monkeypatch.setattr(market, "installed", lambda name: False)
+    with pytest.raises(CXError, match="cannot be loaded"):
+        market.install(env.cfg, "notion")
 
 
 def test_update_installs_only_a_newer_fitting_version(env, monkeypatch):

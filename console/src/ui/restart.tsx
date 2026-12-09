@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Group, Loader, Modal, Text } from '@mantine/core';
+import { Alert, Button, Group, Loader, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { api } from '../api';
 import { RefreshCw } from '../icons';
+import { Dialog } from '../ui';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -31,20 +32,19 @@ export function RestartBanner({ children, seconds = 120 }: { children: React.Rea
           <Button size="xs" variant="default" leftSection={<RefreshCw size={13} />} onClick={() => setState('ask')}>Restart</Button>
         </Group>
       </Alert>
-      <Modal opened={state !== null} onClose={() => state === 'ask' && setState(null)} withCloseButton={state === 'ask'}
-        closeOnClickOutside={state === 'ask'} title={state === 'waiting' ? 'Restarting' : 'Restart the gateway?'} size="sm">
-        {state === 'waiting' ? (
-          <Group gap="sm"><Loader size="sm" /><Text size="sm" c="dimmed">Waiting for it to come back.</Text></Group>
-        ) : (
+      <Dialog opened={state !== null} onClose={() => state === 'ask' && setState(null)} busy={state === 'waiting'} icon={<RefreshCw size={22} />}
+        title={state === 'waiting' ? 'Restarting' : 'Restart the gateway?'}
+        subtitle={state === 'waiting' ? 'Waiting for it to come back' : 'Agents get errors for a few seconds'}
+        footer={state === 'waiting' ? <Loader size="sm" /> : (
           <>
-            <Text size="sm" c="dimmed">Agents get errors for a few seconds while it restarts.</Text>
-            <Group justify="flex-end" mt="xl" gap={8}>
-              <Button variant="default" onClick={() => setState(null)}>Cancel</Button>
-              <Button onClick={restart}>Restart</Button>
-            </Group>
+            <Button variant="default" onClick={() => setState(null)}>Cancel</Button>
+            <Button onClick={restart}>Restart</Button>
           </>
-        )}
-      </Modal>
+        )}>
+        <Text size="sm" c="dimmed">
+          {state === 'waiting' ? 'This page reloads when the gateway answers again.' : 'The gateway stops and starts again. Requests in flight fail.'}
+        </Text>
+      </Dialog>
     </>
   );
 }

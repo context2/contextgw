@@ -25,14 +25,14 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 
 ## The image
 
-`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.8`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
+`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.9`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
 
 - It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
 - It listens on port 8080. Container arguments are passed to `cx` (default `serve`).
 - `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow` are set. Override each to use an external service.
 - The policies from `deploy/opa` are at `/etc/contextgw/opa`. Mount your own over it to change them.
-- The configuration is `/app/cx.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_CONFIG`. See [Your own cx.yaml](#your-own-cxyaml).
+- The configuration is `/app/cx.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_CONFIG`, or put its text in `CX_CONFIG`. See [Your own cx.yaml](#your-own-cxyaml).
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
 
 ```bash
@@ -43,7 +43,7 @@ docker run -d --name contextgw -p 8080:8080 \
   -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
   -e BLOB_ACCESS_KEY=*** \
   -e BLOB_SECRET_KEY=*** \
-  ghcr.io/context2/contextgw:0.0.8
+  ghcr.io/context2/contextgw:0.0.9
 ```
 
 The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
@@ -71,7 +71,7 @@ The image's `cx.yaml` sets only the development identity, `admin` and the sample
 docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN=... -e QDRANT_URL=... -e QDRANT_API_KEY=... \
   -v "$PWD/cx.yaml:/app/cx.yaml:ro" \
-  ghcr.io/context2/contextgw:0.0.8
+  ghcr.io/context2/contextgw:0.0.9
 ```
 
 Or mount it elsewhere and set `GATEWAY_CONFIG`: `-v "$PWD/cx.yaml:/config/cx.yaml:ro" -e GATEWAY_CONFIG=/config/cx.yaml`.
@@ -116,4 +116,4 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.0.8. APIs and configuration may change before 1.0.
+Context Gateway is at version 0.0.9. APIs and configuration may change before 1.0.

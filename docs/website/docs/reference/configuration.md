@@ -7,8 +7,11 @@ One YAML file, `cx.yaml`, declares the spaces, the identity provider and each pl
 ## Which file is used
 
 1. The file given with `-c` / `--config` or `GATEWAY_CONFIG`.
-2. Otherwise `./cx.yaml`, if it exists.
-3. Otherwise the built-in defaults.
+2. Otherwise the YAML text in the `CX_CONFIG` environment variable, if it is not empty. Relative paths in it resolve against the working directory.
+3. Otherwise `./cx.yaml`, if it exists.
+4. Otherwise the built-in defaults.
+
+A configuration that cannot be read stops the gateway with the problem on standard error. `cx check` does the same reading and exits, so a deploy can test a configuration first.
 
 ## Value rules
 
@@ -167,7 +170,7 @@ use `[group:admins]`. A file without the key closes the admin API.
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
-| `allow_install` | `true` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
+| `allow_install` | `true` | Let admins install, update and uninstall modules from the console. The module is downloaded from the marketplace, checked and installed on the gateway's host |
 | `marketplace` | none | URL of a module marketplace. Unset, modules install from the one built into the image |
 | `marketplace_key` | none | PEM public key the marketplace index must be signed with |
 | `marketplace_offline` | `false` | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |

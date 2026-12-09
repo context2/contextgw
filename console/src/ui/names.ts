@@ -7,7 +7,7 @@ const WORDS: Record<string, string> = {
   gpu: 'GPU', s3: 'S3', gcs: 'GCS', sqlite: 'SQLite', postgres: 'PostgreSQL', pgvector: 'pgvector', github: 'GitHub',
   gitlab: 'GitLab', openai: 'OpenAI', otel: 'OpenTelemetry', onnx: 'ONNX', bm25: 'BM25', ner: 'NER', dlp: 'DLP',
   sharepoint: 'SharePoint', onedrive: 'OneDrive', gdrive: 'Google Drive', servicenow: 'ServiceNow', mongodb: 'MongoDB', mysql: 'MySQL',
-  yaml: 'YAML', toml: 'TOML', jira: 'Jira', ocrmypdf: 'OCRmyPDF', rag: 'RAG', cx: 'CXT2', ml: 'ML', jsonl: 'JSONL',
+  yaml: 'YAML', toml: 'TOML', jira: 'Jira', ocrmypdf: 'OCRmyPDF', rag: 'RAG', ml: 'ML', jsonl: 'JSONL',
 };
 const MINOR = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 

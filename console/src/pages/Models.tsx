@@ -50,7 +50,7 @@ export default function ModelsPage() {
   const [tried, setTried] = useState(false);
   useEffect(() => { if (view.data) setD(draftOf(view.data)); }, [view.data]);
 
-  const description = 'The models CXT2 uses to index, search and answer. Changes apply at once, except the embedding model.';
+  const description = 'The models the gateway uses to index, search and answer. Changes apply at once, except the embedding model.';
   if (!view.data || !d) {
     return <Page title="Models" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <Skeleton height={400} radius="md" />}</Page>;
   }

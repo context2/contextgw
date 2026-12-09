@@ -36,6 +36,17 @@ jobs:
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
           done | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/contextgw.env'
 
+      - name: Configuration
+        env:
+          CX_CONFIG: ${{ vars.CX_CONFIG }}
+        run: |
+          # The CX_CONFIG repository variable is the text of cx.yaml. Without it the image's own cx.yaml applies.
+          if [ -n "${CX_CONFIG//[[:space:]]/}" ]; then
+            printf '%s\n' "$CX_CONFIG" | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/cx.yaml'
+          else
+            sudo rm -f /etc/contextgw/cx.yaml
+          fi
+
       - name: Run or update contextgw
         id: deploy
         env:
