@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-09
+
+### Changed
+- Notifications have a colored edge, a plain colored icon, a bold title, a thin bar that counts down to closing and
+  pauses while the pointer is over it, and they slide in. They respect reduced motion.
+- Buttons are one family: solid for the main action, quiet outlines for the rest, and a destructive action is an outline
+  that turns red. Every button has the same corner radius, a hover state, a pressed state and a visible keyboard focus ring.
+- Disabled buttons fade instead of changing color.
+- Dialogs, menus and popovers share one corner radius.
+
 ## [0.1.1] - 2026-12-09
 
 ### Changed
@@ -202,7 +212,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/context2/contextgw/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/context2/contextgw/compare/v0.1.0-1...v0.1.1
 [0.1.0-1]: https://github.com/context2/contextgw/compare/v0.1.0...v0.1.0-1
 [0.1.0]: https://github.com/context2/contextgw/compare/v0.0.9...v0.1.0

@@ -365,7 +365,9 @@ const TOAST = { success: ['green', <CircleCheck key="ok" size={18} />], error: [
 /** The console's one notification: a colored icon, a title when there is one, and a close button. Errors stay longer. */
 export function toast(kind: ToastKind, message: string, title?: string) {
   const [color, icon] = TOAST[kind];
-  notifications.show({ title: title ?? TITLE[kind], message, color, icon, autoClose: kind === 'error' ? 10000 : 4000, className: 'toast' });
+  const ms = kind === 'error' ? 10000 : 4000;
+  notifications.show({ title: title ?? TITLE[kind], message, color, icon, autoClose: ms, className: `toast toast-${kind}`,
+    style: { '--toast-ms': `${ms}ms` } as CSSProperties });
 }
 export const announce = (message: string) => toast('success', message);
 
