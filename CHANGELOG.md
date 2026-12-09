@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   readable text and a small close button.
 - Installing or updating a module from the Marketplace or the Modules page starts at once, with the button showing
   progress, and ends in a notification. There is no dialog to confirm first.
-- The expanded desktop menu uses the same icons as the collapsed rail.
+- The desktop menu expands and collapses with a round handle on its edge, and the expanded menu uses the same icons as the
+  collapsed rail.
 
 ### Added
 - A module's page in the Marketplace has an Uninstall module button; it asks before it removes anything.
@@ -32,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - On a phone or a narrow window the rail becomes a hamburger menu: one drawer with every section and its pages.
-- On a desktop the menu button at the top of the rail expands it into the full menu, with every section and page named,
+- On a desktop a round handle on the menu's edge expands the rail into the full menu, with every section and page named,
   and collapses it again. The choice is remembered.
 - `GATEWAY_VALUES` holds a file or the text of `values.yaml` itself.
 - The `deploy` workflow passes the repository variable `PORT` to the gateway, and its health check follows it.

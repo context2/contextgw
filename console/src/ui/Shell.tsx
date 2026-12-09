@@ -3,7 +3,7 @@ import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { session } from '../api';
-import { BookOpen, ChevronDown, LogOut, Menu2, Moon, PanelLeftClose, Sun, X } from '../icons';
+import { BookOpen, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Moon, Sun, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -39,16 +39,16 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
       </a>
     </Tooltip>
   );
+  const edge = (
+    <button type="button" className="side-toggle" aria-label={wide ? 'Collapse the menu' : 'Expand the menu'} aria-expanded={wide} onClick={toggle}>
+      {wide ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+    </button>
+  );
   if (wide) {
     return (
+      <div className="side">
       <nav className="rail-full" aria-label="Console">
         <RailGradient />
-        <div className="rail-full-head">
-          <span>Menu</span>
-          <Tooltip label="Collapse the menu" position="right" openDelay={80}>
-            <ActionIcon variant="subtle" color="gray" aria-label="Collapse the menu" aria-expanded onClick={toggle}><PanelLeftClose size={18} /></ActionIcon>
-          </Tooltip>
-        </div>
         {props.groups.map((g) => (
           <div key={g.id} role="group" aria-label={g.label || 'Home'} className="menu-group">
             {g.label && <h3>{g.label}</h3>}
@@ -60,16 +60,14 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
           </div>
         ))}
       </nav>
+      {edge}
+      </div>
     );
   }
   return (
+    <div className="side">
     <nav className="rail" aria-label="Console">
       <RailGradient />
-      <div className="rail-group">
-        <Tooltip label="Expand the menu" position="right" offset={10} openDelay={80}>
-          <button type="button" className="rail-item" aria-label="Expand the menu" aria-expanded={false} onClick={toggle}><Menu2 size={20} /></button>
-        </Tooltip>
-      </div>
       {props.groups.map((g) => {
         const pages = props.pages.filter((p) => p.group === g.id && p.id !== FOOT && !FOLDED.includes(p.id));
         return pages.length > 0 && <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>{pages.map(item)}</div>;
@@ -96,6 +94,8 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
         </Menu>
       </div>
     </nav>
+    {edge}
+    </div>
   );
 }
 
