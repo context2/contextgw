@@ -6,6 +6,15 @@ RUN pnpm install --frozen-lockfile
 COPY console ./
 RUN pnpm build
 
+# Every marketplace module, built and locked once on the build machine, so the image installs modules by itself.
+FROM --platform=$BUILDPLATFORM python:3.14-slim AS modules
+WORKDIR /src
+RUN pip install --no-cache-dir httpx
+COPY pyproject.toml ./
+COPY modules ./modules
+COPY scripts/modules.py ./scripts/
+RUN python scripts/modules.py bundle /marketplace
+
 FROM valkey/valkey:8.1 AS valkey
 FROM nats:2.11 AS nats
 FROM openpolicyagent/opa:1.23.0-static AS opa
@@ -22,11 +31,9 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY modules ./modules
 RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats]"
-# Marketplace modules baked in at build time: --build-arg CX_MODULES="sharepoint,s3" --build-arg MARKETPLACE_URL=https://...
-# --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)". Modules installed from the console go to /data instead.
+COPY --from=modules /marketplace /usr/local/share/contextgw/marketplace
+# Modules installed at build time: --build-arg CX_MODULES="sharepoint,s3". Those installed from the console go to /data.
 ARG CX_MODULES=""
-ARG MARKETPLACE_URL=""
-ARG MARKETPLACE_PUBLIC_KEY=""
 RUN for module in $(echo "$CX_MODULES" | tr ',' ' '); do cx module install "$module" || exit 1; done
 COPY cx.yaml ./
 COPY examples ./examples

@@ -2,10 +2,11 @@
 """Marketplace modules on this gateway: what is published, installed and in use, and installing, updating and
 uninstalling them. The console and `cx module` both use it.
 
-Modules come only from the configured marketplace. Its index must be signed by the configured key and unexpired; a
-module's wheel must match the sha256 the index gives; and its dependencies install from the index's lock, exact
-versions with their hashes (`pip --require-hashes --no-deps`), so a changed package on PyPI cannot ride in on a signed
-module. At startup, an installed module whose `requires_cx` this gateway does not meet is blocked from loading."""
+Modules come only from the configured marketplace or, with none configured, from the one built into the image. A
+configured marketplace's index must be signed by the configured key and unexpired; the image's is trusted as the image
+itself is. A module's wheel must match the sha256 the index gives; and its dependencies install from the index's lock,
+exact versions with their hashes (`pip --require-hashes --no-deps`), so a changed package on PyPI cannot ride in on a
+listed module. At startup, an installed module whose `requires_cx` this gateway does not meet is blocked."""
 
 import base64
 import hashlib
@@ -43,6 +44,7 @@ PACKAGE = "cx"  # this gateway's distribution
 PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<name>
 TTL = 60.0  # seconds the marketplace index is cached
 STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "cx-modules.json"  # installed modules, with locks
+BUNDLED = Path(sys.prefix) / "share" / "contextgw" / "marketplace"  # the image's own modules
 _index: dict = {}
 
 
@@ -138,13 +140,27 @@ def uses(cfg: Config, name: str) -> list[str]:
 
 # The signed index
 
+def source(cfg: Config) -> str:
+    """Where modules come from: the configured marketplace, else the image's own, else nowhere."""
+    if cfg.console_marketplace:
+        return cfg.console_marketplace.rstrip("/")
+    return str(BUNDLED) if (BUNDLED / "index.json").exists() else ""
+
+
+def fetch(url: str, path: str, timeout: float = 10) -> bytes:
+    if url == str(BUNDLED):
+        return (BUNDLED / path).read_bytes()
+    return resilience.request("GET", f"{url}/{path}", timeout=timeout).content
+
+
 def signed_index(url: str, key: str | None) -> dict:
-    """The index, only if signed by the configured key, unexpired and no older than the one last seen."""
-    if not key:
-        raise ValueError("console.marketplace_key is not set")
-    body = resilience.request("GET", f"{url}/index.json", timeout=10).content
-    signature = resilience.request("GET", f"{url}/index.json.sig", timeout=10).content
-    load_pem_public_key(key.encode()).verify(base64.b64decode(signature), body)
+    """The index, only if signed by the configured key, unexpired and no older than the one last seen. The image's
+    own index needs no signature."""
+    body = fetch(url, "index.json")
+    if url != str(BUNDLED):
+        if not key:
+            raise ValueError("console.marketplace_key is not set")
+        load_pem_public_key(key.encode()).verify(base64.b64decode(fetch(url, "index.json.sig")), body)
     index = json.loads(body)
     if datetime.fromisoformat(index["expires"]) <= datetime.now(UTC):
         raise ValueError("expired")
@@ -155,7 +171,7 @@ def signed_index(url: str, key: str | None) -> dict:
 
 def published(cfg: Config) -> dict:
     """The marketplace's modules and versions, cached for a minute; empty without a marketplace or a valid index."""
-    url = (cfg.console_marketplace or "").rstrip("/")
+    url = source(cfg)
     if not url:
         return {}
     if _index.get("url") == url and time.monotonic() - _index["at"] < TTL:
@@ -247,7 +263,8 @@ def _unload(name: str) -> bool:
 
 def install(cfg: Config, name: str, version: str | None = None) -> dict:
     """Install, or update to, one published version of a module: the newest that fits this gateway by default."""
-    if not cfg.console_marketplace:
+    url = source(cfg)
+    if not url:
         raise CXError("invalid_request", "modules install only from a marketplace; set console.marketplace and "
                       "console.marketplace_key")
     versions = published(cfg).get(name, {}).get("versions", {})
@@ -269,8 +286,7 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
                    for pkg, ver in _pins(lock).items() if pkg in others and others[pkg][1] != ver]
         if clashes:
             raise CXError("invalid_request", f"'{name}' {version} needs {', '.join(clashes)}")
-    url = cfg.console_marketplace.rstrip("/")
-    data = resilience.request("GET", f"{url}/{entry['file']}", timeout=60).content
+    data = fetch(url, entry["file"], timeout=60)
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
         raise CXError("unavailable", f"'{name}' {version} does not match the marketplace index; not installed")
     before = installed_version(name)

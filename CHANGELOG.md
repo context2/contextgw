@@ -7,11 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-09
+
 ### Added
 - `GET /cx/v1/health/live` and `GET /cx/v1/health/ready`. Readiness answers 503 while PostgreSQL or Qdrant is
   unreachable; the Kubernetes probes and the Compose health check use them.
 - `cx store check` compares Qdrant with PostgreSQL: vectors with no row, rows with no vector and vectors with the wrong
   spaces or grants. `--repair` fixes them, and rebuilds a lost Qdrant collection from PostgreSQL.
+- `/data` can live in an S3-compatible bucket (Amazon S3, Cloudflare R2, MinIO, Google Cloud Storage): set
+  `BLOB_URL`, `BLOB_ACCESS_KEY` and `BLOB_SECRET_KEY`. The bucket holds `contextgw/data/` and `contextgw/modules/`
+  (modules installed from the console). The container copies it in at start and each change back within seconds.
+- The image carries every marketplace module, built and locked when the image is built, so the console installs
+  modules with no marketplace to set up. A configured `console.marketplace` still takes precedence.
+
+### Changed
+- The new mark, two circles and the lens where they meet, in the console header, sign-in page, Overview and favicon.
 
 ## [0.0.4] - 2026-12-09
 
@@ -99,7 +109,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.5...HEAD
+[0.0.5]: https://github.com/context2/contextgw/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/context2/contextgw/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/context2/contextgw/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/context2/contextgw/compare/v0.0.1...v0.0.2

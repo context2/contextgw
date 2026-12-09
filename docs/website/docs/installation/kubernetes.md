@@ -53,8 +53,7 @@ To use an image you built, push it to your registry and add an `images:` entry t
 ```bash
 docker build -t contextgw:local .
 # with connector modules baked in, for example:
-# docker build -t contextgw:local --build-arg CX_MODULES=sharepoint,s3 --build-arg MARKETPLACE_URL=https://modules.example.com \
-#   --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .
+# docker build -t contextgw:local --build-arg CX_MODULES=sharepoint,s3 .
 ```
 
 ## 3. Check it

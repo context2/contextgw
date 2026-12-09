@@ -25,7 +25,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 
 ## The image
 
-`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.4`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
+`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.5`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
 
 - It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
@@ -36,15 +36,57 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
 
 ```bash
-docker run -p 8080:8080 \
-  -e DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw \
+docker run -d --name contextgw -p 8080:8080 \
+  -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
   -e QDRANT_URL=https://qdrant.example.com:6333 \
   -e QDRANT_API_KEY=*** \
-  -v data:/data \
-  ghcr.io/context2/contextgw:0.0.4
+  -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
+  -e BLOB_ACCESS_KEY=*** \
+  -e BLOB_SECRET_KEY=*** \
+  ghcr.io/context2/contextgw:0.0.5
 ```
 
-There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export traces. See [Observability](../administrator/observability.md).
+The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
+`http://localhost:8080/console` and sign in with a token:
+
+```bash
+docker exec contextgw cx token me --group admins
+```
+
+Optional variables:
+
+| Variable | Meaning |
+|---|---|
+| `BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | Keep `/data` in an S3-compatible bucket instead of a volume. See [Data in a bucket](#data-in-a-bucket) |
+| `OTLP_ENDPOINT` | Forward traces through the bundled OpenTelemetry Collector. See [Observability](../administrator/observability.md) |
+| `QDRANT_COLLECTION` | Qdrant collection, default `contextgw` |
+
+Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL or Qdrant is unreachable.
+
+## Data in a bucket
+
+With `BLOB_URL` set, the image keeps its data in an S3-compatible bucket: Amazon S3, Cloudflare R2, MinIO or Google
+Cloud Storage. No volume is needed.
+
+| Variable | Meaning |
+|---|---|
+| `BLOB_URL` | `https://<endpoint>/<bucket>`, for example `https://<account-id>.r2.cloudflarestorage.com/contextgw-data` or `https://s3.ap-southeast-1.amazonaws.com/contextgw-data` |
+| `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | A key with read and write access to that bucket only |
+| `BLOB_REGION` | The signing region. Default: taken from an Amazon S3 URL, else `auto` |
+
+In the bucket:
+
+```text
+contextgw/
+  data/      uploads, the audit log, console settings and development keys
+  modules/   modules installed from the console
+```
+
+At start, the container copies `contextgw/` into `/data`, then copies each change back within five seconds and once
+more when it stops. Model caches stay local and download again on a new container. Keep the bucket private: it
+holds your documents and, with the default identity, the keys that sign tokens.
+
+Run one replica per bucket. Replicas sharing a bucket overwrite each other's files, such as the audit log.
 
 ## Ports
 
@@ -58,4 +100,4 @@ There is no OpenTelemetry Collector in the image. Set `OTLP_ENDPOINT` to export 
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.0.4. APIs and configuration may change before 1.0.
+Context Gateway is at version 0.0.5. APIs and configuration may change before 1.0.

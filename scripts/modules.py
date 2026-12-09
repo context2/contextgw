@@ -1,6 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Build marketplace modules into dist/modules, publish them to Cloudflare R2, and mirror a marketplace for sites
-without internet access: build | check | upload | mirror <url> <folder>.
+"""Build marketplace modules into dist/modules, bundle them into an image, publish them to Cloudflare R2, and mirror
+a marketplace for sites without internet access: build | check | bundle <folder> | upload | mirror <url> <folder>.
 
 modules/marketplace.toml describes every module. A module is an optional extra's requirements, its own code from
 modules/connectors/<name>.py, or both. Code ships only in its module's wheel, never in the cx wheel, so a gateway
@@ -349,6 +349,34 @@ def upload() -> None:
     print(f"Published {len(added)} module versions to r2://{bucket}/{_key('')}")
 
 
+# The image's own marketplace
+
+def bundle(folder: str, locker=lock) -> dict:
+    """Every module, built and locked for Linux on this Python, as a marketplace in `folder`: the image ships it, so
+    gateways install modules with no marketplace to set up. Its index is unsigned; it is trusted as the image is."""
+    out = Path(folder)
+    built = build()
+    python = f"{sys.version_info.major}.{sys.version_info.minor}"
+    linux = [{**p, "python": python} for p in catalog()["defaults"].get("platforms", []) if "linux" in p["marker"]]
+    index = {"modules": {}}
+    for m in built:
+        (out / m["file"]).parent.mkdir(parents=True, exist_ok=True)
+        (out / m["file"]).write_bytes((OUT / m["file"]).read_bytes())
+        try:
+            locked = locker(m["requires"], linux)
+        except SystemExit as e:  # a module this Python cannot install is left out, not the whole image
+            print(f"  left out {m['name']}: {e}")
+            continue
+        entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_cx")}
+        module = index["modules"].setdefault(m["name"], {"latest": m["version"], "versions": {}})
+        module.update({k: m[k] for k in ("title", "description", "provides")})
+        module["versions"][m["version"]] = entry | locked
+    index |= {"updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "expires": "9999-12-31T00:00:00+00:00"}
+    (out / "index.json").write_text(json.dumps(index, indent=2) + "\n")
+    print(f"Bundled {len(index['modules'])} modules into {out}")
+    return index
+
+
 # Mirrors
 
 def mirror(url: str, folder: str, fetch=None) -> int:
@@ -391,7 +419,9 @@ if __name__ == "__main__":
     commands = {"build": lambda: build(record=True), "check": lambda: build(), "upload": upload}
     if len(sys.argv) == 4 and sys.argv[1] == "mirror":
         mirror(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 3 and sys.argv[1] == "bundle":
+        bundle(sys.argv[2])
     elif len(sys.argv) == 2 and sys.argv[1] in commands:
         commands[sys.argv[1]]()
     else:
-        raise SystemExit(f"usage: {sys.argv[0]} build|check|upload, or mirror <marketplace url> <folder>")
+        raise SystemExit(f"usage: {sys.argv[0]} build|check|upload, bundle <folder>, or mirror <url> <folder>")

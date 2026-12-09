@@ -30,9 +30,13 @@ Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` 
 
 The PostgreSQL driver and the Qdrant client are part of the base install, so there are no `postgres` or `qdrant` modules. The `cx[postgres]` and `cx[qdrant]` extras still resolve but are empty.
 
-## Point the gateway at a marketplace
+## Where modules come from
 
-A marketplace is a bucket of versioned module wheels with a signed index. Set it, and the public key its index is signed with:
+The image carries every module, built and locked when the image was built, so the console and `cx module` install them
+with nothing to set up. Each module's dependencies install from PyPI at the exact versions and hashes locked then.
+
+To serve modules of your own instead, point the gateway at a marketplace: a bucket of versioned module wheels with a
+signed index. Set it, and the public key its index is signed with:
 
 ```yaml
 console:
@@ -40,7 +44,7 @@ console:
   marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # the PEM public key that signs the index
 ```
 
-Without a marketplace, modules cannot be installed.
+Outside the image, without a marketplace, modules cannot be installed.
 
 ## Install, update and uninstall
 
@@ -85,13 +89,11 @@ Each module declares the Context Gateway versions it works with (`requires_cx`).
 To ship modules with the image, or where nothing can be installed at runtime, install them when the image is built:
 
 ```bash
-docker build -t contextgw:local \
-  --build-arg CX_MODULES="sharepoint,s3" \
-  --build-arg MARKETPLACE_URL=https://modules.example.com \
-  --build-arg MARKETPLACE_PUBLIC_KEY="$(cat marketplace.pub)" .
+docker build -t contextgw:local --build-arg CX_MODULES="sharepoint,s3" .
 ```
 
-Each one is installed with `cx module install`, so the same signature, sha256, version and lock checks apply.
+Each one is installed with `cx module install` from the modules built into the image, so the same sha256, version and
+lock checks apply.
 
 ## Sites without internet access
 
