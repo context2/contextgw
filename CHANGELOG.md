@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - A Traces icon on the console rail.
 - A manual `deploy` workflow that runs the image on a containerd host through a self-hosted runner and sends an admin
-  token to Google Chat.
+  token, valid for ten years, to Google Chat.
 
 ## [0.0.7] - 2026-12-09
 
