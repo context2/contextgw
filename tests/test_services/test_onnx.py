@@ -6,9 +6,9 @@ import pytest
 
 pytest.importorskip("onnxruntime")
 
-from cx.core import plugins  # noqa: E402
-from cx.core.model import Chunk  # noqa: E402
-from cx.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_RERANKER  # noqa: E402
+from cx.core import plugins
+from cx.core.model import Chunk
+from cx.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_RERANKER
 
 
 def chunk(text: str) -> Chunk:

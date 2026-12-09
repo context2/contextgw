@@ -269,7 +269,7 @@ def test_another_principal_cannot_forget_or_recall_by_id(sctx):
 def test_citations_match_the_results_they_cite(sctx):
     out = sctx.augment(DEV, {"messages": [{"role": "user", "content": "how do I deploy and roll back a service?"}]})
     fenced = next(m["content"] for m in out["body"]["messages"] if m["content"].startswith(PREAMBLE))
-    cited = re.findall(r"^\[(\d+)\] (.*) \((.*)\)", fenced, re.M)
+    cited = re.findall(r"^\[(\d+)\] (.*) \((.*)\)", fenced, re.MULTILINE)
     assert [int(n) for n, _, _ in cited] == list(range(1, len(out["results"]) + 1))
     for (_, title, url), result in zip(cited, out["results"], strict=True):
         assert title == result["metadata"].get("title", result["document_id"])

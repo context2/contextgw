@@ -22,7 +22,7 @@ class SecretsRedaction:
     name = "secrets-redaction"
     flag = "secret_redacted"
     R = "[REDACTED]"
-    patterns = [(re.compile(p), r) for p, r in (
+    patterns = tuple((re.compile(p), r) for p, r in (
         (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----", R),
         (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", R),  # AWS access keys
         (r"\bAIza[0-9A-Za-z_-]{35}\b", R),  # Google API keys
@@ -46,7 +46,7 @@ class SecretsRedaction:
         (r"(?i)\b([a-z][a-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+(@)", rf"\1{R}\2"),  # passwords in connection URLs
         (r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/-]{20,}=*", rf"\1{R}"),
         (r"(?i)\b(api[_-]?key|secret|password|passwd|token)(\s*[:=]\s*)['\"]?[^\s'\"]{6,}['\"]?", rf"\1\2{R}"),
-    )]
+    ))
 
     def apply(self, text: str) -> tuple[str, list[str]]:
         hits = 0
@@ -84,10 +84,10 @@ class PiiRedaction(SecretsRedaction):
 
     name = "pii-redaction"
     flag = "pii_redacted"
-    patterns = [(re.compile(p), SecretsRedaction.R) for p in (
+    patterns = tuple((re.compile(p), SecretsRedaction.R) for p in (
         r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b",  # IBANs
         r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b", r"(?<!\w)\+?\d[\d\s().-]{8,}\d\b", r"\b(?:\d[ -]?){13,16}\b",
-        r"\b\d{3}-\d{2}-\d{4}\b")]
+        r"\b\d{3}-\d{2}-\d{4}\b"))
 
 
 class NetworkPii(SecretsRedaction):
@@ -96,10 +96,10 @@ class NetworkPii(SecretsRedaction):
     name = "network-pii"
     flag = "pii_redacted"
     H = r"[0-9A-Fa-f]{1,4}"
-    patterns = [(re.compile(p), SecretsRedaction.R) for p in (
+    patterns = tuple((re.compile(p), SecretsRedaction.R) for p in (
         r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d|\.\d)",
         rf"(?<![\w:])(?:{H}:){{7}}{H}(?![\w:])",
-        rf"(?<![\w:])(?:{H}(?::{H}){{0,6}}::(?:{H}(?::{H}){{0,6}})?|::{H}(?::{H}){{0,6}})(?![\w:])")]
+        rf"(?<![\w:])(?:{H}(?::{H}){{0,6}}::(?:{H}(?::{H}){{0,6}})?|::{H}(?::{H}){{0,6}})(?![\w:])"))
 
 
 class InvisibleText:
@@ -124,7 +124,8 @@ class MarkupSanitizer:
     opening = re.compile(r"<([a-zA-Z][a-zA-Z0-9]*)([^>]{0,1000})>")
     hides = re.compile(r"(?i)\bstyle\s*=\s*[\"'][^\"']*\b(?:display\s*:\s*none|visibility\s*:\s*hidden)"
                        r"|(?:^|\s)hidden(?:\s|=|/|$)")
-    void = {"br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "source", "track", "wbr"}
+    void = frozenset({"br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "source", "track",
+                      "wbr"})
 
     def _end(self, text: str, m: re.Match) -> int:
         """Where the hidden element opened by `m` ends, counting nested tags of the same name."""
@@ -256,8 +257,7 @@ class Denylist:
         if terms:
             words = sorted(map(str, terms), key=len, reverse=True)
             found.append(r"(?i)(?<!\w)(?:" + "|".join(re.escape(t) for t in words) + r")(?!\w)")
-        for p in patterns or ():
-            found.append(str(p))
+        found.extend(str(p) for p in patterns or ())
         self.rules = []
         for p in found:
             try:

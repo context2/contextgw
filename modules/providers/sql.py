@@ -81,8 +81,9 @@ class PostgresStore(BaseStore):
         """The filters every read applies: the space versions, each grant set, and the caller's filters."""
         content, access = self.content, self.access
         where = [self.members.c.space_id.in_(scope.spaces)]
-        for grants in scope.principals:  # every set must match: the agent's and, when acting for one, the user's
-            where.append(content.c.rid.in_(sa.select(access.c.rid).where(access.c.principal.in_(grants))))
+        # Every set must match: the agent's and, when acting for one, the user's.
+        where.extend(content.c.rid.in_(sa.select(access.c.rid).where(access.c.principal.in_(grants)))
+                     for grants in scope.principals)
         if source := scope.filters.get("source"):
             where.append(content.c.meta["source"].as_string().in_(source))
         if after := scope.filters.get("updated_after"):

@@ -9,7 +9,7 @@ from semantic_text_splitter import TextSplitter
 from cx.core.model import Chunk, SourceDocument
 
 _DEFINITION = re.compile(r"^(?:async\s+def|def|class|func|function|fn|export\s+\w+|public|private|interface|type)\b",
-                         re.M)
+                         re.MULTILINE)
 
 
 def chunk_id(space_id: str, document_id: str, seq: int) -> str:
