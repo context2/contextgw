@@ -13,7 +13,7 @@ cx [-c FILE] [COMMAND] [ARGS] [OPTIONS]
 
 | Option | Environment | Meaning |
 |---|---|---|
-| `-c`, `--config FILE` | `GATEWAY_CONFIG` | Configuration file. Without it, `./cx.yaml` if present, else the [built-in defaults](./configuration.md#without-a-configuration-file) |
+| `-c`, `--config FILE` | `GATEWAY_CONFIG` | Configuration file. Without it, the YAML text in `CX_CONFIG`, else `./cx.yaml` if present, else the [built-in defaults](./configuration.md#without-a-configuration-file) |
 | `--help` | | Show help |
 
 Put `-c` before the command: `cx -c path/to/cx.yaml serve`. Running `cx` with no command serves.

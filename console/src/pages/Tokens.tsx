@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Badge, Button, Group, Modal, SegmentedControl, Select, Skeleton, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, SegmentedControl, Select, Skeleton, Text } from '@mantine/core';
 import { KeyRound, Plus, RefreshCw, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import {
+  Dialog,
   CodeBlock, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Section, TimeAgo, notify, useGo,
   useListing,
 } from '../ui';
@@ -129,24 +130,23 @@ export function TokensSection() {
             </ListShell>
           )}
 
-      <Modal opened={!!renewing} onClose={() => setRenewing(null)} title={`Renew token for ${renewing?.subject ?? ''}`} size="sm">
-        <Stack gap="md">
-          <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
-          <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
-          <Group justify="flex-end" gap={8}>
-            <Button variant="default" onClick={() => setRenewing(null)}>Cancel</Button>
+      <Dialog opened={!!renewing} onClose={() => setRenewing(null)} busy={busy} icon={<KeyRound size={22} />}
+        title={`Renew token for ${renewing?.subject ?? ''}`} subtitle="A new token replaces this one"
+        footer={(
+          <>
+            <Button variant="default" disabled={busy} onClick={() => setRenewing(null)}>Cancel</Button>
             <Button loading={busy} onClick={() => renewing && renew(renewing)}>Renew</Button>
-          </Group>
-        </Stack>
-      </Modal>
+          </>
+        )}>
+        <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
+        <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
+      </Dialog>
 
-      <Modal opened={!!made} onClose={() => setMade(null)} title="Copy the new token" size="lg">
-        <Stack gap="md">
-          <Alert color="yellow" variant="light">Shown only once. The old token no longer works.</Alert>
-          {made && <CodeBlock code={made.token} style={{ wordBreak: 'break-all' }} />}
-          <Group justify="flex-end"><Button onClick={() => setMade(null)}>Done</Button></Group>
-        </Stack>
-      </Modal>
+      <Dialog opened={!!made} onClose={() => setMade(null)} size="lg" icon={<KeyRound size={22} />} title="Copy the new token"
+        subtitle={made?.subject} footer={<Button onClick={() => setMade(null)}>Done</Button>}>
+        <Alert color="yellow" variant="light">Shown only once. The old token no longer works.</Alert>
+        {made && <CodeBlock code={made.token} style={{ wordBreak: 'break-all' }} />}
+      </Dialog>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Section>
   );

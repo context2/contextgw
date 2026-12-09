@@ -1,10 +1,12 @@
 #!/bin/bash
-# Runs as root on the containerd host: replaces the contextgw container only when the image changed, then mints a token.
+# Runs as root on the containerd host: replaces the contextgw container only when the image or its configuration
+# changed, then mints a token. The configuration, when there is one, is passed to the gateway as CX_CONFIG.
 set -euo pipefail
 
 image=$1
 name=contextgw
 env_file=/etc/contextgw/contextgw.env
+config_file=/etc/contextgw/cx.yaml  # the deploy's CX_CONFIG variable; none means the image's own cx.yaml
 token_ttl=315360000  # ten years: the gateway requires an expiry, so this is as close to none as it gets
 auth=""
 if [ ! -t 0 ]; then IFS= read -r auth || true; fi  # user:token for a private registry, on standard input
@@ -23,16 +25,27 @@ stop() {
 
 ctr images pull ${auth:+--user "$auth"} "$image" >/dev/null
 digest=$(ctr images ls "name==$image" | awk 'NR == 2 {print $3}')
+config_hash=none
+config_args=()
+if [ -s "$config_file" ]; then
+  config_hash=$(sha256sum "$config_file" | cut -c1-16)
+  config_args=(--env "CX_CONFIG=$(cat "$config_file")")
+  # A configuration the gateway cannot read stops the deploy here, while the old container still runs
+  ctr run --rm "${config_args[@]}" "$image" "check-$$" cx check || { echo "CX_CONFIG is not a valid configuration; nothing was changed"; exit 1; }
+fi
 running=$(ctr containers info "$name" 2>/dev/null | grep -o '"contextgw.digest": "[^"]*"' | cut -d'"' -f4 || true)
 
-if [ "$running" = "$digest" ] && [ "$(state)" = RUNNING ]; then
+running_config=$(ctr containers info "$name" 2>/dev/null | grep -o '"contextgw.config": "[^"]*"' | cut -d'"' -f4 || true)
+
+if [ "$running" = "$digest" ] && [ "$running_config" = "$config_hash" ] && [ "$(state)" = RUNNING ]; then
   status=unchanged
-  echo "$name already runs $image ($digest)"
+  echo "$name already runs $image ($digest) with this configuration"
 else
   status=updated
   stop
   if ctr containers info "$name" >/dev/null 2>&1; then ctr containers delete "$name"; fi
-  ctr run --detach --net-host --env-file "$env_file" --label "contextgw.digest=$digest" \
+  ctr run --detach --net-host --env-file "$env_file" ${config_args[@]+"${config_args[@]}"} \
+    --label "contextgw.digest=$digest" --label "contextgw.config=$config_hash" \
     --log-uri file:///var/log/contextgw.log "$image" "$name"
   echo "$name started from $image ($digest)"
 fi

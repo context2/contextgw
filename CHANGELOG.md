@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9] - 2026-12-09
+
+### Added
+- `CX_CONFIG`: the text of `cx.yaml` as an environment variable, used when `-c` and `GATEWAY_CONFIG` are not given.
+- `cx check` reads the configuration and exits.
+- The `deploy` workflow applies the repository variable `CX_CONFIG`: it checks the text in a throwaway container, passes
+  it to the gateway, and replaces the running container when the image or the configuration changed.
+
+### Changed
+- Every console popup shares one dialog: icon and title, a summary of what will happen, the error and a Retry inside the
+  dialog, and no closing while it works. The module install, update and uninstall dialogs say what a module adds and needs.
+- Console text no longer says "CXT2 runs" or mentions pip.
+
+### Fixed
+- A module installed on a new data volume was not importable until the gateway restarted. The folder modules install
+  into is made and searched before the first install, and the record of installed modules is written into it.
+- Installing a module reports an error, instead of success, when the gateway cannot load it afterwards.
+
 ## [0.0.8] - 2026-12-09
 
 ### Added
@@ -132,7 +150,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.8...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.9...HEAD
+[0.0.9]: https://github.com/context2/contextgw/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/context2/contextgw/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/context2/contextgw/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/context2/contextgw/compare/v0.0.5...v0.0.6

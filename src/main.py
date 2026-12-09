@@ -19,16 +19,27 @@ state: dict[str, Config] = {}
 ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="GATEWAY_CONFIG")]
 
 
+# With no -c and no GATEWAY_CONFIG, config.load reads CX_CONFIG (the YAML text itself), then ./cx.yaml.
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./cx.yaml if present, else built-in defaults
     truststore.inject_into_ssl()  # every outbound TLS call trusts the OS certificate store, as company proxies need
     if ctx.invoked_subcommand == "conformance":  # checks a remote provider: no local configuration
         return
-    cfg = state["cfg"] = config.load(config_path)
+    try:
+        cfg = state["cfg"] = config.load(config_path)
+    except config.ConfigError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from None
     if cfg.jwks not in (None, "auto") and "://" not in cfg.jwks and not Path(cfg.jwks).exists():
         security.ensure_dev_keys(Path(cfg.jwks).parent)
     if ctx.invoked_subcommand is None:  # bare `cx` serves
         serve()
+
+
+@app.command()
+def check():
+    """Read the configuration and exit: 0 when it is valid. Deploys run it before replacing a running gateway."""
+    typer.echo("configuration ok")
 
 
 @app.command()

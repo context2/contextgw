@@ -12,6 +12,7 @@ import { IdChip } from '../ui/IdChip';
 import { PluginIcon } from '../ui/PluginIcon';
 import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
+import { installState, moduleCall } from '../ui/moduleDialog';
 import { ModulesPanel } from './Modules';
 
 type Plugin = View['modules'][number];
@@ -28,7 +29,7 @@ const categoryOf = (kind: string) => CATEGORIES.find((c) => c.kinds.includes(kin
 const categoryLabel = (kind: string) => CATEGORIES.find((c) => c.id === categoryOf(kind))?.label ?? '';
 const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 const info = (m: Plugin): PluginInfo => PLUGIN_INFO[`${m.kind}/${m.name}`] ?? {
-  summary: m.description || 'A plugin registered with CXT2.', about: m.description || '', bestFor: 'See the CXT2 reference.',
+  summary: m.description || 'A plugin registered with the gateway.', about: m.description || '', bestFor: 'See the reference.',
 };
 
 type Use = { text: string; action?: 'add-guardrail' | 'remove-guardrail' | 'spaces' | 'models' };
@@ -67,8 +68,6 @@ export function StatusChip({ active, installed }: { active: boolean; installed: 
   return <Text size="sm" c="dimmed" component="span">Not installed</Text>;
 }
 
-export const INSTALL_BODY = 'CXT2 runs pip install on the gateway server. It can take a minute, and the packages stay installed.';
-
 export default function Marketplace({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/modules');
   const go = useGo();
@@ -99,15 +98,19 @@ export default function Marketplace({ id }: { id?: string }) {
       add ? `Added ${displayName(plugin.name)} to the guardrails` : `Removed ${displayName(plugin.name)} from the guardrails`);
     if (done) view.refresh();
   };
-  const install = (extra: string) => setConfirm({
-    title: `Install the ${extra} module?`, label: 'Install', body: INSTALL_BODY,
-    run: async () => {
-      setInstalling(extra);
-      await notify(api('/admin/console/modules/install', 'POST', { extra }), `Installed the ${extra} module`);
-      setInstalling(null);
-      view.reload();
-    },
-  });
+  const install = (name: string) => {
+    const extra = view.data?.extras.find((x) => x.name === name);
+    if (!extra) return;
+    setConfirm(installState(extra, false, async () => {
+      setInstalling(name);
+      try {
+        await moduleCall('install', { extra: name }, `Installed the ${extra.title} module`);
+      } finally {  // a failure goes on to the dialog, which shows it
+        setInstalling(null);
+        view.reload();
+      }
+    }));
+  };
   const removeFromChain = (m: Plugin) => setConfirm({
     title: `Remove ${displayName(m.name)} from the guardrails?`, label: 'Remove', danger: true,
     body: 'Responses will no longer pass through it. You can add it back at any time.', run: () => chain(m, false),
@@ -122,7 +125,7 @@ export default function Marketplace({ id }: { id?: string }) {
       </Tabs.List>
     </Tabs>
   );
-  const description = 'Plugins are the stores, connectors, parsers, guardrails and models CXT2 runs. Modules install the optional ones.';
+  const description = 'Plugins are the stores, connectors, parsers, guardrails and models the gateway runs. Modules install the optional ones.';
 
   if (id && id !== 'modules') {
     const plugin = plugins.find((m) => `${m.kind}/${m.name}` === id);
@@ -152,7 +155,7 @@ export default function Marketplace({ id }: { id?: string }) {
     <Page title="Marketplace" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search plugins" onRefresh={view.refresh}
-        empty={{ icon: <Store size={18} />, title: 'No plugins', description: 'CXT2 reports no plugins.' }}
+        empty={{ icon: <Store size={18} />, title: 'No plugins', description: 'The gateway reports no plugins.' }}
         toolbar={
           <>
             <Select value={category} onChange={(v) => { if (v) { setCategory(v); list.setPage(1); } }} aria-label="Category" w={170}
@@ -225,7 +228,7 @@ function PluginPage(props: {
   const about = info(m);
   const use = usage(m);
   const usable = m.installed || !m.extra;
-  const command = m.extra ? `pip install "cx[${m.extra}]"` : '';
+  const command = m.extra ? `cx module install ${m.extra}` : '';
 
   const actions: ReactNode[] = [];
   if (m.extra && !m.installed && props.canInstall) {

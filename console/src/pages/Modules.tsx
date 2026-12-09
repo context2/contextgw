@@ -2,11 +2,12 @@
 import { Alert, Badge, Button, Code, Group, Progress, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { Download, Package, Trash } from '../icons';
 import { useState } from 'react';
-import { api, type Modules as View, useApi } from '../api';
-import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ListShell, notify, useListing } from '../ui';
+import { type Modules as View, useApi } from '../api';
+import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ListShell, useListing } from '../ui';
+import { installState, moduleCall, uninstallState } from '../ui/moduleDialog';
 import { displayName } from '../ui/names';
 import { RestartBanner } from '../ui/restart';
-import { INSTALL_BODY, RANK, STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
+import { RANK, STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
 
 type Extra = View['extras'][number];
 const outdated = (x: Extra) => !!x.latest && !!x.version && x.latest !== x.version;
@@ -18,30 +19,25 @@ export function ModulesPanel() {
   const [status, setStatus] = useState('all');
   const [restart, setRestart] = useState(false);
 
-  const run = async (extra: Extra, path: string, body: object, success: string) => {
+  const run = async (extra: Extra, path: 'install' | 'update' | 'uninstall', body: object, success: string) => {
     setInstalling(extra.name);
-    const done = await notify(api<{ restart_required?: boolean }>(`/admin/console/modules/${path}`, 'POST', body), success);
-    setInstalling(null);
-    if (done?.restart_required) setRestart(true);
-    view.reload();
+    try {
+      const done = await moduleCall(path, body, success);
+      if (done.restart_required) setRestart(true);
+    } finally {  // a failure goes on to the dialog, which shows it
+      setInstalling(null);
+      view.reload();
+    }
   };
   const install = (extra: Extra) => {
     const update = !!extra.version && (outdated(extra) || !!extra.blocked);
-    setConfirm({
-      title: `${update ? 'Update' : 'Install'} the ${extra.name} module${extra.latest ? ` ${extra.latest}` : ''}?`,
-      label: update ? 'Update' : 'Install',
-      body: INSTALL_BODY,
-      run: () => (update
-        ? run(extra, 'update', { extra: extra.name }, `Updated the ${extra.name} module to ${extra.latest}`)
-        : run(extra, 'install', { extra: extra.name, version: extra.latest ?? undefined },
-          `Installed the ${extra.name} module${extra.latest ? ` ${extra.latest}` : ''}`)),
-    });
+    setConfirm(installState(extra, update, () => (update
+      ? run(extra, 'update', { extra: extra.name }, `Updated the ${extra.title} module to ${extra.latest}`)
+      : run(extra, 'install', { extra: extra.name, version: extra.latest ?? undefined },
+        `Installed the ${extra.title} module${extra.latest ? ` ${extra.latest}` : ''}`))));
   };
-  const uninstall = (extra: Extra) => setConfirm({
-    title: `Uninstall the ${extra.name} module?`, label: 'Uninstall', danger: true,
-    body: 'Its code and the packages only it needed are removed from this server. You can install it again later.',
-    run: () => run(extra, 'uninstall', { extra: extra.name }, `Uninstalled the ${extra.name} module`),
-  });
+  const uninstall = (extra: Extra) => setConfirm(uninstallState(extra, () =>
+    run(extra, 'uninstall', { extra: extra.name }, `Uninstalled the ${extra.title} module`)));
 
   const all = view.data?.extras ?? [];
   const extras = all.filter((x) => status === 'all' || statusOf(x) === status || (status === 'installed' && x.active));

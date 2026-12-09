@@ -135,13 +135,26 @@ DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks"
             "admin": ["group:admins"]}
 
 
+class ConfigError(ValueError):
+    """The configuration cannot be read; the message says where."""
+
+
 def load(path: str | os.PathLike | None = None) -> Config:
-    """The configuration in `path`; with none, ./cx.yaml when it exists, else the built-in defaults."""
-    if path is None and Path("cx.yaml").exists():
+    """The configuration in `path`; with none, the YAML text in CX_CONFIG, else ./cx.yaml when it exists, else the
+    built-in defaults. A path always wins over CX_CONFIG."""
+    text = os.environ.get("CX_CONFIG", "").strip() if path is None else ""
+    if path is None and not text and Path("cx.yaml").exists():
         path = "cx.yaml"
-    root = Path(path).resolve().parent if path else Path.cwd()
+    root = Path(path).resolve().parent if path else Path.cwd()  # CX_CONFIG has no folder: the working one stands in
     data = Path(os.environ.get("DATA_DIR") or root / ".cx").resolve()
-    raw = resolve_env(yaml.safe_load(Path(path).read_text()) or {}) if path else DEFAULTS
+    source = f"{path}" if path else "CX_CONFIG"
+    try:
+        parsed = yaml.safe_load(Path(path).read_text() if path else text) if path or text else None
+    except yaml.YAMLError as e:
+        raise ConfigError(f"{source} is not valid YAML: {e}") from None
+    if parsed is not None and not isinstance(parsed, dict):
+        raise ConfigError(f"{source} must be a mapping of settings, not a {type(parsed).__name__}")
+    raw = resolve_env(parsed or {}) if path or text else DEFAULTS
 
     def file(value: str | None) -> str | None:
         """A path made absolute: `.cx/...` in the data directory, others beside the file, else the working directory."""

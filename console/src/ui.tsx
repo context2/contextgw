@@ -357,10 +357,12 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
+export const announce = (message: string) => notifications.show({ message, color: 'blue', withBorder: true });
+
 export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
   try {
     const result = await work;
-    notifications.show({ message: success, color: 'blue', withBorder: true });
+    announce(success);
     return result;
   } catch (e) {
     notifications.show({ title: 'Could not complete', message: (e as Error).message, color: 'red', withBorder: true, autoClose: 8000 });
@@ -379,17 +381,72 @@ export function relativeTime(iso?: string | null): string {
   return 'just now';
 }
 
-export interface ConfirmState { title: string; body: ReactNode; label: string; run: () => void; danger?: boolean }
+export interface ConfirmState {
+  title: string; body: ReactNode; label: string; danger?: boolean;
+  /** Rejecting shows the message in the dialog, with a Retry; resolving closes it. */
+  run: () => void | Promise<unknown>;
+  icon?: ReactNode; subtitle?: string; details?: [string, ReactNode][];
+}
+
+/** The console's one dialog: icon, title and subtitle in the header, actions on the right, and while it works it
+ *  cannot be closed. Every popup is built on it. */
+export function Dialog(props: {
+  opened: boolean; onClose: () => void; title?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; busy?: boolean;
+  error?: string; size?: 'sm' | 'md' | 'lg'; footer: ReactNode; children?: ReactNode;
+}) {
+  const locked = !!props.busy;
+  return (
+    <Modal opened={props.opened} onClose={props.onClose} size={props.size ?? 'md'} withCloseButton={!locked}
+      closeOnClickOutside={!locked} closeOnEscape={!locked} trapFocus returnFocus
+      title={(
+        <span className="dialog-head">
+          {props.icon}
+          <span><b>{props.title}</b>{props.subtitle && <small>{props.subtitle}</small>}</span>
+        </span>
+      )}>
+      <Stack gap="md" aria-busy={locked}>
+        {props.children}
+        {props.error && <Alert color="red" variant="light" title="Could not complete">{props.error}</Alert>}
+      </Stack>
+      <div className="dialog-foot">{props.footer}</div>
+    </Modal>
+  );
+}
 
 export function Confirm({ state, onClose }: { state: ConfirmState | null; onClose: () => void }) {
+  const last = useRef(state);
+  if (state) last.current = state;  // kept while the dialog fades out
+  const shown = state ?? last.current;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { setError(''); }, [state]);
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await shown?.run();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <Modal opened={!!state} onClose={onClose} title={state?.title} size="sm">
-      <Text size="sm" c="dimmed">{state?.body}</Text>
-      <Group justify="flex-end" mt="xl" gap={8}>
-        <Button variant="default" onClick={onClose}>Cancel</Button>
-        <Button color={state?.danger ? 'red' : undefined} onClick={() => { onClose(); state?.run(); }}>{state?.label}</Button>
-      </Group>
-    </Modal>
+    <Dialog opened={!!state} onClose={onClose} busy={busy} error={error} icon={shown?.icon} title={shown?.title}
+      subtitle={shown?.subtitle} footer={(
+        <>
+          <Button variant="default" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button color={shown?.danger ? 'red' : undefined} loading={busy} onClick={go}>{error ? 'Retry' : shown?.label}</Button>
+        </>
+      )}>
+      <Text size="sm" c="dimmed">{shown?.body}</Text>
+      {shown?.details && (
+        <dl className="dialog-details">
+          {shown.details.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
+        </dl>
+      )}
+    </Dialog>
   );
 }
 
