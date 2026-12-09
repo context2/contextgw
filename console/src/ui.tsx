@@ -354,12 +354,11 @@ export const matches = (search: string, ...fields: (string | null | undefined)[]
 
 /** The console's one message for the result of an action: inline at the top of the page. */
 export const toast = flash;
-export const announce = (message: string) => toast('success', message);
 
 export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
   try {
     const result = await work;
-    announce(success);
+    toast('success', success);
     return result;
   } catch (e) {
     toast('error', (e as Error).message, 'Could not complete');

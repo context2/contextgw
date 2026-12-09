@@ -11,7 +11,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function dismiss() {
+function dismiss() {
   clearTimeout(timer);
   if (current) { current = null; emit(); }
 }

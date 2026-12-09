@@ -26,7 +26,6 @@
 .mantine-Button-root::before { display: none; }
 
 /* The variants set properties directly: Mantine hands the colours to a button as inline variables, which a variable here cannot beat. */
-.mantine-Button-root:not(:disabled):not([data-disabled]) { --btn-bg: transparent; --btn-fg: inherit; --btn-bd: transparent; --btn-bg-hover: transparent; }
 
 /* primary: solid blue, in the same pill shape. The gradient edge belongs to the Connect agent button alone. */
 .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-6); color: #fff; border: 1px solid transparent; }

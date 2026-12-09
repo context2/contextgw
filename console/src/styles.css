@@ -241,7 +241,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) { .rail-item, .search-trigger { transition: none; } }
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; }
-.muted { color: var(--app-muted); font-size: 12px; }
 .delta { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: rgb(var(--tone)); }
 .delta.tone-neutral { color: var(--app-muted); }
 @media (max-width: 1200px) { .panel { grid-column: auto !important; } }
