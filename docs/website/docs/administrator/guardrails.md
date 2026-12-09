@@ -14,7 +14,7 @@ Detectors only flag. Published adaptive attacks evade every one of them, so neve
 |---|---|---|
 | Secrets redaction | `pipeline.guardrails` | on |
 | Injection pattern scan, with look-alike character normalisation | `pipeline.guardrails` | on |
-| Hidden text, hidden markup, exfiltration links | `invisible-text`, `markup-sanitizer`, `exfiltration-links` | on in the shipped `cx.yaml` |
+| Hidden text, hidden markup, exfiltration links | `invisible-text`, `markup-sanitizer`, `exfiltration-links` | on |
 | PII | `pii-redaction`, `network-pii`, `presidio-pii` | off |
 | Injection classifier (ONNX) | `injection-classifier` | off |
 | Harmful content | `safety-classifier` | off |
@@ -22,13 +22,13 @@ Detectors only flag. Published adaptive attacks evade every one of them, so neve
 | Chat reply checks | `llm.guard_output` | on |
 | Grounding judge | `llm.grounding` | off |
 | Quarantine at ingest | `pipeline.ingest_on_flag: quarantine` | `index` |
-| Memory write gate | `pipeline.memory_on_flag: reject` | `reject` in the shipped `cx.yaml`, else `store` |
+| Memory write gate | `pipeline.memory_on_flag: reject` | `reject` |
 | Source trust | `spaces.<id>.trust` | `internal` |
 | Spotlighting | `retrieval.spotlight` on augment | `none` |
 | Rate limits | [Limits](limits.md) | off |
 | Outbound calls | `EGRESS_BLOCK_PRIVATE`, `EGRESS_ALLOW` | metadata and link-local blocked |
 
-If `pipeline.guardrails` is omitted, the chain is `secrets-redaction` and `prompt-injection-scan`.
+If `pipeline.guardrails` is omitted, the chain is `secrets-redaction`, `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`.
 
 ## Content guardrails
 

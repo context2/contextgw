@@ -111,7 +111,7 @@ The image carries `deploy/opa/cx.rego` and `deploy/opa/data.json` at `/etc/conte
 
 ## Before production
 
-- **Identity.** The image's `cx.yaml` uses the local development key set, kept on `/data`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `cx.yaml` in a ConfigMap, mount it outside `/app`, set `GATEWAY_CONFIG` to it and make its relative paths absolute.
+- **Identity.** The image's `cx.yaml` uses the local development key set, kept on `/data`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `cx.yaml` in a ConfigMap, mount it and set `GATEWAY_CONFIG` to it. Relative paths still resolve against `/app`.
 - **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. You can also bake modules into the image with `CX_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
 - **Network.** Restrict access to PostgreSQL and Qdrant to the gateway.
 

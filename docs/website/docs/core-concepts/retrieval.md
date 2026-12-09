@@ -34,7 +34,7 @@ Access filtering happens inside the keyword and vector queries, before any scori
 
 The ONNX models run on the CPU without PyTorch and are downloaded once from Hugging Face at pinned revisions. Set `HF_HOME` to choose the cache folder and `HF_HUB_OFFLINE=1` to never download. You can also use any sentence-transformers model (`vector` extra), including one you fine-tuned. Changing the model re-embeds the content on the next sync.
 
-Without a `cx.yaml`, the built-in defaults configure no embedder or reranker. The repository's `cx.yaml` sets both to `auto`.
+Both default to `auto`. Set `pipeline.embedder: null` for keyword search only.
 
 ## What shapes the results
 

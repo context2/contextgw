@@ -2,7 +2,7 @@
 title: Environment variables
 ---
 
-Context Gateway reads few variables itself. Most come in through `env:NAME` references in
+Context Gateway reads the variables below itself. Anything else comes in through `env:NAME` references in
 [`cx.yaml`](./configuration.md), where you choose the names.
 
 ## Command line and server
@@ -53,16 +53,15 @@ tighten that further.
 The chat passthrough, OPA, Valkey and databases are operator settings and are not filtered. The guard resolves names
 before the call, so it does not stop DNS rebinding. Use an egress proxy where that matters.
 
-## Referenced by the shipped cx.yaml
+## Services the gateway reads by itself
+
+Used when `cx.yaml` does not set the key. A value in the file wins.
 
 | Variable | Setting | Default in the image |
 |---|---|---|
-| `DB_DSN` | `storage.dsn` | none |
-| `QDRANT_URL` | `storage.qdrant_url` | none |
-| `QDRANT_API_KEY` | `storage.qdrant_api_key` | none |
 | `VALKEY_URL` | `limits.rate_store`, `limits.cache_store` | `valkey://127.0.0.1:6379` |
 | `NATS_URL` | `events.nats` | `nats://127.0.0.1:4222` |
-| `OPA_URL` | `policy.url` | `http://127.0.0.1:8181/v1/data/cx/allow` |
+| `OPA_URL` | `policy`, as `{type: opa, url: $OPA_URL}`; unset, `grants` | `http://127.0.0.1:8181/v1/data/cx/allow` |
 | `OTLP_ENDPOINT` | `telemetry.otlp_endpoint` | none: traces stay local |
 
 Valkey, NATS and OPA run inside the image on `127.0.0.1`. Set the variable to use an external service instead.

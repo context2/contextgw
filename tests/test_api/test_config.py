@@ -59,3 +59,36 @@ def test_environment_overrides_storage_and_data_paths(tmp_path, monkeypatch):
     assert Path(cfg.audit) == tmp_path / "data" / "audit.jsonl" and cfg.console_allow_install is True
     monkeypatch.setenv("ALLOW", "false")
     assert config.load(tmp_path / "cx.yaml").console_allow_install is False
+
+
+def test_the_image_services_come_from_the_environment(tmp_path, monkeypatch):
+    for name, value in {"VALKEY_URL": "valkey://v:6379", "NATS_URL": "nats://n:4222", "OTLP_ENDPOINT": "http://o:4318",
+                        "OPA_URL": "http://opa:8181/v1/data/cx/allow"}.items():
+        monkeypatch.setenv(name, value)
+    (tmp_path / "cx.yaml").write_text("events:\n  nats: nats://mine:4222\n")
+    cfg = config.load(tmp_path / "cx.yaml")
+    assert (cfg.rate_store, cfg.cache_store, cfg.otlp_endpoint) == ("valkey://v:6379", "valkey://v:6379", "http://o:4318")
+    assert cfg.policy == {"type": "opa", "url": "http://opa:8181/v1/data/cx/allow"} and cfg.nats == "nats://mine:4222"
+
+
+def test_without_the_image_services_their_features_stay_off(tmp_path, monkeypatch):
+    for name in ("VALKEY_URL", "NATS_URL", "OTLP_ENDPOINT", "OPA_URL"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "cx.yaml").write_text("admin: [group:ops]\n")
+    cfg = config.load(tmp_path / "cx.yaml")
+    assert (cfg.rate_store, cfg.cache_store, cfg.nats, cfg.otlp_endpoint) == (None, None, None, None)
+    assert cfg.policy == "grants"
+    assert (cfg.embedder, cfg.reranker, cfg.tokenizer, cfg.sync_interval) == ("auto", "auto", "auto", 300)
+    assert cfg.guardrails == list(config.GUARDRAILS) and cfg.memory_on_flag == "reject" and cfg.console_enabled
+
+
+def test_relative_paths_fall_back_to_the_working_directory(tmp_path, monkeypatch):
+    app, mounted = tmp_path / "app", tmp_path / "config"
+    (app / "console" / "dist").mkdir(parents=True)
+    (mounted / "knowledge").mkdir(parents=True)
+    (mounted / "cx.yaml").write_text("spaces:\n  docs:\n    read: ['*']\n    path: knowledge\n")
+    monkeypatch.chdir(app)
+    cfg = config.load(mounted / "cx.yaml")
+    assert Path(cfg.console_path) == app / "console" / "dist"
+    assert Path(cfg.spaces["docs"].path) == mounted / "knowledge"
+    assert Path(cfg.golden) == mounted / "examples" / "eval" / "golden.yaml"

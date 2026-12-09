@@ -51,7 +51,7 @@ pipeline:
 - `verbatim` gives every memory importance 0.5. `llm` rates each from 0 to 1.
 - With `memory_scope: user`, an agent acting alone still keeps its own.
 - Expired memories are removed when that owner's memories are next read.
-- `memory_on_flag` defaults to `store` if omitted; the shipped `cx.yaml` sets `reject`. The gate needs a guardrail that raises `possible_prompt_injection` in `pipeline.guardrails`.
+- `memory_on_flag` defaults to `reject`; set `store` to keep flagged memories. The gate needs a guardrail that raises `possible_prompt_injection` in `pipeline.guardrails`.
 
 Memories are one-chunk documents in a reserved space with a single owner grant, so every search mode and guardrail applies to them. They are not [versioned](versions.md).
 

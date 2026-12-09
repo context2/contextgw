@@ -17,7 +17,7 @@ from pydantic import BaseModel, ValidationError
 import cx.extensions.telemetry as telemetry
 from cx.api.v1 import schemas as rq
 from cx.core import plugins
-from cx.core.config import Config
+from cx.core.config import UNTRUSTED, Config
 from cx.core.model import ISO, VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
 from cx.db.crud import BaseStore
 from cx.db.models import diversify, highlights, mmr
@@ -125,8 +125,7 @@ def _validate(schema: type[BaseModel], req) -> BaseModel:
         raise CXError("invalid_request", "; ".join(problems)) from None
 
 
-# Admin and console operations are not agent traffic, so per-agent rate limits and quotas do not apply to them: a
-# limit set for agents must never lock the admin out of the console that changes it.
+# Admin and console calls skip agent rate limits, so a limit never locks the admin out of the console.
 UNLIMITED = ("admin_", "console_")
 
 
@@ -165,8 +164,6 @@ def operation(schema: type[BaseModel], audit: bool = True):
 
 
 LOCKED_GUARDRAILS = {"secrets-redaction"}  # no space may turn these off
-# Added to the chain of every space not marked internal.
-UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")
 
 
 class Context:

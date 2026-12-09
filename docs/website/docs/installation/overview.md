@@ -32,7 +32,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - It listens on port 8080. Container arguments are passed to `cx` (default `serve`).
 - `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow` are set. Override each to use an external service.
 - The policies from `deploy/opa` are at `/etc/contextgw/opa`. Mount your own over it to change them.
-- The configuration is `/app/cx.yaml`. Set `GATEWAY_CONFIG` to use your own mounted file.
+- The configuration is `/app/cx.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_CONFIG`. See [Your own cx.yaml](#your-own-cxyaml).
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
 
 ```bash
@@ -62,6 +62,22 @@ Optional variables:
 | `QDRANT_COLLECTION` | Qdrant collection, default `contextgw` |
 
 Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL or Qdrant is unreachable.
+
+## Your own cx.yaml
+
+The image's `cx.yaml` sets only the development identity, `admin` and the sample spaces. To use your own, mount it over it:
+
+```bash
+docker run -d --name contextgw -p 8080:8080 \
+  -e DB_DSN=... -e QDRANT_URL=... -e QDRANT_API_KEY=... \
+  -v "$PWD/cx.yaml:/app/cx.yaml:ro" \
+  ghcr.io/context2/contextgw:0.0.6
+```
+
+Or mount it elsewhere and set `GATEWAY_CONFIG`: `-v "$PWD/cx.yaml:/config/cx.yaml:ro" -e GATEWAY_CONFIG=/config/cx.yaml`.
+
+- Relative paths resolve beside the file. If nothing exists there, the same path under `/app` is used, so you do not need to make them absolute.
+- Keys you leave out take their [defaults](../reference/configuration.md). `VALKEY_URL`, `NATS_URL`, `OPA_URL` and `OTLP_ENDPOINT` still apply unless the file sets those keys.
 
 ## Data in a bucket
 

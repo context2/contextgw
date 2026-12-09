@@ -30,7 +30,7 @@ Content guardrails run on the strings returned to a caller (content, metadata, t
 |---|---|---|
 | Secrets redaction | `pipeline.guardrails` | On; no space can turn it off |
 | Injection pattern scan, with look-alike character normalisation | `pipeline.guardrails` | On |
-| Hidden text, hidden markup, exfiltration links | `invisible-text`, `markup-sanitizer`, `exfiltration-links` | On in the repository's `cx.yaml` |
+| Hidden text, hidden markup, exfiltration links | `invisible-text`, `markup-sanitizer`, `exfiltration-links` | On |
 | PII | `pii-redaction`, `network-pii`, `presidio-pii` | Off |
 | Denylist | `denylist` | Off |
 | Injection classifier (ONNX, `onnx` extra) | `injection-classifier` | Off |
@@ -39,13 +39,13 @@ Content guardrails run on the strings returned to a caller (content, metadata, t
 | Chat reply checks | `llm.guard_output` | On |
 | Grounding judge | `llm.grounding` | Off |
 | Quarantine at ingest | `pipeline.ingest_on_flag: quarantine` | `index` |
-| Memory write gate | `pipeline.memory_on_flag: reject` | `reject` in the repository's `cx.yaml`; `store` if unset |
+| Memory write gate | `pipeline.memory_on_flag: reject` | `reject` |
 | Source trust | `spaces.<id>.trust`: `internal`, `external`, `public` | `internal` |
 | Spotlighting | `retrieval.spotlight`: `delimit`, `datamark` on augment | `none` |
 | Rate limits and quotas | `limits.rate_per_minute`, `limits.user_rate_per_minute`, `limits.tokens_per_day` | Off |
 | Outbound calls | `EGRESS_BLOCK_PRIVATE`, `EGRESS_ALLOW` | Metadata and link-local blocked |
 
-If `pipeline.guardrails` is not set at all, the chain is `secrets-redaction` and `prompt-injection-scan` only.
+If `pipeline.guardrails` is not set at all, the chain is `secrets-redaction`, `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`.
 
 :::caution
 The global chain is whatever you configure. A `pipeline.guardrails` list, or a chain saved in the console, that omits `secrets-redaction` runs without it. Keep it in the list.

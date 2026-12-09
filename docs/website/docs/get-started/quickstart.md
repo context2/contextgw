@@ -103,7 +103,7 @@ Without a token the same call returns HTTP 401.
 
 ## 6. Optional: open the web console
 
-The repository's `cx.yaml` already sets `console.enabled: true`. You only need to build the UI and restart the server.
+The console is on by default. You only need to build the UI and restart the server.
 
 ```bash
 make console
