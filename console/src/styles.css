@@ -329,13 +329,6 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .pi-art [stroke='url(#pi-line)'] { stroke: var(--pi-line); }
 .tile-icon { display: contents; }
 
-/* Gradient edge, shown on hover */
-.beam { position: relative; }
-.beam::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 0;
-  background: linear-gradient(135deg, #1735f4, #a5f3fc 30%, #f59e0b 55%, #ef4423 75%, #00fabe);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; transition: opacity 160ms; }
-.beam:hover::after, .beam:focus-within::after { opacity: 1; }
-
 /* Guardrail layers: lines fan from the request to each layer, on a dark ground in both schemes */
 .flow { display: flex; align-items: center; padding: 20px; border-radius: 10px; background: var(--panel-bg); border: 1px solid var(--panel-border); color: var(--panel-text); }
 .flow-source { display: flex; flex-direction: column; flex-shrink: 0; padding: 14px 18px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--panel-node); }
@@ -393,7 +386,6 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .card-foot { display: flex; border-top: 1px solid var(--app-border); }
 .card-foot .mantine-Button-root { flex: 1; border-radius: 0; }
 .result { cursor: pointer; }
-.card.beam::after { border-radius: 8px; }
 
 /* Section jump bar */
 .jump { position: sticky; top: 0; z-index: 15; display: flex; gap: 6px; overflow-x: auto; margin: -12px 0 20px; padding: 10px 0;
@@ -446,7 +438,6 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .tile, .guard-card, .card { border: 1.5px solid #94b0e4; border-radius: 12px; }
 [data-mantine-color-scheme='dark'] :is(.tile, .guard-card, .card) { border-color: #3d4f7a; }
 .tile { overflow: hidden; }
-.tile.beam::after, .guard-card.beam::after, .card.beam::after { border-radius: 12px; }
 
 /* Overview: agents, gateway, spaces */
 .traffic { display: flex; align-items: center; padding: 18px 20px 22px; border-radius: 12px; background: var(--panel-bg); border: 1px solid var(--panel-border); color: var(--panel-text); }
@@ -479,3 +470,11 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .summary-value { display: flex; align-items: baseline; gap: 8px; font-size: 24px; font-weight: 700; color: var(--app-title); font-variant-numeric: tabular-nums; }
 .summary-value button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .summary-value button:hover { color: var(--mantine-color-anchor); text-decoration: underline; }
+
+/* Hover: the card's own border turns into the gradient, so there is never a second ring inside it */
+.beam { --beam-bg: var(--app-surface); }
+.beam.mantine-Card-root { --beam-bg: var(--mantine-color-body); }
+[data-mantine-color-scheme='dark'] .beam.mantine-Card-root { --beam-bg: var(--mantine-color-dark-6); }
+:is(.tile, .guard-card, .card, .table-wrap, .mantine-Card-root).beam:is(:hover, :focus-within) { border-color: transparent;
+  background: linear-gradient(var(--beam-bg), var(--beam-bg)) padding-box,
+    linear-gradient(135deg, #1735f4, #22c3e6 30%, #f59e0b 55%, #ef4423 75%, #00c996) border-box; }

@@ -4,4 +4,5 @@ build/
 # Copied from the repository root by scripts/sync.mjs.
 docs/reference/specification.md
 docs/releases.md
+src/data/plugin-info.json
 .env

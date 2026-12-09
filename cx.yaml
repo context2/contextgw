@@ -78,7 +78,7 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.r
     write: [group:engineering]
     path: examples/knowledge/engineering
     chunker: headings  # headings | whole | code
-    connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see https://cxt2.xyz/docs/userguide/connectors
+    connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see https://contextgw.cxt2.xyz/docs/userguide/connectors
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone
