@@ -64,7 +64,7 @@ curl -s localhost:8080/cx/v1/health
 Expected result:
 
 ```json
-{"status":"ok","version":"0.0.6","components":{"store":"postgres+qdrant","postgres":"ok","qdrant":"ok"}}
+{"status":"ok","version":"0.0.7","components":{"store":"postgres+qdrant","postgres":"ok","qdrant":"ok"}}
 ```
 
 ## 5. Get a token and search
@@ -103,7 +103,7 @@ Without a token the same call returns HTTP 401.
 
 ## 6. Optional: open the web console
 
-The repository's `cx.yaml` already sets `console.enabled: true`. You only need to build the UI and restart the server.
+The console is on by default. You only need to build the UI and restart the server.
 
 ```bash
 make console

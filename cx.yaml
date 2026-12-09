@@ -1,88 +1,19 @@
-# cx configuration: every plug point takes a built-in name or "package.module:Class".
-# Paths under .cx/ live in the data directory: DATA_DIR, or ./.cx beside this file.
+# contextgw configuration: keys left out take their defaults, see https://contextgw.cxt2.xyz/docs/reference/configuration
 
-identity:
-  issuer: https://dev.local  # your IdP issuer
+identity:  # replace with your identity provider before production
+  issuer: https://dev.local
   audience: cx
-  jwks: .cx/jwks.json  # or https://<idp>/.well-known/jwks.json, or auto (OpenID Connect Discovery from the issuer)
-  # resource: https://cx.example.com  # public URL for RFC 9728 metadata, when behind a proxy
-
-storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take precedence
-  dsn: env:DB_DSN  # PostgreSQL: content, grants, versions and keyword search
-  qdrant_url: env:QDRANT_URL  # Qdrant: the vectors
-  qdrant_api_key: env:QDRANT_API_KEY
-  qdrant_collection: contextgw
-  audit: .cx/audit.jsonl
-
-limits:
-  max_top_k: 50
-  default_top_k: 10
-  rate_per_minute: 0  # per agent, sliding window; 0 disables
-  user_rate_per_minute: 0  # per user across agents; 0 disables
-  rate_store: env:VALKEY_URL  # Valkey holds the counters, set by deploy/compose.yaml; unset: this process
-  tokens_per_day: 0  # per agent, counting returned tokens; 0 disables
-  cache_ttl: 0  # seconds to cache search results per caller; 0 disables
-  cache_store: env:VALKEY_URL  # Valkey shares the cache across replicas; unset: this process
-
-pipeline:
-  sync_interval: 300  # seconds; 0 disables background sync
-  embedder: auto  # auto (bge-small int8 ONNX, 34 MB, with the onnx module) | null | a model id | ./models/cx-embedder
-  # | {type: openai, model: text-embedding-3-large, dimensions: 1024, hyde: true} (uses llm.upstream)
-  reranker: auto  # auto (MiniLM int8 ONNX, 23 MB, with the onnx module) | null | onnx | cross-encoder
-  tokenizer: auto  # auto (tiktoken when installed, else chars) | chars | tiktoken
-  guardrails: [secrets-redaction, prompt-injection-scan, invisible-text, markup-sanitizer, exfiltration-links]
-  # + pii-redaction | network-pii | presidio-pii | denylist | injection-classifier | safety-classifier | remote
-  ingest_on_flag: index  # index | quarantine: chunks flagged as prompt injection
-  memory_on_flag: reject  # store | reject: memories flagged as prompt injection
-  parsers: {}  # content type -> parser; PDF and Word default to pdf/docx, or {type: docling-serve, url: http://docling:5001}
-  analyzer: english  # english | simple | snowball:<language> (e.g. snowball:spanish)
-  contextualizer: lead  # lead | none | llm
-  extractor: links  # links | llm
-  rewriter: conversation  # conversation | llm
-  freshness_half_life_days: 365  # 0 disables the freshness boost
-  memory: verbatim  # verbatim | llm (mem0-style, needs llm.upstream)
-  memory_scope: agent  # agent (the agent and user pair) | user (shared by the user's agents)
-  memory_ttl_days: 0  # forget memories untouched this long; 0 keeps them
-  summarizer: null  # llm: a summary chunk for long documents
-  webhook_secret: null  # e.g. env:WEBHOOK_SECRET, enables POST /cx/v1/hooks/{space_id}
-  golden: examples/eval/golden.yaml
-
-policy: {type: opa, url: env:OPA_URL}  # space grants, then the bundled OPA may narrow them; no URL: grants alone
-
-versions:
-  keep: 5  # versions kept per space, plus labelled snapshots; 0 turns versioning off
-
-events:
-  nats: env:NATS_URL  # e.g. nats://localhost:4222; unset disables events
-
-telemetry:
-  otlp_endpoint: env:OTLP_ENDPOINT  # set by deploy/compose.yaml to the bundled collector; unset: traces stay local
-
-llm:  # optional: point a gateway's LLM route at cx; context is added, then forwarded
-  upstream: null  # e.g. https://api.openai.com/v1
-  api_key: null  # e.g. env:OPENAI_API_KEY
-  model: gpt-4o-mini  # for LLM-backed plugins and text-to-SQL
-  guard_output: true  # run guardrails on chat replies; streams are held until complete
-  grounding: false  # ask the model whether each reply is supported by the context
+  jwks: .cx/jwks.json  # local development key set; or https://<idp>/.well-known/jwks.json, or auto
 
 admin: [group:admins]  # may call the admin API and use the console
 
-console:
-  enabled: true  # serve the web console at /console (build it first: make console)
-  allow_install: true  # console admins install and uninstall modules (pip); false turns it off
-  # marketplace: https://modules.example.com  # install versioned modules from R2 (make modules publishes them)
-  # marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # required with marketplace: verifies the signed index
-  path: console/dist
-
-spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"; document acl.read narrows them further
+spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"
   engineering:
     name: Engineering
     description: Service guides, architecture and incident reviews
     read: [group:engineering, agent:dev-assistant]
     write: [group:engineering]
     path: examples/knowledge/engineering
-    chunker: headings  # headings | whole | code
-    connectors: []  # e.g. {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}; see https://contextgw.cxt2.xyz/docs/userguide/connectors
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone

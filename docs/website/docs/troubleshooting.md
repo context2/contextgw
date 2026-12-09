@@ -54,7 +54,7 @@ If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL
 | Symptom | Cause and fix |
 |---|---|
 | Empty results | Check `list_spaces` and `document_count`; check document access lists; check the sync status; check `filters` |
-| `mode 'vector' is not supported` | No embedder is loaded. Install the `onnx` or `vector` extra and set `pipeline.embedder` (`auto` in the repository's `cx.yaml`) |
+| `mode 'vector' is not supported` | No embedder is loaded. Install the `onnx` or `vector` extra and check that `pipeline.embedder` is not `null` (default `auto`) |
 | `query has no searchable terms` | A keyword query needs at least one word |
 | `invalid_request` on filters | Only `source` and `updated_after` exist; `updated_after` needs a time zone |
 | Results are `truncated` | Raise `token_budget` or lower `top_k` |
@@ -95,7 +95,7 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 | Health shows `postgres` or `qdrant` not `ok` | Check that the database is reachable from the gateway, and the DSN, URL and API key |
 | First start is slow, or model download fails | The default models come from Hugging Face on first use. Allow outbound HTTPS or prepare the cache and set `HF_HUB_OFFLINE=1` |
 | TLS errors behind a company proxy | `cx` trusts the operating system certificate store; install your CA there |
-| `/console` returns 404 | Set `console.enabled: true` and run `make console`. The log says when the build is missing |
+| `/console` returns 404 | Check that `console.enabled` is not `false` and run `make console`. The log says when the build is missing |
 | Installing modules is refused | `console.allow_install` is `false` in your configuration; remove it or set it to `true`. Modules baked into the image cannot be uninstalled from the console |
 | agentgateway stack fails to start | Run `.venv/bin/cx token <agent>` first so that `.cx/jwks.json` exists |
 | `cx eval` fails to import `ranx` | Install the `quality` extra |

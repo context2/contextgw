@@ -16,21 +16,21 @@ One YAML file, `cx.yaml`, declares the spaces, the identity provider and each pl
 |---|---|
 | Environment references | A value that is exactly `env:NAME` is replaced by the variable `NAME`, at any depth. If it is unset, the value is empty: a setting takes its default, and a plugin option receives no value. A boolean setting given this way is true for `1`, `true`, `yes` or `on` |
 | Data directory | Paths starting with `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the configuration file. In the image `DATA_DIR=/data` |
-| Relative paths | Other relative paths resolve against the folder of the configuration file: `identity.jwks`, `storage.audit`, `pipeline.golden`, `console.path`, `console.spaces_file`, `console.files_root`, `console.uploads_dir`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
+| Relative paths | Other relative paths resolve against the folder of the configuration file. If nothing exists there but the path exists in the working directory (`/app` in the image), that one is used. This covers `identity.jwks`, `storage.audit`, `pipeline.golden`, `console.path`, `console.spaces_file`, `console.files_root`, `console.uploads_dir`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
 | Not rewritten | Values containing `://` |
+| Service variables | When the file leaves them out, `limits.rate_store` and `limits.cache_store` take `VALKEY_URL`, `events.nats` takes `NATS_URL`, `telemetry.otlp_endpoint` takes `OTLP_ENDPOINT`, and `policy` becomes `{type: opa, url: $OPA_URL}` when `OPA_URL` is set. A value in the file wins. Shown as `$NAME` below |
 | Plugin specs | A built-in name, `package.module:Class`, or a mapping with `type` and constructor options. See [Writing plugins](../developers/plugins.md) |
 | Omitted or `null` keys | Take the default in the tables below |
 
 :::note
-**Default** below means the value used when your file omits the key. The `cx.yaml` shipped in the repository sets many
-keys to other values, listed in the **Shipped** column where they differ.
+**Default** below means the value used when your file omits the key. The `cx.yaml` shipped in the repository sets only
+`identity`, `admin` and `spaces`; everything else takes these defaults.
 :::
 
 ## Without a configuration file
 
 The built-in defaults are: issuer `https://dev.local`, audience `cx`, a local key set at `.cx/jwks.json` (created on
-first run), `admin: [group:admins]`, the console enabled and no spaces. Everything else takes the defaults below, so
-search is keyword only.
+first run), `admin: [group:admins]` and no spaces. Everything else takes the defaults below.
 
 ## identity
 
@@ -52,9 +52,9 @@ A local key set is for development. Anyone who can read its private key can mint
 
 | Key | Default | Meaning |
 |---|---|---|
-| `dsn` | none | PostgreSQL connection string, required. The shipped file uses `env:DB_DSN` |
-| `qdrant_url` | none | Qdrant URL, required. Include the scheme. The shipped file uses `env:QDRANT_URL` |
-| `qdrant_api_key` | none | Qdrant API key. The shipped file uses `env:QDRANT_API_KEY` |
+| `dsn` | none | PostgreSQL connection string, required |
+| `qdrant_url` | none | Qdrant URL, required. Include the scheme |
+| `qdrant_api_key` | none | Qdrant API key |
 | `qdrant_collection` | `contextgw` | Qdrant collection. Use a new one when the embedder's vector size changes |
 | `audit` | `.cx/audit.jsonl` | Audit log, one JSON record per line |
 
@@ -62,41 +62,41 @@ A local key set is for development. Anyone who can read its private key can mint
 
 ## limits
 
-| Key | Default | Shipped | Meaning |
-|---|---|---|---|
-| `max_top_k` | `50` | | Upper bound on results per request |
-| `default_top_k` | `10` | | Results when a request sets no `top_k` |
-| `rate_per_minute` | `0` | | Requests per minute per agent, sliding window; `0` disables |
-| `user_rate_per_minute` | `0` | | Requests per minute per user across agents; `0` disables |
-| `rate_store` | none | `env:VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
-| `tokens_per_day` | `0` | | Returned tokens per agent per day; `0` disables |
-| `cache_ttl` | `0` | | Seconds to cache search results, keyed by request and caller grants; any sync or ingest change clears it |
-| `cache_store` | none | `env:VALKEY_URL` | `valkey://` URL that shares the result cache across replicas; unset keeps it in the process. An outage counts as a miss |
+| Key | Default | Meaning |
+|---|---|---|
+| `max_top_k` | `50` | Upper bound on results per request |
+| `default_top_k` | `10` | Results when a request sets no `top_k` |
+| `rate_per_minute` | `0` | Requests per minute per agent, sliding window; `0` disables |
+| `user_rate_per_minute` | `0` | Requests per minute per user across agents; `0` disables |
+| `rate_store` | `$VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
+| `tokens_per_day` | `0` | Returned tokens per agent per day; `0` disables |
+| `cache_ttl` | `0` | Seconds to cache search results, keyed by request and caller grants; any sync or ingest change clears it |
+| `cache_store` | `$VALKEY_URL` | `valkey://` URL that shares the result cache across replicas; unset keeps it in the process. An outage counts as a miss |
 
 ## pipeline
 
-| Key | Default | Shipped | Meaning |
-|---|---|---|---|
-| `sync_interval` | `0` | `300` | Seconds between background syncs; `0` disables them |
-| `embedder` | none | `auto` | `auto`, a sentence-transformers model id or local folder, or a mapping such as `{type: onnx, model: ...}` or `{type: openai}`. None means keyword search only |
-| `reranker` | none | `auto` | `auto`, `onnx`, `cross-encoder` or a mapping |
-| `tokenizer` | `chars` | `auto` | `auto` (`tiktoken` when installed, else `chars`), `chars` or `tiktoken` |
-| `parsers` | `{}` | | Content type to parser, overriding the [defaults](#parsers) |
-| `guardrails` | `[secrets-redaction, prompt-injection-scan]` | `[secrets-redaction, prompt-injection-scan, invisible-text, markup-sanitizer, exfiltration-links]` | The gateway's content [guardrail chain](#guardrails), in order |
-| `ingest_on_flag` | `index` | | `index` or `quarantine`: whether chunks flagged as prompt injection are indexed |
-| `memory_on_flag` | `store` | `reject` | `store` or `reject`: whether memories flagged as prompt injection are kept |
-| `analyzer` | `english` | | Keyword analyzer: `english`, `simple` or `snowball:<language>` (`multilingual` extra) |
-| `contextualizer` | `lead` | | `lead`, `none` or `llm`: context indexed with each chunk |
-| `extractor` | `links` | | `links` or `llm`: entities and links for the knowledge graph |
-| `rewriter` | `conversation` | | `conversation` or `llm`: turns follow-up questions into one query for `augment` |
-| `summarizer` | none | | `llm` adds a summary chunk to long documents |
-| `freshness_half_life_days` | `365` | | Half-life of the freshness boost; `0` disables it |
-| `freshness_weight` | `0.1` | | Strength of the freshness boost |
-| `memory` | `verbatim` | | `verbatim` or `llm`: how messages become memories |
-| `memory_scope` | `agent` | | `agent`: memories belong to the agent and user pair. `user`: shared by every agent acting for that user |
-| `memory_ttl_days` | `0` | | Forget memories not updated for this many days; `0` keeps them |
-| `webhook_secret` | none | | HMAC key that enables `POST /cx/v1/hooks/{space_id}`, for example `env:WEBHOOK_SECRET` |
-| `golden` | none | `examples/eval/golden.yaml` | Golden question set for `cx eval` and `cx train` |
+| Key | Default | Meaning |
+|---|---|---|
+| `sync_interval` | `300` | Seconds between background syncs; `0` disables them |
+| `embedder` | `auto` | `auto`, a sentence-transformers model id or local folder, or a mapping such as `{type: onnx, model: ...}` or `{type: openai}`. `null` means keyword search only |
+| `reranker` | `auto` | `auto`, `onnx`, `cross-encoder` or a mapping. `null` turns it off |
+| `tokenizer` | `auto` | `auto` (`tiktoken` when installed, else `chars`), `chars` or `tiktoken` |
+| `parsers` | `{}` | Content type to parser, overriding the [defaults](#parsers) |
+| `guardrails` | `[secrets-redaction, prompt-injection-scan, invisible-text, markup-sanitizer, exfiltration-links]` | The gateway's content [guardrail chain](#guardrails), in order |
+| `ingest_on_flag` | `index` | `index` or `quarantine`: whether chunks flagged as prompt injection are indexed |
+| `memory_on_flag` | `reject` | `store` or `reject`: whether memories flagged as prompt injection are kept |
+| `analyzer` | `english` | Keyword analyzer: `english`, `simple` or `snowball:<language>` (`multilingual` extra) |
+| `contextualizer` | `lead` | `lead`, `none` or `llm`: context indexed with each chunk |
+| `extractor` | `links` | `links` or `llm`: entities and links for the knowledge graph |
+| `rewriter` | `conversation` | `conversation` or `llm`: turns follow-up questions into one query for `augment` |
+| `summarizer` | none | `llm` adds a summary chunk to long documents |
+| `freshness_half_life_days` | `365` | Half-life of the freshness boost; `0` disables it |
+| `freshness_weight` | `0.1` | Strength of the freshness boost |
+| `memory` | `verbatim` | `verbatim` or `llm`: how messages become memories |
+| `memory_scope` | `agent` | `agent`: memories belong to the agent and user pair. `user`: shared by every agent acting for that user |
+| `memory_ttl_days` | `0` | Forget memories not updated for this many days; `0` keeps them |
+| `webhook_secret` | none | HMAC key that enables `POST /cx/v1/hooks/{space_id}`, for example `env:WEBHOOK_SECRET` |
+| `golden` | `examples/eval/golden.yaml` | Golden question set for `cx eval` and `cx train` |
 
 The `llm` plugins need `llm.upstream`.
 
@@ -109,7 +109,7 @@ The `llm` plugins need `llm.upstream`.
 
 ## policy
 
-A top-level key. Default: `grants`.
+A top-level key. Default: `{type: opa, url: $OPA_URL}` when `OPA_URL` is set, else `grants`.
 
 | Value | Behaviour |
 |---|---|
@@ -124,8 +124,6 @@ A top-level key. Default: `grants`.
 | `threshold` | `3` | Failures in a row before the circuit opens |
 | `cooldown` | `10` | Seconds the circuit stays open |
 
-The shipped file sets `{type: opa, url: env:OPA_URL}`.
-
 ## versions
 
 | Key | Default | Meaning |
@@ -136,7 +134,7 @@ The shipped file sets `{type: opa, url: env:OPA_URL}`.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `nats` | none | NATS server URL (`nats` extra). Ingests from `cx.ingest` and publishes audit records to `cx.audit` |
+| `nats` | `$NATS_URL` | NATS server URL (`nats` extra). Ingests from `cx.ingest` and publishes audit records to `cx.audit`. Unset disables events |
 
 :::warning
 Messages on `cx.ingest` carry no caller token. Anyone with publish rights on the subject can write to any space, so
@@ -147,7 +145,7 @@ restrict them in NATS.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `otlp_endpoint` | none | OTLP/HTTP base URL for traces and audit events. The gateway exports straight to it; unset, traces stay local. The shipped file uses `env:OTLP_ENDPOINT` |
+| `otlp_endpoint` | `$OTLP_ENDPOINT` | OTLP/HTTP base URL for traces and audit events. The gateway exports straight to it; unset, traces stay local |
 
 ## llm
 
@@ -166,23 +164,24 @@ use `[group:admins]`. A file without the key closes the admin API.
 
 ## console
 
-| Key | Default | Shipped | Meaning |
-|---|---|---|---|
-| `enabled` | `false` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
-| `allow_install` | `true` | `true` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
-| `marketplace` | none | | URL of a module marketplace. Unset, modules install from the one built into the image |
-| `marketplace_key` | none | | PEM public key the marketplace index must be signed with |
-| `marketplace_offline` | `false` | | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |
-| `path` | `console/dist` | | Folder of the built console |
-| `spaces_file` | `.cx/console-spaces.yaml` | | Where console changes are saved |
-| `files_root` | `.` | | Folder sources created in the console must be inside this folder |
-| `uploads_dir` | `.cx/uploads` | | Files uploaded in the console, one folder per space |
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
+| `allow_install` | `true` | Let admins install, update and uninstall modules from the console, which runs pip on the host |
+| `marketplace` | none | URL of a module marketplace. Unset, modules install from the one built into the image |
+| `marketplace_key` | none | PEM public key the marketplace index must be signed with |
+| `marketplace_offline` | `false` | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |
+| `path` | `console/dist` | Folder of the built console |
+| `spaces_file` | `.cx/console-spaces.yaml` | Where console changes are saved |
+| `files_root` | `.` | Folder sources created in the console must be inside this folder |
+| `uploads_dir` | `.cx/uploads` | Files uploaded in the console, one folder per space |
 
 :::warning
 Set `console.allow_install: true` only if admins should be able to install modules.
 
 Changes made in the console (spaces, guardrails, identity, authorization, limits, models and runtime settings) are
 saved to `spaces_file` and, while the console is enabled, replace the values from `cx.yaml` at startup. `cx.yaml` is never rewritten.
+:::
 
 ## spaces
 
@@ -329,17 +328,6 @@ identity:
   jwks: auto
   resource: https://cx.example.com
 
-storage:
-  dsn: env:DB_DSN
-  qdrant_url: env:QDRANT_URL
-  qdrant_api_key: env:QDRANT_API_KEY
-
-pipeline:
-  sync_interval: 300
-  embedder: auto
-  reranker: auto
-  tokenizer: auto
-
 admin: [group:admins]
 
 spaces:
@@ -349,3 +337,5 @@ spaces:
     write: [group:engineering]
     path: knowledge/engineering
 ```
+
+Storage comes from `DB_DSN` and `QDRANT_URL`; everything else takes its default.

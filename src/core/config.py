@@ -1,7 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Configuration: one YAML file declares the spaces (who may read and write, where documents come from), the identity
 provider and each plug point. ``env:NAME`` values come from the environment; relative paths resolve against the file,
-and paths under ``.cx/`` against the data directory (``DATA_DIR``)."""
+else the working directory, and paths under ``.cx/`` against the data directory (``DATA_DIR``)."""
 
 import os
 from dataclasses import dataclass, field, fields
@@ -11,6 +11,8 @@ from typing import Any
 import yaml
 
 Spec = str | dict | None  # plugin name, or {"type": name, **options}
+UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
+GUARDRAILS = ("secrets-redaction", *UNTRUSTED)  # the gateway's chain when the file sets none
 
 
 @dataclass
@@ -40,25 +42,26 @@ class Config:
     qdrant_url: str | None = None  # Qdrant: the vectors
     qdrant_api_key: str | None = None
     qdrant_collection: str = "contextgw"
-    nats: str | None = None  # NATS server url; unset disables events
+    nats: str | None = field(default_factory=lambda: os.getenv("NATS_URL") or None)  # unset disables events
     max_top_k: int = 50
     default_top_k: int = 10
     rate_per_minute: int = 0  # per agent; 0 disables
     user_rate_per_minute: int = 0  # per user across agents; 0 disables
-    rate_store: str | None = None  # valkey:// or redis:// to share limits across replicas
+    rate_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
     tokens_per_day: int = 0  # per agent, counting returned tokens; 0 disables
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
-    cache_store: str | None = None  # valkey:// to share the result cache across replicas
-    embedder: Spec = None
-    reranker: Spec = None
-    tokenizer: Spec = "chars"
-    policy: Spec = "grants"
+    cache_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
+    embedder: Spec = "auto"  # the small ONNX model when the onnx module is installed, else keyword search
+    reranker: Spec = "auto"
+    tokenizer: Spec = "auto"  # tiktoken when installed, else chars
+    policy: Spec = field(  # the bundled OPA when OPA_URL is set, else the space grants alone
+        default_factory=lambda: {"type": "opa", "url": os.getenv("OPA_URL")} if os.getenv("OPA_URL") else "grants")
     parsers: dict[str, Spec] = field(default_factory=dict)  # content type -> parser
-    guardrails: list[Spec] = field(default_factory=lambda: ["secrets-redaction", "prompt-injection-scan"])
-    sync_interval: int = 0  # seconds between background syncs; 0 disables
-    golden: str | None = None  # evaluation set
+    guardrails: list[Spec] = field(default_factory=lambda: list(GUARDRAILS))
+    sync_interval: int = 300  # seconds between background syncs; 0 disables
+    golden: str | None = "examples/eval/golden.yaml"  # evaluation set
     admin: list[str] = field(default_factory=list)  # grants allowed to call admin endpoints
-    otlp_endpoint: str | None = None  # OpenTelemetry collector
+    otlp_endpoint: str | None = field(default_factory=lambda: os.getenv("OTLP_ENDPOINT") or None)  # OpenTelemetry
     llm_upstream: str | None = None  # e.g. https://api.openai.com/v1; enables /v1/chat/completions
     llm_api_key: str | None = None
     llm_model: str = "gpt-4o-mini"  # used by LLM-backed plugins and text-to-SQL
@@ -73,12 +76,12 @@ class Config:
     memory_ttl_days: float = 0  # forget memories not updated for this long; 0 keeps them
     summarizer: Spec = None  # llm: index a summary chunk for long documents
     webhook_secret: str | None = None  # HMAC key for POST /cx/v1/hooks/{space_id}
-    memory_on_flag: str = "store"  # store | reject: a memory flagged as prompt injection
+    memory_on_flag: str = "reject"  # store | reject: a memory flagged as prompt injection
     ingest_on_flag: str = "index"  # index | quarantine: a chunk flagged as prompt injection
     llm_guard_output: bool = True  # guard chat passthrough replies; streams are held until complete
     llm_grounding: bool = False  # have the upstream model judge whether replies are grounded
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
-    console_enabled: bool = False  # serve the web console at /console
+    console_enabled: bool = True  # serve the web console at /console
     console_allow_install: bool = True  # let admins install and uninstall modules from the console (runs pip)
     console_marketplace: str | None = None  # the marketplace modules install from; none: modules cannot be installed
     console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
@@ -89,8 +92,7 @@ class Config:
     console_uploads_dir: str = ".cx/uploads"  # files uploaded in the console, a folder per space
 
 
-# YAML section -> Config fields it holds ("" is the top level); keys under `llm`, `versions` and `console` get it as a
-# prefix.
+# YAML section -> its Config fields ("" is the top level); keys under llm, versions and console get it as a prefix.
 SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", "events": "nats",
             "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
@@ -128,9 +130,9 @@ def resolve_env(value: Any) -> Any:
 ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_API_KEY",
        "qdrant_collection": "QDRANT_COLLECTION"}
 
-# No configuration file: development sign-in (keys made on first run), no spaces, admins in group admins, console on.
+# No configuration file: development sign-in (keys made on first run), no spaces, admins in group admins.
 DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".cx/jwks.json"},
-            "admin": ["group:admins"], "console": {"enabled": True}}
+            "admin": ["group:admins"]}
 
 
 def load(path: str | os.PathLike | None = None) -> Config:
@@ -142,12 +144,12 @@ def load(path: str | os.PathLike | None = None) -> Config:
     raw = resolve_env(yaml.safe_load(Path(path).read_text()) or {}) if path else DEFAULTS
 
     def file(value: str | None) -> str | None:
-        """A path made absolute: `.cx/...` in the data directory, others beside the config file; URLs pass through."""
+        """A path made absolute: `.cx/...` in the data directory, others beside the file, else the working directory."""
         if value is None or "://" in value:
             return value
         if Path(value).parts[:1] == (".cx",):
             return str(data.joinpath(*Path(value).parts[1:]))
-        return str((root / value).resolve())
+        return str(next((p for p in (root / value, Path.cwd() / value) if p.exists()), root / value).resolve())
 
     def model(spec: Spec) -> Spec:
         """A bare model id or local folder means sentence-transformers; `auto` is resolved at startup."""

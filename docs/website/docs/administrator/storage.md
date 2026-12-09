@@ -13,11 +13,18 @@ Plain PostgreSQL works. pgvector is not needed, so a managed Postgres without th
 
 ## Configure
 
+Set the connection in the environment:
+
+```bash
+DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw
+QDRANT_URL=https://qdrant.example.com:6333
+QDRANT_API_KEY=***
+```
+
+The `storage` keys in `cx.yaml` are optional:
+
 ```yaml
 storage:
-  dsn: env:DB_DSN                  # postgresql://contextgw:***@pg.example.com:5432/contextgw
-  qdrant_url: env:QDRANT_URL       # https://qdrant.example.com:6333
-  qdrant_api_key: env:QDRANT_API_KEY
   qdrant_collection: contextgw
   audit: .cx/audit.jsonl
 ```

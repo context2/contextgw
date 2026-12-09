@@ -177,7 +177,7 @@ replaces the token and must be one of:
 
 ## Console API
 
-Served under `/cx/v1/admin/console` when `console.enabled` is set. Every endpoint needs an admin grant. These
+Served under `/cx/v1/admin/console` unless `console.enabled` is `false`. Every endpoint needs an admin grant. These
 endpoints support the web console and are not part of CXI. The OpenAPI document of a running gateway lists their
 request bodies.
 

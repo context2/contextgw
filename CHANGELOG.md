@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-09
+
+### Changed
+- Defaults match what the shipped `cx.yaml` used to set: `auto` embedder, reranker and tokenizer, the five-guardrail
+  chain, `sync_interval: 300`, `memory_on_flag: reject`, `golden: examples/eval/golden.yaml` and the console enabled.
+- `VALKEY_URL`, `NATS_URL`, `OTLP_ENDPOINT` and `OPA_URL` fill `limits.rate_store`, `limits.cache_store`, `events.nats`,
+  `telemetry.otlp_endpoint` and `policy` when `cx.yaml` does not set them. A value in the file wins.
+- Relative paths that do not exist beside the configuration file resolve against the working directory (`/app` in the
+  image), so a `cx.yaml` mounted elsewhere works without absolute paths.
+- The shipped `cx.yaml` sets only `identity`, `admin` and `spaces`.
+
 ## [0.0.6] - 2026-12-09
 
 ### Fixed
@@ -114,7 +125,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.7...HEAD
+[0.0.7]: https://github.com/context2/contextgw/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/context2/contextgw/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/context2/contextgw/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/context2/contextgw/compare/v0.0.3...v0.0.4
