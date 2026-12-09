@@ -1,11 +1,12 @@
-<div align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/website/static/img/logo-dark.svg">
-    <img src="docs/website/static/img/logo-light.svg" width="80" height="80" alt="Context Gateway logo">
+    <img src="docs/website/static/img/logo-light.svg" width="40" height="40" align="center" alt="">
   </picture>
-  <h1>Context Gateway</h1>
-  <p>Permission-aware context for AI agents, over MCP, REST and A2A.</p>
-</div>
+  Context Gateway
+</h1>
+
+<p align="center">Permission-aware context for AI agents, over MCP, REST and A2A.</p>
 
 ## Run
 
