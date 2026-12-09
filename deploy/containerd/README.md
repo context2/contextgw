@@ -1,7 +1,7 @@
 # Context Gateway on containerd
 
-The `deploy` workflow runs the image on a host with containerd, over SSH. It starts only by hand: Actions, deploy, Run
-workflow, then enter the image version (`latest` by default).
+The `deploy` workflow runs the image on a host with containerd, through a self-hosted GitHub Actions runner on that
+host. It starts only by hand: Actions, deploy, Run workflow, then enter the image version (`latest` by default).
 
 Each run:
 
@@ -13,8 +13,9 @@ Each run:
 
 ## Host
 
+- A self-hosted runner, with the label `self-hosted`.
 - containerd with `ctr`, and `curl`.
-- An SSH user with passwordless `sudo`.
+- The runner's user has passwordless `sudo`.
 - The container uses the host network: the gateway listens on port 8080, and Valkey, NATS and OPA on `127.0.0.1`
   ports 6379, 4222 and 8181. Those ports must be free.
 - Logs go to `/var/log/contextgw.log`.
@@ -23,11 +24,6 @@ Each run:
 
 | Secret | Value |
 |---|---|
-| `DEPLOY_HOST` | Host name or address |
-| `DEPLOY_USER` | SSH user |
-| `DEPLOY_PORT` | SSH port, optional (`22`) |
-| `DEPLOY_SSH_KEY` | Private key of the SSH user |
-| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -p <port> <host>` |
 | `DB_DSN` | PostgreSQL connection string |
 | `QDRANT_URL` | Qdrant URL |
 | `QDRANT_API_KEY` | Qdrant API key, optional |

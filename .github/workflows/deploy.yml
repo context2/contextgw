@@ -13,30 +13,17 @@ permissions: { contents: read }
 
 jobs:
   containerd:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     env:
       VERSION: ${{ inputs.version }}
       IMAGE: ghcr.io/context2/contextgw:${{ inputs.version }}
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Check the version
         run: '[[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid version: $VERSION"; exit 1; }'
 
-      - name: SSH key
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
-          chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-
-      - name: Environment file on the host
+      - name: Environment file
         env:
           DB_DSN: ${{ secrets.DB_DSN }}
           QDRANT_URL: ${{ secrets.QDRANT_URL }}
@@ -47,14 +34,12 @@ jobs:
         run: |
           for name in DB_DSN QDRANT_URL QDRANT_API_KEY BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY; do
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
-          done | ssh -i ~/.ssh/deploy -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/contextgw.env'"
+          done | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/contextgw.env'
 
       - name: Run or update contextgw
         id: deploy
         run: |
-          out=$(ssh -i ~/.ssh/deploy -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "sudo bash -s -- '$IMAGE'" \
-            < deploy/containerd/deploy.sh)
+          out=$(sudo bash deploy/containerd/deploy.sh "$IMAGE")
           token=$(sed -n 's/^token=//p' <<< "$out")
           echo "::add-mask::$token"
           [ -n "$token" ] || { echo "no token returned"; exit 1; }
@@ -71,7 +56,6 @@ jobs:
           DIGEST: ${{ steps.deploy.outputs.digest }}
           TOKEN: ${{ steps.deploy.outputs.token }}
         run: |
-          text=$(printf 'contextgw on %s: %s (%s, %s)\nAdmin token, valid for 1 hour:\n%s' \
-            "$DEPLOY_HOST" "$STATUS" "$IMAGE" "${DIGEST:0:19}" "$TOKEN")
-          jq -n --arg text "$text" '{text: $text}' | curl -fsS -o /dev/null -X POST \
+          text="contextgw on $(hostname): $STATUS ($IMAGE, ${DIGEST:0:19})\\nAdmin token, valid for 1 hour:\\n$TOKEN"
+          printf '{"text": "%s"}' "$text" | curl -fsS -o /dev/null -X POST \
             -H 'Content-Type: application/json; charset=UTF-8' --data-binary @- "$GOOGLE_CHAT_WEBHOOK"
