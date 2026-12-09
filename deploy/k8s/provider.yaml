@@ -52,16 +52,17 @@ spec:
             - {name: OTLP_ENDPOINT, value: ""}  # your OpenTelemetry collector, e.g. http://otel-collector:4318
           # The first start downloads the default models into /data, so allow up to 10 minutes.
           startupProbe:
-            httpGet: {path: /cx/v1/health, port: http}
+            httpGet: {path: /cx/v1/health/live, port: http}
             periodSeconds: 5
             timeoutSeconds: 5
             failureThreshold: 120
+          # Not ready while PostgreSQL or Qdrant is unreachable: the pod leaves the Service but is not restarted.
           readinessProbe:
-            httpGet: {path: /cx/v1/health, port: http}
+            httpGet: {path: /cx/v1/health/ready, port: http}
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:
-            httpGet: {path: /cx/v1/health, port: http}
+            httpGet: {path: /cx/v1/health/live, port: http}
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3

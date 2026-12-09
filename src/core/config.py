@@ -160,11 +160,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
 
     spaces = {}
     for sid, s in (raw.get("spaces") or {}).items():
-        connectors = []
-        for connector in s.get("connectors", []):
-            if connector.get("type") == "files":
-                connector = {**connector, "path": file(connector["path"])}
-            connectors.append(connector)
+        connectors = [{**c, "path": file(c["path"])} if c.get("type") == "files" else c
+                      for c in s.get("connectors", [])]
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
                             s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"))

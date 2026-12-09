@@ -46,7 +46,7 @@ kubectl apply -k deploy/k8s
 kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
 ```
 
-The Deployment uses `ghcr.io/context2/contextgw`. The startup probe allows up to 10 minutes for the first model download into `/data`.
+The Deployment uses `ghcr.io/context2/contextgw`. The startup probe allows up to 10 minutes for the first model download into `/data`. Liveness checks `/cx/v1/health/live`; readiness checks `/cx/v1/health/ready`, so a pod that cannot reach PostgreSQL or Qdrant leaves the Service without being restarted.
 
 To use an image you built, push it to your registry and add an `images:` entry to `deploy/k8s/kustomization.yaml`:
 

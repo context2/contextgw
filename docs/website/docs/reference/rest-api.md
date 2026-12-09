@@ -43,6 +43,8 @@ curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
 | DELETE | `/cx/v1/memories` | `forget` | `forget` | 200 |
 | GET | `/cx/v1/usage` | `usage` | | 200 |
 | GET | `/cx/v1/health` | `health` | | 200 |
+| GET | `/cx/v1/health/live` | | | 200 |
+| GET | `/cx/v1/health/ready` | | | 200, or 503 while PostgreSQL or Qdrant is unreachable |
 
 :::note
 A `document_id` is a path without its extension. The `{document_id}` route parameter matches one path segment, so an

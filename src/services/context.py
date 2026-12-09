@@ -573,9 +573,7 @@ class Context:
         return {"forgotten": [chunk.chunk_id for chunk in mine]}
 
     def health(self) -> dict:
-        components = {"store": "postgres+qdrant"}
-        for name, state in self.components.items():
-            components[name] = state()
+        components = {"store": "postgres+qdrant"} | {name: state() for name, state in self.components.items()}
         return {"status": "ok", "version": VERSION, "components": components}
 
     # Assembly

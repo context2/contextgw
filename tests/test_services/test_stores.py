@@ -210,3 +210,32 @@ def test_the_store_needs_both_databases(cfg):
         open_store(replace(cfg, qdrant_url=None))
     with pytest.raises(ValueError, match="set DB_DSN and QDRANT_URL"):
         open_store(replace(cfg, dsn=None, qdrant_url=None))
+
+
+def test_check_finds_and_repairs_drift(store):
+    put(store, chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "a", "deploy payments"))
+    put(store, chunk("c3", "d3", "a", "restore backups"))
+    embedder = HashEmbedder()
+    assert store.check(embedder) == {"rows": 3, "points": 3, "stray": 0, "missing": 0, "stale": 0, "repaired": False}
+    rids = sorted(store.index.payloads())
+    store.index.put([(rids[-1] + 100, [1.0] * HashEmbedder.dimensions, {"spaces": ["a"], "acl": ["*"]})])
+    store.index.delete([rids[0]])
+    store.index.overwrite({rids[1]: {"spaces": ["elsewhere"], "acl": ["*"], "source": "test", "last_updated": None}})
+    assert store.check(embedder) | {"repaired": True} == store.check(embedder, repair=True)
+    assert store.check(embedder) == {"rows": 3, "points": 3, "stray": 0, "missing": 0, "stale": 0, "repaired": False}
+    vector = embedder.embed(["rotate credentials"])[0]
+    assert ids(store.search("", vector, ["a"], PUBLIC, {}, 1)) == ["c1"]
+
+
+def test_check_rebuilds_a_lost_collection(store):
+    put(store, chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "b", "deploy payments", read=["g"]))
+    store.index.drop()
+    store.index.ready = False
+    assert store.check(HashEmbedder(), repair=True)["missing"] == 2
+    assert sorted(p["spaces"][0] for p in store.index.payloads().values()) == ["a", "b"]
+    assert store.check(HashEmbedder())["missing"] == 0
+
+
+def test_check_without_an_embedder_ignores_missing_vectors(store):
+    store.upsert([chunk("c1", "d1", "a", "rotate credentials")])
+    assert store.check()["missing"] == 0

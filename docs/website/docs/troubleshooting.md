@@ -112,6 +112,8 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 | `chat passthrough is not configured` (404) | Set `llm.upstream` |
 | Requests fail while limits are on and Valkey is unreachable | Restore Valkey, or unset `limits.rate_store` to count in process. The result cache treats an outage as a miss |
 | Health shows `events: connecting` | NATS is unreachable. Search keeps working and events resume when it returns |
+| `/cx/v1/health/ready` answers 503 | PostgreSQL or Qdrant is unreachable; the body says which. Check `DB_DSN` and `QDRANT_URL` |
+| A document is found by keyword but never by meaning | Its vector is missing. Run `cx store check --repair` |
 
 ## Kubernetes
 
@@ -121,7 +123,7 @@ kubectl -n contextgw get pods
 kubectl -n contextgw logs deploy/contextgw
 ```
 
-A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
+A pod that is running but not ready cannot reach PostgreSQL or Qdrant: see `curl localhost:8080/cx/v1/health/ready` from inside it. A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
 
 ## Still stuck?
 

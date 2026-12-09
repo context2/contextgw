@@ -1,7 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """The PostgreSQL store, on SQLAlchemy Core. Content rows are immutable and shared by every version holding them
 (copy-on-write); grants sit in an indexed table every read filters on before scoring; keyword search uses tsvector.
-Vectors live in Qdrant, written inside the same transaction so a failed vector write rolls the rows back."""
+Vectors live in Qdrant, written inside the same transaction so a failed vector write rolls the rows back. The two
+can still drift, for instance when a commit fails after Qdrant accepted its points; `check` finds and repairs that."""
 import threading
 from contextlib import contextmanager
 from dataclasses import replace
@@ -17,6 +18,8 @@ from cx.extensions import telemetry
 from cx.providers.qdrant import QdrantIndex
 
 CANDIDATES = 1000  # keyword candidates, by ts_rank: term frequency only, so hidden rows can't sway it
+WRITES = 0x6378_7772  # advisory lock: writes hold it shared, `check` exclusively
+EMBED_BATCH = 256
 
 
 ENGINES: dict[str, sa.Engine] = {}  # one connection pool per database in this process
@@ -100,6 +103,7 @@ class PostgresStore(BaseStore):
         content = self.content
         points = []
         with telemetry.span("cx.store.upsert", chunks=len(chunks)), self.lock, self.engine.begin() as cx:
+            _writing(cx)
             replaced = [(space, self._unlink(cx, space, document)) for space, document in
                         {(c.space_id, c.document_id) for c in chunks}]
             for chunk, vector in zip(chunks, vectors or [None] * len(chunks), strict=True):
@@ -114,9 +118,7 @@ class PostgresStore(BaseStore):
                 if grants:
                     cx.execute(sa.insert(self.access), [{"principal": grant, "rid": rid} for grant in grants])
                 if vector is not None:
-                    points.append((rid, vector, {"spaces": [chunk.space_id], "acl": grants,
-                                                 "source": chunk.metadata.get("source"),
-                                                 "last_updated": chunk.metadata.get("last_updated")}))
+                    points.append((rid, vector, _payload([chunk.space_id], grants, chunk.metadata)))
             self.index.put(points)
             for space, rids in replaced:
                 self.index.respace(rids, lambda spaces, gone=space: [s for s in spaces if s != gone])
@@ -140,6 +142,7 @@ class PostgresStore(BaseStore):
 
     def _delete(self, space_id: str, document_id: str | None = None) -> int:
         with self.lock, self.engine.begin() as cx:
+            _writing(cx)
             rids = self._unlink(cx, space_id, document_id)
             self.index.respace(rids, lambda spaces: [s for s in spaces if s != space_id])
             return len(rids)
@@ -149,6 +152,7 @@ class PostgresStore(BaseStore):
         members = self.members
         rows = sa.select(sa.literal(dst), members.c.rid, members.c.document_id).where(members.c.space_id == src)
         with self.lock, self.engine.begin() as cx:
+            _writing(cx)
             rids = cx.execute(sa.insert(members).from_select(["space_id", "rid", "document_id"], rows)
                               .returning(members.c.rid)).scalars().all()
             self.index.respace(rids, lambda spaces: [*spaces, dst])
@@ -219,6 +223,36 @@ class PostgresStore(BaseStore):
                                                                      *self._where(Scope(spaces, principals, {})))
         return {row["document_id"] for row in self._rows(query)}
 
+    # Consistency
+
+    def check(self, embedder=None, repair: bool = False) -> dict:
+        """Compare Qdrant with PostgreSQL, the source of truth. Stray points belong to no row, missing rows have no
+        point (counted only with an embedder) and stale points carry the wrong spaces or grants. `repair` deletes,
+        re-embeds and rewrites them, which also rebuilds a lost collection. Writes wait while it runs."""
+        content, members = self.content, self.members
+        spaces = sa.select(sa.func.array_agg(members.c.space_id)).where(members.c.rid == content.c.rid)
+        query = sa.select(content.c.rid, content.c.acl, content.c.meta, spaces.scalar_subquery().label("spaces"))
+        with self.lock, self.engine.begin() as cx:
+            cx.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
+            expected = {row["rid"]: _payload(row["spaces"], row["acl"], row["meta"])
+                        for row in cx.execute(query).mappings() if row["spaces"]}
+            points = self.index.payloads()
+            stray = sorted(points.keys() - expected.keys())
+            missing = sorted(expected.keys() - points.keys()) if embedder else []
+            stale = {rid: expected[rid] for rid in expected.keys() & points.keys()
+                     if _key(points[rid]) != _key(expected[rid])}
+            if repair:
+                self.index.delete(stray)
+                self.index.overwrite(stale)
+                for i in range(0, len(missing), EMBED_BATCH):
+                    rows = cx.execute(sa.select(content).where(content.c.rid.in_(missing[i:i + EMBED_BATCH])))
+                    rows = [{**row, "space_id": ""} for row in rows.mappings()]
+                    vectors = embedder.embed([index_text(self._chunk(row)) for row in rows])
+                    self.index.put([(row["rid"], vector, expected[row["rid"]])
+                                    for row, vector in zip(rows, vectors, strict=True)])
+        return {"rows": len(expected), "points": len(points), "stray": len(stray), "missing": len(missing),
+                "stale": len(stale), "repaired": repair}
+
     @property
     def components(self) -> dict:
         return {"postgres": self.ping, "qdrant": self.index.ping}
@@ -235,3 +269,16 @@ class PostgresStore(BaseStore):
     def _chunk(row) -> Chunk:
         return Chunk(row["chunk_id"], row["document_id"], row["space_id"], row["text"], row["meta"],
                      {"read": row["acl"]}, row["seq"])
+
+
+def _writing(cx) -> None:
+    cx.execute(sa.select(sa.func.pg_advisory_xact_lock_shared(WRITES)))
+
+
+def _payload(spaces: list[str], grants: list[str], meta: dict) -> dict:
+    return {"spaces": spaces, "acl": grants, "source": meta.get("source"), "last_updated": meta.get("last_updated")}
+
+
+def _key(payload: dict) -> tuple:
+    return (sorted(payload.get("spaces") or []), sorted(payload.get("acl") or []), payload.get("source"),
+            payload.get("last_updated"))

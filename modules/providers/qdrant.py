@@ -68,7 +68,29 @@ class QdrantIndex:
                 self._call("POST", f"/collections/{self.name}/points/payload",
                            {"payload": {"spaces": list(spaces)}, "points": members})
             else:
-                self._call("POST", f"/collections/{self.name}/points/delete", {"points": members})
+                self.delete(members)
+
+    def payloads(self) -> dict[int, dict]:
+        """Every point's payload, by id."""
+        found, offset = {}, None
+        while self.ready:
+            page = self._call("POST", f"/collections/{self.name}/points/scroll",
+                              {"limit": PAGE, "offset": offset, "with_payload": True, "with_vector": False})
+            found.update((int(p["id"]), p["payload"]) for p in page["points"])
+            if (offset := page.get("next_page_offset")) is None:
+                break
+        return found
+
+    def delete(self, ids: list[int]) -> None:
+        for i in range(0, len(ids), PAGE):
+            self._call("POST", f"/collections/{self.name}/points/delete", {"points": ids[i:i + PAGE]})
+
+    def overwrite(self, payloads: dict[int, dict]) -> None:
+        items = list(payloads.items())
+        for i in range(0, len(items), PAGE):
+            operations = [{"overwrite_payload": {"payload": payload, "points": [rid]}}
+                          for rid, payload in items[i:i + PAGE]]
+            self._call("POST", f"/collections/{self.name}/points/batch", {"operations": operations})
 
     def search(self, vector: list[float], scope: Scope, limit: int) -> dict[int, float]:
         if not self.ready:
