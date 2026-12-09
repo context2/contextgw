@@ -3,7 +3,7 @@ import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { session } from '../api';
-import { BookOpen, ChevronDown, LogOut, Menu2, Moon, Sun, X } from '../icons';
+import { BookOpen, ChevronDown, LogOut, Menu2, Moon, PanelLeftClose, Sun, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -15,10 +15,16 @@ interface NavGroup { id: string; label: string }
 // An icon rail: names appear on hover. Marketplace and System sit at the foot; the seldom-used system pages share a flyout.
 const FOLDED = ['models', 'runtime', 'settings'];
 const FOOT = 'marketplace';
+const WIDE = 'cx-menu-open';
 
 export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
   const [open, setOpen] = useState(false);  // closed here: a handled link click would leave the flyout open
   const chosen = useRef(0);
+  const [wide, setWide] = useState(() => localStorage.getItem(WIDE) === '1');  // the rail, or the full menu beside the page
+  const toggle = () => setWide((now) => {
+    localStorage.setItem(WIDE, now ? '0' : '1');
+    return !now;
+  });
   const link = (p: NavPage) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey) return;  // open in a new tab as usual
     e.preventDefault();
@@ -33,9 +39,36 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
       </a>
     </Tooltip>
   );
+  if (wide) {
+    return (
+      <nav className="rail-full" aria-label="Console">
+        <div className="rail-full-head">
+          <span>Menu</span>
+          <Tooltip label="Collapse the menu" position="right" openDelay={80}>
+            <ActionIcon variant="subtle" color="gray" aria-label="Collapse the menu" aria-expanded onClick={toggle}><PanelLeftClose size={18} /></ActionIcon>
+          </Tooltip>
+        </div>
+        {props.groups.map((g) => (
+          <div key={g.id} role="group" aria-label={g.label || 'Home'} className="menu-group">
+            {g.label && <h3>{g.label}</h3>}
+            {props.pages.filter((p) => p.group === g.id).map((p) => (
+              <a key={p.id} href={routeHref(p.id)} className="menu-item" aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
+                {p.icon}{p.label}
+              </a>
+            ))}
+          </div>
+        ))}
+      </nav>
+    );
+  }
   return (
     <nav className="rail" aria-label="Console">
       <RailGradient />
+      <div className="rail-group">
+        <Tooltip label="Expand the menu" position="right" offset={10} openDelay={80}>
+          <button type="button" className="rail-item" aria-label="Expand the menu" aria-expanded={false} onClick={toggle}><Menu2 size={20} /></button>
+        </Tooltip>
+      </div>
       {props.groups.map((g) => {
         const pages = props.pages.filter((p) => p.group === g.id && p.id !== FOOT && !FOLDED.includes(p.id));
         return pages.length > 0 && <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>{pages.map(item)}</div>;
