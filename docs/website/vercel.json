@@ -1,4 +1,8 @@
 {
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/connectors", "destination": "/plugins" },
+    { "source": "/marketplace", "destination": "/plugins" }
+  ]
 }

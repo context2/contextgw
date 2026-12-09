@@ -4,11 +4,11 @@ const repo = 'https://github.com/context2/contextgw';
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
-  title: 'CXT2',
+  title: 'Context Gateway',
   titleDelimiter: '/',
   tagline: 'Permission-aware context for AI agents',
   favicon: 'img/logo.svg',
-  url: 'https://cxt2.xyz',
+  url: 'https://contextgw.cxt2.xyz',
   baseUrl: '/',
   organizationName: 'context2',
   projectName: 'cx',
@@ -16,6 +16,7 @@ module.exports = {
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'warn',
   markdown: { format: 'detect', mermaid: true, hooks: { onBrokenMarkdownLinks: 'throw' } },
+  plugins: [require.resolve('./src/plugins/plugin-pages.js')],
   themes: [
     '@docusaurus/theme-mermaid',
     ['@easyops-cn/docusaurus-search-local', { hashed: true, indexBlog: false, docsRouteBasePath: '/docs' }],
@@ -33,16 +34,22 @@ module.exports = {
       isCloseable: true,
     },
     navbar: {
-      title: 'CXT2',
-      logo: { alt: 'CXT2', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
+      title: 'Context Gateway',
+      logo: { alt: 'Context Gateway', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
       items: [
-        { type: 'docSidebar', sidebarId: 'docs', label: 'Docs', position: 'left' },
-        { to: '/docs/get-started/quickstart', label: 'Quickstart', position: 'left' },
-        { to: '/marketplace', label: 'Marketplace', position: 'left' },
-        { to: '/connectors', label: 'Connectors', position: 'left' },
-        { to: '/docs/reference/specification', label: 'Specification', position: 'left' },
-        { to: '/docs/releases', label: 'Releases', position: 'right' },
+        { type: 'dropdown', label: 'Learn', position: 'right', items: [
+          { type: 'docSidebar', sidebarId: 'start', label: 'Get started' },
+          { type: 'docSidebar', sidebarId: 'concepts', label: 'Concepts' },
+          { type: 'docSidebar', sidebarId: 'guides', label: 'Guides' },
+        ] },
+        { type: 'dropdown', label: 'Platform', position: 'right', items: [
+          { type: 'docSidebar', sidebarId: 'operate', label: 'Operate' },
+          { type: 'docSidebar', sidebarId: 'build', label: 'Build and extend' },
+        ] },
+        { type: 'docSidebar', sidebarId: 'reference', label: 'Reference', position: 'right' },
+        { to: '/plugins', label: 'Plugins', position: 'right' },
         { href: repo, label: 'GitHub', position: 'right' },
+        { to: '/docs/get-started/quickstart', label: 'Quickstart', position: 'right', className: 'navbar-cta' },
       ],
     },
     footer: {

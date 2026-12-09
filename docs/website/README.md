@@ -1,6 +1,6 @@
 # CXT2 documentation website
 
-The source of [cxt2.xyz](https://cxt2.xyz), the documentation site for Context Gateway (`cx`). It is built with
+The source of [contextgw.cxt2.xyz](https://contextgw.cxt2.xyz), the documentation site for Context Gateway (`cx`). It is built with
 Docusaurus 3.
 
 ## Requirements
@@ -57,4 +57,4 @@ A broken link or broken Markdown link fails the build. A broken anchor only warn
 ## Deploy
 
 Vercel builds the site from `docs/website` with `npm run build` and publishes `build/`. Pushes to `main` deploy to
-[cxt2.xyz](https://cxt2.xyz).
+[contextgw.cxt2.xyz](https://contextgw.cxt2.xyz).
