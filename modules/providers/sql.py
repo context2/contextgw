@@ -46,8 +46,14 @@ def scratch(cfg: Config):
     finally:
         if used := ENGINES.pop(dsn, None):
             used.dispose()
-        with admin.begin() as cx:
-            cx.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
+        for attempt in range(3):  # a write still running there can deadlock with the drop; it then holds no locks
+            try:
+                with admin.begin() as cx:
+                    cx.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
+                break
+            except sa.exc.OperationalError:
+                if attempt == 2:
+                    raise
         index = QdrantIndex(cfg.qdrant_url, name, api_key=cfg.qdrant_api_key)
         if index.ready:
             index.drop()
