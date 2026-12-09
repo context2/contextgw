@@ -1,6 +1,6 @@
 <h1 align="center">
-  <img src="docs/website/static/img/logo-light.svg?v=2#gh-light-mode-only" width="40" height="40" align="absmiddle" alt="">
-  <img src="docs/website/static/img/logo-dark.svg?v=2#gh-dark-mode-only" width="40" height="40" align="absmiddle" alt="">
+  <img src="docs/website/static/img/logo-light.svg?v=3#gh-light-mode-only" width="40" height="40" align="absmiddle" alt="">
+  <img src="docs/website/static/img/logo-dark.svg?v=3#gh-dark-mode-only" width="40" height="40" align="absmiddle" alt="">
   Context Gateway
 </h1>
 
