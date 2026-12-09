@@ -1,0 +1,17 @@
+.head { padding: 3rem 0; background: var(--cx-subtle); border-bottom: 1px solid var(--cx-border); }
+.head h1 { margin-bottom: 0.5rem; font-size: 2.5rem; letter-spacing: -0.025em; }
+.page { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2rem; align-items: start; padding-top: 2rem; padding-bottom: 4rem; }
+.filters h2 { margin: 0 0 0.5rem; font-size: 0.9rem; color: var(--ifm-color-primary); }
+.filters h2:not(:first-child) { margin-top: 1.5rem; }
+.filters label { display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0; font-size: 0.92rem; cursor: pointer; }
+.filters label span { flex: 1; }
+.filters small { color: var(--cx-muted); }
+.search { width: 100%; min-height: 44px; margin-bottom: 1.25rem; padding: 0 1rem; font: inherit; color: var(--cx-ink); background: var(--cx-surface); border: 1px solid var(--cx-border); border-radius: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.grid li { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; padding: 1.5rem; }
+.grid h3 { margin: 0.4rem 0 0; font-size: 1rem; }
+.grid h3 a { color: var(--cx-ink); }
+.grid h3 a::after { content: ''; position: absolute; inset: 0; }
+.grid p { margin: 0; font-size: 0.88rem; color: var(--cx-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.grid span:last-child { align-self: flex-start; margin-top: auto; padding: 0.1rem 0.5rem; font-size: 0.75rem; background: var(--cx-tint); border-radius: 4px; }
+@media (max-width: 800px) { .page { grid-template-columns: minmax(0, 1fr); } }

@@ -22,6 +22,7 @@
   --cx-surface: #ffffff;
   --cx-subtle: #f9fafb;
   --cx-border: #e0e4ea;
+  --cx-tint: #e6edff;
   --cx-line: #b3bdd3;
   --cx-edge: #94b0e4;
   --pi-bg: #edf2ff;
@@ -51,6 +52,7 @@ html[data-theme='dark'] {
   --cx-subtle: #0b0e13;
   --cx-border: #2a3142;
   --cx-line: #55617d;
+  --cx-tint: #16213d;
   --cx-accent: #00fabe;
   --cx-edge: #3d4f7a;
   --pi-bg: #14161c;
@@ -219,50 +221,6 @@ div[class*='announcementBar_'] button {
   border-radius: 14px;
 }
 
-/* Sidebar: an icon per section */
-.nav-start {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E");
-}
-
-.nav-concepts {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9 5-9 5-9-5z M3 13l9 5 9-5'/%3E%3C/svg%3E");
-}
-
-.nav-guides {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4z M20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z'/%3E%3C/svg%3E");
-}
-
-.nav-operate {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/%3E%3C/svg%3E");
-}
-
-.nav-build {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5 M15 7l5 5-5 5'/%3E%3C/svg%3E");
-}
-
-.nav-reference {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M9 12h7 M9 16h7'/%3E%3C/svg%3E");
-}
-
-.nav-help {
-  --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21a9 9 0 100-18 9 9 0 000 18z M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5 M12 17.5v.1'/%3E%3C/svg%3E");
-}
-
-.theme-doc-sidebar-menu > li > .menu__list-item-collapsible > a::before,
-.menu__list > li[class*='nav-'] > .menu__list-item-collapsible > a::before {
-  content: '';
-  width: 1.05rem;
-  height: 1.05rem;
-  margin-right: 0.6rem;
-  flex-shrink: 0;
-  background: currentColor;
-  mask: var(--nav-icon) center / contain no-repeat;
-}
-
-.theme-doc-sidebar-menu > li > .menu__list-item-collapsible > a {
-  font-weight: 650;
-}
-
 /* Mermaid boxes in the site's colors instead of the stock yellow and purple */
 .docusaurus-mermaid-container .node :is(rect, circle, polygon, path),
 .docusaurus-mermaid-container .actor {
@@ -288,4 +246,28 @@ div[class*='announcementBar_'] button {
 .docusaurus-mermaid-container .edgeLabel :is(p, rect) {
   background: var(--cx-subtle) !important;
   fill: var(--cx-subtle) !important;
+}
+
+/* Header: search first, then menus and one call to action */
+.navbar__items:first-child { flex: 0 1 auto; margin-right: 1.5rem; }
+.navbar__items--right { flex: 1; }
+.navbar__items--right > [class*='navbarSearchContainer'] { order: -1; margin-right: auto; }
+.navbar__link { font-size: 0.92rem; font-weight: 500; }
+.navbar__item.navbar-cta { margin-left: 0.5rem; padding: 0.4rem 0.9rem; font-weight: 700; color: #04143a !important; background: #00fabe; border-radius: 6px; }
+
+/* Documentation pages */
+.theme-doc-markdown h1 { font-size: 2.1rem; letter-spacing: -0.025em; }
+.theme-doc-markdown h2 { margin-top: 2.5rem; padding-top: 0.25rem; font-size: 1.45rem; letter-spacing: -0.015em; }
+.theme-doc-breadcrumbs { font-size: 0.85rem; }
+.menu { font-size: 0.9rem; }
+.theme-doc-sidebar-menu > li > .menu__list-item-collapsible > a { font-weight: 700; color: var(--cx-ink); }
+.theme-code-block { border: 1px solid var(--cx-border); box-shadow: none !important; }
+.theme-admonition { border: 1px solid var(--cx-border); border-left-width: 3px; box-shadow: none; }
+.markdown table th { background: var(--cx-subtle); }
+.theme-doc-toc-desktop { font-size: 0.82rem; }
+
+/* Section landing pages: plain cards, without the stock emoji */
+[class*='cardTitleIcon_'],
+[class*='cardTitle_'] > span[aria-hidden] {
+  display: none;
 }
