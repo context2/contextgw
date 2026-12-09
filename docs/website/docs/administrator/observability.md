@@ -9,7 +9,7 @@ curl -s localhost:8080/cx/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.0.7", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
+{"status": "ok", "version": "0.0.8", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
 ```
 
 No token is needed. `postgres` and `qdrant` report each database. `events` appears when NATS is configured. Optional components report their state (for example `events: connecting` or `connected`).

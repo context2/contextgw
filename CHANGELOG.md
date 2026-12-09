@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-09
+
+### Added
+- A Traces icon on the console rail.
+- A manual `deploy` workflow that runs the image on a containerd host through a self-hosted runner and sends an admin
+  token to Google Chat.
+
 ## [0.0.7] - 2026-12-09
 
 ### Changed
@@ -125,7 +132,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.7...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.8...HEAD
+[0.0.8]: https://github.com/context2/contextgw/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/context2/contextgw/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/context2/contextgw/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/context2/contextgw/compare/v0.0.4...v0.0.5
