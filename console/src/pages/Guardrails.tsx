@@ -83,7 +83,7 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <Text size="sm" c="dimmed" maw={640}>{layer.description}</Text>
+        <Text size="sm" c="dimmed" style={{ flex: 1, minWidth: 260 }}>{layer.description}</Text>
         {onEdit && <Button variant="default" size="xs" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit settings</Button>}
       </Group>
       <div className="guard-grid">
@@ -143,7 +143,7 @@ function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved }: 
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <Text size="sm" c="dimmed" maw={520}>{CONTENT_DESCRIPTION}</Text>
+        <Text size="sm" c="dimmed" style={{ flex: 1, minWidth: 0 }}>{CONTENT_DESCRIPTION}</Text>
         <Button size="xs" leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>
       </Group>
       {chain.length === 0 ? (

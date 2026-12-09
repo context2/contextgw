@@ -59,6 +59,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src", "modules"]
+exclude = ["/modules/connectors"]  # connector code ships only in its own module wheel (scripts/modules.py)
 dev-mode-dirs = [".editable"]  # editable installs: .editable/cx links to src/, which finds modules/ itself
 
 [tool.hatch.build.targets.wheel.sources]

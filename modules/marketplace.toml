@@ -5,7 +5,7 @@
 #
 # Each module has a version, a title and a description, and `provides`:
 # - a list of "kind:name" plugins whose code is in cx and needs the module's packages (a feature module), or
-# - a table of "kind:name" = "Class" for plugins whose code is the module's own, in marketplace/modules/<module>.py
+# - a table of "kind:name" = "Class" for plugins whose code is the module's own, in modules/connectors/<module>.py
 #   with hyphens read as underscores (a code module).
 # `probe` is the import that shows a feature module is installed; a code module's probe is its own code.
 
