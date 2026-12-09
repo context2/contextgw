@@ -25,6 +25,7 @@ import {
   PiGlobe,
   PiGraphDuotone,
   PiInfoFill,
+  PiList,
   PiKeyDuotone,
   PiLockSimple,
   PiMagnifyingGlass,
@@ -75,6 +76,7 @@ export const Globe = icon(PiGlobe);
 export const GripVertical = icon(PiDotsSixVertical);
 export const History = icon(PiClockCounterClockwise);
 export const Info = icon(PiInfoFill);
+export const Menu2 = icon(PiList);
 export const KeyRound = icon(PiKeyDuotone);
 export const Lock = icon(PiLockSimple);
 export const LogOut = icon(PiSignOut);

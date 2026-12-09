@@ -140,7 +140,7 @@ export default function GraphPage() {
           <Stack gap="lg">
             <Group justify="space-between">
               <Text size="xs" c="dimmed" className="mono">{focused.document_id}</Text>
-              <Button size="xs" variant="default" onClick={() => open(focused.document_id)}>Open document</Button>
+              <Button variant="default" onClick={() => open(focused.document_id)}>Open document</Button>
             </Group>
             <Facet title="Links to">{out(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
             <Facet title="Linked from">{into(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>

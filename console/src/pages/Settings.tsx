@@ -33,7 +33,7 @@ export default function Settings() {
       <TokensSection />
 
       <Section title="Session"
-        actions={<Button size="xs" variant="default" leftSection={<LogOut size={13} />} onClick={session.signOut}>Sign out</Button>}>
+        actions={<Button variant="default" leftSection={<LogOut size={13} />} onClick={session.signOut}>Sign out</Button>}>
         <div className="rows">
           <Row label="Signed in as">{session.claims().sub ?? 'Administrator'}</Row>
           <Row label="Token storage" hint="Cleared when this tab closes">Session storage</Row>

@@ -44,11 +44,11 @@ def test_the_bucket_url_names_endpoint_bucket_and_region():
 
 def test_pull_fills_data_and_modules_from_the_bucket(tmp_path):
     bucket = FakeBucket({"contextgw/data/audit.jsonl": b"line\n", "contextgw/data/uploads/a/doc.md": b"# Doc",
-                         "contextgw/modules/bin/tool": b"#!/bin/sh", "contextgw/modules/cx-modules.json": b"{}"})
+                         "contextgw/modules/bin/tool": b"#!/bin/sh", "contextgw/modules/modules.json": b"{}"})
     mirror = blob.Mirror(bucket, tmp_path)
     assert mirror.pull() == 4
     assert (tmp_path / "uploads" / "a" / "doc.md").read_bytes() == b"# Doc"
-    assert (tmp_path / "python" / "cx-modules.json").read_bytes() == b"{}"
+    assert (tmp_path / "python" / "modules.json").read_bytes() == b"{}"
     assert os.access(tmp_path / "python" / "bin" / "tool", os.X_OK)
     assert mirror.push() == 0  # nothing changed since it was copied in
 
@@ -62,8 +62,8 @@ def test_push_copies_changes_and_deletions_but_never_caches(tmp_path):
     (tmp_path / "cache" / "huggingface").mkdir(parents=True)
     (tmp_path / "cache" / "huggingface" / "model.onnx").write_bytes(b"weights")
     (tmp_path / "python").mkdir()
-    (tmp_path / "python" / "cx-modules.json").write_text("{}")
+    (tmp_path / "python" / "modules.json").write_text("{}")
     assert mirror.push() == 3
-    assert set(bucket.objects) == {"contextgw/data/console.yaml", "contextgw/modules/cx-modules.json"}
+    assert set(bucket.objects) == {"contextgw/data/console.yaml", "contextgw/modules/modules.json"}
     (tmp_path / "console.yaml").write_text("spaces: {a: {}}")
     assert mirror.push() == 1 and bucket.objects["contextgw/data/console.yaml"] == b"spaces: {a: {}}"

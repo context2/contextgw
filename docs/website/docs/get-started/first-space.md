@@ -100,7 +100,7 @@ The response has status 201 and reports `space_id`, `document_id` and the number
 5. Optionally add a connector, then select **Create space**.
 6. To upload files, use the space's **Files** tab.
 
-Console spaces are saved to `.cx/console-spaces.yaml` and apply at once. `cx.yaml` is not rewritten. A folder source must be inside `console.files_root`.
+Console spaces are saved to `.cx/spaces.yaml` and apply at once. `cx.yaml` is not rewritten. A folder source must be inside `console.files_root`.
 
 :::note
 The CLI commands `cx reindex`, `cx versions`, `cx snapshot`, `cx rollback` and `cx resume` read only the config file. For a space created in the console, use the console or the running server's admin API.

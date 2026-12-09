@@ -61,11 +61,11 @@ export default function QualityPage() {
         description="Runs every golden question as its own principal: recall, MRR, hit@1, and any document it must never see."
         actions={
           <Group gap={8}>
-            <Select aria-label="Results checked" value={k} onChange={(v) => v && setK(v)} w={110} size="xs"
+            <Select aria-label="Results checked" value={k} onChange={(v) => v && setK(v)} w={110}
               data={['1', '3', '5', '10', '20'].map((n) => ({ value: n, label: `Top ${n}` }))} />
-            <Select aria-label="Mode" value={mode} onChange={(v) => v && setMode(v)} w={140} size="xs"
+            <Select aria-label="Mode" value={mode} onChange={(v) => v && setMode(v)} w={140}
               data={[{ value: 'auto', label: 'Best mode' }, ...(caps.data?.search.modes ?? []).map((m) => ({ value: m, label: m }))]} />
-            <Button size="xs" onClick={evaluate} loading={running === 'eval'} leftSection={<Play size={13} />}
+            <Button onClick={evaluate} loading={running === 'eval'} leftSection={<Play size={13} />}
               disabled={(!!running && running !== 'eval') || !r?.installed.quality || !r?.golden_exists}>Run</Button>
           </Group>
         }>
@@ -105,7 +105,7 @@ export default function QualityPage() {
       <Section title="Conformance"
         description="Calls this gateway over HTTP as you: discovery, schemas, errors, auth, MCP, and isolation."
         actions={
-          <Button size="xs" onClick={conform} loading={running === 'kit'} leftSection={<Play size={13} />}
+          <Button onClick={conform} loading={running === 'kit'} leftSection={<Play size={13} />}
             disabled={(!!running && running !== 'kit') || !r?.installed.conformance}>Run</Button>
         }>
         <Stack gap="md">

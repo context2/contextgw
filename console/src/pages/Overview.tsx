@@ -89,7 +89,7 @@ export default function Overview() {
           <SegmentedControl value={rangeId} onChange={setRangeId} aria-label="Time range"
             data={RANGES.map((r) => ({ value: r.id, label: r.label }))} />
           <Tooltip label="Refresh">
-            <ActionIcon variant="default" size="lg" aria-label="Refresh" onClick={() => { audit.refresh(); status.refresh(); }}>
+            <ActionIcon variant="default" aria-label="Refresh" onClick={() => { audit.refresh(); status.refresh(); }}>
               <RefreshCw size={15} />
             </ActionIcon>
           </Tooltip>

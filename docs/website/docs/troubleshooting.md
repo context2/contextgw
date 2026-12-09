@@ -80,7 +80,7 @@ If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL
 
 ### Edits to `cx.yaml` seem ignored
 
-Settings changed in the console are saved to `console.spaces_file` (default `.cx/console-spaces.yaml`) and replace the starting values: spaces, guardrail chain, identity, limits, models and runtime settings. Change them in the console, or reset the space there.
+Settings changed in the console are saved to `console.spaces_file` (default `.cx/spaces.yaml`) and replace the starting values: spaces, guardrail chain, identity, limits, models and runtime settings. Change them in the console, or reset the space there.
 
 ### An `env:` value has no effect
 

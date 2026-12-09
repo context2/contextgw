@@ -9,8 +9,7 @@ Context Gateway reads the variables below itself. Anything else comes in through
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CX_CONFIG` | none | The text of `cx.yaml` itself, not a path. Used when `-c` and `GATEWAY_CONFIG` are not given. The containerd deploy sets it from the repository variable of the same name |
-| `GATEWAY_CONFIG` | `./cx.yaml` if present | Configuration file, same as `-c`. In the image, `/app/cx.yaml` |
+| `GATEWAY_CONFIG` | `./cx.yaml` if present | Configuration file, same as `-c`, or the text of `cx.yaml` itself. In the image, `/app/cx.yaml`. The containerd deploy sets it from the repository variable of the same name |
 | `DATA_DIR` | `./.cx` beside the config file | Where paths under `.cx/` in `cx.yaml` resolve. `/data` in the image |
 | `HOST` | `0.0.0.0` | Listen address of `cx serve` |
 | `PORT` | `8080` | Listen port of `cx serve` |

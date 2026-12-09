@@ -1,8 +1,10 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The configuration can arrive as the YAML text in CX_CONFIG, as a deploy sets it."""
+"""GATEWAY_CONFIG is a file or the YAML text itself, as a deploy sets it."""
 import pytest
+from typer.testing import CliRunner
 
 from cx.core import config
+from cx.main import app
 
 YAML = """
 identity: {issuer: https://idp.example, audience: cx, jwks: auto}
@@ -12,39 +14,60 @@ spaces:
 """
 
 
-def test_cx_config_text_is_the_configuration(monkeypatch, tmp_path):
+def test_yaml_text_is_the_configuration(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("CX_CONFIG", YAML)
-    cfg = config.load()
+    cfg = config.load(YAML)
     assert cfg.issuer == "https://idp.example" and list(cfg.spaces) == ["handbook"]
 
 
-def test_cx_config_beats_the_file_in_the_working_folder(monkeypatch, tmp_path):
-    (tmp_path / "cx.yaml").write_text("identity: {issuer: https://file, audience: cx}\n")
+def test_a_flow_mapping_on_one_line_is_text_too(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("CX_CONFIG", YAML)
-    assert config.load().issuer == "https://idp.example"
+    assert config.load("{identity: {issuer: https://one.example, audience: cx, jwks: auto}}").issuer == "https://one.example"
 
 
-def test_an_explicit_path_beats_cx_config(monkeypatch, tmp_path):
+def test_a_path_is_still_a_path(tmp_path):
     file = tmp_path / "other.yaml"
     file.write_text("identity: {issuer: https://file, audience: cx}\n")
-    monkeypatch.setenv("CX_CONFIG", YAML)
-    assert config.load(file).issuer == "https://file"
+    assert config.load(file).issuer == "https://file" and config.load(str(file)).issuer == "https://file"
 
 
-def test_an_empty_cx_config_is_ignored(monkeypatch, tmp_path):
+def test_text_beats_the_file_in_the_working_folder(monkeypatch, tmp_path):
+    (tmp_path / "cx.yaml").write_text("identity: {issuer: https://file, audience: cx}\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("CX_CONFIG", "  \n")
-    assert config.load().issuer == config.DEFAULTS["identity"]["issuer"]
+    assert config.load(YAML).issuer == "https://idp.example"
 
 
-BAD = [("spaces: [unclosed", "not valid YAML"), ("- just\n- a list", "must be a mapping")]
+def test_a_missing_file_says_so(tmp_path):
+    with pytest.raises(config.ConfigError, match="cannot read"):
+        config.load(tmp_path / "nope.yaml")
+
+
+BAD = [("spaces: [unclosed\nmore: 1", "not valid YAML"), ("- just\n- a list", "must be a mapping")]
 
 
 @pytest.mark.parametrize("text,message", BAD)
-def test_a_bad_cx_config_says_what_is_wrong(monkeypatch, tmp_path, text, message):
+def test_bad_text_says_what_is_wrong(monkeypatch, tmp_path, text, message):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("CX_CONFIG", text)
     with pytest.raises(config.ConfigError, match=message):
-        config.load()
+        config.load(text)
+
+
+def test_the_environment_variable_reaches_the_command_line(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GATEWAY_CONFIG", YAML)
+    done = CliRunner().invoke(app, ["check"])
+    assert done.exit_code == 0 and "configuration ok" in done.output
+    monkeypatch.setenv("GATEWAY_CONFIG", "- just\n- a list")
+    bad = CliRunner().invoke(app, ["check"])
+    assert bad.exit_code == 1 and "must be a mapping" in bad.output
+
+
+def test_the_old_console_file_name_is_moved_to_spaces_yaml(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "console-spaces.yaml").write_text("spaces: {}\n")
+    cfg = config.load(YAML)
+    assert cfg.console_spaces_file == str(tmp_path / "data" / "spaces.yaml")
+    assert (tmp_path / "data" / "spaces.yaml").read_text() == "spaces: {}\n"
+    assert not (tmp_path / "data" / "console-spaces.yaml").exists()

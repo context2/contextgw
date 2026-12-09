@@ -40,7 +40,7 @@ import TablesPage from './pages/Tables';
 import Traces from './pages/Traces';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
-import { AccountMenu, Brand, DocsLink, Sidebar, ThemeToggle } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, MobileMenu, Sidebar, ThemeToggle } from './ui/Shell';
 
 const PAGES: {
   id: string; label: string; icon: IconType; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
@@ -184,6 +184,7 @@ function Console() {
     <Navigation.Provider value={go}>
       <div className="shell">
         <header className="topbar">
+          {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <Brand />
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
@@ -197,7 +198,7 @@ function Console() {
           <AccountMenu compact={small} />
         </header>
         <div className="body">
-          <Sidebar groups={GROUPS} pages={nav} active={route.page} onGo={go} />
+          {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <main ref={anchor} className="main">
             <SectionContext.Provider value={entry.label}>
               <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />

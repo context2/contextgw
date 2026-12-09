@@ -156,7 +156,7 @@ def marketplace(monkeypatch, wheel: bytes, sha256: str, expires: str = "2999-01-
 def pip_recorder(monkeypatch, tmp_path, returncode: int = 0, stderr: str = ""):
     """Record pip's arguments and the requirements file it was given."""
     calls = []
-    monkeypatch.setattr(market, "STATE", tmp_path / "cx-modules.json")
+    monkeypatch.setattr(market, "STATE", tmp_path / "modules.json")
 
     def run(args, **_):
         given = args[args.index("-r") + 1] if "-r" in args else None
@@ -185,7 +185,7 @@ def test_marketplace_installs_the_newest_fitting_version_with_hashes(cfg, dist, 
     assert requirements.splitlines()[0].endswith(f"cx_module_presidio-0.2.0-py3-none-any.whl --hash=sha256:"
                                                  f"{hashlib.sha256(wheel).hexdigest()}")
     assert requirements.splitlines()[1:] == LOCK
-    assert json.loads((tmp_path / "cx-modules.json").read_text())["presidio"] == {"version": "0.2.0", "lock": LOCK}
+    assert json.loads((tmp_path / "modules.json").read_text())["presidio"] == {"version": "0.2.0", "lock": LOCK}
     assert future.status_code == 400
 
 

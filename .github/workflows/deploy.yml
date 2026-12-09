@@ -1,11 +1,9 @@
 name: deploy
 
+# Run it from a release tag (Use workflow from: Tags, v0.1.0) and that release's image is deployed. From a branch it
+# deploys the latest release. There is nothing to type.
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: Image version to run, for example 0.0.7
-        default: latest
 
 concurrency: { group: deploy, cancel-in-progress: false }
 
@@ -14,14 +12,20 @@ permissions: { contents: read, packages: read }
 jobs:
   containerd:
     runs-on: self-hosted
-    env:
-      VERSION: ${{ inputs.version }}
-      IMAGE: ghcr.io/context2/contextgw:${{ inputs.version }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the version
-        run: '[[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid version: $VERSION"; exit 1; }'
+      - name: Version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # Release images are tagged without the leading v: v0.1.0 is ghcr.io/context2/contextgw:0.1.0
+          version=latest
+          [ "$REF_TYPE" = tag ] && version="${REF_NAME#v}"
+          [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid version: $version"; exit 1; }
+          echo "Deploying $version"
+          { echo "VERSION=$version"; echo "IMAGE=ghcr.io/context2/contextgw:$version"; } >> "$GITHUB_ENV"
 
       - name: Environment file
         env:
@@ -38,11 +42,11 @@ jobs:
 
       - name: Configuration
         env:
-          CX_CONFIG: ${{ vars.CX_CONFIG }}
+          GATEWAY_CONFIG: ${{ vars.GATEWAY_CONFIG }}
         run: |
-          # The CX_CONFIG repository variable is the text of cx.yaml. Without it the image's own cx.yaml applies.
-          if [ -n "${CX_CONFIG//[[:space:]]/}" ]; then
-            printf '%s\n' "$CX_CONFIG" | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/cx.yaml'
+          # The GATEWAY_CONFIG repository variable is the text of cx.yaml. Without it the image's own cx.yaml applies.
+          if [ -n "${GATEWAY_CONFIG//[[:space:]]/}" ]; then
+            printf '%s\n' "$GATEWAY_CONFIG" | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/cx.yaml'
           else
             sudo rm -f /etc/contextgw/cx.yaml
           fi

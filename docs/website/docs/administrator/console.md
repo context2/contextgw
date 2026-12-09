@@ -16,7 +16,7 @@ console:
   allow_install: true  # admins install and uninstall modules ; false turns it off
   marketplace: https://modules.example.com   # optional: install versioned modules from this bucket
   path: console/dist
-  spaces_file: .cx/console-spaces.yaml       # console changes, in the data directory; cx.yaml is never rewritten
+  spaces_file: .cx/spaces.yaml       # console changes, in the data directory; cx.yaml is never rewritten
   uploads_dir: .cx/uploads                   # uploaded files, a folder per space
   files_root: .                              # folder sources must be inside this folder
 ```

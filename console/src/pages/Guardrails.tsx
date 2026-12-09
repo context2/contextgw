@@ -84,7 +84,7 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <Text size="sm" c="dimmed" style={{ flex: 1, minWidth: 260 }}>{layer.description}</Text>
-        {onEdit && <Button variant="default" size="xs" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit settings</Button>}
+        {onEdit && <Button variant="default" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit settings</Button>}
       </Group>
       <div className="guard-grid">
         {layer.guardrails.map((g) => (
@@ -144,12 +144,12 @@ function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved }: 
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <Text size="sm" c="dimmed" style={{ flex: 1, minWidth: 0 }}>{CONTENT_DESCRIPTION}</Text>
-        <Button size="xs" leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>
+        <Button leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>
       </Group>
       {chain.length === 0 ? (
         <EmptyBlock icon={<ShieldCheck size={18} />} title="No content guardrails"
           description="Responses leave the gateway unchecked. Add secrets redaction at least."
-          action={<Button size="xs" variant="default" leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>} />
+          action={<Button variant="default" leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>} />
       ) : (
         <ol className="beam table-wrap chain" data-on>
           {chain.map((name, index) => (
@@ -190,9 +190,9 @@ function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved }: 
           <Group justify="space-between">
             <Text size="sm">Unsaved changes to the chain</Text>
             <Group gap={8}>
-              <Button size="xs" variant="subtle" color="gray" disabled={saving} leftSection={<RotateCcw size={13} />}
+              <Button variant="subtle" color="gray" disabled={saving} leftSection={<RotateCcw size={13} />}
                 onClick={() => setChain(saved)}>Discard</Button>
-              <Button size="xs" loading={saving} onClick={() => (chain.length === 0 ? setConfirm({
+              <Button loading={saving} onClick={() => (chain.length === 0 ? setConfirm({
                 title: 'Save with no content guardrails?', label: 'Save anyway', danger: true, run: save,
                 body: 'Responses will leave the gateway without redaction or scanning.',
               }) : save())}>Save</Button>
@@ -229,7 +229,7 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
                     {!g.installed && <Text size="xs" c="dimmed" mt={4}>Needs the {g.extra} module from the Marketplace.</Text>}
                   </div>
                   {added ? <Badge color="gray" leftSection={<Check size={11} />}>Added</Badge> : (
-                    <Button size="xs" variant="default" disabled={!g.installed} onClick={() => onAdd(g.name)}
+                    <Button variant="default" disabled={!g.installed} onClick={() => onAdd(g.name)}
                       aria-label={`Add ${displayName(g.name)}`}>Add</Button>
                   )}
                 </Group>
@@ -273,7 +273,7 @@ function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean })
         <Group gap={8}>
           <Button disabled={!text.trim()} loading={running} onClick={run} leftSection={<Play size={13} />} style={{ flex: 1 }}>Run</Button>
           <Tooltip label="Reset sample">
-            <ActionIcon variant="default" size="lg" aria-label="Reset sample" onClick={() => { setText(SAMPLE); setResult(null); setError(null); }}>
+            <ActionIcon variant="default" aria-label="Reset sample" onClick={() => { setText(SAMPLE); setResult(null); setError(null); }}>
               <RotateCcw size={14} />
             </ActionIcon>
           </Tooltip>
