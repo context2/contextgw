@@ -5,6 +5,7 @@ set -euo pipefail
 image=$1
 name=contextgw
 env_file=/etc/contextgw/contextgw.env
+token_ttl=315360000  # ten years: the gateway requires an expiry, so this is as close to none as it gets
 auth=""
 if [ ! -t 0 ]; then IFS= read -r auth || true; fi  # user:token for a private registry, on standard input
 exec 3>&1 1>&2
@@ -42,5 +43,5 @@ for _ in $(seq 120); do
 done
 curl -fsS http://127.0.0.1:8080/cx/v1/health >/dev/null
 
-token=$(ctr tasks exec --exec-id "token-$(date +%s)-$RANDOM" "$name" cx token me --group admins)
+token=$(ctr tasks exec --exec-id "token-$(date +%s)-$RANDOM" "$name" cx token me --group admins --ttl "$token_ttl")
 printf 'status=%s\ndigest=%s\ntoken=%s\n' "$status" "$digest" "$token" >&3

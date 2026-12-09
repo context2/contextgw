@@ -58,6 +58,6 @@ jobs:
           DIGEST: ${{ steps.deploy.outputs.digest }}
           TOKEN: ${{ steps.deploy.outputs.token }}
         run: |
-          text="contextgw on $(hostname): $STATUS ($IMAGE, ${DIGEST:0:19})\\nAdmin token, valid for 1 hour:\\n$TOKEN"
+          text="contextgw on $(hostname): $STATUS ($IMAGE, ${DIGEST:0:19})\\nAdmin token, valid for 10 years (revoke it on the console's Settings page):\\n$TOKEN"
           printf '{"text": "%s"}' "$text" | curl -fsS -o /dev/null -X POST \
             -H 'Content-Type: application/json; charset=UTF-8' --data-binary @- "$GOOGLE_CHAT_WEBHOOK"

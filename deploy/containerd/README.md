@@ -8,8 +8,9 @@ Each run:
 1. Writes the environment file `/etc/contextgw/contextgw.env` (mode 600) on the host.
 2. Pulls `ghcr.io/context2/contextgw:<version>`, signed in with the run's `GITHUB_TOKEN`, so a private package works. If the running container already uses that image, it is left running.
    Otherwise the old container is stopped and replaced. A stopped container is started again.
-3. Waits for `/cx/v1/health`, then runs `cx token me --group admins` in the container.
-4. Sends the token, valid for one hour, to Google Chat.
+3. Waits for `/cx/v1/health`, then runs `cx token me --group admins --ttl 315360000` in the container.
+4. Sends the token to Google Chat. It is valid for ten years, since the gateway requires an expiry. Revoke it on the
+   console's Settings page.
 
 ## Host
 
