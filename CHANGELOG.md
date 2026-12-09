@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - On a phone or a narrow window the rail becomes a hamburger menu: one drawer with every section and its pages.
+- On a desktop the menu button at the top of the rail expands it into the full menu, with every section and page named,
+  and collapses it again. The choice is remembered.
 - `GATEWAY_VALUES` holds a file or the text of `values.yaml` itself.
 - The `deploy` workflow passes the repository variable `PORT` to the gateway, and its health check follows it.
 

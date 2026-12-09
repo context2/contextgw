@@ -26,6 +26,7 @@ import {
   PiGraphDuotone,
   PiInfoFill,
   PiList,
+  PiSidebarSimple,
   PiKeyDuotone,
   PiLockSimple,
   PiMagnifyingGlass,
@@ -77,6 +78,7 @@ export const GripVertical = icon(PiDotsSixVertical);
 export const History = icon(PiClockCounterClockwise);
 export const Info = icon(PiInfoFill);
 export const Menu2 = icon(PiList);
+export const PanelLeftClose = icon(PiSidebarSimple);
 export const KeyRound = icon(PiKeyDuotone);
 export const Lock = icon(PiLockSimple);
 export const LogOut = icon(PiSignOut);
