@@ -420,7 +420,7 @@
       "name": "train",
       "title": "Embedding Fine-Tuning",
       "description": "Fine-tune the embedding model on your own knowledge with cx train.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "postgres",
@@ -462,7 +462,7 @@
       "name": "documents",
       "title": "PDF and Word Text",
       "description": "Reads the text of PDF (page by page) and Word files, with no models.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "presidio",

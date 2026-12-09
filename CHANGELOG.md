@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-09
+
 ### Changed
 - Redesigned the web console: new header and sidebar, light and dark themes, a live traffic map on Overview, an interactive
   knowledge graph, a guardrail layer diagram, card views, and new plugin and interface icons.
@@ -14,9 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Connector module code moved from `marketplace/modules` to `modules/connectors`.
 - The documentation site is a hub: search and quickstarts on the home page, a sidebar per area, and a Plugin Hub with a
   page per plugin that replaces the Marketplace and Connectors pages. It moves to contextgw.cxt2.xyz.
-- Rebuilt the documentation site: new home page, regrouped sidebar, icon cards and gradient diagrams.
 - Headline figures on Overview, Agents and Graph share one summary card.
 - Browser tabs show the page name only; the home pages show CXT2 Context Gateway.
+- Connect shows the official MCP and A2A marks.
 - The console sidebar is an icon rail with page names on hover; the system pages share one menu.
 - Lines in the knowledge graph and guardrail diagram carry a moving gradient; the traffic map shows it on hover.
 
@@ -27,8 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The connection method tiles on Connect wrapped their text unevenly.
 - Hovering a card drew a second ring inside its border.
 - Guardrail layer descriptions wrapped early on wide screens.
-- Connect and the documentation home show the official MCP and A2A marks.
 - A space's Guardrails tab showed a loading placeholder forever when the space had no overrides.
+
+### Dependencies
+- Minimum versions raised for PyYAML, SQLAlchemy, OpenTelemetry SDK, pypdfium2, datasets and d3-force.
 
 ## [0.0.1] - 2026-12-08
 
@@ -45,5 +49,6 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/context2/contextgw/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/context2/contextgw/releases/tag/v0.0.1

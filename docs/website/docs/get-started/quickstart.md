@@ -50,7 +50,7 @@ curl -s localhost:8080/cx/v1/health
 Expected result:
 
 ```json
-{"status":"ok","version":"0.0.1","components":{"store":"sqlite"}}
+{"status":"ok","version":"0.0.2","components":{"store":"sqlite"}}
 ```
 
 ## 4. Get a token and search

@@ -43,7 +43,7 @@ For development, `make install` creates `.venv` with the `dev` extra.
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"` and `"version":"0.0.1"`.
+The result contains `"status":"ok"` and `"version":"0.0.2"`.
 
 `cx` with no command also starts the server.
 

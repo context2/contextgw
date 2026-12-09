@@ -46,7 +46,7 @@ provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]
 probe = "onnxruntime"
 
 [modules.train]
-version = "0.1.1"
+version = "0.1.2"
 title = "Embedding Fine-Tuning"
 description = "Fine-tune the embedding model on your own knowledge with `cx train`."
 provides = []
@@ -95,7 +95,7 @@ provides = ["parser:docling"]
 probe = "docling"
 
 [modules.documents]
-version = "0.1.0"
+version = "0.1.1"
 title = "PDF and Word Text"
 description = "Reads the text of PDF (page by page) and Word files, with no models."
 provides = ["parser:pdf", "parser:docx"]
