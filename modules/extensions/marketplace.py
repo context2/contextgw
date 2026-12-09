@@ -111,6 +111,11 @@ def installed(name: str | None) -> bool:
         return False
 
 
+def loadable(name: str) -> bool:
+    """Whether the gateway can load the module it just installed; tests that only record pip's calls replace it."""
+    return installed(name)
+
+
 def installed_version(name: str) -> str | None:
     """The marketplace version of a module installed here, if it came from the marketplace."""
     try:
@@ -338,7 +343,7 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
     held = state()
     held[name] = {"version": version, "lock": lock or []}
     _save(held)
-    if not installed(name):  # pip succeeded but the gateway cannot load it: say so, not "installed"
+    if not loadable(name):  # pip succeeded but the gateway cannot load it: say so, not "installed"
         raise CXError("unavailable", f"'{name}' {version} was installed but cannot be loaded; restart the gateway")
     return {"extra": name, "version": version, "previous": before, "packages": entry.get("requires", []),
             "pinned": lock is not None, "installed": installed(name), "restart_required": restart}

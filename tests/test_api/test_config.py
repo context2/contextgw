@@ -23,7 +23,7 @@ def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
 
 def test_a_missing_named_file_is_an_error(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(config.ConfigError, match="cannot read missing.yaml"):
         config.load("missing.yaml")
 
 

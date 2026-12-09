@@ -158,6 +158,7 @@ def pip_recorder(monkeypatch, tmp_path, returncode: int = 0, stderr: str = ""):
     """Record pip's arguments and the requirements file it was given."""
     calls = []
     monkeypatch.setattr(market, "STATE", tmp_path / "modules.json")
+    monkeypatch.setattr(market, "loadable", lambda name: True)  # pip is recorded, not run, so nothing is importable
 
     def run(args, **_):
         given = args[args.index("-r") + 1] if "-r" in args else None

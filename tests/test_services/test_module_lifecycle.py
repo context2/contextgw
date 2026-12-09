@@ -28,7 +28,7 @@ def env(cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(market, "published", lambda cfg: published)
     monkeypatch.setattr(market.resilience, "request", lambda method, url, **_: SimpleNamespace(content=WHEEL))
     monkeypatch.setattr(market, "STATE", tmp_path / "modules.json")
-    monkeypatch.setattr(market, "installed", lambda name: True)  # pip is not run, so nothing is really importable
+    monkeypatch.setattr(market, "loadable", lambda name: True)  # pip is not run, so nothing is really importable
     calls = []
     monkeypatch.setattr(subprocess, "run",
                         lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
@@ -57,7 +57,7 @@ def test_pins_for_another_platform_do_not_clash(env):
 
 
 def test_an_install_the_gateway_cannot_load_is_an_error_not_a_success(env, monkeypatch):
-    monkeypatch.setattr(market, "installed", lambda name: False)
+    monkeypatch.setattr(market, "loadable", lambda name: False)
     with pytest.raises(CXError, match="cannot be loaded"):
         market.install(env.cfg, "notion")
 
