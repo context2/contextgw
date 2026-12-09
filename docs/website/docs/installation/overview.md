@@ -25,7 +25,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 
 ## The image
 
-`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.5`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
+`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.0.6`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
 
 - It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
@@ -43,7 +43,7 @@ docker run -d --name contextgw -p 8080:8080 \
   -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
   -e BLOB_ACCESS_KEY=*** \
   -e BLOB_SECRET_KEY=*** \
-  ghcr.io/context2/contextgw:0.0.5
+  ghcr.io/context2/contextgw:0.0.6
 ```
 
 The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
@@ -100,4 +100,4 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.0.5. APIs and configuration may change before 1.0.
+Context Gateway is at version 0.0.6. APIs and configuration may change before 1.0.

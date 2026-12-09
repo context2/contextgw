@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-09
+
+### Fixed
+- Dropping a throwaway schema (`cx eval`, tests) retries when a write still running there deadlocks with the drop.
+
 ## [0.0.5] - 2026-12-09
 
 ### Added
@@ -109,7 +114,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/context2/contextgw/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/context2/contextgw/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/context2/contextgw/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/context2/contextgw/compare/v0.0.2...v0.0.3
