@@ -40,7 +40,9 @@ docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
   -e QDRANT_URL=https://qdrant.example.com:6333 \
   -e QDRANT_API_KEY=*** \
-  -v data:/data \
+  -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
+  -e BLOB_ACCESS_KEY=*** \
+  -e BLOB_SECRET_KEY=*** \
   ghcr.io/context2/contextgw:0.0.5
 ```
 
@@ -55,11 +57,36 @@ Optional variables:
 
 | Variable | Meaning |
 |---|---|
-| `MARKETPLACE_URL`, `MARKETPLACE_PUBLIC_KEY` | Install modules from the console. See [Optional modules](optional-modules.md) |
+| `BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | Keep `/data` in an S3-compatible bucket instead of a volume. See [Data in a bucket](#data-in-a-bucket) |
 | `OTLP_ENDPOINT` | Forward traces through the bundled OpenTelemetry Collector. See [Observability](../administrator/observability.md) |
 | `QDRANT_COLLECTION` | Qdrant collection, default `contextgw` |
 
 Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL or Qdrant is unreachable.
+
+## Data in a bucket
+
+With `BLOB_URL` set, the image keeps its data in an S3-compatible bucket: Amazon S3, Cloudflare R2, MinIO or Google
+Cloud Storage. No volume is needed.
+
+| Variable | Meaning |
+|---|---|
+| `BLOB_URL` | `https://<endpoint>/<bucket>`, for example `https://<account-id>.r2.cloudflarestorage.com/contextgw-data` or `https://s3.ap-southeast-1.amazonaws.com/contextgw-data` |
+| `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | A key with read and write access to that bucket only |
+| `BLOB_REGION` | The signing region. Default: taken from an Amazon S3 URL, else `auto` |
+
+In the bucket:
+
+```text
+contextgw/
+  data/      uploads, the audit log, console settings and development keys
+  modules/   modules installed from the console
+```
+
+At start, the container copies `contextgw/` into `/data`, then copies each change back within five seconds and once
+more when it stops. Model caches stay local and download again on a new container. Keep the bucket private: it
+holds your documents and, with the default identity, the keys that sign tokens.
+
+Run one replica per bucket. Replicas sharing a bucket overwrite each other's files, such as the audit log.
 
 ## Ports
 

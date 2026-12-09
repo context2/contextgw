@@ -14,8 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unreachable; the Kubernetes probes and the Compose health check use them.
 - `cx store check` compares Qdrant with PostgreSQL: vectors with no row, rows with no vector and vectors with the wrong
   spaces or grants. `--repair` fixes them, and rebuilds a lost Qdrant collection from PostgreSQL.
-- `MARKETPLACE_URL` and `MARKETPLACE_PUBLIC_KEY` take precedence over `console.marketplace` and
-  `console.marketplace_key`, so the image can install modules from the console without a mounted `cx.yaml`.
+- `/data` can live in an S3-compatible bucket (Amazon S3, Cloudflare R2, MinIO, Google Cloud Storage): set
+  `BLOB_URL`, `BLOB_ACCESS_KEY` and `BLOB_SECRET_KEY`. The bucket holds `contextgw/data/` and `contextgw/modules/`
+  (modules installed from the console). The container copies it in at start and each change back within seconds.
+- The image carries every marketplace module, built and locked when the image is built, so the console installs
+  modules with no marketplace to set up. A configured `console.marketplace` still takes precedence.
 
 ### Changed
 - The new mark, two circles and the lens where they meet, in the console header, sign-in page, Overview and favicon.

@@ -279,7 +279,8 @@ def console_modules(ctx: Context, p, req) -> dict:
                 "enables": [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == row["name"]]}
                for row in market.overview(ctx.cfg)]
     return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install,
-            "marketplace": public_url(ctx.cfg.console_marketplace) if ctx.cfg.console_marketplace else None}
+            "marketplace": public_url(ctx.cfg.console_marketplace) if ctx.cfg.console_marketplace
+            else "built in" if market.source(ctx.cfg) else None}
 
 
 def _allowed(ctx: Context, p, name: str) -> None:

@@ -126,8 +126,7 @@ def resolve_env(value: Any) -> Any:
 
 # Environment variables that take precedence over the file.
 ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_API_KEY",
-       "qdrant_collection": "QDRANT_COLLECTION", "console_marketplace": "MARKETPLACE_URL",
-       "console_marketplace_key": "MARKETPLACE_PUBLIC_KEY"}
+       "qdrant_collection": "QDRANT_COLLECTION"}
 
 # No configuration file: development sign-in (keys made on first run), no spaces, admins in group admins, console on.
 DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".cx/jwks.json"},

@@ -149,3 +149,29 @@ def test_platforms_expand_to_every_tag_they_accept(modules):
     mac = modules.tags("macosx_14_0_arm64")
     assert {"macosx_14_0_arm64", "macosx_11_0_arm64", "macosx_11_0_universal2", "macosx_10_9_universal2"} <= set(mac)
     assert not any(t.endswith("x86_64") for t in mac) and modules.tags("win_amd64") == ["win_amd64"]
+
+
+def test_the_image_bundles_every_module_it_can_lock(modules, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from cx.extensions import marketplace as market
+
+    calls = []
+
+    def locker(requires, platforms):
+        calls.append(requires)
+        if len(calls) == 1:
+            raise SystemExit("no wheel for this Python")
+        assert platforms and all("linux" in p["marker"] for p in platforms)
+        return {"lock": [], "platforms": [p["marker"] for p in platforms]}
+
+    index = modules.bundle(str(tmp_path / "bundle"), locker=locker)
+    first = next(iter(modules.catalog()["modules"]))
+    assert first not in index["modules"] and len(index["modules"]) == len(calls) - 1 and "expires" in index
+    entry = next(iter(index["modules"].values()))["versions"]
+    entry = next(iter(entry.values()))
+    assert (tmp_path / "bundle" / entry["file"]).exists()
+    monkeypatch.setattr(market, "BUNDLED", tmp_path / "bundle")
+    cfg = SimpleNamespace(console_marketplace=None, console_marketplace_key=None)
+    assert market.source(cfg) == str(tmp_path / "bundle")
+    assert market.signed_index(market.source(cfg), None)["modules"] == index["modules"]  # no key: it is the image's

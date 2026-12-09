@@ -15,8 +15,9 @@ services:
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
-      MARKETPLACE_URL: ${MARKETPLACE_URL:-}
-      MARKETPLACE_PUBLIC_KEY: ${MARKETPLACE_PUBLIC_KEY:-}
+      BLOB_URL: ${BLOB_URL:-}
+      BLOB_ACCESS_KEY: ${BLOB_ACCESS_KEY:-}
+      BLOB_SECRET_KEY: ${BLOB_SECRET_KEY:-}
     depends_on:
       postgres: { condition: service_healthy, required: false }
       qdrant: { condition: service_started, required: false }

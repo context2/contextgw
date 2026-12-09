@@ -135,7 +135,13 @@ export function ModulesPanel() {
           <Code>console.marketplace_key</Code> in cx.yaml.
         </Alert>
       )}
-      {view.data?.marketplace && (
+      {view.data?.marketplace === 'built in' && (
+        <Text size="xs" c="dimmed">
+          Modules come with this image. Each is checked against its sha256, and its dependencies install from pinned,
+          hashed versions.
+        </Text>
+      )}
+      {view.data?.marketplace && view.data.marketplace !== 'built in' && (
         <Text size="xs" c="dimmed">
           Modules download from <span className="mono">{view.data.marketplace}</span>. Each is checked against its signed
           sha256, and its dependencies install from pinned, hashed versions.
