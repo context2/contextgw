@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The containerd deploy runs the gateway through `crictl` in a pod on the host network, instead of `ctr`. The host needs
-  `crictl`, `jq` and containerd's CRI plugin; `deploy/containerd/README.md` has the commands to install them. The first
-  deploy removes the container that `ctr` started.
+  `crictl`, `jq` and containerd's CRI plugin; `deploy/containerd/README.md` has the commands to install them. A container
+  started by the old `ctr` deploy must be removed by hand first, since it holds the same ports.
 - A containerd deploy whose image does not start or does not pass its health check rolls back to the last good image and
   its configuration, and the run fails. The previous gateway image (n-1) is kept on the host for that rollback.
 

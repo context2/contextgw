@@ -21,7 +21,6 @@ Each run:
 - The container uses the host network: the gateway listens on port 8080, or on the `PORT` variable below, and Valkey, NATS and OPA on `127.0.0.1`
   ports 6379, 4222 and 8181. Those ports must be free.
 - Logs go to `/var/log/contextgw.log`, in the CRI log format. `sudo crictl logs -f $(sudo crictl ps -q --label app=contextgw)` follows them.
-- The first deploy after switching from `ctr` removes the container that `ctr` started.
 
 ## Installing crictl
 

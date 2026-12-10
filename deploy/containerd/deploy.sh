@@ -113,12 +113,6 @@ healthy() {  # ten minutes: the first start downloads the models
 # database, not in the container. The downloaded models stay on the host, so only the first deploy waits for them.
 mkdir -p "$cache" && chown 10001:10001 "$cache"  # 10001 is the gateway's user in the image
 remove_pods "$name"
-# A container started by an earlier deploy through ctr holds the same host ports: remove it once
-if command -v ctr >/dev/null && ctr -n default tasks ls 2>/dev/null | awk -v n="$name" '$1 == n {f=1} END {exit !f}'; then
-  ctr -n default tasks kill --signal SIGTERM "$name" || true; sleep 10
-  ctr -n default tasks delete --force "$name" || true
-  ctr -n default containers delete "$name" || true
-fi
 rm -f "$log_file"
 
 if ! { start_gateway "$image" "$values_file" && healthy; }; then
