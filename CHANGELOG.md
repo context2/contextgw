@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+Marketplace modules now work with Context Gateway 0.1 and 0.2 (`requires_contextgw = ">=0.0.1,<0.3"`), and every
+module has a new patch version built for it. A 0.2.0 gateway refuses module builds made for 0.1 only, so publish the
+new builds to your marketplace (`make modules`) before upgrading, or update installed modules from the console
+afterwards.
+
 ### Added
 - Overview shows the services the gateway relies on in one row at the bottom: PostgreSQL and Qdrant, and Valkey,
   NATS, the blob bucket, the identity key set, the language model, the marketplace and docling-serve when
@@ -347,7 +354,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/context2/contextgw/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/context2/contextgw/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/context2/contextgw/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/context2/contextgw/compare/v0.1.6...v0.1.7
