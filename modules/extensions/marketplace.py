@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -402,6 +403,30 @@ def verify() -> dict[str, str]:
             log.error("module %s %s is blocked: it %s", name, dist.version, plugins.BLOCKED[name])
     return dict(plugins.BLOCKED)
 
+
+
+def heal(cfg: Config) -> dict[str, str]:
+    """Update each installed module that `verify` blocked to the newest version that fits this gateway, so an upgrade
+    never strands it: from the configured marketplace first, then from the modules this image ships. A module that
+    cannot be updated stays blocked, and what it provides falls back (see retrieval.models.optional). Returns
+    module -> the version it now has."""
+    healed = {}
+    for name in [n for n in plugins.BLOCKED if installed_version(n) is not None]:
+        places = [cfg]
+        if cfg.console_marketplace and (BUNDLED / "index.json").exists():
+            places.append(replace(cfg, console_marketplace=None))  # the image's own modules
+        for where in places:
+            try:
+                done = install(where, name)
+            except Exception as e:  # unreachable, no fitting version, read-only disk: try the next place
+                reason = e.message if isinstance(e, ContextgwError) else type(e).__name__
+                log.warning("module %s not updated from %s: %s", name, source(where) or "nowhere", reason)
+                continue
+            healed[name] = done["version"]
+            log.info("module %s updated to %s, which fits Context Gateway %s", name, done["version"],
+                     gateway_version())
+            break
+    return healed
 
 def overview(cfg: Config) -> list[dict]:
     """Every module: what it is, the version installed here and the newest that fits, and where it is in use."""

@@ -22,7 +22,8 @@ log = logging.getLogger("contextgw")
 
 def build_app(cfg: Config) -> FastAPI:
     from contextgw.extensions import marketplace
-    marketplace.verify()  # installed modules this version of contextgw does not fit are never loaded
+    if marketplace.verify():  # installed modules this version of contextgw does not fit are never loaded
+        marketplace.heal(cfg)  # so update them to versions that fit, before anything loads them
     if cfg.console_enabled:  # settings saved in the console replace the starting ones, before anything is built
         from contextgw.extensions import console
         console.preload(cfg)

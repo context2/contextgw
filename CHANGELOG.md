@@ -11,8 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Marketplace modules now work with Context Gateway 0.1 and 0.2 (`requires_contextgw = ">=0.0.1,<0.3"`), and every
 module has a new patch version built for it. A 0.2.0 gateway refuses module builds made for 0.1 only, so publish the
-new builds to your marketplace (`make modules`) before upgrading, or update installed modules from the console
-afterwards.
+new builds to your marketplace (`make modules`) before upgrading; if you do not, the gateway updates them itself.
+
+### Fixed
+- An upgrade no longer stops the gateway when an installed module was built for the previous version. At startup it
+  updates each such module to the newest version that fits, from the configured marketplace or else from the
+  modules the image ships. Whatever still cannot load falls back instead of stopping the start: keyword search for a
+  blocked embedder, no reranking, approximate token counts, and files of a blocked parser keep their last indexed
+  copy. A blocked guardrail still stops the start.
 
 ### Added
 - Overview shows the services the gateway relies on in one row at the bottom: PostgreSQL and Qdrant, and Valkey,

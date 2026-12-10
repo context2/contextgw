@@ -82,7 +82,7 @@ Versions published before locks existed get one at the next upload. Until then t
 
 ## Compatibility at startup
 
-Each module declares the Context Gateway versions it works with (`requires_contextgw`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded, the log and the console say why, and the fix is to update it.
+Each module declares the Context Gateway versions it works with (`requires_contextgw`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded. The gateway then updates it at startup to the newest version that fits, from the configured marketplace or, failing that, from the modules the image ships. If it still cannot be updated (no fitting version, no network, a read-only disk), the gateway starts anyway: a blocked embedder means keyword search only, a blocked reranker means no reranking, exact token counts fall back to approximate ones, and files a blocked parser reads keep their last indexed copy. The log and the console say which module is blocked and why; updating it restores everything. A blocked guardrail still stops the start, so protection is never dropped silently.
 
 ## Bake modules into an image
 

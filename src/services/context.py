@@ -41,7 +41,7 @@ from contextgw.providers.cache import open_cache
 from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
-from contextgw.services.retrieval.models import auto
+from contextgw.services.retrieval.models import auto, optional
 from contextgw.services.retrieval.tables import Tables
 
 OPERATIONS = ["capabilities", "list_spaces", "search", "fetch_document", "get_related", "graph",
@@ -188,8 +188,8 @@ class Context:
         self.policy = plugins.load("policy", cfg.policy, cfg=cfg)
         self.guardrails: list[Guardrail] = [plugins.load("guardrail", g) for g in cfg.guardrails]
         self._space_chains: dict[str, tuple[str, list[Guardrail]]] = {}
-        self.tokens = plugins.load("tokenizer", auto("tokenizer", cfg.tokenizer))
-        self.reranker: Reranker | None = plugins.load("reranker", auto("reranker", cfg.reranker))
+        self.tokens = optional("tokenizer", auto("tokenizer", cfg.tokenizer))
+        self.reranker: Reranker | None = optional("reranker", auto("reranker", cfg.reranker))
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory

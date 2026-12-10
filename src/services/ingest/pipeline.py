@@ -37,13 +37,36 @@ def index_version(cfg: Config) -> str:
     return json.dumps(parts, sort_keys=True)
 
 
+class Unavailable:
+    """A parser whose module is missing or blocked: the gateway still starts, and each file of its type fails to parse
+    (keeping its last indexed copy) until the module is updated."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+    def parse(self, doc):
+        raise plugins.NotInstalled(self.reason)
+
+
+def load_parsers(specs: dict) -> dict[str, Parser]:
+    """content type -> parser, with a stand-in for one whose module cannot load, so one module never stops startup."""
+    parsers = {}
+    for kind, spec in specs.items():
+        try:
+            parsers[kind] = plugins.load("parser", spec)
+        except plugins.NotInstalled as e:
+            log.error("parser for %s unavailable: %s", kind, e)
+            parsers[kind] = Unavailable(str(e))
+    return parsers
+
+
 class Pipeline:
     def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None):
         self.cfg = cfg
         self.store = store
         self.embedder = embedder
         parsers = {**DEFAULT_PARSERS, **cfg.parsers}  # content type -> parser spec
-        self.parsers: dict[str, Parser] = {kind: plugins.load("parser", spec) for kind, spec in parsers.items()}
+        self.parsers: dict[str, Parser] = load_parsers(parsers)
         self.unparsed: dict[str, set[str]] = {}  # space -> documents whose last parse failed
         self.quarantined: dict[str, set[str]] = {}  # space -> documents with chunks held back at the last sync
         self.scanners: dict[str, list] = {}  # space -> guardrails run before indexing

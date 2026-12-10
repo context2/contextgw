@@ -25,7 +25,7 @@ from contextgw.core.model import ContextgwError
 from contextgw.db.models import index_text
 from contextgw.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
 from contextgw.services.context import Context, operation
-from contextgw.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version
+from contextgw.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version, load_parsers
 from contextgw.services.retrieval.models import (
     DEFAULT_EMBEDDER,
     DEFAULT_MODEL,
@@ -221,7 +221,7 @@ def _apply(ctx: Context, s: dict) -> bool:
     _configure(cfg, s)
     ctx.reranker, ctx.tokens = built["reranker"], built["tokenizer"]
     ctx.rewriter, ctx.memory = built["rewriter"], built["memory"]
-    parsers = {kind: plugins.load("parser", spec) for kind, spec in {**DEFAULT_PARSERS, **cfg.parsers}.items()}
+    parsers = load_parsers({**DEFAULT_PARSERS, **cfg.parsers})
     with pipeline.lock:
         pipeline.parsers = parsers
         pipeline.contextualizer, pipeline.extractor = built["contextualizer"], built["extractor"]

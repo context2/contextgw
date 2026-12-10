@@ -84,12 +84,28 @@ def auto(kind: str, spec):
     return "tiktoken" if importlib.util.find_spec("tiktoken") else "chars"
 
 
+FALLBACK = {"embedder": (None, "keyword search only"), "reranker": (None, "no reranking"),
+            "tokenizer": ("chars", "approximate token counts")}
+
+
+def optional(kind: str, spec, **kwargs):
+    """Load an embedder, reranker or tokenizer; when the module it comes from is missing or blocked (an installed
+    module built for another gateway version), start with the built-in fallback and say why, instead of not starting.
+    The console shows the blocked module, and updating it restores the model."""
+    try:
+        return plugins.load(kind, spec, **kwargs)
+    except plugins.NotInstalled as e:
+        fallback, meaning = FALLBACK[kind]
+        log.error("%s unavailable, starting with %s: %s", kind, meaning, e)
+        return plugins.load(kind, fallback, **kwargs) if fallback else None
+
+
 def load_embedder(cfg: Config) -> Embedder | None:
     """`auto`: the default ONNX model when the `onnx` module is installed, else keyword-only search."""
     spec = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
     if spec is None and cfg.embedder == "auto":
         log.info("embedder auto: the onnx module is not installed; using keyword search")
-    return plugins.load("embedder", spec, cfg=cfg)  # API-backed embedders read llm.upstream
+    return optional("embedder", spec, cfg=cfg)  # API-backed embedders read llm.upstream
 
 
 class CharTokenizer:
