@@ -23,7 +23,6 @@ import {
   PiFileText,
   PiFolderSimple,
   PiFolderSimplePlus,
-  PiGearSixDuotone,
   PiGlobe,
   PiGraphDuotone,
   PiInfoFill,
@@ -37,14 +36,9 @@ import {
   PiPlay,
   PiPlugsConnectedDuotone,
   PiPlus,
-  PiRobotDuotone,
-  PiScrollDuotone,
-  PiShieldCheckDuotone,
   PiSignOut,
   PiStackDuotone,
-  PiStorefrontDuotone,
   PiSun,
-  PiTableDuotone,
   PiTrash,
   PiUploadSimple,
   PiX,
@@ -59,7 +53,6 @@ const icon = (Phosphor: IconType) => {
 export const ArrowDown = icon(PiArrowDown);
 export const ArrowUp = icon(PiArrowUp);
 export const BookOpen = icon(PiBookOpenText);
-export const Bot = icon(PiRobotDuotone);
 export const Braces = icon(PiBracketsCurly);
 export const Camera = icon(PiCamera);
 export const Check = icon(PiCheck);
@@ -93,12 +86,7 @@ export const Plug = icon(PiPlugsConnectedDuotone);
 export const Plus = icon(PiPlus);
 export const RefreshCw = icon(PiArrowsClockwise);
 export const RotateCcw = icon(PiArrowCounterClockwise);
-export const ScrollText = icon(PiScrollDuotone);
 export const Search = icon(PiMagnifyingGlass);
-export const Settings = icon(PiGearSixDuotone);
-export const Sheet = icon(PiTableDuotone);
-export const ShieldCheck = icon(PiShieldCheckDuotone);
-export const Store = icon(PiStorefrontDuotone);
 export const Sun = icon(PiSun);
 export const Trash = icon(PiTrash);
 export const Upload = icon(PiUploadSimple);

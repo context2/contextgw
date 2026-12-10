@@ -106,7 +106,7 @@ export function TokensSection() {
   ];
 
   return (
-    <Section card={false} title="Tokens" description="Tokens issued with this gateway's key set. A revoked token is refused on its next request."
+    <Section title="Tokens" description="Tokens issued with this gateway's key set. A revoked token is refused on its next request."
       actions={<Button leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
       {view.error ? <ErrorBlock error={view.error} />
         : !view.data ? <Skeleton height={160} radius="md" />

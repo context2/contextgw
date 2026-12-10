@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Anchor, Button, Chip, Drawer, Group, SegmentedControl, Select, Stack, Text, Tooltip } from '@mantine/core';
-import { Braces, Copy, Download, ScrollText } from '../icons';
+import { Braces, Copy, Download } from '../icons';
 import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
 import { type Column, DataTable, ListShell, Page, useGo, useListing } from '../ui';
@@ -11,6 +11,7 @@ import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome as status } from '../ui/outcome';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
+import { RailIcon } from '../ui/RailIcon';
 
 const RANGES = [
   { value: '15', label: 'Last 15 minutes' }, { value: '60', label: 'Last hour' }, { value: '1440', label: 'Last 24 hours' },
@@ -98,7 +99,7 @@ export default function Audit() {
       }>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
-        empty={{ icon: <ScrollText size={18} />, title: 'No events' }}
+        empty={{ icon: <RailIcon name="audit" />, title: 'No events' }}
         toolbar={
           <>
             <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time range" w={150} data={RANGES} />

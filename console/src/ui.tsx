@@ -68,7 +68,7 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
   const [titles, setTitles] = useState<string[]>([]);
   const [current, setCurrent] = useState(0);
   const picked = useRef(false);  // a clicked section stays marked until you scroll yourself
-  const heads = () => [...(root.current?.querySelectorAll<HTMLElement>('.split-box.boxed h2') ?? [])];
+  const heads = () => [...(root.current?.querySelectorAll<HTMLElement>('.boxed > .section-head h2') ?? [])];
   useEffect(() => {
     const found = heads().map((h) => h.textContent ?? '');
     if (found.join() !== titles.join()) setTitles(found);
@@ -95,14 +95,14 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
     <nav className="jump" aria-label="Sections">
       {titles.map((t, i) => (
         <button key={t} type="button" aria-current={i === current || undefined}
-          onClick={() => { picked.current = true; heads()[i]?.closest('.split-box')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</button>
+          onClick={() => { picked.current = true; heads()[i]?.closest('.boxed')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</button>
       ))}
     </nav>
   );
 }
 
-export function Section({ title, description, actions, children, card = true, split }: {
-  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; card?: boolean; split?: boolean;
+export function Section({ title, description, actions, children, split }: {
+  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; split?: boolean;
 }) {
   const head = (title || actions) && (
     <div className="section-head">
@@ -113,10 +113,10 @@ export function Section({ title, description, actions, children, card = true, sp
       {actions && <div className="section-actions">{actions}</div>}
     </div>
   );
-  if (!card && !split) return <section>{head}{children}</section>;
   // `split` joins a surrounding .split-form; a card section draws its own frame
+  if (!split) return <section className="boxed">{head}<div className="section-body">{children}</div></section>;
   return (
-    <section className={split ? 'split-box' : 'split-box boxed'}>
+    <section className="split-box">
       <div className="split">{head || <div />}<div style={{ minWidth: 0 }}>{children}</div></div>
     </section>
   );

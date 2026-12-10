@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-10
+
+### Changed
+- The console follows one design: every card has the same surface, edge and corner, with its title in a bar across the top.
+  Buttons, inputs and navigation share one corner radius, and text uses fewer sizes and weights.
+- "Connect agent" is the same solid blue as every other main button.
+- Navigation icons are one set, in the sidebar, the phone menu, the search palette and the empty pages. Models and
+  Settings have new icons.
+- The sidebar keeps every page in the same place whether it is open or collapsed. The collapse button is at its foot, and
+  Models, Runtime and Settings have their own icons instead of a System flyout.
+- The "Requests by operation" chart has flat bars, a y-axis title, a total in the tooltip and its legend underneath. An
+  operation keeps its color when the counts change.
+
+### Removed
+- The traffic map on the Overview. The request count stays in the summary.
+
+### Fixed
+- On a phone, the search button sits with the other top-bar buttons instead of floating in the middle, and the summary
+  figures line up in two columns.
+
 ## [0.1.3] - 2026-12-10
 
 ### Changed
@@ -234,7 +254,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/context2/contextgw/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/context2/contextgw/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/context2/contextgw/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/context2/contextgw/compare/v0.1.0-1...v0.1.1

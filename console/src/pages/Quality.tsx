@@ -80,7 +80,7 @@ export default function QualityPage() {
                 {([[`Recall@${report.k}`, Number(report[`recall@${report.k}`])], ['MRR', report.mrr], ['Hit@1', report['hit@1']]] as const).map(([label, value]) => (
                   <Stack key={label} gap={0} align="center">
                     <RingProgress size={104} thickness={9} roundCaps sections={[{ value: value * 100, color: value >= 0.8 ? 'green' : value >= 0.5 ? 'yellow' : 'red' }]}
-                      label={<Text ta="center" fw={700}>{value.toFixed(2)}</Text>} />
+                      label={<Text ta="center" fw={600}>{value.toFixed(2)}</Text>} />
                     <Text size="xs" c="dimmed">{label}</Text>
                   </Stack>
                 ))}

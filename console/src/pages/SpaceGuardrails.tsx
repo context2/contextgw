@@ -45,7 +45,7 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
   };
 
   return (
-    <Section card={false} title="Content guardrails"
+    <Section title="Content guardrails"
       description={<>
         What runs on answers from this space. Defaults come from the gateway chain
         (<Anchor size="sm" onClick={() => go('guardrails', 'content')}>edit defaults</Anchor>); turn any on or off here.

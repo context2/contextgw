@@ -28,14 +28,14 @@ export const theme = createTheme({
   fontFamilyMonospace: '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
   fontSizes: { xs: '12px', sm: '13px', md: '14px', lg: '16px', xl: '18px' },
   lineHeights: { xs: '1.45', sm: '1.5', md: '1.55', lg: '1.55', xl: '1.5' },
-  radius: { xs: '4px', sm: '4px', md: '6px', lg: '10px', xl: '16px' },
+  radius: { xs: '4px', sm: '8px', md: '12px', lg: '12px', xl: '12px' },
   defaultRadius: 'sm',
   headings: {
     fontWeight: '600',
     sizes: {
       h1: { fontSize: '28px', lineHeight: '1.3' },
-      h2: { fontSize: '17px', lineHeight: '1.35' },
-      h3: { fontSize: '15px', lineHeight: '1.4' },
+      h2: { fontSize: '18px', lineHeight: '1.35' },
+      h3: { fontSize: '14px', lineHeight: '1.4' },
       h4: { fontSize: '14px', lineHeight: '1.4' },
     },
   },
@@ -44,7 +44,7 @@ export const theme = createTheme({
   components: {
     Button: Button.extend({ defaultProps: { size: 'sm', fw: 600 } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', color: 'gray', size: 'md' } }),
-    Badge: Badge.extend({ defaultProps: { variant: 'light', radius: 'sm', size: 'sm', tt: 'none', fw: 500 } }),
+    Badge: Badge.extend({ defaultProps: { variant: 'light', radius: 'xs', size: 'sm', tt: 'none', fw: 500 } }),
     Card: Card.extend({ defaultProps: { withBorder: true, padding: 'lg', radius: 'md' } }),
     Paper: Paper.extend({ defaultProps: { withBorder: true, radius: 'md' } }),
     Drawer: Drawer.extend({ defaultProps: { position: 'right', size: 'lg', overlayProps: { backgroundOpacity: 0.3, blur: 2 } } }),

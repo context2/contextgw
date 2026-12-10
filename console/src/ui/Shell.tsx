@@ -1,26 +1,22 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 import { session } from '../api';
 import { BookOpen, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Moon, Sun, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
-import { RailGradient, RailIcon, hasRailIcon } from './RailIcon';
+import { RailGradient } from './RailIcon';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
 
-// An icon rail: names appear on hover. Marketplace and System sit at the foot; the seldom-used system pages share a flyout.
-const FOLDED = ['models', 'runtime', 'settings'];
-const FOOT = 'marketplace';
+// One list, collapsed to icons or opened with names. Both keep every row in the same place; only the width changes.
 const WIDE = 'cx-menu-open';
 
 export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
-  const [open, setOpen] = useState(false);  // closed here: a handled link click would leave the flyout open
-  const chosen = useRef(0);
-  const [wide, setWide] = useState(() => localStorage.getItem(WIDE) === '1');  // the rail, or the full menu beside the page
+  const [wide, setWide] = useState(() => localStorage.getItem(WIDE) === '1');
   const toggle = () => setWide((now) => {
     localStorage.setItem(WIDE, now ? '0' : '1');
     return !now;
@@ -28,74 +24,32 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
   const link = (p: NavPage) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey) return;  // open in a new tab as usual
     e.preventDefault();
-    setOpen(false);
-    chosen.current = Date.now();
     props.onGo(p.id);
   };
-  const item = (p: NavPage) => (
-    <Tooltip key={p.id} label={p.label} position="right" offset={10} openDelay={80}>
-      <a href={routeHref(p.id)} className="rail-item" aria-label={p.label} aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
-        <RailIcon name={p.id} />
-      </a>
-    </Tooltip>
-  );
-  const edge = (
-    <button type="button" className="side-toggle" aria-label={wide ? 'Collapse the menu' : 'Expand the menu'} aria-expanded={wide} onClick={toggle}>
-      {wide ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-    </button>
-  );
-  if (wide) {
-    return (
-      <div className="side">
-      <nav className="rail-full" aria-label="Console">
-        <RailGradient />
+  const action = wide ? 'Collapse the menu' : 'Expand the menu';
+  return (
+    <nav className="rail" data-wide={wide || undefined} aria-label="Console">
+      <RailGradient />
+      <div className="rail-list">
         {props.groups.map((g) => (
-          <div key={g.id} role="group" aria-label={g.label || 'Home'} className="menu-group">
-            {g.label && <h3>{g.label}</h3>}
+          <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>
+            {g.label && <h3 className="rail-heading"><span>{g.label}</span></h3>}
             {props.pages.filter((p) => p.group === g.id).map((p) => (
-              <a key={p.id} href={routeHref(p.id)} className="menu-item" aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
-                {hasRailIcon(p.id) ? <RailIcon name={p.id} /> : p.icon}{p.label}
-              </a>
+              <Tooltip key={p.id} label={p.label} position="right" offset={10} openDelay={80} disabled={wide}>
+                <a href={routeHref(p.id)} className="rail-item" aria-label={p.label} aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
+                  {p.icon}<span>{p.label}</span>
+                </a>
+              </Tooltip>
             ))}
           </div>
         ))}
-      </nav>
-      {edge}
       </div>
-    );
-  }
-  return (
-    <div className="side">
-    <nav className="rail" aria-label="Console">
-      <RailGradient />
-      {props.groups.map((g) => {
-        const pages = props.pages.filter((p) => p.group === g.id && p.id !== FOOT && !FOLDED.includes(p.id));
-        return pages.length > 0 && <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>{pages.map(item)}</div>;
-      })}
-      <div className="rail-group rail-foot">
-        {props.pages.filter((p) => p.id === FOOT).map(item)}
-        {/* a page change under a still pointer must not reopen the flyout it was chosen from */}
-        <Menu opened={open} onChange={(on) => { if (!on || Date.now() - chosen.current > 500) setOpen(on); }} trigger="click-hover"
-          position="right-end" offset={10} width={200} openDelay={60} closeDelay={140}>
-          <Menu.Target>
-            <button type="button" className="rail-item" aria-label="System" data-current={FOLDED.includes(props.active) || undefined}>
-              <RailIcon name="system" />
-            </button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Label>System</Menu.Label>
-            {props.pages.filter((p) => FOLDED.includes(p.id)).map((p) => (
-              <Menu.Item key={p.id} component="a" href={routeHref(p.id)} leftSection={p.icon} onClick={link(p)}
-                className="rail-page" aria-current={props.active === p.id ? 'page' : undefined}>
-                {p.label}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      </div>
+      <Tooltip label={action} position="right" offset={10} openDelay={80} disabled={wide}>
+        <button type="button" className="rail-item rail-toggle" aria-label={action} aria-expanded={wide} onClick={toggle}>
+          {wide ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}<span>Collapse</span>
+        </button>
+      </Tooltip>
     </nav>
-    {edge}
-    </div>
   );
 }
 
