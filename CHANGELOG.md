@@ -7,13 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
 ### Added
-- The console issues agent tokens through your identity provider. Give the gateway an admin client under
-  `identity.provider`, and Issue token registers an OAuth client for the agent at the IdP (Dynamic Client
-  Registration, as Asgardeo and other OpenID Connect providers offer), gets its token with the client credentials
-  grant, and shows the agent's client id and secret once so it renews its own tokens. A token from that client is
-  that agent, with the groups and scopes chosen in the console; revoking deletes the client at the IdP and refuses its
-  tokens at once. IDENTITY.md has the Asgardeo steps.
+- Your identity provider beside the default issuer. `identity.provider` names an IdP (Asgardeo, Keycloak, Okta or
+  any OpenID Connect provider) that is trusted as well as the gateway's own key set, so `cx token`, earlier agents and
+  existing admin tokens keep working. Each token is checked against the issuer it names, with that issuer's keys, so
+  one issuer's token never passes as the other's.
+- With the IdP's admin client under `identity.provider`, the console issues agent tokens through the IdP: Issue
+  token registers an OAuth client for the agent there (Dynamic Client Registration), gets its token with the client
+  credentials grant, and shows the agent's client id and secret once so it renews its own tokens. A token from that
+  client is that agent, with the groups and scopes chosen in the console; revoking deletes the client at the IdP and
+  refuses its tokens at once. IDENTITY.md has the steps for Asgardeo.
+- The deploy workflow passes `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET` from repository secrets to the gateway.
+
+### Changed
+- Identity (issuer, audience, key set, identity provider) is set in `values.yaml` only. The console shows it and
+  no longer changes it, so it cannot lock anyone out; identity saved from the console before is ignored. Admin grants,
+  policy and limits are still edited in the console.
 
 ## [0.2.0] - 2026-12-10
 
@@ -405,7 +416,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/context2/contextgw/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/context2/contextgw/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/context2/contextgw/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/context2/contextgw/compare/v0.1.7...v0.1.8
