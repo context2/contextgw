@@ -225,7 +225,7 @@ def _layers(cfg) -> list[dict]:
                    "signed token, never from headers. Set in values.yaml.", True, "auth", always=True,
                    issuer=cfg.issuer, audience=cfg.audience, key_source=key_source, key_set=key_location,
                    identity_provider=(idp.trusted(cfg) or {}).get("issuer"),
-                   agents="Users at the identity provider" if idp.enabled(cfg) else None)]},
+                   agents="Agent identities at the identity provider" if idp.enabled(cfg) else None)]},
         {"id": "authorization", "title": "Authorization", "description": "What the caller may read and change. "
          "Decided per space, then per document, before anything is ranked.", "guardrails": [
             _guard("space-policy", "Space Policy", "Allows or denies each space for the caller by its read and "
@@ -391,8 +391,9 @@ def console_grants(ctx: Context, p, req) -> dict:
 
 @operation(TokenRequest)
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
-    """An agent token: from the identity provider, which gets the agent as a user, when the console provisions
-    there; else signed with the local key set. The audit record names the operation, never the token."""
+    """An agent token: from the identity provider, which gets the agent as an agent identity, when the console
+    creates agents there; else signed with the local key set. The audit record names the operation, never the
+    token."""
     ctx.require_admin(p)
     if not idp.enabled(ctx.cfg):  # with an identity provider connected, new agent tokens come from it
         if local_keys(ctx.cfg):
@@ -403,7 +404,7 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
         raise ContextgwError("invalid_request", "a token from the identity provider cannot act for a user; issue it "
                              "without one")
     made = idp.issue(ctx.cfg, req.subject, req.groups, req.scopes)
-    return {"token": made["token"], "expires_in": made["expires_in"], "id": made["user_id"], "subject": req.subject,
+    return {"token": made["token"], "expires_in": made["expires_in"], "id": made["agent_id"], "subject": req.subject,
             "groups": req.groups, "act": None, "source": "idp"}
 
 
@@ -425,7 +426,7 @@ def _issued(ctx: Context) -> Path:
 
 @operation(rq.Empty)
 def console_tokens(ctx: Context, p, req) -> dict:
-    """Every token issued here, with this gateway's key set or for an agent provisioned at the identity provider: who
+    """Every token issued here, with this gateway's key set or for an agent created at the identity provider: who
     it is for, its access, and whether it still works. Never the token itself, which is shown once, when issued."""
     ctx.require_admin(p)
     local, provider = local_keys(ctx.cfg), idp.trusted(ctx.cfg) is not None
@@ -446,7 +447,7 @@ def console_tokens(ctx: Context, p, req) -> dict:
 def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
     ctx.require_admin(p)
-    if req.id in idp.agents(ctx.cfg):  # an agent provisioned at the IdP: its user goes too
+    if req.id in idp.agents(ctx.cfg):  # an agent created at the IdP: it is deleted there too
         idp.revoke(ctx.cfg, req.id)
         return {"id": req.id, "status": "revoked"}
     if identity.revoke(_issued(ctx), req.id) is None:
@@ -456,7 +457,7 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
 
 @operation(TokenRenewal)
 def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
-    """Issue a new token with the same subject, groups and user, and revoke the old one. An agent provisioned at the
+    """Issue a new token with the same subject, groups and user, and revoke the old one. An agent created at the
     identity provider gets its new token from there, which sets how long it lasts."""
     ctx.require_admin(p)
     if (provisioned := idp.agents(ctx.cfg).get(req.id)) is not None:

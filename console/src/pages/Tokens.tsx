@@ -81,7 +81,7 @@ export function TokensSection() {
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
           </Group>
-          <Text size="xs" c="dimmed">{t.source === 'idp' ? 'A user at your identity provider' : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
+          <Text size="xs" c="dimmed">{t.source === 'idp' ? 'An agent at your identity provider' : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
@@ -141,7 +141,7 @@ export function TokensSection() {
           </>
         )}>
         {renewing?.source === 'idp' ? (
-          <Text size="sm" c="dimmed">Your identity provider issues a new token for the agent, with the same groups and limits, and sets how long it lasts. Earlier tokens stop working.</Text>
+          <Text size="sm" c="dimmed">The agent gets a new secret at your identity provider and a new token from it, with the same groups and limits. Earlier tokens stop working.</Text>
         ) : (
           <>
             <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>

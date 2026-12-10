@@ -122,7 +122,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
           </SimpleGrid>
           {viaIdp && (
             <Text size="xs" c="dimmed">
-              Issued by your identity provider: the agent is created as a user there, and the provider sets how long its token lasts. Renew it in Settings, Tokens.
+              Issued by your identity provider: the agent is created as an agent identity there, and the provider sets how long its token lasts. Renew it in Settings, Tokens.
             </Text>
           )}
           <Group><Button type="submit" loading={busy} leftSection={<KeyRound size={14} />}>Issue token</Button></Group>

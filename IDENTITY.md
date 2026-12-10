@@ -9,8 +9,8 @@ Tokens can come from two places:
 | | Built-in key set | Your identity provider (IdP) |
 |---|---|---|
 | Who signs tokens | The gateway, with a key pair beside `values.yaml` | Asgardeo, Keycloak, Entra ID, Okta, Auth0 or any OpenID Connect provider |
-| How you issue them | `cx token`, or the console's Connect page | The console's Connect page (the gateway creates the agent as a user at the IdP and gets its token), or the IdP itself |
-| Renew and revoke | Settings, Tokens in the console | Settings, Tokens in the console (revoke deletes the agent's user at the IdP), or in the IdP |
+| How you issue them | `cx token`, or the console's Connect page | The console's Connect page (the gateway creates the agent at the IdP and gets its token), or the IdP itself |
+| Renew and revoke | Settings, Tokens in the console | Settings, Tokens in the console (revoke deletes the agent at the IdP), or in the IdP |
 | Use it for | Development, demos, small installs | Production |
 
 > **Both at once.** The gateway always trusts its default issuer (`identity`), and also your IdP when
@@ -99,21 +99,24 @@ In any provider:
 
 ### Let the console issue agent tokens through the IdP
 
-Create one standard OpenID Connect application at the IdP for the gateway, and give the gateway its client. The
-console's **Connect, Issue token** then works with your IdP, and the agent gets one token, `GATEWAY_TOKEN`, just as
-it would from the default issuer:
+On WSO2 Identity Platform and Asgardeo, which give AI agents identities of their own, create one standard OpenID
+Connect application for the gateway and give the gateway its client. The console's **Connect, Issue token** then
+works with your IdP, and the agent gets one token, `GATEWAY_TOKEN`, just as it would from the default issuer:
 
-1. It creates the agent as a user at the IdP, with the agent's name as its user name and a random password, through
-   the IdP's SCIM 2.0 API (RFC 7644). The application's own token (client credentials grant) authorizes that call.
-2. It gets the user's token from the IdP with the password grant, through the same application, then forgets the
-   password. Nothing secret about the agent is stored.
+1. It creates the agent at the IdP with the Agents API (`POST /scim2/Agents`), named after the agent, owned by the
+   user you name in `owner`. The application's own token (client credentials grant) authorizes that call. The IdP
+   answers with the agent's ID and its agent secret.
+2. It signs the agent in through the application with that agent ID and secret, as the IdP documents for an agent
+   acting on its own: app-native authentication (`/oauth2/authorize` with `response_mode=direct`, then
+   `/oauth2/authn`), then the authorization code grant with PKCE. It then forgets the secret. Nothing secret about
+   the agent is stored.
 3. It shows the token once, as `export GATEWAY_TOKEN=...`. The IdP sets how long it lasts.
-4. It records which user is which agent, with the groups and scopes you chose, so a token for that user is that
-   agent: you grant it as `agent:<name>`, the audit log names it, and its groups and scope limit apply even though
-   the IdP's token carries neither.
-5. **Settings, Tokens** lists these agents. **Renew** sets a new random password at the IdP, gets a new token and
-   refuses the agent's earlier ones. **Revoke** deletes the user at the IdP, and the gateway refuses its tokens from
-   the next request on.
+4. It records which IdP agent is which agent here, with the groups and scopes you chose, so a token for that agent
+   is that agent: you grant it as `agent:<name>`, the audit log names it, and its groups and scope limit apply even
+   though the IdP's token carries neither.
+5. **Settings, Tokens** lists these agents. **Renew** sets a new agent secret at the IdP, gets a new token and
+   refuses the agent's earlier ones. **Revoke** deletes the agent at the IdP, and the gateway refuses its tokens
+   from the next request on.
 
 ```yaml
 identity:
@@ -121,19 +124,20 @@ identity:
   audience: cx
   jwks: .contextgw/jwks.json
   provider:
-    issuer: https://idp.example.com/oauth2/token
+    issuer: https://api.asgardeo.io/t/<org>/oauth2/token
     jwks: auto
     client_id: env:IDP_CLIENT_ID               # the application's client
     client_secret: env:IDP_CLIENT_SECRET       # always an env: reference, never the value
-    scope: <the scopes that allow creating, changing and deleting users>
-    # user_scope: <scopes to ask for in agents' tokens, if the IdP needs any>
-    # token_url comes from the issuer's discovery metadata, scim_url from an issuer ending in /oauth2/token
-    # (WSO2 Identity Server, Asgardeo); set either when it cannot be found
+    redirect_uri: https://cx.example.com/callback   # an authorized redirect URL of the application; never visited
+    owner: <user id>@<org>                     # the user who owns the agents the gateway creates
+    scope: internal_agent_mgt_create internal_agent_mgt_update internal_agent_mgt_delete internal_agent_mgt_view
+    # agent_scope: <scopes to ask for in agents' tokens; the default is openid>
+    # token_url, authorize_url, authn_url and scim_url are found from an issuer ending in /oauth2/token; set them
+    # when they cannot be
 ```
 
-Set `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET` in the gateway's environment. The application needs the **client
-credentials** and **password** grants, and authorization for the SCIM 2.0 Users API. An agent token cannot act for
-a user (section 5); issue those from the IdP.
+Set `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET` in the gateway's environment. An agent token cannot act for a user
+(section 5); issue those from the IdP.
 
 ## 4. Asgardeo, step by step
 
@@ -143,28 +147,31 @@ Replace `<org>` with your organization's name. The exact endpoints are on the ap
 |---|---|
 | Issuer | `https://api.asgardeo.io/t/<org>/oauth2/token` |
 | JWKS | `https://api.asgardeo.io/t/<org>/oauth2/jwks` |
-| Token endpoint | `https://api.asgardeo.io/t/<org>/oauth2/token` |
-| SCIM 2.0 | `https://api.asgardeo.io/t/<org>/scim2` (found from the issuer) |
+| Token, authorize, authn | `https://api.asgardeo.io/t/<org>/oauth2/token`, `/authorize`, `/authn` (found from the issuer) |
+| Agents API | `https://api.asgardeo.io/t/<org>/scim2/Agents` (found from the issuer) |
 
 1. **Register the gateway as an API resource** (optional). Console, **API Resources**, **New API Resource**:
    identifier `cx`, display name *Context Gateway*, with the scopes you want to hand out, such as `cx:search`,
    `cx:read`, `cx:write`. Without it, agents' tokens carry the application's client id as `aud`, which the gateway
    accepts.
 2. **Create the gateway's application.** **Applications**, **New Application**, **Standard-Based Application**,
-   **OpenID Connect**, named *Context Gateway*. On its **Protocol** tab:
-   - **Allowed grant types**: tick **Client Credential** and **Password**.
+   **OpenID Connect**, named *Context Gateway*, with an authorized redirect URL such as
+   `https://cx.example.com/callback` (the gateway never visits it). On its **Protocol** tab:
+   - **Allowed grant types**: tick **Code** and **Client Credential**.
    - **Access token type**: **JWT**.
-3. **Let it manage users.** On the application's **API Authorization** tab, authorize **SCIM2 Users API** with
-   `internal_user_mgt_create`, `internal_user_mgt_update`, `internal_user_mgt_delete` and `internal_user_mgt_view`.
-   If you registered the API resource in step 1, authorize it here too.
-4. **Allow plain user names**, so an agent named `support-bot` can be a user. **Login & Registration**, **Username**,
-   turn on **alphanumeric usernames**. Otherwise name agents with an email address.
-5. **For people (console admins),** under the application's **User Attributes** request **groups**, so admins'
+3. **Let agents sign in without a browser.** On the application's **Advanced** tab, turn on **App-Native
+   Authentication**. On its **Login Flow** tab, keep **Username & Password** as the first step.
+4. **Let it manage agents.** On the application's **API Authorization** tab, authorize the **SCIM2 Agents API**
+   with `internal_agent_mgt_create`, `internal_agent_mgt_update`, `internal_agent_mgt_delete` and
+   `internal_agent_mgt_view`. If you registered the API resource in step 1, authorize it here too.
+5. **Find the owner.** Agents need an owner: open your own user (or an admin's) under **User Management, Users**,
+   and copy its user ID. The owner is `<user id>@<org>`.
+6. **For people (console admins),** under the application's **User Attributes** request **groups**, so admins'
    tokens carry `groups`. Put admins in an Asgardeo group named `admins`, which the gateway grants as
    `group:admins`. Admins can sign in through this same application (section 6).
-6. **Copy the client.** From the **Protocol** tab, put the client id and secret in the gateway's environment as
+7. **Copy the client.** From the **Protocol** tab, put the client id and secret in the gateway's environment as
    `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET`.
-7. **Connect Asgardeo beside the default issuer:**
+8. **Connect Asgardeo beside the default issuer:**
 
    ```yaml
    identity:
@@ -176,21 +183,23 @@ Replace `<org>` with your organization's name. The exact endpoints are on the ap
        jwks: https://api.asgardeo.io/t/<org>/oauth2/jwks
        client_id: env:IDP_CLIENT_ID
        client_secret: env:IDP_CLIENT_SECRET
-       scope: internal_user_mgt_create internal_user_mgt_update internal_user_mgt_delete internal_user_mgt_view
+       redirect_uri: https://cx.example.com/callback
+       owner: <user id>@<org>
+       scope: internal_agent_mgt_create internal_agent_mgt_update internal_agent_mgt_delete internal_agent_mgt_view
    admin: [group:admins]
    ```
 
-8. **Issue an agent token** in the console: **Connect**, enter the agent's name and groups, **Issue token**. The
-   agent appears in Asgardeo under **User Management, Users**, and you grant it in spaces as `agent:<name>`. Copy the
+9. **Issue an agent token** in the console: **Connect**, enter the agent's name and groups, **Issue token**. The
+   agent appears in Asgardeo under **Agents**, and you grant it in spaces as `agent:<name>`. Copy the
    `GATEWAY_TOKEN` line; when it expires, **Renew** it in **Settings, Tokens**.
 
-   To check the application before the gateway uses it, get its token with the user management scopes, then list
-   users with it: `200` means it may manage them.
+   To check the application before the gateway uses it, get its token with the agent management scopes, then list
+   agents with it: `200` means it may manage them.
 
    ```bash
    curl -s https://api.asgardeo.io/t/<org>/oauth2/token -u "$IDP_CLIENT_ID:$IDP_CLIENT_SECRET" \
-     -d grant_type=client_credentials -d scope="internal_user_mgt_view"
-   curl -s https://api.asgardeo.io/t/<org>/scim2/Users -H "Authorization: Bearer <that token>"
+     -d grant_type=client_credentials -d scope="internal_agent_mgt_list"
+   curl -s https://api.asgardeo.io/t/<org>/scim2/Agents -H "Authorization: Bearer <that token>"
    ```
 
 ### Keycloak, Entra ID, Okta, Auth0
@@ -202,9 +211,9 @@ Replace `<org>` with your organization's name. The exact endpoints are on the ap
 | Okta | `https://<org>.okta.com/oauth2/<server>` | The authorization server's Audience |
 | Auth0 | `https://<tenant>.auth0.com/` (with the slash) | The API's Identifier |
 
-All publish discovery metadata, so `jwks: auto` works for trusting their tokens. The console provisions agents only
-through an IdP with a SCIM 2.0 Users API and the password grant; set `scim_url` for it. Elsewhere, create agents in
-the IdP yourself and grant them as `agent:<their sub>`; decode a token (section 7) to see that `sub`.
+All publish discovery metadata, so `jwks: auto` works for trusting their tokens. They have no Agents API, so the
+console does not create agents in them: create a client per agent there yourself (client credentials grant), and
+grant it as `agent:<its sub>`; decode a token (section 7) to see that `sub`.
 
 ## 5. Agents acting for a user
 
@@ -223,8 +232,7 @@ this for you.
 ## 6. Sign in to the console with the IdP
 
 The console accepts any token that carries an `admin` grant. Get one for an admin from the IdP (for example by
-signing in through the gateway's application from section 4 and copying its access token, or with the password grant
-it allows) and paste it on the sign-in page. Its lifetime is the IdP's access token lifetime.
+signing in through the gateway's application from section 4 and copying its access token) and paste it on the sign-in page. Its lifetime is the IdP's access token lifetime.
 
 ## 7. Check a token
 
@@ -243,8 +251,9 @@ A refused token gets `401`, and the answer's `detail` says why (`invalid token: 
 |---|---|
 | `Invalid issuer` | `identity.issuer` must equal the token's `iss` character for character, trailing slash included |
 | `Invalid audience` | Add an API/resource with identifier `cx` in the IdP, or set `identity.provider.audience` to the `aud` it sends |
-| `refused to create <agent>` | The application lacks SCIM 2.0 user management scopes, or the IdP wants an email address as the user name |
-| `refused the token request: unauthorized_client` | Allow the client credentials and password grants on the application |
+| `refused to create <agent>` | Authorize the SCIM2 Agents API with the `internal_agent_mgt_*` scopes, and set `owner` |
+| `offers no agent ID and secret sign-in` | Turn on App-Native Authentication, with Username & Password in the login flow |
+| `refused the token request: unauthorized_client` | Allow the Code and Client Credential grants on the application |
 | `Unable to find a signing key` | The key set URL is wrong or unreachable from the gateway; check the Identity dependency on Overview |
 | `The specified alg value is not allowed` | The IdP signs with HS256; switch the client or API to RS256 |
 | Console says admin access required | The token has no `groups` entry that `admin:` lists; add the groups claim and the user to the group |

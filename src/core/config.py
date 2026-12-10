@@ -39,7 +39,7 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
-    identity_provider: dict | None = None  # an IdP trusted beside the issuer, and the app agents are provisioned in
+    identity_provider: dict | None = None  # an IdP trusted beside the issuer, and the app agents sign in through
     audit: str = ".contextgw/audit.jsonl"
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors

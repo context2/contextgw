@@ -10,12 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.2] - 2026-12-10
 
 ### Changed
-- The console provisions agents at your identity provider as users, not OAuth clients. With the client of a standard
-  OpenID Connect application under `identity.provider`, Issue token creates the agent as a user through the IdP's
-  SCIM 2.0 API, gets its token with the password grant, and shows one `GATEWAY_TOKEN`, as the default issuer does.
-  The user's random password is never stored. Renew sets a new password, issues a new token and refuses the earlier
-  ones; revoke deletes the user at the IdP. `scim_url` and `user_scope` replace `registration_url` and
-  `agent_scope`. IDENTITY.md has the steps for Asgardeo.
+- The console creates agents at your identity provider as agent identities, not OAuth clients. With the client of
+  a standard OpenID Connect application at WSO2 Identity Platform or Asgardeo under `identity.provider`, Issue token
+  creates the agent with the IdP's Agents API, signs it in with its agent ID and secret through the application
+  (app-native authentication, then the authorization code grant with PKCE), and shows one `GATEWAY_TOKEN`, as the
+  default issuer does. The agent secret is never stored. Renew sets a new agent secret, issues a new token and
+  refuses the earlier ones; revoke deletes the agent at the IdP. New keys: `redirect_uri`, `owner`, and optionally
+  `authorize_url`, `authn_url` and `scim_url`; `registration_url` is gone. Agents registered as OAuth clients by
+  0.2.1 still authenticate and can be revoked. IDENTITY.md has the steps for Asgardeo.
 - The IdP's tokens may carry the application's client id as `aud`.
 - Guardrail cards give a long setting, such as an issuer URL, the card's whole row, so it is no longer clipped or
   squeezed into half the card.
