@@ -292,8 +292,9 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
         bad = c.put(f"{BASE}/guardrails", json={"guardrails": ["no-such-guardrail"]}, headers=admin)
         assert bad.status_code == 400
         needs = c.put(f"{BASE}/guardrails", json={"guardrails": ["safety-classifier"]}, headers=admin)
-        # a classifier without a url is an error, not a crash
-        assert needs.status_code == 400 and "needs settings" in needs.text
+        # a classifier without a url is a plain error, never a crash or Python's own words
+        assert needs.status_code == 400 and "needs url and model before it can run" in needs.text
+        assert "__init__" not in needs.text and "TypeError" not in needs.text
         engineer = auth("dev-assistant", groups=["engineering"])
         assert c.put(f"{BASE}/guardrails", json={"guardrails": []}, headers=engineer).status_code == 403
     with app_for(cfg, dist) as c:  # a restart keeps the chain saved in the console

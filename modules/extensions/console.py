@@ -326,7 +326,8 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
     try:
         chain = [plugins.load("guardrail", name) for name in req.guardrails]
     except plugins.MissingSettings as e:
-        raise ContextgwError("invalid_request", f"The {e.name} guardrail needs {', '.join(e.missing)} before it can "
+        settings = " and ".join(", ".join(e.missing).rsplit(", ", 1))
+        raise ContextgwError("invalid_request", f"The {e.name} guardrail needs {settings} before it can "
                              "run. Add it under guardrails in values.yaml, then turn it on here.") from None
     except (ImportError, ValueError) as e:
         raise ContextgwError("invalid_request", f"This guardrail can't be turned on: {e}") from None
