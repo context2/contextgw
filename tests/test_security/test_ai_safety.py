@@ -5,12 +5,12 @@ import re
 
 import pytest
 
-from cx.core.model import CXError, Principal
-from cx.extensions import a2a
-from cx.guardrails.content import PiiRedaction, PromptInjectionScan, SecretsRedaction, guard
-from cx.providers.events import apply
-from cx.services import memory
-from cx.services.context import PREAMBLE
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.extensions import a2a
+from contextgw.guardrails.content import PiiRedaction, PromptInjectionScan, SecretsRedaction, guard
+from contextgw.providers.events import apply
+from contextgw.services import memory
+from contextgw.services.context import PREAMBLE
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 from .conftest import make_context
@@ -35,7 +35,7 @@ def push(ctx, p, doc_id, content, space="engineering", read=("*",), **extra):
 
 
 def outputs(ctx, p, query: str, doc_id: str) -> dict[str, str]:
-    """Every way content leaves cx, as text."""
+    """Every way content leaves contextgw, as text."""
     found = ctx.search(p, {"query": query, "top_k": 20})
     hit = next(r for r in found["results"] if r["document_id"] == doc_id)
     augmented = ctx.augment(p, {"messages": [{"role": "user", "content": query}]})
@@ -187,10 +187,10 @@ def test_hostile_document_ids_stay_in_their_space(sctx, doc_id):
 @pytest.mark.parametrize("field", ["document_id", "content", "title"])
 def test_nul_bytes_are_rejected(sctx, field):
     req = {"space_id": "engineering", "document_id": "nul", "content": "zebraquokka", field: "a\x00b"}
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         sctx.ingest(DEV, req)
     assert e.value.code == "invalid_request"
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         sctx.search(DEV, {"query": "a\x00b"})
     assert e.value.code == "invalid_request"
 
@@ -208,7 +208,7 @@ def test_malformed_ingest_requests_are_rejected(sctx):
                 {"space_id": "engineering", "document_id": "x", "content": "y", "content_type": "application/x-sh"},
                 {"space_id": "engineering", "document_id": "x", "content": "y", "acl": {"read": "*"}},
                 {"space_id": "engineering", "document_id": "", "content": "y"}):
-        with pytest.raises(CXError) as e:
+        with pytest.raises(ContextgwError) as e:
             sctx.ingest(DEV, bad)
         assert e.value.code in ("invalid_request", "forbidden")
 
@@ -250,14 +250,14 @@ def test_memories_never_reach_knowledge_operations(sctx):
             assert all("zebraquokka" not in r["content"] and r["space_id"] != memory.SPACE for r in found)
         assert memory.SPACE not in {s["space_id"] for s in sctx.list_spaces(p)["spaces"]}
         assert memory.SPACE not in {s["space_id"] for s in sctx.graph(p)["spaces"]}
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.search(ALICE, {"query": "zebra", "spaces": [memory.SPACE]})
 
 
 def test_another_principal_cannot_forget_or_recall_by_id(sctx):
     mid = sctx.remember(ALICE, {"messages": "my desk is on floor 3"})["memories"][0]["memory_id"]
     bob = Principal("dev-assistant", "bob", ("group:engineering",))
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         sctx.forget(bob, {"memory_id": mid})
     assert e.value.code == "not_found"
     assert sctx.forget(bob, {})["forgotten"] == []

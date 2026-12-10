@@ -22,22 +22,22 @@ from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
-from cx.api.v1 import schemas as rq
-from cx.core import plugins
-from cx.core.config import Config
-from cx.core.model import CXError, Principal
-from cx.extensions import console_documents as documents
-from cx.extensions import console_models as models
-from cx.extensions import console_runtime as runtime
-from cx.extensions import console_security as security
-from cx.extensions import console_spaces as spaces
-from cx.extensions import marketplace as market
-from cx.guardrails import identity
-from cx.guardrails.content import guard
-from cx.providers.resilience import public_url
-from cx.services.context import Context, operation
+from contextgw.api.v1 import schemas as rq
+from contextgw.core import plugins
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.extensions import console_documents as documents
+from contextgw.extensions import console_models as models
+from contextgw.extensions import console_runtime as runtime
+from contextgw.extensions import console_security as security
+from contextgw.extensions import console_spaces as spaces
+from contextgw.extensions import marketplace as market
+from contextgw.guardrails import identity
+from contextgw.guardrails.content import guard
+from contextgw.providers.resilience import public_url
+from contextgw.services.context import Context, operation
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 # Bundles, always-installed extras and release tooling.
 HIDDEN_EXTRAS = ("all", "dev", "otel", "valkey", "postgres", "qdrant", "publish")
@@ -269,7 +269,7 @@ def console_modules(ctx: Context, p, req) -> dict:
     found = []
     for kind, names in plugins.BUILTIN.items():
         for name, target in names.items():
-            module = "providers" if target.startswith("cxmodules.") else target.split(".")[1]  # cx.<module>.<file>
+            module = "providers" if target.startswith("modules.") else target.split(".")[1]  # contextgw.<module>.<file>
             found.append(("core" if module == "services" else module, kind, name))
     modules = [{"module": module, "kind": kind, "name": name, "description": PLUGIN_INFO.get((kind, name), ""),
                 "extra": needs(kind, name), "installed": market.installed(needs(kind, name)),
@@ -286,9 +286,9 @@ def console_modules(ctx: Context, p, req) -> dict:
 def _allowed(ctx: Context, p, name: str) -> None:
     ctx.require_admin(p)
     if not ctx.cfg.console_allow_install:
-        raise CXError("forbidden", "installing modules from the console is turned off on this gateway")
+        raise ContextgwError("forbidden", "installing modules from the console is turned off on this gateway")
     if name not in plugins.MODULES and name not in market.published(ctx.cfg):
-        raise CXError("not_found", f"no module '{name}'")
+        raise ContextgwError("not_found", f"no module '{name}'")
 
 
 @operation(Install)
@@ -325,9 +325,10 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
     try:
         chain = [plugins.load("guardrail", name) for name in req.guardrails]
     except (ImportError, ValueError) as e:
-        raise CXError("invalid_request", f"cannot load guardrail: {e}") from None
+        raise ContextgwError("invalid_request", f"cannot load guardrail: {e}") from None
     except TypeError as e:  # one that needs settings the console cannot give it, such as a classifier's url and model
-        raise CXError("invalid_request", f"a guardrail needs settings first: {e}. Set them in values.yaml") from None
+        raise ContextgwError("invalid_request",
+                             f"a guardrail needs settings first: {e}. Set them in values.yaml") from None
     ctx.guardrails = chain
     ctx.cfg.guardrails = list(req.guardrails)
     spaces.save_setting(ctx, "guardrails", list(req.guardrails))
@@ -377,7 +378,8 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token signed with the local key set. The audit record names the operation, never the token."""
     ctx.require_admin(p)
     if not local_keys(ctx.cfg):
-        raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; issue them there")
+        raise ContextgwError("invalid_request",
+                             "this gateway verifies tokens from your identity provider; issue them there")
     return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes)
 
 
@@ -392,7 +394,8 @@ def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_h
 
 def _issued(ctx: Context) -> Path:
     if not local_keys(ctx.cfg):
-        raise CXError("invalid_request", "this gateway verifies tokens from your identity provider; manage them there")
+        raise ContextgwError("invalid_request",
+                             "this gateway verifies tokens from your identity provider; manage them there")
     return Path(ctx.cfg.jwks).parent
 
 
@@ -415,7 +418,7 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
     ctx.require_admin(p)
     if identity.revoke(_issued(ctx), req.id) is None:
-        raise CXError("not_found", "no token with that id was issued here")
+        raise ContextgwError("not_found", "no token with that id was issued here")
     return {"id": req.id, "status": "revoked"}
 
 
@@ -425,9 +428,9 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     ctx.require_admin(p)
     entry = identity.tokens(_issued(ctx)).get(req.id)
     if entry is None:
-        raise CXError("not_found", "no token with that id was issued here")
+        raise ContextgwError("not_found", "no token with that id was issued here")
     if entry["revoked_at"]:
-        raise CXError("invalid_request", "a revoked token cannot be renewed; issue a new one")
+        raise ContextgwError("invalid_request", "a revoked token cannot be renewed; issue a new one")
     made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id,
                   scopes=entry.get("scopes", []))  # a renewal never widens a limited token
     identity.revoke(_issued(ctx), req.id)
@@ -467,7 +470,7 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     ctx.require_admin(p)
     space = ctx.cfg.spaces.get(req.space_id)
     if space is None:
-        raise CXError("not_found", f"space '{req.space_id}' not found")
+        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
     listed: dict[str, dict] = {}
     for chunk in ctx.store.chunks([space.space_id], []):  # no grant filter: admins see every document
         meta = chunk.metadata
@@ -515,13 +518,13 @@ def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
         found.append({"space_id": space_id, "allowed": space and document, "reason": reason,
                       "space_read": ctx.cfg.spaces[space_id].read, "document_read": listed})
     if not found:
-        raise CXError("not_found", f"document '{req.document_id}' not found")
+        raise ContextgwError("not_found", f"document '{req.document_id}' not found")
     return {"document_id": req.document_id, "results": found}
 
 
 # Console sign-in: the token lives in an HttpOnly cookie, out of reach of page scripts
 
-COOKIE = "cx_console"
+COOKIE = "contextgw_console"
 MARKER = b"x-cx-console"  # a cross-site page cannot send a custom header without a preflight the gateway never grants
 
 
@@ -692,7 +695,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.put("/spaces/{space_id}")
     def update_space(p: P, space_id: str, req: spaces.SpaceConfig):
         if req.space_id != space_id:
-            raise CXError("invalid_request", "the space id in the path and the body differ")
+            raise ContextgwError("invalid_request", "the space id in the path and the body differ")
         return spaces.console_update_space(ctx, p, req)
 
     @api.delete("/spaces/{space_id}")

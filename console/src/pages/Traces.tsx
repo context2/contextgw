@@ -31,7 +31,7 @@ interface Span {
   attributes: Record<string, unknown>;
 }
 
-const label = (name: string) => name.replace(/^cx\./, '');
+const label = (name: string) => name.replace(/^contextgw\./, '');
 const ms = (value: number) => (value < 1 ? `${value.toFixed(2)} ms` : value < 1000 ? `${value.toFixed(1)} ms` : `${(value / 1000).toFixed(2)} s`);
 const when = (iso: string) => new Date(iso).toLocaleString();
 

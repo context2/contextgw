@@ -11,6 +11,6 @@ mcp:  # agentgateway 1.7: exposes Context Gateway's MCP tools; it re-validates e
     backendAuth:
       passthrough: {}
   targets:
-    - name: cx
+    - name: contextgw
       mcp:
         host: http://provider:8080/mcp

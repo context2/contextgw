@@ -1,8 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import pytest
 
-from cx.core.model import CXError, Principal
-from cx.guardrails.identity import authenticate
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.guardrails.identity import authenticate
 
 
 def test_valid_token_maps_groups(cfg, token):
@@ -16,20 +16,20 @@ def test_delegated_user_from_act_claim(cfg, token):
 
 @pytest.mark.parametrize("header", [None, "", "Basic abc", "Bearer", "Bearer not-a-jwt"])
 def test_malformed_headers_rejected(cfg, header):
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         authenticate(header, cfg)
     assert e.value.code == "unauthenticated"
 
 
 @pytest.mark.parametrize("claims", [{"aud": "someone-else"}, {"iss": "https://evil"}, {"ttl": -30}])
 def test_wrong_audience_issuer_or_expired_rejected(cfg, token, claims):
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         authenticate(f"Bearer {token('dev-assistant', **claims)}", cfg)
     assert e.value.code == "unauthenticated"
 
 
 def test_token_signed_by_unknown_key_rejected(cfg, tmp_path):
-    from cx.guardrails.identity import mint
+    from contextgw.guardrails.identity import mint
     forged = mint(tmp_path / "attacker", "dev-assistant", aud=cfg.audience, iss=cfg.issuer)
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         authenticate(f"Bearer {forged}", cfg)

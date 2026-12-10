@@ -5,8 +5,8 @@ import urllib.parse
 from collections.abc import Iterator
 from pathlib import Path
 
-from cx.core.model import SourceDocument
-from cx.providers.base import TYPES, HttpConnector, document, title
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import TYPES, HttpConnector, document, title
 
 
 class GitLabConnector(HttpConnector):

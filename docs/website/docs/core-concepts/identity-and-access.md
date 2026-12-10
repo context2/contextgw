@@ -88,7 +88,7 @@ The Confluence connector reads the restrictions listed on each page itself. Veri
 
 ## Open Policy Agent
 
-The bundled policy is in `deploy/opa/cx.rego`. It allows everything the grants allow, except:
+The bundled policy is in `deploy/opa/contextgw.rego`. It allows everything the grants allow, except:
 
 - agents listed in `data.cx.blocked_agents`
 - writes to spaces listed in `data.cx.read_only_spaces`

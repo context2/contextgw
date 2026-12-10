@@ -145,10 +145,10 @@ are its extra's requirements from `pyproject.toml`, if it has an extra, and its 
 `modules/connectors/<name>.py`, if that file exists. Connector modules carry code; feature modules carry only
 requirements. Builds are reproducible, so an unchanged module gives the same sha256.
 
-Module code lives under `modules/connectors`, from which each module wheel installs one file into the `cxmodules` namespace package. That code is
+Module code lives under `modules/connectors`, from which each module wheel installs one file into the `modules` namespace package. That code is
 never part of the `cx` wheel. Register a new module's plugins with `_modules(...)` and `MARKETPLACE` in
 `src/core/plugins.py`, so configuration and the console know their names and loading one that is not installed names
-the module. Tests map `cxmodules` to that folder in `tests/conftest.py`. To try a connector from a checkout,
+the module. Tests map `modules` to that folder in `tests/conftest.py`. To try a connector from a checkout,
 install its wheel from `dist/modules`.
 
 ```bash
@@ -160,12 +160,12 @@ Published versions are immutable. An upload adds only versions the bucket does n
 already exists with other content. If you change a module's requirements or code, bump its version in
 `modules/marketplace.toml`.
 
-The bucket holds `index.json` (each module and version with its sha256, size, requirements, `requires_cx` and publish
+The bucket holds `index.json` (each module and version with its sha256, size, requirements, `requires_contextgw` and publish
 time), the wheels under `files/`, and a PEP 503 index under `simple/`. Serve it publicly and use that URL as
 `console.marketplace`. Without the console, install from it with pip:
 
 ```bash
-pip install --extra-index-url https://modules.example.com/simple cx-module-vector==0.1.0
+pip install --extra-index-url https://modules.example.com/simple contextgw-module-vector==0.1.0
 ```
 
 ## Documentation site

@@ -13,7 +13,7 @@ interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
 
 // One list, collapsed to icons or opened with names. Both keep every row in the same place; only the width changes.
-const WIDE = 'cx-menu-open';
+const WIDE = 'contextgw-menu-open';
 
 export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
   const [wide, setWide] = useState(() => localStorage.getItem(WIDE) === '1');

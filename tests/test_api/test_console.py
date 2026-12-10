@@ -12,10 +12,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
-from cx.extensions import console
-from cx.extensions import console_spaces as spaces
-from cx.extensions import marketplace as market
-from cx.gateway.main import build_app
+from contextgw.extensions import console
+from contextgw.extensions import console_spaces as spaces
+from contextgw.extensions import marketplace as market
+from contextgw.gateway.main import build_app
 
 from ..conftest import ROOT
 
@@ -124,7 +124,7 @@ def test_modules_install_only_from_a_marketplace(cfg, dist, admin, monkeypatch):
     assert row["title"] == "SharePoint and OneDrive" and row["enables"] == ["connector: sharepoint"] and row["code"]
     parts = {(m["kind"], m["name"]): m for m in view["modules"]}
     assert parts[("connector", "sharepoint")]["extra"] == "sharepoint"
-    assert parts[("connector", "files")]["extra"] is None  # local folders stay in cx
+    assert parts[("connector", "files")]["extra"] is None  # local folders stay in contextgw
 
 
 LOCK = ["presidio-x==1.2.0 --hash=sha256:" + "a" * 64]
@@ -133,11 +133,12 @@ LOCK = ["presidio-x==1.2.0 --hash=sha256:" + "a" * 64]
 def marketplace(monkeypatch, wheel: bytes, sha256: str, expires: str = "2999-01-01T00:00:00+00:00",
                 lock: list[str] | None = LOCK):
     """A stand-in R2 marketplace with presidio 0.1.0 and 0.2.0, and 9.0.0 for a future gateway."""
-    entry = {"file": "files/cx_module_presidio-{}-py3-none-any.whl", "sha256": sha256, "requires": ["presidio-x"]}
+    entry = {"file": "files/contextgw_module_presidio-{}-py3-none-any.whl", "sha256": sha256,
+             "requires": ["presidio-x"]}
     if lock is not None:
         entry |= {"lock": lock, "platforms": []}
     index = {"expires": expires, "updated": "2026-01-01T00:00:00Z", "modules": {"presidio": {"versions": {
-        v: {**entry, "file": entry["file"].format(v), "requires_cx": cx} for v, cx in
+        v: {**entry, "file": entry["file"].format(v), "requires_contextgw": need} for v, need in
         [("0.1.0", ">=0.0.1"), ("0.2.0", ">=0.0.1,<1"), ("9.0.0", ">=99")]}}}}
     fetched = []
     key = Ed25519PrivateKey.generate()
@@ -179,12 +180,12 @@ def test_marketplace_installs_the_newest_fitting_version_with_hashes(cfg, dist, 
         view = next(x for x in c.get(f"{BASE}/modules", headers=admin).json()["extras"] if x["name"] == "presidio")
         done = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
         future = c.post(f"{BASE}/modules/install", json={"extra": "presidio", "version": "9.0.0"}, headers=admin)
-    assert view["latest"] == "0.2.0" and view["versions"] == ["9.0.0", "0.2.0", "0.1.0"]  # 9.0.0 needs a newer cx
+    assert view["latest"] == "0.2.0" and view["versions"] == ["9.0.0", "0.2.0", "0.1.0"]  # 9.0.0 needs a newer gateway
     assert done.status_code == 200 and done.json()["version"] == "0.2.0" and done.json()["pinned"] is True
-    assert fetched[-1] == "https://modules.example.com/files/cx_module_presidio-0.2.0-py3-none-any.whl"
+    assert fetched[-1] == "https://modules.example.com/files/contextgw_module_presidio-0.2.0-py3-none-any.whl"
     (args, requirements), = calls
     assert args[3:7] == ["install", "--require-hashes", "--no-deps", "-r"]  # every package pinned and hashed
-    assert requirements.splitlines()[0].endswith(f"cx_module_presidio-0.2.0-py3-none-any.whl --hash=sha256:"
+    assert requirements.splitlines()[0].endswith(f"contextgw_module_presidio-0.2.0-py3-none-any.whl --hash=sha256:"
                                                  f"{hashlib.sha256(wheel).hexdigest()}")
     assert requirements.splitlines()[1:] == LOCK
     assert json.loads((tmp_path / "modules.json").read_text())["presidio"] == {"version": "0.2.0", "lock": LOCK}
@@ -246,7 +247,7 @@ def test_update_and_uninstall_from_the_console(cfg, dist, admin, monkeypatch, tm
         removed = c.post(f"{BASE}/modules/uninstall", json={"extra": "presidio"}, headers=admin)
         missing = c.post(f"{BASE}/modules/uninstall", json={"extra": "sharepoint"}, headers=admin)
     assert updated.json()["updated"] is True and updated.json()["version"] == "0.2.0"
-    assert removed.status_code == 200 and calls[-1][0][3:6] == ["uninstall", "-y", "cx-module-presidio"]
+    assert removed.status_code == 200 and calls[-1][0][3:6] == ["uninstall", "-y", "contextgw-module-presidio"]
     assert missing.status_code == 404
 
 
@@ -301,7 +302,7 @@ def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
 
 def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
     cfg = replace(cfg, rate_per_minute=60, webhook_secret="whsec_topsecret",
-                  policy={"type": "opa", "url": "https://bot:pa55@opa:8181/v1/data/cx/allow"})
+                  policy={"type": "opa", "url": "https://bot:pa55@opa:8181/v1/data/contextgw/allow"})
     with app_for(cfg, dist) as c:
         cfg.rate_store = "valkey://:hunter2@cache:6379/0"  # after start: the limiter would connect to it
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
@@ -485,7 +486,7 @@ def test_the_event_stream_announces_writes_and_syncs():
     assert json.loads(events[-1].split("data: ")[1]) == {"version": 2}
 
 
-def test_cx_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs_root, admin, auth):
+def test_values_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs_root, admin, auth):
     from copy import deepcopy
     original = yaml.safe_load(Path(ROOT / "values.yaml").read_text())
     fresh = lambda: deepcopy(cfg.spaces)  # noqa: E731 -- each start reads values.yaml afresh
@@ -534,7 +535,7 @@ def test_cx_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs
 def test_inherited_sources_must_exist():
     from types import SimpleNamespace
 
-    from cx.core.config import Space
+    from contextgw.core.config import Space
     ctx = SimpleNamespace(_yaml_spaces={"eng": Space("eng", "Eng", path="/docs")})
     config = spaces.SpaceConfig.model_validate({**HANDBOOK, "space_id": "eng", "inherited": [3], "sources": []})
     with pytest.raises(Exception, match="inherited"):
@@ -590,10 +591,10 @@ def test_settings_that_would_lock_out_or_leak_are_refused(cfg, dist, admin):
 
 
 def test_key_sets_are_named_briefly(tmp_path, monkeypatch):
-    from cx.extensions.console_security import key_set
+    from contextgw.extensions.console_security import key_set
     monkeypatch.chdir(tmp_path)
-    assert key_set(str(tmp_path / ".cx" / "jwks.json")) == ("Key file", ".cx/jwks.json")  # relative to where cx runs
-    assert key_set("/etc/cx/jwks.json") == ("Key file", "/etc/cx/jwks.json")
+    assert key_set(str(tmp_path / ".contextgw" / "jwks.json")) == ("Key file", ".contextgw/jwks.json")  # relative path
+    assert key_set("/etc/contextgw/jwks.json") == ("Key file", "/etc/contextgw/jwks.json")
     assert key_set("https://bot:pw@idp.example/jwks.json") == ("JWKS URL", "https://idp.example/jwks.json")
     assert key_set("auto") == ("Discovered from the issuer", None)
 
@@ -680,7 +681,7 @@ MODELS = {"llm_model": "gpt-4o-mini", "embedder": "off", "reranker": "off", "tok
 
 
 def test_models_apply_at_once_and_are_saved_for_the_next_start(cfg, dist, admin, auth):
-    from cx.extensions import console_models
+    from contextgw.extensions import console_models
 
     llm = {"llm_upstream": "https://llm.example/v1", "llm_api_key": "env:TEST_LLM_KEY"}
     with app_for(cfg, dist) as c:
@@ -726,8 +727,8 @@ def test_a_space_can_set_its_chunk_size_and_overlap(cfg, dist, docs_root, admin)
 
 
 def test_a_collection_from_another_embedder_is_refused_clearly(cfg):
-    from cx.core.model import Chunk
-    from cx.db.crud import open_store
+    from contextgw.core.model import Chunk
+    from contextgw.db.crud import open_store
 
     open_store(cfg).upsert([Chunk("s:a:0", "a", "s", "four dimensions", {"title": "a"})], [[1.0, 0.0, 0.0, 0.0]])
     with pytest.raises(ValueError, match="4-dimension vectors but the embedder makes 3"):
@@ -774,13 +775,13 @@ def test_traces_show_each_request_span_by_span(cfg, dist, admin, auth):
         assert c.get(f"{BASE}/traces", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         listed = c.get(f"{BASE}/traces", headers=admin).json()["traces"]
         search = next(t for t in listed if t["attributes"].get("request_id") == found["request_id"])
-        assert search["name"] == "cx.search" and search["attributes"]["agent"] == "dev-assistant"
+        assert search["name"] == "contextgw.search" and search["attributes"]["agent"] == "dev-assistant"
         assert search["spans"] >= 2 and not search["error"]
-        assert not any(t["name"].startswith("cx.console_") for t in listed)  # the console's own calls stay out
+        assert not any(t["name"].startswith("contextgw.console_") for t in listed)  # the console's own calls stay out
         spans = c.get(f"{BASE}/traces/{search['trace_id']}", headers=admin).json()["spans"]
         root, *children = spans
         assert root["parent_id"] is None or root["parent_id"] not in {s["span_id"] for s in spans}
-        assert "cx.store.keyword" in {s["name"] for s in children}
+        assert "contextgw.store.keyword" in {s["name"] for s in children}
         assert all(s["offset_ms"] >= 0 and s["duration_ms"] >= 0 for s in spans)
         assert c.get(f"{BASE}/traces/{'0' * 32}", headers=admin).status_code == 404
         assert c.get(f"{BASE}/traces/not-a-trace", headers=admin).status_code == 400

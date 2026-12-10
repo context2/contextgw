@@ -6,8 +6,8 @@ import urllib.parse
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
-from cx.core.model import SourceDocument
-from cx.providers.base import HttpConnector, document, iso
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import HttpConnector, document, iso
 
 
 class SlackConnector(HttpConnector):

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cx.providers import blob
+from contextgw.providers import blob
 
 
 class FakeBucket:

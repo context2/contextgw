@@ -3,7 +3,7 @@
 identity:  # replace with your identity provider before production
   issuer: https://dev.local
   audience: cx
-  jwks: .cx/jwks.json  # local development key set; or https://<idp>/.well-known/jwks.json, or auto
+  jwks: .contextgw/jwks.json  # local development key set; or https://<idp>/.well-known/jwks.json, or auto
 
 admin: [group:admins]  # may call the admin API and use the console
 

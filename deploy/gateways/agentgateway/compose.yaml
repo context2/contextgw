@@ -1,4 +1,4 @@
-# agentgateway x cx: MCP on http://localhost:3000/mcp; run `cx token <agent>` first to create .cx/jwks.json.
+# agentgateway x cx: MCP on http://localhost:3000/mcp; run `cx token <agent>` first to create .contextgw/jwks.json.
 name: agentgateway
 
 services:
@@ -7,7 +7,7 @@ services:
     ports: !reset []
     volumes:
       - data:/data
-      - ../../../.cx/jwks.json:/data/jwks.json:ro  # the keys `cx token` signs with
+      - ../../../.contextgw/jwks.json:/data/jwks.json:ro  # the keys `cx token` signs with
 
   postgres:
     extends: { file: ../../compose.yaml, service: postgres }
@@ -23,7 +23,7 @@ services:
     ports: ["3000:3000"]
     volumes:
       - ./config.yaml:/config/config.yaml:ro
-      - ../../../.cx/jwks.json:/config/jwks.json:ro
+      - ../../../.contextgw/jwks.json:/config/jwks.json:ro
     depends_on:
       provider: { condition: service_healthy }
 

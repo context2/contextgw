@@ -65,7 +65,7 @@ export default function Audit() {
     const lines = list.filtered.map((r) => JSON.stringify(r)).join('\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([`${lines}\n`], { type: 'application/x-ndjson' }));
-    link.download = `cx-audit-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.jsonl`;
+    link.download = `contextgw-audit-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.jsonl`;
     link.click();
     URL.revokeObjectURL(link.href);
   };

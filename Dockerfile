@@ -32,9 +32,9 @@ COPY src ./src
 COPY modules ./modules
 RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats]"
 COPY --from=modules /marketplace /usr/local/share/contextgw/marketplace
-# Modules installed at build time: --build-arg CX_MODULES="sharepoint,s3". Those installed from the console go to /data.
-ARG CX_MODULES=""
-RUN for module in $(echo "$CX_MODULES" | tr ',' ' '); do cx module install "$module" || exit 1; done
+# Modules installed at build time: --build-arg CONTEXTGW_MODULES="sharepoint,s3". Those installed from the console go to /data.
+ARG CONTEXTGW_MODULES=""
+RUN for module in $(echo "$CONTEXTGW_MODULES" | tr ',' ' '); do cx module install "$module" || exit 1; done
 COPY values.yaml ./
 COPY examples ./examples
 COPY deploy/opa /etc/contextgw/opa
@@ -50,7 +50,7 @@ ENV DATA_DIR=/data \
     PIP_NO_CACHE_DIR=1 \
     VALKEY_URL=valkey://127.0.0.1:6379 \
     NATS_URL=nats://127.0.0.1:4222 \
-    OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow
+    OPA_URL=http://127.0.0.1:8181/v1/data/contextgw/allow
 USER 10001
 VOLUME /data
 EXPOSE 8080

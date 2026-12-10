@@ -18,7 +18,7 @@ def request_id() -> str:
     return f"req_{uuid4().hex[:12]}"
 
 
-class CXError(Exception):
+class ContextgwError(Exception):
     """An error with a stable code, serialised identically by every binding as RFC 9457 problem details. `headers`
     carries HTTP headers the error implies, such as Retry-After."""
 
@@ -79,7 +79,7 @@ class Chunk:
     seq: int = 0
 
 
-# Plugin interfaces: swap any component without changing the API (stores: see BaseStore in cx.db.models).
+# Plugin interfaces: swap any component without changing the API (stores: see BaseStore in contextgw.db.models).
 
 class Connector(Protocol):
     name: str

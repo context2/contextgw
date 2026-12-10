@@ -10,8 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.5] - 2026-12-10
 
 ### Changed
-- The Python distribution is named `contextgw` instead of `cx`: `pip install "contextgw[conformance]"`. The `cx` command
-  and the `cx` import package are unchanged.
+- Everything except the `cx` command and the API is named `contextgw`: the Python distribution and package
+  (`pip install "contextgw[conformance]"`, `from contextgw.core import ...`), `ContextgwError`, loggers, spans, the OPA
+  policy package (`/v1/data/contextgw/allow`), the console's storage keys and the `CONTEXTGW_MODULES` build argument.
+  The API keeps `cx`: `/cx/v1` paths, `X-CX-*` headers, `cx:*` scopes, `cx://` resource URIs, the `cx` token audience and
+  the NATS subjects.
+- The PostgreSQL tables are `contextgw_content`, `contextgw_members` and `contextgw_access`. The gateway renames the
+  `cx_*` tables of an existing database on its first start, so no data is lost.
+- The data directory is `.contextgw/`; `.cx/` paths in `values.yaml` still resolve against `DATA_DIR`.
+- Marketplace modules are `contextgw-module-*`, with their code in the `modules` package and their plugins in
+  `contextgw.plugins`. Every module has a new version: publish them with `make modules`, then reinstall installed
+  modules from the console, since the old `cx-module-*` ones no longer load.
 - The containerd deploy runs the gateway through `crictl` in a pod on the host network, instead of `ctr`. The host needs
   `crictl`, `jq` and containerd's CRI plugin; `deploy/containerd/README.md` has the commands to install them. A container
   started by the old `ctr` deploy must be removed by hand first, since it holds the same ports.

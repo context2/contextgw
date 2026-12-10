@@ -6,7 +6,7 @@ where, and HF_HUB_OFFLINE=1 to never download) or a local folder holding the ONN
 import math
 from pathlib import Path
 
-from cx.core.model import Chunk
+from contextgw.core.model import Chunk
 
 MAX_TOKENS = 512  # both default models are BERT-sized
 BATCH = 32

@@ -30,7 +30,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
 - It listens on port 8080. Container arguments are passed to `cx` (default `serve`).
-- `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow` are set. Override each to use an external service.
+- `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/contextgw/allow` are set. Override each to use an external service.
 - The policies from `deploy/opa` are at `/etc/contextgw/opa`. Mount your own over it to change them.
 - The configuration is `/app/values.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_VALUES` to it, or set `GATEWAY_VALUES` to the text of the file itself. See [Your own values.yaml](#your-own-valuesyaml).
 - `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.

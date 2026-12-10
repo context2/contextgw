@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from cx.core.model import ISO, Chunk, CXError
+from contextgw.core.model import ISO, Chunk, ContextgwError
 
 K1, B, RRF_K = 1.2, 0.75, 60
 _WORD = re.compile(r"\w+")
@@ -183,7 +183,7 @@ class BaseStore(ABC):
                filters: dict | None, top_k: int) -> list[tuple[Chunk, float]]:
         q = list(dict.fromkeys(terms(query)))
         if not q and vector is None:
-            raise CXError("invalid_request", "query has no searchable terms")
+            raise ContextgwError("invalid_request", "query has no searchable terms")
         if not spaces:
             return []
         active = {k: v for k, v in (filters or {}).items() if v}
@@ -327,7 +327,7 @@ class BaseStore(ABC):
         """Serve an earlier version again, and pin the space so syncs leave it alone until `resume`."""
         record = self.versions(space)
         if version not in {v["version"] for v in record["versions"]}:
-            raise CXError("not_found", f"space '{space}' has no version '{version}'")
+            raise ContextgwError("not_found", f"space '{space}' has no version '{version}'")
         return self._save(space, record | {"active": version, "pinned": True})
 
     def resume(self, space: str) -> dict:

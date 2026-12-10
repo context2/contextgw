@@ -9,10 +9,10 @@ from typing import Annotated
 import truststore
 import typer
 
-from cx.core import config
-from cx.core.config import Config
-from cx.core.model import CXError
-from cx.guardrails import identity as security
+from contextgw.core import config
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError
+from contextgw.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
 state: dict[str, Config] = {}
@@ -47,21 +47,21 @@ def serve(host: str = os.environ.get("HOST", "0.0.0.0"), port: int = int(os.envi
     """Run the REST + MCP server (the default)."""
     import uvicorn
 
-    from cx.gateway.main import build_app
+    from contextgw.gateway.main import build_app
     uvicorn.run(build_app(state["cfg"]), host=host, port=port)
 
 
 def opened(embed: bool = True):
     """The configured store and embedder (none: keyword only); the store is made for the embedder's dimensions."""
-    from cx.db.crud import open_store
-    from cx.services.retrieval.models import load_embedder
+    from contextgw.db.crud import open_store
+    from contextgw.services.retrieval.models import load_embedder
     embedder = load_embedder(state["cfg"]) if embed else None
     return open_store(state["cfg"], embedder and embedder.dimensions), embedder
 
 
 def synced(embed: bool = True):
     """The configured store, synced."""
-    from cx.services.ingest.pipeline import sync
+    from contextgw.services.ingest.pipeline import sync
     store, embedder = opened(embed)
     return store, sync(store, state["cfg"], embedder)
 
@@ -76,11 +76,11 @@ def reindex():
 def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min_mrr: float = 0.0,
              compare: Annotated[str | None, typer.Option(help="setting=a,b e.g. contextualizer=none,lead")] = None):
     """Score retrieval on the golden set; non-zero exit on leaks or low scores."""
-    from cx.extensions.quality import evaluate_with, load_cases, passed
-    from cx.services.retrieval.models import load_embedder
+    from contextgw.extensions.quality import evaluate_with, load_cases, passed
+    from contextgw.services.retrieval.models import load_embedder
     cfg = state["cfg"]
     if compare:
-        from cx.extensions.quality import compare_settings
+        from contextgw.extensions.quality import compare_settings
         sys.exit(compare_settings(cfg, compare, load_cases(golden or cfg.golden), k))
     report = evaluate_with(cfg, load_embedder(cfg), load_cases(golden or cfg.golden), k)
     print(json.dumps(report, indent=2))
@@ -88,11 +88,11 @@ def evaluate(golden: str | None = None, k: int = 5, min_recall: float = 0.0, min
 
 
 @app.command()
-def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "models/cx-embedder", epochs: int = 1,
+def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "models/contextgw-embedder", epochs: int = 1,
           batch_size: int = 16, golden: str | None = None, k: int = 5):
     """Fine-tune the embedding model on your knowledge, then compare."""
-    from cx.extensions.quality import evaluate_with, finetune, load_cases, training_pairs
-    from cx.models.embedders import SentenceEmbedder
+    from contextgw.extensions.quality import evaluate_with, finetune, load_cases, training_pairs
+    from contextgw.models.embedders import SentenceEmbedder
     cfg = state["cfg"]
     store, _ = synced(embed=False)
     pairs = training_pairs(store, list(cfg.spaces))
@@ -114,7 +114,7 @@ def versioned(space: str, action: str, *args) -> None:
         sys.exit(f"unknown space '{space}'")
     try:
         print(json.dumps(getattr(opened()[0], action)(space, *args), indent=2))
-    except CXError as e:
+    except ContextgwError as e:
         sys.exit(e.message)
 
 
@@ -171,11 +171,11 @@ def replace_market(marketplace: str | None, key: str | None) -> Config:
 
 def modules(action: str, *args, marketplace: str | None = None, key: str | None = None) -> None:
     """Run one marketplace action and print its result as JSON."""
-    from cx.extensions import marketplace as market
+    from contextgw.extensions import marketplace as market
     cfg = replace_market(marketplace, key)
     try:
         print(json.dumps(getattr(market, action)(cfg, *args), indent=2))
-    except CXError as e:
+    except ContextgwError as e:
         print(e.message, file=sys.stderr)
         raise typer.Exit(1) from None
 
@@ -185,7 +185,7 @@ def module_list(marketplace: Market = None, key: Key = None, as_json: Annotated[
     """Every module: the version installed here, the newest that fits, and where it is in use."""
     if as_json:
         return modules("overview", marketplace=marketplace, key=key)
-    from cx.extensions import marketplace as market
+    from contextgw.extensions import marketplace as market
     print(f"{'MODULE':<14} {'INSTALLED':<10} {'LATEST':<8} IN USE")
     for row in market.overview(replace_market(marketplace, key)):
         installed = row["version"] or ("yes" if row["installed"] else "-")
@@ -226,7 +226,7 @@ def store_check(repair: Annotated[bool, typer.Option(help="delete stray points, 
 @app.command("audit-verify")
 def audit_verify():
     """Check the audit log's hash chain; non-zero exit when a line was changed, removed or reordered."""
-    from cx.guardrails.audit import verify
+    from contextgw.guardrails.audit import verify
     checked, broken = verify(state["cfg"].audit)
     print(f"{checked} lines verified" if broken is None else f"chain broken at line {broken}")
     raise typer.Exit(0 if broken is None else 1)
@@ -236,7 +236,7 @@ def audit_verify():
 def conformance(url: str, token: Annotated[str, typer.Option(envvar="GATEWAY_TOKEN")],
                 restricted_token: Annotated[str | None, typer.Option(envvar="GATEWAY_RESTRICTED_TOKEN")] = None):
     """Check a context provider at URL: discovery, schemas, errors, auth and isolation (`conformance` extra)."""
-    from cx.extensions.conformance import report, run
+    from contextgw.extensions.conformance import report, run
 
     checks = run(url, token, restricted_token)
     print(report(checks))

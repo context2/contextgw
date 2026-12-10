@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from cx.extensions import marketplace
+from contextgw.extensions import marketplace
 
 
 @pytest.fixture

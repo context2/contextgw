@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
-      - name: The cx wheel ships no module code, stays in its size budget, and loads modules only once installed
+      - name: The contextgw wheel ships no module code, stays in its size budget, and loads modules only once installed
         run: python scripts/check_package.py
 
   console:

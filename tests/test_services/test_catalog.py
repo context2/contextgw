@@ -7,7 +7,7 @@ from ..conftest import ROOT
 
 
 def test_the_website_catalogue_is_current():
-    spec = importlib.util.spec_from_file_location("cx_catalog_script", ROOT / "scripts" / "catalog.py")
+    spec = importlib.util.spec_from_file_location("contextgw_catalog_script", ROOT / "scripts" / "catalog.py")
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     built = script.build()

@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { resolver, theme } from './theme';
 
-const colorSchemeManager = localStorageColorSchemeManager({ key: 'cx-color-scheme' });
+const colorSchemeManager = localStorageColorSchemeManager({ key: 'contextgw-color-scheme' });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,7 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Configuration: one YAML file declares the spaces (who may read and write, where documents come from), the identity
 provider and each plug point. ``env:NAME`` values come from the environment; relative paths resolve against the file,
-else the working directory, and paths under ``.cx/`` against the data directory (``DATA_DIR``)."""
+else the working directory, and paths under ``.contextgw/`` (or the older ``.cx/``) against the data directory
+(``DATA_DIR``)."""
 
 import os
 from contextlib import suppress
@@ -38,7 +39,7 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
-    audit: str = ".cx/audit.jsonl"
+    audit: str = ".contextgw/audit.jsonl"
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors
     qdrant_api_key: str | None = None
@@ -88,9 +89,9 @@ class Config:
     console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
     console_marketplace_offline: bool = False  # take module dependencies from the marketplace's deps/, not PyPI
     console_path: str = "console/dist"  # the built console (make console)
-    console_spaces_file: str = ".cx/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
+    console_spaces_file: str = ".contextgw/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
-    console_uploads_dir: str = ".cx/uploads"  # files uploaded in the console, a folder per space
+    console_uploads_dir: str = ".contextgw/uploads"  # files uploaded in the console, a folder per space
 
 
 # YAML section -> its Config fields ("" is the top level); keys under llm, versions and console get it as a prefix.
@@ -132,7 +133,7 @@ ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_AP
        "qdrant_collection": "QDRANT_COLLECTION"}
 
 # No configuration file: development sign-in (keys made on first run), no spaces, admins in group admins.
-DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".cx/jwks.json"},
+DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".contextgw/jwks.json"},
             "admin": ["group:admins"]}
 
 
@@ -154,7 +155,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     elif path is None and Path("values.yaml").exists():
         path = "values.yaml"
     root = Path(path).resolve().parent if path else Path.cwd()  # text has no folder: the working one stands in
-    data = Path(os.environ.get("DATA_DIR") or root / ".cx").resolve()
+    data = Path(os.environ.get("DATA_DIR") or root / ".contextgw").resolve()
     source = f"{path}" if path else "the configuration text"
     try:
         parsed = yaml.safe_load(Path(path).read_text() if path else text) if path or text else None
@@ -167,10 +168,10 @@ def load(path: str | os.PathLike | None = None) -> Config:
     raw = resolve_env(parsed or {}) if path or text else DEFAULTS
 
     def file(value: str | None) -> str | None:
-        """A path made absolute: `.cx/...` in the data directory, others beside the file, else the working directory."""
+        """A path made absolute: `.contextgw/...` in the data directory, others beside the file, else the cwd."""
         if value is None or "://" in value:
             return value
-        if Path(value).parts[:1] == (".cx",):
+        if Path(value).parts[:1] in ((".contextgw",), (".cx",)):  # .cx/ is the name before 0.1.5
             return str(data.joinpath(*Path(value).parts[1:]))
         return str(next((p for p in (root / value, Path.cwd() / value) if p.exists()), root / value).resolve())
 

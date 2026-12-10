@@ -122,8 +122,8 @@ export default function QualityPage() {
               <div className="table-wrap">
                 {kit.checks.filter((c) => !failedOnly || !c.passed).map((c) => (
                   <Group key={c.name} className="row-divided" px="md" py={10} gap="sm" wrap="nowrap" align="flex-start">
-                    {c.passed ? <CircleCheck size={16} style={{ color: 'rgb(var(--cx-success))', flexShrink: 0, marginTop: 2 }} />
-                      : <CircleX size={16} style={{ color: 'rgb(var(--cx-danger))', flexShrink: 0, marginTop: 2 }} />}
+                    {c.passed ? <CircleCheck size={16} style={{ color: 'rgb(var(--contextgw-success))', flexShrink: 0, marginTop: 2 }} />
+                      : <CircleX size={16} style={{ color: 'rgb(var(--contextgw-danger))', flexShrink: 0, marginTop: 2 }} />}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Text size="sm">{c.name}</Text>
                       {c.detail && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{c.detail}</Text>}

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.gateway.main import build_app
+from contextgw.gateway.main import build_app
 
 from ..conftest import DEV, OUTSIDER
 

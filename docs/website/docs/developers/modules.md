@@ -31,16 +31,16 @@ probe = "onnxruntime"
 1. Write `modules/connectors/<module>.py` with a class that has a `name` and a `list_changes()` that yields `SourceDocument`s. Build on the SDK below.
 2. Add the module to `modules/marketplace.toml` with `version = "0.1.0"`.
 3. If it needs third-party packages, add an extra with the module's name to `pyproject.toml`.
-4. Write tests. They import `cxmodules.<module>`, because `tests/conftest.py` maps that package name to `modules/connectors`.
+4. Write tests. They import `modules.<module>`, because `tests/conftest.py` maps that package name to `modules/connectors`.
 5. Run `python scripts/modules.py build` to record the build, and `python scripts/catalog.py` to update the website catalogue.
 
-The registry picks the connector up from `marketplace.toml`: `values.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `cx.plugins` entry points (`connector.sharepoint = cxmodules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.
+The registry picks the connector up from `marketplace.toml`: `values.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `contextgw.plugins` entry points (`connector.sharepoint = modules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.
 
 To try a connector from a checkout, install its wheel from `dist/modules`.
 
 ## The connector SDK
 
-Modules build on `cx.providers.base`. What its `__all__` lists is a stable API: changing it incompatibly means published modules need a new `requires_cx` range, and `tests/test_services/test_sdk.py` fails until that change is deliberate.
+Modules build on `contextgw.providers.base`. What its `__all__` lists is a stable API: changing it incompatibly means published modules need a new `requires_contextgw` range, and `tests/test_services/test_sdk.py` fails until that change is deliberate.
 
 | Name | What it is |
 |---|---|

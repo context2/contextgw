@@ -64,7 +64,7 @@ cx module uninstall sharepoint
 `--marketplace` and `--key` (a PEM string or a file), or `MARKETPLACE_URL` and `MARKETPLACE_PUBLIC_KEY`, override the configuration.
 
 - **Install** downloads the module's wheel, checks it against the sha256 in the signed index, and installs it with its dependencies.
-- **Update** installs the newest version whose `requires_cx` range fits this gateway. A connector module's new code is used from the next sync; a feature module whose packages were already loaded asks for a restart, and the console offers one.
+- **Update** installs the newest version whose `requires_contextgw` range fits this gateway. A connector module's new code is used from the next sync; a feature module whose packages were already loaded asks for a restart, and the console offers one.
 - **Uninstall** is refused while anything uses the module, and says what: "in use: space finance" or "embedder onnx". Otherwise it removes the module and the packages only it installed. Packages another module or cx itself needs stay.
 
 A space whose connector module is missing keeps serving what it already indexed. Its sync status names the module (`not_installed`), and the console shows the space as needing a module, with a button to install it.
@@ -82,14 +82,14 @@ Versions published before locks existed get one at the next upload. Until then t
 
 ## Compatibility at startup
 
-Each module declares the Context Gateway versions it works with (`requires_cx`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded, the log and the console say why, and the fix is to update it.
+Each module declares the Context Gateway versions it works with (`requires_contextgw`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded, the log and the console say why, and the fix is to update it.
 
 ## Bake modules into an image
 
 To ship modules with the image, or where nothing can be installed at runtime, install them when the image is built:
 
 ```bash
-docker build -t contextgw:local --build-arg CX_MODULES="sharepoint,s3" .
+docker build -t contextgw:local --build-arg CONTEXTGW_MODULES="sharepoint,s3" .
 ```
 
 Each one is installed with `cx module install` from the modules built into the image, so the same sha256, version and

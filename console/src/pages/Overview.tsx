@@ -15,7 +15,7 @@ const RANGES = [
   { id: '24h', label: '24h', name: '24 hours', ms: 24 * HOUR, buckets: 24 },
   { id: '7d', label: '7d', name: '7 days', ms: 168 * HOUR, buckets: 28 },
 ];
-const OP_COLORS = ['--cx-chart-1', '--cx-chart-2', '--cx-chart-3', '--cx-chart-4', '--cx-chart-5'];
+const OP_COLORS = ['--contextgw-chart-1', '--contextgw-chart-2', '--contextgw-chart-3', '--contextgw-chart-4', '--contextgw-chart-5'];
 
 type Range = (typeof RANGES)[number];
 interface Metric { total: number; previous: number }

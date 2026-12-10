@@ -9,9 +9,9 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from cx.core.config import Config
-from cx.core.model import CXError
-from cx.db.crud import BaseStore
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError
+from contextgw.db.crud import BaseStore
 
 READ_ONLY = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION}
 QUERY_SECONDS = 2.0  # a query running longer is aborted
@@ -102,7 +102,7 @@ class Tables:
             cursor = db.execute(sql)
             rows = cursor.fetchmany(max_rows + 1)
         except (sqlite3.Error, sqlite3.Warning) as e:
-            raise CXError("invalid_request", f"query failed: {e}") from None
+            raise ContextgwError("invalid_request", f"query failed: {e}") from None
         finally:
             db.close()
         sources = []  # the tables the query names, for citations and the audit record

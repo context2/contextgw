@@ -6,7 +6,7 @@ Modules come only from the configured marketplace or, with none configured, from
 configured marketplace's index must be signed by the configured key and unexpired; the image's is trusted as the image
 itself is. A module's wheel must match the sha256 the index gives; and its dependencies install from the index's lock,
 exact versions with their hashes (`pip --require-hashes --no-deps`), so a changed package on PyPI cannot ride in on a
-listed module. At startup, an installed module whose `requires_cx` this gateway does not meet is blocked."""
+listed module. At startup, an installed module whose `requires_contextgw` this gateway does not meet is blocked."""
 
 import base64
 import hashlib
@@ -31,18 +31,18 @@ from packaging.requirements import InvalidRequirement, Requirement
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
-from cx.core import plugins
-from cx.core.config import Config
-from cx.core.model import CXError
-from cx.guardrails.content import SecretsRedaction
-from cx.providers import resilience
-from cx.services.ingest.pipeline import DEFAULT_PARSERS
-from cx.services.retrieval.models import auto, auto_embedder
+from contextgw.core import plugins
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError
+from contextgw.guardrails.content import SecretsRedaction
+from contextgw.providers import resilience
+from contextgw.services.ingest.pipeline import DEFAULT_PARSERS
+from contextgw.services.retrieval.models import auto, auto_embedder
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 PACKAGE = "contextgw"  # this gateway's distribution
-PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<name>
+PREFIX = "contextgw-module-"  # marketplace modules are distributions named contextgw-module-<name>
 TTL = 60.0  # seconds the marketplace index is cached
 STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "modules.json"  # installed modules, with locks
 BUNDLED = Path(sys.prefix) / "share" / "contextgw" / "marketplace"  # the image's own modules
@@ -91,13 +91,13 @@ def _name(spec) -> str | None:
 # What exists, and what is installed
 
 def is_code(name: str) -> bool:
-    """Whether the module carries its own code (cxmodules), rather than packages for code in cx."""
+    """Whether the module carries its own code (modules), rather than packages for code in contextgw."""
     return isinstance(plugins.MODULES.get(name, {}).get("provides"), dict)
 
 
 def probe(name: str) -> str | None:
     if is_code(name):
-        return f"cxmodules.{name.replace('-', '_')}"
+        return f"modules.{name.replace('-', '_')}"
     return plugins.MODULES.get(name, {}).get("probe")
 
 
@@ -128,17 +128,17 @@ def gateway_version() -> str:
     return importlib.metadata.version(PACKAGE)
 
 
-def fits(requires_cx: str | None) -> bool:
-    """Whether this gateway's version is in a module's `requires_cx` range."""
+def fits(requires_contextgw: str | None) -> bool:
+    """Whether this gateway's version is in a module's `requires_contextgw` range."""
     try:
-        return Version(gateway_version()) in SpecifierSet(requires_cx or "")
+        return Version(gateway_version()) in SpecifierSet(requires_contextgw or "")
     except (InvalidSpecifier, InvalidVersion):
         return False
 
 
 def newest(versions: dict) -> str | None:
     """The newest published version that supports this gateway."""
-    fitting = [v for v, entry in versions.items() if fits(entry.get("requires_cx"))]
+    fitting = [v for v, entry in versions.items() if fits(entry.get("requires_contextgw"))]
     return max(fitting, key=Version) if fitting else None
 
 
@@ -285,7 +285,7 @@ def pip(*args: str) -> None:
     ensure_path()
     if done.returncode:
         tail = SecretsRedaction().apply(done.stderr.strip()[-600:])[0]  # pip output can echo index credentials
-        raise CXError("unavailable", f"pip failed: {tail}")
+        raise ContextgwError("unavailable", f"pip failed: {tail}")
 
 
 def _unload(name: str) -> bool:
@@ -302,30 +302,32 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
     """Install, or update to, one published version of a module: the newest that fits this gateway by default."""
     url = source(cfg)
     if not url:
-        raise CXError("invalid_request", "modules install only from a marketplace; set console.marketplace and "
+        raise ContextgwError("invalid_request", "modules install only from a marketplace; set console.marketplace and "
                       "console.marketplace_key")
     versions = published(cfg).get(name, {}).get("versions", {})
     version = version or newest(versions)
     entry = versions.get(version or "")
     if not entry:
-        raise CXError("not_found", f"the marketplace has no version of '{name}' for this gateway"
+        raise ContextgwError("not_found", f"the marketplace has no version of '{name}' for this gateway"
                       if not version else f"the marketplace has no '{name}' {version}")
-    if not fits(entry.get("requires_cx")):
-        raise CXError("invalid_request", f"'{name}' {version} needs Context Gateway {entry.get('requires_cx')}")
+    if not fits(entry.get("requires_contextgw")):
+        raise ContextgwError("invalid_request",
+                             f"'{name}' {version} needs Context Gateway {entry.get('requires_contextgw')}")
     lock = entry.get("lock")
     if lock is not None:
         markers = entry.get("platforms") or []
         if markers and not any(Marker(m).evaluate() for m in markers):
-            raise CXError("invalid_request", f"'{name}' {version} is locked for other platforms: {'; '.join(markers)}")
+            raise ContextgwError("invalid_request",
+                                 f"'{name}' {version} is locked for other platforms: {'; '.join(markers)}")
         others = {pkg: (mod, ver) for mod, held in state().items() if mod != name
                   for pkg, ver in _pins(held.get("lock") or []).items()}
         clashes = [f"{pkg} {ver} (the {others[pkg][0]} module pins {others[pkg][1]})"
                    for pkg, ver in _pins(lock).items() if pkg in others and others[pkg][1] != ver]
         if clashes:
-            raise CXError("invalid_request", f"'{name}' {version} needs {', '.join(clashes)}")
+            raise ContextgwError("invalid_request", f"'{name}' {version} needs {', '.join(clashes)}")
     data = fetch(url, entry["file"], timeout=60)
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-        raise CXError("unavailable", f"'{name}' {version} does not match the marketplace index; not installed")
+        raise ContextgwError("unavailable", f"'{name}' {version} does not match the marketplace index; not installed")
     before = installed_version(name)
     with tempfile.TemporaryDirectory() as folder:
         wheel = Path(folder) / entry["file"].rsplit("/", 1)[-1]
@@ -344,7 +346,8 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
     held[name] = {"version": version, "lock": lock or []}
     _save(held)
     if not loadable(name):  # pip succeeded but the gateway cannot load it: say so, not "installed"
-        raise CXError("unavailable", f"'{name}' {version} was installed but cannot be loaded; restart the gateway")
+        raise ContextgwError("unavailable",
+                             f"'{name}' {version} was installed but cannot be loaded; restart the gateway")
     return {"extra": name, "version": version, "previous": before, "packages": entry.get("requires", []),
             "pinned": lock is not None, "installed": installed(name), "restart_required": restart}
 
@@ -353,7 +356,7 @@ def update(cfg: Config, name: str) -> dict:
     """Update an installed module to the newest version that fits this gateway."""
     current = installed_version(name)
     if current is None:
-        raise CXError("not_found", f"the '{name}' module is not installed from the marketplace")
+        raise ContextgwError("not_found", f"the '{name}' module is not installed from the marketplace")
     latest = newest(published(cfg).get(name, {}).get("versions", {}))
     if latest is None or Version(latest) <= Version(current):
         return {"extra": name, "version": current, "previous": current, "updated": False, "restart_required": False}
@@ -363,9 +366,9 @@ def update(cfg: Config, name: str) -> dict:
 def uninstall(cfg: Config, name: str) -> dict:
     """Remove a module and the packages only it needed. Refused while the configuration uses it."""
     if installed_version(name) is None:
-        raise CXError("not_found", f"the '{name}' module is not installed from the marketplace")
+        raise ContextgwError("not_found", f"the '{name}' module is not installed from the marketplace")
     if used := uses(cfg, name):
-        raise CXError("invalid_request", f"the '{name}' module is in use: {', '.join(used)}")
+        raise ContextgwError("invalid_request", f"the '{name}' module is in use: {', '.join(used)}")
     held = state()
     others = {pkg for mod, entry in held.items() if mod != name for pkg in _pins(entry.get("lock") or [])}
     keep = others | core_packages()
@@ -382,17 +385,17 @@ def uninstall(cfg: Config, name: str) -> dict:
 # Startup
 
 def verify() -> dict[str, str]:
-    """Block every installed module whose `requires_cx` this gateway does not meet, so its code is never loaded."""
+    """Block every installed module whose `requires_contextgw` this gateway does not meet, so its code never loads."""
     for dist in importlib.metadata.distributions():
         found = _norm(dist.metadata.get("Name") or "")
         if not found.startswith(PREFIX):
             continue
         name = found.removeprefix(PREFIX)
         try:
-            manifest = json.loads(dist.read_text("cx-module.json") or "{}")
+            manifest = json.loads(dist.read_text("contextgw-module.json") or "{}")
         except ValueError:
             manifest = {}
-        needed = manifest.get("requires_cx")
+        needed = manifest.get("requires_contextgw")
         if needed and not fits(needed):
             plugins.BLOCKED[name] = (f"needs Context Gateway {needed}, not {gateway_version()}; update the module "
                                      "from the marketplace")

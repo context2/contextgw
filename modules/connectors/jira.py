@@ -5,8 +5,8 @@ import base64
 import urllib.parse
 from collections.abc import Iterator
 
-from cx.core.model import SourceDocument
-from cx.providers.base import HttpConnector, document
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import HttpConnector, document
 
 
 class JiraConnector(HttpConnector):

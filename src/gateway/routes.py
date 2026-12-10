@@ -7,11 +7,11 @@ from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from cx.api.v1.schemas import AugmentRequest
-from cx.core.model import CXError
-from cx.extensions import a2a
-from cx.guardrails import output
-from cx.services.context import Context
+from contextgw.api.v1.schemas import AugmentRequest
+from contextgw.core.model import ContextgwError
+from contextgw.extensions import a2a
+from contextgw.guardrails import output
+from contextgw.services.context import Context
 
 
 def gateway_router(ctx: Context, P) -> APIRouter:
@@ -22,7 +22,7 @@ def gateway_router(ctx: Context, P) -> APIRouter:
     async def chat(p: P, req: AugmentRequest):
         """Adds context, then forwards to the configured model endpoint, streaming or not."""
         if not cfg.llm_upstream:
-            raise CXError("not_found", "chat passthrough is not configured (llm.upstream)")
+            raise ContextgwError("not_found", "chat passthrough is not configured (llm.upstream)")
         out = await asyncio.to_thread(ctx.augment, p, req)
         headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
         client = httpx.AsyncClient(timeout=httpx.Timeout(300, connect=10))

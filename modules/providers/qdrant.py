@@ -6,8 +6,8 @@ from collections import defaultdict
 
 import httpx
 
-from cx.db.models import Scope
-from cx.extensions import telemetry
+from contextgw.db.models import Scope
+from contextgw.extensions import telemetry
 
 KEYWORDS = ("spaces", "acl", "source")
 PAGE = 1024
@@ -48,7 +48,7 @@ class QdrantIndex:
             return
         if not self.ready:
             self._ensure(len(points[0][1]))
-        with telemetry.span("cx.qdrant.upsert", points=len(points)):
+        with telemetry.span("contextgw.qdrant.upsert", points=len(points)):
             for i in range(0, len(points), PAGE):
                 batch = [{"id": rid, "vector": v, "payload": payload} for rid, v, payload in points[i:i + PAGE]]
                 self._call("PUT", f"/collections/{self.name}/points", {"points": batch})
@@ -100,7 +100,7 @@ class QdrantIndex:
             must.append(_match("source", source))
         if after := scope.filters.get("updated_after"):
             must.append({"key": "last_updated", "range": {"gt": after}})
-        with telemetry.span("cx.qdrant.search", limit=limit):
+        with telemetry.span("contextgw.qdrant.search", limit=limit):
             found = self._call("POST", f"/collections/{self.name}/points/query",
                                {"query": vector, "filter": {"must": must}, "limit": limit})
         return {int(p["id"]): float(p["score"]) for p in found["points"]}

@@ -11,14 +11,17 @@ from uuid import uuid4
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 
-from cx.core.config import Config
-from cx.core.model import Chunk
-from cx.db.models import BaseStore, Scope, bm25, index_text, terms
-from cx.extensions import telemetry
-from cx.providers.qdrant import QdrantIndex
+from contextgw.core.config import Config
+from contextgw.core.model import Chunk
+from contextgw.db.models import BaseStore, Scope, bm25, index_text, terms
+from contextgw.extensions import telemetry
+from contextgw.providers.qdrant import QdrantIndex
 
 CANDIDATES = 1000  # keyword candidates, by ts_rank: term frequency only, so hidden rows can't sway it
 WRITES = 0x6378_7772  # advisory lock: writes hold it shared, `check` exclusively
+RENAMED = [(f"{kind} IF EXISTS cx_{name}", f"contextgw_{name}") for kind, name in [
+    ("TABLE", "content"), ("TABLE", "members"), ("TABLE", "access"), ("INDEX", "content_tsv"), ("INDEX", "members_doc"),
+    ("SEQUENCE", "content_rid_seq")]]
 EMBED_BATCH = 256
 
 
@@ -38,8 +41,8 @@ def scratch(cfg: Config):
     """A throwaway store: the configuration pointed at a new schema and collection, both dropped afterwards."""
     name = f"contextgw_scratch_{uuid4().hex[:12]}"
     admin = engine(cfg.dsn)
-    with admin.begin() as cx:
-        cx.exec_driver_sql(f'CREATE SCHEMA "{name}"')
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f'CREATE SCHEMA "{name}"')
     dsn = f"{cfg.dsn}{'&' if '?' in cfg.dsn else '?'}options=-csearch_path%3D{name}"
     try:
         yield replace(cfg, dsn=dsn, qdrant_collection=name)
@@ -48,8 +51,8 @@ def scratch(cfg: Config):
             used.dispose()
         for attempt in range(3):  # a write still running there can deadlock with the drop; it then holds no locks
             try:
-                with admin.begin() as cx:
-                    cx.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
+                with admin.begin() as conn:
+                    conn.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
                 break
             except sa.exc.OperationalError:
                 if attempt == 2:
@@ -60,8 +63,8 @@ def scratch(cfg: Config):
 
 
 class PostgresStore(BaseStore):
-    """Tables: `cx_content` (one immutable row per chunk), `cx_members` (which space versions hold which rows) and
-    `cx_access` (each row's grants)."""
+    """Tables: `contextgw_content` (one immutable row per chunk), `contextgw_members` (which space versions hold which
+    rows) and `contextgw_access` (each row's grants)."""
 
     def __init__(self, dsn: str, index: QdrantIndex):
         self.index = index
@@ -71,15 +74,20 @@ class PostgresStore(BaseStore):
         columns = [sa.Column(name, kind, nullable=False) for name, kind in (
             ("chunk_id", sa.Text), ("document_id", sa.Text), ("seq", sa.Integer), ("text", sa.Text),
             ("terms", sa.Text), ("length", sa.Integer), ("meta", JSONB), ("acl", JSONB))]
-        self.content = sa.Table("cx_content", metadata, sa.Column("rid", sa.Integer, primary_key=True), *columns,
+        self.content = sa.Table("contextgw_content", metadata, sa.Column("rid", sa.Integer, primary_key=True), *columns,
                                 sa.Column("tsv", TSVECTOR, sa.Computed("to_tsvector('simple', terms)", persisted=True)),
-                                sa.Index("cx_content_tsv", "tsv", postgresql_using="gin"))
-        self.members = sa.Table("cx_members", metadata, sa.Column("space_id", sa.Text, primary_key=True),
+                                sa.Index("contextgw_content_tsv", "tsv", postgresql_using="gin"))
+        self.members = sa.Table("contextgw_members", metadata, sa.Column("space_id", sa.Text, primary_key=True),
                                 sa.Column("rid", sa.Integer, primary_key=True, index=True),
                                 sa.Column("document_id", sa.Text, nullable=False),
-                                sa.Index("cx_members_doc", "space_id", "document_id"))
-        self.access = sa.Table("cx_access", metadata, sa.Column("principal", sa.Text, primary_key=True),
+                                sa.Index("contextgw_members_doc", "space_id", "document_id"))
+        self.access = sa.Table("contextgw_access", metadata, sa.Column("principal", sa.Text, primary_key=True),
                                sa.Column("rid", sa.Integer, primary_key=True, index=True))
+        with self.engine.begin() as conn:  # before 0.1.5 the tables were cx_*: keep their rows under the new names
+            conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
+            if sa.inspect(conn).has_table("cx_content") and not sa.inspect(conn).has_table("contextgw_content"):
+                for old, new in RENAMED:
+                    conn.exec_driver_sql(f"ALTER {old} RENAME TO {new}")
         metadata.create_all(self.engine)
 
     def _select(self, *columns) -> sa.Select:
@@ -100,17 +108,17 @@ class PostgresStore(BaseStore):
         return where
 
     def _rows(self, query) -> list:
-        with self.engine.connect() as cx:
-            return list(cx.execute(query).mappings())
+        with self.engine.connect() as conn:
+            return list(conn.execute(query).mappings())
 
     # Writes
 
     def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         content = self.content
         points = []
-        with telemetry.span("cx.store.upsert", chunks=len(chunks)), self.lock, self.engine.begin() as cx:
-            _writing(cx)
-            replaced = [(space, self._unlink(cx, space, document)) for space, document in
+        with telemetry.span("contextgw.store.upsert", chunks=len(chunks)), self.lock, self.engine.begin() as conn:
+            _writing(conn)
+            replaced = [(space, self._unlink(conn, space, document)) for space, document in
                         {(c.space_id, c.document_id) for c in chunks}]
             for chunk, vector in zip(chunks, vectors or [None] * len(chunks), strict=True):
                 words = terms(index_text(chunk))
@@ -118,38 +126,38 @@ class PostgresStore(BaseStore):
                 row = {"chunk_id": chunk.chunk_id, "document_id": chunk.document_id, "seq": chunk.seq,
                        "text": chunk.text, "terms": " ".join(words), "length": len(words), "meta": chunk.metadata,
                        "acl": grants}
-                rid = cx.execute(sa.insert(content).returning(content.c.rid).values(**row)).scalar_one()
-                cx.execute(sa.insert(self.members).values(space_id=chunk.space_id, rid=rid,
+                rid = conn.execute(sa.insert(content).returning(content.c.rid).values(**row)).scalar_one()
+                conn.execute(sa.insert(self.members).values(space_id=chunk.space_id, rid=rid,
                                                           document_id=chunk.document_id))
                 if grants:
-                    cx.execute(sa.insert(self.access), [{"principal": grant, "rid": rid} for grant in grants])
+                    conn.execute(sa.insert(self.access), [{"principal": grant, "rid": rid} for grant in grants])
                 if vector is not None:
                     points.append((rid, vector, _payload([chunk.space_id], grants, chunk.metadata)))
             self.index.put(points)
             for space, rids in replaced:
                 self.index.respace(rids, lambda spaces, gone=space: [s for s in spaces if s != gone])
 
-    def _unlink(self, cx, space_id: str, document_id: str | None = None) -> list[int]:
+    def _unlink(self, conn, space_id: str, document_id: str | None = None) -> list[int]:
         """Drop a document (or a whole space version) from a version, then delete content no version holds.
         Returns the rows dropped; the caller updates their vectors."""
         content, members = self.content, self.members
         where = members.c.space_id == space_id
         if document_id is not None:
             where = sa.and_(where, members.c.document_id == document_id)
-        rids = cx.execute(sa.select(members.c.rid).where(where)).scalars().all()
+        rids = conn.execute(sa.select(members.c.rid).where(where)).scalars().all()
         if not rids:
             return []
-        cx.execute(sa.delete(members).where(where))
+        conn.execute(sa.delete(members).where(where))
         unheld = ~sa.exists().where(members.c.rid == content.c.rid)
-        orphans = cx.execute(sa.select(content.c.rid).where(content.c.rid.in_(rids), unheld)).scalars().all()
+        orphans = conn.execute(sa.select(content.c.rid).where(content.c.rid.in_(rids), unheld)).scalars().all()
         for table in (self.access, content):
-            cx.execute(sa.delete(table).where(table.c.rid.in_(orphans)))
+            conn.execute(sa.delete(table).where(table.c.rid.in_(orphans)))
         return rids
 
     def _delete(self, space_id: str, document_id: str | None = None) -> int:
-        with self.lock, self.engine.begin() as cx:
-            _writing(cx)
-            rids = self._unlink(cx, space_id, document_id)
+        with self.lock, self.engine.begin() as conn:
+            _writing(conn)
+            rids = self._unlink(conn, space_id, document_id)
             self.index.respace(rids, lambda spaces: [s for s in spaces if s != space_id])
             return len(rids)
 
@@ -157,16 +165,16 @@ class PostgresStore(BaseStore):
         """A new version shares every content row of `src`: only membership rows are written."""
         members = self.members
         rows = sa.select(sa.literal(dst), members.c.rid, members.c.document_id).where(members.c.space_id == src)
-        with self.lock, self.engine.begin() as cx:
-            _writing(cx)
-            rids = cx.execute(sa.insert(members).from_select(["space_id", "rid", "document_id"], rows)
+        with self.lock, self.engine.begin() as conn:
+            _writing(conn)
+            rids = conn.execute(sa.insert(members).from_select(["space_id", "rid", "document_id"], rows)
                               .returning(members.c.rid)).scalars().all()
             self.index.respace(rids, lambda spaces: [*spaces, dst])
 
     # Reads: every query below is scoped to what the caller may see
 
     def _keyword(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
-        with telemetry.span("cx.store.keyword", limit=limit):
+        with telemetry.span("contextgw.store.keyword", limit=limit):
             return self._keyword_search(q, scope, limit)
 
     def _keyword_search(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
@@ -190,7 +198,7 @@ class PostgresStore(BaseStore):
         if not best:
             return []
         content = self.content
-        with telemetry.span("cx.store.rows", rows=len(best)):
+        with telemetry.span("contextgw.store.rows", rows=len(best)):
             rows = self._rows(self._select(content, self.members.c.space_id)
                               .where(content.c.rid.in_(list(best)), *self._where(scope)))
         hits = [(self._chunk(row), best[row["rid"]]) for row in rows]
@@ -238,10 +246,10 @@ class PostgresStore(BaseStore):
         content, members = self.content, self.members
         spaces = sa.select(sa.func.array_agg(members.c.space_id)).where(members.c.rid == content.c.rid)
         query = sa.select(content.c.rid, content.c.acl, content.c.meta, spaces.scalar_subquery().label("spaces"))
-        with self.lock, self.engine.begin() as cx:
-            cx.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
+        with self.lock, self.engine.begin() as conn:
+            conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
             expected = {row["rid"]: _payload(row["spaces"], row["acl"], row["meta"])
-                        for row in cx.execute(query).mappings() if row["spaces"]}
+                        for row in conn.execute(query).mappings() if row["spaces"]}
             points = self.index.payloads()
             stray = sorted(points.keys() - expected.keys())
             missing = sorted(expected.keys() - points.keys()) if embedder else []
@@ -251,7 +259,7 @@ class PostgresStore(BaseStore):
                 self.index.delete(stray)
                 self.index.overwrite(stale)
                 for i in range(0, len(missing), EMBED_BATCH):
-                    rows = cx.execute(sa.select(content).where(content.c.rid.in_(missing[i:i + EMBED_BATCH])))
+                    rows = conn.execute(sa.select(content).where(content.c.rid.in_(missing[i:i + EMBED_BATCH])))
                     rows = [{**row, "space_id": ""} for row in rows.mappings()]
                     vectors = embedder.embed([index_text(self._chunk(row)) for row in rows])
                     self.index.put([(row["rid"], vector, expected[row["rid"]])
@@ -265,8 +273,8 @@ class PostgresStore(BaseStore):
 
     def ping(self) -> str:
         try:
-            with self.engine.connect() as cx:
-                cx.exec_driver_sql("SELECT 1")
+            with self.engine.connect() as conn:
+                conn.exec_driver_sql("SELECT 1")
         except Exception:
             return "unavailable"
         return "ok"
@@ -277,8 +285,8 @@ class PostgresStore(BaseStore):
                      {"read": row["acl"]}, row["seq"])
 
 
-def _writing(cx) -> None:
-    cx.execute(sa.select(sa.func.pg_advisory_xact_lock_shared(WRITES)))
+def _writing(conn) -> None:
+    conn.execute(sa.select(sa.func.pg_advisory_xact_lock_shared(WRITES)))
 
 
 def _payload(spaces: list[str], grants: list[str], meta: dict) -> dict:

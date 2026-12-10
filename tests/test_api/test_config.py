@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.core import config
-from cx.gateway.main import build_app
-from cx.guardrails import identity
-from cx.providers.sql import scratch
+from contextgw.core import config
+from contextgw.gateway.main import build_app
+from contextgw.guardrails import identity
+from contextgw.providers.sql import scratch
 
 from ..conftest import DSN, QDRANT
 
@@ -18,7 +18,7 @@ def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     cfg = config.load()
     assert cfg.spaces == {} and cfg.admin == ["group:admins"] and cfg.console_enabled
-    assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("https://dev.local", "cx", tmp_path / ".cx" / "jwks.json")
+    assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("https://dev.local", "cx", tmp_path / ".contextgw" / "jwks.json")
 
 
 def test_a_missing_named_file_is_an_error(tmp_path, monkeypatch):
@@ -63,12 +63,12 @@ def test_environment_overrides_storage_and_data_paths(tmp_path, monkeypatch):
 
 def test_the_image_services_come_from_the_environment(tmp_path, monkeypatch):
     for name, value in {"VALKEY_URL": "valkey://v:6379", "NATS_URL": "nats://n:4222", "OTLP_ENDPOINT": "http://o:4318",
-                        "OPA_URL": "http://opa:8181/v1/data/cx/allow"}.items():
+                        "OPA_URL": "http://opa:8181/v1/data/contextgw/allow"}.items():
         monkeypatch.setenv(name, value)
     (tmp_path / "values.yaml").write_text("events:\n  nats: nats://mine:4222\n")
     cfg = config.load(tmp_path / "values.yaml")
     assert (cfg.rate_store, cfg.cache_store, cfg.otlp_endpoint) == ("valkey://v:6379", "valkey://v:6379", "http://o:4318")
-    assert cfg.policy == {"type": "opa", "url": "http://opa:8181/v1/data/cx/allow"} and cfg.nats == "nats://mine:4222"
+    assert cfg.policy == {"type": "opa", "url": "http://opa:8181/v1/data/contextgw/allow"} and cfg.nats == "nats://mine:4222"
 
 
 def test_without_the_image_services_their_features_stay_off(tmp_path, monkeypatch):

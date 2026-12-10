@@ -21,12 +21,12 @@ from typing import Annotated
 
 from pydantic import Field, StringConstraints
 
-from cx.api.v1 import schemas as rq
-from cx.core.model import CXError
-from cx.extensions.console_spaces import uploads
-from cx.guardrails.content import guard
-from cx.providers.base import TYPES
-from cx.services.context import Context, operation
+from contextgw.api.v1 import schemas as rq
+from contextgw.core.model import ContextgwError
+from contextgw.extensions.console_spaces import uploads
+from contextgw.guardrails.content import guard
+from contextgw.providers.base import TYPES
+from contextgw.services.context import Context, operation
 
 MAX_BYTES = 10 * 1024 * 1024
 SUPPORTED = {".md", ".markdown", ".txt", ".csv", ".html", ".htm", ".pdf", ".docx"}
@@ -71,13 +71,13 @@ class DocumentAt(rq.Request):
 def _has_uploads(ctx: Context, space_id: str) -> bool:
     space = ctx.cfg.spaces.get(space_id)
     if space is None:
-        raise CXError("not_found", f"space '{space_id}' not found")
+        raise ContextgwError("not_found", f"space '{space_id}' not found")
     return any(isinstance(c, dict) and c.get("type") == "upload" for c in space.connectors)
 
 
 def _root(ctx: Context, space_id: str) -> Path:
     if not _has_uploads(ctx, space_id):
-        raise CXError("invalid_request", "connect an Upload source to this space first, from its Data Sources")
+        raise ContextgwError("invalid_request", "connect an Upload source to this space first, from its Data Sources")
     root = uploads(ctx, space_id).resolve()
     root.mkdir(parents=True, exist_ok=True)
     return root
@@ -87,10 +87,11 @@ def _within(root: Path, relative: str) -> Path:
     """A path inside the uploads folder. Every part must be a plain name, so nothing can reach outside it."""
     parts = [p for p in PurePosixPath(relative).parts if p not in ("", "/")]
     if any(not NAME.match(p) for p in parts):
-        raise CXError("invalid_request", f"'{relative}' is not a valid path: use letters, numbers, spaces, - _ . ( )")
+        raise ContextgwError("invalid_request",
+                             f"'{relative}' is not a valid path: use letters, numbers, spaces, - _ . ( )")
     target = root.joinpath(*parts).resolve()
     if not target.is_relative_to(root):
-        raise CXError("invalid_request", "that path is outside this space's uploads")
+        raise ContextgwError("invalid_request", "that path is outside this space's uploads")
     return target
 
 
@@ -114,7 +115,7 @@ def console_files(ctx: Context, p, req: Listing) -> dict:
     root = _root(ctx, req.space_id)
     here = _within(root, req.folder)
     if not here.is_dir():
-        raise CXError("not_found", f"no folder '{req.folder}'")
+        raise ContextgwError("not_found", f"no folder '{req.folder}'")
     indexed = ctx.store.documents(req.space_id, "upload")
     folders, files = [], []
     for entry in sorted(here.iterdir(), key=lambda e: e.name.lower()):
@@ -139,10 +140,10 @@ def console_new_folder(ctx: Context, p, req: NewFolder) -> dict:
     root = _root(ctx, req.space_id)
     parent = _within(root, req.folder)
     if not parent.is_dir():
-        raise CXError("not_found", f"no folder '{req.folder}'")
+        raise ContextgwError("not_found", f"no folder '{req.folder}'")
     folder = _within(root, f"{req.folder}/{req.name}")
     if folder.exists():
-        raise CXError("invalid_request", f"'{req.name}' already exists here")
+        raise ContextgwError("invalid_request", f"'{req.name}' already exists here")
     folder.mkdir()
     return {"space_id": req.space_id, "path": folder.relative_to(root).as_posix(), "created": True}
 
@@ -155,24 +156,24 @@ def console_upload(ctx: Context, p, req: Upload) -> dict:
     root = _root(ctx, req.space_id)
     folder = _within(root, req.folder)
     if not folder.is_dir():
-        raise CXError("not_found", f"no folder '{req.folder}'")
+        raise ContextgwError("not_found", f"no folder '{req.folder}'")
     results = []
     for file in req.files:
         try:
             target = _within(root, f"{req.folder}/{file.name}")
             if target.suffix.lower() not in SUPPORTED:
-                raise CXError("invalid_request", "upload Markdown, text, CSV, HTML, PDF or Word files")
+                raise ContextgwError("invalid_request", "upload Markdown, text, CSV, HTML, PDF or Word files")
             try:
                 raw = base64.b64decode(file.data, validate=True)
             except (binascii.Error, ValueError):
-                raise CXError("invalid_request", "the file did not arrive intact") from None
+                raise ContextgwError("invalid_request", "the file did not arrive intact") from None
             if not raw:
-                raise CXError("invalid_request", "the file is empty")
+                raise ContextgwError("invalid_request", "the file is empty")
             if len(raw) > MAX_BYTES:
-                raise CXError("invalid_request", f"larger than {MAX_BYTES // (1024 * 1024)} MB")
+                raise ContextgwError("invalid_request", f"larger than {MAX_BYTES // (1024 * 1024)} MB")
             target.write_bytes(raw)
             results.append({"name": file.name, "path": target.relative_to(root).as_posix(), "ok": True})
-        except CXError as e:
+        except ContextgwError as e:
             results.append({"name": file.name, "ok": False, "error": e.message})
     if any(r["ok"] for r in results):
         _resync(ctx, req.space_id)
@@ -186,7 +187,7 @@ def console_delete_file(ctx: Context, p, req: Removal) -> dict:
     root = _root(ctx, req.space_id)
     target = _within(root, req.path)
     if target == root or not target.exists():
-        raise CXError("not_found", f"nothing at '{req.path}'")
+        raise ContextgwError("not_found", f"nothing at '{req.path}'")
     if target.is_dir():
         shutil.rmtree(target)
     else:
@@ -200,10 +201,10 @@ def console_document(ctx: Context, p, req: DocumentAt) -> dict:
     """One document for admins: its content (through the guardrails), metadata, access list and chunks."""
     ctx.require_admin(p)
     if req.space_id not in ctx.cfg.spaces:
-        raise CXError("not_found", f"space '{req.space_id}' not found")
+        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
     chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)  # admins see every document
     if not chunks:
-        raise CXError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
+        raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
     content, flags = guard("\n\n".join(c.text for c in chunks), ctx.guardrails)
     meta = chunks[0].metadata
     parts = [{"chunk_id": c.chunk_id, "heading_path": c.metadata.get("heading_path", []),
@@ -221,14 +222,14 @@ def console_remove_document(ctx: Context, p, req: DocumentAt) -> dict:
     """Remove an uploaded document (its file too) or a pushed one."""
     ctx.require_admin(p)
     if req.space_id not in ctx.cfg.spaces:
-        raise CXError("not_found", f"space '{req.space_id}' not found")
+        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
     chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)
     if not chunks:
-        raise CXError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
+        raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
     meta = chunks[0].metadata
     source = meta.get("source")
     if source not in ("upload", "push"):
-        raise CXError("invalid_request", f"this document comes from the {source} source; a sync would bring it "
+        raise ContextgwError("invalid_request", f"this document comes from the {source} source; a sync would bring it "
                       "back, so remove it there or disconnect the source")
     if source == "upload" and meta.get("path") and _has_uploads(ctx, req.space_id):
         file = _within(_root(ctx, req.space_id), meta["path"])

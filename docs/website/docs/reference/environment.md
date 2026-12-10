@@ -61,7 +61,7 @@ Used when `values.yaml` does not set the key. A value in the file wins.
 |---|---|---|
 | `VALKEY_URL` | `limits.rate_store`, `limits.cache_store` | `valkey://127.0.0.1:6379` |
 | `NATS_URL` | `events.nats` | `nats://127.0.0.1:4222` |
-| `OPA_URL` | `policy`, as `{type: opa, url: $OPA_URL}`; unset, `grants` | `http://127.0.0.1:8181/v1/data/cx/allow` |
+| `OPA_URL` | `policy`, as `{type: opa, url: $OPA_URL}`; unset, `grants` | `http://127.0.0.1:8181/v1/data/contextgw/allow` |
 | `OTLP_ENDPOINT` | `telemetry.otlp_endpoint` | none: traces stay local |
 
 Valkey, NATS and OPA run inside the image on `127.0.0.1`. Set the variable to use an external service instead.

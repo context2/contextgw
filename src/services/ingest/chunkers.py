@@ -6,7 +6,7 @@ import re
 
 from semantic_text_splitter import TextSplitter
 
-from cx.core.model import Chunk, SourceDocument
+from contextgw.core.model import Chunk, SourceDocument
 
 _DEFINITION = re.compile(r"^(?:async\s+def|def|class|func|function|fn|export\s+\w+|public|private|interface|type)\b",
                          re.MULTILINE)

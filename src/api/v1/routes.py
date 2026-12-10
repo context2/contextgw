@@ -5,8 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
-from cx.api.v1 import schemas as rq
-from cx.services.context import Context
+from contextgw.api.v1 import schemas as rq
+from contextgw.services.context import Context
 
 
 def rest_router(ctx: Context, P) -> APIRouter:

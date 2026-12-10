@@ -14,7 +14,7 @@ from limits import RateLimitItemPerDay, RateLimitItemPerMinute
 from limits.storage import storage_from_string
 from limits.strategies import FixedWindowRateLimiter, MovingWindowRateLimiter
 
-from cx.core.model import CXError
+from contextgw.core.model import ContextgwError
 
 REQUESTS = RateLimitItemPerDay(10**12)  # never reached: a counter with a one-day window
 
@@ -36,16 +36,16 @@ class RateLimiter:
     def check(self, agent: str, user: str | None = None) -> None:
         """Raises `rate_limited` with an RFC 9110 Retry-After: seconds until the caller's window resets."""
         with suppress(Exception):  # counting alone never fails a request
-            self.limiter.hit(REQUESTS, "cx-requests", agent)
-        if self.user_item and user and not self.sliding.hit(self.user_item, "cx-user", user):
-            raise CXError("rate_limited", f"more than {self.user_item.amount} requests per minute for this user",
-                          self._retry_after(self.sliding, self.user_item, "cx-user", user))
-        if self.item and not self.sliding.hit(self.item, "cx", agent):
-            raise CXError("rate_limited", f"more than {self.item.amount} requests per minute",
-                          self._retry_after(self.sliding, self.item, "cx", agent))
-        if self.tokens and not self.limiter.test(self.tokens, "cx-tokens", agent):
-            raise CXError("rate_limited", f"the daily quota of {self.tokens.amount} tokens is used up",
-                          self._retry_after(self.limiter, self.tokens, "cx-tokens", agent))
+            self.limiter.hit(REQUESTS, "contextgw-requests", agent)
+        if self.user_item and user and not self.sliding.hit(self.user_item, "contextgw-user", user):
+            raise ContextgwError("rate_limited", f"more than {self.user_item.amount} requests per minute for this user",
+                          self._retry_after(self.sliding, self.user_item, "contextgw-user", user))
+        if self.item and not self.sliding.hit(self.item, "contextgw", agent):
+            raise ContextgwError("rate_limited", f"more than {self.item.amount} requests per minute",
+                          self._retry_after(self.sliding, self.item, "contextgw", agent))
+        if self.tokens and not self.limiter.test(self.tokens, "contextgw-tokens", agent):
+            raise ContextgwError("rate_limited", f"the daily quota of {self.tokens.amount} tokens is used up",
+                          self._retry_after(self.limiter, self.tokens, "contextgw-tokens", agent))
 
     @staticmethod
     def _retry_after(limiter, item, *keys: str) -> dict[str, str]:
@@ -54,19 +54,19 @@ class RateLimiter:
 
     def spend(self, agent: str, tokens: int) -> None:
         if self.tokens and tokens:
-            self.limiter.hit(self.tokens, "cx-tokens", agent, cost=tokens)
+            self.limiter.hit(self.tokens, "contextgw-tokens", agent, cost=tokens)
 
     def requests(self, agent: str) -> int | None:
         """Requests in the agent's current one-day window; None when the counter store cannot be reached."""
         with suppress(Exception):
-            return REQUESTS.amount - self.limiter.get_window_stats(REQUESTS, "cx-requests", agent)[1]
+            return REQUESTS.amount - self.limiter.get_window_stats(REQUESTS, "contextgw-requests", agent)[1]
         return None
 
     def usage(self, agent: str) -> dict:
         counted = {"requests_today": self.requests(agent)}
         if not self.tokens:
             return {**counted, "tokens_per_day": None}
-        reset, remaining = self.limiter.get_window_stats(self.tokens, "cx-tokens", agent)
+        reset, remaining = self.limiter.get_window_stats(self.tokens, "contextgw-tokens", agent)
         return {**counted, "tokens_per_day": self.tokens.amount, "tokens_remaining": remaining, "resets_at": int(reset)}
 
 

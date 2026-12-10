@@ -104,7 +104,7 @@ sync skip unchanged documents.
 import hashlib
 from collections.abc import Iterator
 
-from cx.core.model import SourceDocument
+from contextgw.core.model import SourceDocument
 
 
 class NotesConnector:
@@ -139,7 +139,7 @@ Rules for connectors:
 - Raise an error when the source cannot be read. Never return an empty listing instead, because that removes the
   documents.
 - Send credentials only to the hosts you were configured with.
-- For HTTP sources, `cx.providers.base.HttpConnector` adds timeouts, bounded retries and a circuit breaker.
+- For HTTP sources, `contextgw.providers.base.HttpConnector` adds timeouts, bounded retries and a circuit breaker.
 
 ## Example: a guardrail
 

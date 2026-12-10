@@ -7,17 +7,17 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from cx.core import plugins
-from cx.core.model import CXError, Principal, SourceDocument
-from cx.db.crud import open_store
-from cx.guardrails.authorization import OpaPolicy
-from cx.providers.files import FilesConnector
-from cx.services.context import Context
-from cx.services.ingest.chunkers import CodeChunker, WholeChunker
-from cx.services.ingest.parsers import HtmlParser, TextParser
-from cx.services.ingest.pipeline import Pipeline, sync
-from cxmodules.confluence import ConfluenceConnector
-from cxmodules.github import GitHubConnector
+from contextgw.core import plugins
+from contextgw.core.model import ContextgwError, Principal, SourceDocument
+from contextgw.db.crud import open_store
+from contextgw.guardrails.authorization import OpaPolicy
+from contextgw.providers.files import FilesConnector
+from contextgw.services.context import Context
+from contextgw.services.ingest.chunkers import CodeChunker, WholeChunker
+from contextgw.services.ingest.parsers import HtmlParser, TextParser
+from contextgw.services.ingest.pipeline import Pipeline, sync
+from modules.confluence import ConfluenceConnector
+from modules.github import GitHubConnector
 
 from ..conftest import DEV, OUTSIDER
 
@@ -164,14 +164,14 @@ def test_rate_limit_per_agent(cfg):
     ctx.list_spaces(DEV)
     ctx.list_spaces(DEV)
     ctx.list_spaces(OUTSIDER)  # separate budget
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         ctx.list_spaces(DEV)
     assert e.value.code == "rate_limited" and e.value.status == 429
 
 
 def test_admin_sync_requires_admin(cfg):
     ctx = Context(replace(cfg, admin=["group:admins"]), open_store(cfg))
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         ctx.sync(DEV)
     assert ctx.sync(ADMIN)["chunks"] > 0
 
@@ -195,7 +195,7 @@ def opa():
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/v1/data/cx/allow"
+    yield f"http://127.0.0.1:{server.server_port}/v1/data/contextgw/allow"
     server.shutdown()
 
 
@@ -203,7 +203,7 @@ def test_opa_policy_decides_spaces(cfg, opa):
     ctx = Context(replace(cfg, policy={"type": "opa", "url": opa}), open_store(cfg))
     assert ctx.readable(DEV) == ["engineering", "company"]
     assert ctx.readable(OUTSIDER) == ["company"]
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         ctx.ingest(DEV, {"space_id": "engineering", "document_id": "x", "content": "# X\ny"})
 
 
@@ -231,7 +231,7 @@ def test_rate_limit_is_shared_across_replicas(cfg):
     first, second = Context(shared, open_store(cfg)), Context(shared, open_store(cfg))
     first.list_spaces(agent)
     second.list_spaces(agent)
-    with pytest.raises(CXError, match="per minute"):
+    with pytest.raises(ContextgwError, match="per minute"):
         first.list_spaces(agent)
     assert second.usage(agent)["requests_today"] == 3
 
@@ -243,19 +243,19 @@ def test_operations_emit_spans(ctx):
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    import cx.extensions.telemetry as telemetry
+    import contextgw.extensions.telemetry as telemetry
 
     exporter, provider = InMemorySpanExporter(), TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
-    telemetry._tracer = provider.get_tracer("cx")
+    telemetry._tracer = provider.get_tracer("contextgw")
     try:
         ctx.search(DEV, {"query": "deploy"})
     finally:
-        telemetry._tracer = trace.get_tracer("cx")
+        telemetry._tracer = trace.get_tracer("contextgw")
     finished = {s.name: s for s in exporter.get_finished_spans()}
-    span = finished["cx.search"]
+    span = finished["contextgw.search"]
     assert span.attributes["agent"] == "dev-assistant"
-    assert finished["cx.store.keyword"].parent.span_id == span.context.span_id  # the store's work is a child span
+    assert finished["contextgw.store.keyword"].parent.span_id == span.context.span_id  # a child span
 
 
 # Marketplace modules
@@ -264,14 +264,14 @@ def test_every_connector_but_folders_and_uploads_is_a_marketplace_module():
     connectors = set(plugins.BUILTIN["connector"])
     in_modules = {name for kind, name in plugins.MARKETPLACE if kind == "connector"}
     assert in_modules == connectors - {"files", "upload"}
-    assert all(plugins.BUILTIN["connector"][name].startswith("cxmodules.") for name in in_modules)
+    assert all(plugins.BUILTIN["connector"][name].startswith("modules.") for name in in_modules)
 
 
 def test_an_uninstalled_module_says_what_to_install(monkeypatch):
     real = plugins.importlib.import_module
 
     def without_modules(name, *args):
-        if name.startswith("cxmodules."):
+        if name.startswith("modules."):
             raise ModuleNotFoundError(f"No module named {name!r}", name=name)
         return real(name, *args)
 
@@ -323,7 +323,7 @@ def test_result_cache_is_shared_across_replicas_and_cleared_on_change(cfg):
 
 
 def test_result_cache_outage_is_a_miss():
-    from cx.providers.cache import ValkeyCache
+    from contextgw.providers.cache import ValkeyCache
 
     cache = ValkeyCache("valkey://127.0.0.1:9", 60)
     cache.set("k", {"v": 1})

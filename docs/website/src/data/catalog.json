@@ -402,145 +402,145 @@
       "name": "vector",
       "title": "Vector Search",
       "description": "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "onnx",
       "title": "Small Models",
       "description": "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch.",
-      "version": "0.1.3"
+      "version": "0.1.4"
     },
     {
       "name": "train",
       "title": "Embedding Fine-Tuning",
       "description": "Fine-tune the embedding model on your own knowledge with cx train.",
-      "version": "0.1.3"
+      "version": "0.1.4"
     },
     {
       "name": "nats",
       "title": "NATS Events",
       "description": "Take document changes in over NATS, and stream audit records out as CloudEvents.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "tiktoken",
       "title": "Exact Token Counts",
       "description": "Count tokens with OpenAI's tokenizer, so token budgets are exact.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "multilingual",
       "title": "Multilingual Search",
       "description": "Snowball stemming, so keyword search works beyond English.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "docling",
       "title": "PDF and Office Parsing",
       "description": "Layout-aware parsing of PDF and Word files with Docling, in process.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "documents",
       "title": "PDF and Word Text",
       "description": "Reads the text of PDF (page by page) and Word files, with no models.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "presidio",
       "title": "Presidio PII Detection",
       "description": "Find names, addresses and other personal data with Microsoft Presidio, then redact it.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "quality",
       "title": "Retrieval Evaluation",
       "description": "Score retrieval against a golden set with cx eval, and gate CI on it.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "conformance",
       "title": "Conformance Kit",
       "description": "Check any context provider for discovery, schemas, errors, auth and isolation.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "github",
       "title": "GitHub",
       "description": "Files, issues, pull requests and discussions from GitHub repositories.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "confluence",
       "title": "Confluence",
       "description": "Pages from Confluence spaces, keeping their read restrictions.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "gitlab",
       "title": "GitLab",
       "description": "Files from GitLab projects, on gitlab.com or your own server.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "jira",
       "title": "Jira Cloud",
       "description": "Issues of Jira Cloud projects, except those with a security level.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "notion",
       "title": "Notion",
       "description": "Pages shared with a Notion integration.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "slack",
       "title": "Slack",
       "description": "Messages of public Slack channels, grouped by day.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "sitemap",
       "title": "Websites",
       "description": "Web pages listed in a sitemap, from the sitemap's own host.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "json-api",
       "title": "JSON APIs",
       "description": "Records from any JSON API, mapped to documents with JSONPath.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "sharepoint",
       "title": "SharePoint and OneDrive",
       "description": "Files from SharePoint and OneDrive through Microsoft Graph, keeping each file's permissions.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "google-drive",
       "title": "Google Drive",
       "description": "Files from Google Drive folders and shared drives, keeping each file's permissions.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "s3",
       "title": "S3 and Compatible Storage",
       "description": "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with access set per prefix.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "zendesk",
       "title": "Zendesk",
       "description": "Help Center articles, with user segments mapped to groups.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "servicenow",
       "title": "ServiceNow",
       "description": "Knowledge articles, with user criteria mapped to groups.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     }
   ]
 }

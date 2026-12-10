@@ -11,10 +11,10 @@ from pathlib import Path
 
 import jwt
 
-from cx.core.model import SourceDocument
-from cx.providers.base import TYPES, TokenConnector, document, source_acl
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import TYPES, TokenConnector, document, source_acl
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 
 READABLE = {".md", ".txt", ".html", ".htm", ".csv", ".pdf", ".docx"}

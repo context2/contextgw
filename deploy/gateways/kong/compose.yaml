@@ -7,7 +7,7 @@ services:
     ports: !reset []
     volumes:
       - data:/data
-      - ../../../.cx/jwks.json:/data/jwks.json:ro  # the keys `cx token` signs with
+      - ../../../.contextgw/jwks.json:/data/jwks.json:ro  # the keys `cx token` signs with
 
   postgres:
     extends: { file: ../../compose.yaml, service: postgres }

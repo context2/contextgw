@@ -19,20 +19,20 @@ from typing import Annotated, Literal
 from cachetools import TTLCache
 from pydantic import Field, StringConstraints, model_validator
 
-from cx.api.v1 import schemas as rq
-from cx.core.config import Config
-from cx.core.model import CXError
-from cx.db.models import configure
-from cx.extensions import telemetry
-from cx.extensions.console_spaces import read_file, save_setting
-from cx.guardrails import identity
-from cx.guardrails.content import guard
-from cx.guardrails.request import RateLimiter
-from cx.services import memory
-from cx.services.context import Context, operation
-from cx.services.ingest.pipeline import index_version
+from contextgw.api.v1 import schemas as rq
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError
+from contextgw.db.models import configure
+from contextgw.extensions import telemetry
+from contextgw.extensions.console_spaces import read_file, save_setting
+from contextgw.guardrails import identity
+from contextgw.guardrails.content import guard
+from contextgw.guardrails.request import RateLimiter
+from contextgw.services import memory
+from contextgw.services.context import Context, operation
+from contextgw.services.ingest.pipeline import index_version
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 KEY = "runtime"
 Analyzer = Annotated[str, StringConstraints(pattern=r"^(english|simple|snowball:[a-z]{2,20})$")]
 
@@ -70,7 +70,7 @@ def _configure(cfg: Config, s: dict) -> None:
 
 def _needs(s: dict) -> None:
     if s.get("analyzer", "").startswith("snowball:") and not importlib.util.find_spec("snowballstemmer"):
-        raise CXError("invalid_request", "other languages need the multilingual module; install it first")
+        raise ContextgwError("invalid_request", "other languages need the multilingual module; install it first")
 
 
 def current(ctx: Context) -> dict:
@@ -89,7 +89,7 @@ def _apply(ctx: Context, s: dict) -> bool:
     """Make settings live. True when indexing changed, so every space should re-index."""
     _needs(s)
     if s.get("golden") and not Path(s["golden"]).is_file():
-        raise CXError("invalid_request", f"no golden set at {s['golden']}")
+        raise ContextgwError("invalid_request", f"no golden set at {s['golden']}")
     cfg, pipeline = ctx.cfg, ctx.pipeline
     before = pipeline.version
     _configure(cfg, s)
@@ -133,7 +133,7 @@ def console_sync(ctx: Context, p, req: SyncNow) -> dict:
     """Sync one space, or all of them, in the background; the console hears when it finishes."""
     ctx.require_admin(p)
     if req.space_id and req.space_id not in ctx.cfg.spaces:
-        raise CXError("not_found", f"space '{req.space_id}' not found")
+        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
     spaces = [req.space_id] if req.space_id else None
     threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": spaces}, daemon=True).start()
     return {"accepted": True, "force": req.force,  # the audit record lists the spaces from `spaces`
@@ -208,7 +208,7 @@ def console_forget(ctx: Context, p, req: ForgetMemories) -> dict:
         c for c in ctx.store.chunks([memory.SPACE], []) if _owner(c)[0] == req.agent
         and (req.user is None or (_owner(c)[1:] or [None])[0] == req.user)]
     if req.memory_id and not chunks:
-        raise CXError("not_found", f"memory '{req.memory_id}' not found")
+        raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
     for chunk in chunks:
         ctx.store.delete_document(memory.SPACE, chunk.document_id)
     ctx.pipeline.changed()
@@ -229,7 +229,7 @@ class TraceRef(rq.Request):
 def console_traces(ctx: Context, p, req: TraceList) -> dict:
     """Recent traces this gateway handled, newest first; the console's own calls are left out."""
     ctx.require_admin(p)
-    return {"traces": telemetry.traces(req.limit, hidden=("cx.console_", "cx.admin_"))}
+    return {"traces": telemetry.traces(req.limit, hidden=("contextgw.console_", "contextgw.admin_"))}
 
 
 @operation(TraceRef)
@@ -238,7 +238,7 @@ def console_trace(ctx: Context, p, req: TraceRef) -> dict:
     ctx.require_admin(p)
     found = telemetry.trace_spans(req.trace_id)
     if not found:
-        raise CXError("not_found", f"trace '{req.trace_id}' is not held by this gateway")
+        raise ContextgwError("not_found", f"trace '{req.trace_id}' is not held by this gateway")
     return {"trace_id": req.trace_id, "spans": found}
 
 
@@ -253,16 +253,16 @@ def console_evaluate(ctx: Context, p, req: EvaluateRequest) -> dict:
     proves nothing leaked."""
     ctx.require_admin(p)
     if not importlib.util.find_spec("ranx"):
-        raise CXError("invalid_request", "evaluation needs the quality module; install it first")
+        raise ContextgwError("invalid_request", "evaluation needs the quality module; install it first")
     if not ctx.cfg.golden or not Path(ctx.cfg.golden).is_file():
-        raise CXError("invalid_request", "no golden question set: set its path in Settings")
+        raise ContextgwError("invalid_request", "no golden question set: set its path in Settings")
     if req.mode and req.mode not in ctx.modes:
-        raise CXError("invalid_request", f"{req.mode} search needs an embedding model")
-    from cx.extensions.quality import evaluate, load_cases
+        raise ContextgwError("invalid_request", f"{req.mode} search needs an embedding model")
+    from contextgw.extensions.quality import evaluate, load_cases
     try:
         cases = load_cases(ctx.cfg.golden)
     except (OSError, KeyError, TypeError, ValueError) as e:
-        raise CXError("invalid_request", f"the golden set cannot be read: {e}"[:300]) from None
+        raise ContextgwError("invalid_request", f"the golden set cannot be read: {e}"[:300]) from None
     # Cases run on the admin's behalf: no rate limits or quotas are checked or spent, and no cached answers are used.
     trial = copy.copy(ctx)
     trial.limiter, trial.cache = RateLimiter(), None
@@ -275,8 +275,8 @@ def conformance(ctx: Context, base_url: str, token: str) -> dict:
     """Run the conformance kit against this gateway, as the signed-in admin. With a local key set, a token that may
     read nothing is minted for the isolation checks."""
     if not importlib.util.find_spec("jsonschema"):
-        raise CXError("invalid_request", "the conformance kit needs the conformance module; install it first")
-    from cx.extensions.conformance import run
+        raise ContextgwError("invalid_request", "the conformance kit needs the conformance module; install it first")
+    from contextgw.extensions.conformance import run
     restricted = None
     if ctx.cfg.jwks and "://" not in ctx.cfg.jwks and Path(ctx.cfg.jwks).exists():
         restricted = identity.mint(Path(ctx.cfg.jwks).parent, "conformance-restricted", aud=ctx.cfg.audience,
@@ -304,6 +304,6 @@ def preload(cfg: Config) -> None:
     try:
         _needs(saved)
         _configure(cfg, saved)
-    except CXError as e:
+    except ContextgwError as e:
         log.warning("saved runtime settings not applied: %s", e.message)
 

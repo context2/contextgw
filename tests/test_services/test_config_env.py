@@ -3,8 +3,8 @@
 import pytest
 from typer.testing import CliRunner
 
-from cx.core import config
-from cx.main import app
+from contextgw.core import config
+from contextgw.main import app
 
 YAML = """
 identity: {issuer: https://idp.example, audience: cx, jwks: auto}

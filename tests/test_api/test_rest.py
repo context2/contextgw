@@ -2,8 +2,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.gateway.main import build_app
-from cx.providers.qdrant import QdrantIndex
+from contextgw.gateway.main import build_app
+from contextgw.providers.qdrant import QdrantIndex
 
 
 def test_health_is_public_and_openapi_is_served(client):

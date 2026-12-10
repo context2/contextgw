@@ -5,10 +5,10 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core.model import CXError, Principal
-from cx.db.crud import open_store
-from cx.providers.memory import LlmMemory
-from cx.services.context import Context
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.db.crud import open_store
+from contextgw.providers.memory import LlmMemory
+from contextgw.services.context import Context
 
 from ..conftest import DEV, HashEmbedder
 
@@ -34,10 +34,10 @@ def test_memories_stay_out_of_knowledge_operations(ctx):
     assert all(r["space_id"] != "_memory" for r in ctx.search(DEV, {"query": "canary rollback"})["results"])
     assert "_memory" not in [s["space_id"] for s in ctx.list_spaces(DEV)["spaces"]]
     for op in (ctx.fetch_document, ctx.delete_document):
-        with pytest.raises(CXError) as e:
+        with pytest.raises(ContextgwError) as e:
             op(DEV, {"document_id": mid})
         assert e.value.code == "not_found"
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         ctx.ingest(DEV, {"space_id": "_memory", "document_id": "x", "content": "planted"})
     assert e.value.code == "forbidden"
 
@@ -56,7 +56,7 @@ def test_only_user_turns_are_remembered(ctx):
                                             {"role": "user", "content": "I work in Berlin"},
                                             {"role": "assistant", "content": "Noted"}]})
     assert [m["content"] for m in out["memories"]] == ["I work in Berlin"]
-    with pytest.raises(CXError, match="nothing to remember"):
+    with pytest.raises(ContextgwError, match="nothing to remember"):
         ctx.remember(ALICE, {"messages": [{"role": "assistant", "content": "hello"}]})
 
 
@@ -64,7 +64,7 @@ def test_forget_one_or_all(ctx):
     tea = ctx.remember(ALICE, {"messages": "I like green tea"})["memories"][0]["memory_id"]
     ctx.remember(ALICE, {"messages": "I live in Lisbon"})
     ctx.remember(BOB, {"messages": "I like coffee"})
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         ctx.forget(BOB, {"memory_id": tea})  # someone else's memory looks like no memory at all
     assert e.value.code == "not_found"
     assert ctx.forget(ALICE, {"memory_id": tea})["forgotten"] == [tea]
@@ -95,7 +95,7 @@ def test_llm_memory_applies_only_operations_on_the_callers_memories(ctx, monkeyp
     bobs = ctx.remember(BOB, {"messages": "I use emacs"})["memories"][0]["memory_id"]
     answer = json.dumps([{"op": "update", "id": mine, "text": "I use neovim"}, {"op": "delete", "id": bobs},
                          {"op": "add", "text": "I write Go"}])
-    monkeypatch.setattr("cx.models.llm.chat", lambda *a, **k: f"```json\n{answer}\n```")
+    monkeypatch.setattr("contextgw.models.llm.chat", lambda *a, **k: f"```json\n{answer}\n```")
     ctx.memory = LlmMemory(ctx.cfg)
     out = ctx.remember(ALICE, {"messages": "I switched to neovim and I write Go"})["memories"]
     assert [(m["op"], m["content"]) for m in out] == [("update", "I use neovim"), ("add", "I write Go")]
@@ -123,7 +123,7 @@ def test_expired_memories_are_forgotten(cfg):
 def test_importance_lifts_a_memory(ctx, monkeypatch):
     answer = json.dumps([{"op": "add", "text": "I like tea", "importance": 0.1},
                          {"op": "add", "text": "I like coffee", "importance": 1.0}])
-    monkeypatch.setattr("cx.models.llm.chat", lambda *a, **k: answer)
+    monkeypatch.setattr("contextgw.models.llm.chat", lambda *a, **k: answer)
     ctx.memory = LlmMemory(ctx.cfg)
     ctx.remember(ALICE, {"messages": "I like tea, but coffee matters more"})
     assert contents(ctx.recall(ALICE, {"query": "like"}))[0] == "I like coffee"

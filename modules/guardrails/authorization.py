@@ -7,9 +7,9 @@ import urllib.request
 
 from cachetools import TTLCache
 
-from cx.core.config import Config
-from cx.core.model import Principal
-from cx.providers.resilience import Breaker, CircuitOpen
+from contextgw.core.config import Config
+from contextgw.core.model import Principal
+from contextgw.providers.resilience import Breaker, CircuitOpen
 
 
 class GrantsPolicy:

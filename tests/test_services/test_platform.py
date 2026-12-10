@@ -8,11 +8,11 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core.model import Chunk, CXError, Principal
-from cx.db.crud import open_store
-from cx.db.models import mmr
-from cx.services.context import Context
-from cxmodules.json_api import JsonConnector
+from contextgw.core.model import Chunk, ContextgwError, Principal
+from contextgw.db.crud import open_store
+from contextgw.db.models import mmr
+from contextgw.services.context import Context
+from modules.json_api import JsonConnector
 
 from ..conftest import DEV, OUTSIDER
 
@@ -39,7 +39,7 @@ def test_admin_sees_sync_status_memories_and_audit(ctx):
     records = ctx.admin_audit(ADMIN, {"agent": "dev-assistant", "op": "search"})["records"]
     assert records and all(r["op"] == "search" and r["agent"] == "dev-assistant" for r in records)
     for op in (ctx.admin_status, ctx.admin_audit):
-        with pytest.raises(CXError) as e:
+        with pytest.raises(ContextgwError) as e:
             op(DEV, {})
         assert e.value.code == "forbidden"
 
@@ -48,7 +48,7 @@ def test_token_quota_is_per_agent_and_reported(cfg):
     ctx = fresh(cfg, tokens_per_day=50)
     ctx.search(DEV, {"query": "deploy rollback", "token_budget": 200})
     assert ctx.usage(DEV)["tokens_remaining"] == 0  # usage itself is never blocked
-    with pytest.raises(CXError, match="quota"):
+    with pytest.raises(ContextgwError, match="quota"):
         ctx.search(DEV, {"query": "deploy"})
     assert ctx.usage(OUTSIDER)["tokens_remaining"] == 50
     assert fresh(cfg).usage(DEV) == {"agent": "dev-assistant", "requests_today": 0, "tokens_per_day": None}
@@ -74,10 +74,10 @@ def test_webhooks_need_a_valid_signature(cfg, monkeypatch):
     signature = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
     assert ctx.webhook("engineering", body, signature)["accepted"] and synced.wait(2)
     for space, sig in (("engineering", "sha256=bad"), ("engineering", None), ("nope", signature)):
-        with pytest.raises(CXError) as e:
+        with pytest.raises(ContextgwError) as e:
             ctx.webhook(space, body, sig)
         assert e.value.code == "unauthenticated"
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         fresh(cfg).webhook("engineering", body, signature)  # no secret configured: webhooks are off
 
 
@@ -103,7 +103,7 @@ def test_diversity_keeps_the_best_hit_first(ctx):
 
 
 def test_long_documents_get_a_summary_chunk(cfg, monkeypatch):
-    monkeypatch.setattr("cx.models.llm.chat", lambda *a, **k: "How services ship: build, canary, then roll back.")
+    monkeypatch.setattr("contextgw.models.llm.chat", lambda *a, **k: "How services ship: build, canary, roll back.")
     ctx = fresh(cfg, summarizer={"type": "llm", "min_chars": 200})
     doc = ctx.fetch_document(DEV, {"document_id": "service-deployment", "section": "Summary"})
     assert "How services ship" in doc["content"]

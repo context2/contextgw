@@ -12,9 +12,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from xml.etree import ElementTree
 
-from cx.core.model import SourceDocument
-from cx.providers.base import PUBLIC, TYPES, HttpConnector, sha256, title
-from cx.providers.resilience import request
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import PUBLIC, TYPES, HttpConnector, sha256, title
+from contextgw.providers.resilience import request
 
 UNSIGNED = "UNSIGNED-PAYLOAD"
 

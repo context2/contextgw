@@ -19,15 +19,15 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 from joserfc.jwk import RSAKey
 
-from cx.core.model import CXError, Principal
-from cx.gateway.main import build_app
-from cx.guardrails.identity import authenticate
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.gateway.main import build_app
+from contextgw.guardrails.identity import authenticate
 
 from ..test_api.test_mcp import mcp, server_url  # noqa: F401  (server_url is a fixture)
 
 
 def rejected(cfg, token: str) -> str:
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         authenticate(f"Bearer {token}", cfg)
     assert e.value.code == "unauthenticated" and e.value.status == 401
     return e.value.message

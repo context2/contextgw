@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core.model import CXError, Principal
-from cx.db.crud import open_store
-from cx.services.context import Context
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.db.crud import open_store
+from contextgw.services.context import Context
 
 from ..conftest import DEV, ROOT
 
@@ -55,10 +55,10 @@ def test_snapshots_and_admin_checks(live):
     assert listed["space_id"] == "engineering" and listed["active"] == "v2"
     for req, code in (({"space_id": "nope"}, "not_found"), ({"space_id": "company", "action": "rollback"},
                                                             "invalid_request")):
-        with pytest.raises(CXError) as e:
+        with pytest.raises(ContextgwError) as e:
             live.admin_versions(ADMIN, req)
         assert e.value.code == code
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         live.admin_versions(DEV, {"space_id": "company"})
     assert e.value.code == "forbidden"
 

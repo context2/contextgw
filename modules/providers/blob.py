@@ -6,7 +6,7 @@ BLOB_URL names the bucket as `https://<endpoint>/<bucket>`, with BLOB_ACCESS_KEY
 stay local: they download again. `pull` copies the bucket into the data directory before the gateway starts; `watch`
 copies each change back every few seconds, and once more when it is stopped.
 
-    python -m cx.providers.blob pull | watch"""
+    python -m contextgw.providers.blob pull | watch"""
 
 import hashlib
 import hmac
@@ -153,7 +153,7 @@ class Mirror:
 def configured() -> Mirror:
     bucket = Bucket(os.environ["BLOB_URL"], os.environ["BLOB_ACCESS_KEY"], os.environ["BLOB_SECRET_KEY"],
                     os.environ.get("BLOB_REGION"))
-    return Mirror(bucket, Path(os.environ.get("DATA_DIR") or ".cx"))
+    return Mirror(bucket, Path(os.environ.get("DATA_DIR") or ".contextgw"))
 
 
 def watch(mirror: Mirror, interval: float = INTERVAL) -> None:
@@ -178,4 +178,4 @@ if __name__ == "__main__":
         mirror.seen = mirror.files()
         watch(mirror)
     else:
-        raise SystemExit("usage: python -m cx.providers.blob pull|watch")
+        raise SystemExit("usage: python -m contextgw.providers.blob pull|watch")

@@ -2,10 +2,10 @@
 """LLM-backed enrichment (needs llm.upstream): chunk context, entities, query rewriting and document summaries."""
 import re
 
-from cx.core.config import Config
-from cx.core.model import SourceDocument
-from cx.models.llm import LlmPlugin
-from cx.services.ingest.enrich import LinkExtractor
+from contextgw.core.config import Config
+from contextgw.core.model import SourceDocument
+from contextgw.models.llm import LlmPlugin
+from contextgw.services.ingest.enrich import LinkExtractor
 
 
 class LlmContextualizer(LlmPlugin):

@@ -53,7 +53,7 @@ To use an image you built, push it to your registry and add an `images:` entry t
 ```bash
 docker build -t contextgw:local .
 # with connector modules baked in, for example:
-# docker build -t contextgw:local --build-arg CX_MODULES=sharepoint,s3 .
+# docker build -t contextgw:local --build-arg CONTEXTGW_MODULES=sharepoint,s3 .
 ```
 
 ## 3. Check it
@@ -107,12 +107,12 @@ Recent traces are on the console's Traces page; each pod shows the requests it h
 
 ## Change the policy
 
-The image carries `deploy/opa/cx.rego` and `deploy/opa/data.json` at `/etc/contextgw/opa`. To change them, edit and rebuild the image, or mount your own over `/etc/contextgw/opa`.
+The image carries `deploy/opa/contextgw.rego` and `deploy/opa/data.json` at `/etc/contextgw/opa`. To change them, edit and rebuild the image, or mount your own over `/etc/contextgw/opa`.
 
 ## Before production
 
 - **Identity.** The image's `values.yaml` uses the local development key set, kept on `/data`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`.
-- **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. You can also bake modules into the image with `CX_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
+- **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. You can also bake modules into the image with `CONTEXTGW_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
 - **Network.** Restrict access to PostgreSQL and Qdrant to the gateway.
 
 ## Remove

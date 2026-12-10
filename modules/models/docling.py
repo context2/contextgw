@@ -2,8 +2,8 @@
 """Layout-aware parsing of PDF and Office files with Docling (`docling` extra)."""
 import io
 
-from cx.core.model import SourceDocument
-from cx.services.ingest.parsers import markdown_sections
+from contextgw.core.model import SourceDocument
+from contextgw.services.ingest.parsers import markdown_sections
 
 
 class DoclingParser:

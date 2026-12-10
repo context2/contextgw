@@ -13,10 +13,10 @@ import pytest
 from fastapi.testclient import TestClient
 from joserfc.jwk import RSAKey
 
-from cx.core.model import CXError
-from cx.gateway.main import build_app
-from cx.guardrails import identity
-from cx.guardrails.request import verify_webhook
+from contextgw.core.model import ContextgwError
+from contextgw.gateway.main import build_app
+from contextgw.guardrails import identity
+from contextgw.guardrails.request import verify_webhook
 
 PROBLEM = {"type", "title", "status", "detail", "code", "request_id", "error"}
 
@@ -64,8 +64,8 @@ def test_protected_resource_metadata(client, cfg):
 
 
 def test_resource_can_be_pinned_behind_a_proxy(cfg):
-    with TestClient(build_app(replace(cfg, resource="https://cx.example.com"))) as c:
-        assert c.get("/.well-known/oauth-protected-resource/mcp").json()["resource"] == "https://cx.example.com/mcp"
+    with TestClient(build_app(replace(cfg, resource="https://contextgw.example.com"))) as c:
+        assert c.get("/.well-known/oauth-protected-resource/mcp").json()["resource"] == "https://contextgw.example.com/mcp"
 
 
 def test_capabilities_advertise_every_endpoint(client, auth):
@@ -124,7 +124,7 @@ def test_discovery_must_name_the_same_issuer(cfg, issuer):
     stub, key = issuer
     stub.routes["/.well-known/openid-configuration"] = (200, {}, {"issuer": "https://evil.example",
                                                                  "jwks_uri": f"{stub.url}/jwks"})
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         identity.authenticate(f"Bearer {token_for(key, cfg, stub.url)}", replace(cfg, issuer=stub.url, jwks="auto"))
     assert e.value.code == "unauthenticated"
 
@@ -204,5 +204,5 @@ def test_spans_join_the_callers_trace(cfg, auth):
     trace_id, parent = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
     with TestClient(build_app(cfg)) as c:
         c.get("/cx/v1/spaces", headers={**auth("random-bot"), "traceparent": f"00-{trace_id}-{parent}-01"})
-    span = next(s for s in exporter.get_finished_spans() if s.name == "cx.list_spaces")
+    span = next(s for s in exporter.get_finished_spans() if s.name == "contextgw.list_spaces")
     assert format(span.context.trace_id, "032x") == trace_id and format(span.parent.span_id, "016x") == parent

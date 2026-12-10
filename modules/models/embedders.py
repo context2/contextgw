@@ -3,7 +3,7 @@
 token counts (`tiktoken` extra)."""
 import math
 
-from cx.core.model import Chunk
+from contextgw.core.model import Chunk
 
 
 class SentenceEmbedder:

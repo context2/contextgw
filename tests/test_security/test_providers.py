@@ -10,15 +10,15 @@ from pathlib import Path
 import httpx
 import pytest
 
-from cx.core.config import Space
-from cx.core.model import CXError, Principal
-from cx.guardrails.authorization import OpaPolicy
-from cx.models.llm import chat
-from cx.providers import resilience
-from cx.providers.resilience import Breaker, CircuitOpen, public_url, request
-from cxmodules.confluence import ConfluenceConnector
-from cxmodules.github import GitHubConnector
-from cxmodules.json_api import JsonConnector
+from contextgw.core.config import Space
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.guardrails.authorization import OpaPolicy
+from contextgw.models.llm import chat
+from contextgw.providers import resilience
+from contextgw.providers.resilience import Breaker, CircuitOpen, public_url, request
+from modules.confluence import ConfluenceConnector
+from modules.github import GitHubConnector
+from modules.json_api import JsonConnector
 
 from ..conftest import OUTSIDER, Stub
 from .conftest import make_context
@@ -97,7 +97,7 @@ def test_connector_instances_never_share_headers():
 def test_failed_connector_logs_are_redacted(cfg, stub, caplog):
     serve_sources(stub)
     stub.routes["/api/items"] = (401, {}, {"error": "bad key"})
-    with caplog.at_level(logging.ERROR, "cx"):
+    with caplog.at_level(logging.ERROR, "contextgw"):
         ctx = make_context(source_config(cfg, stub))
         ctx.pipeline.sync(spaces=["feed"])
     assert ctx.pipeline.status["feed"]["failed_connectors"] == ["feed"]
@@ -219,25 +219,25 @@ def test_sync_with_a_failing_provider_keeps_the_served_version(cfg, stub):
 def test_llm_upstream_retries_then_fails_fast(cfg, stub):
     stub.routes["/v1/chat/completions"] = (503, {}, b"")
     llm = replace(cfg, llm_upstream=f"{stub.url}/v1", llm_api_key="sk-" + "L" * 24)
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         chat(llm, "system", "user")
     assert e.value.code == "unavailable" and "sk-" not in e.value.message
     assert stub.hits("/v1/chat/completions") == 3
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         chat(llm, "system", "user")
     calls = stub.hits("/v1/chat/completions")
     assert calls <= resilience.BREAKER.threshold + 1
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         chat(llm, "system", "user")
     assert stub.hits("/v1/chat/completions") == calls and "skipped" in e.value.message  # open: not called
 
 
 def test_opa_breaker_denies_without_waiting(stub):
-    stub.routes["/v1/data/cx/allow"] = (500, {}, b"")
-    policy = OpaPolicy(f"{stub.url}/v1/data/cx/allow", threshold=2, cooldown=60)
+    stub.routes["/v1/data/contextgw/allow"] = (500, {}, b"")
+    policy = OpaPolicy(f"{stub.url}/v1/data/contextgw/allow", threshold=2, cooldown=60)
     p = Principal("a")
     assert [policy.allows(p, "s", "read") for _ in range(5)] == [False] * 5
-    assert stub.hits("/v1/data/cx/allow") == 2  # the rest were denied by the open circuit
-    stub.routes["/v1/data/cx/allow"] = (200, {}, {"result": True})
+    assert stub.hits("/v1/data/contextgw/allow") == 2  # the rest were denied by the open circuit
+    stub.routes["/v1/data/contextgw/allow"] = (200, {}, {"result": True})
     policy.breaker.cooldown = 0
     assert policy.allows(p, "s", "read") is True
