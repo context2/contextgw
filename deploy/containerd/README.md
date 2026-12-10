@@ -6,20 +6,57 @@ host. It starts only by hand: Actions, deploy, then Run workflow with **Use work
 Each run:
 
 1. Writes the environment file `/etc/contextgw/contextgw.env` (mode 600) on the host, and the repository variable `GATEWAY_VALUES`, if set, to `/etc/contextgw/values.yaml` (mode 600).
-2. Checks that configuration with `cx check` in a throwaway container. If it is not valid, the run fails and the old container keeps running.
-3. Pulls `ghcr.io/context2/contextgw:<version>` (the tag without its `v`), signed in with the run's `GITHUB_TOKEN`, so a private package works. The previous container and its log are removed, the new container starts from the image with the configuration passed as `GATEWAY_VALUES`, and the older gateway images are deleted. Nothing is kept in the container: the data lives in the bucket and the database. The downloaded models are kept in `/var/lib/contextgw/cache` on the host, so only the first deploy waits for them (up to ten minutes).
-4. Waits for `/cx/v1/health`, then runs `cx token me --group admins --ttl 315360000` in the container.
+2. Checks that configuration with `cx check` in a throwaway pod. If it is not valid, the run fails and the old container keeps running.
+3. Pulls `ghcr.io/context2/contextgw:<version>` (the tag without its `v`) with `crictl pull`, signed in with the run's `GITHUB_TOKEN`, so a private package works. The previous pod and its log are removed, a new pod (on the host network) starts the container from the image with the configuration passed as `GATEWAY_VALUES`, and, once it is healthy, the older gateway images are deleted except the previous one (n-1), kept for a rollback. Nothing is kept in the container: the data lives in the bucket and the database. The downloaded models are kept in `/var/lib/contextgw/cache` on the host, so only the first deploy waits for them (up to ten minutes).
+4. Waits for `/cx/v1/health`. If the new image does not start or is not healthy within ten minutes, the deploy rolls back: it starts the last good image again with the configuration it ran with (kept in `/var/lib/contextgw/last-good`), and the run fails. Otherwise it records the image as the last good one and runs `cx token me --group admins --ttl 315360000` in the container.
 5. Sends the token to Google Chat. It is valid for ten years, since the gateway requires an expiry. Revoke it on the
    console's Settings page.
 
 ## Host
 
 - A self-hosted runner, with the label `self-hosted`.
-- containerd with `ctr`, and `curl`.
+- containerd with its CRI plugin enabled, `crictl`, `jq` and `curl` (see [Installing crictl](#installing-crictl)).
+- Access to `registry.k8s.io`, where containerd pulls the pod sandbox (`pause`) image on the first deploy.
 - The runner's user has passwordless `sudo`.
 - The container uses the host network: the gateway listens on port 8080, or on the `PORT` variable below, and Valkey, NATS and OPA on `127.0.0.1`
   ports 6379, 4222 and 8181. Those ports must be free.
-- Logs go to `/var/log/contextgw.log`.
+- Logs go to `/var/log/contextgw.log`, in the CRI log format. `sudo crictl logs -f $(sudo crictl ps -q --label app=contextgw)` follows them.
+- The first deploy after switching from `ctr` removes the container that `ctr` started.
+
+## Installing crictl
+
+Run these on the VM, as a user with `sudo`. They assume containerd is already installed and running.
+
+```bash
+# crictl, from the Kubernetes cri-tools releases
+VERSION=v1.37.0
+ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+curl -fsSL "https://github.com/kubernetes-sigs/cri-tools/releases/download/$VERSION/crictl-$VERSION-linux-$ARCH.tar.gz" \
+  | sudo tar -xz -C /usr/local/bin crictl
+
+# Point crictl at containerd
+sudo tee /etc/crictl.yaml >/dev/null <<'EOF'
+runtime-endpoint: unix:///run/containerd/containerd.sock
+image-endpoint: unix:///run/containerd/containerd.sock
+timeout: 30
+EOF
+
+# jq builds the pod and container configurations
+sudo apt-get update && sudo apt-get install -y jq curl   # or: sudo dnf install -y jq curl
+
+# containerd from Docker's packages ships with its CRI plugin disabled: write a full default configuration to enable it
+if grep -qs 'disabled_plugins.*cri' /etc/containerd/config.toml; then
+  sudo cp /etc/containerd/config.toml /etc/containerd/config.toml.bak
+  containerd config default | sudo tee /etc/containerd/config.toml >/dev/null
+  sudo systemctl restart containerd
+fi
+
+# Check: both commands must succeed
+sudo crictl version
+sudo crictl info | jq '.status.conditions[] | select(.type == "RuntimeReady")'
+```
+
+`crictl info` may report `NetworkReady` as false because no CNI plugin is installed. That is fine: the gateway's pod uses the host network.
 
 ## Repository secrets
 
