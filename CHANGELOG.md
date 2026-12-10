@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-10
+
+### Added
+- An "Identity provider" badge marks an agent the console created at your identity provider, beside its name on
+  the Tokens list and on the Agents page's cards, table and side panel. `/admin/console/agents` returns each
+  agent's `source`.
+
+### Changed
+- The console sign-in page and the docs show `cx token me --group admins`; the first argument is only the token's
+  subject, so any name works.
+- Dependency tiles on Overview no longer open a popup on hover, and no longer highlight or take focus, since they do
+  nothing when clicked.
+- Graph and diagram lines, the graph's arrowheads and the legend swatch use the logo's blue and green instead of the
+  five-colour gradient.
+
+### Fixed
+- Icons of healthy dependencies were invisible at phone width: the gradient they are drawn with was defined only by
+  the sidebar, which a small screen does not render. It is now defined once for the whole console.
+- A space, a document, a space's edit form and a plugin page showed their raw id, often in lowercase, before the
+  real name loaded, so the title and breadcrumb changed case when opened. A placeholder holds their place instead,
+  and the browser tab keeps its title until the name arrives.
+
 ## [0.2.3] - 2026-12-10
 
 ### Fixed
@@ -443,7 +465,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/context2/contextgw/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/context2/contextgw/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/context2/contextgw/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/context2/contextgw/compare/v0.2.0...v0.2.1
