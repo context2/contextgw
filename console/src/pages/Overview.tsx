@@ -106,7 +106,7 @@ export default function Overview() {
                   <Orb name={r.agent} size={30} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <Text size="sm" className="mono" truncate>{r.op}</Text>
-                    <Text size="xs" c="dimmed" truncate>{r.agent}{r.spaces.length > 0 && ` on ${r.spaces.join(', ')}`} · <TimeAgo iso={r.ts} /></Text>
+                    <Text size="xs" c="dimmed" truncate>{r.agent}{r.spaces.length > 0 && ` on ${r.spaces.join(', ')}`}, <TimeAgo iso={r.ts} /></Text>
                   </div>
                   <Tooltip label={outcome(r)}><i className={`dot tone-${OUTCOME_TONE[outcome(r)]}`} aria-label={outcome(r)} /></Tooltip>
                 </Group>

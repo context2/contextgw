@@ -363,7 +363,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
           <Fact title="Chunking" hint="How documents are split">
             <Text size="sm">
               {CHUNKERS.find((c) => c.value === space.chunker)?.label ?? space.chunker}
-              {size != null && <Text span c="dimmed" size="sm">{` · ${size.toLocaleString()} chars, ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap`}</Text>}
+              {size != null && <Text span c="dimmed" size="sm">{`, ${size.toLocaleString()} chars with ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap`}</Text>}
             </Text>
           </Fact>
         </SimpleGrid>
@@ -391,8 +391,9 @@ function Access({ space, onEdit, onDelete, onReset }: {
 function Fact(props: { title: string; hint: string; children: ReactNode }) {
   return (
     <div>
-      <Text size="xs" c="dimmed">{props.title} · {props.hint}</Text>
-      <div style={{ marginTop: 6 }}>{props.children}</div>
+      <Text size="sm" fw={600}>{props.title}</Text>
+      <Text size="xs" c="dimmed">{props.hint}</Text>
+      <div style={{ marginTop: 8 }}>{props.children}</div>
     </div>
   );
 }

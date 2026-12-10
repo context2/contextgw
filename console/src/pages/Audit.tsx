@@ -122,7 +122,7 @@ export default function Audit() {
           </Group>
           <div className="activity-bars">
             {bars.map((b) => (
-              <Tooltip key={b.from} label={`${time(new Date(b.from).toISOString())} · ${b.total} events${b.bad ? `, ${b.bad} not successful` : ''}`}>
+              <Tooltip key={b.from} label={`${time(new Date(b.from).toISOString())}: ${b.total} events${b.bad ? `, ${b.bad} not successful` : ''}`}>
                 <button type="button" aria-label={`${b.total} events from ${time(new Date(b.from).toISOString())}`}
                   aria-pressed={slot?.[0] === b.from} data-dim={(slot && slot[0] !== b.from) || undefined}
                   onClick={() => { setSlot(slot?.[0] === b.from ? null : [b.from, b.to]); list.setPage(1); }}>

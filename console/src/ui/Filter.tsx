@@ -13,7 +13,7 @@ export function Filter({ label, options, value, onChange, all }: {
   const items = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : { value: o.value, label: o.label ?? o.value }));
   const name = (v: string) => items.find((i) => i.value === v)?.label ?? v;
   const shown = items.filter((i) => i.label.toLowerCase().includes(query.trim().toLowerCase()));
-  const text = value.length === 0 ? (all ?? label) : value.length === 1 ? `${label}: ${name(value[0])}` : `${label} · ${value.length}`;
+  const text = value.length === 0 ? (all ?? label) : value.length === 1 ? `${label}: ${name(value[0])}` : `${label} (${value.length})`;
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
     <Popover position="bottom-start" width={240} trapFocus>

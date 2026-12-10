@@ -19,6 +19,9 @@ import {
   PiClockCounterClockwise,
   PiCopy,
   PiDotsSixVertical,
+  PiEye,
+  PiCornersOut,
+  PiMinus,
   PiDownloadSimple,
   PiFileText,
   PiFolderSimple,
@@ -66,6 +69,9 @@ export const CircleX = icon(PiXCircleDuotone);
 export const Copy = icon(PiCopy);
 export const Database = icon(PiStackDuotone);
 export const Download = icon(PiDownloadSimple);
+export const Eye = icon(PiEye);
+export const Fit = icon(PiCornersOut);
+export const Minus = icon(PiMinus);
 export const ExternalLink = icon(PiArrowSquareOut);
 export const FileText = icon(PiFileText);
 export const Folder = icon(PiFolderSimple);

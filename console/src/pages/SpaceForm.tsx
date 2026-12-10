@@ -367,7 +367,7 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
           })}
           {testing && <Skeleton height={40} />}
           {test && (test.ok ? (
-            <Alert color="blue" variant="light" title={test.documents.length ? `Connected · first ${test.documents.length} documents` : 'Connected · no documents yet'}>
+            <Alert color="blue" variant="light" title={test.documents.length ? `Connected. The first ${test.documents.length} documents:` : 'Connected, with no documents yet'}>
               {test.documents.map((d) => (
                 <Group key={d.document_id} gap={6} mt={4} wrap="nowrap">
                   <FileText size={13} /><Text size="xs" truncate>{d.title}</Text>

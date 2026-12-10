@@ -3,7 +3,7 @@
 import { Button, Group, Loader } from '@mantine/core';
 import { type ReactNode, useCallback, useState } from 'react';
 import { type Modules } from '../api';
-import { Check, Download, Trash, X } from '../icons';
+import { Check, X } from '../icons';
 import { moduleCall } from './moduleDialog';
 
 export type Extra = Modules['extras'][number];
@@ -83,14 +83,14 @@ export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; acti
     return (
       <Group gap={6} wrap="nowrap">
         <Button size={size} variant="default" onClick={() => actions.cancel(x)}>Cancel</Button>
-        <Button size={size} color="red" leftSection={<Trash size={13} />} onClick={() => actions.run(x, 'uninstall')}>Uninstall</Button>
+        <Button size={size} color="red" onClick={() => actions.run(x, 'uninstall')}>Uninstall</Button>
       </Group>
     );
   }
   const buttons: ReactNode[] = [];
   if (!x.version) {
     buttons.push(
-      <Button key="i" size={size} leftSection={<Download size={13} />} loading={working} disabled={other || (!x.latest)}
+      <Button key="i" size={size} loading={working} disabled={other || (!x.latest)}
         onClick={() => actions.run(x, 'install')}>
         {phase?.kind === 'error' ? 'Retry' : 'Install'}
       </Button>,
@@ -98,7 +98,7 @@ export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; acti
   } else {
     if (needsUpdate) {
       buttons.push(
-        <Button key="u" size={size} leftSection={<Download size={13} />} loading={working && phase.path === 'update'} disabled={other}
+        <Button key="u" size={size} loading={working && phase.path === 'update'} disabled={other}
           onClick={() => actions.run(x, 'update')}>
           Update
         </Button>,
@@ -106,7 +106,7 @@ export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; acti
     }
     if (x.uses.length === 0) {
       buttons.push(
-        <Button key="x" size={size} variant="default" className="btn-danger" leftSection={<Trash size={13} />}
+        <Button key="x" size={size} variant="default" className="btn-danger"
           loading={working && phase.path === 'uninstall'} disabled={other} onClick={() => actions.ask(x)}>
           Uninstall
         </Button>,

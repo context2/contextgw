@@ -9,6 +9,7 @@ import {
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
+import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
 interface Agent {
@@ -108,6 +109,7 @@ export default function AgentsPage() {
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
+          skeleton={layout === 'table' ? undefined : <SkeletonAgentCards />}
           empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
           {layout === 'table' ? (
             <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => setOpen(a.agent)} />
@@ -143,35 +145,65 @@ export default function AgentsPage() {
         </ListShell>
       </div>
 
-      <Drawer opened={!!selected} onClose={() => setOpen(null)} title={selected?.agent} size="md">
-        {selected && (selected.owners.length === 0 ? <Text size="sm" c="dimmed">No memories.</Text> : (
-          <Stack gap="xl">
-            {selected.owners.map((o) => (
-              <div key={o.user ?? '-'}>
-                <Group justify="space-between" mb={8}>
-                  <Text size="sm" fw={600}>{o.user ? `For ${o.user}` : 'Acting alone'} <Text span c="dimmed" size="xs">{o.memories.length}</Text></Text>
-                  <Button size="compact-xs" variant="default" className="btn-danger"
-                    onClick={() => askForget({ agent: selected.agent, user: o.user }, `what ${selected.agent} remembers for ${o.user ?? 'itself'}`)}>
-                    Forget all
-                  </Button>
-                </Group>
-                <div className="table-wrap">
-                  {o.memories.map((m) => (
-                    <Group key={m.memory_id} className="row-divided" px="md" py={10} wrap="nowrap" align="flex-start" gap="sm">
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{m.content}</Text>
-                        <Meta items={[relativeTime(m.last_updated), `Importance ${m.importance.toFixed(2)}`]} />
-                      </div>
-                      <Tooltip label="Forget">
-                        <ActionIcon aria-label="Forget this memory" onClick={() => forget({ memory_id: m.memory_id })}><Trash size={14} /></ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </Stack>
-        ))}
+      <Drawer opened={!!selected} onClose={() => setOpen(null)} size="md" classNames={{ body: 'side-body', header: 'side-header' }}
+        title={selected && (
+          <span className="dialog-head">
+            <Orb name={selected.agent} size={38} />
+            <span style={{ minWidth: 0 }}>
+              <b>{selected.agent}</b>
+              <small>{data?.memory_scope === 'user' ? 'Memories are shared per user' : 'Memories are kept per user it acts for'}</small>
+            </span>
+          </span>
+        )}>
+        {selected && (() => {
+          const q = selected.usage.tokens_per_day, used = usedOf(selected), total = memories(selected);
+          return (
+            <Stack gap="lg">
+              <dl className="side-stats">
+                {([['Requests today', selected.usage.requests_today ?? 0], ['Tokens today', used], ['Memories', total], ['Users', selected.owners.length]] as const)
+                  .map(([label, n]) => <div key={label}><dt>{label}</dt><dd className="tabular">{n.toLocaleString()}</dd></div>)}
+              </dl>
+              {!!q && (
+                <section className="side-facet">
+                  <h3>Daily token quota</h3>
+                  <Progress value={Math.min(100, (used / q) * 100)} size="sm" color={used >= q ? 'red' : used >= q * 0.8 ? 'yellow' : 'blue'} />
+                  <p className="side-quiet" style={{ marginTop: 8 }}>
+                    {used.toLocaleString()} of {q.toLocaleString()} tokens used{selected.usage.resets_at ? `, resets ${relativeTime(new Date(selected.usage.resets_at * 1000).toISOString())}` : ''}
+                  </p>
+                </section>
+              )}
+              {selected.owners.length === 0 ? (
+                <section className="side-facet">
+                  <h3>Memories<span className="tabular">0</span></h3>
+                  <p className="side-quiet">Nothing remembered yet. Memories appear when this agent saves one with remember.</p>
+                </section>
+              ) : selected.owners.map((o) => (
+                <section key={o.user ?? '-'} className="side-facet">
+                  <h3>
+                    {o.user ? `For ${o.user}` : 'Acting alone'}<span className="tabular">{o.memories.length}</span>
+                    <Button size="compact-xs" variant="default" className="btn-danger" ml="auto"
+                      onClick={() => askForget({ agent: selected.agent, user: o.user }, `what ${selected.agent} remembers for ${o.user ?? 'itself'}`)}>
+                      Forget all
+                    </Button>
+                  </h3>
+                  <ul className="side-list">
+                    {o.memories.map((m) => (
+                      <li key={m.memory_id} className="side-memory">
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
+                          <Meta items={[relativeTime(m.last_updated), `Importance ${m.importance.toFixed(2)}`]} />
+                        </div>
+                        <Tooltip label="Forget">
+                          <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => forget({ memory_id: m.memory_id })}><Trash size={14} /></ActionIcon>
+                        </Tooltip>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </Stack>
+          );
+        })()}
       </Drawer>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>

@@ -202,3 +202,79 @@ export function SkeletonGraph() {
     </Busy>
   );
 }
+
+/** The Spaces cards: a mark and name, two lines of description, the document count, and the two footer actions. */
+export function SkeletonSpaceCards({ count = 6 }: { count?: number }) {
+  return (
+    <Busy className="cards">
+      {Array.from({ length: count }, (_, n) => (
+        <div key={n} className="card">
+          <div className="card-body">
+            <div className="skel-card-top">
+              <Skeleton height={44} width={44} circle />
+              <div className="skel-text">
+                <Skeleton height={12} width={WIDTHS[n % WIDTHS.length]} radius="xl" />
+                <Skeleton height={8} width={SHORT[n % SHORT.length]} radius="xl" />
+              </div>
+            </div>
+            <div className="skel-text" style={{ minHeight: 44, flex: 'none' }}>
+              <Skeleton height={8} width="94%" radius="xl" />
+              <Skeleton height={8} width={`${60 + (n % 3) * 10}%`} radius="xl" />
+            </div>
+            <div className="skel-row" style={{ justifyContent: 'space-between' }}>
+              <Skeleton height={14} width={110} radius="xl" /><Skeleton height={8} width={90} radius="xl" />
+            </div>
+          </div>
+          <div className="card-foot skel-card-foot-split"><span><Skeleton height={10} width={52} radius="xl" /></span><span><Skeleton height={10} width={70} radius="xl" /></span></div>
+        </div>
+      ))}
+    </Busy>
+  );
+}
+
+/** The Agents cards: a mark and name with the quota ring, then three figures. */
+export function SkeletonAgentCards({ count = 6 }: { count?: number }) {
+  return (
+    <Busy className="cards">
+      {Array.from({ length: count }, (_, n) => (
+        <div key={n} className="card">
+          <div className="card-body">
+            <div className="skel-row" style={{ justifyContent: 'space-between' }}>
+              <div className="skel-row" style={{ flex: 1, minWidth: 0 }}>
+                <Skeleton height={44} width={44} circle />
+                <Skeleton height={12} width={WIDTHS[n % WIDTHS.length]} maw={160} radius="xl" />
+              </div>
+              <Skeleton height={52} width={52} circle />
+            </div>
+            <div className="skel-row" style={{ gap: 24 }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skel-text" style={{ flex: 'none' }}>
+                  <Skeleton height={16} width={36} radius="xl" /><Skeleton height={8} width={[78, 56, 34][i]} radius="xl" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </Busy>
+  );
+}
+
+/** The Tables cards: the table name, its space and column count, then its columns as chips. */
+export function SkeletonTableCards({ count = 3 }: { count?: number }) {
+  return (
+    <Busy className="cards">
+      {Array.from({ length: count }, (_, n) => (
+        <div key={n} className="card">
+          <div className="card-body">
+            <Skeleton height={12} width={WIDTHS[n % WIDTHS.length]} maw={200} radius="xl" />
+            <Skeleton height={8} width={SHORT[n % SHORT.length]} radius="xl" />
+          </div>
+          <div className="skel-row" style={{ gap: 6, padding: '0 18px 16px', flexWrap: 'wrap' }}>
+            {[54, 40, 62, 48, 70].map((w, i) => <Skeleton key={i} height={20} width={w} radius={6} />)}
+          </div>
+        </div>
+      ))}
+    </Busy>
+  );
+}

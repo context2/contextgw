@@ -101,7 +101,7 @@ function Trace({ id }: { id: string }) {
   const selected = spans.find((s) => s.span_id === picked) ?? root;
   return (
     <Page title={root ? label(root.name) : 'Trace'} crumbs={[{ label: 'Traces', to: ['traces'] }, { label: id.slice(0, 12) }]}
-      description={root && <>{when(root.start)} · {ms(total)} · {spans.length} spans</>}
+      description={root && <>{when(root.start)}, {ms(total)}, {spans.length} spans</>}
       actions={<IdChip value={id} label="trace ID" />}>
       {view.error && <ErrorBlock error={view.error} />}
       {root && (

@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 // A force-directed graph: drag nodes, drag the ground to pan, scroll or use the buttons to zoom, hover to trace neighbours.
-import { ActionIcon } from '@mantine/core';
+import { Tooltip } from '@mantine/core';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
 import { type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Plus, RotateCcw, Search } from '../icons';
+import { Fit, Minus, Plus, Search } from '../icons';
 import { Beam } from './Beam';
 
 type NodeKind = 'space' | 'document' | 'section' | 'entity';
@@ -147,10 +147,10 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
           })}
         </g>
       </svg>
-      <div className="net-tools">
-        <ActionIcon variant="default" aria-label="Zoom in" onClick={() => zoom(1.3)}><Plus size={16} /></ActionIcon>
-        <ActionIcon variant="default" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}><span aria-hidden="true">−</span></ActionIcon>
-        <ActionIcon variant="default" aria-label="Fit to view" onClick={fit}><RotateCcw size={16} /></ActionIcon>
+      <div className="net-tools" role="group" aria-label="Zoom">
+        <Tooltip label="Zoom in" position="left"><button type="button" aria-label="Zoom in" onClick={() => zoom(1.3)}><Plus size={16} /></button></Tooltip>
+        <Tooltip label="Zoom out" position="left"><button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}><Minus size={16} /></button></Tooltip>
+        <Tooltip label="Fit to view" position="left"><button type="button" aria-label="Fit to view" onClick={fit}><Fit size={16} /></button></Tooltip>
       </div>
       {matched && matched.size === 0 && <div className="net-note"><Search size={14} /> No matches</div>}
     </div>

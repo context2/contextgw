@@ -225,12 +225,12 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
-  toolbar?: ReactNode; children: ReactNode;
+  toolbar?: ReactNode; children: ReactNode; skeleton?: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = <SkeletonRows />;
+  else if (loading) body = props.skeleton ?? <SkeletonRows />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
   else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
   return (
@@ -332,11 +332,16 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
           <span className="tabular">
             {(listing.page - 1) * listing.pageSize + 1}–{Math.min(listing.page * listing.pageSize, total)} of {total}
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Select w={110} aria-label="Rows per page" value={String(listing.pageSize)}
-              data={['10', '25', '50'].map((n) => ({ value: n, label: `${n} / page` }))}
-              onChange={(v) => v && listing.setPageSize(Number(v))} />
-            {listing.pages > 1 && <Pagination size="sm" total={listing.pages} value={listing.page} onChange={listing.setPage} />}
+          <div className="table-pager">
+            <label className="table-rows">
+              <span>Rows</span>
+              <Select size="xs" w={72} aria-label="Rows per page" value={String(listing.pageSize)} data={['10', '25', '50']}
+                comboboxProps={{ width: 72, position: 'top' }} onChange={(v) => v && listing.setPageSize(Number(v))} />
+            </label>
+            {listing.pages > 1 && (
+              <Pagination size="sm" gap={2} total={listing.pages} value={listing.page} onChange={listing.setPage}
+                getControlProps={(control) => ({ 'aria-label': control === 'previous' ? 'Previous page' : control === 'next' ? 'Next page' : undefined })} />
+            )}
           </div>
         </div>
       )}

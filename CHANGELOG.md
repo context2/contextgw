@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Uploaded files can be viewed and downloaded from a space's Files tab, and an uploaded document has a Download button.
+  The download is the file as uploaded, for admins only, and audited.
+- A document's Chunks tab shows each chunk's text (after the guardrails, like the content), with a copy button, and
+  long chunks fold open.
+- The Models page offers more marketplace models, all int8 ONNX on the CPU and pinned to a revision: embedders Arctic
+  Embed S and M, bge-base, bge-large, mxbai-embed-large and the multilingual bge-m3; rerankers Jina Reranker Tiny,
+  MiniLM L12, mxbai-rerank xsmall and base, bge-reranker base and the multilingual bge-reranker v2 m3.
+
+### Changed
+- Loading skeletons match the view: cards on Spaces, Agents and Tables when they show cards.
+- The graph's zoom controls are one column of plus, minus and fit-to-view buttons.
+- The graph's document panel and the agent panel have a header with the title, a row of counts, and each group in its
+  own framed list with its count; an agent with no memories says how they appear.
+- Table pagination is one quiet row: a small rows-per-page select and borderless page buttons.
+- No more middle-dot separators: lists read with commas, and a space's Read, Write and Chunking show their hint on a
+  line of its own.
+- Install, Update and Uninstall buttons in the marketplace have no icons.
+
 ## [0.1.9] - 2026-12-10
 
 ### Fixed

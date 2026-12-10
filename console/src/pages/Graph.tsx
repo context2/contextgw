@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Anchor, Badge, Button, Card, Chip, Drawer, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
-import { Search } from '../icons';
+import { Anchor, Badge, Button, Chip, Drawer, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
+import { ExternalLink, FileText, Search } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
 import { type GraphEdge, type GraphNode, NetworkGraph } from '../ui/NetworkGraph';
@@ -136,39 +136,61 @@ export default function GraphPage() {
           ))}
         </>
       )}
-      <Drawer opened={!!focused} onClose={() => setFocus(null)} title={focused?.title || focused?.document_id} size="md">
-        {focused && (
-          <Stack gap="lg">
-            <Group justify="space-between">
-              <Text size="xs" c="dimmed" className="mono">{focused.document_id}</Text>
-              <Button variant="default" onClick={() => open(focused.document_id)}>Open document</Button>
-            </Group>
-            <Facet title="Links to">{out(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
-            <Facet title="Linked from">{into(focused.document_id).map((id) => <DocLink key={id} id={id} />)}</Facet>
-            <Facet title="Entities">
-              {entitiesOf(focused.document_id).map((e) => (
-                <Badge key={e} color="gray" style={{ cursor: 'pointer' }} onClick={() => { setSearch(e); setFocus(null); }}>{e}</Badge>
-              ))}
-            </Facet>
-            <Facet title="Sections">
-              {focused.sections.map((s) => (
-                <Card key={s.chunk_id} padding="xs" withBorder={false} bg="transparent">
-                  <Meta items={[s.heading_path.join(' › ') || 'Untitled', `${s.tokens} tokens`]} />
-                </Card>
-              ))}
-            </Facet>
-          </Stack>
-        )}
+      <Drawer opened={!!focused} onClose={() => setFocus(null)} size="md" classNames={{ body: 'side-body', header: 'side-header' }}
+        title={focused && (
+          <span className="dialog-head">
+            <span className="side-mark" aria-hidden="true"><FileText size={18} /></span>
+            <span style={{ minWidth: 0 }}><b>{focused.title || focused.document_id}</b><small className="mono">{focused.document_id}</small></span>
+          </span>
+        )}>
+        {focused && (() => {
+          const links = out(focused.document_id), backlinks = into(focused.document_id), names = entitiesOf(focused.document_id);
+          return (
+            <Stack gap="lg">
+              <Button fullWidth variant="default" rightSection={<ExternalLink size={14} />} onClick={() => open(focused.document_id)}>
+                Open document
+              </Button>
+              <dl className="side-stats">
+                {([['Sections', focused.sections.length], ['Links to', links.length], ['Linked from', backlinks.length], ['Entities', names.length]] as const)
+                  .map(([label, n]) => <div key={label}><dt>{label}</dt><dd className="tabular">{n}</dd></div>)}
+              </dl>
+              <Facet title="Links to" count={links.length} empty="This document links to no other.">
+                {links.map((id) => <li key={id}><DocLink id={id} /></li>)}
+              </Facet>
+              <Facet title="Linked from" count={backlinks.length} empty="No other document links here.">
+                {backlinks.map((id) => <li key={id}><DocLink id={id} /></li>)}
+              </Facet>
+              <Facet title="Entities" count={names.length} empty="No names were found in it." chips>
+                {names.map((e) => (
+                  <Badge key={e} component="button" type="button" color="gray" className="side-entity" onClick={() => { setSearch(e); setFocus(null); }}>{e}</Badge>
+                ))}
+              </Facet>
+              <Facet title="Sections" count={focused.sections.length} empty="No sections.">
+                {focused.sections.map((sec) => (
+                  <li key={sec.chunk_id} className="side-section">
+                    <span className="side-path">
+                      {sec.heading_path.length ? sec.heading_path.map((h, j) => (
+                        <span key={j}>{j > 0 && <i aria-hidden="true">›</i>}{h}</span>
+                      )) : <span className="side-quiet">Untitled</span>}
+                    </span>
+                    <span className="side-tokens tabular">{sec.tokens.toLocaleString()} tokens</span>
+                  </li>
+                ))}
+              </Facet>
+            </Stack>
+          );
+        })()}
       </Drawer>
     </Page>
   );
 }
 
-function Facet({ title, children }: { title: string; children: ReactNode[] }) {
+function Facet({ title, count, empty, chips, children }: { title: string; count: number; empty: string; chips?: boolean; children: ReactNode[] }) {
   return (
-    <div>
-      <Text size="xs" c="dimmed" mb={6}>{title}</Text>
-      <Group gap="sm">{children.length ? children : <Text size="sm" c="dimmed">None</Text>}</Group>
-    </div>
+    <section className="side-facet">
+      <h3>{title}<span className="tabular">{count}</span></h3>
+      {children.length === 0 ? <p className="side-quiet">{empty}</p>
+        : chips ? <div className="side-chips">{children}</div> : <ul className="side-list">{children}</ul>}
+    </section>
   );
 }
