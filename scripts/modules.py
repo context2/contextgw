@@ -219,11 +219,23 @@ def resolve(requirements: list[str], platform: str, python: str) -> dict[str, st
     return {re.sub(r"[-_.]+", "-", i["metadata"]["name"]).lower(): i["metadata"]["version"] for i in found}
 
 
-def hashes(package: str, version: str) -> list[str]:
-    """The sha256 of every file PyPI has for one version of a package."""
+@functools.cache
+def hashes(package: str, version: str, attempts: int = 5) -> list[str]:
+    """The sha256 of every file PyPI has for one version of a package, retried since one slow request fails a build."""
+    import time
+
     import httpx
-    files = httpx.get(f"{PYPI}/{package}/{version}/json", timeout=30).raise_for_status().json()["urls"]
-    return sorted(f["digests"]["sha256"] for f in files)
+    for attempt in range(attempts):
+        try:
+            files = httpx.get(f"{PYPI}/{package}/{version}/json", timeout=30).raise_for_status().json()["urls"]
+            return sorted(f["digests"]["sha256"] for f in files)
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            retry = isinstance(e, httpx.TransportError) or e.response.status_code >= 500
+            if not retry or attempt == attempts - 1:
+                raise
+            print(f"PyPI: {package} {version}: {type(e).__name__}, retrying", file=sys.stderr)
+            time.sleep(2 ** attempt)
+    raise AssertionError("unreachable")
 
 
 def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes) -> dict:
