@@ -64,6 +64,9 @@ class FakeIdp:
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
                 if self.path == "/oauth2/authorize":
+                    if not self.headers.get("Authorization") or not self._app():  # a confidential client
+                        return self._send(401, {"error": "invalid_client",
+                                                "error_description": "Unsupported client authentication mechanism"})
                     if form.get("response_mode") != "direct" or form.get("client_id") != "app":
                         return self._send(400, {"error": "invalid_request"})
                     flow = str(uuid.uuid4())

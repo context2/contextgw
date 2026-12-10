@@ -173,7 +173,8 @@ def _agent_token(s: dict, agent_id: str, secret: str) -> dict:
     the authorize endpoint, answer it with the credentials, and exchange the code for the agent's token."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    started = _call("POST", s["authorize_url"], attempts=1, headers={"Accept": "application/json"}, data={
+    started = _call("POST", s["authorize_url"], attempts=1, headers={"Accept": "application/json"},
+                    auth=(s["client_id"], s["client_secret"]), data={  # a confidential client authenticates here too
         "client_id": s["client_id"], "response_type": "code", "redirect_uri": s["redirect_uri"],
         "scope": s.get("agent_scope") or "openid", "response_mode": "direct", "code_challenge": challenge,
         "code_challenge_method": "S256"})
