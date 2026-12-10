@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The containerd deploy sets each pod's cgroup parent to match containerd's cgroup driver (`contextgw.slice` with systemd,
+  `/contextgw` with cgroupfs), so crictl no longer warns that `cgroup_parent is not set`.
+
 ## [0.1.5] - 2026-12-10
 
 ### Changed

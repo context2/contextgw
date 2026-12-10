@@ -20,14 +20,22 @@ for tool in crictl jq curl; do
   command -v "$tool" >/dev/null || { echo "$tool is not installed; see deploy/containerd/README.md"; exit 1; }
 done
 work=$(mktemp -d)
+# The pods' cgroup parent, in the form containerd's cgroup driver expects; none if it does not say
+driver=$(crictl runtime-config -o json 2>/dev/null | jq -r '.linux.cgroupDriver // empty' 2>/dev/null || true)
+[ -n "$driver" ] || driver=$(crictl info -o json 2>/dev/null | jq -r '[.. | .SystemdCgroup? | booleans] | if . == [] then empty elif .[0] then "SYSTEMD" else "CGROUPFS" end' 2>/dev/null || true)
+case "$driver" in
+  SYSTEMD) cgroup_parent=contextgw.slice ;;
+  CGROUPFS) cgroup_parent=/contextgw ;;
+  *) cgroup_parent="" ;;
+esac
 trap 'rm -rf "$work"' EXIT
 
 # pod_config <name> <app label> <log directory> [annotations json]: a host-network pod (mode 2), so no CNI is needed
 pod_config() {
-  jq -n --arg name "$1" --arg app "$2" --arg logdir "$3" --argjson annotations "${4:-{\}}" '{
+  jq -n --arg name "$1" --arg app "$2" --arg logdir "$3" --argjson annotations "${4:-{\}}" --arg cgroup "$cgroup_parent" '{
     metadata: {name: $name, namespace: "contextgw", uid: ($name + "-" + (now | tostring))},
     labels: {app: $app}, annotations: $annotations, log_directory: $logdir,
-    linux: {security_context: {namespace_options: {network: 2}}}
+    linux: ({security_context: {namespace_options: {network: 2}}} + if $cgroup == "" then {} else {cgroup_parent: $cgroup} end)
   }'
 }
 
