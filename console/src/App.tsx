@@ -51,8 +51,8 @@ export default function App() {
   const [signedIn, setSignedIn] = useState(session.active());
   useEffect(() => {
     const out = () => setSignedIn(false);
-    window.addEventListener('cx:signout', out);
-    return () => window.removeEventListener('cx:signout', out);
+    window.addEventListener('contextgw:signout', out);
+    return () => window.removeEventListener('contextgw:signout', out);
   }, []);
   return signedIn ? <Console /> : <SignIn onSignedIn={() => setSignedIn(true)} />;
 }

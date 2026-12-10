@@ -4,8 +4,8 @@
 import json
 from pathlib import Path
 
-from cx.core import plugins
-from cx.extensions.console import OTHER_MODULES, PLUGIN_INFO
+from contextgw.core import plugins
+from contextgw.extensions.console import OTHER_MODULES, PLUGIN_INFO
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "website" / "src" / "data" / "catalog.json"

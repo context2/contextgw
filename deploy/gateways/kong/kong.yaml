@@ -1,7 +1,7 @@
 # Kong (DB-less, open source): proxies REST and MCP; Authorization is forwarded as-is.
 _format_version: "3.0"
 services:
-  - name: cx
+  - name: contextgw
     url: http://provider:8080
     routes:
       - name: rest

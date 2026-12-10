@@ -7,9 +7,9 @@ from xml.etree import ElementTree
 
 import httpx
 
-from cx.core.model import SourceDocument
-from cx.providers.base import HttpConnector, document, title
-from cx.providers.resilience import public_url
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import HttpConnector, document, title
+from contextgw.providers.resilience import public_url
 
 
 class SitemapConnector(HttpConnector):

@@ -3,9 +3,9 @@
 
 from collections.abc import Iterator
 
-from cx.core.model import SourceDocument
-from cx.providers.base import HttpConnector, document
-from cx.providers.resilience import request
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import HttpConnector, document
+from contextgw.providers.resilience import request
 
 
 class NotionConnector(HttpConnector):

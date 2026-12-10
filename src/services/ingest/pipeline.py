@@ -8,18 +8,18 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from cx.api.v1.schemas import IngestRequest
-from cx.core import plugins
-from cx.core.config import Config, Space
-from cx.core.model import ISO, Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
-from cx.db.crud import BaseStore
-from cx.db.models import configure, index_text
-from cx.guardrails.content import SecretsRedaction, guard
-from cx.providers.base import sha256
-from cx.providers.files import FilesConnector
-from cx.providers.resilience import public_url
+from contextgw.api.v1.schemas import IngestRequest
+from contextgw.core import plugins
+from contextgw.core.config import Config, Space
+from contextgw.core.model import ISO, Chunk, Chunker, Connector, Embedder, Parser, SourceDocument
+from contextgw.db.crud import BaseStore
+from contextgw.db.models import configure, index_text
+from contextgw.guardrails.content import SecretsRedaction, guard
+from contextgw.providers.base import sha256
+from contextgw.providers.files import FilesConnector
+from contextgw.providers.resilience import public_url
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 BATCH = 256  # chunks per embedding call and write
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

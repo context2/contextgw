@@ -47,7 +47,7 @@ The token must carry a grant listed in `admin` (default `group:admins`):
 
 ### Everything is denied
 
-If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL points to the decision (the image uses `http://127.0.0.1:8181/v1/data/cx/allow`), and that the agent is not in `blocked_agents`. The policy decisions appear in the audit record under `policy`.
+If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL points to the decision (the image uses `http://127.0.0.1:8181/v1/data/contextgw/allow`), and that the agent is not in `blocked_agents`. The policy decisions appear in the audit record under `policy`.
 
 ## Search
 

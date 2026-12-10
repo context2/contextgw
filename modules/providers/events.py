@@ -10,12 +10,12 @@ import logging
 
 from pydantic import ValidationError
 
-from cx.api.v1.schemas import IngestRequest
-from cx.core.model import CXError
-from cx.services.context import Context
+from contextgw.api.v1.schemas import IngestRequest
+from contextgw.core.model import ContextgwError
+from contextgw.services.context import Context
 
 INGEST, AUDIT = "cx.ingest", "cx.audit"
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 
 def cloudevent(line: dict) -> dict[str, str]:
@@ -32,17 +32,17 @@ def apply(ctx: Context, payload: bytes) -> dict:
             data = data["data"]
         space_id, op = data.get("space_id"), data.pop("op", "upsert")
         if space_id not in ctx.cfg.spaces:
-            raise CXError("invalid_request", f"unknown space '{space_id}'")
+            raise ContextgwError("invalid_request", f"unknown space '{space_id}'")
         if op == "delete":
             with ctx.pipeline.lock:
                 return {"deleted": ctx.store.delete_document(space_id, data["document_id"]) > 0}
         if op != "upsert":
-            raise CXError("invalid_request", f"unknown op '{op}'")
+            raise ContextgwError("invalid_request", f"unknown op '{op}'")
         return {"chunks": ctx.pipeline.push(IngestRequest.model_validate(data), source="nats")}
-    except CXError as e:
+    except ContextgwError as e:
         return e.body()
     except (ValueError, KeyError, ValidationError) as e:
-        return CXError("invalid_request", str(e)).body()
+        return ContextgwError("invalid_request", str(e)).body()
 
 
 class NatsEvents:
@@ -60,10 +60,10 @@ class NatsEvents:
         async def on_error(e: Exception) -> None:
             log.warning("NATS %s: %s", self.url, e)
 
-        self.nc = await nats.connect(self.url, name="cx", connect_timeout=2, reconnect_time_wait=2,
+        self.nc = await nats.connect(self.url, name="contextgw", connect_timeout=2, reconnect_time_wait=2,
                                      max_reconnect_attempts=-1, error_cb=on_error)
         loop = asyncio.get_running_loop()
-        await self.nc.subscribe(INGEST, queue="cx", cb=self._on_ingest)
+        await self.nc.subscribe(INGEST, queue="contextgw", cb=self._on_ingest)
         # Audit records are written from worker threads; hand them to the event loop.
         self.ctx.on_audit = lambda line: asyncio.run_coroutine_threadsafe(
             self.nc.publish(AUDIT, json.dumps(line).encode(), headers=cloudevent(line)), loop)

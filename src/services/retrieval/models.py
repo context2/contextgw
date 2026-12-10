@@ -4,11 +4,11 @@
 import importlib.util
 import logging
 
-from cx.core import plugins
-from cx.core.config import Config
-from cx.core.model import Embedder
+from contextgw.core import plugins
+from contextgw.core.config import Config
+from contextgw.core.model import Embedder
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 
 DEFAULT_MODEL = "Xenova/bge-small-en-v1.5"  # bge-small-en-v1.5 as int8 ONNX: 34 MB

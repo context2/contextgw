@@ -4,14 +4,14 @@ retries and a circuit breaker."""
 
 import httpx
 
-from cx.core.config import Config
-from cx.core.model import CXError
-from cx.providers.resilience import CircuitOpen, request
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError
+from contextgw.providers.resilience import CircuitOpen, request
 
 
 def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
     if not cfg.llm_upstream:
-        raise CXError("unavailable", "this feature needs llm.upstream in values.yaml")
+        raise ContextgwError("unavailable", "this feature needs llm.upstream in values.yaml")
     headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
     body = {"model": cfg.llm_model, "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
@@ -19,9 +19,9 @@ def chat(cfg: Config, system: str, user: str, max_tokens: int = 300) -> str:
         r = request("POST", f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=60)
         return r.json()["choices"][0]["message"]["content"].strip()
     except CircuitOpen as e:
-        raise CXError("unavailable", f"LLM call skipped: {e}") from None
+        raise ContextgwError("unavailable", f"LLM call skipped: {e}") from None
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as e:
-        raise CXError("unavailable", f"LLM call failed: {type(e).__name__}") from None
+        raise ContextgwError("unavailable", f"LLM call failed: {type(e).__name__}") from None
 
 
 class LlmPlugin:

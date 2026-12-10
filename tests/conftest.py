@@ -14,23 +14,23 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.core import config
-from cx.core.model import Principal
-from cx.db.crud import open_store, terms
-from cx.gateway.main import build_app
-from cx.guardrails import identity as security
-from cx.providers import resilience
-from cx.providers.resilience import Breaker
-from cx.providers.sql import scratch
-from cx.services.context import Context
-from cx.services.ingest.pipeline import sync
+from contextgw.core import config
+from contextgw.core.model import Principal
+from contextgw.db.crud import open_store, terms
+from contextgw.gateway.main import build_app
+from contextgw.guardrails import identity as security
+from contextgw.providers import resilience
+from contextgw.providers.resilience import Breaker
+from contextgw.providers.sql import scratch
+from contextgw.services.context import Context
+from contextgw.services.ingest.pipeline import sync
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Module wheels install these files as the `cxmodules` package, so tests import them under that name.
-_cxmodules = importlib.machinery.ModuleSpec("cxmodules", None, is_package=True)
-_cxmodules.submodule_search_locations = [str(ROOT / "modules" / "connectors")]
-sys.modules["cxmodules"] = importlib.util.module_from_spec(_cxmodules)
+# Module wheels install these files as the `modules` package, so tests import them under that name.
+_modules = importlib.machinery.ModuleSpec("modules", None, is_package=True)
+_modules.submodule_search_locations = [str(ROOT / "modules" / "connectors")]
+sys.modules["modules"] = importlib.util.module_from_spec(_modules)
 
 DEV = Principal("dev-assistant", None, ("group:engineering",))
 SECURITY = Principal("sec-assistant", None, ("group:engineering", "group:security"))
@@ -52,7 +52,7 @@ def cfg(tmp_path):
                       embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
                       rate_store=None, cache_store=None,  # in process unless a test opts into Valkey
                       memory_on_flag="store",  # tests opt into rejection
-                      console_spaces_file=str(tmp_path / "console.yaml"),  # never the repository's .cx
+                      console_spaces_file=str(tmp_path / "console.yaml"),  # never the repository's .contextgw
                       console_uploads_dir=str(tmp_path / "uploads"))
 
 

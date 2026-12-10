@@ -1,15 +1,16 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The connector SDK that marketplace modules build on (cx.providers.base) keeps its shape. If one of these fails on
-purpose, the change is breaking for published modules: give modules/marketplace.toml a new `requires_cx` range."""
+"""The connector SDK that marketplace modules build on (contextgw.providers.base) keeps its shape. If one of these fails
+on purpose, the change is breaking for published modules: give modules/marketplace.toml a new `requires_contextgw`
+range."""
 import inspect
 
-from cx.providers import base
+from contextgw.providers import base
 
 SIGNATURES = {
     "basic_auth": "(user: str, secret: str) -> dict",
     "document": "(connector, document_id: str, name: str, body: str | bytes, content_type: str, url: str, "
                 "updated: str | None = None, version: str | None = None, acl: dict | None = None) -> "
-                "cx.core.model.SourceDocument",
+                "contextgw.core.model.SourceDocument",
     "iso": "(ts: float) -> str",
     "mapped_grants": "(mapping: dict, *keys) -> list[str]",
     "sha256": "(data: bytes) -> str",

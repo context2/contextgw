@@ -2,8 +2,8 @@
 """Content guardrails beyond secrets and PII: hidden text, markup, exfiltration links, denylist and wider patterns."""
 import pytest
 
-from cx.core import plugins
-from cx.guardrails.content import (
+from contextgw.core import plugins
+from contextgw.guardrails.content import (
     Denylist,
     ExfiltrationLinks,
     InvisibleText,

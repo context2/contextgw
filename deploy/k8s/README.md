@@ -59,5 +59,5 @@ The group must match `admin:` in `values.yaml`. See [Tokens](../../docs/website/
 
 ## Policy
 
-The image carries `deploy/opa/cx.rego` and `deploy/opa/data.json`. To change them, edit and rebuild the image, or mount
+The image carries `deploy/opa/contextgw.rego` and `deploy/opa/data.json`. To change them, edit and rebuild the image, or mount
 your own over `/etc/contextgw/opa`.

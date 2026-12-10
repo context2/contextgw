@@ -5,10 +5,10 @@ segments are not mapped is skipped."""
 import logging
 from collections.abc import Iterator
 
-from cx.core.model import SourceDocument
-from cx.providers.base import HttpConnector, basic_auth, document, mapped_grants, source_acl
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import HttpConnector, basic_auth, document, mapped_grants, source_acl
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 
 class ZendeskConnector(HttpConnector):

@@ -62,10 +62,10 @@ Only a literal `{"result": true}` allows. An error, timeout or any other answer 
 
 ## The bundled policy
 
-`deploy/opa/cx.rego`:
+`deploy/opa/contextgw.rego`:
 
 ```rego
-package cx
+package contextgw
 
 import rego.v1
 
@@ -84,19 +84,19 @@ denied if {
 Edit the lists in `deploy/opa/data.json`:
 
 ```json
-{"cx": {"blocked_agents": ["rogue-bot"], "read_only_spaces": ["company"]}}
+{"contextgw": {"blocked_agents": ["rogue-bot"], "read_only_spaces": ["company"]}}
 ```
 
 Add your own deny rules in the Rego. The image runs OPA on `127.0.0.1` with these files, or run it by hand:
 
 ```bash
-opa run --server --addr=127.0.0.1:8181 deploy/opa/cx.rego deploy/opa/data.json
-export OPA_URL=http://127.0.0.1:8181/v1/data/cx/allow
+opa run --server --addr=127.0.0.1:8181 deploy/opa/contextgw.rego deploy/opa/data.json
+export OPA_URL=http://127.0.0.1:8181/v1/data/contextgw/allow
 ```
 
 Restart OPA after editing the files, unless you run it with a watch option.
 
-In the image the policies are at `/etc/contextgw/opa`. To change them in Compose or on Kubernetes, rebuild the image, or mount your own `cx.rego` and `data.json` over `/etc/contextgw/opa` and restart the container. To use an external OPA instead, set `OPA_URL`.
+In the image the policies are at `/etc/contextgw/opa`. To change them in Compose or on Kubernetes, rebuild the image, or mount your own `contextgw.rego` and `data.json` over `/etc/contextgw/opa` and restart the container. To use an external OPA instead, set `OPA_URL`.
 
 ## Your own policy
 

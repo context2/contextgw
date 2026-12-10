@@ -3,7 +3,7 @@
   "kind": "RestApi",
   "metadata": { "name": "context-rest-v1" },
   "spec": {
-    "displayName": "cx",
+    "displayName": "contextgw",
     "version": "v1",
     "context": "/cx/v1",
     "upstream": { "main": { "url": "http://provider:8080/cx/v1" } },

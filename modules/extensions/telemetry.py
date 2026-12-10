@@ -3,8 +3,8 @@
 trace id and a span id. Exporting is what `telemetry.otlp_endpoint` turns on; without one, traces stay in-process.
 
 - Spans join the caller's trace through W3C Trace Context (`traceparent`, `tracestate`).
-- Each audit record carries its span's trace and span ids, and is emitted as an OTel log event (`cx.audit`) in that
-  trace, so a collector holds the audit trail beside the traces it explains.
+- Each audit record carries its span's trace and span ids, and is emitted as an OTel log event (`contextgw.audit`)
+  in that trace, so a collector holds the audit trail beside the traces it explains.
 - The latest spans stay in memory for the console's trace view: each replica keeps the ones it handled."""
 
 import threading
@@ -16,8 +16,8 @@ from opentelemetry._logs import SeverityNumber
 from opentelemetry.sdk.trace import SpanProcessor
 from opentelemetry.trace import StatusCode
 
-_tracer = trace.get_tracer("cx")
-_events = _logs.get_logger("cx.audit")
+_tracer = trace.get_tracer("contextgw")
+_events = _logs.get_logger("contextgw.audit")
 
 
 def span(name: str, **attributes):
@@ -38,12 +38,12 @@ def audit(record: dict) -> None:
     attributes = {}
     for key, value in record.items():
         if key == "policy":
-            attributes["cx.policy.allow"] = value["allow"]
-            attributes["cx.policy.deny"] = value["deny"]
+            attributes["contextgw.policy.allow"] = value["allow"]
+            attributes["contextgw.policy.deny"] = value["deny"]
         elif key not in ("ts", "trace_id", "span_id") and value is not None:
-            attributes[f"cx.{key}"] = value
+            attributes[f"contextgw.{key}"] = value
     failed = "error" in record
-    _events.emit(event_name="cx.audit", body=record["op"], attributes=attributes,
+    _events.emit(event_name="contextgw.audit", body=record["op"], attributes=attributes,
                  severity_number=SeverityNumber.WARN if failed else SeverityNumber.INFO,
                  severity_text="WARN" if failed else "INFO")
 
@@ -114,7 +114,7 @@ def trace_spans(trace_id: str) -> list[dict]:
 _ready = False
 
 
-def setup(endpoint: str | None, service: str = "cx") -> None:
+def setup(endpoint: str | None, service: str = "contextgw") -> None:
     """Trace every operation, so each one has real trace and span ids; export spans and audit events over OTLP when
     an endpoint is configured. The providers are global, so only the first call sets them."""
     global _ready

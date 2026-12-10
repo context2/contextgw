@@ -18,17 +18,17 @@ from typing import Annotated, Literal
 
 from pydantic import StringConstraints, model_validator
 
-from cx.api.v1 import schemas as rq
-from cx.core import plugins
-from cx.core.config import Config, resolve_env
-from cx.core.model import CXError
-from cx.db.models import index_text
-from cx.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
-from cx.services.context import Context, operation
-from cx.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version
-from cx.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_MODEL, DEFAULT_RERANKER, auto
+from contextgw.api.v1 import schemas as rq
+from contextgw.core import plugins
+from contextgw.core.config import Config, resolve_env
+from contextgw.core.model import ContextgwError
+from contextgw.db.models import index_text
+from contextgw.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
+from contextgw.services.context import Context, operation
+from contextgw.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version
+from contextgw.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_MODEL, DEFAULT_RERANKER, auto
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 KEY = "models"
 KEEP = "keep"  # the API key field's value for "leave it as it is", since the console never sees it
 ModelId = Annotated[str, StringConstraints(pattern=r"^[\w.\-/]{1,200}$")]  # a model hub id or a local folder
@@ -165,13 +165,14 @@ def _configure(cfg: Config, s: dict) -> None:
 def _needs(s: dict) -> None:
     chosen = {s["embedder"], s["reranker"]}
     if "default" in chosen and not importlib.util.find_spec("onnxruntime"):
-        raise CXError("invalid_request", "the default models need the onnx module; install it first")
+        raise ContextgwError("invalid_request", "the default models need the onnx module; install it first")
     if "custom" in chosen and not importlib.util.find_spec("sentence_transformers"):
-        raise CXError("invalid_request", "custom models need the vector module; install it first")
+        raise ContextgwError("invalid_request", "custom models need the vector module; install it first")
     if s["tokenizer"] == "tiktoken" and not importlib.util.find_spec("tiktoken"):
-        raise CXError("invalid_request", "exact token counts need the tiktoken module; install it first")
+        raise ContextgwError("invalid_request", "exact token counts need the tiktoken module; install it first")
     if s.get("parsing") == "docling" and not importlib.util.find_spec("docling"):
-        raise CXError("invalid_request", "Docling in the gateway needs the docling module; or use a docling-serve URL")
+        raise ContextgwError("invalid_request",
+                             "Docling in the gateway needs the docling module; or use a docling-serve URL")
 
 
 def _apply(ctx: Context, s: dict) -> bool:
@@ -185,7 +186,7 @@ def _apply(ctx: Context, s: dict) -> bool:
                  for kind in ("reranker", "tokenizer", "rewriter", "memory", "contextualizer", "extractor",
                               "summarizer")}
     except Exception as e:  # a model that will not load, or a missing extra
-        raise CXError("invalid_request", f"cannot use these models: {type(e).__name__}: {e}"[:300]) from None
+        raise ContextgwError("invalid_request", f"cannot use these models: {type(e).__name__}: {e}"[:300]) from None
     pipeline, cfg = ctx.pipeline, ctx.cfg
     before = pipeline.version
     _configure(cfg, s)
@@ -250,7 +251,7 @@ def preload(cfg: Config) -> None:
     try:
         _needs(saved)
         _configure(cfg, saved)
-    except CXError as e:
+    except ContextgwError as e:
         log.warning("saved model settings not applied: %s", e.message)
 
 

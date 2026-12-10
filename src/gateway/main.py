@@ -6,25 +6,25 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
-import cx.extensions.telemetry as telemetry
-from cx.api.mcp import build_mcp, protect
-from cx.api.openapi import create_app
-from cx.api.v1.dependencies import caller
-from cx.api.v1.routes import rest_router
-from cx.core.config import Config
-from cx.db.crud import open_store
-from cx.gateway.routes import gateway_router
-from cx.services.context import Context
-from cx.services.retrieval.models import load_embedder
+import contextgw.extensions.telemetry as telemetry
+from contextgw.api.mcp import build_mcp, protect
+from contextgw.api.openapi import create_app
+from contextgw.api.v1.dependencies import caller
+from contextgw.api.v1.routes import rest_router
+from contextgw.core.config import Config
+from contextgw.db.crud import open_store
+from contextgw.gateway.routes import gateway_router
+from contextgw.services.context import Context
+from contextgw.services.retrieval.models import load_embedder
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 
 def build_app(cfg: Config) -> FastAPI:
-    from cx.extensions import marketplace
-    marketplace.verify()  # installed modules this version of cx does not fit are never loaded
+    from contextgw.extensions import marketplace
+    marketplace.verify()  # installed modules this version of contextgw does not fit are never loaded
     if cfg.console_enabled:  # settings saved in the console replace the starting ones, before anything is built
-        from cx.extensions import console
+        from contextgw.extensions import console
         console.preload(cfg)
     embedder = load_embedder(cfg)
     store = open_store(cfg, embedder and embedder.dimensions)
@@ -51,7 +51,7 @@ def build_app(cfg: Config) -> FastAPI:
             events = None  # NATS, when configured; connecting runs in the background so startup never waits
             connecting = None
             if cfg.nats:
-                from cx.providers.events import NatsEvents
+                from contextgw.providers.events import NatsEvents
                 events = NatsEvents(ctx, cfg.nats)
                 connecting = asyncio.create_task(events.start())
             yield
@@ -69,7 +69,7 @@ def build_app(cfg: Config) -> FastAPI:
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
     if cfg.console_enabled:  # the web console module: admin endpoints and the UI at /console
-        from cx.extensions import console
+        from contextgw.extensions import console
         console.mount(app, ctx, P)
     # Mounted last so REST routes match first; the MCP app serves /mcp.
     app.mount("/", protect(mcp_app, cfg))

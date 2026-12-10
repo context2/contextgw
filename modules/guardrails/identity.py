@@ -15,9 +15,9 @@ import httpx
 import jwt
 from joserfc.jwk import RSAKey
 
-from cx.core.config import Config
-from cx.core.model import CXError, Principal
-from cx.providers.resilience import CircuitOpen, request
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.providers.resilience import CircuitOpen, request
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # asymmetric only: no `none`, no HMAC confusion
 GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and roles, never agents, users or owners
@@ -154,7 +154,7 @@ def _scopes(claims: dict) -> tuple[str, ...]:
 
 def authenticate(authorization: str | None, cfg: Config) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise CXError("unauthenticated", "missing bearer token")
+        raise ContextgwError("unauthenticated", "missing bearer token")
     token = authorization[7:].strip()
     try:
         claims = _decode(token, cfg)
@@ -162,7 +162,7 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
             raise jwt.InvalidTokenError("token revoked")
         return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
-        raise CXError("unauthenticated", f"invalid token: {e}") from None
+        raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
 
 
 # Development identity provider: a local RSA key and JWKS for offline use.

@@ -15,14 +15,14 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
-from cx.api.v1 import schemas as rq
-from cx.core.config import resolve_env
-from cx.core.model import CXError
-from cx.extensions.console_spaces import Grant, Secret, save_setting, setting
-from cx.guardrails.identity import authenticate
-from cx.guardrails.request import RateLimiter
-from cx.providers.resilience import public_url
-from cx.services.context import Context, operation
+from contextgw.api.v1 import schemas as rq
+from contextgw.core.config import resolve_env
+from contextgw.core.model import ContextgwError
+from contextgw.extensions.console_spaces import Grant, Secret, save_setting, setting
+from contextgw.guardrails.identity import authenticate
+from contextgw.guardrails.request import RateLimiter
+from contextgw.providers.resilience import public_url
+from contextgw.services.context import Context, operation
 
 KEY = "security"
 KEEP = "keep"  # the webhook secret field's value for "leave it as it is", since the console never sees it
@@ -90,7 +90,7 @@ def _apply(ctx: Context, s: dict) -> None:
     try:
         limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"], cfg.user_rate_per_minute)
     except Exception as e:  # a missing extra, or a store it cannot reach
-        raise CXError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
+        raise ContextgwError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
     cfg.issuer, cfg.audience, cfg.jwks = s["issuer"], s["audience"], _keys(s["jwks"])
     cfg.admin = list(s["admin"])
     cfg.rate_per_minute, cfg.tokens_per_day, cfg.rate_store = s["rate_per_minute"], s["tokens_per_day"], rate_store
@@ -105,11 +105,13 @@ def check_lockout(ctx: Context, s: SecuritySettings, authorization: str | None) 
     trial = replace(ctx.cfg, issuer=s.issuer, audience=s.audience, jwks=_keys(s.jwks), admin=list(s.admin))
     try:
         p = authenticate(authorization, trial)
-    except CXError:
-        raise CXError("invalid_request", "your own token would be refused with this issuer, audience and key set; "
+    except ContextgwError:
+        raise ContextgwError("invalid_request",
+                             "your own token would be refused with this issuer, audience and key set; "
                       "change them so you can still sign in") from None
     if not p.can(trial.admin):
-        raise CXError("invalid_request", "you would lose admin access; keep a grant you hold in the admin grants")
+        raise ContextgwError("invalid_request",
+                             "you would lose admin access; keep a grant you hold in the admin grants")
 
 
 @operation(SecuritySettings)
@@ -134,5 +136,5 @@ def load(ctx: Context) -> None:
     if saved:
         try:
             _apply(ctx, saved)
-        except CXError as e:
-            logging.getLogger("cx").warning("saved guardrail settings not applied: %s", e.message)
+        except ContextgwError as e:
+            logging.getLogger("contextgw").warning("saved guardrail settings not applied: %s", e.message)

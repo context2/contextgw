@@ -12,10 +12,10 @@ import statistics
 import time
 from dataclasses import replace
 
-from cx.core import config
-from cx.core.model import Chunk
-from cx.db.crud import open_store
-from cx.providers.sql import scratch
+from contextgw.core import config
+from contextgw.core.model import Chunk
+from contextgw.db.crud import open_store
+from contextgw.providers.sql import scratch
 
 WORDS = [f"term{i}" for i in range(5000)]
 DIMS = 64

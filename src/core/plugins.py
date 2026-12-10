@@ -3,9 +3,9 @@
 a `type` and constructor options ({"type": "github", "repo": "org/docs"}). Third-party plugins need no registration.
 
 marketplace.toml describes every marketplace module. A code module's plugins are registered here by name, so
-configuration, the console and the catalogue know them, but their code is the `cxmodules` package that only the module
+configuration, the console and the catalogue know them, but their code is the `modules` package that only the module
 installs; loading one that is not installed says which module to install. Modules not in marketplace.toml add plugins
-through the `cx.plugins` entry point group ("kind.name = package.module:Class")."""
+through the `contextgw.plugins` entry point group ("kind.name = package.module:Class")."""
 
 import importlib
 import importlib.metadata
@@ -14,7 +14,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-import cx
+import contextgw
 
 
 class NotInstalled(ImportError):
@@ -23,12 +23,12 @@ class NotInstalled(ImportError):
 
 def _names(module: str, **classes: str) -> dict[str, str]:
     """Built-in plugin names (underscores read as hyphens) mapped to classes in one module."""
-    return {name.replace("_", "-"): f"cx.{module}:{cls}" for name, cls in classes.items()}
+    return {name.replace("_", "-"): f"contextgw.{module}:{cls}" for name, cls in classes.items()}
 
 
 def catalog() -> dict:
-    """marketplace.toml: in the cx package once installed, in modules/ beside src/ in a checkout."""
-    found = next(Path(p) / "marketplace.toml" for p in cx.__path__ if (Path(p) / "marketplace.toml").exists())
+    """marketplace.toml: in the contextgw package once installed, in modules/ beside src/ in a checkout."""
+    found = next(Path(p) / "marketplace.toml" for p in contextgw.__path__ if (Path(p) / "marketplace.toml").exists())
     return tomllib.loads(found.read_text())
 
 
@@ -40,7 +40,7 @@ BLOCKED: dict[str, str] = {}  # module -> why its code may not be loaded here (i
 
 def _code(kind: str) -> dict[str, str]:
     """A kind's plugins whose code is in a code module."""
-    return {plugin.split(":")[1]: f"cxmodules.{name.replace('-', '_')}:{cls}" for name, m in MODULES.items()
+    return {plugin.split(":")[1]: f"modules.{name.replace('-', '_')}:{cls}" for name, m in MODULES.items()
             if isinstance(m["provides"], dict)
             for plugin, cls in m["provides"].items() if plugin.startswith(kind + ":")}
 
@@ -82,7 +82,7 @@ def load(kind: str, spec: str | dict | None, **context: Any) -> Any:
         return None
     options = {"type": spec} if isinstance(spec, str) else dict(spec)
     name = options.pop("type")
-    found = importlib.metadata.entry_points(group="cx.plugins", name=f"{kind}.{name}")
+    found = importlib.metadata.entry_points(group="contextgw.plugins", name=f"{kind}.{name}")
     target = BUILTIN[kind].get(name) or next((e.value for e in found), name)
     if ":" not in target:
         raise ValueError(f"unknown {kind} '{name}'; use one of {sorted(BUILTIN[kind])}, install a module that "

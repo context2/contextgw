@@ -9,10 +9,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from cx.core.model import Chunk, CXError, Principal
-from cx.guardrails.authorization import OpaPolicy
-from cx.services.memory import SPACE as MEMORY
-from cx.services.retrieval.tables import table_name
+from contextgw.core.model import Chunk, ContextgwError, Principal
+from contextgw.guardrails.authorization import OpaPolicy
+from contextgw.services.memory import SPACE as MEMORY
+from contextgw.services.retrieval.tables import table_name
 
 from ..conftest import DEV, OUTSIDER, SECURITY, HashEmbedder
 from ..test_api.test_mcp import server_url  # noqa: F401  (fixture)
@@ -27,8 +27,8 @@ def docs(out: dict) -> set[str]:
     return {r["document_id"] for r in out["results"]}
 
 
-def denied(call, code: str = "forbidden") -> CXError:
-    with pytest.raises(CXError) as e:
+def denied(call, code: str = "forbidden") -> ContextgwError:
+    with pytest.raises(ContextgwError) as e:
         call()
     assert e.value.code == code, e.value.message
     return e.value
@@ -160,7 +160,7 @@ def opa():
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/v1/data/cx/allow", state
+    yield f"http://127.0.0.1:{server.server_port}/v1/data/contextgw/allow", state
     server.shutdown()
 
 
@@ -179,7 +179,7 @@ def test_opa_timeouts_and_outages_deny(opa):
     url, state = opa
     state["delay"] = 0.5
     assert OpaPolicy(url, timeout=0.1).allows(DEV, "engineering", "read") is False
-    assert OpaPolicy("http://127.0.0.1:9/v1/data/cx/allow").allows(DEV, "engineering", "read") is False
+    assert OpaPolicy("http://127.0.0.1:9/v1/data/contextgw/allow").allows(DEV, "engineering", "read") is False
 
 
 def test_opa_failures_are_not_cached(opa):
@@ -192,7 +192,7 @@ def test_opa_failures_are_not_cached(opa):
 
 
 def test_opa_outage_denies_every_operation(cfg):
-    ctx = make_context(cfg, policy={"type": "opa", "url": "http://127.0.0.1:9/v1/data/cx/allow"})
+    ctx = make_context(cfg, policy={"type": "opa", "url": "http://127.0.0.1:9/v1/data/contextgw/allow"})
     assert ctx.list_spaces(DEV)["spaces"] == []
     assert ctx.search(DEV, {"query": "deploy"})["results"] == []
     denied(lambda: ctx.search(DEV, {"query": "deploy", "spaces": ["engineering"]}))
@@ -314,7 +314,7 @@ def test_cross_space_attempts(sctx):
     denied(lambda: sctx.graph(OUTSIDER, {"spaces": ["engineering"]}))
     denied(lambda: sctx.ask_table(OUTSIDER, {"question": "how many releases?", "spaces": ["engineering"]}))
     release_log = table_name("engineering", "release-log")
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.query_table(OUTSIDER, {"sql": f"SELECT * FROM {release_log}"})
     assert sctx.query_table(DEV, {"sql": f"SELECT COUNT(*) AS n FROM {release_log}"})["rows"]
 

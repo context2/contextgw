@@ -8,11 +8,11 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.db.crud import open_store
-from cx.extensions.quality import evaluate, load_cases, passed, training_pairs
-from cx.gateway.main import build_app
-from cx.services.context import Context
-from cx.services.ingest.pipeline import sync
+from contextgw.db.crud import open_store
+from contextgw.extensions.quality import evaluate, load_cases, passed, training_pairs
+from contextgw.gateway.main import build_app
+from contextgw.services.context import Context
+from contextgw.services.ingest.pipeline import sync
 
 from ..conftest import DEV, OUTSIDER, ROOT, SECURITY, HashEmbedder
 
@@ -133,8 +133,8 @@ def test_training_pairs_come_from_sections(ctx, cfg):
 
 @pytest.mark.skipif(not os.environ.get("TRAIN_TEST"), reason="downloads a model; set TRAIN_TEST=1")
 def test_finetune_produces_a_loadable_model(ctx, cfg, tmp_path):
-    from cx.extensions.quality import finetune
-    from cx.models.embedders import SentenceEmbedder
+    from contextgw.extensions.quality import finetune
+    from contextgw.models.embedders import SentenceEmbedder
 
     out = finetune(training_pairs(ctx.store, list(cfg.spaces)), "sentence-transformers/all-MiniLM-L6-v2",
                    str(tmp_path / "model"), epochs=1, batch_size=4)

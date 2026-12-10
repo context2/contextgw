@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef, useState } from 'react';
 
-const CLAIMS = 'cx.console.claims';
+const CLAIMS = 'contextgw.console.claims';
 
 interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
 
@@ -21,7 +21,7 @@ export const session = {
   signOut: () => {
     sessionStorage.removeItem(CLAIMS);
     void fetch('/console/session', { method: 'DELETE' });
-    window.dispatchEvent(new Event('cx:signout'));
+    window.dispatchEvent(new Event('contextgw:signout'));
   },
 };
 

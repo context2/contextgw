@@ -5,10 +5,10 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core import plugins
-from cx.core.model import CXError
-from cx.models.openai import OpenAIEmbedder
-from cx.services.retrieval.models import load_embedder
+from contextgw.core import plugins
+from contextgw.core.model import ContextgwError
+from contextgw.models.openai import OpenAIEmbedder
+from contextgw.services.retrieval.models import load_embedder
 
 
 def vectors(n: int, dims: int = 4) -> dict:
@@ -52,7 +52,7 @@ def test_hyde_falls_back_when_the_llm_fails(cfg, stub):
 
 def test_failures_raise_without_leaking_the_key(cfg, stub):
     stub.routes["/v1/embeddings"] = (401, {}, json.dumps({"error": "bad key"}).encode())
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         OpenAIEmbedder(llm(cfg, stub)).embed(["text"])
     assert e.value.code == "unavailable" and "sk-test" not in e.value.message
 
@@ -63,6 +63,6 @@ def test_needs_an_endpoint(cfg):
 
 
 def test_loaded_by_name_with_the_config(cfg, stub):
-    assert plugins.BUILTIN["embedder"]["openai"] == "cx.models.openai:OpenAIEmbedder"
+    assert plugins.BUILTIN["embedder"]["openai"] == "contextgw.models.openai:OpenAIEmbedder"
     embedder = load_embedder(replace(llm(cfg, stub), embedder={"type": "openai", "dimensions": 512}))
     assert isinstance(embedder, OpenAIEmbedder) and embedder.dimensions == 512

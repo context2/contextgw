@@ -8,12 +8,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from cx.core.model import Chunk, CXError, Principal
-from cx.db.crud import open_store
-from cx.db.models import Analyzer, configure, diversify, terms
-from cx.services.context import Context
-from cx.services.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
-from cx.services.retrieval.models import load_embedder
+from contextgw.core.model import Chunk, ContextgwError, Principal
+from contextgw.db.crud import open_store
+from contextgw.db.models import Analyzer, configure, diversify, terms
+from contextgw.services.context import Context
+from contextgw.services.ingest.enrich import ConversationRewriter, LeadContextualizer, LinkExtractor
+from contextgw.services.retrieval.models import load_embedder
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 
@@ -66,7 +66,7 @@ def test_chunks_are_indexed_with_document_context(cfg):
 
 
 def test_lead_contextualizer():
-    from cx.core.model import SourceDocument
+    from contextgw.core.model import SourceDocument
     doc = SourceDocument("d", "Guide", b"", "text/markdown", {"read": ["*"]}, {}, "h")
     parsed = {"sections": [{"heading_path": ["Guide"], "text": "**Intro**: the [deploy](x) pipeline ships code."}]}
     assert LeadContextualizer().context(doc, parsed, "") == "Guide. Intro : the deploy x pipeline ships code."
@@ -225,7 +225,7 @@ def test_related_follows_the_graph(graph_cfg):
 
 
 def test_wiki_and_relative_links():
-    from cx.core.model import SourceDocument
+    from contextgw.core.model import SourceDocument
     doc = SourceDocument("guides/deploy", "Deploy", b"", "text/markdown", {}, {"related": ["faq"]}, "h")
     parsed = {"sections": [{"heading_path": ["Deploy"], "text": "[a](../ops/oncall.md) [[glossary]] [b](tips.md#x)"}]}
     assert LinkExtractor().extract(doc, parsed)["links"] == ["faq", "glossary", "guides/tips", "ops/oncall"]
@@ -242,7 +242,7 @@ def test_tables_follow_document_acls(cfg):
     ctx = fresh(cfg)
     assert [t["table"] for t in ctx.list_tables(DEV)["tables"]] == ["engineering__release_log"]
     assert ctx.list_tables(OUTSIDER)["tables"] == []
-    with pytest.raises(CXError, match="no such table"):
+    with pytest.raises(ContextgwError, match="no such table"):
         ctx.query_table(OUTSIDER, {"sql": "SELECT * FROM engineering__release_log"})
 
 
@@ -260,7 +260,7 @@ def test_sql_answers_exact_questions(cfg):
                                  "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r) "
                                  "SELECT count(*) FROM r"])
 def test_sql_is_read_only_and_bounded(cfg, sql):
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         fresh(cfg).query_table(DEV, {"sql": sql})
 
 
@@ -296,11 +296,11 @@ def test_text_to_sql(cfg, sql_model):
 
 
 def test_text_to_sql_needs_an_llm(cfg):
-    with pytest.raises(CXError, match="llm.upstream"):
+    with pytest.raises(ContextgwError, match="llm.upstream"):
         fresh(cfg).ask_table(DEV, {"question": "how many?"})
 
 
 def test_text_to_sql_hides_tables_from_outsiders(cfg, sql_model):
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         fresh(cfg, llm_upstream=sql_model).ask_table(Principal("random-bot"), {"question": "how many?"})
     assert e.value.code == "not_found"

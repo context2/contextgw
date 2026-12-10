@@ -3,14 +3,14 @@
 a marketplace for sites without internet access: build | check | bundle <folder> | upload | mirror <url> <folder>.
 
 modules/marketplace.toml describes every module. A module is an optional extra's requirements, its own code from
-modules/connectors/<name>.py, or both. Code ships only in its module's wheel, never in the cx wheel, so a gateway
+modules/connectors/<name>.py, or both. Code ships only in its module's wheel, never in the contextgw wheel, so a gateway
 runs it only after installing that module.
 
 Every build is recorded in modules/marketplace-builds.json (module -> version -> sha256), and a build whose content
 changed under a recorded version fails: published versions are immutable, so a change needs a new version. Uploading
 also locks each new version's dependencies: exact versions with the sha256 of every file PyPI has for them, resolved
-for each platform in marketplace.toml, without the packages cx itself needs. Gateways install modules from that lock
-with `pip --require-hashes --no-deps`."""
+for each platform in marketplace.toml, without the packages contextgw itself needs. Gateways install modules from
+that lock with `pip --require-hashes --no-deps`."""
 
 import base64
 import functools
@@ -38,11 +38,11 @@ EPOCH = (1980, 1, 1, 0, 0, 0)  # fixed timestamps keep wheels byte-for-byte repr
 
 
 def project(name: str) -> str:
-    return f"cx-module-{name}"
+    return f"contextgw-module-{name}"
 
 
 def wheel_name(name: str, version: str) -> str:
-    return f"cx_module_{name.replace('-', '_')}-{version}-py3-none-any.whl"
+    return f"contextgw_module_{name.replace('-', '_')}-{version}-py3-none-any.whl"
 
 
 def requirements(extra: str, extras: dict[str, list[str]], seen: frozenset = frozenset()) -> list[str]:
@@ -63,26 +63,27 @@ def requirements(extra: str, extras: dict[str, list[str]], seen: frozenset = fro
 def code(name: str) -> dict[str, str]:
     """The module's own code, as wheel paths to source: modules/connectors/<name with underscores>.py."""
     source = CODE / f"{name.replace('-', '_')}.py"
-    return {f"cxmodules/{source.name}": source.read_text()} if source.exists() else {}
+    return {f"modules/{source.name}": source.read_text()} if source.exists() else {}
 
 
-def wheel(name: str, version: str, requires: list[str], requires_cx: str,
+def wheel(name: str, version: str, requires: list[str], requires_contextgw: str,
           sources: dict[str, str] | None = None, about: dict | None = None) -> bytes:
     """A wheel with the module's code, if it has any, whose dependencies are the module's requirements, and a manifest
-    that describes it. A code module's plugins are also `cx.plugins` entry points, so a gateway can load them even when
-    its own marketplace.toml predates the module. cx itself is not a dependency: gateways check `requires_cx` before
-    installing, and naming `cx` here would let pip fetch an unrelated package of that name from PyPI."""
-    info = f"cx_module_{name.replace('-', '_')}-{version}.dist-info"
+    that describes it. A code module's plugins are also `contextgw.plugins` entry points, so a gateway can load them
+    even when its own marketplace.toml predates the module. contextgw itself is not a dependency: gateways check
+    `requires_contextgw` before installing, and naming `contextgw` here would let pip fetch an unrelated package of that
+    name from PyPI."""
+    info = f"contextgw_module_{name.replace('-', '_')}-{version}.dist-info"
     sources, about = sources or {}, about or {}
     provides = about.get("provides", [])
     manifest = {"name": name, "version": version, "title": about.get("title", name),
                 "description": about.get("description", ""), "provides": provides, "requires": requires,
-                "requires_cx": requires_cx, "code": sorted(sources)}
+                "requires_contextgw": requires_contextgw, "code": sorted(sources)}
     entry_points = {}
     if sources and isinstance(provides, dict):
-        module = f"cxmodules.{name.replace('-', '_')}"
+        module = f"modules.{name.replace('-', '_')}"
         lines = [f"{plugin.replace(':', '.')} = {module}:{cls}" for plugin, cls in sorted(provides.items())]
-        entry_points = {f"{info}/entry_points.txt": "[cx.plugins]\n" + "\n".join(lines) + "\n"}
+        entry_points = {f"{info}/entry_points.txt": "[contextgw.plugins]\n" + "\n".join(lines) + "\n"}
     files = {
         **sources,
         **entry_points,
@@ -90,8 +91,8 @@ def wheel(name: str, version: str, requires: list[str], requires_cx: str,
             "Metadata-Version: 2.1", f"Name: {project(name)}", f"Version: {version}",
             f"Summary: Context Gateway marketplace module: {name}", "License: Apache-2.0", "Requires-Python: >=3.11",
             *[f"Requires-Dist: {r}" for r in requires]]) + "\n",
-        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: cx-modules\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-        f"{info}/cx-module.json": json.dumps(manifest, indent=2) + "\n",
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: contextgw-modules\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        f"{info}/contextgw-module.json": json.dumps(manifest, indent=2) + "\n",
     }
     record = []
     buffer = io.BytesIO()
@@ -127,7 +128,7 @@ def build(record: bool = False) -> list[dict]:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     extras = pyproject["project"]["optional-dependencies"]
     market = catalog()
-    requires_cx = market["defaults"]["requires_cx"]
+    requires_contextgw = market["defaults"]["requires_contextgw"]
     (OUT / "files").mkdir(parents=True, exist_ok=True)
     built = []
     for name, about in market["modules"].items():
@@ -140,11 +141,11 @@ def build(record: bool = False) -> list[dict]:
         if not VERSION.match(version):
             raise SystemExit(f"module '{name}' has version '{version}'; use MAJOR.MINOR.PATCH")
         requires = requirements(name, extras) if name in extras else []
-        data = wheel(name, version, requires, requires_cx, sources, about)
+        data = wheel(name, version, requires, requires_contextgw, sources, about)
         (OUT / "files" / wheel_name(name, version)).write_bytes(data)
         built.append({"name": name, "version": version, "file": f"files/{wheel_name(name, version)}",
                       "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "requires": requires,
-                      "requires_cx": requires_cx, "code": sorted(sources), "title": about["title"],
+                      "requires_contextgw": requires_contextgw, "code": sorted(sources), "title": about["title"],
                       "description": about["description"], "provides": about["provides"]})
     changed = check(built)
     if changed:
@@ -180,7 +181,7 @@ def _resolve(requirements: tuple[str, ...], platform: str, python: str) -> dict[
 
 
 def core() -> list[str]:
-    """cx's own requirements, from pyproject.toml."""
+    """contextgw's own requirements, from pyproject.toml."""
     return tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
 
 
@@ -227,7 +228,7 @@ def hashes(package: str, version: str) -> list[str]:
 
 def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes) -> dict:
     """A module's dependency lock: one requirement line per package and version, with every file's hash and, unless
-    every platform needs it, the markers of the platforms that do. Packages cx itself resolves to are left out: a
+    every platform needs it, the markers of the platforms that do. Packages contextgw itself resolves to are left out: a
     module never changes the gateway's own dependencies."""
     if not requires:
         return {"lock": [], "platforms": [p["marker"] for p in platforms]}
@@ -312,7 +313,7 @@ def publish(index: dict, built: list[dict], locker=lock) -> tuple[dict, list[dic
             conflicts.append(f"{m['name']} {m['version']}")
         elif not known:
             added.append(m)
-            entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_cx")}
+            entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_contextgw")}
             module["versions"][m["version"]] = entry | {"published": now}
             module["latest"] = max(module["versions"], key=lambda v: tuple(map(int, v.split("."))))
     if conflicts:
@@ -367,7 +368,7 @@ def bundle(folder: str, locker=lock) -> dict:
         except SystemExit as e:  # a module this Python cannot install is left out, not the whole image
             print(f"  left out {m['name']}: {e}")
             continue
-        entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_cx")}
+        entry = {k: m[k] for k in ("file", "sha256", "size", "requires", "requires_contextgw")}
         module = index["modules"].setdefault(m["name"], {"latest": m["version"], "versions": {}})
         module.update({k: m[k] for k in ("title", "description", "provides")})
         module["versions"][m["version"]] = entry | locked

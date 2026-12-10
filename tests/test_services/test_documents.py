@@ -4,9 +4,9 @@ import io
 
 import pytest
 
-from cx.core import plugins
-from cx.core.model import CXError, SourceDocument
-from cx.services.ingest.pipeline import DOCX
+from contextgw.core import plugins
+from contextgw.core.model import ContextgwError, SourceDocument
+from contextgw.services.ingest.pipeline import DOCX
 
 
 def source(content: bytes, content_type: str, name: str = "report") -> SourceDocument:
@@ -58,7 +58,7 @@ def test_docling_serve_returns_markdown_sections(stub):
 def test_docling_serve_failure_is_an_error(stub):
     failed = {"status": "failure", "errors": ["x"]}
     stub.routes["/v1/convert/file"] = (200, {"Content-Type": "application/json"}, failed)
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         plugins.load("parser", {"type": "docling-serve", "url": stub.url}).parse(source(b"x", "application/pdf"))
 
 

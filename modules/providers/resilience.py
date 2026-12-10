@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import httpx
 
-from cx.providers import egress
+from contextgw.providers import egress
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_WAIT = 10.0  # seconds; the longest single backoff, whatever Retry-After asks for

@@ -14,24 +14,34 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ValidationError
 
-import cx.extensions.telemetry as telemetry
-from cx.api.v1 import schemas as rq
-from cx.core import plugins
-from cx.core.config import UNTRUSTED, Config
-from cx.core.model import ISO, VERSION, Chunk, CXError, Embedder, Guardrail, Principal, Reranker, request_id
-from cx.db.crud import BaseStore
-from cx.db.models import diversify, highlights, mmr
-from cx.guardrails import audit
-from cx.guardrails.content import guard
-from cx.guardrails.identity import permits
-from cx.guardrails.output import spotlight
-from cx.guardrails.request import RateLimiter, verify_webhook
-from cx.models.llm import chat
-from cx.providers.cache import open_cache
-from cx.services import memory
-from cx.services.ingest.pipeline import Pipeline
-from cx.services.retrieval.models import auto
-from cx.services.retrieval.tables import Tables
+import contextgw.extensions.telemetry as telemetry
+from contextgw.api.v1 import schemas as rq
+from contextgw.core import plugins
+from contextgw.core.config import UNTRUSTED, Config
+from contextgw.core.model import (
+    ISO,
+    VERSION,
+    Chunk,
+    ContextgwError,
+    Embedder,
+    Guardrail,
+    Principal,
+    Reranker,
+    request_id,
+)
+from contextgw.db.crud import BaseStore
+from contextgw.db.models import diversify, highlights, mmr
+from contextgw.guardrails import audit
+from contextgw.guardrails.content import guard
+from contextgw.guardrails.identity import permits
+from contextgw.guardrails.output import spotlight
+from contextgw.guardrails.request import RateLimiter, verify_webhook
+from contextgw.models.llm import chat
+from contextgw.providers.cache import open_cache
+from contextgw.services import memory
+from contextgw.services.ingest.pipeline import Pipeline
+from contextgw.services.retrieval.models import auto
+from contextgw.services.retrieval.tables import Tables
 
 OPERATIONS = ["capabilities", "list_spaces", "search", "fetch_document", "get_related", "graph",
               "ingest", "delete_document", "augment", "list_tables", "query_table", "ask_table", "health",
@@ -122,7 +132,7 @@ def _validate(schema: type[BaseModel], req) -> BaseModel:
         for error in e.errors():
             where = ".".join(map(str, error["loc"])) or "body"
             problems.append(f"{where}: {error['msg']}")
-        raise CXError("invalid_request", "; ".join(problems)) from None
+        raise ContextgwError("invalid_request", "; ".join(problems)) from None
 
 
 # Admin and console calls skip agent rate limits, so a limit never locks the admin out of the console.
@@ -137,17 +147,17 @@ def operation(schema: type[BaseModel], audit: bool = True):
         @wraps(fn)
         def run(self: "Context", p: Principal, req: dict | BaseModel | None = None) -> dict:
             rid = request_id()
-            with telemetry.span(f"cx.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):  # audit in its trace
+            with telemetry.span(f"contextgw.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):
                 decided = DECISIONS.set([])
                 try:
                     if not permits(p, fn.__name__):
-                        raise CXError("forbidden", "the token's scope does not allow this operation")
+                        raise ContextgwError("forbidden", "the token's scope does not allow this operation")
                     if limited:
                         self.limiter.check(p.agent, p.user)
                     out = fn(self, p, _validate(schema, req))
                     if limited:
                         self.limiter.spend(p.agent, out.get("usage", {}).get("tokens_returned", 0))
-                except CXError as e:
+                except ContextgwError as e:
                     e.request_id = rid
                     if audit:
                         self._audit(rid, p, fn.__name__, [], error=e.code, decisions=DECISIONS.get())
@@ -214,17 +224,17 @@ class Context:
         # Unknown and unauthorised spaces get the same answer, so existence is never revealed.
         for s in requested:
             if s not in allowed:
-                raise CXError("forbidden", f"space '{s}' is not accessible")
+                raise ContextgwError("forbidden", f"space '{s}' is not accessible")
         return list(dict.fromkeys(requested))
 
     def _require_write(self, p: Principal, space_id: str) -> None:
         if not self._allows(p, space_id, "write"):
-            raise CXError("forbidden", f"space '{space_id}' is not writable")
+            raise ContextgwError("forbidden", f"space '{space_id}' is not writable")
 
     def require_admin(self, p: Principal) -> None:
         if not self.cfg.admin or not p.can(self.cfg.admin) or not permits(p, "admin"):
             self._record(("admin", False))
-            raise CXError("forbidden", "admin access required")
+            raise ContextgwError("forbidden", "admin access required")
 
     # Operations
 
@@ -297,7 +307,7 @@ class Context:
             return cached
         mode = req.mode or self.modes[-1]
         if mode not in self.modes:
-            raise CXError("invalid_request", f"mode '{mode}' is not supported; available: {self.modes}")
+            raise ContextgwError("invalid_request", f"mode '{mode}' is not supported; available: {self.modes}")
         updated_after = None
         if req.filters.updated_after:
             updated_after = req.filters.updated_after.astimezone(UTC).strftime(ISO)
@@ -327,7 +337,7 @@ class Context:
             wanted = req.section.lower()
             chunks = [c for c in chunks if wanted in (h.lower() for h in c.metadata["heading_path"])]
         if not chunks:
-            raise CXError("not_found", f"document '{req.document_id}' not found")
+            raise ContextgwError("not_found", f"document '{req.document_id}' not found")
         chain = self.chain(chunks[0].space_id)
         content, flags = guard("\n\n".join(c.text for c in chunks), chain)
         content, flags, used = self._fit(content, flags, req.token_budget)
@@ -342,7 +352,7 @@ class Context:
         top_k = min(req.top_k, self.cfg.max_top_k)
         found = self.store.chunks(spaces, p.sets(), chunk_id=req.chunk_id)
         if not found:
-            raise CXError("not_found", f"chunk '{req.chunk_id}' not found")
+            raise ContextgwError("not_found", f"chunk '{req.chunk_id}' not found")
         source = found[0]
         body = source.text.split("\n\n", 1)[-1]
         query = " ".join(re.findall(r"\w+", body)[:30]) or source.text
@@ -411,7 +421,7 @@ class Context:
         """Text-to-SQL: an LLM writes the SELECT from the visible schemas, then it runs read-only."""
         visible = self.tables.visible(self._scope(p, req.spaces), p.sets())
         if not visible:
-            raise CXError("not_found", "no tables are available to you")
+            raise ContextgwError("not_found", "no tables are available to you")
         schema = "\n".join(f"{t['table']}({', '.join(c['name'] for c in t['columns'])})"
                            for t in self.tables.schema(visible))
         prompt = (f"Write one SQLite SELECT statement that answers the question using only these tables:\n{schema}\n"
@@ -430,7 +440,7 @@ class Context:
     def delete_document(self, p, req: rq.DocumentRef) -> dict:
         found = self.store.chunks(self.readable(p), p.sets(), document_id=req.document_id)
         if not found:
-            raise CXError("not_found", f"document '{req.document_id}' not found")
+            raise ContextgwError("not_found", f"document '{req.document_id}' not found")
         space_id = found[0].space_id
         self._require_write(p, space_id)
         with self.pipeline.lock:
@@ -481,9 +491,9 @@ class Context:
         """Admin: list a space's versions, snapshot it, roll it back (pinning it), or let syncs resume."""
         self.require_admin(p)
         if req.space_id not in self.cfg.spaces:
-            raise CXError("not_found", f"space '{req.space_id}' not found")
+            raise ContextgwError("not_found", f"space '{req.space_id}' not found")
         if req.action == "rollback" and not req.version:
-            raise CXError("invalid_request", "rollback needs a version")
+            raise ContextgwError("invalid_request", "rollback needs a version")
         with self.pipeline.lock:
             if req.action == "snapshot":
                 record = self.store.snapshot(req.space_id, req.label)
@@ -506,7 +516,7 @@ class Context:
         if not isinstance(headers, Mapping):
             headers = {"x-hub-signature-256": headers or ""}
         if not verify_webhook(self.cfg.webhook_secret, body, headers) or space_id not in self.cfg.spaces:
-            raise CXError("unauthenticated", "invalid webhook signature")
+            raise ContextgwError("unauthenticated", "invalid webhook signature")
         threading.Thread(target=self.pipeline.sync, kwargs={"spaces": [space_id]}, daemon=True).start()
         return {"space_id": space_id, "accepted": True}
 
@@ -519,7 +529,7 @@ class Context:
         """Turn what the user said into memories: added, updated or deleted as the memory plugin decides."""
         said = [req.messages] if isinstance(req.messages, str) else _user_turns(req.messages)
         if not said:
-            raise CXError("invalid_request", "nothing to remember: no user content")
+            raise ContextgwError("invalid_request", "nothing to remember: no user content")
         known = {chunk.chunk_id: chunk.text for chunk, _ in self._memories(p, " ".join(said), 10)}
         done, rejected = [], 0
         for op in self.memory.plan(said, known):
@@ -564,7 +574,7 @@ class Context:
         """Delete one of the caller's memories, or every one of them when no id is given."""
         mine = self.store.chunks([memory.SPACE], [[self._owner(p)]], chunk_id=req.memory_id)
         if req.memory_id and not mine:
-            raise CXError("not_found", f"memory '{req.memory_id}' not found")
+            raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
         for chunk in mine:
             self.store.delete_document(memory.SPACE, chunk.document_id)
         return {"forgotten": [chunk.chunk_id for chunk in mine]}

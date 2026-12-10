@@ -10,10 +10,10 @@ from fastmcp.server.dependencies import get_http_request
 from pydantic import Field
 from starlette.requests import Request
 
-from cx.api.openapi import problem
-from cx.core.model import VERSION, CXError
-from cx.guardrails.identity import authenticate
-from cx.services.context import PREAMBLE, Context, cite
+from contextgw.api.openapi import problem
+from contextgw.core.model import VERSION, ContextgwError
+from contextgw.guardrails.identity import authenticate
+from contextgw.services.context import PREAMBLE, Context, cite
 
 INSTRUCTIONS = (
     "Organisational knowledge for agents. Call search before answering questions about internal "
@@ -33,7 +33,7 @@ def protect(app, cfg):
             request = Request(scope)
             try:
                 await anyio.to_thread.run_sync(authenticate, request.headers.get("authorization"), cfg)
-            except CXError as e:
+            except ContextgwError as e:
                 return await problem(request, e)(scope, receive, send)
         await app(scope, receive, send)
     return guarded
@@ -46,7 +46,7 @@ def build_mcp(ctx: Context) -> FastMCP:
         try:
             p = authenticate(get_http_request().headers.get("authorization"), ctx.cfg)
             return getattr(ctx, op)(p, req)
-        except CXError as e:
+        except ContextgwError as e:
             raise error(json.dumps(e.body())) from None
 
     @mcp.resource("cx://{space_id}/{document_id*}", mime_type="text/markdown")
@@ -54,7 +54,7 @@ def build_mcp(ctx: Context) -> FastMCP:
         """A document you may read, addressed as cx://<space>/<document>."""
         doc = call("fetch_document", ResourceError, document_id=document_id)
         if doc["space_id"] != space_id:
-            raise ResourceError(json.dumps(CXError("not_found", f"document '{document_id}' not found").body()))
+            raise ResourceError(json.dumps(ContextgwError("not_found", f"document '{document_id}' not found").body()))
         return doc["content"]
 
     @mcp.prompt(name="cited_answer")

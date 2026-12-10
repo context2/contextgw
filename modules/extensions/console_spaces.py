@@ -15,14 +15,14 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from cx.api.v1 import schemas as rq
-from cx.core import plugins
-from cx.core.config import Space, resolve_env
-from cx.core.model import CXError
-from cx.guardrails.content import SecretsRedaction
-from cx.providers.resilience import public_url
-from cx.services import memory
-from cx.services.context import LOCKED_GUARDRAILS, Context, operation
+from contextgw.api.v1 import schemas as rq
+from contextgw.core import plugins
+from contextgw.core.config import Space, resolve_env
+from contextgw.core.model import ContextgwError
+from contextgw.guardrails.content import SecretsRedaction
+from contextgw.providers.resilience import public_url
+from contextgw.services import memory
+from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
 RESERVED = {memory.SPACE, "_versions"}
 SpaceId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
@@ -203,9 +203,9 @@ def _folder(ctx: Context, path: str) -> str:
     root = Path(ctx.cfg.console_files_root).resolve()
     folder = (root / path).resolve()
     if not folder.is_relative_to(root):
-        raise CXError("invalid_request", f"folders must be inside {root}")
+        raise ContextgwError("invalid_request", f"folders must be inside {root}")
     if not folder.is_dir():
-        raise CXError("invalid_request", f"no folder at {path}")
+        raise ContextgwError("invalid_request", f"no folder at {path}")
     return str(folder)
 
 
@@ -232,20 +232,21 @@ def _check(ctx: Context, config: SpaceConfig) -> None:
     original = _yaml(ctx).get(config.space_id)
     own = yaml_sources(original) if original else []
     if any(i < 0 or i >= len(own) for i in config.inherited):
-        raise CXError("invalid_request", "inherited names a source this space did not start with")
+        raise ContextgwError("invalid_request", "inherited names a source this space did not start with")
     names = [_source_name(own[i]) for i in sorted(set(config.inherited))]
     names += [s.name if isinstance(s, JsonSource) else s.type for s in config.sources]
     if len(names) != len(set(names)):
-        raise CXError("invalid_request", "each source in a space needs its own name; JSON sources need distinct names")
+        raise ContextgwError("invalid_request",
+                             "each source in a space needs its own name; JSON sources need distinct names")
     locked = set(config.guardrails_off) & LOCKED_GUARDRAILS
     if locked:
         names = ", ".join(sorted(locked))
-        raise CXError("invalid_request", f"{names} always runs and cannot be turned off for a space")
+        raise ContextgwError("invalid_request", f"{names} always runs and cannot be turned off for a space")
     for name in config.guardrails:  # loaded now, so a missing module fails the save instead of a later search
         try:
             plugins.load("guardrail", name)
         except (ImportError, ValueError) as e:
-            raise CXError("invalid_request", f"guardrail '{name}' cannot run here: {e}") from None
+            raise ContextgwError("invalid_request", f"guardrail '{name}' cannot run here: {e}") from None
 
 
 def chunker_spec(config: dict):
@@ -292,8 +293,8 @@ def load(ctx: Context) -> None:
                 ctx.pipeline.chunkers.pop(config["space_id"], None)
                 continue
             _apply(ctx, config)
-        except CXError as e:
-            logging.getLogger("cx").warning("console space %s not loaded: %s", config.get("space_id"), e.message)
+        except ContextgwError as e:
+            logging.getLogger("contextgw").warning("console space %s not loaded: %s", config.get("space_id"), e.message)
 
 
 # Operations
@@ -305,7 +306,7 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     _check(ctx, req)
     with _lock:
         if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
-            raise CXError("invalid_request", f"a space '{req.space_id}' already exists")
+            raise ContextgwError("invalid_request", f"a space '{req.space_id}' already exists")
         config = req.model_dump()
         _apply(ctx, config)
         _write(ctx, {**_read(ctx), req.space_id: config})
@@ -320,7 +321,7 @@ def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     with _lock:
         stored = _read(ctx)
         if req.space_id not in ctx.cfg.spaces:
-            raise CXError("not_found", f"space '{req.space_id}' not found")
+            raise ContextgwError("not_found", f"space '{req.space_id}' not found")
         config = req.model_dump()
         _apply(ctx, config)
         _write(ctx, {**stored, req.space_id: config})
@@ -338,7 +339,7 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
     with _lock:
         stored = _read(ctx)
         if req.space_id not in ctx.cfg.spaces:
-            raise CXError("not_found", f"space '{req.space_id}' not found")
+            raise ContextgwError("not_found", f"space '{req.space_id}' not found")
         with ctx.pipeline.lock:
             for document_id in ctx.store.hashes(req.space_id):
                 ctx.store.delete_document(req.space_id, document_id)
@@ -359,7 +360,7 @@ def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
     with _lock:
         original = _yaml(ctx).get(req.space_id)
         if original is None:
-            raise CXError("invalid_request",
+            raise ContextgwError("invalid_request",
                           f"space '{req.space_id}' was created in the console, so it has no starting setup to reset to")
         stored = _read(ctx)
         stored.pop(req.space_id, None)
@@ -382,7 +383,7 @@ def console_test_source(ctx: Context, p, req: SourceTest) -> dict:
             found.append({"document_id": doc.document_id, "title": doc.title})
             if len(found) == 5:
                 break
-    except CXError:
+    except ContextgwError:
         raise
     except Exception as e:  # a source's error can quote a credentialed URL, so it is redacted
         reason = SecretsRedaction().apply(public_url(f"{type(e).__name__}: {e}"))[0]

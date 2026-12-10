@@ -5,11 +5,11 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core.model import Chunk, CXError
-from cx.db.crud import open_store
-from cx.extensions.quality import evaluate, load_cases
-from cx.services.context import Context
-from cx.services.ingest.pipeline import sync
+from contextgw.core.model import Chunk, ContextgwError
+from contextgw.db.crud import open_store
+from contextgw.extensions.quality import evaluate, load_cases
+from contextgw.services.context import Context
+from contextgw.services.ingest.pipeline import sync
 
 from ..conftest import ROOT, HashEmbedder
 
@@ -89,7 +89,7 @@ def test_filters_and_hostile_queries(store):
         store.search(q, None, ["a"], PUBLIC, {}, 5)
     assert ids(store.search("creds", None, ["a"], PUBLIC, {"source": ["test"]}, 5)) == ["c1"]
     assert store.search("creds", None, ["a"], PUBLIC, {"source": ["other"]}, 5) == []
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         store.search("!!!", None, ["a"], PUBLIC, {}, 5)
 
 
@@ -146,7 +146,7 @@ def test_failed_builds_are_dropped_and_pruning_keeps_labels(store):
     assert [v["version"] for v in kept] == ["v4", "v7", "v8"] and kept[0]["label"] == "golden"
     store.rollback("a", "v4")
     assert sorted(ids(store.search("gamma", None, ["a"], PUBLIC, {}, 10))) == ["x0", "x1", "x2", "x3"]
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         store.rollback("a", "v3")  # pruned
 
 

@@ -6,9 +6,9 @@ from collections.abc import Iterator
 
 from jsonpath_ng.ext import parse as jsonpath
 
-from cx.core.model import SourceDocument
-from cx.providers.base import PUBLIC, HttpConnector, sha256
-from cx.providers.resilience import public_url
+from contextgw.core.model import SourceDocument
+from contextgw.providers.base import PUBLIC, HttpConnector, sha256
+from contextgw.providers.resilience import public_url
 
 
 class JsonConnector(HttpConnector):

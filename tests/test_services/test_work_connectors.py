@@ -3,12 +3,12 @@
 import httpx
 import pytest
 
-from cx.core import plugins
-from cxmodules.gitlab import GitLabConnector
-from cxmodules.jira import JiraConnector
-from cxmodules.notion import NotionConnector
-from cxmodules.sitemap import SitemapConnector
-from cxmodules.slack import SlackConnector
+from contextgw.core import plugins
+from modules.gitlab import GitLabConnector
+from modules.jira import JiraConnector
+from modules.notion import NotionConnector
+from modules.sitemap import SitemapConnector
+from modules.slack import SlackConnector
 
 
 def test_the_new_connectors_are_built_in():

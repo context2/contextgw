@@ -10,15 +10,15 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from cx.core import plugins
-from cx.core.model import Principal
-from cx.providers.base import PUBLIC, source_acl
-from cxmodules.github import GitHubIssuesConnector
-from cxmodules.google_drive import GoogleDriveConnector
-from cxmodules.s3 import S3Connector, sign
-from cxmodules.servicenow import ServiceNowConnector
-from cxmodules.sharepoint import SharePointConnector
-from cxmodules.zendesk import ZendeskConnector
+from contextgw.core import plugins
+from contextgw.core.model import Principal
+from contextgw.providers.base import PUBLIC, source_acl
+from modules.github import GitHubIssuesConnector
+from modules.google_drive import GoogleDriveConnector
+from modules.s3 import S3Connector, sign
+from modules.servicenow import ServiceNowConnector
+from modules.sharepoint import SharePointConnector
+from modules.zendesk import ZendeskConnector
 
 from ..test_security.conftest import make_context
 
@@ -114,7 +114,7 @@ def test_sharepoint_fetches_and_renews_its_token(monkeypatch):
     monkeypatch.setattr(sp, "post", lambda url, **kw: SimpleNamespace(
         json=lambda: {"access_token": next(issued), "expires_in": 3600}) if url == login else None)
     sent = []
-    monkeypatch.setattr("cx.providers.base.request", lambda method, url, **kw: sent.append(kw["headers"])
+    monkeypatch.setattr("contextgw.providers.base.request", lambda method, url, **kw: sent.append(kw["headers"])
                         or SimpleNamespace(content=b"{}"))
     sp.fetch(f"{GRAPH}/drives/d1")
     sp.fetch(f"{GRAPH}/drives/d1")
@@ -189,7 +189,7 @@ def test_google_drive_signs_a_service_account_assertion(monkeypatch):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                             serialization.NoEncryption()).decode()
-    account = {"client_email": "cx@acme.iam.gserviceaccount.com", "private_key": pem, "private_key_id": "k1",
+    account = {"client_email": "contextgw@acme.iam.gserviceaccount.com", "private_key": pem, "private_key_id": "k1",
                "token_uri": "https://oauth2.googleapis.com/token"}
     gd = GoogleDriveConnector(folder="root", credentials=account, subject="admin@acme.com")
     sent = {}
@@ -259,7 +259,7 @@ def test_s3_encodes_a_prefix_as_it_signs_it(monkeypatch):
 def test_s3_signs_every_request(monkeypatch):
     s3 = S3Connector("docs", *AWS, region="eu-west-1", session_token="st")
     sent = {}
-    monkeypatch.setattr("cxmodules.s3.request", lambda method, url, **kw: sent.update(url=url, **kw)
+    monkeypatch.setattr("modules.s3.request", lambda method, url, **kw: sent.update(url=url, **kw)
                         or SimpleNamespace(content=b""))
     s3.fetch("https://docs.s3.eu-west-1.amazonaws.com/?list-type=2&prefix=")
     auth = sent["headers"]["Authorization"]

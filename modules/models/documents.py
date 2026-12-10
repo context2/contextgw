@@ -4,12 +4,12 @@ service (`docling-serve`), so layout, tables and OCR never put PyTorch inside th
 import io
 import logging
 
-from cx.core.config import resolve_env
-from cx.core.model import CXError, SourceDocument
-from cx.providers import resilience
-from cx.services.ingest.parsers import markdown_sections
+from contextgw.core.config import resolve_env
+from contextgw.core.model import ContextgwError, SourceDocument
+from contextgw.providers import resilience
+from contextgw.services.ingest.parsers import markdown_sections
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 
 class PdfParser:
@@ -76,8 +76,9 @@ class DoclingServeParser:
         response = resilience.request("POST", self.endpoint, attempts=2, timeout=self.timeout, headers=headers,
                                       data=form, files={"files": (name, doc.content, doc.content_type)})
         if response.status_code >= 400:
-            raise CXError("unavailable", f"docling-serve answered {response.status_code} for {doc.document_id}")
+            raise ContextgwError("unavailable", f"docling-serve answered {response.status_code} for {doc.document_id}")
         body = response.json()
         if body.get("status") not in ("success", "partial_success"):
-            raise CXError("unavailable", f"docling-serve could not convert {doc.document_id}: {body.get('errors')}")
+            raise ContextgwError("unavailable",
+                                 f"docling-serve could not convert {doc.document_id}: {body.get('errors')}")
         return markdown_sections((body.get("document") or {}).get("md_content") or "", doc.title)

@@ -4,8 +4,8 @@
 import posixpath
 import re
 
-from cx.core.model import SourceDocument
-from cx.db.models import terms
+from contextgw.core.model import SourceDocument
+from contextgw.db.models import terms
 
 _LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+\.md)(?:#[^)]*)?\)|\[\[([^\]|#]+)")
 _FOLLOW_UP = re.compile(r"\b(it|its|that|this|they|them|those|these|there|he|she)\b", re.IGNORECASE)

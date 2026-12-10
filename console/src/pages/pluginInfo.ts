@@ -205,7 +205,7 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
     about: 'Sends each access question to your OPA policy, so access follows the rules you already keep there. If OPA '
       + 'is unreachable, access is denied.',
     bestFor: 'Organisations that manage authorization centrally in OPA.',
-    setup: 'policy:\n  type: opa\n  url: http://opa:8181/v1/data/cx/allow',
+    setup: 'policy:\n  type: opa\n  url: http://opa:8181/v1/data/contextgw/allow',
   },
   'limits/shared-rate-limits': {
     summary: 'Shares per-agent rate limits and token quotas across replicas through Valkey or Redis.',

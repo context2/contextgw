@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 from jwt.algorithms import RSAAlgorithm
 
-from cx.core.config import Space
-from cx.core.model import Principal
-from cx.db.crud import open_store
-from cx.services.context import Context
-from cx.services.ingest.pipeline import sync
+from contextgw.core.config import Space
+from contextgw.core.model import Principal
+from contextgw.db.crud import open_store
+from contextgw.services.context import Context
+from contextgw.services.ingest.pipeline import sync
 
 from ..conftest import HashEmbedder
 
@@ -28,8 +28,8 @@ def make_context(cfg, **changes) -> Context:
     """A fresh store each call: the schema and collection of `cfg`, emptied first."""
     cfg = replace(cfg, spaces={**cfg.spaces, **TENANTS}, **changes)
     store = open_store(cfg, HashEmbedder.dimensions)
-    with store.engine.begin() as cx:
-        cx.exec_driver_sql("TRUNCATE cx_content, cx_members, cx_access")
+    with store.engine.begin() as conn:
+        conn.exec_driver_sql("TRUNCATE contextgw_content, contextgw_members, contextgw_access")
     if store.index.ready:
         store.index.drop()
     store = open_store(cfg, HashEmbedder.dimensions)

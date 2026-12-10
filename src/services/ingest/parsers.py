@@ -7,7 +7,7 @@ import re
 
 from markdownify import markdownify
 
-from cx.core.model import SourceDocument
+from contextgw.core.model import SourceDocument
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 

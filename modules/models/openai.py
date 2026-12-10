@@ -6,12 +6,12 @@ import logging
 
 import httpx
 
-from cx.core.config import Config
-from cx.core.model import CXError
-from cx.models.llm import chat
-from cx.providers.resilience import CircuitOpen, request
+from contextgw.core.config import Config
+from contextgw.core.model import ContextgwError
+from contextgw.models.llm import chat
+from contextgw.providers.resilience import CircuitOpen, request
 
-log = logging.getLogger("cx")
+log = logging.getLogger("contextgw")
 
 # Native sizes; text-embedding-3 models also accept a smaller `dimensions` (Matryoshka truncation).
 NATIVE = {"text-embedding-3-small": 1536, "text-embedding-3-large": 3072, "text-embedding-ada-002": 1536}
@@ -50,9 +50,9 @@ class OpenAIEmbedder:
             data = sorted(r.json()["data"], key=lambda d: d["index"])
             return [d["embedding"] for d in data]
         except CircuitOpen as e:
-            raise CXError("unavailable", f"embedding call skipped: {e}") from None
+            raise ContextgwError("unavailable", f"embedding call skipped: {e}") from None
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
-            raise CXError("unavailable", f"embedding call failed: {type(e).__name__}") from None
+            raise ContextgwError("unavailable", f"embedding call failed: {type(e).__name__}") from None
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
@@ -68,6 +68,6 @@ class OpenAIEmbedder:
                 passage = chat(self.cfg, HYDE_PROMPT, text, self.hyde_max_tokens)
                 if passage:
                     text = f"{text}\n{passage}"
-            except CXError as e:
+            except ContextgwError as e:
                 log.warning("hyde skipped: %s", e.message)
         return self._call([text])[0]

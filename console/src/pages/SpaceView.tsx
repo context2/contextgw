@@ -367,7 +367,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
           </Fact>
         </SimpleGrid>
       </Section>
-      <Card style={{ borderColor: 'rgba(var(--cx-danger), 0.35)' }}>
+      <Card style={{ borderColor: 'rgba(var(--contextgw-danger), 0.35)' }}>
         <Group justify="space-between" gap="md">
           <div>
             <Text size="sm" fw={500}>Delete space</Text>

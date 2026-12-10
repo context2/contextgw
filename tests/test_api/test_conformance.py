@@ -1,13 +1,13 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The conformance kit, run against cx over real HTTP."""
+"""The conformance kit, run against contextgw over real HTTP."""
 import pytest
 
-from cx.extensions.conformance import Schemas, report, run
+from contextgw.extensions.conformance import Schemas, report, run
 
 from .test_mcp import server_url  # noqa: F401  (fixture)
 
 
-def test_cx_passes_the_conformance_kit(server_url, token):  # noqa: F811
+def test_contextgw_passes_the_conformance_kit(server_url, token):  # noqa: F811
     base = server_url.removesuffix("/mcp")
     checks = run(base, token("dev-assistant", groups=["engineering", "security"]), token("random-bot"))
     assert all(c.passed for c in checks), report(checks)

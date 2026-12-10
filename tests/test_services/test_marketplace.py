@@ -11,7 +11,7 @@ from ..conftest import ROOT
 
 @pytest.fixture
 def modules(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("cx_modules_script", ROOT / "scripts" / "modules.py")
+    spec = importlib.util.spec_from_file_location("contextgw_modules_script", ROOT / "scripts" / "modules.py")
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     monkeypatch.setattr(script, "OUT", tmp_path / "modules")
@@ -24,10 +24,10 @@ def test_builds_are_reproducible_and_carry_the_extras_requirements(modules):
     assert [m["sha256"] for m in first] == [m["sha256"] for m in again]
     vector = next(m for m in first if m["name"] == "vector")
     with zipfile.ZipFile(modules.OUT / vector["file"]) as zf:
-        metadata = zf.read(f"cx_module_vector-{vector['version']}.dist-info/METADATA").decode()
-        manifest = json.loads(zf.read(f"cx_module_vector-{vector['version']}.dist-info/cx-module.json"))
-    assert "Name: cx-module-vector" in metadata and "Requires-Dist: sentence-transformers>=3" in metadata
-    assert manifest["requires_cx"] == vector["requires_cx"]
+        metadata = zf.read(f"contextgw_module_vector-{vector['version']}.dist-info/METADATA").decode()
+        manifest = json.loads(zf.read(f"contextgw_module_vector-{vector['version']}.dist-info/contextgw-module.json"))
+    assert "Name: contextgw-module-vector" in metadata and "Requires-Dist: sentence-transformers>=3" in metadata
+    assert manifest["requires_contextgw"] == vector["requires_contextgw"]
 
 
 def test_nested_extras_expand_to_their_own_requirements(modules):
@@ -40,20 +40,20 @@ def test_nested_extras_expand_to_their_own_requirements(modules):
 def test_the_pep503_index_links_each_wheel_with_its_sha256(modules):
     index = {"modules": {"vector": {"versions": {"0.1.0": {"file": "files/w.whl", "sha256": "ab" * 32}}}}}
     pages = modules._simple(index)
-    assert 'href="cx-module-vector/"' in pages["simple/index.html"]
-    assert f'href="../../files/w.whl#sha256={"ab" * 32}"' in pages["simple/cx-module-vector/index.html"]
+    assert 'href="contextgw-module-vector/"' in pages["simple/index.html"]
+    assert f'href="../../files/w.whl#sha256={"ab" * 32}"' in pages["simple/contextgw-module-vector/index.html"]
 
 
-def test_connector_modules_carry_their_code_and_cx_does_not(modules):
+def test_connector_modules_carry_their_code_and_contextgw_does_not(modules):
     built = {m["name"]: m for m in modules.build()}
     sharepoint = built["sharepoint"]
-    assert sharepoint["code"] == ["cxmodules/sharepoint.py"] and sharepoint["requires"] == []
+    assert sharepoint["code"] == ["modules/sharepoint.py"] and sharepoint["requires"] == []
     with zipfile.ZipFile(modules.OUT / sharepoint["file"]) as zf:
-        assert "class SharePointConnector" in zf.read("cxmodules/sharepoint.py").decode()
-        metadata = zf.read(f"cx_module_sharepoint-{sharepoint['version']}.dist-info/METADATA").decode()
-    assert "Requires-Dist" not in metadata  # never `cx` itself, which pip could fetch from PyPI
+        assert "class SharePointConnector" in zf.read("modules/sharepoint.py").decode()
+        metadata = zf.read(f"contextgw_module_sharepoint-{sharepoint['version']}.dist-info/METADATA").decode()
+    assert "Requires-Dist" not in metadata  # never `contextgw` itself, which pip could fetch from PyPI
     assert built["json-api"]["requires"] == ["jsonpath-ng>=1.6"] and built["vector"]["code"] == []
-    assert not (ROOT / "modules" / "providers" / "saas.py").exists()  # the cx wheel ships no connector code
+    assert not (ROOT / "modules" / "providers" / "saas.py").exists()  # the contextgw wheel ships no connector code
 
 
 def test_every_built_version_is_recorded_so_a_forgotten_bump_fails(modules):
@@ -68,13 +68,14 @@ def test_every_built_version_is_recorded_so_a_forgotten_bump_fails(modules):
 def test_code_modules_describe_themselves_and_register_entry_points(modules):
     built = {m["name"]: m for m in modules.build()}
     with zipfile.ZipFile(modules.OUT / built["github"]["file"]) as zf:
-        manifest = json.loads(zf.read(f"cx_module_github-{built['github']['version']}.dist-info/cx-module.json"))
-        points = zf.read(f"cx_module_github-{built['github']['version']}.dist-info/entry_points.txt").decode()
+        info = f"contextgw_module_github-{built['github']['version']}.dist-info"
+        manifest = json.loads(zf.read(f"{info}/contextgw-module.json"))
+        points = zf.read(f"{info}/entry_points.txt").decode()
     assert manifest["title"] == "GitHub" and manifest["provides"]["connector:github-issues"] == "GitHubIssuesConnector"
-    assert points.splitlines() == ["[cx.plugins]", "connector.github = cxmodules.github:GitHubConnector",
-                                   "connector.github-issues = cxmodules.github:GitHubIssuesConnector"]
+    assert points.splitlines() == ["[contextgw.plugins]", "connector.github = modules.github:GitHubConnector",
+                                   "connector.github-issues = modules.github:GitHubIssuesConnector"]
     with zipfile.ZipFile(modules.OUT / built["onnx"]["file"]) as zf:
-        assert not any(n.endswith("entry_points.txt") for n in zf.namelist())  # its plugins' code is in cx
+        assert not any(n.endswith("entry_points.txt") for n in zf.namelist())  # its plugins' code is in contextgw
 
 
 PLATFORMS = [{"platform": "linux", "python": "3.13", "marker": "L"}, {"platform": "mac", "python": "3.13",
@@ -83,7 +84,7 @@ PLATFORMS = [{"platform": "linux", "python": "3.13", "marker": "L"}, {"platform"
 
 def test_a_lock_pins_every_dependency_with_hashes_but_never_the_gateways_own(modules):
     def resolver(requirements, platform, python):
-        found = {"httpx": "0.28.1", "fastapi": "0.120.0"}  # cx's own
+        found = {"httpx": "0.28.1", "fastapi": "0.120.0"}  # contextgw's own
         if "pypdfium2>=4" in requirements:
             found |= {"pypdfium2": "5.15.2" if platform == "linux" else "5.9.0", "lxml": "6.2.1"}
         return found
@@ -105,10 +106,10 @@ def test_publishing_locks_new_versions_and_backfills_older_ones(modules, monkeyp
         locked.append(tuple(requires))
         return {"lock": [f"{r}==1 --hash=sha256:x" for r in requires], "platforms": ["L", "M"]}
 
-    old = {"file": "files/a.whl", "sha256": "1" * 64, "requires": ["old-dep"], "requires_cx": ">=0"}
+    old = {"file": "files/a.whl", "sha256": "1" * 64, "requires": ["old-dep"], "requires_contextgw": ">=0"}
     index = {"modules": {"notion": {"latest": "0.1.0", "versions": {"0.1.0": old}}}}
     new = {"name": "notion", "version": "0.2.0", "file": "files/b.whl", "sha256": "2" * 64, "size": 3,
-           "requires": ["new-dep"], "requires_cx": ">=0", "title": "Notion", "description": "Pages.",
+           "requires": ["new-dep"], "requires_contextgw": ">=0", "title": "Notion", "description": "Pages.",
            "provides": {"connector:notion": "NotionConnector"}}
     index, added = modules.publish(index, [new], locker)
     notion = index["modules"]["notion"]
@@ -125,21 +126,21 @@ def test_publishing_locks_new_versions_and_backfills_older_ones(modules, monkeyp
 def test_a_mirror_copies_the_signed_index_unchanged_and_only_locked_files(modules, tmp_path):
     keep, other = "a" * 64, "b" * 64
     index = {"modules": {"json-api": {"versions": {"0.1.0": {
-        "file": "files/cx_module_json_api-0.1.0-py3-none-any.whl", "sha256": "c" * 64,
+        "file": "files/contextgw_module_json_api-0.1.0-py3-none-any.whl", "sha256": "c" * 64,
         "lock": [f"jsonpath-ng==1.7.0 --hash=sha256:{keep}"]}}}}}
     pypi = {"urls": [{"filename": "jsonpath_ng-1.7.0-py3-none-any.whl", "url": "https://files/keep",
                       "digests": {"sha256": keep}},
                      {"filename": "jsonpath_ng-1.7.0.tar.gz", "url": "https://files/other",
                       "digests": {"sha256": other}}]}
     served = {"https://m/index.json": json.dumps(index).encode(), "https://m/index.json.sig": b"sig",
-              "https://m/files/cx_module_json_api-0.1.0-py3-none-any.whl": b"wheel",
+              "https://m/files/contextgw_module_json_api-0.1.0-py3-none-any.whl": b"wheel",
               "https://pypi.org/pypi/jsonpath-ng/1.7.0/json": json.dumps(pypi).encode(), "https://files/keep": b"dep"}
     modules.mirror("https://m/", str(tmp_path), fetch=served.__getitem__)
     assert (tmp_path / "index.json").read_bytes() == served["https://m/index.json"]  # still matches its signature
     assert (tmp_path / "deps" / "jsonpath_ng-1.7.0-py3-none-any.whl").read_bytes() == b"dep"
     assert not (tmp_path / "deps" / "jsonpath_ng-1.7.0.tar.gz").exists()
     assert f"#sha256={keep}" in (tmp_path / "deps" / "index.html").read_text()
-    assert (tmp_path / "simple" / "cx-module-json-api" / "index.html").exists()
+    assert (tmp_path / "simple" / "contextgw-module-json-api" / "index.html").exists()
 
 
 def test_platforms_expand_to_every_tag_they_accept(modules):
@@ -154,7 +155,7 @@ def test_platforms_expand_to_every_tag_they_accept(modules):
 def test_the_image_bundles_every_module_it_can_lock(modules, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from cx.extensions import marketplace as market
+    from contextgw.extensions import marketplace as market
 
     calls = []
 

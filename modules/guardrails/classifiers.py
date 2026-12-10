@@ -6,8 +6,8 @@ from functools import lru_cache
 
 import httpx
 
-from cx.core.model import CXError
-from cx.providers.resilience import CircuitOpen, request
+from contextgw.core.model import ContextgwError
+from contextgw.providers.resilience import CircuitOpen, request
 
 INJECTION_MODEL = "protectai/deberta-v3-base-prompt-injection-v2"
 INJECTION_REVISION = "90c9989b1a342275dd0d1a95aad283c04e075671"
@@ -28,7 +28,7 @@ class InjectionClassifier:
 
     def __init__(self, model: str = INJECTION_MODEL, file: str = "onnx/model.onnx", revision: str | None = None,
                  threshold: float = 0.9, threads: int = 0):
-        from cx.models.onnx import _Onnx
+        from contextgw.models.onnx import _Onnx
 
         if model == INJECTION_MODEL:
             revision = revision or INJECTION_REVISION
@@ -83,7 +83,7 @@ class SafetyClassifier:
         except (httpx.HTTPError, CircuitOpen, ValueError, KeyError, IndexError, TypeError, AttributeError):
             if self.fail_open:
                 return text, ["safety_unchecked"]
-            raise CXError("unavailable", "the safety classifier did not answer") from None
+            raise ContextgwError("unavailable", "the safety classifier did not answer") from None
 
 
 class RemoteGuardrail:
@@ -107,4 +107,4 @@ class RemoteGuardrail:
         except (httpx.HTTPError, CircuitOpen, ValueError, TypeError, AttributeError):
             if self.fail_open:
                 return text, ["guardrail_unchecked"]
-            raise CXError("unavailable", "the remote guardrail did not answer") from None
+            raise ContextgwError("unavailable", "the remote guardrail did not answer") from None

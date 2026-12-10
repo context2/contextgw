@@ -8,13 +8,13 @@ from pathlib import Path
 
 import yaml
 
-from cx.core.config import Config
-from cx.core.model import Embedder, Principal
-from cx.db.crud import BaseStore, open_store
-from cx.providers.sql import scratch
-from cx.services.context import Context
-from cx.services.ingest.pipeline import sync
-from cx.services.retrieval.models import load_embedder
+from contextgw.core.config import Config
+from contextgw.core.model import Embedder, Principal
+from contextgw.db.crud import BaseStore, open_store
+from contextgw.providers.sql import scratch
+from contextgw.services.context import Context
+from contextgw.services.ingest.pipeline import sync
+from contextgw.services.retrieval.models import load_embedder
 
 
 def load_cases(path: str) -> list[dict]:

@@ -6,9 +6,9 @@ import pytest
 
 pytest.importorskip("onnxruntime")
 
-from cx.core import plugins
-from cx.core.model import Chunk
-from cx.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_RERANKER
+from contextgw.core import plugins
+from contextgw.core.model import Chunk
+from contextgw.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_RERANKER
 
 
 def chunk(text: str) -> Chunk:

@@ -2,7 +2,7 @@
 """The audit log's hash chain, and no indexing context in results."""
 from pathlib import Path
 
-from cx.guardrails.audit import verify
+from contextgw.guardrails.audit import verify
 
 from ..conftest import DEV, OUTSIDER
 

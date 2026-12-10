@@ -5,13 +5,13 @@ from dataclasses import replace
 
 import pytest
 
-from cx.core import config
-from cx.core.config import Space
-from cx.core.model import CXError
-from cx.guardrails import classifiers, output
-from cx.guardrails.content import ExfiltrationLinks, SecretsRedaction
-from cx.guardrails.request import RateLimiter
-from cx.providers import egress
+from contextgw.core import config
+from contextgw.core.config import Space
+from contextgw.core.model import ContextgwError
+from contextgw.guardrails import classifiers, output
+from contextgw.guardrails.content import ExfiltrationLinks, SecretsRedaction
+from contextgw.guardrails.request import RateLimiter
+from contextgw.providers import egress
 
 from ..conftest import DEV
 from .conftest import make_context
@@ -74,7 +74,7 @@ def test_spotlighting_marks_differ_per_request(mode):
 
 def test_oversized_input_is_rejected(cfg):
     ctx = make_context(cfg)
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         ctx.search(DEV, {"query": "a" * 9000})
     assert e.value.code == "invalid_request"
 
@@ -88,7 +88,7 @@ def test_flagged_memories_can_be_rejected(cfg):
 def test_flagged_chunks_can_be_quarantined_at_ingest(cfg):
     ctx = make_context(replace(cfg, ingest_on_flag="quarantine"))
     push(ctx, "planted", f"# Wiki\n\n{ATTACK}")
-    with pytest.raises(CXError, match="not found"):
+    with pytest.raises(ContextgwError, match="not found"):
         ctx.fetch_document(DEV, {"document_id": "planted"})
 
 
@@ -121,7 +121,7 @@ def test_one_user_cannot_exceed_their_own_rate():
     limiter = RateLimiter(user_per_minute=1)
     limiter.check("bot", "alice")
     limiter.check("bot", "bob")
-    with pytest.raises(CXError, match="this user"):
+    with pytest.raises(ContextgwError, match="this user"):
         limiter.check("other-bot", "alice")
 
 
@@ -134,5 +134,5 @@ def test_classifier_windows_cover_long_text():
 def test_remote_guardrail_applies_the_answer_and_fails_closed(stub):
     stub.routes["/check"] = (200, {}, {"text": "clean", "flags": ["custom"]})
     assert classifiers.RemoteGuardrail(f"{stub.url}/check").apply("dirty") == ("clean", ["custom"])
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         classifiers.RemoteGuardrail(f"{stub.url}/missing").apply("dirty")

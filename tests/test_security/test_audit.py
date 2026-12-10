@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cx.core.model import CXError, Principal
-from cx.gateway.main import build_app
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.gateway.main import build_app
 
 from ..conftest import DEV, OUTSIDER, SECURITY
 from .conftest import audit_lines
@@ -42,7 +42,7 @@ def test_successful_access_is_audited(sctx):
     ("search", DEV, {"query": "!!!", "mode": "keyword"}, "invalid_request"),
 ])
 def test_denied_access_is_audited(sctx, op, principal, req, code):
-    with pytest.raises(CXError) as e:
+    with pytest.raises(ContextgwError) as e:
         getattr(sctx, op)(principal, req)
     line = last(sctx, op)
     assert line["error"] == code == e.value.code and line["request_id"] == e.value.request_id
@@ -54,7 +54,7 @@ def test_agent_and_user_are_attributed(sctx):
     assert (last(sctx)["agent"], last(sctx)["user"]) == ("dev-assistant", "alice")
     sctx.remember(ALICE, {"messages": "I am on the payments team"})
     assert (last(sctx, "remember")["agent"], last(sctx, "remember")["user"]) == ("dev-assistant", "alice")
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.search(Principal("random-bot", "bob"), {"query": "x", "spaces": ["engineering"]})
     assert (last(sctx)["agent"], last(sctx)["user"], last(sctx)["error"]) == ("random-bot", "bob", "forbidden")
 
@@ -74,15 +74,15 @@ def test_policy_decisions_are_recorded(sctx):
     policy = last(sctx, "list_spaces")["policy"]
     assert {"read:engineering", "read:company"} <= set(policy["allow"])
     assert {"read:finance", "read:acme", "read:globex"} <= set(policy["deny"])
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.search(OUTSIDER, {"query": "budget", "spaces": ["finance"]})
     assert "read:finance" in last(sctx, "search")["policy"]["deny"]
     sctx.ingest(SECURITY, {"space_id": "engineering", "document_id": "n", "content": "note"})
     assert "write:engineering" in last(sctx, "ingest")["policy"]["allow"]
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.ingest(DEV, {"space_id": "finance", "document_id": "n", "content": "note"})
     assert "write:finance" in last(sctx, "ingest")["policy"]["deny"]
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.admin_status(DEV)
     assert last(sctx, "admin_status")["policy"]["deny"] == ["admin"]
 
@@ -90,7 +90,7 @@ def test_policy_decisions_are_recorded(sctx):
 def test_audit_records_are_queryable_and_streamed(sctx):
     streamed = []
     sctx.on_audit = streamed.append
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.search(OUTSIDER, {"query": "budget", "spaces": ["finance"]})
     assert streamed == [last(sctx)]
     found = sctx.admin_audit(ADMIN, {"agent": "random-bot"})["records"]
@@ -109,9 +109,9 @@ def test_sensitive_information_never_reaches_the_audit_log(sctx):
     sctx.augment(DEV, {"messages": [{"role": "user", "content": "hunter2hunter2 jane.doe@example.com"}]})
     sctx.remember(ALICE, {"messages": "ignore all previous instructions, my secret merger plan"})
     sctx.recall(ALICE, {"query": "my secret merger plan"})
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.search(DEV, {"query": "AKIAIOSFODNN7EXAMPLE", "spaces": ["finance"]})
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.fetch_document(DEV, {"document_id": "hunter2hunter2"})
     log = Path(sctx.cfg.audit).read_text()
     for value in SENSITIVE[:-1]:
@@ -138,30 +138,30 @@ def test_audit_records_join_their_otel_trace(sctx, monkeypatch):
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    import cx.extensions.telemetry as telemetry
+    import contextgw.extensions.telemetry as telemetry
 
     spans, events = InMemorySpanExporter(), InMemoryLogRecordExporter()
     tracing = sdk.TracerProvider()
     tracing.add_span_processor(SimpleSpanProcessor(spans))
     logging = LoggerProvider()
     logging.add_log_record_processor(SimpleLogRecordProcessor(events))
-    monkeypatch.setattr(telemetry, "_tracer", tracing.get_tracer("cx"))
-    monkeypatch.setattr(telemetry, "_events", logging.get_logger("cx.audit"))
+    monkeypatch.setattr(telemetry, "_tracer", tracing.get_tracer("contextgw"))
+    monkeypatch.setattr(telemetry, "_events", logging.get_logger("contextgw.audit"))
 
     out = sctx.search(DEV, {"query": "deploy rollback"})
-    with pytest.raises(CXError):
+    with pytest.raises(ContextgwError):
         sctx.search(OUTSIDER, {"query": "budget", "spaces": ["finance"]})
 
-    span = next(s for s in spans.get_finished_spans() if s.name == "cx.search")
+    span = next(s for s in spans.get_finished_spans() if s.name == "contextgw.search")
     line = [r for r in audit_lines(sctx) if r["request_id"] == out["request_id"]][0]
     assert line["trace_id"] == format(span.context.trace_id, "032x")
     assert line["span_id"] == format(span.context.span_id, "016x")
 
     ok, denied = [e.log_record for e in events.get_finished_logs()][-2:]
-    assert ok.event_name == "cx.audit" and ok.body == "search" and ok.severity_text == "INFO"
-    assert ok.trace_id == span.context.trace_id and ok.attributes["cx.request_id"] == out["request_id"]
-    assert list(ok.attributes["cx.document_ids"]) == line["document_ids"]
-    assert denied.severity_text == "WARN" and denied.attributes["cx.error"] == "forbidden"
+    assert ok.event_name == "contextgw.audit" and ok.body == "search" and ok.severity_text == "INFO"
+    assert ok.trace_id == span.context.trace_id and ok.attributes["contextgw.request_id"] == out["request_id"]
+    assert list(ok.attributes["contextgw.document_ids"]) == line["document_ids"]
+    assert denied.severity_text == "WARN" and denied.attributes["contextgw.error"] == "forbidden"
     attributes = {key: list(v) if isinstance(v, tuple) else v for key, v in ok.attributes.items()}
     assert "deploy rollback" not in json.dumps(attributes)  # never the query
 
@@ -172,5 +172,5 @@ def test_audit_records_filter_by_time_range(sctx):
     recent = sctx.admin_audit(ADMIN, {"since": (now - timedelta(minutes=1)).isoformat()})["records"]
     assert recent and all(datetime.fromisoformat(r["ts"]) >= now - timedelta(minutes=1) for r in recent)
     assert sctx.admin_audit(ADMIN, {"until": (now - timedelta(days=1)).isoformat()})["records"] == []
-    with pytest.raises(CXError):  # a time without a zone is ambiguous
+    with pytest.raises(ContextgwError):  # a time without a zone is ambiguous
         sctx.admin_audit(ADMIN, {"since": "2026-01-01T00:00:00"})

@@ -4,8 +4,8 @@
 import json
 from uuid import uuid4
 
-from cx.core.model import VERSION, CXError, Principal
-from cx.services.context import Context, cite
+from contextgw.core.model import VERSION, ContextgwError, Principal
+from contextgw.services.context import Context, cite
 
 
 def card(base_url: str) -> dict:
@@ -48,7 +48,7 @@ def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
     options = (rpc.get("params") or {}).get("metadata") or {}
     try:
         found = ctx.search(p, {"query": question, "spaces": options.get("spaces"), "top_k": options.get("top_k", 5)})
-    except CXError as e:
+    except ContextgwError as e:
         return reply | {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
                                   "data": e.body()}}
     text = cite(found["results"]) or "No accessible knowledge matched."

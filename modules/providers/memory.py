@@ -3,9 +3,9 @@
 import json
 import re
 
-from cx.core.model import CXError
-from cx.db.models import terms
-from cx.models.llm import LlmPlugin
+from contextgw.core.model import ContextgwError
+from contextgw.db.models import terms
+from contextgw.models.llm import LlmPlugin
 
 
 class VerbatimMemory:
@@ -47,5 +47,5 @@ class LlmMemory(LlmPlugin):
         try:
             ops = json.loads(re.sub(r"^```(?:json)?|```$", "", answer.strip(), flags=re.MULTILINE))
         except ValueError:
-            raise CXError("unavailable", "the LLM answered with invalid memory operations") from None
+            raise ContextgwError("unavailable", "the LLM answered with invalid memory operations") from None
         return [op for op in ops if isinstance(op, dict)] if isinstance(ops, list) else []
