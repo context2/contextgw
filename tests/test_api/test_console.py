@@ -748,6 +748,19 @@ def test_the_marketplace_lists_pinned_embedding_and_reranking_models(cfg, dist, 
     assert _choice({"model": "me/my-model"}, EMBEDDERS) == ("custom", "me/my-model")
 
 
+def test_the_overview_shows_each_service_the_gateway_relies_on(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        assert wait_for(lambda: all(d["status"] != "checking" for d in
+                                    c.get(f"{BASE}/dependencies", headers=admin).json()["dependencies"]))
+        view = c.get(f"{BASE}/dependencies", headers=admin).json()
+        assert view["interval"] == 15 and view["checked_at"]
+        found = {d["id"]: d for d in view["dependencies"]}
+        assert found["postgres"]["status"] in ("ok", "slow") and found["postgres"]["ms"] is not None
+        assert "@" not in (found["postgres"]["target"] or "")  # never the DSN's credentials
+        assert {"postgres", "qdrant"} <= found.keys()
+        assert c.get(f"{BASE}/dependencies", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
+
+
 def test_a_space_can_set_its_chunk_size_and_overlap(cfg, dist, docs_root, admin):
     with console_app(cfg, dist, docs_root) as c:
         sized = HANDBOOK | {"chunk_size": 600, "chunk_overlap": 60}

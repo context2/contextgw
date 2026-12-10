@@ -63,6 +63,10 @@ class Bucket:
             if tree.findtext(f"{NS}IsTruncated") != "true" or not token:
                 return found
 
+    def ping(self) -> None:
+        """One small signed list, to see the bucket answers with these keys."""
+        self._send("GET", query={"list-type": "2", "max-keys": "1"})
+
     def get(self, key: str) -> bytes:
         return self._send("GET", key).content
 

@@ -692,3 +692,20 @@ tr:hover .row-actions, tr:focus-within .row-actions, .row-actions:focus-within {
 .side-list > li.side-memory { align-items: flex-start; padding: 10px 8px 10px 12px; }
 .side-facet h3 .mantine-Button-root { font-weight: 500; }
 .dialog-head small:not(.mono) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Dependencies: one row of services, each a drawing, its name and its latest round trip */
+.deps { border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
+.deps-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--app-border); }
+.deps-head h2 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; color: var(--app-title); }
+.deps-head small { font-size: 12px; color: var(--app-muted); }
+.deps-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin: 0; padding: 0; list-style: none; }
+.dep { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 16px 8px 14px; margin: 0 -1px -1px 0;
+  border-right: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); cursor: default; outline: 0; transition: background-color .12s ease; }
+.dep:hover, .dep:focus-visible { background: var(--btn-hover); }
+.dep-art { width: 26px; height: 26px; color: var(--app-muted); }
+.dep[data-status='ok'] .dep-art { stroke: url(#rail-gradient); }
+.dep[data-status='slow'] .dep-art { color: rgb(var(--contextgw-warning)); }
+.dep[data-status='down'] .dep-art { color: rgb(var(--contextgw-danger)); }
+.dep-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.dep-ms { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--app-muted); font-variant-numeric: tabular-nums; }
+.dep[data-status='slow'] .dep-ms, .dep[data-status='down'] .dep-ms { color: rgb(var(--tone)); }

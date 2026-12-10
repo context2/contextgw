@@ -52,6 +52,15 @@ class NatsEvents:
         self.nc = None  # the NATS connection, once made
         self.ready = False
         ctx.components["events"] = lambda: "connected" if self.ready and self.nc.is_connected else "connecting"
+        self.loop: asyncio.AbstractEventLoop | None = None
+        if ctx.dependencies is not None:
+            from contextgw.services.dependencies import TIMEOUT, Probe, Unhealthy, target
+
+            def round_trip() -> None:  # a PING and its PONG through the server, from a check thread
+                if not (self.ready and self.nc.is_connected and self.loop):
+                    raise Unhealthy("connecting")
+                asyncio.run_coroutine_threadsafe(self.nc.flush(timeout=TIMEOUT), self.loop).result(TIMEOUT + 1)
+            ctx.dependencies.add(Probe("nats", "NATS", "Events", target(url), round_trip, 25))
 
     async def start(self) -> None:
         """Connects, retrying forever; run it as a task so startup never waits on NATS."""
@@ -62,7 +71,7 @@ class NatsEvents:
 
         self.nc = await nats.connect(self.url, name="contextgw", connect_timeout=2, reconnect_time_wait=2,
                                      max_reconnect_attempts=-1, error_cb=on_error)
-        loop = asyncio.get_running_loop()
+        loop = self.loop = asyncio.get_running_loop()
         await self.nc.subscribe(INGEST, queue="contextgw", cb=self._on_ingest)
         # Audit records are written from worker threads; hand them to the event loop.
         self.ctx.on_audit = lambda line: asyncio.run_coroutine_threadsafe(

@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Overview shows the services the gateway relies on in one row at the bottom: PostgreSQL and Qdrant, and Valkey,
+  NATS, the blob bucket, the identity key set, the language model, the marketplace and docling-serve when
+  configured. The gateway times a light check of each every 15 seconds, all at once with a 5-second limit, and each
+  shows a drawing, its state and its latest round trip, with where it is, its p95 and any failure on hover. The
+  checks are also at `GET /cx/v1/admin/console/dependencies`, and NATS is now timed with a real round trip.
+- IDENTITY.md: how to take tokens from Asgardeo or any OpenID Connect provider instead of the built-in key set, and how
+  to issue agent tokens through it.
 - Uploaded files can be viewed and downloaded from a space's Files tab, and an uploaded document has a Download button.
   The download is the file as uploaded, for admins only, and audited.
 - A document's Chunks tab shows each chunk's text (after the guardrails, like the content), with a copy button, and

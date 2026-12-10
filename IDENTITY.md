@@ -1,0 +1,188 @@
+# Identity: connect an identity provider and issue tokens
+
+Every call to Context Gateway, and every console sign-in, carries a bearer token: a signed JWT. The gateway checks
+the token itself (signature, issuer, audience, expiry) and reads who is calling from its claims. It keeps no list of
+agents, users or groups of its own.
+
+Tokens can come from two places:
+
+| | Built-in key set | Your identity provider (IdP) |
+|---|---|---|
+| Who signs tokens | The gateway, with a key pair beside `values.yaml` | Asgardeo, Keycloak, Entra ID, Okta, Auth0 or any OpenID Connect provider |
+| How you issue them | `cx token`, or the console's Connect page | The IdP's token endpoint (client credentials for agents, sign-in for people) |
+| Revoke | Settings, Tokens in the console | In the IdP (short lifetimes do the rest) |
+| Use it for | Development, demos, small installs | Production |
+
+> **One issuer at a time.** Today the gateway trusts a single issuer. When it is set to your IdP, `cx token` and the
+> console's Issue token are switched off, and every token, the console's included, comes from the IdP. Trusting
+> both at once is planned; until then, pick one per deployment.
+
+## 1. The claims the gateway reads
+
+| Claim | Required | Becomes |
+|---|---|---|
+| `iss` | yes | Must equal `identity.issuer` exactly |
+| `aud` | yes | Must contain `identity.audience` |
+| `exp` | yes | Expired tokens are refused |
+| `sub` | yes | The caller: grant it as `agent:<sub>` |
+| `groups`, `roles` | no | Each entry is a `group:<name>` grant; `role:<name>` entries are roles |
+| `act.sub` or `on_behalf_of` | no | The user an agent acts for: grant it as `user:<name>` |
+| `scope` or `scp` | no | `cx:search`, `cx:read`, `cx:write`, `cx:admin` narrow what the token may do |
+
+Signatures must be `RS256`, `RS384`, `RS512`, `ES256`, `ES384` or `PS256`. Unsigned and HMAC (`HS256`) tokens are
+refused, so the IdP must sign access tokens with an asymmetric key, which is the default for all the providers above.
+
+## 2. Built-in key set (no IdP)
+
+This is the default in `values.yaml`:
+
+```yaml
+identity:
+  issuer: https://dev.local
+  audience: cx
+  jwks: .contextgw/jwks.json   # created on first use, next to private.pem
+admin: [group:admins]
+```
+
+Issue tokens from the command line:
+
+```bash
+.venv/bin/cx token console-admin --group admins --ttl 28800     # sign in to the console
+.venv/bin/cx token dev-assistant --group engineering            # an agent
+.venv/bin/cx token dev-assistant --act alice                    # an agent acting for alice
+.venv/bin/cx token search-bot --group engineering --scope cx:search
+```
+
+Or in the console: **Connect** issues an agent token (shown once), and **Settings, Tokens** lists, renews and
+revokes them. Anyone who can read `private.pem` can mint any token, admin included, so keep it out of images and
+repositories.
+
+## 3. Connect an OpenID Connect provider
+
+### Configure the gateway
+
+```yaml
+identity:
+  issuer: https://idp.example.com/realms/acme   # exactly the iss the IdP puts in its tokens
+  audience: cx                                  # an aud the IdP puts in tokens meant for this gateway
+  jwks: auto                                    # discover the key set from the issuer
+  resource: https://cx.example.com              # this gateway's public URL, when behind a proxy
+admin: [group:platform-admins]                  # who may use the console and the admin API
+```
+
+`jwks: auto` reads `<issuer>/.well-known/openid-configuration` (then RFC 8414 metadata) and uses its `jwks_uri`. Give
+the JWKS URL instead when the IdP does not publish discovery metadata. Keys are cached for five minutes and fetched
+again when a token names an unknown `kid`, so key rotation needs nothing from you.
+
+You can make the same change from the console: **Guardrails**, then the **Identity** layer. The console refuses a change that
+would reject your own token or remove your admin access, so sign in with an IdP token **before** switching (see
+step 5), or change `values.yaml` and restart.
+
+### Make the IdP issue suitable tokens
+
+In any provider:
+
+1. **An API (resource) for the gateway** whose identifier is the `audience`, here `cx`, so its tokens carry
+   `aud: cx`. Without one, most providers set `aud` to the client id, which differs for every agent.
+2. **One client per agent**, using the client credentials grant, allowed to request tokens for that API. Its `sub`
+   is usually the client id: that is the name you grant in spaces (`agent:<client id>`).
+3. **Groups in the token**, if you grant by group: add a `groups` (or `roles`) claim to the access token, as a list
+   of strings.
+4. **JWT access tokens** signed with RS256 or ES256, not opaque reference tokens.
+
+## 4. Asgardeo, step by step
+
+Replace `<org>` with your organization's name. The exact endpoints are on each application's **Info** tab.
+
+| Setting | Value |
+|---|---|
+| Issuer | `https://api.asgardeo.io/t/<org>/oauth2/token` |
+| JWKS | `https://api.asgardeo.io/t/<org>/oauth2/jwks` |
+| Token endpoint | `https://api.asgardeo.io/t/<org>/oauth2/token` |
+
+1. **Register the gateway as an API resource.** Console, **API Resources**, **New API Resource**: identifier `cx`
+   (it becomes the token's audience), display name *Context Gateway*. Add the scopes you want to hand out, such as
+   `cx:search`, `cx:read`, `cx:write`.
+2. **Create an application per agent.** **Applications**, **New Application**, **M2M Application**, named after
+   the agent. Under **API Authorization**, authorize it for the *Context Gateway* resource and its scopes.
+3. **Use JWT access tokens.** Under the application's **Protocol** tab, set the access token type to **JWT**.
+4. **For people (console admins),** create a standard web or single-page application, authorize it for the same
+   API resource, and under **User Attributes** request **groups**, so admins' tokens carry `groups`. Put admins in
+   an Asgardeo group such as `platform-admins`.
+5. **Point the gateway at Asgardeo:**
+
+   ```yaml
+   identity:
+     issuer: https://api.asgardeo.io/t/<org>/oauth2/token
+     audience: cx
+     jwks: https://api.asgardeo.io/t/<org>/oauth2/jwks
+   admin: [group:platform-admins]
+   ```
+
+6. **Issue an agent token** with the client credentials grant:
+
+   ```bash
+   curl -s https://api.asgardeo.io/t/<org>/oauth2/token \
+     -u "$CLIENT_ID:$CLIENT_SECRET" \
+     -d grant_type=client_credentials -d scope="cx:search cx:read"
+   ```
+
+   The `access_token` in the answer is the bearer token. Grant the agent in a space as `agent:<its sub>`; decode a
+   token (step 7) to see the `sub` Asgardeo sets for your applications.
+
+### Keycloak, Entra ID, Okta, Auth0
+
+| Provider | Issuer | Audience comes from |
+|---|---|---|
+| Keycloak | `https://<host>/realms/<realm>` | An audience mapper on a client scope that adds `cx` |
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | The app registration's Application ID URI; use it as `audience` |
+| Okta | `https://<org>.okta.com/oauth2/<server>` | The authorization server's Audience |
+| Auth0 | `https://<tenant>.auth0.com/` (with the slash) | The API's Identifier |
+
+Each issues agent tokens with the client credentials grant, and all publish discovery metadata, so `jwks: auto`
+works.
+
+## 5. Agents acting for a user
+
+To let an agent read only what a user may read, the token must name the user, in `act.sub` (RFC 8693 token
+exchange) or in an `on_behalf_of` claim:
+
+```json
+{"iss": "https://idp.example.com/realms/acme", "aud": "cx", "sub": "dev-assistant",
+ "act": {"sub": "alice"}, "groups": ["engineering"], "exp": 1796428800}
+```
+
+Use your IdP's token exchange when it supports it. Otherwise add `on_behalf_of` with a claim mapper or an
+Actions/hook script on the client credentials flow. With the built-in key set, `cx token <agent> --act <user>` does
+this for you.
+
+## 6. Sign in to the console with the IdP
+
+The console accepts any token that carries an `admin` grant. Get one for an admin from the IdP (for example by
+signing in to the web application from step 4 and copying its access token, or with the device or password grant
+your IdP allows for admins) and paste it on the sign-in page. Its lifetime is the IdP's access token lifetime.
+
+## 7. Check a token
+
+```bash
+TOKEN=...   # from the IdP or cx token
+# Its claims (no signature check): iss, aud, sub, groups must match the table in step 1
+cut -d. -f2 <<<"$TOKEN" | tr '_-' '/+' | base64 -d 2>/dev/null; echo
+# The gateway's verdict
+curl -s localhost:8080/cx/v1/capabilities -H "Authorization: Bearer $TOKEN"
+```
+
+A refused token gets `401`, and the answer's `detail` says why (`invalid token: ...`). The console's Overview also shows the
+**Identity** key set's state and latency among the dependencies.
+
+| Problem | Fix |
+|---|---|
+| `Invalid issuer` | `identity.issuer` must equal the token's `iss` character for character, trailing slash included |
+| `Invalid audience` | Add an API/resource with identifier `cx` in the IdP, or set `identity.audience` to the `aud` it sends |
+| `Unable to find a signing key` | The key set URL is wrong or unreachable from the gateway; check the Identity dependency on Overview |
+| `The specified alg value is not allowed` | The IdP signs with HS256; switch the client or API to RS256 |
+| Console says admin access required | The token has no `groups` entry that `admin:` lists; add the groups claim and the user to the group |
+| `malformed groups claim` | `groups` must be a list of strings, not one comma-separated string |
+
+See also the [identity provider](docs/website/docs/administrator/identity-provider.md) and
+[tokens](docs/website/docs/administrator/tokens.md) reference pages.

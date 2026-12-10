@@ -717,6 +717,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def reset_space(p: P, space_id: str):
         return spaces.console_reset_space(ctx, p, {"space_id": space_id})
 
+    @api.get("/dependencies")
+    def dependencies(p: P):
+        """Each service the gateway relies on: its state, latest and p95 round trip, and recent checks."""
+        ctx.require_admin(p)
+        if not ctx.dependencies:
+            return {"interval": 0, "checked_at": None, "dependencies": []}
+        return ctx.dependencies.snapshot()
+
     @api.get("/spaces/{space_id}/files")
     def files(p: P, space_id: str, folder: str = ""):
         return documents.console_files(ctx, p, {"space_id": space_id, "folder": folder})

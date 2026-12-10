@@ -31,6 +31,10 @@ def build_app(cfg: Config) -> FastAPI:
     ctx = Context(cfg, store, embedder)
     ctx.pipeline.sync()
     telemetry.setup(cfg.otlp_endpoint)
+    if cfg.console_enabled:  # the console's Overview shows each service the gateway relies on, timed
+        from contextgw.services import dependencies
+        ctx.dependencies = dependencies.Dependencies()
+        dependencies.register(ctx.dependencies, ctx)
     mcp_app = build_mcp(ctx).http_app(path="/mcp", stateless_http=True, json_response=True)
 
     async def resync_forever() -> None:
@@ -44,6 +48,15 @@ def build_app(cfg: Config) -> FastAPI:
             except Exception:
                 log.exception("background sync failed")
 
+    async def check_forever() -> None:
+        from contextgw.services.dependencies import INTERVAL
+        while True:  # the first round at once, so the console has something to show
+            try:
+                await asyncio.to_thread(ctx.dependencies.check)
+            except Exception:
+                log.exception("dependency checks failed")
+            await asyncio.sleep(INTERVAL)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         async with mcp_app.lifespan(app):
@@ -54,7 +67,10 @@ def build_app(cfg: Config) -> FastAPI:
                 from contextgw.providers.events import NatsEvents
                 events = NatsEvents(ctx, cfg.nats)
                 connecting = asyncio.create_task(events.start())
+            checking = asyncio.create_task(check_forever()) if ctx.dependencies else None
             yield
+            if checking:
+                checking.cancel()
             if connecting and not connecting.done():
                 connecting.cancel()
             elif events:

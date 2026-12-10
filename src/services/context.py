@@ -39,6 +39,7 @@ from contextgw.guardrails.request import RateLimiter, verify_webhook
 from contextgw.models.llm import chat
 from contextgw.providers.cache import open_cache
 from contextgw.services import memory
+from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
 from contextgw.services.retrieval.models import auto
 from contextgw.services.retrieval.tables import Tables
@@ -197,6 +198,7 @@ class Context:
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
         self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states
+        self.dependencies: Dependencies | None = None  # timed checks of each service, when the console runs
         self.modes = ["keyword", "vector", "hybrid"] if embedder else ["keyword"]
         Path(cfg.audit).parent.mkdir(parents=True, exist_ok=True)
         Path(cfg.audit).touch()

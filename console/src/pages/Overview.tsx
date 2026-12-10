@@ -8,6 +8,7 @@ import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
 import { SkeletonChart, SkeletonFeed } from '../ui/Skeletons';
+import { Dependencies } from '../ui/Dependencies';
 
 const LIMIT = 1000;
 const HOUR = 3_600_000;
@@ -118,6 +119,7 @@ export default function Overview() {
       {stats && !stats.covered && (
         <Text size="xs" c="dimmed">Based on the latest {LIMIT.toLocaleString()} audit events, so earlier periods are partial.</Text>
       )}
+      <Dependencies />
     </Page>
   );
 }

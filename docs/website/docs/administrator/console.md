@@ -40,7 +40,7 @@ For development, `cd console && pnpm install && pnpm dev` serves the UI on port 
 
 | Page | What it does |
 |---|---|
-| Overview | Spaces, guardrails, modules and recent activity |
+| Overview | Requests, denials and failures over time, recent activity, and the state of each service the gateway relies on |
 | Connect | How agents connect (MCP, REST, AI gateway, A2A), and agent tokens |
 | Playground | Search as the signed-in principal, permissions and guardrails applied |
 | Spaces | Documents, data sources, access, snapshot, rollback and resume, sync or re-index. Updates live |
@@ -54,6 +54,10 @@ For development, `cd console && pnpm install && pnpm dev` serves the UI on port 
 | Models | LLM provider, embedder, reranker, tokenizer, enrichment, parsing, rewriter and memory |
 | Runtime | Result limits, cache, background sync, keyword language, freshness, memory, versions, golden set |
 | Settings | Health, version, addresses, issued tokens and your session |
+
+## Dependencies
+
+The bottom of Overview shows each service the gateway relies on, in one row: PostgreSQL and Qdrant always, and Valkey, NATS, the blob bucket, a remote identity key set, the language model, the marketplace and docling-serve when they are configured. Every 15 seconds the gateway times one light check of each (a `SELECT 1`, a `PING`, a small `GET`, never a write) with a 5-second limit, all at once so one slow service never holds the rest. A service is **slow** when the median of its last three checks is over its usual limit, and **down** when the last check failed; hovering it shows where it is, its p95 and why. `GET /cx/v1/admin/console/dependencies` returns the same, with the last 40 checks of each. Targets are shown as host and port only, never credentials.
 
 ## Spaces and documents
 
