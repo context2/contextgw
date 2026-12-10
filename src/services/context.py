@@ -4,7 +4,7 @@
 import json
 import re
 import threading
-from collections import Counter, deque
+from collections import Counter
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
@@ -305,7 +305,8 @@ class Context:
     def _search(self, p: Principal, req: rq.SearchRequest) -> dict:
         spaces = self._scope(p, req.spaces)  # resolved first, so a revoked grant is never served from the cache
         key = json.dumps([req.model_dump_json(), p.sets(), spaces])  # same request, grants and scope: same answer
-        if self.cache and (cached := self.cache.get(key)) is not None:
+        generation = self.cache.generation() if self.cache else ""
+        if self.cache and (cached := self.cache.get(key, generation)) is not None:
             return cached
         mode = req.mode or self.modes[-1]
         if mode not in self.modes:
@@ -327,7 +328,7 @@ class Context:
             hits = self._expand(p, hits, req.expand)
         out = self._results(hits, req.token_budget, req.query)
         if self.cache:
-            self.cache.set(key, out)
+            self.cache.set(key, out, generation)  # dropped if a write cleared the cache since the search began
         return out
 
     @operation(rq.FetchRequest)
@@ -366,12 +367,13 @@ class Context:
         if entities:
             linked |= self.store.linked(spaces, p.sets(), entities)
         top = similar[0][1] if similar else 1.0
-        neighbours = []
+        neighbours, room = [], (top_k + 1) // 2
         for document_id in sorted(linked - {source.document_id}):
+            if len(neighbours) == room:  # enough: the rest would be cut anyway, so they are never fetched
+                break
             chunks = self.store.chunks(spaces, p.sets(), document_id=document_id)
             if chunks:
                 neighbours.append((chunks[0], top))
-        neighbours = neighbours[: (top_k + 1) // 2]
         taken = {chunk.document_id for chunk, _ in neighbours}
         ranked = neighbours + [hit for hit in similar if hit[0].document_id not in taken]
         return self._results(diversify(ranked, top_k), req.token_budget)
@@ -468,9 +470,15 @@ class Context:
                 return False
             return all(record.get(key) == value for key, value in wanted.items())
 
-        with self._lock, open(self.cfg.audit) as f:
-            newest = deque((record for record in map(json.loads, f) if matches(record)), maxlen=req.limit)
-        return {"records": list(reversed(newest))}
+        found = []
+        for record in audit.newest(self.cfg.audit):  # newest first, so the scan stops at the limit or the range's start
+            if req.since and datetime.fromisoformat(record["ts"]) < req.since:
+                break
+            if matches(record):
+                found.append(record)
+                if len(found) == req.limit:
+                    break
+        return {"records": found}
 
     @operation(rq.Empty)
     def admin_status(self, p, req) -> dict:
@@ -752,8 +760,8 @@ class Context:
         if error:
             line["error"] = error
         line |= telemetry.ids()  # the OTel trace this request ran in, when there is one
-        with self._lock, open(self.cfg.audit, "a") as f:
-            f.write(audit.seal(self.cfg.audit, line))
+        with self._lock:
+            audit.append(self.cfg.audit, line)
         telemetry.audit(line)
         if self.on_audit:
             self.on_audit(line)

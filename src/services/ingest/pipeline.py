@@ -106,7 +106,7 @@ class Pipeline:
         model = self.embedder.model_id if self.embedder else ""
         key = f"{doc.content_hash}:{model}:{self.cfg.spaces[space_id].chunker}:{self.version}"
         doc.content_hash = sha256(key.encode())
-        known = self.store.hashes(space_id) if known is None else known
+        known = self.store.hashes(space_id, doc.document_id) if known is None else known  # one push: one row
         if not force and known.get(doc.document_id) == doc.content_hash:
             return 0
         try:
@@ -148,6 +148,14 @@ class Pipeline:
             self.quarantined.setdefault(space_id, set()).add(document_id)
         return clean
 
+    def rescan(self) -> bool:
+        """After a guardrail change: ingest scanners load again and the index version follows. True when indexing
+        changed (quarantine is on), so spaces should index again."""
+        with self.lock:
+            self.scanners.clear()
+            before, self.version = self.version, index_version(self.cfg)
+        return before != self.version
+
     def flush(self) -> None:
         """Embed and write the buffered chunks: one embedding call per batch, not per document."""
         if not self.buffer:
@@ -178,8 +186,16 @@ class Pipeline:
         Deletions apply only when every connector of a source succeeded. With versioning, changes go to a new
         version that becomes active only if every connector succeeded; pinned (rolled-back) spaces are skipped."""
         chosen = [s for s in self.cfg.spaces.values() if spaces is None or s.space_id in spaces]
+        written = 0
         with self.lock:
-            return sum(self._sync(space, force) for space in chosen)
+            for space in chosen:  # one space failing never stops the others
+                try:
+                    written += self._sync(space, force)
+                except Exception as e:
+                    log.exception("sync of space %s failed", space.space_id)
+                    self.status[space.space_id] = {"synced_at": datetime.now(UTC).strftime(ISO),
+                                                   "error": type(e).__name__}
+        return written
 
     def _sync(self, space: Space, force: bool) -> int:
         now = datetime.now(UTC).strftime(ISO)
@@ -189,6 +205,14 @@ class Pipeline:
             return 0
         if keep:
             self.store.begin(space.space_id)
+        try:
+            return self._build(space, force, now, keep)
+        except Exception:
+            if keep:  # drop the half-built version, so the next sync and every write start clean
+                self.store.finish(space.space_id, ok=False, keep=keep)
+            raise
+
+    def _build(self, space: Space, force: bool, now: str, keep: int) -> int:
         seen: dict[str, set[str]] = defaultdict(set)  # connector -> document ids it listed
         failed: set[str] = set()
         written = 0

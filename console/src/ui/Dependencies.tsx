@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The services the gateway relies on, in one row: a drawing, the name, a state dot and the latest round trip.
-// The gateway checks each every 15 seconds; the details sit in each one's tooltip.
+// The services the gateway relies on, in one row: a drawing, the name, a state dot and the latest round trip
 import { Skeleton, Tooltip } from '@mantine/core';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useApi } from '../api';

@@ -16,7 +16,6 @@ import {
   PiCaretUp,
   PiCheck,
   PiCheckCircleDuotone,
-  PiClockCounterClockwise,
   PiCopy,
   PiDotsSixVertical,
   PiEye,
@@ -35,10 +34,8 @@ import {
   PiLockSimple,
   PiMagnifyingGlass,
   PiMoon,
-  PiPackage,
   PiPencilSimple,
   PiPlay,
-  PiPlugsConnectedDuotone,
   PiPlus,
   PiSignOut,
   PiStackDuotone,
@@ -78,7 +75,6 @@ export const Folder = icon(PiFolderSimple);
 export const FolderPlus = icon(PiFolderSimplePlus);
 export const Globe = icon(PiGlobe);
 export const GripVertical = icon(PiDotsSixVertical);
-export const History = icon(PiClockCounterClockwise);
 export const Info = icon(PiInfoFill);
 export const AlertCircle = icon(PiWarningCircle);
 export const Menu2 = icon(PiList);
@@ -87,10 +83,8 @@ export const Lock = icon(PiLockSimple);
 export const LogOut = icon(PiSignOut);
 export const Moon = icon(PiMoon);
 export const Network = icon(PiGraphDuotone);
-export const Package = icon(PiPackage);
 export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
-export const Plug = icon(PiPlugsConnectedDuotone);
 export const Plus = icon(PiPlus);
 export const RefreshCw = icon(PiArrowsClockwise);
 export const RotateCcw = icon(PiArrowCounterClockwise);

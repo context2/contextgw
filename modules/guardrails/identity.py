@@ -171,6 +171,8 @@ def ensure_dev_keys(directory: str | Path) -> Path:
     d = Path(directory)
     pem, jwks = d / "private.pem", d / "jwks.json"
     if not pem.exists():
+        if jwks.exists():  # someone else's verification keys: never replace them with a key pair of our own
+            raise ValueError(f"{jwks} has no private.pem beside it, so this gateway cannot sign tokens with it")
         d.mkdir(parents=True, exist_ok=True)
         key = RSAKey.generate_key(2048, {"kid": "dev", "use": "sig", "alg": "RS256"})
         pem.write_bytes(key.as_pem(private=True))

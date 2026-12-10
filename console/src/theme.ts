@@ -18,10 +18,7 @@ const gray: Shades = [
 const dark: Shades = [
   '#ededef', '#b4b4bb', '#8b8b93', '#5d5d65', '#2f2f35', '#232328', '#18181b', '#111113', '#0b0b0c', '#060607',
 ];
-// The main action: black on light, white on dark. primaryShade picks the shade for every colour, so red, green
-// and the rest keep strong shades in both schemes (9 on light as before, 6 on dark instead of a pale 0), and ink
-// holds its own fills there: black at 9 with 8 for hover on light, white at 6 with 7 for hover on dark.
-// Shades 1-4 are what dark mode uses for ink's outline and light text, so they stay pale.
+// The main action: black fill at 9 (hover 8) on light, white at 6 (hover 7) on dark; 1-4 stay pale for dark outlines
 const ink: Shades = [
   '#ffffff', '#fafafa', '#f4f4f5', '#e4e4e7', '#d4d4d8', '#a1a1aa', '#f4f4f5', '#ffffff', '#27272a', '#0a0a0b',
 ];

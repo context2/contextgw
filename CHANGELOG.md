@@ -24,6 +24,38 @@ new builds to your marketplace (`make modules`) before upgrading; if you do not,
   is embedded again in the background; meanwhile search uses keywords. Without the console the mismatch is still
   refused, with how to fix it. A model chosen in the console that cannot load (a failed download, a wrong ID) starts
   the gateway with keyword search or no reranking, and the console shows what runs instead.
+- Issuing a token from the console never replaces a key set that has no private key beside it (an identity
+  provider's keys): it used to write its own over it, which locked everyone out. Such a gateway no longer offers to
+  issue tokens.
+- A sync that fails part way drops the version it was building, so later syncs and writes start clean, and one
+  failing space no longer stops the others. Rows left by a sync that was cut off (a crash, a restart) are cleared
+  before the next build instead of making every later sync of that space fail.
+- Deleting a space removes every version and its version history, so a space made later with that id starts empty
+  and unpinned.
+- The startup sync runs after the console applies its spaces, so a space removed in the console is not indexed
+  again at every start.
+- Saving runtime settings keeps the result cache working (it was switched off until the next restart) and keeps
+  Valkey when configured. Deletes over NATS clear cached results, and a search that finishes after a write no longer
+  caches its stale answer.
+- The version map no longer reads as empty for a moment while it reloads, which could return no results.
+- Secrets redaction cannot be removed from the guardrail chain in the console; it can still move.
+- With quarantine on, guardrail changes in the console apply to ingest and re-index.
+- After an embedding model change, memories are embedded again too. Creating or deleting a space while requests are
+  running no longer risks a failed request. Dependency checks guard every redirect hop. The chat passthrough closes
+  its connection when the provider or the caller goes away.
+
+### Changed
+- Reading the audit log no longer holds up requests: it reads from the end of the file without the write lock and
+  stops at the limit, and writing a record no longer reads the file back.
+- Outbound calls (embedders, LLM, guardrails, connectors) reuse pooled connections instead of opening one per call,
+  and remote guardrail verdicts are cached.
+- Faster ingest and search: chunks are written in one statement per table per batch, a single push looks up one
+  document instead of the whole space, related documents stop loading once enough are found, and diversity (MMR)
+  reranking is quadratic instead of cubic.
+- The console loads each page on demand and keeps its libraries in a separate chunk cached across releases (first
+  load 826 kB to 56 kB of the console's own code plus the shared libraries), and its hashed files are cached for a
+  year.
+- Removed unused icons, CSS rules overridden by later ones, and component options nothing used.
 
 ### Added
 - Overview shows the services the gateway relies on in one row at the bottom: PostgreSQL and Qdrant, and Valkey,

@@ -10,6 +10,8 @@ import { Grants } from './SpaceForm';
 import { CodeBlock, Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, matches, notify } from '../ui';
 import { routeHref } from '../ui/context';
 import { displayName } from '../ui/names';
+
+const LOCKED = new Set(['secrets-redaction']);  // the gateway refuses a chain without these
 import { StatusBadge } from '../ui/status';
 import { LayerFlow } from '../ui/LayerFlow';
 import { PluginIcon } from '../ui/PluginIcon';
@@ -176,8 +178,9 @@ function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved }: 
                   onClick={() => move(index, index + 1)}>
                   <ChevronDown size={15} />
                 </ActionIcon>
-                <Tooltip label="Remove">
-                  <ActionIcon aria-label={`Remove ${displayName(name)}`} onClick={() => setChain(chain.filter((n) => n !== name))}>
+                <Tooltip label={LOCKED.has(name) ? 'Always on: it can move, not be removed' : 'Remove'}>
+                  <ActionIcon aria-label={`Remove ${displayName(name)}`} disabled={LOCKED.has(name)}
+                    onClick={() => setChain(chain.filter((n) => n !== name))}>
                     <Trash size={14} />
                   </ActionIcon>
                 </Tooltip>

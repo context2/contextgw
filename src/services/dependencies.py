@@ -126,11 +126,10 @@ def _now() -> str:
 
 
 def _get(url: str, headers: dict | None = None, ok: Callable[[int], bool] | None = None) -> None:
-    """A small GET with no retries, so the time is one honest round trip. Hosts the egress policy blocks are down."""
-    from contextgw.providers import egress
+    """A small GET with no retries, so the time is one honest round trip; every redirect hop passes the egress guard."""
+    from contextgw.providers import resilience
 
-    egress.check(url)
-    response = httpx.get(url, headers=headers or {}, timeout=TIMEOUT, follow_redirects=True)
+    response = resilience._send("GET", url, TIMEOUT, {"headers": headers or {}, "follow_redirects": True})
     if ok is None:
         response.raise_for_status()
     elif not ok(response.status_code):

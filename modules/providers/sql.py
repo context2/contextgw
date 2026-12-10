@@ -120,17 +120,26 @@ class PostgresStore(BaseStore):
             _writing(conn)
             replaced = [(space, self._unlink(conn, space, document)) for space, document in
                         {(c.space_id, c.document_id) for c in chunks}]
-            for chunk, vector in zip(chunks, vectors or [None] * len(chunks), strict=True):
+            rows, granted = [], []
+            for chunk in chunks:
                 words = terms(index_text(chunk))
                 grants = list(dict.fromkeys(chunk.acl.get("read", [])))
-                row = {"chunk_id": chunk.chunk_id, "document_id": chunk.document_id, "seq": chunk.seq,
-                       "text": chunk.text, "terms": " ".join(words), "length": len(words), "meta": chunk.metadata,
-                       "acl": grants}
-                rid = conn.execute(sa.insert(content).returning(content.c.rid).values(**row)).scalar_one()
-                conn.execute(sa.insert(self.members).values(space_id=chunk.space_id, rid=rid,
-                                                          document_id=chunk.document_id))
-                if grants:
-                    conn.execute(sa.insert(self.access), [{"principal": grant, "rid": rid} for grant in grants])
+                granted.append(grants)
+                rows.append({"chunk_id": chunk.chunk_id, "document_id": chunk.document_id, "seq": chunk.seq,
+                             "text": chunk.text, "terms": " ".join(words), "length": len(words),
+                             "meta": chunk.metadata, "acl": grants})
+            # one statement per table for the batch; ids come back in the rows' order
+            rids = conn.execute(sa.insert(content).returning(content.c.rid, sort_by_parameter_order=True),
+                                rows).scalars().all() if rows else []
+            if rids:
+                conn.execute(sa.insert(self.members), [{"space_id": chunk.space_id, "rid": rid,
+                                                         "document_id": chunk.document_id}
+                                                        for chunk, rid in zip(chunks, rids, strict=True)])
+            access = [{"principal": grant, "rid": rid} for grants, rid in zip(granted, rids, strict=True)
+                      for grant in grants]
+            if access:
+                conn.execute(sa.insert(self.access), access)
+            for chunk, rid, grants, vector in zip(chunks, rids, granted, vectors or [None] * len(chunks), strict=True):
                 if vector is not None:
                     points.append((rid, vector, _payload([chunk.space_id], grants, chunk.metadata)))
             self.index.put(points)
@@ -222,12 +231,14 @@ class PostgresStore(BaseStore):
         row = self._rows(self._select(count, newest).where(*self._where(Scope([space_id], principals, {}))))[0]
         return row["n"], row["ts"]
 
-    def _docs(self, space_id: str) -> dict[str, tuple[str | None, str | None]]:
+    def _docs(self, space_id: str, document_id: str | None = None) -> dict[str, tuple[str | None, str | None]]:
         content = self.content
         content_hash = content.c.meta["content_hash"].as_string().label("hash")
         source = content.c.meta["source"].as_string().label("source")
         first_chunks = self._select(content.c.document_id, content_hash, source).where(
             self.members.c.space_id == space_id, content.c.seq == 0)
+        if document_id is not None:
+            first_chunks = first_chunks.where(content.c.document_id == document_id)
         return {row["document_id"]: (row["hash"], row["source"]) for row in self._rows(first_chunks)}
 
     def _linked(self, spaces: list[str], principals: list[list[str]], entities: list[str]) -> set[str]:

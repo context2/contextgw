@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Loading pictures in the shape of what is coming: rows for a list, fields for a form, bars for a chart.
-// The bones are Mantine skeletons; styles.css gives them one quiet shimmer in each scheme.
+// Loading pictures in the shape of what is coming: rows for a list, fields for a form, bars for a chart
 import { Skeleton } from '@mantine/core';
 import type { ReactNode } from 'react';
 

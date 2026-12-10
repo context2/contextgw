@@ -19,18 +19,25 @@ class LocalCache:
     def __init__(self, ttl: int):
         self.entries = TTLCache(maxsize=1024, ttl=ttl)
         self.lock = threading.Lock()
+        self.cleared = 0
 
-    def get(self, key: str) -> dict | None:
+    def generation(self) -> str:
+        """Taken before a search reads the store; its result is only kept if no write cleared the cache since."""
+        return str(self.cleared)
+
+    def get(self, key: str, generation: str) -> dict | None:
         with self.lock:
             found = self.entries.get(key)
         return copy.deepcopy(found)
 
-    def set(self, key: str, value: dict) -> None:
+    def set(self, key: str, value: dict, generation: str) -> None:
         with self.lock:
-            self.entries[key] = copy.deepcopy(value)
+            if generation == str(self.cleared):  # else a write landed meanwhile and this result may be stale
+                self.entries[key] = copy.deepcopy(value)
 
     def clear(self) -> None:
         with self.lock:
+            self.cleared += 1
             self.entries.clear()
 
 
@@ -43,23 +50,35 @@ class ValkeyCache:
         self.db = redis.Redis.from_url(url.replace("valkey://", "redis://", 1), socket_timeout=1)
         self.ttl = ttl
 
-    def _key(self, key: str) -> str:
-        generation = self.db.get(GENERATION) or b"0"
-        return f"contextgw:cache:{generation.decode()}:{hashlib.sha256(key.encode()).hexdigest()}"
+    def generation(self) -> str:
+        """Taken before a search reads the store; a result written under it is never read once a write bumps it."""
+        try:
+            return (self.db.get(GENERATION) or b"0").decode()
+        except Exception as e:
+            log.warning("result cache unavailable: %s", type(e).__name__)
+            return "unavailable"
 
-    def get(self, key: str) -> dict | None:
+    @staticmethod
+    def _key(key: str, generation: str) -> str:
+        return f"contextgw:cache:{generation}:{hashlib.sha256(key.encode()).hexdigest()}"
+
+    def get(self, key: str, generation: str) -> dict | None:
+        if generation == "unavailable":
+            return None
         try:
             with telemetry.span("contextgw.cache.get") as span:
-                found = self.db.get(self._key(key))
+                found = self.db.get(self._key(key, generation))
                 span.set_attribute("hit", found is not None)
         except Exception as e:
             log.warning("result cache unavailable: %s", type(e).__name__)
             return None
         return json.loads(found) if found else None
 
-    def set(self, key: str, value: dict) -> None:
+    def set(self, key: str, value: dict, generation: str) -> None:
+        if generation == "unavailable":
+            return
         try:
-            self.db.set(self._key(key), json.dumps(value), ex=self.ttl)
+            self.db.set(self._key(key, generation), json.dumps(value), ex=self.ttl)
         except Exception as e:
             log.warning("result cache unavailable: %s", type(e).__name__)
 

@@ -28,7 +28,7 @@ function niceStep(max: number) {  // a whole-number step giving about four gridl
   return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power;
 }
 
-export function Legend({ series }: { series: Series[] }) {
+function Legend({ series }: { series: Series[] }) {
   return (
     <div className="legend">
       {series.map((s) => <span key={s.name}><i className="swatch" style={{ background: fill(s.color) }} />{s.name}</span>)}

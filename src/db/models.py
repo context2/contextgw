@@ -110,17 +110,17 @@ def mmr(hits: list[tuple[Chunk, float]], top_k: int, diversity: float) -> list[t
         return hits
     top = hits[0][1] or 1.0
     pool = [(chunk, score, set(terms(chunk.text))) for chunk, score in hits]
+    novelty = [0.0] * len(pool)  # each candidate's highest similarity to anything picked so far
+    left = list(range(len(pool)))
     picked = []
-
-    def gain(item: tuple) -> float:
-        _, score, words = item
-        novelty = max((_jaccard(words, earlier[2]) for earlier in picked), default=0.0)
-        return (1 - diversity) * score / top - diversity * novelty
-
-    while pool and len(picked) < top_k:
-        best = max(pool, key=gain)
-        picked.append(best)
-        pool.remove(best)
+    while left and len(picked) < top_k:
+        # the first best in pool order, as max() would pick it
+        best = max(left, key=lambda i: (1 - diversity) * pool[i][1] / top - diversity * novelty[i])
+        picked.append(pool[best])
+        left.remove(best)
+        words = pool[best][2]
+        for i in left:  # only the newest pick can raise a candidate's similarity: O(n^2) in all, not O(n^3)
+            novelty[i] = max(novelty[i], _jaccard(pool[i][2], words))
     return [(chunk, score) for chunk, score, _ in picked]
 
 
@@ -221,9 +221,10 @@ class BaseStore(ABC):
         """Document count and freshness as visible to the caller."""
         return self._stats(self._read(space_id), principals)
 
-    def hashes(self, space_id: str) -> dict[str, str | None]:
-        """Each indexed document's content hash, in one query, for incremental sync; an internal read, so unscoped."""
-        return {doc: h for doc, (h, _) in self._docs(self._view(space_id)).items()}
+    def hashes(self, space_id: str, document_id: str | None = None) -> dict[str, str | None]:
+        """Each indexed document's content hash, in one query, for incremental sync; an internal read, so unscoped.
+        With `document_id`, only that document's, for one push."""
+        return {doc: h for doc, (h, _) in self._docs(self._view(space_id), document_id).items()}
 
     def documents(self, space_id: str, source: str) -> set[str]:
         """Ids of the documents a connector source indexed in a space, so sync can drop the ones gone."""
@@ -244,12 +245,12 @@ class BaseStore(ABC):
         st = self._versions
         stale = time.monotonic() - st["loaded"] > 5
         if stale and not st["building"] and not st["pending"]:
-            st["active"] = {}
+            fresh = {}  # built aside and swapped in whole, so concurrent reads never see an empty map
             for registry in self._chunks([VERSIONS], []):
                 space, version = registry.document_id, registry.metadata.get("active")
                 if version:
-                    st["active"][space] = f"{space}@{version}"
-            st["loaded"] = time.monotonic()
+                    fresh[space] = f"{space}@{version}"
+            st["active"], st["loaded"] = fresh, time.monotonic()
         return st
 
     def _read(self, space: str) -> str:
@@ -275,9 +276,20 @@ class BaseStore(ABC):
         self._state()["active"][space] = f"{space}@{record['active']}" if record["active"] else space  # or unversioned
         return record
 
+    def drop(self, space: str) -> None:
+        """Remove a space entirely: every version, the rows it held before versioning, and its version registry."""
+        for version in self.versions(space)["versions"]:
+            self._delete(f"{space}@{version['version']}")
+        self._delete(space)
+        self._delete(VERSIONS, space)
+        st = self._state()
+        for held in (st["active"], st["building"], st["pending"]):
+            held.pop(space, None)
+
     def begin(self, space: str) -> None:
         """Start the space's next version. Nothing is copied unless the sync writes something."""
         n = max((int(v["version"][1:]) for v in self.versions(space)["versions"]), default=0)
+        self._delete(f"{space}@v{n + 1}")  # rows a sync left behind when it was cut off (a crash, a restart)
         self._state()["pending"][space] = f"{space}@v{n + 1}"
 
     def finish(self, space: str, ok: bool, keep: int) -> str | None:
@@ -361,8 +373,8 @@ class BaseStore(ABC):
     def _stats(self, space_id: str, principals: list[list[str]]) -> tuple[int, str | None]: ...
 
     @abstractmethod
-    def _docs(self, space_id: str) -> dict[str, tuple[str | None, str | None]]:
-        """document id -> (content hash, source), from each document's first chunk."""
+    def _docs(self, space_id: str, document_id: str | None = None) -> dict[str, tuple[str | None, str | None]]:
+        """document id -> (content hash, source), from each first chunk; only `document_id`'s when given."""
 
     @abstractmethod
     def _linked(self, spaces: list[str], principals: list[list[str]], entities: list[str]) -> set[str]: ...

@@ -24,6 +24,7 @@ from contextgw.core.config import Config, resolve_env
 from contextgw.core.model import ContextgwError
 from contextgw.db.models import index_text
 from contextgw.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
+from contextgw.services import memory
 from contextgw.services.context import Context, operation
 from contextgw.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version, load_parsers
 from contextgw.services.retrieval.models import (
@@ -297,7 +298,7 @@ def reembed(ctx: Context) -> None:
     if before == model and not replaced:
         return
     log.info("re-embedding every space with %s", model)
-    for space_id in list(ctx.cfg.spaces):
+    for space_id in [*ctx.cfg.spaces, memory.SPACE]:  # memories are vectors too
         documents: dict[str, list] = {}
         for chunk in ctx.store.chunks([space_id], []):  # no grant filter: every chunk
             documents.setdefault(chunk.document_id, []).append(chunk)

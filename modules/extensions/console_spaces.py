@@ -268,9 +268,10 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     trust = before.trust if before else "internal"  # set in values.yaml only
-    ctx.cfg.spaces[sid] = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
-                                list(config.get("write", [])), path, connectors, chunker_spec(config),
-                                list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
+    space = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
+                  list(config.get("write", [])), path, connectors, chunker_spec(config),
+                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
+    ctx.cfg.spaces = {**ctx.cfg.spaces, sid: space}  # a new dict: requests iterating the old one are never disturbed
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
         with ctx.pipeline.lock:
@@ -279,6 +280,7 @@ def _apply(ctx: Context, config: dict) -> None:
                     ctx.store.delete_document(sid, document_id)
     ctx.pipeline.chunkers[sid] = plugins.load("chunker", ctx.cfg.spaces[sid].chunker)
     ctx.pipeline.changed()
+    ctx.pipeline.rescan()  # the space's own guardrails may have changed
     threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [sid]}, daemon=True).start()
 
 
@@ -289,7 +291,7 @@ def load(ctx: Context) -> None:
     for config in _read(ctx).values():
         try:
             if config.get("deleted"):
-                ctx.cfg.spaces.pop(config["space_id"], None)
+                ctx.cfg.spaces = {k: v for k, v in ctx.cfg.spaces.items() if k != config["space_id"]}
                 ctx.pipeline.chunkers.pop(config["space_id"], None)
                 continue
             _apply(ctx, config)
@@ -340,10 +342,10 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
         stored = _read(ctx)
         if req.space_id not in ctx.cfg.spaces:
             raise ContextgwError("not_found", f"space '{req.space_id}' not found")
-        with ctx.pipeline.lock:
-            for document_id in ctx.store.hashes(req.space_id):
-                ctx.store.delete_document(req.space_id, document_id)
-        ctx.cfg.spaces.pop(req.space_id, None)
+        with ctx.pipeline.lock:  # every version too, so a space made later with this id starts empty and unpinned
+            ctx.store.drop(req.space_id)
+        ctx.pipeline.changed()
+        ctx.cfg.spaces = {k: v for k, v in ctx.cfg.spaces.items() if k != req.space_id}
         ctx.pipeline.chunkers.pop(req.space_id, None)
         stored.pop(req.space_id, None)
         if req.space_id in _yaml(ctx):  # values.yaml still lists it, so remember that it was removed
@@ -365,7 +367,7 @@ def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
         stored = _read(ctx)
         stored.pop(req.space_id, None)
         _write(ctx, stored)
-        ctx.cfg.spaces[req.space_id] = deepcopy(original)
+        ctx.cfg.spaces = {**ctx.cfg.spaces, req.space_id: deepcopy(original)}
         ctx.pipeline.chunkers[req.space_id] = plugins.load("chunker", original.chunker)
     ctx.pipeline.changed()
     threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [req.space_id]}, daemon=True).start()

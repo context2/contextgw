@@ -15,9 +15,7 @@ DEFAULT_MODEL = "Xenova/bge-small-en-v1.5"  # bge-small-en-v1.5 as int8 ONNX: 34
 DEFAULT_EMBEDDER = {"type": "onnx", "model": DEFAULT_MODEL, "file": "onnx/model_int8.onnx"}
 DEFAULT_RERANKER = {"type": "onnx", "model": "Xenova/ms-marco-MiniLM-L-6-v2", "file": "onnx/model_int8.onnx"}  # 23 MB
 
-# The marketplace's models: int8 ONNX on the CPU, run by the Small Models (onnx) module and downloaded once from the
-# Hugging Face hub at a pinned revision, so an upstream change never silently alters vectors or scores. Every embedder
-# here pools the [CLS] vector and every reranker gives one score per pair, which is what that module runs.
+# Marketplace models for the onnx module: int8, [CLS]-pooled embedders and one-score rerankers, at pinned revisions
 BGE_QUERY = "Represent this sentence for searching relevant passages: "
 
 

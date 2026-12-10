@@ -35,7 +35,9 @@ def apply(ctx: Context, payload: bytes) -> dict:
             raise ContextgwError("invalid_request", f"unknown space '{space_id}'")
         if op == "delete":
             with ctx.pipeline.lock:
-                return {"deleted": ctx.store.delete_document(space_id, data["document_id"]) > 0}
+                deleted = ctx.store.delete_document(space_id, data["document_id"]) > 0
+            ctx.pipeline.changed()  # cached results must not keep serving the deleted document
+            return {"deleted": deleted}
         if op != "upsert":
             raise ContextgwError("invalid_request", f"unknown op '{op}'")
         return {"chunks": ctx.pipeline.push(IngestRequest.model_validate(data), source="nats")}

@@ -72,14 +72,17 @@ def _wait(attempt: int, backoff: float, response: httpx.Response | None) -> floa
     return min(wait, MAX_WAIT)
 
 
+# Pooled, thread-safe clients keep connections alive between calls; the second guards every redirect hop
+_DIRECT = httpx.Client(limits=httpx.Limits(max_keepalive_connections=32, keepalive_expiry=30))
+_FOLLOWING = httpx.Client(follow_redirects=True, event_hooks={"request": [lambda r: egress.check(str(r.url))]},
+                          limits=httpx.Limits(max_keepalive_connections=32, keepalive_expiry=30))
+
+
 def _send(method: str, url: str, timeout: float, kwargs: dict) -> httpx.Response:
     """One call; when redirects are followed, every hop passes the egress guard too."""
-    if not kwargs.get("follow_redirects"):
-        return httpx.request(method, url, timeout=timeout, **kwargs)
     options = {k: v for k, v in kwargs.items() if k != "follow_redirects"}
-    hooks = {"request": [lambda r: egress.check(str(r.url))]}
-    with httpx.Client(follow_redirects=True, timeout=timeout, event_hooks=hooks) as client:
-        return client.request(method, url, **options)
+    client = _FOLLOWING if kwargs.get("follow_redirects") else _DIRECT
+    return client.request(method, url, timeout=timeout, **options)
 
 
 def request(method: str, url: str, *, attempts: int = 3, backoff: float = 0.5, timeout: float = 30.0,

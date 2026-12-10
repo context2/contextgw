@@ -12,7 +12,7 @@ import logging
 import re
 import threading
 import time
-from collections import deque
+from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -32,10 +32,11 @@ from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
 from contextgw.extensions import marketplace as market
+from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import guard
 from contextgw.providers.resilience import public_url
-from contextgw.services.context import Context, operation
+from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
 log = logging.getLogger("contextgw")
 
@@ -335,16 +336,24 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
         log.exception("guardrail chain %s not loaded", req.guardrails)
         raise ContextgwError("invalid_request", "This guardrail can't be turned on with the settings it has. "
                              "Check its settings in values.yaml.") from None
+    if missing := sorted(LOCKED_GUARDRAILS - set(req.guardrails)):
+        raise ContextgwError("invalid_request", f"{', '.join(missing)} always runs: it can move in the chain, "
+                             "not leave it")
     ctx.guardrails = chain
     ctx.cfg.guardrails = list(req.guardrails)
     spaces.save_setting(ctx, "guardrails", list(req.guardrails))
     ctx.pipeline.changed()  # cached results went through the old chain
+    if ctx.pipeline.rescan():  # with quarantine on, what is held back depends on the chain
+        threading.Thread(target=ctx.pipeline.sync, daemon=True).start()
     return _guardrails(ctx)
 
 
 def local_keys(cfg: Config) -> bool:
     """Whether this gateway signs its own tokens (a local identity.jwks file), so the console can issue them."""
-    return cfg.jwks not in (None, "auto") and "://" not in cfg.jwks
+    if cfg.jwks in (None, "auto") or "://" in cfg.jwks:
+        return False
+    keys = Path(cfg.jwks)  # a key set without its private key beside it belongs to someone else, who issues tokens
+    return (keys.parent / "private.pem").exists() or not keys.exists()
 
 
 @operation(rq.Empty)
@@ -365,16 +374,12 @@ def console_grants(ctx: Context, p, req) -> dict:
             found.setdefault(grant, "space")
     for grant in ctx.cfg.admin:
         found.setdefault(grant, "admin")
-    audit = Path(ctx.cfg.audit)
-    if audit.exists():
-        with ctx._lock, open(audit) as f:
-            recent = deque(f, maxlen=2000)
-        for record in map(json.loads, recent):
-            if record["op"].startswith(("admin_", "console_")):  # the console's own calls are not agents at work
-                continue
-            found.setdefault(f"agent:{record['agent']}", "activity")
-            if record.get("user"):
-                found.setdefault(f"user:{record['user']}", "activity")
+    for record in islice(audit_log.newest(ctx.cfg.audit), 2000):
+        if record["op"].startswith(("admin_", "console_")):  # the console's own calls are not agents at work
+            continue
+        found.setdefault(f"agent:{record['agent']}", "activity")
+        if record.get("user"):
+            found.setdefault(f"user:{record['user']}", "activity")
     found.pop("*", None)  # the console offers "everyone" itself
     return {"grants": [{"grant": grant, "from": source} for grant, source in sorted(found.items())]}
 
@@ -602,6 +607,15 @@ def preload(cfg: Config) -> None:
     runtime.preload(cfg)
 
 
+class Immutable(StaticFiles):
+    """The console's built assets: their names carry a content hash, so browsers may keep them for a year."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def mount(app: FastAPI, ctx: Context, P) -> None:
     """Add the console's endpoints, and serve its build at /console when there is one."""
     api = APIRouter(prefix="/cx/v1/admin/console")
@@ -825,7 +839,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         def console_without_slash():  # the UI is served under /console/, so a typed /console lands there too
             return RedirectResponse("/console/", status_code=308)
 
-        app.mount("/console/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="console-assets")
+        app.mount("/console/assets", Immutable(directory=dist / "assets", check_dir=False), name="console-assets")
         root = dist.resolve()
 
         @app.get("/console/{path:path}", include_in_schema=False)

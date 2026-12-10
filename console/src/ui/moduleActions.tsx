@@ -72,7 +72,7 @@ export function ModuleNote({ x, actions }: { x: Extra; actions: ModuleActions })
 }
 
 /** The buttons for one module: Install, Update and Uninstall, with a confirmation that opens in place. */
-export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; actions: ModuleActions; canInstall: boolean; size?: 'compact-sm' }) {
+export function ModuleButtons({ x, actions, canInstall }: { x: Extra; actions: ModuleActions; canInstall: boolean }) {
   const phase = actions.phases[x.name];
   const working = phase?.kind === 'working';
   const other = actions.working && !working;
@@ -82,15 +82,15 @@ export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; acti
   if (phase?.kind === 'confirm') {
     return (
       <Group gap={6} wrap="nowrap">
-        <Button size={size} variant="default" onClick={() => actions.cancel(x)}>Cancel</Button>
-        <Button size={size} color="red" onClick={() => actions.run(x, 'uninstall')}>Uninstall</Button>
+        <Button variant="default" onClick={() => actions.cancel(x)}>Cancel</Button>
+        <Button color="red" onClick={() => actions.run(x, 'uninstall')}>Uninstall</Button>
       </Group>
     );
   }
   const buttons: ReactNode[] = [];
   if (!x.version) {
     buttons.push(
-      <Button key="i" size={size} loading={working} disabled={other || (!x.latest)}
+      <Button key="i" loading={working} disabled={other || (!x.latest)}
         onClick={() => actions.run(x, 'install')}>
         {phase?.kind === 'error' ? 'Retry' : 'Install'}
       </Button>,
@@ -98,7 +98,7 @@ export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; acti
   } else {
     if (needsUpdate) {
       buttons.push(
-        <Button key="u" size={size} loading={working && phase.path === 'update'} disabled={other}
+        <Button key="u" loading={working && phase.path === 'update'} disabled={other}
           onClick={() => actions.run(x, 'update')}>
           Update
         </Button>,
@@ -106,7 +106,7 @@ export function ModuleButtons({ x, actions, canInstall, size }: { x: Extra; acti
     }
     if (x.uses.length === 0) {
       buttons.push(
-        <Button key="x" size={size} variant="default" className="btn-danger"
+        <Button key="x" variant="default" className="btn-danger"
           loading={working && phase.path === 'uninstall'} disabled={other} onClick={() => actions.ask(x)}>
           Uninstall
         </Button>,

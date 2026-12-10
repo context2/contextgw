@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLAIMS = 'contextgw.console.claims';
 
@@ -73,14 +73,13 @@ export function useApi<T>(path: string | null) {
       current = false;
     };
   }, [path, version]);
-  return {
-    ...state,
-    reload: () => setVersion((v) => v + 1),
-    refresh: () => {
-      quiet.current = true;
-      setVersion((v) => v + 1);
-    },
-  };
+  // Stable across renders, so effects and callbacks that depend on them do not rerun each time
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const refresh = useCallback(() => {
+    quiet.current = true;
+    setVersion((v) => v + 1);
+  }, []);
+  return { ...state, reload, refresh };
 }
 
 type Listener = () => void;
@@ -114,8 +113,10 @@ function connect() {
 }
 
 export function useLive(onChange: () => void) {
+  const latest = useRef(onChange);
+  latest.current = onChange;  // the newest handler runs, not the one from the first render
   useEffect(() => {
-    const listener = () => onChange();
+    const listener = () => latest.current();
     listeners.add(listener);
     if (!stream) connect();
     return () => {

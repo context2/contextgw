@@ -28,11 +28,9 @@ def build_app(cfg: Config) -> FastAPI:
         from contextgw.extensions import console
         console.preload(cfg)
     embedder = load_embedder(cfg)
-    # With the console, models change from it and every chunk is re-embedded after, so a new vector size rebuilds the
-    # collection; without it, the clear refusal stands.
+    # with the console, a new vector size rebuilds the collection, then re-embedding refills it
     store = open_store(cfg, embedder and embedder.dimensions, replace_mismatch=cfg.console_enabled)
     ctx = Context(cfg, store, embedder)
-    ctx.pipeline.sync()
     telemetry.setup(cfg.otlp_endpoint)
     if cfg.console_enabled:  # the console's Overview shows each service the gateway relies on, timed
         from contextgw.services import dependencies
@@ -93,4 +91,5 @@ def build_app(cfg: Config) -> FastAPI:
     # Mounted last so REST routes match first; the MCP app serves /mcp.
     app.mount("/", protect(mcp_app, cfg))
     telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace
+    ctx.pipeline.sync()  # after the console has applied its spaces, so removed ones are not indexed again
     return app

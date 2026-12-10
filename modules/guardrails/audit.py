@@ -36,6 +36,57 @@ def seal(path: str, record: dict) -> str:
     return json.dumps(record) + "\n"
 
 
+_written: dict[str, tuple[int, str]] = {}  # path -> (size after our last append, that line), to skip re-reading it
+
+
+def append(path: str, record: dict) -> str:
+    """Seal and append one record; the caller holds the log's write lock. The last line is remembered, so a write
+    does not read the file back unless something else changed it since (another process, a rotation)."""
+    remembered = _written.get(path)
+    try:
+        size = os.path.getsize(path)
+    except FileNotFoundError:
+        size = -1
+    last = remembered[1] if remembered and remembered[0] == size else _last(path)
+    record["prev"] = _digest(last) if last else START
+    line = json.dumps(record)
+    with open(path, "a") as f:
+        f.write(line + "\n")
+        _written[path] = (f.tell(), line)
+    return line
+
+
+def newest(path: str, block: int = 65536):
+    """The log's lines, newest first, read from the end of the file in blocks and parsed one at a time, so a caller
+    that needs the latest few never reads the rest. Needs no lock: a line still being written is skipped."""
+    if not os.path.exists(path):
+        return
+    with open(path, "rb") as f:
+        end = f.seek(0, os.SEEK_END)
+        rest, first = b"", True
+        while end > 0:
+            start = max(0, end - block)
+            f.seek(start)
+            chunk = f.read(end - start) + rest
+            end = start
+            lines = chunk.split(b"\n")
+            rest = lines.pop(0) if start > 0 else b""  # may be the tail of a line that begins in the next block
+            for raw in reversed(lines):
+                if not raw.strip():
+                    continue
+                try:
+                    record = json.loads(raw)
+                except ValueError:
+                    if first:  # the newest line, half written by a request finishing right now
+                        first = False
+                        continue
+                    raise
+                first = False
+                yield record
+        if rest.strip():
+            yield json.loads(rest)
+
+
 def verify(path: str) -> tuple[int, int | None]:
     """How many lines chain correctly, and the first line number that does not (None when all do)."""
     previous, checked = None, 0

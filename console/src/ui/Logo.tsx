@@ -11,11 +11,11 @@ function Mark({ size }: { size: number }) {
   );
 }
 
-export function Logo({ size = 20, wordmark = true }: { size?: number; wordmark?: boolean }) {
+export function Logo({ size = 20 }: { size?: number }) {
   return (
     <span className="logo" style={{ fontSize: size * 0.8 }}>
       <Mark size={size} />
-      {wordmark && <span className="logo-word">Context Gateway</span>}
+      <span className="logo-word">Context Gateway</span>
     </span>
   );
 }

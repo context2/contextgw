@@ -1,28 +1,30 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Plus, Search } from './icons';
-import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
-import Access from './pages/Access';
-import Agents from './pages/Agents';
-import Audit from './pages/Audit';
-import Connect from './pages/Connect';
-import GraphPage from './pages/Graph';
-import Guardrails from './pages/Guardrails';
-import ModelsPage from './pages/Models';
-import Marketplace from './pages/Marketplace';
-import Overview from './pages/Overview';
-import Quality from './pages/Quality';
-import RuntimePage from './pages/Runtime';
-import SearchPage from './pages/Search';
-import Settings from './pages/Settings';
 import SignIn from './pages/SignIn';
-import Spaces from './pages/Spaces';
-import TablesPage from './pages/Tables';
-import Traces from './pages/Traces';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
-import { CommandPalette } from './ui/CommandPalette';
 import { RailIcon } from './ui/RailIcon';
 import { AccountMenu, Brand, DocsLink, MobileMenu, Sidebar, ThemeToggle } from './ui/Shell';
+
+// Each page loads when first opened, so the console's first load carries only the shell and the page it shows
+const Access = lazy(() => import('./pages/Access'));
+const Agents = lazy(() => import('./pages/Agents'));
+const Audit = lazy(() => import('./pages/Audit'));
+const Connect = lazy(() => import('./pages/Connect'));
+const GraphPage = lazy(() => import('./pages/Graph'));
+const Guardrails = lazy(() => import('./pages/Guardrails'));
+const ModelsPage = lazy(() => import('./pages/Models'));
+const Marketplace = lazy(() => import('./pages/Marketplace'));
+const Overview = lazy(() => import('./pages/Overview'));
+const Quality = lazy(() => import('./pages/Quality'));
+const RuntimePage = lazy(() => import('./pages/Runtime'));
+const SearchPage = lazy(() => import('./pages/Search'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Spaces = lazy(() => import('./pages/Spaces'));
+const TablesPage = lazy(() => import('./pages/Tables'));
+const Traces = lazy(() => import('./pages/Traces'));
+const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 const PAGES: {
   id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
@@ -183,13 +185,17 @@ function Console() {
           {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <main ref={anchor} className="main">
             <SectionContext.Provider value={entry.label}>
-              <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
+              <Suspense fallback={<div className="page" aria-busy="true" />}>
+                <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
+              </Suspense>
             </SectionContext.Provider>
           </main>
         </div>
         {searching && (
-          <CommandPalette go={go} onClose={() => setSearching(false)}
-            pages={nav.map((p) => ({ ...p, group: GROUPS.find((g) => g.id === p.group)?.label ?? '' }))} />
+          <Suspense fallback={null}>
+            <CommandPalette go={go} onClose={() => setSearching(false)}
+              pages={nav.map((p) => ({ ...p, group: GROUPS.find((g) => g.id === p.group)?.label ?? '' }))} />
+          </Suspense>
         )}
       </div>
     </Navigation.Provider>

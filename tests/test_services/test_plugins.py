@@ -326,9 +326,23 @@ def test_result_cache_outage_is_a_miss():
     from contextgw.providers.cache import ValkeyCache
 
     cache = ValkeyCache("valkey://127.0.0.1:9", 60)
-    cache.set("k", {"v": 1})
-    assert cache.get("k") is None
+    generation = cache.generation()
+    cache.set("k", {"v": 1}, generation)
+    assert cache.get("k", generation) is None
     cache.clear()
+
+
+def test_a_search_that_finishes_after_a_write_does_not_cache_its_stale_result():
+    from contextgw.providers.cache import LocalCache
+
+    cache = LocalCache(60)
+    before = cache.generation()  # a search starts and reads the store
+    cache.clear()  # a write lands meanwhile
+    cache.set("k", {"v": "stale"}, before)
+    assert cache.get("k", cache.generation()) is None
+    now = cache.generation()
+    cache.set("k", {"v": "fresh"}, now)
+    assert cache.get("k", now) == {"v": "fresh"}
 
 
 def test_a_plugin_missing_its_settings_says_which_in_plain_words():

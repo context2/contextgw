@@ -94,16 +94,22 @@ class RemoteGuardrail:
 
     def __init__(self, url: str, headers: dict | None = None, timeout: float = 10.0, fail_open: bool = False):
         self.url, self.headers, self.timeout, self.fail_open = url, headers or {}, timeout, fail_open
+        # The same text gets the same verdict: titles and headings repeat across searches. Failures are not cached.
+        self.check = lru_cache(maxsize=4096)(self._check)
+
+    def _check(self, text: str) -> tuple[str, tuple[str, ...]]:
+        answer = _post(self.url, {"text": text}, self.headers, self.timeout)
+        replaced = answer.get("text", text)
+        if not isinstance(replaced, str):
+            raise TypeError("text")
+        return replaced, tuple(str(f) for f in answer.get("flags", []))
 
     def apply(self, text: str) -> tuple[str, list[str]]:
         if not text.strip():
             return text, []
         try:
-            answer = _post(self.url, {"text": text}, self.headers, self.timeout)
-            replaced = answer.get("text", text)
-            if not isinstance(replaced, str):
-                raise TypeError("text")
-            return replaced, [str(f) for f in answer.get("flags", [])]
+            replaced, flags = self.check(text)
+            return replaced, list(flags)
         except (httpx.HTTPError, CircuitOpen, ValueError, TypeError, AttributeError):
             if self.fail_open:
                 return text, ["guardrail_unchecked"]

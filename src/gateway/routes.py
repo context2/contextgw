@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 
 from contextgw.api.v1.schemas import AugmentRequest
 from contextgw.core.model import ContextgwError
@@ -26,9 +27,13 @@ def gateway_router(ctx: Context, P) -> APIRouter:
         out = await asyncio.to_thread(ctx.augment, p, req)
         headers = {"Authorization": f"Bearer {cfg.llm_api_key}"} if cfg.llm_api_key else {}
         client = httpx.AsyncClient(timeout=httpx.Timeout(300, connect=10))
-        upstream = await client.send(client.build_request(
-            "POST", f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=out["body"], headers=headers),
-            stream=True)
+        try:
+            upstream = await client.send(client.build_request(
+                "POST", f"{cfg.llm_upstream.rstrip('/')}/chat/completions", json=out["body"], headers=headers),
+                stream=True)
+        except BaseException:
+            await client.aclose()  # the provider never answered: nothing streams, so close it here
+            raise
 
         kind = upstream.headers.get("content-type")
         sent = {"X-Request-Id": out["request_id"]}
@@ -44,12 +49,20 @@ def gateway_router(ctx: Context, P) -> APIRouter:
             return Response(body, status_code=upstream.status_code, media_type=kind, headers=sent)
 
         async def relay():
-            async for chunk in upstream.aiter_raw():
-                yield chunk
+            try:  # closed however the stream ends, including the caller hanging up mid-answer
+                async for chunk in upstream.aiter_raw():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+
+        async def close() -> None:
             await upstream.aclose()
             await client.aclose()
 
-        return StreamingResponse(relay(), status_code=upstream.status_code, media_type=kind, headers=sent)
+        # the background task also runs when the caller leaves before the stream starts
+        return StreamingResponse(relay(), status_code=upstream.status_code, media_type=kind, headers=sent,
+                                 background=BackgroundTask(close))
 
     @api.get("/.well-known/agent-card.json", include_in_schema=False)
     def agent_card(request: Request):

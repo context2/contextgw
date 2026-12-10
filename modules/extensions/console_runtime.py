@@ -12,11 +12,10 @@ import importlib.util
 import json
 import logging
 import threading
-from collections import deque
+from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 
-from cachetools import TTLCache
 from pydantic import Field, StringConstraints, model_validator
 
 from contextgw.api.v1 import schemas as rq
@@ -25,9 +24,11 @@ from contextgw.core.model import ContextgwError
 from contextgw.db.models import configure
 from contextgw.extensions import telemetry
 from contextgw.extensions.console_spaces import read_file, save_setting
+from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import guard
 from contextgw.guardrails.request import RateLimiter
+from contextgw.providers.cache import open_cache
 from contextgw.services import memory
 from contextgw.services.context import Context, operation
 from contextgw.services.ingest.pipeline import index_version
@@ -94,7 +95,7 @@ def _apply(ctx: Context, s: dict) -> bool:
     before = pipeline.version
     _configure(cfg, s)
     with ctx._lock:
-        ctx.cache = TTLCache(maxsize=1024, ttl=cfg.cache_ttl) if cfg.cache_ttl else None
+        ctx.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # the same kind as at startup, Valkey included
     with pipeline.lock:
         configure(cfg.analyzer)
         pipeline.version = index_version(cfg)
@@ -148,17 +149,9 @@ def _owner(chunk) -> list:
 
 def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
     """Agents in the newest audit records."""
-    audit = Path(ctx.cfg.audit)
-    if not audit.exists():
-        return set()
-    with ctx._lock, open(audit) as f:
-        newest = deque(f, maxlen=limit)
     agents = set()
-    for line in newest:
-        try:
-            agent = json.loads(line).get("agent")
-        except ValueError:
-            continue
+    for record in islice(audit_log.newest(ctx.cfg.audit), limit):
+        agent = record.get("agent")
         if agent:
             agents.add(agent)
     return agents

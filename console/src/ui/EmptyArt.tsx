@@ -39,7 +39,7 @@ type Badge = 'plus' | 'q' | 'x' | 'check';
 type Sat = [icon: string, angle: number, ring: 0 | 1, opts?: { hero?: boolean; badge?: Badge }];
 interface Scene { core: string; badge?: Badge; sats: Sat[]; sparks?: [angle: number, ring: 0 | 1, kind: 'b' | 'm'][] }
 
-export const SCENES = {
+const SCENES = {
   spaces: { core: 'spaces', badge: 'plus', sats: [['globe', -90, 0, { hero: true }], ['file', 200, 0], ['link', -20, 0], ['folder', 140, 1], ['db', 40, 1]], sparks: [[160, 0, 'b'], [10, 1, 'm']] },
   documents: { core: 'doc', badge: 'plus', sats: [['upload', -90, 0, { hero: true }], ['folder', 200, 0], ['cloud', -20, 0], ['plug', 40, 1]], sparks: [[150, 1, 'm']] },
   files: { core: 'folder', badge: 'plus', sats: [['upload', -90, 0, { hero: true }], ['doc', 205, 0], ['file', -25, 0], ['doc', 45, 1]] },
