@@ -1,7 +1,4 @@
-# Context Gateway as one image: Valkey, NATS, OPA and the OpenTelemetry Collector run inside it. It needs PostgreSQL and Qdrant, and keeps its files in
-# /data. With your own databases, set DB_DSN and QDRANT_URL; for local ones: docker compose --profile local up.
-# The console's Traces page shows recent requests; set OTLP_ENDPOINT to forward traces to your backend as well.
-# Gateway stacks live in deploy/gateways/<name>/compose.yaml and extend these services.
+# Context Gateway in one image; set DB_DSN and QDRANT_URL, or run local databases with: docker compose --profile local up.
 name: contextgw
 
 services:
@@ -44,8 +41,7 @@ services:
     profiles: ["local"]
     volumes: ["qdrant-data:/qdrant/storage"]
 
-  # Docling as its own service for layout, tables and OCR (docker compose --profile docling up).
-  # Choose it on the console's Models page, or in values.yaml: parsers: {application/pdf: {type: docling-serve, url: ...}}
+  # Docling for layout, tables and OCR (docker compose --profile docling up); choose it on the console's Models page.
   docling:
     image: quay.io/docling-project/docling-serve-cpu:latest
     profiles: ["docling"]

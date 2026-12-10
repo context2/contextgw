@@ -1,5 +1,4 @@
-# Started when OTLP_ENDPOINT is set: receives the gateway's traces and audit events on 127.0.0.1 and forwards them.
-# Mount your own file over this one to add backends, headers or sampling.
+# Started when OTLP_ENDPOINT is set: forwards the gateway's traces and audit events; mount your own file to change it.
 receivers:
   otlp:
     protocols:

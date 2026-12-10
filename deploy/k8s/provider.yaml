@@ -11,8 +11,7 @@ stringData:
   BLOB_ACCESS_KEY: ""
   BLOB_SECRET_KEY: ""
 ---
-# /data holds files only (uploads, audit log, module installs, model caches), so blob storage CSI volumes suit it.
-# Set storageClassName to your blob class, e.g. azureblob-fuse-premium or an S3 Mountpoint class.
+# /data holds files only, so a blob storage class suits it (e.g. azureblob-fuse-premium or an S3 Mountpoint class).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

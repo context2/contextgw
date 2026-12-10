@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The rail's icons, drawn on one 24px grid. They take the text color; the CSS gives the
-// current and hovered item the gradient in <RailGradient />.
+// The rail's icons on one 24px grid, in the text color; the CSS gives the current and hovered item <RailGradient />.
 import type { ReactNode } from 'react';
 
 const dot = (cx: number, cy: number) => <circle cx={cx} cy={cy} r="1.1" fill="currentColor" stroke="none" />;

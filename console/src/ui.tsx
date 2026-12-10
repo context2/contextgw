@@ -384,8 +384,7 @@ export interface ConfirmState {
   icon?: ReactNode; subtitle?: string; details?: [string, ReactNode][];
 }
 
-/** The console's one dialog: icon, title and subtitle in the header, actions on the right, and while it works it
- *  cannot be closed. Every popup is built on it. */
+/** The console's one dialog, which every popup is built on; it cannot be closed while it works. */
 export function Dialog(props: {
   opened: boolean; onClose: () => void; title?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; busy?: boolean;
   error?: string; size?: 'sm' | 'md' | 'lg'; footer: ReactNode; children?: ReactNode;

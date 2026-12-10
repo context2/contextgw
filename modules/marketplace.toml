@@ -1,19 +1,10 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-# Marketplace modules: the one description of every module, read by cx, the console, the website catalogue and
-# `make modules`. Bump a module's version whenever its requirements or code change; tests compare each build with
-# modules/marketplace-builds.json and fail when content changed under a version that was already built.
-#
-# Each module has a version, a title and a description, and `provides`:
-# - a list of "kind:name" plugins whose code is in cx and needs the module's packages (a feature module), or
-# - a table of "kind:name" = "Class" for plugins whose code is the module's own, in modules/connectors/<module>.py
-#   with hyphens read as underscores (a code module).
-# `probe` is the import that shows a feature module is installed; a code module's probe is its own code.
+# Marketplace modules; bump a module's version whenever its requirements or code change (tests check builds).
 
 [defaults]
 requires_cx = ">=0.0.1,<0.2"  # Context Gateway versions the modules work with
 
-# Platforms each module's dependency lock is resolved for when it is published (scripts/modules.py upload). A gateway
-# on a platform no lock covers refuses to install that module rather than install an incomplete set of packages.
+# Platforms each module's dependency lock is resolved for; other platforms refuse to install the module.
 [[defaults.platforms]]
 platform = "manylinux_2_28_x86_64"
 python = "3.13"

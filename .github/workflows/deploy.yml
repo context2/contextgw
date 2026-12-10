@@ -1,7 +1,6 @@
 name: deploy
 
-# Run it from a release tag (Use workflow from: Tags, v0.1.0) and that release's image is deployed. From a branch it
-# deploys the latest release. There is nothing to type.
+# Run from a release tag (e.g. v0.1.0) to deploy that release's image; from a branch it deploys latest.
 on:
   workflow_dispatch:
 

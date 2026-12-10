@@ -1,5 +1,4 @@
-/* Controls: buttons, icon buttons and inputs, drawn once for the whole console.
-   Flat and quiet. One solid blue for the main action, outlines for the rest, red only where something is removed. */
+/* Buttons, icon buttons and inputs for the whole console: solid blue for the main action, outlines for the rest. */
 :root {
   --btn-line: var(--mantine-color-gray-3);
   --btn-hover: var(--mantine-color-gray-0);

@@ -1,7 +1,5 @@
 #!/bin/bash
-# Runs as root on the containerd host: removes the previous contextgw pod, its log and its old images, starts the
-# container from the image given through crictl (containerd's CRI plugin), then mints a token. The configuration, when
-# there is one, is passed to the gateway as GATEWAY_VALUES.
+# Runs as root on the containerd host: replaces the contextgw pod with the given image through crictl, then mints a token.
 set -euo pipefail
 
 image=$1
@@ -24,8 +22,7 @@ done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# Pod sandbox on the host network (namespace mode 2 is NODE), so no CNI plugin is needed.
-# pod_config <name> <app label> <log directory> [annotations json]
+# pod_config <name> <app label> <log directory> [annotations json]: a host-network pod (mode 2), so no CNI is needed
 pod_config() {
   jq -n --arg name "$1" --arg app "$2" --arg logdir "$3" --argjson annotations "${4:-{\}}" '{
     metadata: {name: $name, namespace: "contextgw", uid: ($name + "-" + (now | tostring))},
@@ -74,16 +71,14 @@ if [ -s "$config_file" ]; then
   [ "$code" = 0 ] || { echo "GATEWAY_VALUES is not a valid configuration; nothing was changed"; exit 1; }
 fi
 
-# The last image that deployed and passed its health check, and the configuration it ran with. It is the rollback
-# target when the new image fails, and the one older image that is kept.
+# The last healthy image and its configuration: the rollback target, and the one older image that is kept
 state_dir=/var/lib/contextgw/last-good
 last_image=$(cat "$state_dir/image" 2>/dev/null || true)
 if [ -z "$last_image" ]; then  # no record yet: the image of the running gateway, if any
   last_image=$(crictl ps --label "app=$name" -o json | jq -r '.containers[0].image.image // empty' 2>/dev/null || true)
 fi
 
-# start_gateway <image> <values file or empty>: starts the gateway's pod and sets cid. Each step returns on failure,
-# since set -e does not apply inside a function called as a condition.
+# start_gateway <image> <values file or empty>: starts the pod and sets cid; returns explicitly, as set -e is off here
 start_gateway() {
   local img=$1 values=$2 dig hash=none pod
   dig=$(crictl inspecti -o json "$img" | jq -r '.status.repoDigests[0] // .status.id | sub("^.*@"; "")') || return 1
@@ -109,8 +104,7 @@ healthy() {  # ten minutes: the first start downloads the models
   return 1
 }
 
-# Every deploy starts clean: the old pod and its log go, then the new one starts. The data is in the bucket or the
-# database, not in the container. The downloaded models stay on the host, so only the first deploy waits for them.
+# Every deploy starts clean; data lives in the bucket and database, and the models cache stays on the host
 mkdir -p "$cache" && chown 10001:10001 "$cache"  # 10001 is the gateway's user in the image
 remove_pods "$name"
 rm -f "$log_file"

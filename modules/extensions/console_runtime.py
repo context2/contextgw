@@ -263,8 +263,7 @@ def console_evaluate(ctx: Context, p, req: EvaluateRequest) -> dict:
         cases = load_cases(ctx.cfg.golden)
     except (OSError, KeyError, TypeError, ValueError) as e:
         raise CXError("invalid_request", f"the golden set cannot be read: {e}"[:300]) from None
-    # The cases run as their own principals, but on the admin's behalf: agents' rate limits and quotas are neither
-    # checked nor spent, and no cached answer stands in for a fresh search.
+    # Cases run on the admin's behalf: no rate limits or quotas are checked or spent, and no cached answers are used.
     trial = copy.copy(ctx)
     trial.limiter, trial.cache = RateLimiter(), None
     report = evaluate(trial, cases, req.k, req.mode)

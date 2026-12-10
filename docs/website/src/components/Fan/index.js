@@ -7,8 +7,7 @@ import styles from './styles.module.css';
 const ROW = 84;
 const WIDTH = 320;
 
-// One source fanning out to several items; the gradient runs along the line of the item in focus.
-// It steps through the items on its own until the reader points at one.
+// One source fanning out to items; the gradient follows the focused item, cycling until the reader points at one.
 export default function Fan({ source, items, label }) {
   const beam = useId().replace(/:/g, '');
   const [active, setActive] = useState(0);

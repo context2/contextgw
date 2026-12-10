@@ -1,6 +1,5 @@
 #!/bin/bash
-# Valkey, NATS, OPA and the OpenTelemetry Collector listen on 127.0.0.1 only. When any process exits, the container
-# exits with its code. With BLOB_URL set, the data directory is copied from the bucket first and back as it changes.
+# Starts the bundled services on 127.0.0.1 and the gateway; the container exits with the code of the first process to exit.
 set -u
 sync=""
 if [ -n "${BLOB_URL:-}" ]; then

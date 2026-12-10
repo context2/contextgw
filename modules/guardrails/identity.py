@@ -25,8 +25,7 @@ GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and ro
 
 @lru_cache
 def _jwks_client(url: str) -> jwt.PyJWKClient:
-    # The key set is cached for 5 minutes and refetched on an unknown kid. Keys are not cached one by one, so a key
-    # the identity provider removes stops verifying tokens within that window.
+    # The key set is cached for 5 minutes and refetched on an unknown kid, so a removed key stops working within that.
     return jwt.PyJWKClient(url, cache_keys=False, lifespan=300, timeout=5)
 
 
@@ -195,9 +194,7 @@ def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | 
     return token
 
 
-# Issued tokens: each locally minted token is recorded by its `jti` (never the token itself), so it can be listed,
-# renewed and revoked. A revoked `jti` is refused on its next request. Tokens from an identity provider are not
-# recorded here; revoke those at the provider.
+# Locally minted tokens are recorded by `jti` (never the token) so they can be listed, renewed and revoked.
 
 REGISTRY = "tokens.json"
 _writing = threading.Lock()

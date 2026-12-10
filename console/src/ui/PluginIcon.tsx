@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// A picture for each plugin on a tile that follows the color scheme: the vendor's mark when it has one, otherwise gradient line art of what it does.
-// Vendor marks belong to their owners.
+// A plugin's tile: the vendor's mark (owned by the vendor) when it has one, otherwise gradient line art of what it does.
 import { type CSSProperties, type ReactNode, useId } from 'react';
 import { FaSlack } from 'react-icons/fa6';
 import {
