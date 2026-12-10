@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
+### Changed
+- The console provisions agents at your identity provider as users, not OAuth clients. With the client of a standard
+  OpenID Connect application under `identity.provider`, Issue token creates the agent as a user through the IdP's
+  SCIM 2.0 API, gets its token with the password grant, and shows one `GATEWAY_TOKEN`, as the default issuer does.
+  The user's random password is never stored. Renew sets a new password, issues a new token and refuses the earlier
+  ones; revoke deletes the user at the IdP. `scim_url` and `user_scope` replace `registration_url` and
+  `agent_scope`. IDENTITY.md has the steps for Asgardeo.
+- The IdP's tokens may carry the application's client id as `aud`.
+- Guardrail cards give a long setting, such as an issuer URL, the card's whole row, so it is no longer clipped or
+  squeezed into half the card.
+- A dependency's tooltip on Overview names its kind and latency only, without the host name.
+
+### Fixed
+- The token verification guardrail described only the gateway's own key set; it checks the key set of the issuer
+  the token names.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added
@@ -416,7 +434,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/context2/contextgw/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/context2/contextgw/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/context2/contextgw/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/context2/contextgw/compare/v0.1.8...v0.1.9
