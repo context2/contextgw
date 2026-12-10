@@ -6,7 +6,6 @@ import { api, type Result, type Status, useApi } from '../api';
 import { EmptyBlock, ErrorBlock, Page } from '../ui';
 import { Filter } from '../ui/Filter';
 import { StatusBadge } from '../ui/status';
-import { RailIcon } from '../ui/RailIcon';
 
 const TOP_K = ['5', '10', '20', '50'];
 const EXAMPLES = ['How do I roll back a deployment?', 'What happens in my first week?', 'Which vendors do we integrate with?'];
@@ -72,7 +71,7 @@ export default function SearchPage() {
       {error && <ErrorBlock error={error} />}
       {loading && <Stack gap="sm" aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} height={96} radius="md" />)}</Stack>}
       {!loading && results?.length === 0 && (
-        <EmptyBlock icon={<RailIcon name="search" />} title="No readable matches"
+        <EmptyBlock art="search" title="No readable matches"
           description="Try other words or spaces, or sign in with a token that has more groups." />
       )}
       {!loading && !!results?.length && (

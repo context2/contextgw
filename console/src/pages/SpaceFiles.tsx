@@ -35,7 +35,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
 
   if (data && !data.connected) {
     return (
-      <EmptyBlock icon={<Upload size={18} />} title="Uploads are off for this space"
+      <EmptyBlock art="uploadsOff" title="Uploads are off for this space"
         description="Turn them on to add Markdown, text, CSV, HTML, PDF or Word files, organised in folders."
         action={<Button leftSection={<Upload size={14} />} onClick={onConnect}>Turn on uploads</Button>} />
     );
@@ -167,7 +167,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
         style={{ borderRadius: 8, outline: over ? '2px dashed var(--mantine-color-blue-5)' : 'none', outlineOffset: 2 }}>
         {view.error ? <ErrorBlock error={view.error} /> : !data ? <Skeleton height={160} radius="md" />
           : rows.length === 0 ? (
-            <EmptyBlock icon={<Folder size={18} />} title={folder ? 'Empty folder' : 'No files yet'}
+            <EmptyBlock art="files" title={folder ? 'Empty folder' : 'No files yet'}
               description={`Drop files here or upload them. Markdown, text, CSV, HTML, PDF or Word, up to ${MAX_MB} MB each.`} />
           ) : (
             <DataTable label="Files" columns={columns} rows={rows} rowKey={(f) => f.path}

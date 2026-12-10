@@ -8,7 +8,6 @@ import { Filter } from '../ui/Filter';
 import { IdChip } from '../ui/IdChip';
 import { Orb } from '../ui/Orb';
 import { StatusBadge } from '../ui/status';
-import { RailIcon } from '../ui/RailIcon';
 
 interface TraceSummary {
   trace_id: string;
@@ -70,7 +69,7 @@ function TraceList() {
     <Page title="Traces" description="Recent requests this gateway handled, span by span. Set OTLP_ENDPOINT to keep them in your tracing backend too.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
-        empty={{ icon: <RailIcon name="traces" />, title: 'No traces yet', description: 'Traces appear here as agents call the gateway.' }}
+        empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear here as agents call the gateway.' }}
         toolbar={
           <>
             <Filter label="Operation" options={[...new Set(all.map((t) => label(t.name)))].sort()} value={ops} onChange={(v) => { setOps(v); list.setPage(1); }} />

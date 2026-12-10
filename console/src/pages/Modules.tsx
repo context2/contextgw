@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Badge, Code, Group, Select, Stack, Text, Tooltip } from '@mantine/core';
-import { Package } from '../icons';
 import { useState } from 'react';
 import { type Modules as View, useApi } from '../api';
 import { CopyButton, ListShell, useListing } from '../ui';
@@ -73,7 +72,7 @@ export function ModulesPanel() {
       )}
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search modules"
-        empty={{ icon: <Package size={18} />, title: 'No optional modules', description: 'This build declares none.' }}
+        empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.' }}
         toolbar={<Select value={status} onChange={(v) => v && setStatus(v)} aria-label="Status" w={190} data={STATUS_FILTER} />}>
         <div className="mlist">
           {list.filtered.map((x) => (

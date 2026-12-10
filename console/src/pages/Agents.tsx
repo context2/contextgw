@@ -9,7 +9,6 @@ import {
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
-import { RailIcon } from '../ui/RailIcon';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
 interface Agent {
@@ -109,7 +108,7 @@ export default function AgentsPage() {
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
-          empty={{ icon: <RailIcon name="agents" />, title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
+          empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
           {layout === 'table' ? (
             <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => setOpen(a.agent)} />
           ) : (

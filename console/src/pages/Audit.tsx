@@ -11,7 +11,6 @@ import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome as status } from '../ui/outcome';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
-import { RailIcon } from '../ui/RailIcon';
 
 const RANGES = [
   { value: '15', label: 'Last 15 minutes' }, { value: '60', label: 'Last hour' }, { value: '1440', label: 'Last 24 hours' },
@@ -99,7 +98,7 @@ export default function Audit() {
       }>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
-        empty={{ icon: <RailIcon name="audit" />, title: 'No events' }}
+        empty={{ art: 'audit', title: 'No events', description: 'Every read, search and change is recorded here.' }}
         toolbar={
           <>
             <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time range" w={150} data={RANGES} />

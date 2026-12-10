@@ -6,6 +6,7 @@ import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffe
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
+import { EmptyArt, type SceneName } from './ui/EmptyArt';
 import { FlashBar, flash } from './ui/flash';
 
 export const useGo = () => useContext(Navigation);
@@ -199,13 +200,13 @@ export function CodeBlock({ code, style }: { code: string; style?: CSSProperties
   );
 }
 
-interface EmptyState { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode }
+interface EmptyState { icon?: ReactNode; art?: SceneName; title: string; description?: ReactNode; action?: ReactNode }
 
-export function EmptyBlock({ icon, title, description, action }: EmptyState) {
+export function EmptyBlock({ icon, art, title, description, action }: EmptyState) {
   return (
     <Card padding={0}>
       <div className="empty">
-        {icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+        {art ? <EmptyArt scene={art} label={title} /> : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
         <h3>{title}</h3>
         {description && <p>{description}</p>}
         {action && <div style={{ marginTop: 10 }}>{action}</div>}
@@ -237,7 +238,7 @@ export function ListShell(props: {
   if (error) body = <ErrorBlock error={error} />;
   else if (loading) body = <LoadingBlock />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
-  else if (filtered === 0) body = <EmptyBlock icon={<Search size={18} />} title="No matches" description="Try another keyword." />;
+  else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
   return (
     <div className="list-box">
       {(loading || error || count > 0) && (

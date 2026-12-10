@@ -3,7 +3,7 @@ import {
   ActionIcon, Alert, Badge, Button, Card, Group, Menu, Select, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip,
 } from '@mantine/core';
 import {
-  Camera, ChevronDown, Copy, ExternalLink, FileText, History, Pencil, Plug, Plus, RefreshCw, RotateCcw, Trash,
+  Camera, ChevronDown, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash,
 } from '../icons';
 import SpaceGuardrails from './SpaceGuardrails';
 import { type ReactNode, useState } from 'react';
@@ -177,7 +177,7 @@ function Documents({ space }: { space: SpaceDetail }) {
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
       search={list.search} onSearch={list.setSearch} placeholder="Search documents"
-      empty={{ icon: <FileText size={18} />, title: 'No documents yet',
+      empty={{ art: 'documents', title: 'No documents yet',
         description: 'Upload files or add a connector. Documents appear here once indexed.' }}
       toolbar={sources.length > 1 && (
         <Select value={source} onChange={(v) => v && setSource(v)} aria-label="Source" w={180}
@@ -201,7 +201,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
       description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
       actions={space.pinned && <Button onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
       {list.length === 0 ? (
-        <EmptyBlock icon={<History size={18} />} title="No versions yet" description="The next sync that changes this space creates one." />
+        <EmptyBlock art="versions" title="No versions yet" description="The next sync that changes this space creates one." />
       ) : (
         <div className="table-wrap">
           {list.map((v) => {
@@ -278,7 +278,7 @@ function Sources({ space, onChange, onReset }: {
         )}
         {failed.length > 0 && <Alert color="red" variant="light">The last sync could not read {failed.join(', ')}.</Alert>}
         {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
-          <EmptyBlock icon={<Plug size={18} />} title="No connectors"
+          <EmptyBlock art="connectors" title="No connectors"
             description="Sync from GitHub, Confluence or any JSON API. To add your own files, use Files."
             action={<Button leftSection={<Plus size={13} />} onClick={() => setAdding(true)}>Add connector</Button>} />
         )) : (

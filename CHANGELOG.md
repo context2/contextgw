@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-10
+
+### Changed
+- Every empty page in the console has its own picture: the page's object in the middle, with what can fill it on dotted
+  orbits, drawn in the sidebar's hand and gradient, with a + where you can create, a ? where nothing matched and a red
+  x where something is blocked. Its lights move slowly and stop for anyone who turns off motion.
+
 ## [0.1.7] - 2026-12-10
 
 ### Changed
@@ -297,7 +304,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/context2/contextgw/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/context2/contextgw/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/context2/contextgw/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/context2/contextgw/compare/v0.1.4...v0.1.5

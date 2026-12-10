@@ -12,7 +12,6 @@ import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
 import { type Extra, ModuleButtons, ModuleNote, type ModuleActions, outdated, useModuleActions } from '../ui/moduleActions';
 import { ModulesPanel } from './Modules';
-import { RailIcon } from '../ui/RailIcon';
 
 type Plugin = View['modules'][number];
 
@@ -132,7 +131,7 @@ export default function Marketplace({ id }: { id?: string }) {
     <Page title="Marketplace" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search plugins"
-        empty={{ icon: <RailIcon name="marketplace" />, title: 'No plugins', description: 'The gateway reports no plugins.' }}
+        empty={{ art: 'marketplace', title: 'No plugins', description: 'The gateway reports no plugins.' }}
         toolbar={
           <>
             <Select value={category} onChange={(v) => { if (v) { setCategory(v); list.setPage(1); } }} aria-label="Category" w={170}

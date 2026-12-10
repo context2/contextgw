@@ -4,7 +4,6 @@ import { Play } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, ViewSwitch, useGo, useListing } from '../ui';
-import { RailIcon } from '../ui/RailIcon';
 
 interface TableInfo { table: string; space_id: string; document_id?: string; columns: { name: string; example?: string }[] }
 interface Rows { columns: string[]; rows: unknown[][]; truncated?: boolean; sql?: string }
@@ -55,7 +54,7 @@ export default function TablesPage() {
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns"
         toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
-        empty={{ icon: <RailIcon name="tables" />, title: 'No readable tables',
+        empty={{ art: 'tables', title: 'No readable tables',
           description: 'Add a CSV file to a space you can read.',
           action: <Button variant="default" onClick={() => go('spaces')}>Open spaces</Button> }}>
         {layout === 'table' ? (
