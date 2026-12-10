@@ -11,9 +11,9 @@ interface Models {
   llm_api_key: string | null;
   llm_api_key_set: boolean;
   llm_model: string;
-  embedder: 'off' | 'default' | 'custom';
+  embedder: string;  // 'off', a catalogue key or 'custom'
   embedder_model: string | null;
-  reranker: 'off' | 'default' | 'custom';
+  reranker: string;
   reranker_model: string | null;
   tokenizer: 'chars' | 'tiktoken';
   contextualizer: 'lead' | 'none' | 'llm';
@@ -27,14 +27,15 @@ interface Models {
   running_embedder: string | null;
   restart_needed: boolean;
   installed: { vector: boolean; onnx: boolean; tiktoken: boolean; documents: boolean; docling: boolean };
+  catalogue: { embedders: Listed[]; rerankers: Listed[] };
   reindexing?: boolean;
 }
-type Draft = Omit<Models, 'llm_api_key_set' | 'running_embedder' | 'restart_needed' | 'installed' | 'reindexing'>;
+interface Listed { key: string; title: string; detail: string; mb: number }
+type Draft = Omit<Models, 'llm_api_key_set' | 'running_embedder' | 'restart_needed' | 'installed' | 'reindexing' | 'catalogue'>;
 
 const SECRET_REF = /^env:[A-Za-z_][A-Za-z0-9_]*$/;
 const URL = /^https?:\/\/\S+$/;
 const MODEL_ID = /^[\w.\-/]{1,200}$/;
-const DEFAULT_EMBEDDER = 'Xenova/bge-small-en-v1.5';
 const NEEDS_LLM = 'Needs a language model provider';
 
 const draftOf = (m: Models): Draft => ({
@@ -91,11 +92,18 @@ export default function ModelsPage() {
       data={options.map(([value, text, disabled]) => ({ value, label: text, disabled }))} />
   );
 
+  // Off, the marketplace's models smallest first, then a custom model by its ID
+  const models = (listed: Listed[], off: string, custom: string): [string, string, boolean?][] => [
+    ['off', off],
+    ...listed.map((e): [string, string, boolean] => [e.key, `${e.title}, ${e.detail} (${e.mb} MB)`, !m.installed.onnx]),
+    ['custom', m.installed.vector ? custom : `${custom.replace(/ \(.*/, '')} (needs the vector module)`, !m.installed.vector],
+  ];
+
   return (
     <Page title="Models" description={description}>
       {m.restart_needed && (
         <RestartBanner>
-          The embedding model is now {m.embedder === 'off' ? 'off' : <b>{m.embedder_model ?? DEFAULT_EMBEDDER}</b>}, but the
+          The embedding model is now {m.embedder === 'off' ? 'off' : <b>{m.embedder_model ?? m.catalogue.embedders.find((e) => e.key === m.embedder)?.title ?? m.embedder}</b>}, but the
           gateway still runs {m.running_embedder ? <b>{m.running_embedder}</b> : 'without one'}. Restart to switch; spaces then re-embed.
         </RestartBanner>
       )}
@@ -115,15 +123,13 @@ export default function ModelsPage() {
       <Section title="Search" description="How passages are matched, ranked and sized.">
         <FormGrid>
           {choice('embedder', 'Embedding model', m.installed.onnx ? 'Vector and hybrid search. Applies after a restart.' : 'Install the Small Models (onnx) module first',
-            [['off', 'Off (keyword only)'], ['default', 'bge-small, int8 (34 MB)', !m.installed.onnx],
-              ['custom', m.installed.vector ? 'Custom (sentence-transformers)' : 'Custom (needs the vector module)', !m.installed.vector]])}
+            models(m.catalogue.embedders, 'Off (keyword only)', 'Custom (sentence-transformers)'))}
           {d.embedder === 'custom' && (
             <TextInput label="Embedding model ID" placeholder="BAAI/bge-small-en-v1.5" description="sentence-transformers ID or a cx train folder"
               error={shown('embedder_model')} value={d.embedder_model ?? ''} onChange={(e) => set('embedder_model', e.currentTarget.value.trim())} />
           )}
           {choice('reranker', 'Reranker', m.installed.onnx ? 'Re-orders top results. Slower, more precise.' : 'Install the Small Models (onnx) module first',
-            [['off', 'Off'], ['default', 'MiniLM, int8 (23 MB)', !m.installed.onnx],
-              ['custom', m.installed.vector ? 'Custom (cross-encoder)' : 'Custom (needs the vector module)', !m.installed.vector]])}
+            models(m.catalogue.rerankers, 'Off', 'Custom (cross-encoder)'))}
           {d.reranker === 'custom' && (
             <TextInput label="Reranker model ID" placeholder="BAAI/bge-reranker-base" description="A cross-encoder ID"
               error={shown('reranker_model')} value={d.reranker_model ?? ''} onChange={(e) => set('reranker_model', e.currentTarget.value.trim())} />

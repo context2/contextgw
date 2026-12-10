@@ -82,6 +82,30 @@ If `values.yaml` omits these keys, all three are `auto`. `capabilities` reports 
 
 The default models download from Hugging Face on first use. Set `HF_HOME` to choose where, or `HF_HUB_OFFLINE=1` to never download.
 
+### Marketplace models
+
+With the `onnx` module installed, the console's **Models** page offers more int8 ONNX models on the CPU, each pinned to a Hugging Face revision so its vectors and scores never change underneath you. Changing the embedder applies after a restart and re-embeds every space; a reranker applies at once.
+
+| Embedder | Languages | Dimensions | Size |
+|---|---|---|---|
+| bge-small (default) | English | 384 | 34 MB |
+| Arctic Embed S | English | 384 | 34 MB |
+| bge-base | English | 768 | 110 MB |
+| Arctic Embed M | English | 768 | 110 MB |
+| bge-large | English | 1024 | 336 MB |
+| mxbai-embed-large | English | 1024 | 337 MB |
+| bge-m3 | 100+ | 1024 | 568 MB |
+
+| Reranker | Languages | Size |
+|---|---|---|
+| MiniLM L6 (default) | English | 23 MB |
+| Jina Reranker Tiny | English | 33 MB |
+| MiniLM L12 | English | 34 MB |
+| mxbai-rerank xsmall | English | 87 MB |
+| mxbai-rerank base | English | 244 MB |
+| bge-reranker base | English, Chinese | 279 MB |
+| bge-reranker v2 m3 | 100+ | 571 MB |
+
 ## Result cache
 
 `limits.cache_ttl` seconds caches search results. Entries are keyed by the request, the caller's grants and scope, so callers with different access never share one. Any write clears the cache. See [Limits](../administrator/limits.md).

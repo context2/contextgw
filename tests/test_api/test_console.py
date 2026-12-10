@@ -644,6 +644,15 @@ def test_folders_and_uploads_through_an_upload_source(cfg, dist, admin, auth, tm
         assert doc["source"] == "upload" and doc["path"] == "Runbooks/release.md" and doc["removable"]
         assert doc["source_url"] == "cx://handbook/Runbooks/release.md"  # never a path on the server
         assert "canary for an hour" in doc["content"]
+        assert any("canary for an hour" in chunk["text"] for chunk in doc["chunks"])  # each chunk's own text
+
+        got = c.get(f"{BASE}/spaces/handbook/files/download", params={"path": "Runbooks/release.md"}, headers=admin)
+        assert got.status_code == 200 and got.content == b"# Release checklist\n\nTag, build, then canary for an hour."
+        assert 'filename="release.md"' in got.headers["content-disposition"]  # saved under its own name
+        assert c.get(f"{BASE}/spaces/handbook/files/download", params={"path": "Runbooks/release.md"},
+                     headers=engineer).status_code == 403
+        assert c.get(f"{BASE}/spaces/handbook/files/download", params={"path": "Runbooks"},
+                     headers=admin).status_code == 404  # a folder is not a file
 
         assert c.delete(f"{BASE}/spaces/handbook/files", params={"path": "Runbooks"}, headers=admin).status_code == 200
         assert wait_for(lambda: not found())  # deleting the folder removes its documents on the resync
@@ -661,6 +670,8 @@ def test_upload_paths_stay_inside_the_space(cfg, dist, admin, tmp_path, path):
                       json={"files": [{"name": f"{path}.md", "data": b64("hi")}]}).json()
         assert not sent["files"][0]["ok"]
         assert c.delete(f"{BASE}/spaces/handbook/files", params={"path": path}, headers=admin).status_code in (400, 404)
+        fetched = c.get(f"{BASE}/spaces/handbook/files/download", params={"path": path}, headers=admin)
+        assert fetched.status_code in (400, 404)
     assert not (tmp_path / "outside.md").exists() and not (tmp_path / "x").exists()
 
 
@@ -674,6 +685,7 @@ def test_viewing_a_document_redacts_secrets(cfg, dist, admin, tmp_path):
         assert wait_for(lambda: c.get(url, headers=admin).status_code == 200)
         doc = c.get(url, headers=admin).json()
     assert secret not in doc["content"] and "secret_redacted" in doc["flags"]
+    assert all(secret not in chunk["text"] for chunk in doc["chunks"])  # chunks are redacted too
 
 
 MODELS = {"llm_model": "gpt-4o-mini", "embedder": "off", "reranker": "off", "tokenizer": "chars",
@@ -712,6 +724,28 @@ def test_models_that_need_a_module_say_so(cfg, dist, admin):
         for choice, module in needs:
             status = c.put(f"{BASE}/models", json=MODELS | choice, headers=admin).status_code
             assert status == (200 if importlib.util.find_spec(module) else 400)
+        if not importlib.util.find_spec("onnxruntime"):  # a marketplace model needs the Small Models module
+            assert c.put(f"{BASE}/models", json=MODELS | {"reranker": "jina-tiny"}, headers=admin).status_code == 400
+        assert c.put(f"{BASE}/models", json=MODELS | {"embedder": "no-such-model"}, headers=admin).status_code == 400
+
+
+def test_the_marketplace_lists_pinned_embedding_and_reranking_models(cfg, dist, admin):
+    from contextgw.extensions.console_models import _choice, _embedder_spec, _reranker_spec
+    from contextgw.services.retrieval.models import DEFAULT_EMBEDDER, EMBEDDERS, RERANKERS
+
+    with app_for(cfg, dist) as c:
+        listed = c.get(f"{BASE}/models", headers=admin).json()["catalogue"]
+    assert [e["key"] for e in listed["embedders"]] == list(EMBEDDERS)
+    assert [r["key"] for r in listed["rerankers"]] == list(RERANKERS)
+    for catalogue in (EMBEDDERS, RERANKERS):
+        for key, entry in catalogue.items():
+            spec = entry["spec"]
+            assert spec["type"] == "onnx" and spec["file"].endswith(".onnx")
+            assert key in ("bge-small", "minilm-l6") or len(spec["revision"]) == 40  # pinned to a commit
+    assert _embedder_spec({"embedder": "bge-m3"})["model"] == "Xenova/bge-m3"
+    assert _reranker_spec({"reranker": "jina-tiny"})["model"] == "jinaai/jina-reranker-v1-tiny-en"
+    assert _choice(DEFAULT_EMBEDDER, EMBEDDERS) == ("bge-small", None)  # the default reads back as its key
+    assert _choice({"model": "me/my-model"}, EMBEDDERS) == ("custom", "me/my-model")
 
 
 def test_a_space_can_set_its_chunk_size_and_overlap(cfg, dist, docs_root, admin):

@@ -26,7 +26,15 @@ from contextgw.db.models import index_text
 from contextgw.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
 from contextgw.services.context import Context, operation
 from contextgw.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version
-from contextgw.services.retrieval.models import DEFAULT_EMBEDDER, DEFAULT_MODEL, DEFAULT_RERANKER, auto
+from contextgw.services.retrieval.models import (
+    DEFAULT_EMBEDDER,
+    DEFAULT_MODEL,
+    DEFAULT_RERANKER,
+    EMBEDDERS,
+    RERANKERS,
+    auto,
+    catalogue_key,
+)
 
 log = logging.getLogger("contextgw")
 KEY = "models"
@@ -38,9 +46,10 @@ class ModelSettings(rq.Request):
     llm_upstream: WebUrl | None = None  # an OpenAI-compatible base URL, such as https://api.openai.com/v1
     llm_api_key: Secret | Literal["keep"] | None = KEEP
     llm_model: Annotated[str, StringConstraints(min_length=1, max_length=200)] = "gpt-4o-mini"
-    embedder: Literal["off", "default", "custom"] = "default"
+    # "off", a marketplace model by its catalogue key, "default" (the smallest), or "custom" with a model id
+    embedder: Annotated[str, StringConstraints(max_length=60)] = "default"
     embedder_model: ModelId | None = None  # for "custom"
-    reranker: Literal["off", "default", "custom"] = "off"
+    reranker: Annotated[str, StringConstraints(max_length=60)] = "off"
     reranker_model: ModelId | None = None
     tokenizer: Literal["chars", "tiktoken"] = "chars"
     contextualizer: Literal["lead", "none", "llm"] = "lead"
@@ -56,6 +65,10 @@ class ModelSettings(rq.Request):
     def _consistent(self):
         if self.parsing == "docling-serve" and not self.docling_url:
             raise ValueError("give the docling-serve URL")
+        for kind, value, catalogue in (("embedding model", self.embedder, EMBEDDERS),
+                                       ("reranker", self.reranker, RERANKERS)):
+            if value not in ("off", "default", "custom") and value not in catalogue:
+                raise ValueError(f"there is no {kind} called {value}")
         if self.embedder == "custom" and not self.embedder_model:
             raise ValueError("name the embedding model")
         if self.reranker == "custom" and not self.reranker_model:
@@ -75,6 +88,8 @@ def _embedder_spec(s: dict):
         return None
     if s["embedder"] == "default":
         return dict(DEFAULT_EMBEDDER)
+    if s["embedder"] in EMBEDDERS:
+        return dict(EMBEDDERS[s["embedder"]]["spec"])
     return {"type": "sentence-transformers", "model": s.get("embedder_model")}
 
 
@@ -83,6 +98,8 @@ def _reranker_spec(s: dict):
         return None
     if s["reranker"] == "default":
         return dict(DEFAULT_RERANKER)
+    if s["reranker"] in RERANKERS:
+        return dict(RERANKERS[s["reranker"]]["spec"])
     return {"type": "cross-encoder", "model": s.get("reranker_model")}
 
 
@@ -107,11 +124,17 @@ def _model(spec) -> str | None:
     return None
 
 
-def _choice(spec, default_model: str) -> tuple[str, str | None]:
+def _choice(spec, catalogue: dict[str, dict]) -> tuple[str, str | None]:
+    """The console's choice for a spec: off, a marketplace model by its key, or custom with its model id."""
     model = _model(spec)
     if not model:
         return "off", None
-    return ("default", None) if model == default_model else ("custom", model)
+    key = catalogue_key(catalogue, {"model": model})
+    return (key, None) if key else ("custom", model)
+
+
+def _listed(catalogue: dict[str, dict]) -> list[dict]:
+    return [{"key": key, "title": e["title"], "detail": e["detail"], "mb": e["mb"]} for key, e in catalogue.items()]
 
 
 def _plain(spec, default: str) -> str:
@@ -121,8 +144,8 @@ def _plain(spec, default: str) -> str:
 def current(ctx: Context) -> dict:
     """The settings as the console edits them, with what is running and what each choice needs."""
     cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
-    embedder, embedder_model = _choice(cfg.embedder, DEFAULT_MODEL)
-    reranker, reranker_model = _choice(auto("reranker", cfg.reranker), DEFAULT_RERANKER["model"])
+    embedder, embedder_model = _choice(cfg.embedder, EMBEDDERS)
+    reranker, reranker_model = _choice(auto("reranker", cfg.reranker), RERANKERS)
     running = ctx.embedder.model_id if ctx.embedder else None
     return {
         "llm_upstream": cfg.llm_upstream, "llm_api_key": saved.get("llm_api_key"),
@@ -133,6 +156,7 @@ def current(ctx: Context) -> dict:
         "extractor": _plain(cfg.extractor, "links"), "summarizer": _plain(cfg.summarizer, "off") or "off",
         "rewriter": _plain(cfg.rewriter, "conversation"), "memory": _plain(cfg.memory, "verbatim"),
         **_parsing(cfg),
+        "catalogue": {"embedders": _listed(EMBEDDERS), "rerankers": _listed(RERANKERS)},
         "running_embedder": running, "restart_needed": _model(cfg.embedder) != running,
         "installed": {"vector": bool(importlib.util.find_spec("sentence_transformers")),
                       "documents": bool(importlib.util.find_spec("pypdfium2")),
@@ -164,8 +188,9 @@ def _configure(cfg: Config, s: dict) -> None:
 
 def _needs(s: dict) -> None:
     chosen = {s["embedder"], s["reranker"]}
-    if "default" in chosen and not importlib.util.find_spec("onnxruntime"):
-        raise ContextgwError("invalid_request", "the default models need the onnx module; install it first")
+    marketplace = chosen & ({"default"} | EMBEDDERS.keys() | RERANKERS.keys())
+    if marketplace and not importlib.util.find_spec("onnxruntime"):
+        raise ContextgwError("invalid_request", "these models need the Small Models (onnx) module; install it first")
     if "custom" in chosen and not importlib.util.find_spec("sentence_transformers"):
         raise ContextgwError("invalid_request", "custom models need the vector module; install it first")
     if s["tokenizer"] == "tiktoken" and not importlib.util.find_spec("tiktoken"):
