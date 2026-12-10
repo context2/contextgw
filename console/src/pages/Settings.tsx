@@ -1,11 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Button, Group, Skeleton, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { LogOut } from '../icons';
 import type { ReactNode } from 'react';
 import { type Health, session, useApi } from '../api';
 import { CopyButton, ErrorBlock, Page, Section } from '../ui';
 import { StatusBadge } from '../ui/status';
 import { TokensSection } from './Tokens';
+import { SkeletonFacts } from '../ui/Skeletons';
 
 export default function Settings() {
   const health = useApi<Health>('/health');
@@ -17,7 +18,7 @@ export default function Settings() {
       {health.error && <ErrorBlock error={health.error} />}
 
       <Section title="Gateway">
-        {!h ? <Skeleton height={160} /> : (
+        {!h ? <SkeletonFacts rows={5} /> : (
           <div className="rows">
             <Row label="Status">
               <StatusBadge tone={h.status === 'ok' ? 'success' : 'warning'}>{h.status === 'ok' ? 'Healthy' : h.status}</StatusBadge>

@@ -7,6 +7,7 @@ import { ErrorBlock, Page, Summary, TimeAgo, useGo } from '../ui';
 import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
+import { SkeletonChart, SkeletonFeed } from '../ui/Skeletons';
 
 const LIMIT = 1000;
 const HOUR = 3_600_000;
@@ -94,11 +95,11 @@ export default function Overview() {
 
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
         <Panel title="Requests by operation" span={2}>
-          {!stats ? <Skeleton height={240} /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
+          {!stats ? <SkeletonChart /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
             : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
         </Panel>
         <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit log</Anchor>}>
-          {audit.loading && !records ? <Skeleton height={240} /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
+          {audit.loading && !records ? <SkeletonFeed /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
             <Stack gap={14}>
               {records.slice(0, 5).map((r) => (
                 <Group key={r.request_id} gap={10} wrap="nowrap">

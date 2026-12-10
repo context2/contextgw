@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
@@ -8,6 +8,7 @@ import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { EmptyArt, type SceneName } from './ui/EmptyArt';
 import { FlashBar, flash } from './ui/flash';
+import { SkeletonRows } from './ui/Skeletons';
 
 export const useGo = () => useContext(Navigation);
 
@@ -219,13 +220,6 @@ export function ErrorBlock({ error }: { error: string }) {
   return <Alert color="red" variant="light" title="Something went wrong">{error}</Alert>;
 }
 
-function LoadingBlock() {
-  return (
-    <Card aria-busy="true" aria-label="Loading">
-      <Stack gap={14}>{Array.from({ length: 4 }, (_, n) => <Skeleton key={n} height={14} width={`${90 - n * 12}%`} />)}</Stack>
-    </Card>
-  );
-}
 
 interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 
@@ -236,7 +230,7 @@ export function ListShell(props: {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = <LoadingBlock />;
+  else if (loading) body = <SkeletonRows />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
   else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
   return (

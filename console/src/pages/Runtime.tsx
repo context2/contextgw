@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { NumberInput, Select, Skeleton, TextInput } from '@mantine/core';
+import { NumberInput, Select, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
 import { SaveBar } from '../ui/restart';
+import { SkeletonForm } from '../ui/Skeletons';
 
 interface Runtime {
   max_top_k: number;
@@ -37,7 +38,7 @@ export default function RuntimePage() {
 
   const description = 'Result limits, caching, sync, memory retention and versions. Infrastructure and tracing are set before startup.';
   if (!view.data || !d) {
-    return <Page title="Runtime" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <Skeleton height={400} radius="md" />}</Page>;
+    return <Page title="Runtime" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <SkeletonForm sections={[3, 5, 2]} />}</Page>;
   }
   const r = view.data;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });

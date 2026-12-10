@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Badge, Button, Group, SegmentedControl, Select, Skeleton, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, SegmentedControl, Select, Text } from '@mantine/core';
 import { KeyRound, Plus, RefreshCw, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
@@ -10,6 +10,7 @@ import {
 } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge, type Tone } from '../ui/status';
+import { SkeletonRows } from '../ui/Skeletons';
 
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
@@ -109,7 +110,7 @@ export function TokensSection() {
     <Section title="Tokens" description="Tokens issued with this gateway's key set. A revoked token is refused on its next request."
       actions={<Button leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
       {view.error ? <ErrorBlock error={view.error} />
-        : !view.data ? <Skeleton height={160} radius="md" />
+        : !view.data ? <SkeletonRows rows={3} />
           : !view.data.managed ? (
             <Alert color="gray" variant="light">Tokens come from your identity provider. Manage them there.</Alert>
           ) : (

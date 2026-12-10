@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Autocomplete, Button, Card, Group, Skeleton, Stack, TagsInput, Text, TextInput } from '@mantine/core';
+import { Autocomplete, Button, Card, Group, Stack, TagsInput, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section } from '../ui';
 import { Orb } from '../ui/Orb';
 import { StatusBadge } from '../ui/status';
+import { SkeletonPath } from '../ui/Skeletons';
 
 interface Decision { space_id: string; allowed: boolean; reason: string; space_read: string[]; document_read: string[] }
 
@@ -50,7 +51,7 @@ export default function Access() {
           </Stack>
         </form>
       </Section>
-      {state.busy && <Skeleton height={110} radius="md" />}
+      {state.busy && <SkeletonPath />}
       {state.error && <ErrorBlock error={state.error} />}
       {state.results?.map((r) => {
         const space = r.reason !== 'no read grant on the space';

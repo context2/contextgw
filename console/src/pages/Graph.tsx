@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Anchor, Badge, Button, Card, Chip, Drawer, Group, SegmentedControl, Skeleton, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Chip, Drawer, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
 import { Search } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
 import { type GraphEdge, type GraphNode, NetworkGraph } from '../ui/NetworkGraph';
 import { EmptyBlock, ErrorBlock, Meta, Page, Section, Summary, matches, useGo } from '../ui';
+import { SkeletonGraph } from '../ui/Skeletons';
 
 interface Doc {
   document_id: string; title: string | null; source_url?: string | null; last_updated?: string | null;
@@ -73,7 +74,7 @@ export default function GraphPage() {
   return (
     <Page title="Graph" description="Documents, their entities and links, as you may see them.">
       {view.error && <ErrorBlock error={view.error} />}
-      {!g && !view.error && <Skeleton height={280} radius="md" />}
+      {!g && !view.error && <SkeletonGraph />}
       {g && docs.length === 0 && (
         <EmptyBlock art="graph" title="Nothing readable" description="Add documents to a space you can read." />
       )}

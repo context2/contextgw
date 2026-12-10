@@ -18,14 +18,17 @@ const gray: Shades = [
 const dark: Shades = [
   '#ededef', '#b4b4bb', '#8b8b93', '#5d5d65', '#2f2f35', '#232328', '#18181b', '#111113', '#0b0b0c', '#060607',
 ];
-// The main action: black on light, white on dark
+// The main action: black on light, white on dark. primaryShade picks the shade for every colour, so red, green
+// and the rest keep strong shades in both schemes (9 on light as before, 6 on dark instead of a pale 0), and ink
+// holds its own fills there: black at 9 with 8 for hover on light, white at 6 with 7 for hover on dark.
+// Shades 1-4 are what dark mode uses for ink's outline and light text, so they stay pale.
 const ink: Shades = [
-  '#fafafa', '#f4f4f5', '#e4e4e7', '#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46', '#27272a', '#0a0a0b',
+  '#ffffff', '#fafafa', '#f4f4f5', '#e4e4e7', '#d4d4d8', '#a1a1aa', '#f4f4f5', '#ffffff', '#27272a', '#0a0a0b',
 ];
 
 export const theme = createTheme({
   primaryColor: 'ink',
-  primaryShade: { light: 9, dark: 0 },
+  primaryShade: { light: 9, dark: 6 },
   autoContrast: true,
   colors: { blue, gray, dark, ink },
   black: '#0a0a0b',

@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Alert, Anchor, Button, Group, Skeleton, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
 import { useRef, useState } from 'react';
 import { api, type SpaceDetail, useApi, useLive } from '../api';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, TimeAgo, notify, useGo } from '../ui';
 import { StatusBadge } from '../ui/status';
+import { SkeletonRows } from '../ui/Skeletons';
 
 interface Entry { name: string; path: string; modified: string }
 interface Listing {
@@ -165,7 +166,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
         style={{ borderRadius: 8, outline: over ? '2px dashed var(--mantine-color-blue-5)' : 'none', outlineOffset: 2 }}>
-        {view.error ? <ErrorBlock error={view.error} /> : !data ? <Skeleton height={160} radius="md" />
+        {view.error ? <ErrorBlock error={view.error} /> : !data ? <SkeletonRows rows={4} />
           : rows.length === 0 ? (
             <EmptyBlock art="files" title={folder ? 'Empty folder' : 'No files yet'}
               description={`Drop files here or upload them. Markdown, text, CSV, HTML, PDF or Word, up to ${MAX_MB} MB each.`} />

@@ -42,36 +42,37 @@
 /* The variants set properties directly: Mantine hands colours to a button as inline variables, which a variable here cannot beat. */
 
 /* primary: the filled pill */
-.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) {
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):is(:not(:disabled):not([data-disabled]), [data-loading]) {
   background: var(--btn-primary-bg); color: var(--btn-primary-text); border: 1px solid transparent; }
 .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) {
   background: var(--btn-primary-hover); }
 
 /* secondary: a hairline pill */
-.mantine-Button-root[data-variant='default']:not(.btn-danger):not(:disabled):not([data-disabled]),
-.mantine-Button-root[data-variant='light']:not(.btn-danger):not(:disabled):not([data-disabled]),
-.mantine-Button-root[data-variant='outline']:not(.btn-danger):not(:disabled):not([data-disabled]) {
+.mantine-Button-root[data-variant='default']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]),
+.mantine-Button-root[data-variant='light']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]),
+.mantine-Button-root[data-variant='outline']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]) {
   background: transparent; color: var(--btn-text); border: 1px solid var(--btn-line); }
 .mantine-Button-root:is([data-variant='default'], [data-variant='light'], [data-variant='outline']):not(.btn-danger):hover:not(:disabled):not([data-loading]) {
   background: var(--btn-hover); border-color: var(--btn-line-hover); }
 
 /* text button */
-.mantine-Button-root[data-variant='subtle']:not(.btn-danger):not(:disabled):not([data-disabled]),
-.mantine-Button-root[data-variant='transparent']:not(.btn-danger):not(:disabled):not([data-disabled]) {
+.mantine-Button-root[data-variant='subtle']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]),
+.mantine-Button-root[data-variant='transparent']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]) {
   background: transparent; color: var(--btn-text); border: 1px solid transparent; }
 .mantine-Button-root:is([data-variant='subtle'], [data-variant='transparent']):not(.btn-danger):hover:not(:disabled):not([data-loading]) {
   background: var(--btn-hover); }
 
 /* destructive: a hairline pill in red; a red button on its own is the solid confirmation */
-.mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-red-7); border: 1px solid color-mix(in srgb, var(--mantine-color-red-6) 35%, transparent); }
+.mantine-Button-root.btn-danger:is(:not(:disabled):not([data-disabled]), [data-loading]) { background: transparent; color: var(--mantine-color-red-7); border: 1px solid color-mix(in srgb, var(--mantine-color-red-6) 35%, transparent); }
 .mantine-Button-root.btn-danger:hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-red-6) 8%, transparent); border-color: var(--mantine-color-red-6); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { color: var(--mantine-color-red-4); }
-.mantine-Button-root[data-variant='filled'][style*='red']:not(:disabled):not([data-disabled]) { border: 1px solid transparent; }
+[data-mantine-color-scheme='dark'] .mantine-Button-root.btn-danger:is(:not(:disabled):not([data-disabled]), [data-loading]) { color: var(--mantine-color-red-4); }
+.mantine-Button-root[data-variant='filled'][style*='red']:is(:not(:disabled):not([data-disabled]), [data-loading]) { border: 1px solid transparent; }
 
-/* disabled and loading keep the shape: flat, quiet, no pointer */
-.mantine-Button-root:disabled, .mantine-Button-root[data-disabled] { background: var(--btn-off-bg); color: var(--btn-off-text); border: 1px solid transparent; opacity: 1; cursor: not-allowed; }
+/* disabled: flat, quiet, no pointer. Loading keeps its own look, so the spinner sits on the colour it was drawn for */
+.mantine-Button-root:is(:disabled, [data-disabled]):not([data-loading]) { background: var(--btn-off-bg); color: var(--btn-off-text); border: 1px solid transparent; opacity: 1; cursor: not-allowed; }
 .mantine-Button-root[data-loading] { cursor: progress; }
-.mantine-Button-root[data-loading]:disabled { background: inherit; }
+/* Mantine colours the spinner with an inline --button-color; follow the text colour set above instead */
+.mantine-Button-root[data-loading]:not([style*='red']) { --button-color: currentColor !important; }
 
 /* Icon buttons: round and borderless until hovered */
 .mantine-ActionIcon-root { --ai-size: 34px; --ai-radius: var(--btn-radius); border-radius: var(--btn-radius); transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
@@ -104,3 +105,12 @@
 .mantine-Button-root:where([data-size^='compact']) .mantine-Button-section svg { width: 14px; height: 14px; }
 .mantine-Button-section { margin-inline-end: 8px; }
 .mantine-Button-section[data-position='right'] { margin-inline-start: 8px; margin-inline-end: 0; }
+
+/* Marks drawn on the main colour (switch thumb, tick, chosen chip, current page) take the opposite of it:
+   white on the black fill in light, near-black on the white fill in dark */
+:root { --on-ink: #ffffff; }
+[data-mantine-color-scheme='dark'] { --on-ink: #0a0a0b; }
+[data-mantine-color-scheme='dark'] .mantine-Switch-input:checked:not(:disabled) + .mantine-Switch-track > .mantine-Switch-thumb { --switch-thumb-bg: var(--on-ink); --switch-thumb-bd: var(--on-ink); }
+.mantine-Checkbox-icon { color: var(--on-ink); }
+.mantine-Chip-root:not([data-variant='outline']) { --chip-color: var(--on-ink); }
+.mantine-Pagination-control[data-active] { color: var(--on-ink); }

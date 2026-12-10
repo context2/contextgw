@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Card, Group, Select, Skeleton, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Alert, Button, Card, Group, Select, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { Plus } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
@@ -12,6 +12,7 @@ import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
 import { type Extra, ModuleButtons, ModuleNote, type ModuleActions, outdated, useModuleActions } from '../ui/moduleActions';
 import { ModulesPanel } from './Modules';
+import { SkeletonDetail } from '../ui/Skeletons';
 
 type Plugin = View['modules'][number];
 
@@ -112,7 +113,7 @@ export default function Marketplace({ id }: { id?: string }) {
     if (!plugin) {
       return (
         <Page title="Marketplace" crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: id }]}>
-          {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Skeleton height={240} radius="md" />
+          {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <SkeletonDetail />
             : <ErrorBlock error={`There is no plugin called ${id}.`} />}
         </Page>
       );

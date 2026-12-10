@@ -1,11 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Anchor, Badge, Button, Card, Group, Highlight, Progress, Select, Skeleton, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Group, Highlight, Progress, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, type Result, type Status, useApi } from '../api';
 import { EmptyBlock, ErrorBlock, Page } from '../ui';
 import { Filter } from '../ui/Filter';
 import { StatusBadge } from '../ui/status';
+import { SkeletonResults } from '../ui/Skeletons';
 
 const TOP_K = ['5', '10', '20', '50'];
 const EXAMPLES = ['How do I roll back a deployment?', 'What happens in my first week?', 'Which vendors do we integrate with?'];
@@ -69,7 +70,7 @@ export default function SearchPage() {
         </div>
       )}
       {error && <ErrorBlock error={error} />}
-      {loading && <Stack gap="sm" aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} height={96} radius="md" />)}</Stack>}
+      {loading && <SkeletonResults />}
       {!loading && results?.length === 0 && (
         <EmptyBlock art="search" title="No readable matches"
           description="Try other words or spaces, or sign in with a token that has more groups." />
