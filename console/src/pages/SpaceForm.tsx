@@ -114,7 +114,7 @@ export default function SpaceForm({ id }: { id?: string }) {
     }
   };
 
-  const crumbs = id ? [{ label: 'Spaces', to: ['spaces'] as [string] }, { label: space?.name ?? id, to: ['spaces', id] as [string, string] }, { label: 'Edit' }]
+  const crumbs = id ? [{ label: 'Spaces', to: ['spaces'] as [string] }, { label: space?.name ?? (existing.error ? id : ''), to: ['spaces', id] as [string, string] }, { label: 'Edit' }]
     : [{ label: 'Spaces', to: ['spaces'] as [string] }, { label: 'New' }];
   if (id && existing.loading && !space) {
     return <Page title="Edit space" crumbs={crumbs}><SkeletonForm sections={[3, 4]} /></Page>;

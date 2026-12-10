@@ -407,7 +407,7 @@ body {
 .net-key[data-kind='space'] { background: var(--space); }
 .net-key[data-kind='section'] { background: var(--section); }
 .net-key[data-kind='entity'] { background: var(--entity); }
-.net-line { width: 16px; height: 3px; background: linear-gradient(90deg, #1735f4, #22c3e6, #f59e0b, #ef4423, #00c996); }
+.net-line { width: 16px; height: 3px; background: linear-gradient(90deg, #0044f4, #00fabe); }
 
 /* Cards: the interactive view of spaces, agents and tables */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
@@ -690,7 +690,6 @@ body {
 .deps-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin: 0; padding: 0; list-style: none; }
 .dep { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 16px 8px 14px; margin: 0 -1px -1px 0;
   border-right: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); cursor: default; outline: 0; transition: background-color .12s ease; }
-.dep:hover, .dep:focus-visible { background: var(--btn-hover); }
 .dep-art { width: 26px; height: 26px; color: var(--app-muted); }
 .dep[data-status='ok'] .dep-art { stroke: url(#rail-gradient); }
 .dep[data-status='slow'] .dep-art { color: rgb(var(--contextgw-warning)); }

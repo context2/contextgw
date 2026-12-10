@@ -4,7 +4,7 @@ import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEf
 import { session } from './api';
 import SignIn from './pages/SignIn';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
-import { RailIcon } from './ui/RailIcon';
+import { RailGradient, RailIcon } from './ui/RailIcon';
 import { AccountMenu, Brand, DocsLink, MobileMenu, Sidebar, ThemeToggle } from './ui/Shell';
 
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
@@ -167,6 +167,7 @@ function Console() {
   return (
     <Navigation.Provider value={go}>
       <div className="shell">
+        <RailGradient />
         <header className="topbar">
           {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <Brand />

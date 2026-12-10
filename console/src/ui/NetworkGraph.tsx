@@ -115,7 +115,7 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
         <defs>
           <Beam id={beam} x={160} y={160} seconds={4} />
           <marker id="net-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0 0L8 4L0 8z" fill="#22c3e6" />
+            <path d="M0 0L8 4L0 8z" fill="#00fabe" />
           </marker>
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>

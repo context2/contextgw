@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 // The services the gateway relies on, in one row: a drawing, the name, a state dot and the latest round trip
-import { Skeleton, Tooltip } from '@mantine/core';
+import { Skeleton } from '@mantine/core';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useApi } from '../api';
 
@@ -27,12 +27,6 @@ const TONE = { ok: 'success', slow: 'warning', down: 'danger', checking: 'neutra
 const STATE = { ok: 'Healthy', slow: 'Slow', down: 'Down', checking: 'Checking' } as const;
 const ms = (n: number) => (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toLocaleString());
 
-function detail(d: Dependency) {
-  if (d.status === 'down') return `${d.kind}. Down: ${d.error ?? 'no answer'}`;
-  if (d.status === 'checking') return `${d.kind}. First check under way`;
-  const p95 = d.p95 != null ? `p95 ${ms(d.p95)} ms` : null;
-  return [d.kind, d.status === 'slow' ? `Slow, usually under ${ms(d.slow_ms)} ms` : null, p95].filter(Boolean).join(' · ');
-}
 
 export function Dependencies() {
   const view = useApi<View>('/admin/console/dependencies');
@@ -53,16 +47,14 @@ export function Dependencies() {
       </div>
       <ul className="deps-row">
         {list ? list.map((d) => (
-          <Tooltip key={d.id} label={detail(d)} multiline maw={240}>
-            <li className="dep" data-status={d.status} tabIndex={0} aria-label={`${d.name}: ${STATE[d.status]}`}>
-              <svg className="dep-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
-                strokeLinejoin="round" aria-hidden="true">{ART[d.id] ?? ART.docling}</svg>
-              <span className="dep-name">{d.name}</span>
-              <span className={`dep-ms tone-${TONE[d.status]}`}>
-                <i className="dot" />{d.status === 'down' ? 'down' : d.ms == null ? '…' : `${ms(d.ms)} ms`}
-              </span>
-            </li>
-          </Tooltip>
+          <li key={d.id} className="dep" data-status={d.status} aria-label={`${d.name}: ${STATE[d.status]}`}>
+            <svg className="dep-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+              strokeLinejoin="round" aria-hidden="true">{ART[d.id] ?? ART.docling}</svg>
+            <span className="dep-name">{d.name}</span>
+            <span className={`dep-ms tone-${TONE[d.status]}`}>
+              <i className="dot" />{d.status === 'down' ? 'down' : d.ms == null ? '…' : `${ms(d.ms)} ms`}
+            </span>
+          </li>
         )) : Array.from({ length: 4 }, (_, n) => (
           <li key={n} className="dep">
             <Skeleton height={26} width={26} radius={8} /><Skeleton height={10} width={70} radius="xl" /><Skeleton height={8} width={44} radius="xl" />

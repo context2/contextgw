@@ -7,7 +7,6 @@ import { BookOpen, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Moon, 
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
-import { RailGradient } from './RailIcon';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
@@ -29,7 +28,6 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
   const action = wide ? 'Collapse the menu' : 'Expand the menu';
   return (
     <nav className="rail" data-wide={wide || undefined} aria-label="Console">
-      <RailGradient />
       <div className="rail-list">
         {props.groups.map((g) => (
           <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>

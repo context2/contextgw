@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
@@ -14,12 +14,15 @@ export const useGo = () => useContext(Navigation);
 
 export function useTitle(title: string) {
   useEffect(() => {
+    if (!title) return;  // still loading: keep the tab's title until the real name arrives
     // The landing pages carry the product name; every other tab carries only its page
     document.title = title === 'Overview' || title === 'Sign in' ? 'Context Gateway' : title;
   }, [title]);
 }
 
+// An empty label or title is a name still loading: a placeholder holds its place, so a raw id never shows before it
 interface Crumb { label: string; to?: [string, string?] }
+const loading = (text: string, height: number, width: number) => text || <Skeleton component="span" display="inline-block" height={height} width={width} />;
 const href = ([page, id]: [string, string?]) => routeHref(page, id);
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -29,7 +32,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
       <ol className="crumbs">
         {crumbs.map((c, i) => (
           <li key={i} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>
-            {c.to ? <a href={href(c.to)} onClick={(e) => { e.preventDefault(); go(...c.to!); }}>{c.label}</a> : c.label}
+            {c.to ? <a href={href(c.to)} onClick={(e) => { e.preventDefault(); go(...c.to!); }}>{loading(c.label, 10, 80)}</a> : loading(c.label, 10, 80)}
           </li>
         ))}
       </ol>
@@ -48,7 +51,7 @@ export function Page(props: {
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
       <header className="page-head">
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1>{props.title}</h1>
+          <h1>{loading(props.title, 26, 220)}</h1>
           {props.description && <p>{props.description}</p>}
         </div>
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}

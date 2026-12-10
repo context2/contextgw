@@ -25,7 +25,7 @@ from contextgw.db.models import configure
 from contextgw.extensions import telemetry
 from contextgw.extensions.console_spaces import read_file, save_setting
 from contextgw.guardrails import audit as audit_log
-from contextgw.guardrails import identity
+from contextgw.guardrails import identity, idp
 from contextgw.guardrails.content import guard
 from contextgw.guardrails.request import RateLimiter
 from contextgw.providers.cache import open_cache
@@ -166,6 +166,7 @@ def console_agents(ctx: Context, p, req) -> dict:
         owner = _owner(chunk)
         held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
     agents = _seen_agents(ctx) | {agent for agent, _ in held}
+    provisioned = {e["agent"] for e in idp.agents(ctx.cfg).values()}  # created at the identity provider by the console
     out = []
     for agent in sorted(agents):
         owners = []
@@ -177,7 +178,8 @@ def console_agents(ctx: Context, p, req) -> dict:
                 {"memory_id": c.chunk_id, "content": guard(c.text, ctx.guardrails)[0],
                  "importance": c.metadata.get("importance", 0.5), "last_updated": c.metadata.get("last_updated")}
                 for c in newest]})
-        out.append({"agent": agent, "usage": ctx.limiter.usage(agent), "owners": owners})
+        out.append({"agent": agent, "usage": ctx.limiter.usage(agent), "owners": owners,
+                    "source": "idp" if agent in provisioned else None})
     return {"agents": out, "memory_scope": ctx.cfg.memory_scope, "memory_ttl_days": ctx.cfg.memory_ttl_days}
 
 

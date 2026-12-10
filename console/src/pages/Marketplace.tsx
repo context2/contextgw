@@ -112,7 +112,7 @@ export default function Marketplace({ id }: { id?: string }) {
     const plugin = plugins.find((m) => `${m.kind}/${m.name}` === id);
     if (!plugin) {
       return (
-        <Page title="Marketplace" crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: id }]}>
+        <Page title="Marketplace" crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: view.data || view.error ? id : '' }]}>
           {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <SkeletonDetail />
             : <ErrorBlock error={`There is no plugin called ${id}.`} />}
         </Page>

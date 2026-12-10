@@ -9,7 +9,7 @@ import {
   useListing,
 } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
-import { StatusBadge, type Tone } from '../ui/status';
+import { IdpBadge, StatusBadge, type Tone } from '../ui/status';
 import { SkeletonRows } from '../ui/Skeletons';
 
 type Status = 'active' | 'expired' | 'revoked';
@@ -80,6 +80,7 @@ export function TokensSection() {
             <Text size="sm" fw={500}>{t.subject}</Text>
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
+            {t.source === 'idp' && <IdpBadge />}
           </Group>
           <Text size="xs" c="dimmed">{t.source === 'idp' ? 'An agent at your identity provider' : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>

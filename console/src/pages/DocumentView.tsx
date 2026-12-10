@@ -32,9 +32,10 @@ export default function DocumentView({ space, document }: { space: string; docum
     void notify(download(`/admin/console/spaces/${encodeURIComponent(space)}/files/download?path=${encodeURIComponent(d.path)}`, name),
       `Downloaded ${name}`);
   };
+  const title = d?.title ?? (view.error ? document : '');
   return (
-    <Page title={d?.title ?? document}
-      crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: d?.space_name ?? space, to: ['spaces', space] }, { label: d?.title ?? document }]}
+    <Page title={title}
+      crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: d?.space_name ?? (view.error ? space : ''), to: ['spaces', space] }, { label: title }]}
       tabs={(
         <Tabs value={tab} onChange={(v) => v && setTab(v)}>
           <Tabs.List>

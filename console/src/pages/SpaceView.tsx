@@ -50,9 +50,10 @@ export default function SpaceView({ id }: { id: string }) {
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
   const count = (n?: number) => (n !== undefined ? ` ${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
+  const name = space?.name ?? (view.error ? id : '');
   return (
-    <Page title={space?.name ?? id}
-      crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: space?.name ?? id }]}
+    <Page title={name}
+      crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: name }]}
       description={space?.description || undefined}
       tabs={(
         <Tabs value={tab} onChange={(v) => v && setTab(v)}>

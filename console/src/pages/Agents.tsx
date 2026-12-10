@@ -9,6 +9,7 @@ import {
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
+import { IdpBadge } from '../ui/status';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -16,6 +17,7 @@ interface Agent {
   agent: string;
   usage: { requests_today: number | null; tokens_per_day: number | null; tokens_remaining?: number; resets_at?: number };
   owners: { user: string | null; memories: Memory[] }[];
+  source: 'idp' | null;
 }
 interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number }
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
@@ -54,7 +56,9 @@ export default function AgentsPage() {
   const selected = agents.find((a) => a.agent === open);
 
   const columns: Column<Agent>[] = [
-    { key: 'agent', title: 'Agent', sortable: true, render: (a) => <Text size="sm" fw={500}>{a.agent}</Text> },
+    { key: 'agent', title: 'Agent', sortable: true, render: (a) => (
+      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge />}</Group>
+    ) },
     { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
     { key: 'memories', title: 'Memories', sortable: true, align: 'right', render: (a) => <span className="tabular">{memories(a)}</span> },
     { key: 'users', title: 'Users', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.owners.length}</span> },
@@ -125,6 +129,7 @@ export default function AgentsPage() {
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
                           <Orb name={a.agent} size={44} />
                           <Text fw={600} truncate>{a.agent}</Text>
+                          {a.source === 'idp' && <IdpBadge />}
                         </Group>
                         {!!q && (
                           <RingProgress size={52} thickness={5} sections={[{ value: pct, color: pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue' }]}
@@ -150,7 +155,7 @@ export default function AgentsPage() {
           <span className="dialog-head">
             <Orb name={selected.agent} size={38} />
             <span style={{ minWidth: 0 }}>
-              <b>{selected.agent}</b>
+              <Group gap={6} wrap="nowrap"><b>{selected.agent}</b>{selected.source === 'idp' && <IdpBadge />}</Group>
               <small>{data?.memory_scope === 'user' ? 'Memories are shared per user' : 'Memories are kept per user it acts for'}</small>
             </span>
           </span>
