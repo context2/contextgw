@@ -103,4 +103,4 @@ With a local `identity.jwks`, admins can issue agent tokens on the Connect page,
 | `POST /cx/v1/admin/console/tokens/{id}/revoke` | Refuse the token from its next request |
 | `POST /cx/v1/admin/console/tokens/{id}/renew` | Issue a replacement (`ttl_hours`) and revoke the old one |
 
-These calls are admin-only and audited. Tokens minted locally (CLI or console) are recorded by id in `tokens.json` beside the key set, never the token itself. Revocation covers only these; revoke identity provider tokens at the provider.
+These calls are admin-only and audited. Tokens minted locally (CLI or console) are recorded by id in `tokens.json` beside the key set, never the token itself. Agents the console provisioned at your identity provider are recorded in `idp-agents.json` beside the audit log, and renew and revoke the same way. Revoke any other identity provider token at the provider.

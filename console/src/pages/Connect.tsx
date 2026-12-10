@@ -9,10 +9,7 @@ import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
 import { LIFETIMES } from './Tokens';
 
-type Issued = {
-  token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null;
-  source?: 'idp'; client_id?: string; client_secret?: string; token_url?: string;
-};
+type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null; source?: 'idp' };
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
 
 const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
@@ -49,7 +46,7 @@ export default function Connect() {
         ) : (
           <Text size="sm">
             Tokens come from your identity provider. Each needs issuer <Code>{info.data.issuer}</Code> and audience <Code>{info.data.audience}</Code>.
-            To issue them here, give the gateway an admin client under <Code>identity.provider</Code> (see IDENTITY.md).
+            To issue them here, give the gateway its application's client under <Code>identity.provider</Code> (see IDENTITY.md).
           </Text>
         )}
       </Section>
@@ -125,7 +122,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
           </SimpleGrid>
           {viaIdp && (
             <Text size="xs" c="dimmed">
-              Issued by your identity provider: the agent gets its own client there, and the provider sets how long tokens last.
+              Issued by your identity provider: the agent is created as a user there, and the provider sets how long its token lasts. Renew it in Settings, Tokens.
             </Text>
           )}
           <Group><Button type="submit" loading={busy} leftSection={<KeyRound size={14} />}>Issue token</Button></Group>
@@ -140,14 +137,6 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
             <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
           )}
           <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
-          {issued.source === 'idp' && (
-            <>
-              <Text size="sm" mt="xs">
-                Its client at your identity provider. Give these to the agent so it gets new tokens itself; the secret is not stored either.
-              </Text>
-              <CodeBlock code={`curl -s ${issued.token_url} \\\n  -u "${issued.client_id}:${issued.client_secret}" \\\n  -d grant_type=client_credentials`} />
-            </>
-          )}
         </Stack>
       )}
     </Stack>

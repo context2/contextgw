@@ -22,6 +22,7 @@ const CONTENT_DESCRIPTION = 'Runs on every response, in order. Put redaction fir
 
 const LAYER_ICONS: Record<string, string> = { identity: 'pii-redaction', authorization: 'grants', request: 'shared-rate-limits' };
 
+const WIDE = 14; // a value longer than this takes the card's whole row instead of half of it
 const settingLabel = (key: string) => {
   const words = key.replaceAll('_', ' ').replace(/\burl\b/gi, 'URL');
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -102,7 +103,7 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
             {Object.keys(g.settings).length > 0 && (
               <dl className="settings">
                 {Object.entries(g.settings).map(([key, value]) => (
-                  <div key={key}>
+                  <div key={key} className={value.length > WIDE ? 'wide' : undefined}>
                     <dt>{settingLabel(key)}</dt>
                     <dd title={value} className={value.includes(' ') ? undefined : 'mono'}>{value}</dd>
                   </div>

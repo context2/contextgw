@@ -370,7 +370,9 @@ body {
 
 .guard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
 .guard-card { padding: 20px; min-width: 0; }
-.guard-card .settings { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); padding-top: 12px; border-top: 1px solid var(--app-border); }
+.guard-card .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 12px; border-top: 1px solid var(--app-border); }
+.guard-card .settings > .wide { grid-column: 1 / -1; }
+.guard-card .settings dd { white-space: normal; overflow-wrap: anywhere; }
 
 /* Knowledge graph, on the same dark ground as the guardrail flow */
 .net, .net-legend { --space: #00b98d; --document: #3b6ff5; --section: #8a97b4; --entity: #e08a00; }

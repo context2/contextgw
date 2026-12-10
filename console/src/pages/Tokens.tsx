@@ -81,7 +81,7 @@ export function TokensSection() {
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
           </Group>
-          <Text size="xs" c="dimmed">{t.source === 'idp' ? `Client ${t.id} at your identity provider` : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
+          <Text size="xs" c="dimmed">{t.source === 'idp' ? 'A user at your identity provider' : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
@@ -99,8 +99,8 @@ export function TokensSection() {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
       render: (t) => (
         <RowMenu label={`the token for ${t.subject}`} actions={[
-          ...(t.source === 'idp' ? [] : [{ key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
-            onClick: () => { setHours('24'); setRenewing(t); } }]),
+          { key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
+            onClick: () => { setHours('24'); setRenewing(t); } },
           { key: 'revoke', label: 'Revoke', icon: <Trash size={14} />, danger: true, disabled: t.status === 'revoked', onClick: () => revoke(t) },
         ]} />
       ),
@@ -108,7 +108,7 @@ export function TokensSection() {
   ];
 
   return (
-    <Section title="Tokens" description="Tokens issued with this gateway's key set. A revoked token is refused on its next request."
+    <Section title="Tokens" description="Tokens issued here, with this gateway's key set or through your identity provider. A revoked token is refused on its next request."
       actions={<Button leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
       {view.error ? <ErrorBlock error={view.error} />
         : !view.data ? <SkeletonRows rows={3} />
@@ -140,8 +140,14 @@ export function TokensSection() {
             <Button loading={busy} onClick={() => renewing && renew(renewing)}>Renew</Button>
           </>
         )}>
-        <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
-        <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
+        {renewing?.source === 'idp' ? (
+          <Text size="sm" c="dimmed">Your identity provider issues a new token for the agent, with the same groups and limits, and sets how long it lasts. Earlier tokens stop working.</Text>
+        ) : (
+          <>
+            <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
+            <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
+          </>
+        )}
       </Dialog>
 
       <Dialog opened={!!made} onClose={() => setMade(null)} size="lg" icon={<KeyRound size={22} />} title="Copy the new token"

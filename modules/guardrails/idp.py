@@ -1,17 +1,18 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Your identity provider, beside the gateway's own issuer. With `identity.provider` naming its issuer, tokens from
-that IdP are trusted as well as the gateway's own. With its admin client too, the console registers one OAuth client
-per agent at the IdP (RFC 7591 Dynamic Client Registration) using an admin client of its own, then gets that agent's
-token with the client credentials grant. The gateway records which client is which agent, with the groups and scopes
-given in the console, so a token from that client is that agent: grants, the audit log and revocation work per
-agent. Revoking deletes the client at the IdP and refuses its tokens from the next request on.
+that IdP are trusted as well as the gateway's own. With the client of a standard OpenID Connect application set too,
+the console provisions each agent as a user at the IdP (SCIM 2.0, RFC 7644) and gets that user's token from the IdP
+with the password grant, so the agent gets one bearer token, as it would from the gateway's own issuer.
 
-Only the admin client's secret is configured (as an env: reference); an agent's secret is shown once, to give the
-agent, and never stored, so the agent renews its own token with it."""
+The gateway records which IdP user is which agent, with the groups and scopes given in the console, so a token for
+that user is that agent: grants, the audit log, renewal and revocation work per agent. The user's password is
+random, used once to get the token and never stored; renewing sets a new one. Only the application's secret is
+configured, as an env: reference."""
 
 import json
 import logging
 import os
+import secrets
 import threading
 import time
 from functools import lru_cache
@@ -25,10 +26,11 @@ from contextgw.core.model import ContextgwError, Principal
 from contextgw.providers.resilience import CircuitOpen, request
 
 log = logging.getLogger("contextgw")
-REGISTRY = "idp-agents.json"  # client id -> agent, beside the audit log in the data directory
-NAME_PREFIX = "contextgw-"  # what the registered clients are called at the IdP, so they are easy to find there
+REGISTRY = "idp-agents.json"  # IdP user id -> agent, beside the audit log in the data directory
+SCIM_USER = "urn:ietf:params:scim:schemas:core:2.0:User"
+SCIM_PATCH = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 _writing = threading.Lock()
-_admin: dict = {}  # the admin client's current token and when it expires
+_admin: dict = {}  # the application's own token, for SCIM calls, and when it expires
 
 
 def trusted(cfg: Config) -> dict | None:
@@ -38,7 +40,7 @@ def trusted(cfg: Config) -> dict | None:
 
 
 def enabled(cfg: Config) -> bool:
-    """Whether the console issues agent tokens through the IdP: it is trusted and its admin client is set."""
+    """Whether the console provisions agents at the IdP: it is trusted and its application's client is set."""
     spec = trusted(cfg)
     return bool(spec and spec.get("client_id") and spec.get("client_secret"))
 
@@ -48,7 +50,7 @@ def _registry(cfg: Config) -> Path:
 
 
 def agents(cfg: Config) -> dict[str, dict]:
-    """Every agent registered through the IdP, by client id, revoked ones included."""
+    """Every agent provisioned at the IdP, by its user id there, revoked ones included."""
     path = _registry(cfg)
     try:
         return dict(_read(str(path), path.stat().st_mtime_ns))
@@ -70,41 +72,39 @@ def _save(cfg: Config, entries: dict[str, dict]) -> None:
     os.replace(temporary, path)  # readers see the old file or the new one, never half of one
 
 
-def client_of(claims: dict) -> str | None:
-    """The OAuth client a token was issued to: `azp`, else `client_id` (RFC 9068), else the subject."""
-    for claim in ("azp", "client_id", "sub"):
-        if isinstance(claims.get(claim), str):
-            return claims[claim]
-    return None
-
-
 def audiences(cfg: Config) -> list[str]:
-    """What `aud` may be in the IdP's tokens: the audience, or a client registered here (an IdP that sets `aud` to the
-    client id)."""
+    """What `aud` may be in the IdP's tokens: the audience, or the application's client id, which most IdPs put in a
+    password grant token."""
     spec = trusted(cfg) or {}
-    return [spec.get("audience") or cfg.audience,
-            *(cid for cid, entry in agents(cfg).items() if not entry.get("revoked_at"))]
+    client_id = resolve_env(spec.get("client_id")) if enabled(cfg) else None
+    return [spec.get("audience") or cfg.audience, *([client_id] if client_id else [])]
+
+
+def _scim_default(issuer: str) -> str | None:
+    """SCIM's base on WSO2 Identity Server and Asgardeo, whose issuer is `<tenant>/oauth2/token`; unknown elsewhere."""
+    base, found, _ = issuer.rstrip("/").rpartition("/oauth2/token")
+    return f"{base}/scim2" if found else None
 
 
 def _settings(cfg: Config) -> dict:
-    """The admin client and the IdP's endpoints: configured, else from the issuer's discovery metadata."""
+    """The application's client and the IdP's endpoints: configured, else the token endpoint from the issuer's
+    discovery metadata and SCIM's base from the issuer's form."""
     from contextgw.guardrails.identity import metadata
 
     spec = resolve_env(trusted(cfg) or {})
     if not (spec.get("client_id") and spec.get("client_secret")):
         raise ContextgwError("invalid_request", "identity.provider needs issuer, client_id and client_secret")
-    token_url, registration_url = spec.get("token_url"), spec.get("registration_url")
-    if not (token_url and registration_url):
+    token_url = spec.get("token_url")
+    if not token_url:
         try:
-            meta = metadata(spec["issuer"])
+            token_url = metadata(spec["issuer"]).get("token_endpoint")
         except Exception:
-            meta = {}
-        token_url = token_url or meta.get("token_endpoint")
-        registration_url = registration_url or meta.get("registration_endpoint")
-    if not token_url or not registration_url:
-        raise ContextgwError("invalid_request", "set identity.provider.token_url and registration_url; the issuer's "
-                             "discovery metadata does not name them")
-    return {**spec, "token_url": token_url, "registration_url": registration_url}
+            token_url = None
+    scim_url = spec.get("scim_url") or _scim_default(spec["issuer"])
+    if not token_url or not scim_url:
+        raise ContextgwError("invalid_request", "set identity.provider.token_url and scim_url; they cannot be found "
+                             "from the issuer")
+    return {**spec, "token_url": token_url, "scim_url": scim_url.rstrip("/")}
 
 
 def _call(method: str, url: str, **kwargs) -> httpx.Response:
@@ -117,95 +117,137 @@ def _call(method: str, url: str, **kwargs) -> httpx.Response:
         raise ContextgwError("unavailable", "the identity provider did not answer") from None
 
 
-def _token(token_url: str, client_id: str, client_secret: str, scope: str | None) -> dict:
-    form = {"grant_type": "client_credentials"} | ({"scope": scope} if scope else {})
-    answer = _call("POST", token_url, data=form, auth=(client_id, client_secret), attempts=2)
-    if answer.status_code >= 400:
-        raise ContextgwError("invalid_request", f"the identity provider refused the client: {_why(answer)}")
-    return answer.json()
-
-
 def _why(answer: httpx.Response) -> str:
-    """The IdP's own reason, from an OAuth error body; never anything else it sent."""
+    """The IdP's own reason, from an OAuth or SCIM error body; never anything else it sent."""
     try:
         body = answer.json()
     except ValueError:
         return f"HTTP {answer.status_code}"
-    return str(body.get("error_description") or body.get("error") or f"HTTP {answer.status_code}")[:200]
+    if not isinstance(body, dict):
+        return f"HTTP {answer.status_code}"
+    return str(body.get("error_description") or body.get("error") or body.get("detail") or
+               f"HTTP {answer.status_code}")[:200]
+
+
+def _token(s: dict, form: dict, scope: str | None) -> dict:
+    """A token from the IdP's token endpoint, the application authenticating with its own client."""
+    answer = _call("POST", s["token_url"], data=form | ({"scope": scope} if scope else {}),
+                   auth=(s["client_id"], s["client_secret"]), attempts=2)
+    if answer.status_code >= 400:
+        raise ContextgwError("invalid_request", f"the identity provider refused the token request: {_why(answer)}")
+    return answer.json()
 
 
 def _admin_token(s: dict) -> str:
-    """The admin client's token, reused until a minute before it expires."""
+    """The application's own token, for SCIM, reused until a minute before it expires."""
     with _writing:
         if _admin.get("for") == s["client_id"] and _admin.get("until", 0) > time.time():
             return _admin["token"]
-    got = _token(s["token_url"], s["client_id"], s["client_secret"], s.get("scope"))
+    got = _token(s, {"grant_type": "client_credentials"}, s.get("scope"))
     with _writing:
         _admin.update({"for": s["client_id"], "token": got["access_token"],
                        "until": time.time() + int(got.get("expires_in", 300)) - 60})
     return got["access_token"]
 
 
+def _scim(s: dict, method: str, url: str, body: dict | None = None) -> httpx.Response:
+    return _call(method, url, json=body, attempts=1 if method == "POST" else 2,
+                 headers={"Authorization": f"Bearer {_admin_token(s)}", "Accept": "application/scim+json"})
+
+
+def _password() -> str:
+    """Random, and with every character class a password policy may ask for."""
+    return f"{secrets.token_urlsafe(24)}Aa1!"
+
+
+def _user_token(s: dict, username: str, password: str) -> dict:
+    got = _token(s, {"grant_type": "password", "username": username, "password": password}, s.get("user_scope"))
+    return {"token": got["access_token"], "expires_in": int(got.get("expires_in", 0)) or None}
+
+
 def issue(cfg: Config, agent: str, groups: list[str], scopes: list[str]) -> dict:
-    """Register an OAuth client for the agent at the IdP and get its first token. The answer carries the agent's
-    client id and secret, shown once; the gateway keeps only which client is which agent."""
+    """Create the agent as a user at the IdP and get its first token. The gateway keeps only which user is which
+    agent; the password is used once and dropped."""
     s = _settings(cfg)
-    body = {"client_name": f"{NAME_PREFIX}{agent}", "grant_types": ["client_credentials"],
-            "token_endpoint_auth_method": "client_secret_basic"}
-    made = _call("POST", s["registration_url"], json=body, attempts=1,
-                 headers={"Authorization": f"Bearer {_admin_token(s)}"})
+    password = _password()
+    made = _scim(s, "POST", f"{s['scim_url']}/Users",
+                 {"schemas": [SCIM_USER], "userName": agent, "password": password,
+                  "name": {"givenName": agent, "familyName": "Context Gateway agent"}})
     if made.status_code >= 400:
-        raise ContextgwError("invalid_request", f"the identity provider refused to register {agent}: {_why(made)}")
-    client = made.json()
-    client_id, secret = client["client_id"], client.get("client_secret")
-    if not secret:
-        raise ContextgwError("unavailable", "the identity provider registered the client without a secret")
-    location = client.get("registration_client_uri") or f"{s['registration_url'].rstrip('/')}/{client_id}"
+        raise ContextgwError("invalid_request", f"the identity provider refused to create {agent}: {_why(made)}")
+    user = made.json()
+    user_id = user["id"]
     with _writing:
         entries = agents(cfg)
-        entries[client_id] = {"agent": agent, "groups": groups, "scopes": scopes, "issued_at": int(time.time()),
-                              "revoked_at": None, "location": location}
+        entries[user_id] = {"agent": agent, "username": user.get("userName") or agent, "groups": groups,
+                            "scopes": scopes, "issued_at": int(time.time()), "renewed_at": None, "revoked_at": None,
+                            "location": user.get("meta", {}).get("location") or f"{s['scim_url']}/Users/{user_id}"}
         _save(cfg, entries)
     try:
-        got = _token(s["token_url"], client_id, secret, s.get("agent_scope"))  # cx: scopes are enforced here
+        got = _user_token(s, entries[user_id]["username"], password)
     except ContextgwError:
-        revoke(cfg, client_id)  # a client that cannot get a token is no use to anyone
+        revoke(cfg, user_id)  # a user that cannot get a token is no use to anyone
         raise
-    return {"token": got["access_token"], "expires_in": int(got.get("expires_in", 0)) or None,
-            "client_id": client_id, "client_secret": secret, "token_url": s["token_url"]}
+    return {**got, "user_id": user_id}
 
 
-def revoke(cfg: Config, client_id: str) -> dict | None:
-    """Refuse the agent's tokens from the next request on, and delete its client at the IdP. None when no such agent
-    was registered here. The IdP may be unreachable: the refusal here does not wait for it."""
+def renew(cfg: Config, user_id: str) -> dict:
+    """A new token for the agent: a new password at the IdP, its token, and the agent's earlier tokens refused."""
+    s = _settings(cfg)
+    entry = agents(cfg).get(user_id)
+    if entry is None:
+        raise ContextgwError("not_found", "no agent with that id was provisioned here")
+    if not entry.get("username"):  # registered as an OAuth client, so it has no user to renew
+        raise ContextgwError("invalid_request", "this agent predates user provisioning; revoke it and issue a new one")
+    if entry["revoked_at"]:
+        raise ContextgwError("invalid_request", "a revoked token cannot be renewed; issue a new one")
+    password = _password()
+    changed = _scim(s, "PATCH", entry["location"], {"schemas": [SCIM_PATCH], "Operations": [
+        {"op": "replace", "value": {"password": password}}]})
+    if changed.status_code >= 400:
+        raise ContextgwError("invalid_request", f"the identity provider refused the new password: {_why(changed)}")
     with _writing:
         entries = agents(cfg)
-        entry = entries.get(client_id)
+        entries[user_id]["renewed_at"] = int(time.time())  # tokens issued before this second are refused
+        _save(cfg, entries)
+    return {**_user_token(s, entry["username"], password), "user_id": user_id}
+
+
+def revoke(cfg: Config, user_id: str) -> dict | None:
+    """Refuse the agent's tokens from the next request on, and delete its user at the IdP. None when no such agent
+    was provisioned here. The IdP may be unreachable: the refusal here does not wait for it."""
+    with _writing:
+        entries = agents(cfg)
+        entry = entries.get(user_id)
         if entry is None:
             return None
         if not entry["revoked_at"]:
             entry["revoked_at"] = int(time.time())
             _save(cfg, entries)
     try:
-        s = _settings(cfg)
-        gone = _call("DELETE", entry["location"], attempts=2, headers={"Authorization": f"Bearer {_admin_token(s)}"})
+        gone = _scim(_settings(cfg), "DELETE", entry["location"])
         if gone.status_code >= 400 and gone.status_code != 404:
             raise ContextgwError("invalid_request", _why(gone))
-    except Exception as e:  # still refused here; the client can be removed at the IdP by hand
-        log.warning("agent %s revoked here, but its client %s was not deleted at the IdP: %s", entry["agent"],
-                    client_id, e.message if isinstance(e, ContextgwError) else type(e).__name__)
+    except Exception as e:  # still refused here; the user can be removed at the IdP by hand
+        log.warning("agent %s revoked here, but its user %s was not deleted at the IdP: %s", entry["agent"],
+                    user_id, e.message if isinstance(e, ContextgwError) else type(e).__name__)
     return entry
 
 
 def principal(cfg: Config, claims: dict):
-    """The agent a token's client was registered as, or None when the client is not one registered here."""
+    """The agent a token's subject was provisioned as, or None when it is not a user provisioned here. The IdP names
+    the user by id or, in some, by user name."""
     from contextgw.guardrails.identity import _grant
 
-    client = client_of(claims)
-    entry = agents(cfg).get(client) if client else None
+    sub, entries = claims.get("sub"), agents(cfg)
+    if not isinstance(sub, str) or not sub:
+        return None
+    entry = entries.get(sub) or next((e for e in entries.values() if e.get("username") == sub), None)
     if entry is None:
         return None
     if entry.get("revoked_at"):
         raise jwt.InvalidTokenError("token revoked")
+    if entry.get("renewed_at") and int(claims.get("iat", 0)) < entry["renewed_at"]:
+        raise jwt.InvalidTokenError("token replaced by a renewal")
     grants = tuple(dict.fromkeys(_grant(name) for name in entry.get("groups", [])))
     return Principal(entry["agent"], None, grants, tuple(entry.get("scopes", [])))

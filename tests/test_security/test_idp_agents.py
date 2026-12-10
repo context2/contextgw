@@ -1,12 +1,14 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Agent tokens issued through the identity provider: the console registers a client per agent, and that client's
-tokens are that agent, with the groups and scopes given in the console, until it is revoked."""
+"""Agent tokens issued through the identity provider: the console provisions each agent as a user there and gets
+its token with the password grant; that user's tokens are that agent, with the groups and scopes given in the
+console, until it is renewed or revoked."""
 import base64
 import json
-import secrets
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
 
 import jwt
 import pytest
@@ -18,13 +20,13 @@ from contextgw.guardrails import identity, idp
 
 
 class FakeIdp:
-    """Discovery, client credentials, Dynamic Client Registration and a JWKS, like Asgardeo: an agent's token has
-    `aud`, `azp` and `sub` set to its client id."""
+    """Discovery, the client credentials and password grants, SCIM 2.0 users and a JWKS, like Asgardeo: a user's
+    token has `sub` set to the user's id and `aud` and `azp` to the application's client id."""
 
     def __init__(self):
         self.key = RSAKey.generate_key(2048, {"kid": "k1", "use": "sig", "alg": "RS256"})
-        self.clients = {"admin": "admin-secret"}
-        self.deleted, self.refuse_registration = [], False
+        self.users: dict[str, dict] = {}  # id -> userName and password
+        self.deleted, self.refuse_users = [], False
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -36,14 +38,16 @@ class FakeIdp:
                 self.end_headers()
                 self.wfile.write(data)
 
-            def _client(self):
+            def _app(self):
                 user, _, secret = base64.b64decode(self.headers["Authorization"].split()[1]).decode().partition(":")
-                return user if fake.clients.get(user) == secret else None
+                return user == "app" and secret == "app-secret"
+
+            def _admin(self):
+                return self.headers.get("Authorization") == "Bearer admin-token"
 
             def do_GET(self):
                 if self.path.endswith("/.well-known/openid-configuration"):
-                    return self._send(200, {"issuer": fake.issuer, "token_endpoint": f"{fake.url}/token",
-                                            "registration_endpoint": f"{fake.url}/register",
+                    return self._send(200, {"issuer": fake.issuer, "token_endpoint": f"{fake.url}/oauth2/token",
                                             "jwks_uri": f"{fake.url}/jwks"})
                 if self.path == "/jwks":
                     return self._send(200, {"keys": [fake.key.as_dict(private=False)]})
@@ -51,33 +55,39 @@ class FakeIdp:
 
             def do_POST(self):
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-                if self.path == "/token":
-                    client = self._client()
-                    if not client:
+                if self.path == "/oauth2/token":
+                    if not self._app():
                         return self._send(401, {"error": "invalid_client"})
-                    if client == "admin":
+                    form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
+                    if form["grant_type"] == "client_credentials":
                         return self._send(200, {"access_token": "admin-token", "expires_in": 3600})
-                    now = int(time.time())
-                    claims = {"iss": fake.issuer, "sub": client, "aud": client, "azp": client, "iat": now,
-                              "exp": now + 600, "scope": dict(p.split("=") for p in body.decode().split("&"))
-                              .get("scope", "").replace("+", " ").replace("%3A", ":")}
-                    token = jwt.encode(claims, fake.key.as_pem(private=True), "RS256", headers={"kid": "k1"})
-                    return self._send(200, {"access_token": token, "expires_in": 600})
-                if self.path == "/register":
-                    if self.headers.get("Authorization") != "Bearer admin-token" or fake.refuse_registration:
-                        return self._send(403, {"error": "insufficient_scope"})
+                    found = [uid for uid, u in fake.users.items()
+                             if u["userName"] == form["username"] and u["password"] == form["password"]]
+                    if form["grant_type"] != "password" or not found:
+                        return self._send(400, {"error": "invalid_grant"})
+                    return self._send(200, {"access_token": fake.token_for(found[0]), "expires_in": 600})
+                if self.path == "/scim2/Users":
+                    if not self._admin() or fake.refuse_users:
+                        return self._send(403, {"detail": "Operation is not permitted"})
                     asked = json.loads(body)
-                    assert asked["grant_types"] == ["client_credentials"]
-                    client_id, secret = secrets.token_urlsafe(12), secrets.token_urlsafe(24)
-                    fake.clients[client_id] = secret
-                    return self._send(201, {"client_id": client_id, "client_secret": secret,
-                                            "client_name": asked["client_name"]})
+                    uid = str(uuid.uuid4())
+                    fake.users[uid] = {"userName": asked["userName"], "password": asked["password"]}
+                    return self._send(201, {"id": uid, "userName": asked["userName"],
+                                            "meta": {"location": f"{fake.url}/scim2/Users/{uid}"}})
                 self._send(404, {})
 
+            def do_PATCH(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                uid = self.path.rsplit("/", 1)[-1]
+                if not self._admin() or uid not in fake.users:
+                    return self._send(404, {"detail": "no such user"})
+                fake.users[uid]["password"] = body["Operations"][0]["value"]["password"]
+                self._send(200, {"id": uid})
+
             def do_DELETE(self):
-                client_id = self.path.rsplit("/", 1)[-1]
-                fake.deleted.append(client_id)
-                fake.clients.pop(client_id, None)
+                uid = self.path.rsplit("/", 1)[-1]
+                fake.deleted.append(uid)
+                fake.users.pop(uid, None)
                 self._send(204, {})
 
             def log_message(self, *args):
@@ -88,10 +98,10 @@ class FakeIdp:
         self.issuer = f"{self.url}/oauth2/token"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    def token_for(self, client_id: str) -> str:
-        now = int(time.time())
-        return jwt.encode({"iss": self.issuer, "sub": client_id, "aud": client_id, "azp": client_id, "iat": now,
-                           "exp": now + 600}, self.key.as_pem(private=True), "RS256", headers={"kid": "k1"})
+    def token_for(self, sub: str, aud: str = "app", iat: int | None = None) -> str:
+        now = int(time.time()) if iat is None else iat
+        return jwt.encode({"iss": self.issuer, "sub": sub, "aud": aud, "azp": "app", "iat": now, "exp": now + 600},
+                          self.key.as_pem(private=True), "RS256", headers={"kid": "k1"})
 
 
 @pytest.fixture
@@ -109,56 +119,70 @@ def cfg(fake, tmp_path):
     """The gateway's own key set as the default issuer, and the fake IdP trusted beside it."""
     keys = identity.ensure_dev_keys(tmp_path / "keys")
     return Config({}, "https://dev.local", "cx", str(keys), audit=str(tmp_path / "audit.jsonl"),
-                  identity_provider={"issuer": fake.issuer, "jwks": "auto", "client_id": "admin",
+                  identity_provider={"issuer": fake.issuer, "jwks": "auto", "client_id": "app",
                                      "client_secret": "env:TEST_IDP_SECRET"})
 
 
 @pytest.fixture(autouse=True)
 def secret(monkeypatch):
-    monkeypatch.setenv("TEST_IDP_SECRET", "admin-secret")
+    monkeypatch.setenv("TEST_IDP_SECRET", "app-secret")
 
 
-def test_an_agent_issued_through_the_idp_is_that_agent_with_its_groups_and_scopes(fake, cfg):
+def test_an_agent_is_provisioned_as_a_user_and_its_token_is_that_agent(fake, cfg):
     made = idp.issue(cfg, "support-bot", ["support"], ["cx:search"])
-    assert made["client_secret"] and made["token_url"] == f"{fake.url}/token"
+    assert set(made) == {"token", "expires_in", "user_id"}  # one token for the agent, no client or password
+    assert fake.users[made["user_id"]]["userName"] == "support-bot"
     p = identity.authenticate(f"Bearer {made['token']}", cfg)
     assert p.agent == "support-bot" and p.user is None
     assert "group:support" in p.groups and p.scopes == ("cx:search",)
-    # the agent renews its own token with its client credentials, and is still itself
-    again = fake.token_for(made["client_id"])
-    assert identity.authenticate(f"Bearer {again}", cfg).agent == "support-bot"
-    entry = idp.agents(cfg)[made["client_id"]]
-    assert entry["agent"] == "support-bot" and "secret" not in json.dumps(entry)  # the secret is never stored
+    entry = idp.agents(cfg)[made["user_id"]]
+    assert entry["agent"] == "support-bot" and "password" not in json.dumps(entry)  # the password is never stored
 
 
-def test_revoking_refuses_the_agents_tokens_and_deletes_its_client_at_the_idp(fake, cfg):
+def test_renewing_gets_a_new_token_and_refuses_the_earlier_ones(fake, cfg):
     made = idp.issue(cfg, "support-bot", [], [])
-    assert idp.revoke(cfg, made["client_id"])["revoked_at"]
+    old = fake.token_for(made["user_id"], iat=int(time.time()) - 5)
+    fresh = idp.renew(cfg, made["user_id"])
+    assert identity.authenticate(f"Bearer {fresh['token']}", cfg).agent == "support-bot"
+    with pytest.raises(ContextgwError) as e:
+        identity.authenticate(f"Bearer {old}", cfg)
+    assert e.value.code == "unauthenticated"
+
+
+def test_revoking_refuses_the_agents_tokens_and_deletes_its_user_at_the_idp(fake, cfg):
+    made = idp.issue(cfg, "support-bot", [], [])
+    assert idp.revoke(cfg, made["user_id"])["revoked_at"]
     with pytest.raises(ContextgwError) as e:
         identity.authenticate(f"Bearer {made['token']}", cfg)
     assert e.value.code == "unauthenticated"
-    assert fake.deleted == [made["client_id"]]
-    assert idp.revoke(cfg, "never-registered") is None
+    assert fake.deleted == [made["user_id"]]
+    assert idp.revoke(cfg, "never-provisioned") is None
+    with pytest.raises(ContextgwError, match="cannot be renewed"):
+        idp.renew(cfg, made["user_id"])
 
 
-def test_a_client_not_registered_here_is_refused(fake, cfg):
-    fake.clients["outsider"] = "x"
-    with pytest.raises(ContextgwError) as e:  # its aud is its own client id, which is not this gateway's
-        identity.authenticate(f"Bearer {fake.token_for('outsider')}", cfg)
+def test_a_token_for_another_application_is_refused(fake, cfg):
+    with pytest.raises(ContextgwError) as e:  # its aud is neither the gateway's audience nor its application
+        identity.authenticate(f"Bearer {fake.token_for('someone', aud='other-app')}", cfg)
     assert e.value.code == "unauthenticated"
 
 
-def test_an_idp_that_refuses_registration_says_so_and_registers_nothing(fake, cfg):
-    fake.refuse_registration = True
-    with pytest.raises(ContextgwError, match="refused to register support-bot: insufficient_scope"):
+def test_an_idp_that_refuses_the_user_says_so_and_records_nothing(fake, cfg):
+    fake.refuse_users = True
+    with pytest.raises(ContextgwError, match="refused to create support-bot: Operation is not permitted"):
         idp.issue(cfg, "support-bot", [], [])
     assert idp.agents(cfg) == {}
 
 
-def test_a_wrong_admin_secret_is_a_plain_error(fake, cfg, monkeypatch):
+def test_a_wrong_application_secret_is_a_plain_error(fake, cfg, monkeypatch):
     monkeypatch.setenv("TEST_IDP_SECRET", "wrong")
-    with pytest.raises(ContextgwError, match="refused the client: invalid_client"):
+    with pytest.raises(ContextgwError, match="refused the token request: invalid_client"):
         idp.issue(cfg, "support-bot", [], [])
+
+
+def test_scim_is_found_from_an_asgardeo_style_issuer_or_must_be_set():
+    assert idp._scim_default("https://api.asgardeo.io/t/acme/oauth2/token") == "https://api.asgardeo.io/t/acme/scim2"
+    assert idp._scim_default("https://idp.example.com/realms/acme") is None
 
 
 def test_the_default_issuer_keeps_working_beside_the_idp(fake, cfg, tmp_path):

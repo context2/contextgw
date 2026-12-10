@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { useApi } from '../api';
 
 interface Dependency {
-  id: string; name: string; kind: string; target: string | null; status: 'ok' | 'slow' | 'down' | 'checking';
+  id: string; name: string; kind: string; status: 'ok' | 'slow' | 'down' | 'checking';
   ms: number | null; p95: number | null; error: string | null; slow_ms: number;
 }
 interface View { interval: number; checked_at: string | null; dependencies: Dependency[] }
@@ -28,11 +28,10 @@ const STATE = { ok: 'Healthy', slow: 'Slow', down: 'Down', checking: 'Checking' 
 const ms = (n: number) => (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toLocaleString());
 
 function detail(d: Dependency) {
-  const where = [d.kind, d.target].filter(Boolean).join(' at ');
-  if (d.status === 'down') return `${where}. Down: ${d.error ?? 'no answer'}`;
-  if (d.status === 'checking') return `${where}. First check under way`;
-  const p95 = d.p95 != null ? `, p95 ${ms(d.p95)} ms` : '';
-  return d.status === 'slow' ? `${where}. Slow: usually under ${ms(d.slow_ms)} ms${p95}` : `${where}${p95}`;
+  if (d.status === 'down') return `${d.kind}. Down: ${d.error ?? 'no answer'}`;
+  if (d.status === 'checking') return `${d.kind}. First check under way`;
+  const p95 = d.p95 != null ? `p95 ${ms(d.p95)} ms` : null;
+  return [d.kind, d.status === 'slow' ? `Slow, usually under ${ms(d.slow_ms)} ms` : null, p95].filter(Boolean).join(' · ');
 }
 
 export function Dependencies() {
@@ -54,7 +53,7 @@ export function Dependencies() {
       </div>
       <ul className="deps-row">
         {list ? list.map((d) => (
-          <Tooltip key={d.id} label={detail(d)} multiline maw={280}>
+          <Tooltip key={d.id} label={detail(d)} multiline maw={240}>
             <li className="dep" data-status={d.status} tabIndex={0} aria-label={`${d.name}: ${STATE[d.status]}`}>
               <svg className="dep-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
                 strokeLinejoin="round" aria-hidden="true">{ART[d.id] ?? ART.docling}</svg>
