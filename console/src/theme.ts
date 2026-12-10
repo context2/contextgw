@@ -9,32 +9,37 @@ const below = { inputWrapperOrder: ['label', 'input', 'description', 'error'] as
 
 type Shades = [string, string, string, string, string, string, string, string, string, string];
 const blue: Shades = [
-  '#eefaff', '#d6efff', '#bee2ff', '#8ac2ff', '#5993ff', '#306fff', '#0044f4', '#0030cc', '#002099', '#001466',
+  '#eef4ff', '#dbe6ff', '#bccfff', '#8eadff', '#6a8fff', '#4c74f5', '#3a5fe0', '#2e4cb8', '#233a8c', '#172660',
 ];
+// Neutral greys with no blue cast, the ground of the whole console
 const gray: Shades = [
-  '#f9fafb', '#f0f2f5', '#e0e4ea', '#cdd3dd', '#afb7c5', '#6c7489', '#52596e', '#3a3f51', '#232633', '#0d0e14',
+  '#fafafa', '#f4f4f5', '#e8e8ea', '#d6d6da', '#a8a8b0', '#71717a', '#52525b', '#3a3a40', '#232327', '#0a0a0b',
 ];
 const dark: Shades = [
-  '#e0e4ea', '#afb7c5', '#8a92a6', '#5f677c', '#343946', '#2a2e39', '#1d2028', '#141518', '#0f1013', '#0a0b0d',
+  '#ededef', '#b4b4bb', '#8b8b93', '#5d5d65', '#2f2f35', '#232328', '#18181b', '#111113', '#0b0b0c', '#060607',
+];
+// The main action: black on light, white on dark
+const ink: Shades = [
+  '#fafafa', '#f4f4f5', '#e4e4e7', '#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46', '#27272a', '#0a0a0b',
 ];
 
 export const theme = createTheme({
-  primaryColor: 'blue',
-  primaryShade: { light: 6, dark: 5 },
+  primaryColor: 'ink',
+  primaryShade: { light: 9, dark: 0 },
   autoContrast: true,
-  colors: { blue, gray, dark },
-  black: '#0d0e14',
+  colors: { blue, gray, dark, ink },
+  black: '#0a0a0b',
   fontFamily: '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   fontFamilyMonospace: '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
   fontSizes: { xs: '12px', sm: '13px', md: '14px', lg: '16px', xl: '18px' },
   lineHeights: { xs: '1.45', sm: '1.5', md: '1.55', lg: '1.55', xl: '1.5' },
-  radius: { xs: '4px', sm: '8px', md: '12px', lg: '12px', xl: '12px' },
+  radius: { xs: '6px', sm: '10px', md: '14px', lg: '16px', xl: '20px' },
   defaultRadius: 'sm',
   headings: {
-    fontWeight: '600',
+    fontWeight: '500',
     sizes: {
-      h1: { fontSize: '28px', lineHeight: '1.3' },
-      h2: { fontSize: '18px', lineHeight: '1.35' },
+      h1: { fontSize: '32px', lineHeight: '1.15' },
+      h2: { fontSize: '18px', lineHeight: '1.3' },
       h3: { fontSize: '14px', lineHeight: '1.4' },
       h4: { fontSize: '14px', lineHeight: '1.4' },
     },
@@ -42,18 +47,18 @@ export const theme = createTheme({
   cursorType: 'pointer',
   focusRing: 'auto',
   components: {
-    Button: Button.extend({ defaultProps: { size: 'sm', fw: 600 } }),
+    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500, radius: 'xl' } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', color: 'gray', size: 'md' } }),
-    Badge: Badge.extend({ defaultProps: { variant: 'light', radius: 'xs', size: 'sm', tt: 'none', fw: 500 } }),
-    Card: Card.extend({ defaultProps: { withBorder: true, padding: 'lg', radius: 'md' } }),
-    Paper: Paper.extend({ defaultProps: { withBorder: true, radius: 'md' } }),
-    Drawer: Drawer.extend({ defaultProps: { position: 'right', size: 'lg', overlayProps: { backgroundOpacity: 0.3, blur: 2 } } }),
-    Modal: Modal.extend({ defaultProps: { centered: true, overlayProps: { backgroundOpacity: 0.3, blur: 2 } } }),
+    Badge: Badge.extend({ defaultProps: { variant: 'light', color: 'gray', radius: 'xl', size: 'sm', tt: 'none', fw: 500 } }),
+    Card: Card.extend({ defaultProps: { withBorder: true, padding: 'lg', radius: 'lg' } }),
+    Paper: Paper.extend({ defaultProps: { withBorder: true, radius: 'lg' } }),
+    Drawer: Drawer.extend({ defaultProps: { position: 'right', size: 'lg', overlayProps: { backgroundOpacity: 0.55, blur: 6 } } }),
+    Modal: Modal.extend({ defaultProps: { centered: true, radius: 'lg', overlayProps: { backgroundOpacity: 0.55, blur: 6 } } }),
     Menu: Menu.extend({ defaultProps: { shadow: 'md', position: 'bottom-end', radius: 'md' } }),
     Popover: Popover.extend({ defaultProps: { shadow: 'md', radius: 'md' } }),
     Tooltip: Tooltip.extend({ defaultProps: { openDelay: 300, withArrow: false, fz: 'xs' } }),
     Table: Table.extend({ defaultProps: { verticalSpacing: 'sm', horizontalSpacing: 'md', highlightOnHover: true } }),
-    Tabs: Tabs.extend({ defaultProps: { color: 'blue' } }),
+    Tabs: Tabs.extend({ defaultProps: { color: 'ink' } }),
     InputWrapper: Input.Wrapper.extend({ defaultProps: below }),
     TextInput: TextInput.extend({ defaultProps: { size: 'md', ...below } }),
     Textarea: Textarea.extend({ defaultProps: { size: 'md', ...below } }),
@@ -62,7 +67,7 @@ export const theme = createTheme({
     TagsInput: TagsInput.extend({ defaultProps: { size: 'md', ...below } }),
     MultiSelect: MultiSelect.extend({ defaultProps: { size: 'md', ...below } }),
     Select: Select.extend({ defaultProps: { size: 'md', allowDeselect: false, checkIconPosition: 'right', ...below } }),
-    Switch: Switch.extend({ defaultProps: { size: 'sm' } }),
+    Switch: Switch.extend({ defaultProps: { size: 'sm', color: 'ink' } }),
     SegmentedControl: SegmentedControl.extend({ defaultProps: { size: 'sm' } }),
   },
 });
@@ -70,19 +75,24 @@ export const theme = createTheme({
 export const resolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {
-    '--mantine-color-anchor': blue[6],
-    '--app-bg': gray[0],
+    '--mantine-color-anchor': '#2f55d4',
+    '--mantine-color-body': '#ffffff',
+    '--mantine-color-default-border': gray[2],
+    '--app-bg': '#f6f6f7',
     '--app-surface': '#ffffff',
-    '--app-border': gray[2],
-    '--app-muted': gray[5],
-    '--app-title': '#10245c',
+    '--app-border': '#ececee',
+    '--app-muted': '#6e6e78',
+    '--app-title': '#0a0a0b',
   },
   dark: {
-    '--mantine-color-anchor': blue[4],
-    '--app-bg': dark[9],
-    '--app-surface': dark[7],
-    '--app-border': dark[5],
-    '--app-muted': dark[2],
+    '--mantine-color-anchor': '#9db4ff',
+    '--mantine-color-body': '#0b0b0c',
+    '--mantine-color-text': '#ededef',
+    '--mantine-color-default-border': '#232328',
+    '--app-bg': '#000000',
+    '--app-surface': '#0b0b0c',
+    '--app-border': '#1d1d21',
+    '--app-muted': '#8b8b93',
     '--app-title': '#ffffff',
   },
 });

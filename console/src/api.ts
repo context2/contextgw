@@ -159,7 +159,7 @@ export interface GuardrailLayer {
 }
 export interface Guardrails {
   active: string[];
-  available: { name: string; description: string; extra: string | null; installed: boolean }[];
+  available: { name: string; description: string; extra: string | null; installed: boolean; requires?: string[] }[];
   layers: GuardrailLayer[];
   settings: SecuritySettings;
 }

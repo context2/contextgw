@@ -79,7 +79,7 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
                 <Group gap={8}>
                   <Text size="sm" fw={500}>{displayName(name)}</Text>
                   {isDefault && <Badge color="gray">Default</Badge>}
-                  {value !== isDefault && <Badge color="blue">{value ? 'Added for this space' : 'Off for this space'}</Badge>}
+                  {value !== isDefault && <Badge variant="outline">{value ? 'Added for this space' : 'Off for this space'}</Badge>}
                 </Group>
                 <Text size="sm" c="dimmed">{g?.description || 'A custom content guardrail.'}</Text>
                 {missing && (

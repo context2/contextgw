@@ -21,7 +21,7 @@ export function RestartBanner({ children, seconds = 120 }: { children: React.Rea
       await wait(1000);
     }
     setState(null);
-    toast('error', 'Check its logs.', 'Gateway did not come back');
+    toast('error', 'The gateway did not come back. Check its logs.');
   };
   return (
     <>

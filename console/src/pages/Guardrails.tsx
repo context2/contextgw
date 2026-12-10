@@ -164,7 +164,7 @@ function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved }: 
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Group gap={8}>
                   <Text size="sm" fw={500} truncate>{displayName(name)}</Text>
-                  {!saved.includes(name) && <Badge color="blue" variant="light">Unsaved</Badge>}
+                  {!saved.includes(name) && <Badge variant="outline">Unsaved</Badge>}
                 </Group>
                 <Text size="sm" c="dimmed">{about(name)}</Text>
               </div>
@@ -228,9 +228,12 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
                     <Text size="sm" fw={500}>{displayName(g.name)}</Text>
                     <Text size="sm" c="dimmed">{g.description}</Text>
                     {!g.installed && <Text size="xs" c="dimmed" mt={4}>Needs the {g.extra} module from the Marketplace.</Text>}
+                    {g.installed && !!g.requires?.length && (
+                      <Text size="xs" c="dimmed" mt={4}>Set its {g.requires.map(settingLabel).join(' and ')} in values.yaml first.</Text>
+                    )}
                   </div>
                   {added ? <Badge color="gray" leftSection={<Check size={11} />}>Added</Badge> : (
-                    <Button variant="default" disabled={!g.installed} onClick={() => onAdd(g.name)}
+                    <Button variant="default" disabled={!g.installed || !!g.requires?.length} onClick={() => onAdd(g.name)}
                       aria-label={`Add ${displayName(g.name)}`}>Add</Button>
                   )}
                 </Group>

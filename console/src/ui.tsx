@@ -361,7 +361,7 @@ export async function notify<T>(work: Promise<T>, success: string): Promise<T | 
     toast('success', success);
     return result;
   } catch (e) {
-    toast('error', (e as Error).message, 'Could not complete');
+    toast('error', (e as Error).message);
   }
 }
 
@@ -401,7 +401,7 @@ export function Dialog(props: {
       )}>
       <Stack gap="md" aria-busy={locked}>
         {props.children}
-        {props.error && <Alert color="red" variant="light" title="Could not complete">{props.error}</Alert>}
+        {props.error && <p className="dialog-error" role="alert">{props.error}</p>}
       </Stack>
       <div className="dialog-foot">{props.footer}</div>
     </Modal>

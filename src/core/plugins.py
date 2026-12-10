@@ -21,6 +21,14 @@ class NotInstalled(ImportError):
     """A plugin whose marketplace module is not installed on this gateway, or may not be loaded by it."""
 
 
+class MissingSettings(ValueError):
+    """A plugin that cannot start without settings it was not given, such as a remote guardrail's url."""
+
+    def __init__(self, kind: str, name: str, missing: list[str]):
+        self.kind, self.name, self.missing = kind, name, missing
+        super().__init__(f"the {kind} '{name}' needs {' and '.join(', '.join(missing).rsplit(', ', 1))} set first")
+
+
 def _names(module: str, **classes: str) -> dict[str, str]:
     """Built-in plugin names (underscores read as hyphens) mapped to classes in one module."""
     return {name.replace("_", "-"): f"contextgw.{module}:{cls}" for name, cls in classes.items()}
@@ -76,6 +84,20 @@ BUILTIN: dict[str, dict[str, str]] = {
 }
 
 
+def _required(cls: Any) -> list[str]:
+    params = inspect.signature(cls).parameters.values()
+    return [p.name for p in params if p.default is p.empty and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+
+
+def required(kind: str, name: str) -> list[str]:
+    """The settings a built-in plugin cannot start without; none when its code is not installed here."""
+    try:
+        module, attr = BUILTIN[kind][name].split(":", 1)
+        return _required(getattr(importlib.import_module(module), attr))
+    except (KeyError, ValueError, ImportError, AttributeError):
+        return []
+
+
 def load(kind: str, spec: str | dict | None, **context: Any) -> Any:
     """Instantiate a plugin; `context` passes shared objects (e.g. config) the plugin may accept."""
     if spec is None:
@@ -99,4 +121,7 @@ def load(kind: str, spec: str | dict | None, **context: Any) -> Any:
                                "marketplace") from None
         raise
     accepted = inspect.signature(cls).parameters  # pass shared objects only to plugins that take them
+    missing = [n for n in _required(cls) if n not in options and n not in context]
+    if missing:
+        raise MissingSettings(kind, name, missing)
     return cls(**options, **{k: v for k, v in context.items() if k in accepted})

@@ -1,87 +1,105 @@
-/* Buttons, icon buttons and inputs for the whole console: solid blue for the main action, outlines for the rest. */
+/* Buttons, icon buttons and inputs for the whole console: a filled pill for the main action, hairline pills for the rest. */
 :root {
-  --btn-line: var(--mantine-color-gray-3);
-  --btn-hover: var(--mantine-color-gray-0);
-  --btn-radius: var(--radius-control);
-  --btn-ring: color-mix(in srgb, var(--mantine-color-blue-6) 28%, transparent);
+  --btn-primary-bg: #0a0a0b;
+  --btn-primary-hover: #2a2a2e;
+  --btn-primary-text: #ffffff;
+  --btn-line: #dcdce0;
+  --btn-line-hover: #b9b9c0;
+  --btn-hover: #f2f2f4;
+  --btn-text: #18181b;
+  --btn-radius: 999px;
+  --input-radius-app: 12px;
+  --btn-ring: rgb(10 10 11 / 16%);
+  --btn-off-bg: #f2f2f4;
+  --btn-off-text: #a8a8b0;
 }
 [data-mantine-color-scheme='dark'] {
-  --btn-line: var(--mantine-color-dark-4);
-  --btn-hover: var(--mantine-color-dark-5);
-  --btn-ring: color-mix(in srgb, var(--mantine-color-blue-5) 40%, transparent);
+  --btn-primary-bg: #f4f4f5;
+  --btn-primary-hover: #ffffff;
+  --btn-primary-text: #0a0a0b;
+  --btn-line: #2a2a30;
+  --btn-line-hover: #45454d;
+  --btn-hover: #17171a;
+  --btn-text: #ededef;
+  --btn-ring: rgb(255 255 255 / 22%);
+  --btn-off-bg: #151518;
+  --btn-off-text: #5d5d65;
 }
 
 /* Buttons */
 .mantine-Button-root {
-  --button-radius: var(--radius-control); --button-height: 36px; --button-padding-x: 16px; --button-fz: 14px;
-  font-weight: 600; letter-spacing: 0; box-shadow: none;
-  transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
+  --button-radius: var(--btn-radius); --button-height: 36px; --button-padding-x: 18px; --button-fz: 14px;
+  border-radius: var(--btn-radius); font-weight: 500; letter-spacing: -0.005em; box-shadow: none;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
-.mantine-Button-root:where([data-size^='compact']) { --button-height: 28px; --button-padding-x: 10px; --button-fz: 13px; }
-.mantine-Button-root[data-size='xs'] { --button-height: 30px; --button-padding-x: 12px; }
-.mantine-Button-root[data-size='md'], .mantine-Button-root[data-size='lg'] { --button-height: 40px; --button-padding-x: 20px; }
+.mantine-Button-root:where([data-size^='compact']) { --button-height: 28px; --button-padding-x: 12px; --button-fz: 13px; }
+.mantine-Button-root[data-size='xs'] { --button-height: 30px; --button-padding-x: 14px; }
+.mantine-Button-root[data-size='md'], .mantine-Button-root[data-size='lg'] { --button-height: 42px; --button-padding-x: 22px; }
 .mantine-Button-root:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--btn-ring); }
-.mantine-Button-root:active:not(:disabled):not([data-loading]) { filter: brightness(.95); }
+.mantine-Button-root:active:not(:disabled):not([data-loading]) { transform: scale(.98); }
 .mantine-Button-root::before { display: none; }
 
-/* The variants set properties directly: Mantine hands the colours to a button as inline variables, which a variable here cannot beat. */
+/* The variants set properties directly: Mantine hands colours to a button as inline variables, which a variable here cannot beat. */
 
-/* primary: solid blue, the same shape as the rest. */
-.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-6); color: #fff; border: 1px solid transparent; }
-.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) { background: var(--mantine-color-blue-7); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-5); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) { background: var(--mantine-color-blue-4); }
+/* primary: the filled pill */
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) {
+  background: var(--btn-primary-bg); color: var(--btn-primary-text); border: 1px solid transparent; }
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) {
+  background: var(--btn-primary-hover); }
 
-/* secondary: a neutral outline */
-.mantine-Button-root[data-variant='default']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: var(--app-surface); color: var(--mantine-color-text); border: 1px solid var(--btn-line); }
-.mantine-Button-root[data-variant='default']:not(.btn-danger):hover:not(:disabled):not([data-loading]) { background: var(--btn-hover); border-color: color-mix(in srgb, var(--btn-line) 55%, var(--mantine-color-text)); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root[data-variant='default']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: transparent; }
-
-/* accent outline: the quiet blue button */
-.mantine-Button-root[data-variant='light']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-blue-6); border: 1px solid color-mix(in srgb, var(--mantine-color-blue-6) 45%, transparent); }
-.mantine-Button-root[data-variant='light']:not(.btn-danger):hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-blue-6) 9%, transparent); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root[data-variant='light']:not(.btn-danger):not(:disabled):not([data-disabled]) { color: var(--mantine-color-blue-3); border-color: color-mix(in srgb, var(--mantine-color-blue-4) 50%, transparent); }
+/* secondary: a hairline pill */
+.mantine-Button-root[data-variant='default']:not(.btn-danger):not(:disabled):not([data-disabled]),
+.mantine-Button-root[data-variant='light']:not(.btn-danger):not(:disabled):not([data-disabled]),
+.mantine-Button-root[data-variant='outline']:not(.btn-danger):not(:disabled):not([data-disabled]) {
+  background: transparent; color: var(--btn-text); border: 1px solid var(--btn-line); }
+.mantine-Button-root:is([data-variant='default'], [data-variant='light'], [data-variant='outline']):not(.btn-danger):hover:not(:disabled):not([data-loading]) {
+  background: var(--btn-hover); border-color: var(--btn-line-hover); }
 
 /* text button */
-.mantine-Button-root[data-variant='subtle']:not(.btn-danger):not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-blue-6); border: 1px solid transparent; }
-.mantine-Button-root[data-variant='subtle']:not(.btn-danger):hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-blue-6) 9%, transparent); }
-[data-mantine-color-scheme='dark'] .mantine-Button-root[data-variant='subtle']:not(.btn-danger):not(:disabled):not([data-disabled]) { color: var(--mantine-color-blue-3); }
+.mantine-Button-root[data-variant='subtle']:not(.btn-danger):not(:disabled):not([data-disabled]),
+.mantine-Button-root[data-variant='transparent']:not(.btn-danger):not(:disabled):not([data-disabled]) {
+  background: transparent; color: var(--btn-text); border: 1px solid transparent; }
+.mantine-Button-root:is([data-variant='subtle'], [data-variant='transparent']):not(.btn-danger):hover:not(:disabled):not([data-loading]) {
+  background: var(--btn-hover); }
 
-/* destructive: an outline that turns red; a red button on its own is the solid confirmation */
-.mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-red-8); border: 1px solid color-mix(in srgb, var(--mantine-color-red-6) 45%, transparent); }
-.mantine-Button-root.btn-danger:hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-red-6) 9%, transparent); border-color: var(--mantine-color-red-6); }
+/* destructive: a hairline pill in red; a red button on its own is the solid confirmation */
+.mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { background: transparent; color: var(--mantine-color-red-7); border: 1px solid color-mix(in srgb, var(--mantine-color-red-6) 35%, transparent); }
+.mantine-Button-root.btn-danger:hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-red-6) 8%, transparent); border-color: var(--mantine-color-red-6); }
 [data-mantine-color-scheme='dark'] .mantine-Button-root.btn-danger:not(:disabled):not([data-disabled]) { color: var(--mantine-color-red-4); }
+.mantine-Button-root[data-variant='filled'][style*='red']:not(:disabled):not([data-disabled]) { border: 1px solid transparent; }
 
-/* disabled and loading keep the shape: grey, flat, no pointer */
-.mantine-Button-root:disabled, .mantine-Button-root[data-disabled] { background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-5); border: 1px solid transparent; opacity: 1; cursor: not-allowed; }
-[data-mantine-color-scheme='dark'] .mantine-Button-root:disabled, [data-mantine-color-scheme='dark'] .mantine-Button-root[data-disabled] { background: var(--mantine-color-dark-6); color: var(--mantine-color-dark-3); }
+/* disabled and loading keep the shape: flat, quiet, no pointer */
+.mantine-Button-root:disabled, .mantine-Button-root[data-disabled] { background: var(--btn-off-bg); color: var(--btn-off-text); border: 1px solid transparent; opacity: 1; cursor: not-allowed; }
 .mantine-Button-root[data-loading] { cursor: progress; }
 .mantine-Button-root[data-loading]:disabled { background: inherit; }
 
-/* Icon buttons */
-.mantine-ActionIcon-root { --ai-size: 32px; --ai-radius: var(--btn-radius); border-radius: var(--btn-radius); transition: background-color .14s ease, color .14s ease, box-shadow .14s ease; }
+/* Icon buttons: round and borderless until hovered */
+.mantine-ActionIcon-root { --ai-size: 34px; --ai-radius: var(--btn-radius); border-radius: var(--btn-radius); transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
 .mantine-ActionIcon-root[data-variant='subtle'], .mantine-ActionIcon-root[data-variant='transparent'] { color: var(--app-muted); }
-.mantine-ActionIcon-root[data-variant='subtle']:hover:not(:disabled) { background: var(--btn-hover); color: var(--mantine-color-text); }
+.mantine-ActionIcon-root[data-variant='subtle']:hover:not(:disabled), .mantine-ActionIcon-root[data-variant='transparent']:hover:not(:disabled) { background: var(--btn-hover); color: var(--mantine-color-text); }
+.mantine-ActionIcon-root[data-variant='default'] { background: transparent; border-color: var(--btn-line); color: var(--btn-text); }
+.mantine-ActionIcon-root[data-variant='default']:hover:not(:disabled) { background: var(--btn-hover); border-color: var(--btn-line-hover); }
 .mantine-ActionIcon-root:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--btn-ring); }
 
-/* Inputs */
-.mantine-Input-input, .mantine-InputWrapper-root .mantine-Input-input { --input-radius: var(--btn-radius); --input-bd: var(--btn-line); --input-bg: var(--app-surface); border-radius: var(--btn-radius); transition: border-color .14s ease, box-shadow .14s ease; }
-[data-mantine-color-scheme='dark'] .mantine-Input-input { --input-bg: transparent; }
-.mantine-Input-input:hover:not(:disabled):not(:focus) { border-color: color-mix(in srgb, var(--btn-line) 55%, var(--mantine-color-text)); }
-.mantine-Input-input:focus, .mantine-Input-input:focus-within { border-color: var(--mantine-color-blue-6); box-shadow: 0 0 0 3px var(--btn-ring); outline: 0; }
-.mantine-Input-input:disabled { background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-5); }
-[data-mantine-color-scheme='dark'] .mantine-Input-input:disabled { background: var(--mantine-color-dark-6); }
+/* Inputs: soft rounded fields with a hairline edge */
+.mantine-Input-input, .mantine-InputWrapper-root .mantine-Input-input { --input-radius: var(--input-radius-app); --input-bd: var(--btn-line); --input-bg: transparent;
+  border-radius: var(--input-radius-app); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.mantine-Input-input:hover:not(:disabled):not(:focus) { border-color: var(--btn-line-hover); }
+.mantine-Input-input:focus, .mantine-Input-input:focus-within { border-color: var(--mantine-color-text); box-shadow: 0 0 0 3px var(--btn-ring); outline: 0; }
+.mantine-Input-input:disabled { background: var(--btn-off-bg); color: var(--btn-off-text); }
 .mantine-Input-input[data-error] { border-color: var(--mantine-color-red-6); }
+.mantine-Input-input::placeholder { color: var(--app-muted); opacity: .8; }
 
-/* Segmented controls, pagination, menu rows */
+/* Segmented controls, pagination, switches, menu rows */
 .mantine-SegmentedControl-root { --sc-radius: var(--btn-radius); border-radius: var(--btn-radius); background: var(--btn-hover); padding: 3px; }
-.mantine-SegmentedControl-indicator { border-radius: var(--radius-control); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
-.mantine-SegmentedControl-label { font-weight: 600; }
+.mantine-SegmentedControl-indicator { border-radius: var(--btn-radius); box-shadow: 0 1px 2px rgb(0 0 0 / 14%); }
+[data-mantine-color-scheme='dark'] .mantine-SegmentedControl-indicator { background: #26262b; }
+.mantine-SegmentedControl-label { font-weight: 500; }
 .mantine-Pagination-control { border-radius: var(--btn-radius); border-color: var(--btn-line); }
-.mantine-Menu-item { border-radius: var(--radius-control); }
+.mantine-Menu-item { border-radius: 10px; }
 .mantine-Menu-item:hover { background: var(--btn-hover); }
 
-/* One icon size inside buttons, whatever size a page asked for: 16px, like the Connect agent button, and 14px in compact ones */
+/* One icon size inside buttons: 16px, and 14px in compact ones */
 .mantine-Button-section svg { width: 16px; height: 16px; flex-shrink: 0; }
 .mantine-Button-root:where([data-size^='compact']) .mantine-Button-section svg { width: 14px; height: 14px; }
 .mantine-Button-section { margin-inline-end: 8px; }

@@ -329,3 +329,10 @@ def test_result_cache_outage_is_a_miss():
     cache.set("k", {"v": 1})
     assert cache.get("k") is None
     cache.clear()
+
+
+def test_a_plugin_missing_its_settings_says_which_in_plain_words():
+    with pytest.raises(plugins.MissingSettings) as e:
+        plugins.load("guardrail", "remote")
+    assert e.value.missing == ["url"] and "url" in str(e.value) and "__init__" not in str(e.value)
+    assert plugins.required("guardrail", "remote") == ["url"] and plugins.required("guardrail", "denylist") == []

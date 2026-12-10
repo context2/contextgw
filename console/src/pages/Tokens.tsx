@@ -77,7 +77,7 @@ export function TokensSection() {
         <div>
           <Group gap={6}>
             <Text size="sm" fw={500}>{t.subject}</Text>
-            {t.id === self && <Badge color="blue">You</Badge>}
+            {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
           </Group>
           <Text size="xs" c="dimmed">{t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>

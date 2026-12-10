@@ -386,7 +386,7 @@ def console_test_source(ctx: Context, p, req: SourceTest) -> dict:
     except ContextgwError:
         raise
     except Exception as e:  # a source's error can quote a credentialed URL, so it is redacted
-        reason = SecretsRedaction().apply(public_url(f"{type(e).__name__}: {e}"))[0]
+        reason = SecretsRedaction().apply(public_url(str(e) or "the source could not be reached"))[0]
         return {"ok": False, "error": reason, "documents": []}
     return {"ok": True, "documents": found}
 

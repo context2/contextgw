@@ -185,8 +185,12 @@ def _apply(ctx: Context, s: dict) -> bool:
         built = {kind: plugins.load(kind, getattr(trial, kind), cfg=ctx.cfg)
                  for kind in ("reranker", "tokenizer", "rewriter", "memory", "contextualizer", "extractor",
                               "summarizer")}
-    except Exception as e:  # a model that will not load, or a missing extra
-        raise ContextgwError("invalid_request", f"cannot use these models: {type(e).__name__}: {e}"[:300]) from None
+    except (ImportError, plugins.MissingSettings) as e:  # a missing module or setting says which, in plain words
+        raise ContextgwError("invalid_request", f"These models can't be used: {e}"[:300]) from None
+    except Exception:  # a model that will not load: the log has the details, the page a plain reason
+        log.exception("models not loaded")
+        raise ContextgwError("invalid_request", "These models can't be loaded. Check each model ID and that the "
+                             "gateway can download it.") from None
     pipeline, cfg = ctx.pipeline, ctx.cfg
     before = pipeline.version
     _configure(cfg, s)

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-10
+
+### Changed
+- The console has a new look: neutral black and white with hairline borders, a near-black dark theme, larger and
+  tighter headings, pill buttons (the main action filled, the rest outlined), round icon buttons, softer fields, and a
+  quiet edge on hover instead of the gradient. The top bar's search, Connect agent, documentation, theme and account
+  controls are pills to match. The sidebar keeps its layout.
+- A failed action shows as one quiet line under the page title instead of a banner, and a success adds no message,
+  since the page already shows it.
+- Errors never show Python internals. A guardrail that needs settings says which, in plain words ("The remote guardrail
+  needs url before it can run"), and the console's catalogue shows those settings and does not offer to add it until
+  they are set in values.yaml. Model and source errors are plain too.
+
 ## [0.1.6] - 2026-12-10
 
 ### Changed
@@ -284,7 +297,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/context2/contextgw/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/context2/contextgw/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/context2/contextgw/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/context2/contextgw/compare/v0.1.3...v0.1.4

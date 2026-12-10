@@ -252,7 +252,8 @@ def _layers(cfg) -> list[dict]:
 
 def _guardrails(ctx: Context) -> dict:
     available = [{"name": name, "description": PLUGIN_INFO.get(("guardrail", name), ""),
-                  "extra": needs("guardrail", name), "installed": market.installed(needs("guardrail", name))}
+                  "extra": needs("guardrail", name), "installed": market.installed(needs("guardrail", name)),
+                  "requires": plugins.required("guardrail", name)}
                  for name in plugins.BUILTIN["guardrail"]]
     return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
             "settings": security.current(ctx)}
@@ -324,11 +325,15 @@ def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
     ctx.require_admin(p)
     try:
         chain = [plugins.load("guardrail", name) for name in req.guardrails]
+    except plugins.MissingSettings as e:
+        raise ContextgwError("invalid_request", f"The {e.name} guardrail needs {', '.join(e.missing)} before it can "
+                             "run. Add it under guardrails in values.yaml, then turn it on here.") from None
     except (ImportError, ValueError) as e:
-        raise ContextgwError("invalid_request", f"cannot load guardrail: {e}") from None
-    except TypeError as e:  # one that needs settings the console cannot give it, such as a classifier's url and model
-        raise ContextgwError("invalid_request",
-                             f"a guardrail needs settings first: {e}. Set them in values.yaml") from None
+        raise ContextgwError("invalid_request", f"This guardrail can't be turned on: {e}") from None
+    except Exception:  # never show a plugin's internals
+        log.exception("guardrail chain %s not loaded", req.guardrails)
+        raise ContextgwError("invalid_request", "This guardrail can't be turned on with the settings it has. "
+                             "Check its settings in values.yaml.") from None
     ctx.guardrails = chain
     ctx.cfg.guardrails = list(req.guardrails)
     spaces.save_setting(ctx, "guardrails", list(req.guardrails))
