@@ -1,23 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import type { IconType } from 'react-icons';
-import {
-  PiBrainLight,
-  PiGaugeLight,
-  PiGearSixLight,
-  PiGraphLight,
-  PiKeyLight,
-  PiMagnifyingGlassLight,
-  PiPlugsConnectedLight,
-  PiRobotLight,
-  PiScrollLight,
-  PiShieldCheckLight,
-  PiSlidersHorizontalLight,
-  PiSquaresFourLight,
-  PiStackLight,
-  PiStorefrontLight,
-  PiTableLight,
-  PiTreeStructureLight,
-} from 'react-icons/pi';
 import { Plus, Search } from './icons';
 import { type ComponentType, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
@@ -40,27 +21,28 @@ import TablesPage from './pages/Tables';
 import Traces from './pages/Traces';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { CommandPalette } from './ui/CommandPalette';
+import { RailIcon } from './ui/RailIcon';
 import { AccountMenu, Brand, DocsLink, MobileMenu, Sidebar, ThemeToggle } from './ui/Shell';
 
 const PAGES: {
-  id: string; label: string; icon: IconType; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
+  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
 }[] = [
-  { id: 'overview', label: 'Overview', icon: PiSquaresFourLight, page: Overview, group: 'home' },
-  { id: 'spaces', label: 'Spaces', icon: PiStackLight, page: Spaces, group: 'knowledge' },
-  { id: 'tables', label: 'Tables', icon: PiTableLight, page: TablesPage, group: 'knowledge' },
-  { id: 'graph', label: 'Graph', icon: PiGraphLight, page: GraphPage, group: 'knowledge' },
-  { id: 'connect', label: 'Connect', icon: PiPlugsConnectedLight, page: Connect, group: 'agents' },
-  { id: 'agents', label: 'Agents', icon: PiRobotLight, page: Agents, group: 'agents' },
-  { id: 'search', label: 'Playground', icon: PiMagnifyingGlassLight, page: SearchPage, group: 'agents' },
-  { id: 'guardrails', label: 'Guardrails', icon: PiShieldCheckLight, page: Guardrails, group: 'security' },
-  { id: 'access', label: 'Access', icon: PiKeyLight, page: Access, group: 'security' },
-  { id: 'audit', label: 'Audit log', icon: PiScrollLight, page: Audit, group: 'observe' },
-  { id: 'traces', label: 'Traces', icon: PiTreeStructureLight, page: Traces, group: 'observe' },
-  { id: 'quality', label: 'Quality', icon: PiGaugeLight, page: Quality, group: 'observe' },
-  { id: 'marketplace', label: 'Marketplace', icon: PiStorefrontLight, page: Marketplace, group: 'admin', keep: true },
-  { id: 'models', label: 'Models', icon: PiBrainLight, page: ModelsPage, group: 'admin' },
-  { id: 'runtime', label: 'Runtime', icon: PiSlidersHorizontalLight, page: RuntimePage, group: 'admin' },
-  { id: 'settings', label: 'Settings', icon: PiGearSixLight, page: Settings, group: 'admin' },
+  { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
+  { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge' },
+  { id: 'tables', label: 'Tables', page: TablesPage, group: 'knowledge' },
+  { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge' },
+  { id: 'connect', label: 'Connect', page: Connect, group: 'agents' },
+  { id: 'agents', label: 'Agents', page: Agents, group: 'agents' },
+  { id: 'search', label: 'Playground', page: SearchPage, group: 'agents' },
+  { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security' },
+  { id: 'access', label: 'Access', page: Access, group: 'security' },
+  { id: 'audit', label: 'Audit log', page: Audit, group: 'observe' },
+  { id: 'traces', label: 'Traces', page: Traces, group: 'observe' },
+  { id: 'quality', label: 'Quality', page: Quality, group: 'observe' },
+  { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'admin', keep: true },
+  { id: 'models', label: 'Models', page: ModelsPage, group: 'admin' },
+  { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'admin' },
+  { id: 'settings', label: 'Settings', page: Settings, group: 'admin' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Agents' },
   { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' }, { id: 'admin', label: 'System' }];
@@ -179,7 +161,7 @@ function Console() {
 
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
-  const nav = PAGES.map(({ id, label, group, icon: Icon }) => ({ id, label, group, icon: <Icon size={18} /> }));
+  const nav = PAGES.map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> }));
   return (
     <Navigation.Provider value={go}>
       <div className="shell">

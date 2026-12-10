@@ -19,10 +19,10 @@ const ART: Record<string, ReactNode> = {
   traces: <><rect x="3.5" y="4.5" width="11" height="3" rx="1.5" /><rect x="7.5" y="10.5" width="10" height="3" rx="1.5" /><rect x="11.5" y="16.5" width="9" height="3" rx="1.5" /><path d="M5.5 7.5V12h2M9.5 13.5V18h2" /></>,
   quality: <><path d="M4 17.5a8.5 8.5 0 1 1 16 0" /><path d="m12 14.5 4-4.5" />{dot(12, 14.8)}<path d="M7.5 20.5h9" /></>,
   marketplace: <><path d="M4.5 10v9a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-9" /><path d="M3 8.5 5 4h14l2 4.500a2.25 2.25 0 0 1-4.5.300 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0A2.25 2.25 0 0 1 3 8.500z" /><path d="M10 20.5v-5h4v5" /></>,
-  system: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  models: <><path d="M12 3.5 19.5 8v8L12 20.5 4.5 16V8z" /><path d="M4.8 8.2 12 12.4l7.2-4.2M12 12.4v8" /></>,
+  settings: <><path d="M10.29 5.62 L10.62 3.31 L13.38 3.31 L13.71 5.62 L15.30 6.28 L17.17 4.88 L19.12 6.83 L17.72 8.70 L18.38 10.29 L20.69 10.62 L20.69 13.38 L18.38 13.71 L17.72 15.30 L19.12 17.17 L17.17 19.12 L15.30 17.72 L13.71 18.38 L13.38 20.69 L10.62 20.69 L10.29 18.38 L8.70 17.72 L6.83 19.12 L4.88 17.17 L6.28 15.30 L5.62 13.71 L3.31 13.38 L3.31 10.62 L5.62 10.29 L6.28 8.70 L4.88 6.83 L6.83 4.88 L8.70 6.28z" /><circle cx="12" cy="12" r="3" /></>,
+  runtime: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
 };
-
-export const hasRailIcon = (name: string) => name in ART;
 
 export function RailIcon({ name }: { name: string }) {
   return (

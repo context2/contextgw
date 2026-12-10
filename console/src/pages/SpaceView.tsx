@@ -197,7 +197,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
   };
   const list = [...space.versions].reverse();
   return (
-    <Section card={false} title="Versions"
+    <Section title="Versions"
       description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
       actions={space.pinned && <Button onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
       {list.length === 0 ? (
@@ -257,7 +257,7 @@ function Sources({ space, onChange, onReset }: {
   });
 
   return (
-    <Section card={false} title="Connectors" description="External systems this space syncs from."
+    <Section title="Connectors" description="External systems this space syncs from."
       actions={
         <Group gap={8}>
           {space.overridden && (

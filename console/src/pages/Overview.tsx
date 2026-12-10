@@ -2,12 +2,11 @@
 import { Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
 import { ArrowDown, ArrowUp } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
-import { type AuditRecord, type Status, useApi, useLive } from '../api';
+import { type AuditRecord, useApi, useLive } from '../api';
 import { ErrorBlock, Page, Summary, TimeAgo, useGo } from '../ui';
-import { Legend, StackedBars } from '../ui/charts';
+import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
-import { TrafficMap } from '../ui/TrafficMap';
 
 const LIMIT = 1000;
 const HOUR = 3_600_000;
@@ -38,7 +37,7 @@ function analyse(records: AuditRecord[], range: Range, now: number) {
   };
   const ops = new Map<string, number>();
   current.forEach((r) => ops.set(r.op, (ops.get(r.op) ?? 0) + 1));
-  const named = top(ops, 4).map((o) => o.name);
+  const named = top(ops, 4).map((o) => o.name).sort();  // by name, so an operation keeps its colour as counts change
   const names = ops.size > named.length ? [...named, 'Other'] : named;
   const label = (b: number) => new Date(start + b * size).toLocaleString([], range.ms > 24 * HOUR
     ? { month: 'short', day: 'numeric', hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' });
@@ -53,37 +52,28 @@ function analyse(records: AuditRecord[], range: Range, now: number) {
     tick: tick(b),
     values: names.map((n) => current.filter((r) => slot(r) === b && (n === 'Other' ? !named.includes(r.op) : r.op === n)).length),
   }));
-  const agents = new Map<string, number>();
-  const spaces = new Map<string, number>();
-  current.forEach((r) => {
-    agents.set(r.agent, (agents.get(r.agent) ?? 0) + 1);
-    r.spaces.forEach((s) => spaces.set(s, (spaces.get(s) ?? 0) + 1));
-  });
   const oldest = records.length ? Math.min(...times) : now;
   return {
     requests: metric(() => true), denied: metric((r) => outcome(r) === 'Denied'), failed: metric((r) => outcome(r) === 'Failed'),
     agents: metric(() => true, (r) => r.agent), series: names.map((name, i) => ({ name, color: OP_COLORS[i] })), buckets,
-    topAgents: top(agents, 5), spaceCounts: spaces, empty: current.length === 0,
+    empty: current.length === 0,
     covered: records.length < LIMIT || oldest <= start - range.ms,
   };
 }
 
 export default function Overview() {
-  const status = useApi<Status>('/admin/status');
   const audit = useApi<{ records: AuditRecord[] }>(`/admin/audit?limit=${LIMIT}`);
   const [rangeId, setRangeId] = useState('24h');
   const range = RANGES.find((r) => r.id === rangeId)!;
   const go = useGo();
   useLive(() => {
-    status.refresh();
     audit.refresh();
   });
-  const spaces = status.data?.spaces ?? [];
   const records = audit.data?.records;
   const stats = useMemo(() => (records ? analyse(records, range, Date.now()) : null), [records, range]);
 
   return (
-    <Page title="Overview" description="Traffic, outcomes and the agents and spaces behind them."
+    <Page title="Overview" description="Traffic and outcomes through the gateway."
       actions={
         <Group gap={8}>
           <SegmentedControl value={rangeId} onChange={setRangeId} aria-label="Time range"
@@ -91,15 +81,6 @@ export default function Overview() {
         </Group>
       }>
       {audit.error && <ErrorBlock error={audit.error} />}
-      {!stats ? <Skeleton height={300} radius="lg" /> : (
-        <TrafficMap onAgent={() => go('agents')} onSpace={(id) => go('spaces', id)}
-          agents={stats.topAgents.map((a) => ({ id: a.name, label: a.name, count: a.value }))}
-          spaces={spaces.map((sp) => ({ id: sp.space_id, label: sp.name ?? sp.space_id, count: stats.spaceCounts.get(sp.space_id) ?? 0 }))
-            .sort((x, y) => y.count - x.count).slice(0, 5)}
-          center={<><b>{stats.requests.total.toLocaleString()}</b><span>requests, last {range.name}</span></>} />
-      )}
-      {status.error && <ErrorBlock error={status.error} />}
-
       <Summary items={([
         ['Requests', 'Every call to the gateway in this period, including denied ones.', stats?.requests, false, 'audit'],
         ['Denied', 'Calls refused by identity, grants or limits.', stats?.denied, true, 'audit'],
@@ -112,7 +93,7 @@ export default function Overview() {
       }))} />
 
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
-        <Panel title="Requests by operation" aside={stats && !stats.empty && <Legend series={stats.series} />} span={2}>
+        <Panel title="Requests by operation" span={2}>
           {!stats ? <Skeleton height={240} /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
             : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
         </Panel>
@@ -148,7 +129,7 @@ function Panel({ title, aside, children, span }: { title: string; aside?: ReactN
   return (
     <Card style={span ? { gridColumn: `span ${span}` } : undefined} className="panel">
       <Group justify="space-between" gap="sm" className="panel-head">
-        <Text fw={700}>{title}</Text>
+        <Text className="panel-title">{title}</Text>
         {aside}
       </Group>
       {children}

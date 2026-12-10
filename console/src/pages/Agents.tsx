@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Anchor, Button, Drawer, Group, Progress, RingProgress, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { Bot, Trash } from '../icons';
+import { Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi, useLive } from '../api';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
+import { RailIcon } from '../ui/RailIcon';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
 interface Agent {
@@ -108,7 +109,7 @@ export default function AgentsPage() {
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
-          empty={{ icon: <Bot size={18} />, title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
+          empty={{ icon: <RailIcon name="agents" />, title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
           {layout === 'table' ? (
             <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => setOpen(a.agent)} />
           ) : (
@@ -122,7 +123,7 @@ export default function AgentsPage() {
                       <Group justify="space-between" wrap="nowrap">
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
                           <Orb name={a.agent} size={44} />
-                          <Text fw={700} truncate>{a.agent}</Text>
+                          <Text fw={600} truncate>{a.agent}</Text>
                         </Group>
                         {!!q && (
                           <RingProgress size={52} thickness={5} sections={[{ value: pct, color: pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue' }]}

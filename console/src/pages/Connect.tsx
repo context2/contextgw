@@ -54,7 +54,7 @@ export default function Connect() {
         <Ways origin={origin} token={issued?.token} />
       </Section>
 
-      <Section card={false} title="What agents can do" description="Each call returns only what the token may read, and is audited.">
+      <Section title="What agents can do" description="Each call returns only what the token may read, and is audited.">
         <div className="table-wrap">
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing={0} className="ops">
             {OPERATIONS.map((op) => (

@@ -3,7 +3,7 @@
 :root {
   --btn-line: var(--mantine-color-gray-3);
   --btn-hover: var(--mantine-color-gray-0);
-  --btn-radius: 8px;
+  --btn-radius: var(--radius-control);
   --btn-ring: color-mix(in srgb, var(--mantine-color-blue-6) 28%, transparent);
 }
 [data-mantine-color-scheme='dark'] {
@@ -14,7 +14,7 @@
 
 /* Buttons */
 .mantine-Button-root {
-  --button-radius: 100px; --button-height: 36px; --button-padding-x: 16px; --button-fz: 14px;
+  --button-radius: var(--radius-control); --button-height: 36px; --button-padding-x: 16px; --button-fz: 14px;
   font-weight: 600; letter-spacing: 0; box-shadow: none;
   transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
 }
@@ -27,7 +27,7 @@
 
 /* The variants set properties directly: Mantine hands the colours to a button as inline variables, which a variable here cannot beat. */
 
-/* primary: solid blue, in the same pill shape. The gradient edge belongs to the Connect agent button alone. */
+/* primary: solid blue, the same shape as the rest. */
 .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-6); color: #fff; border: 1px solid transparent; }
 .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):hover:not(:disabled):not([data-loading]) { background: var(--mantine-color-blue-7); }
 [data-mantine-color-scheme='dark'] .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):not(:disabled):not([data-disabled]) { background: var(--mantine-color-blue-5); }
@@ -76,10 +76,10 @@
 
 /* Segmented controls, pagination, menu rows */
 .mantine-SegmentedControl-root { --sc-radius: var(--btn-radius); border-radius: var(--btn-radius); background: var(--btn-hover); padding: 3px; }
-.mantine-SegmentedControl-indicator { border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.mantine-SegmentedControl-indicator { border-radius: var(--radius-control); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
 .mantine-SegmentedControl-label { font-weight: 600; }
 .mantine-Pagination-control { border-radius: var(--btn-radius); border-color: var(--btn-line); }
-.mantine-Menu-item { border-radius: 6px; }
+.mantine-Menu-item { border-radius: var(--radius-control); }
 .mantine-Menu-item:hover { background: var(--btn-hover); }
 
 /* One icon size inside buttons, whatever size a page asked for: 16px, like the Connect agent button, and 14px in compact ones */

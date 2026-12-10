@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Anchor, Badge, Button, Card, Chip, Drawer, Group, SegmentedControl, Skeleton, Stack, Text, TextInput } from '@mantine/core';
-import { Network, Search } from '../icons';
+import { Search } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
 import { type GraphEdge, type GraphNode, NetworkGraph } from '../ui/NetworkGraph';
 import { EmptyBlock, ErrorBlock, Meta, Page, Section, Summary, matches, useGo } from '../ui';
+import { RailIcon } from '../ui/RailIcon';
 
 interface Doc {
   document_id: string; title: string | null; source_url?: string | null; last_updated?: string | null;
@@ -75,7 +76,7 @@ export default function GraphPage() {
       {view.error && <ErrorBlock error={view.error} />}
       {!g && !view.error && <Skeleton height={280} radius="md" />}
       {g && docs.length === 0 && (
-        <EmptyBlock icon={<Network size={18} />} title="Nothing readable" description="Add documents to a space you can read." />
+        <EmptyBlock icon={<RailIcon name="graph" />} title="Nothing readable" description="Add documents to a space you can read." />
       )}
       {g && docs.length > 0 && (
         <>
@@ -110,7 +111,7 @@ export default function GraphPage() {
             </div>
           )}
           {mode === 'list' && entities.length > 0 && (
-            <Section card={false} title="Entities">
+            <Section title="Entities">
               <div className="table-wrap">
                 {entities.map((e) => (
                   <Group key={e.entity} className="row-divided" px="md" py={10} gap="md" align="flex-start" wrap="nowrap">
@@ -122,7 +123,7 @@ export default function GraphPage() {
             </Section>
           )}
           {mode === 'list' && g.spaces.filter((s) => s.documents.length).map((s) => (
-            <Section key={s.space_id} card={false} title={s.name}>
+            <Section key={s.space_id} title={s.name}>
               <div className="table-wrap">
                 {s.documents.filter((d) => matches(search, d.title, d.document_id, ...entitiesOf(d.document_id))).map((d) => (
                   <Group key={d.document_id} className="row-divided" px="md" py={10} justify="space-between" wrap="nowrap">
