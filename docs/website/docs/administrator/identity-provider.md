@@ -46,6 +46,10 @@ An example payload for an agent acting for a user:
  "act": {"sub": "alice"}, "groups": ["engineering"], "exp": 1796428800}
 ```
 
+## Issue agent tokens through the IdP
+
+With `identity.provider` set to an admin client of the gateway's own (`client_id` and `client_secret` as `env:` references, plus the `scope` that allows client registration), the console's **Connect, Issue token** registers one OAuth client per agent at the IdP with Dynamic Client Registration (RFC 7591) and gets its token with the client credentials grant. The gateway records which client is which agent, with its groups and scopes, so a token from that client is that agent; revoking it in **Settings, Tokens** deletes the client at the IdP and refuses its tokens at once. The token and registration endpoints come from the issuer's discovery metadata, or set `token_url` and `registration_url`. See IDENTITY.md in the repository for Asgardeo's settings.
+
 ## Admins
 
 ```yaml

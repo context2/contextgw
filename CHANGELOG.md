@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The console issues agent tokens through your identity provider. Give the gateway an admin client under
+  `identity.provider`, and Issue token registers an OAuth client for the agent at the IdP (Dynamic Client
+  Registration, as Asgardeo and other OpenID Connect providers offer), gets its token with the client credentials
+  grant, and shows the agent's client id and secret once so it renews its own tokens. A token from that client is
+  that agent, with the groups and scopes chosen in the console; revoking deletes the client at the IdP and refuses its
+  tokens at once. IDENTITY.md has the Asgardeo steps.
+
 ## [0.2.0] - 2026-12-10
 
 Marketplace modules now work with Context Gateway 0.1 and 0.2 (`requires_contextgw = ">=0.0.1,<0.3"`), and every

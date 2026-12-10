@@ -14,8 +14,8 @@ import { SkeletonRows } from '../ui/Skeletons';
 
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
-  id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number; scopes?: string[];
-  revoked_at: number | null; renews: string | null; status: Status;
+  id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number | null; scopes?: string[];
+  revoked_at: number | null; renews: string | null; status: Status; source?: 'idp';
 }
 interface Made { token: string; id: string; subject: string; expires_in: number }
 
@@ -41,7 +41,7 @@ export function TokensSection() {
   const shown = all.filter((t) => status === 'all' || t.status === status);
   const list = useListing(shown, {
     search: (t) => [t.subject, t.act, ...t.groups],
-    sorts: { subject: (t) => t.subject.toLowerCase(), issued_at: (t) => t.issued_at, expires_at: (t) => t.expires_at },
+    sorts: { subject: (t) => t.subject.toLowerCase(), issued_at: (t) => t.issued_at, expires_at: (t) => t.expires_at ?? Infinity },
     sort: ['issued_at', 'desc'],
   });
   const count = (s: Status) => all.filter((t) => t.status === s).length;
@@ -81,7 +81,7 @@ export function TokensSection() {
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
           </Group>
-          <Text size="xs" c="dimmed">{t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
+          <Text size="xs" c="dimmed">{t.source === 'idp' ? `Client ${t.id} at your identity provider` : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
@@ -92,14 +92,15 @@ export function TokensSection() {
     {
       key: 'expires_at', title: 'Expires', sortable: true,
       render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
-        : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>),
+        : t.expires_at === null ? <Text size="sm" c="dimmed">Set by your provider</Text>
+          : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>),
     },
     {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
       render: (t) => (
         <RowMenu label={`the token for ${t.subject}`} actions={[
-          { key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
-            onClick: () => { setHours('24'); setRenewing(t); } },
+          ...(t.source === 'idp' ? [] : [{ key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
+            onClick: () => { setHours('24'); setRenewing(t); } }]),
           { key: 'revoke', label: 'Revoke', icon: <Trash size={14} />, danger: true, disabled: t.status === 'revoked', onClick: () => revoke(t) },
         ]} />
       ),

@@ -17,6 +17,7 @@ from joserfc.jwk import RSAKey
 
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError, Principal
+from contextgw.guardrails import idp
 from contextgw.providers.resilience import CircuitOpen, request
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # asymmetric only: no `none`, no HMAC confusion
@@ -36,9 +37,9 @@ def _jwks_file(path: str, _mtime: float) -> jwt.PyJWKSet:
 
 
 @lru_cache
-def discover(issuer: str) -> str:
-    """The issuer's JWKS URL: OpenID Connect Discovery, then RFC 8414 authorization server metadata. Successes are
-    cached; failures are not, so a later request tries again."""
+def metadata(issuer: str) -> dict:
+    """The issuer's metadata: OpenID Connect Discovery, then RFC 8414 authorization server metadata, naming this exact
+    issuer. Successes are cached; failures are not, so a later request tries again."""
     parts = urllib.parse.urlsplit(issuer.rstrip("/"))
     for url in (f"{issuer.rstrip('/')}/.well-known/openid-configuration",
                 f"{parts.scheme}://{parts.netloc}/.well-known/oauth-authorization-server{parts.path}"):
@@ -46,9 +47,17 @@ def discover(issuer: str) -> str:
             meta = request("GET", url, timeout=5, attempts=2).json()
         except (httpx.HTTPError, CircuitOpen, ValueError):
             continue
-        if isinstance(meta, dict) and meta.get("issuer") == issuer and isinstance(meta.get("jwks_uri"), str):
-            return meta["jwks_uri"]
-    raise jwt.PyJWKClientConnectionError(f"no discovery metadata with a jwks_uri for issuer {issuer}")
+        if isinstance(meta, dict) and meta.get("issuer") == issuer:
+            return meta
+    raise jwt.PyJWKClientConnectionError(f"no discovery metadata for issuer {issuer}")
+
+
+def discover(issuer: str) -> str:
+    """The issuer's JWKS URL, from its metadata."""
+    found = metadata(issuer).get("jwks_uri")
+    if not isinstance(found, str):
+        raise jwt.PyJWKClientConnectionError(f"no jwks_uri in the discovery metadata of issuer {issuer}")
+    return found
 
 
 def metadata_url(base_url: str, path: str = "") -> str:
@@ -79,7 +88,7 @@ def _decode(token: str, cfg: Config) -> dict:
     kid = jwt.get_unverified_header(token).get("kid")
     for key in _keys(cfg.jwks, kid, cfg.issuer):  # without a kid, any configured key
         try:
-            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=cfg.audience, issuer=cfg.issuer,
+            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=idp.audiences(cfg), issuer=cfg.issuer,
                               options={"require": ["exp", "sub", "aud", "iss"]})
         except jwt.InvalidSignatureError as e:
             error = e
@@ -160,6 +169,8 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
         claims = _decode(token, cfg)
         if is_revoked(cfg, claims.get("jti")):
             raise jwt.InvalidTokenError("token revoked")
+        if registered := idp.principal(cfg, claims):  # an agent the console registered at the IdP
+            return registered
         return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise ContextgwError("unauthenticated", f"invalid token: {e}") from None

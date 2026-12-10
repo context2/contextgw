@@ -9,13 +9,12 @@ Tokens can come from two places:
 | | Built-in key set | Your identity provider (IdP) |
 |---|---|---|
 | Who signs tokens | The gateway, with a key pair beside `values.yaml` | Asgardeo, Keycloak, Entra ID, Okta, Auth0 or any OpenID Connect provider |
-| How you issue them | `cx token`, or the console's Connect page | The IdP's token endpoint (client credentials for agents, sign-in for people) |
-| Revoke | Settings, Tokens in the console | In the IdP (short lifetimes do the rest) |
+| How you issue them | `cx token`, or the console's Connect page | The console's Connect page (the gateway registers the agent at the IdP and gets its token), or the IdP itself |
+| Revoke | Settings, Tokens in the console | Settings, Tokens in the console (deletes the agent's client at the IdP), or in the IdP |
 | Use it for | Development, demos, small installs | Production |
 
-> **One issuer at a time.** Today the gateway trusts a single issuer. When it is set to your IdP, `cx token` and the
-> console's Issue token are switched off, and every token, the console's included, comes from the IdP. Trusting
-> both at once is planned; until then, pick one per deployment.
+> **One issuer at a time.** The gateway trusts a single issuer. When it is your IdP, every token comes from the IdP,
+> including the ones the console issues once `identity.provider` is set (step 3), and `cx token` is switched off.
 
 ## 1. The claims the gateway reads
 
@@ -90,6 +89,37 @@ In any provider:
    of strings.
 4. **JWT access tokens** signed with RS256 or ES256, not opaque reference tokens.
 
+### Let the console issue agent tokens through the IdP
+
+Give the gateway one admin client of its own, and the console's **Connect, Issue token** works with your IdP:
+
+1. It registers an OAuth client for the agent at the IdP, named `contextgw-<agent>`, with OpenID Connect Dynamic
+   Client Registration (RFC 7591), using the admin client.
+2. It gets the agent's first token from the IdP with the client credentials grant.
+3. It shows the token, and the agent's client id and secret, once. The agent keeps those and gets new tokens from
+   the IdP itself. The gateway never stores the agent's secret.
+4. It records which client is which agent, with the groups and scopes you chose, so a token from that client is
+   that agent: you grant it as `agent:<name>`, the audit log names it, and its groups and scope limit apply even
+   though the IdP's token carries neither.
+5. **Settings, Tokens** lists these agents. Revoke deletes the client at the IdP, and the gateway refuses its tokens
+   from the next request on.
+
+```yaml
+identity:
+  issuer: https://idp.example.com/realms/acme
+  audience: cx
+  jwks: auto
+  provider:
+    client_id: env:IDP_CLIENT_ID               # the admin client: it may register and delete clients
+    client_secret: env:IDP_CLIENT_SECRET       # always an env: reference, never the value
+    scope: <the scopes that allow registration, if the IdP needs them>
+    # token_url and registration_url come from the issuer's discovery metadata; set them if it does not list them
+```
+
+Set `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET` in the gateway's environment. Many providers set a client credentials
+token's `aud` to the client id, not `cx`; the gateway accepts that for clients it registered itself, so no API
+authorization is needed per agent. An agent token cannot act for a user (step 5); issue those from the IdP.
+
 ## 4. Asgardeo, step by step
 
 Replace `<org>` with your organization's name. The exact endpoints are on each application's **Info** tab.
@@ -103,8 +133,11 @@ Replace `<org>` with your organization's name. The exact endpoints are on each a
 1. **Register the gateway as an API resource.** Console, **API Resources**, **New API Resource**: identifier `cx`
    (it becomes the token's audience), display name *Context Gateway*. Add the scopes you want to hand out, such as
    `cx:search`, `cx:read`, `cx:write`.
-2. **Create an application per agent.** **Applications**, **New Application**, **M2M Application**, named after
-   the agent. Under **API Authorization**, authorize it for the *Context Gateway* resource and its scopes.
+2. **Create one admin application for the gateway.** **Applications**, **New Application**, **M2M Application**,
+   named *Context Gateway*. Under **API Authorization**, authorize it for the management API that allows Dynamic
+   Client Registration (*Dynamic Client Registration API*), with the scopes to create, view and delete clients
+   (`internal_dcr_create internal_dcr_view internal_dcr_delete`). Copy its client id and secret into the gateway's
+   environment as `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET`.
 3. **Use JWT access tokens.** Under the application's **Protocol** tab, set the access token type to **JWT**.
 4. **For people (console admins),** create a standard web or single-page application, authorize it for the same
    API resource, and under **User Attributes** request **groups**, so admins' tokens carry `groups`. Put admins in
@@ -116,19 +149,27 @@ Replace `<org>` with your organization's name. The exact endpoints are on each a
      issuer: https://api.asgardeo.io/t/<org>/oauth2/token
      audience: cx
      jwks: https://api.asgardeo.io/t/<org>/oauth2/jwks
+     provider:
+       client_id: env:IDP_CLIENT_ID
+       client_secret: env:IDP_CLIENT_SECRET
+       scope: internal_dcr_create internal_dcr_view internal_dcr_delete
+       registration_url: https://api.asgardeo.io/t/<org>/api/identity/oauth2/dcr/v1.1/register
    admin: [group:platform-admins]
    ```
 
-6. **Issue an agent token** with the client credentials grant:
+6. **Issue an agent token** in the console: **Connect**, enter the agent's name and groups, **Issue token**. The
+   agent appears in Asgardeo as the application `contextgw-<agent>`, and you grant it in spaces as `agent:<name>`.
+   To get a new token later, the agent uses the client id and secret it was given:
 
    ```bash
-   curl -s https://api.asgardeo.io/t/<org>/oauth2/token \
-     -u "$CLIENT_ID:$CLIENT_SECRET" \
-     -d grant_type=client_credentials -d scope="cx:search cx:read"
+   curl -s https://api.asgardeo.io/t/<org>/oauth2/token -u "$CLIENT_ID:$CLIENT_SECRET" -d grant_type=client_credentials
    ```
 
-   The `access_token` in the answer is the bearer token. Grant the agent in a space as `agent:<its sub>`; decode a
-   token (step 7) to see the `sub` Asgardeo sets for your applications.
+   Without `provider`, create an M2M application per agent by hand, authorize it for the *Context Gateway* API
+   resource, and grant it as `agent:<its sub>`; decode a token (step 7) to see that `sub`.
+
+   Check the scope names and the registration URL against your Asgardeo organization: they are on the management
+   API's page in the Asgardeo console.
 
 ### Keycloak, Entra ID, Okta, Auth0
 

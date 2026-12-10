@@ -33,7 +33,7 @@ from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
 from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
-from contextgw.guardrails import identity
+from contextgw.guardrails import identity, idp
 from contextgw.guardrails.content import guard
 from contextgw.providers.resilience import public_url
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
@@ -156,7 +156,7 @@ class TokenRequest(rq.Request):
 
 
 class TokenRef(rq.Request):
-    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    id: str = Field(pattern=r"^[\w.\-]{1,128}$")  # a local token's jti, or an IdP client id
 
 
 class Lifetime(rq.Request):
@@ -360,7 +360,8 @@ def local_keys(cfg: Config) -> bool:
 def console_connect(ctx: Context, p, req) -> dict:
     """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
     ctx.require_admin(p)
-    return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
+    through = "gateway" if local_keys(ctx.cfg) else "idp" if idp.enabled(ctx.cfg) else None
+    return {"mint": through is not None, "through": through, "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
 
 
 @operation(rq.Empty)
@@ -388,10 +389,17 @@ def console_grants(ctx: Context, p, req) -> dict:
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token signed with the local key set. The audit record names the operation, never the token."""
     ctx.require_admin(p)
-    if not local_keys(ctx.cfg):
-        raise ContextgwError("invalid_request",
-                             "this gateway verifies tokens from your identity provider; issue them there")
-    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes)
+    if local_keys(ctx.cfg):
+        return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes)
+    if not idp.enabled(ctx.cfg):
+        raise ContextgwError("invalid_request", "this gateway verifies tokens from your identity provider; issue them "
+                             "there, or set identity.provider so the console can (IDENTITY.md)")
+    if req.act:
+        raise ContextgwError("invalid_request", "a token from the identity provider cannot act for a user; issue it "
+                             "without one")
+    made = idp.issue(ctx.cfg, req.subject, req.groups, req.scopes)
+    return {**made, "id": made["client_id"], "subject": req.subject, "groups": req.groups, "act": None,
+            "source": "idp"}
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
@@ -416,7 +424,13 @@ def console_tokens(ctx: Context, p, req) -> dict:
     Never the token itself, which is shown once, when issued."""
     ctx.require_admin(p)
     if not local_keys(ctx.cfg):
-        return {"managed": False, "tokens": []}
+        if not idp.enabled(ctx.cfg):
+            return {"managed": False, "tokens": []}
+        listed = [{"id": cid, "subject": e["agent"], "groups": e.get("groups", []), "scopes": e.get("scopes", []),
+                   "act": None, "issued_at": e["issued_at"], "expires_at": None, "revoked_at": e["revoked_at"],
+                   "renews": None, "status": "revoked" if e["revoked_at"] else "active", "source": "idp"}
+                  for cid, e in idp.agents(ctx.cfg).items()]
+        return {"managed": True, "source": "idp", "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
     now = time.time()
     listed = [{"id": jti, **entry, "status": "revoked" if entry["revoked_at"] else
                "expired" if entry["expires_at"] <= now else "active"}
@@ -428,6 +442,10 @@ def console_tokens(ctx: Context, p, req) -> dict:
 def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
     ctx.require_admin(p)
+    if not local_keys(ctx.cfg) and idp.enabled(ctx.cfg):
+        if idp.revoke(ctx.cfg, req.id) is None:
+            raise ContextgwError("not_found", "no agent with that client id was registered here")
+        return {"id": req.id, "status": "revoked"}
     if identity.revoke(_issued(ctx), req.id) is None:
         raise ContextgwError("not_found", "no token with that id was issued here")
     return {"id": req.id, "status": "revoked"}
@@ -437,6 +455,9 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
 def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     """Issue a new token with the same subject, groups and user, and revoke the old one."""
     ctx.require_admin(p)
+    if not local_keys(ctx.cfg) and idp.enabled(ctx.cfg):
+        raise ContextgwError("invalid_request", "an agent registered at your identity provider gets new tokens itself, "
+                             "with its client id and secret")
     entry = identity.tokens(_issued(ctx)).get(req.id)
     if entry is None:
         raise ContextgwError("not_found", "no token with that id was issued here")

@@ -9,7 +9,10 @@ import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
 import { LIFETIMES } from './Tokens';
 
-type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number };
+type Issued = {
+  token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null;
+  source?: 'idp'; client_id?: string; client_secret?: string; token_url?: string;
+};
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
 
 const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
@@ -27,7 +30,7 @@ const WAYS = [
 ];
 
 export default function Connect() {
-  const info = useApi<{ mint: boolean; issuer: string; audience: string }>('/admin/console/connect');
+  const info = useApi<{ mint: boolean; through: 'gateway' | 'idp' | null; issuer: string; audience: string }>('/admin/console/connect');
   const [issued, setIssued] = useState<Issued | null>(null);
   const origin = window.location.origin;
 
@@ -42,10 +45,11 @@ export default function Connect() {
       }>
       <Section title="1. Token" description="An agent's name and groups decide which spaces it may read.">
         {info.error ? <ErrorBlock error={info.error} /> : !info.data ? null : info.data.mint ? (
-          <TokenForm onIssued={setIssued} issued={issued} />
+          <TokenForm onIssued={setIssued} issued={issued} viaIdp={info.data.through === 'idp'} />
         ) : (
           <Text size="sm">
             Tokens come from your identity provider. Each needs issuer <Code>{info.data.issuer}</Code> and audience <Code>{info.data.audience}</Code>.
+            To issue them here, give the gateway an admin client under <Code>identity.provider</Code> (see IDENTITY.md).
           </Text>
         )}
       </Section>
@@ -71,7 +75,7 @@ export default function Connect() {
   );
 }
 
-function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued: Issued | null }) {
+function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void; issued: Issued | null; viaIdp: boolean }) {
   const [subject, setSubject] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
   const [scopes, setScopes] = useState<string[]>([]);
@@ -91,7 +95,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
     if (!ready) return;
     setBusy(true);
     const made = await notify(api<Issued>('/admin/console/tokens', 'POST',
-      { subject, groups, act: act || null, ttl_hours: Number(hours), scopes }), `Issued a token for ${subject}`);
+      { subject, groups, act: viaIdp ? null : act || null, ttl_hours: Number(hours), scopes }), `Issued a token for ${subject}`);
     setBusy(false);
     if (made) onIssued(made);
   };
@@ -109,12 +113,21 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
               description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
               onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
-            <TextInput label="Acts for user" placeholder="alice" value={act}
-              description="It then sees only what both may read" error={tried && problems.act}
-              onChange={(e) => setAct(e.currentTarget.value.trim())} />
-            <Select label="Expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES}
-              description="Issue a new one when it expires" />
+            {!viaIdp && (
+              <TextInput label="Acts for user" placeholder="alice" value={act}
+                description="It then sees only what both may read" error={tried && problems.act}
+                onChange={(e) => setAct(e.currentTarget.value.trim())} />
+            )}
+            {!viaIdp && (
+              <Select label="Expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES}
+                description="Issue a new one when it expires" />
+            )}
           </SimpleGrid>
+          {viaIdp && (
+            <Text size="xs" c="dimmed">
+              Issued by your identity provider: the agent gets its own client there, and the provider sets how long tokens last.
+            </Text>
+          )}
           <Group><Button type="submit" loading={busy} leftSection={<KeyRound size={14} />}>Issue token</Button></Group>
         </Stack>
       </form>
@@ -127,6 +140,14 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
           )}
           <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
+          {issued.source === 'idp' && (
+            <>
+              <Text size="sm" mt="xs">
+                Its client at your identity provider. Give these to the agent so it gets new tokens itself; the secret is not stored either.
+              </Text>
+              <CodeBlock code={`curl -s ${issued.token_url} \\\n  -u "${issued.client_id}:${issued.client_secret}" \\\n  -d grant_type=client_credentials`} />
+            </>
+          )}
         </Stack>
       )}
     </Stack>

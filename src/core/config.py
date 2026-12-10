@@ -39,6 +39,7 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
+    identity_provider: dict | None = None  # an admin client the console registers agents with at the IdP (IDENTITY.md)
     audit: str = ".contextgw/audit.jsonl"
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors
@@ -204,7 +205,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
     jwks = identity.get("jwks", "auto")
     if jwks != "auto":
         jwks = file(jwks)
-    cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"), **given)
+    cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"),
+                 identity_provider=identity.get("provider"), **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))

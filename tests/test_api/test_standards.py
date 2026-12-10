@@ -93,9 +93,9 @@ def test_rate_limited_responses_say_when_to_retry(cfg, auth):
 def issuer(stub):
     key = RSAKey.generate_key(2048, {"kid": "k1", "use": "sig", "alg": "RS256"})
     stub.routes["/jwks"] = (200, {}, {"keys": [key.as_dict(private=False)]})
-    identity.discover.cache_clear()
+    identity.metadata.cache_clear()
     yield stub, key
-    identity.discover.cache_clear()
+    identity.metadata.cache_clear()
 
 
 def token_for(key, cfg, iss):
