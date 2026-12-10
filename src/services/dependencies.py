@@ -171,13 +171,14 @@ def register(deps: Dependencies, ctx) -> None:
         bucket.http.timeout = httpx.Timeout(TIMEOUT)
         deps.add(Probe("blob", "Blob", "Bucket", bucket.bucket, bucket.ping, 500))
 
-    if cfg.jwks in (None, "auto") or "://" in (cfg.jwks or ""):
+    provider = cfg.identity_provider if cfg.identity_provider and cfg.identity_provider.get("issuer") else None
+    issuer, jwks = (provider["issuer"], provider.get("jwks", "auto")) if provider else (cfg.issuer, cfg.jwks)
+    if jwks in (None, "auto") or "://" in (jwks or ""):  # the remote key set: the IdP's, else the gateway's own
         def keys() -> None:
             from contextgw.guardrails.identity import discover
 
-            _get(discover(cfg.issuer) if cfg.jwks in (None, "auto") else cfg.jwks)
-        deps.add(Probe("idp", "Identity", "Key set", target(cfg.jwks if cfg.jwks not in (None, "auto") else cfg.issuer),
-                       keys, 800))
+            _get(discover(issuer) if jwks in (None, "auto") else jwks)
+        deps.add(Probe("idp", "Identity", "Key set", target(jwks if jwks not in (None, "auto") else issuer), keys, 800))
 
     if cfg.llm_upstream:
         def llm() -> None:  # any answer but a refused key or a server error means the provider is there

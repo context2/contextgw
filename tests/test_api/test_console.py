@@ -581,14 +581,22 @@ def test_settings_that_would_lock_out_or_leak_are_refused(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         start = security_of(c, admin)
         base = {k: start[k] for k in EDITABLE}
-        for change in ({"audience": "another-gateway"}, {"issuer": "https://elsewhere.example"},
-                       {"admin": ["group:nobody"]}):
-            refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
-            assert refused.status_code == 400, change
+        refused = c.put(f"{BASE}/guardrails/settings", json={**base, "admin": ["group:nobody"]}, headers=admin)
+        assert refused.status_code == 400  # it would remove the caller's own admin access
         for change in ({"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
             refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
             assert refused.status_code in (400, 422), change
         assert security_of(c, admin) == start  # nothing changed
+
+
+def test_identity_is_set_in_values_yaml_never_from_the_console(cfg, dist, admin):
+    with app_for(cfg, dist) as c:
+        start = security_of(c, admin)
+        elsewhere = {**{k: start[k] for k in EDITABLE}, "issuer": "https://elsewhere.example", "audience": "other"}
+        assert c.put(f"{BASE}/guardrails/settings", json=elsewhere, headers=admin).status_code == 200
+        after = security_of(c, admin)
+        assert (after["issuer"], after["audience"]) == (start["issuer"], start["audience"])
+        assert c.get("/cx/v1/spaces", headers=admin).status_code == 200  # still signed in with the same token
 
 
 def test_key_sets_are_named_briefly(tmp_path, monkeypatch):

@@ -46,14 +46,18 @@ An example payload for an agent acting for a user:
  "act": {"sub": "alice"}, "groups": ["engineering"], "exp": 1796428800}
 ```
 
+## Your IdP beside the default issuer
+
+`identity.provider` adds a second trusted issuer: `issuer`, `jwks` (default `auto`) and optionally `audience` (default `identity.audience`). The default issuer stays trusted, so `cx token`, earlier agents and existing admin tokens keep working. Each token is checked against the issuer it names, with that issuer's keys, so one issuer's token never passes as the other's.
+
 ## Issue agent tokens through the IdP
 
-With `identity.provider` set to an admin client of the gateway's own (`client_id` and `client_secret` as `env:` references, plus the `scope` that allows client registration), the console's **Connect, Issue token** registers one OAuth client per agent at the IdP with Dynamic Client Registration (RFC 7591) and gets its token with the client credentials grant. The gateway records which client is which agent, with its groups and scopes, so a token from that client is that agent; revoking it in **Settings, Tokens** deletes the client at the IdP and refuses its tokens at once. The token and registration endpoints come from the issuer's discovery metadata, or set `token_url` and `registration_url`. See IDENTITY.md in the repository for Asgardeo's settings.
+With an admin client of the gateway's own under `identity.provider` (`client_id` and `client_secret` as `env:` references, plus the `scope` that allows client registration), the console's **Connect, Issue token** registers one OAuth client per agent at the IdP with Dynamic Client Registration (RFC 7591) and gets its token with the client credentials grant. The gateway records which client is which agent, with its groups and scopes, so a token from that client is that agent; revoking it in **Settings, Tokens** deletes the client at the IdP and refuses its tokens at once. The token and registration endpoints come from the issuer's discovery metadata, or set `token_url` and `registration_url`. See IDENTITY.md in the repository for Asgardeo's settings.
 
 ## Admins
 
 ```yaml
-admin: [group:platform-admins]   # may call the admin API and use the console
+admin: [group:admins]   # may call the admin API and use the console
 ```
 
 An empty list closes the admin API.
@@ -66,6 +70,6 @@ An unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_me
 
 The image's `values.yaml` uses the local development key set. Before production, put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`. See [Kubernetes](../installation/kubernetes.md).
 
-## Change it from the console
+## Change it
 
-The console can edit issuer, audience, key set and admin grants (`PUT /cx/v1/admin/console/guardrails/settings`). A change that would refuse your own token or remove your admin access is rejected. Saved settings replace the starting ones at startup.
+Issuer, audience, key set and the identity provider are set in `values.yaml` only; the console shows them and never changes them. The console can edit admin grants (`PUT /cx/v1/admin/console/guardrails/settings`), and refuses a change that would remove your own admin access.

@@ -72,7 +72,7 @@ export default function Guardrails({ id }: { id?: string }) {
         return editing === layer.id ? (
           <LayerForm layer={layer} settings={view.data.settings}
             onDone={(changed) => { setEditing(null); if (changed) view.reload(); }} />
-        ) : <LayerView layer={layer} onEdit={layer.id === 'identity' || layer.id === 'authorization' || layer.id === 'request'
+        ) : <LayerView layer={layer} onEdit={layer.id === 'authorization' || layer.id === 'request'
           ? () => setEditing(layer.id) : undefined} />;
       })()}
 
@@ -328,9 +328,6 @@ function LayerForm({ layer, settings, onDone }: {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });
 
   const problems: Record<string, string> = {};
-  if (!d.issuer.trim()) problems.issuer = 'Required';
-  if (!d.audience.trim()) problems.audience = 'Required';
-  if (!d.jwks.trim()) problems.jwks = 'A JWKS URL, a key file, or auto';
   if (d.admin.length === 0) problems.admin = 'Keep at least one admin grant';
   if (d.rate_store && !ENV_OR_URL.test(d.rate_store)) problems.rate_store = 'A valkey:// or redis:// URL, or env:NAME';
   if (d.rate_store && hasPassword(d.rate_store)) problems.rate_store = 'A URL with a password must be env:NAME';
@@ -364,13 +361,6 @@ function LayerForm({ layer, settings, onDone }: {
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Stack gap="xl">
           <Text size="sm" c="dimmed">{layer.description} Changes apply at once and survive restarts.</Text>
-          {layer.id === 'identity' && (
-            <FormSection title="Token verification" description="Your own token is checked against new values first, so a change cannot sign you out.">
-              {text('issuer', 'Issuer', 'https://login.example.com', 'The iss every token must carry')}
-              {text('audience', 'Audience', 'cx', 'The aud every token must carry')}
-              {text('jwks', 'Key set', 'https://login.example.com/.well-known/jwks.json', 'A JWKS URL, a key file, or auto')}
-            </FormSection>
-          )}
           {layer.id === 'authorization' && (
             <>
               <FormSection title="Space policy">

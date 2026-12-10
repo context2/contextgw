@@ -90,6 +90,7 @@ class Cfg:
     llm_upstream: str | None = None
     llm_api_key: str | None = None
     console_marketplace: str | None = None
+    identity_provider: dict | None = None
     parsers: dict = field(default_factory=dict)
 
 
@@ -114,3 +115,7 @@ def test_only_configured_services_are_checked(monkeypatch):
     register(seen, Ctx(everything))
     assert list(seen.probes) == ["postgres", "qdrant", "idp", "llm", "marketplace", "docling"]
     assert seen.probes["llm"].target == "llm.example" and seen.probes["idp"].target == "dev.local"
+
+    with_idp = Dependencies()  # with an identity provider, the key set checked is the IdP's
+    register(with_idp, Ctx(Cfg(identity_provider={"issuer": "https://idp.example.com/t/acme", "jwks": "auto"})))
+    assert with_idp.probes["idp"].target == "idp.example.com"

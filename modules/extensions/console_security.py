@@ -35,9 +35,6 @@ def _no_password(url: str | None) -> None:
 
 
 class SecuritySettings(rq.Request):
-    issuer: Annotated[str, StringConstraints(min_length=1)]
-    audience: Annotated[str, StringConstraints(min_length=1)]
-    jwks: Annotated[str, StringConstraints(min_length=1)] = "auto"  # a JWKS URL, a key file, or auto (discovery)
     admin: list[Grant] = Field(min_length=1)
     rate_per_minute: int = Field(0, ge=0)
     tokens_per_day: int = Field(0, ge=0)
@@ -76,13 +73,6 @@ def current(ctx: Context) -> dict:
             "webhook_secret_set": bool(cfg.webhook_secret)}
 
 
-def _keys(jwks: str) -> str:
-    """A key set as the identity guardrail reads it: env references resolved, and a key file made absolute, so it
-    does not depend on the directory the gateway was started in."""
-    jwks = resolve_env(jwks)
-    return jwks if jwks == "auto" or "://" in jwks else str(Path(jwks).resolve())
-
-
 def _apply(ctx: Context, s: dict) -> None:
     """Make settings live. Everything that can fail is built first, so a failure changes nothing."""
     cfg = ctx.cfg
@@ -91,8 +81,7 @@ def _apply(ctx: Context, s: dict) -> None:
         limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"], cfg.user_rate_per_minute)
     except Exception as e:  # a missing extra, or a store it cannot reach
         raise ContextgwError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
-    cfg.issuer, cfg.audience, cfg.jwks = s["issuer"], s["audience"], _keys(s["jwks"])
-    cfg.admin = list(s["admin"])
+    cfg.admin = list(s["admin"])  # who issues tokens is set in values.yaml only, never from the console
     cfg.rate_per_minute, cfg.tokens_per_day, cfg.rate_store = s["rate_per_minute"], s["tokens_per_day"], rate_store
     ctx.limiter = limiter
     if s.get("webhook_secret", KEEP) != KEEP:
@@ -102,13 +91,8 @@ def _apply(ctx: Context, s: dict) -> None:
 
 def check_lockout(ctx: Context, s: SecuritySettings, authorization: str | None) -> None:
     """Refuse settings under which the admin making the change could no longer sign in or reach the console."""
-    trial = replace(ctx.cfg, issuer=s.issuer, audience=s.audience, jwks=_keys(s.jwks), admin=list(s.admin))
-    try:
-        p = authenticate(authorization, trial)
-    except ContextgwError:
-        raise ContextgwError("invalid_request",
-                             "your own token would be refused with this issuer, audience and key set; "
-                      "change them so you can still sign in") from None
+    trial = replace(ctx.cfg, admin=list(s.admin))
+    p = authenticate(authorization, trial)
     if not p.can(trial.admin):
         raise ContextgwError("invalid_request",
                              "you would lose admin access; keep a grant you hold in the admin grants")

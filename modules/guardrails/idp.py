@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Agent tokens from the identity provider. With `identity.provider` set, the console registers one OAuth client per
-agent at the IdP (RFC 7591 Dynamic Client Registration) using an admin client of its own, then gets that agent's
+"""Your identity provider, beside the gateway's own issuer. With `identity.provider` naming its issuer, tokens from
+that IdP are trusted as well as the gateway's own. With its admin client too, the console registers one OAuth client
+per agent at the IdP (RFC 7591 Dynamic Client Registration) using an admin client of its own, then gets that agent's
 token with the client credentials grant. The gateway records which client is which agent, with the groups and scopes
 given in the console, so a token from that client is that agent: grants, the audit log and revocation work per
 agent. Revoking deletes the client at the IdP and refuses its tokens from the next request on.
@@ -30,8 +31,15 @@ _writing = threading.Lock()
 _admin: dict = {}  # the admin client's current token and when it expires
 
 
-def enabled(cfg: Config) -> bool:
+def trusted(cfg: Config) -> dict | None:
+    """The identity provider the gateway trusts beside its own issuer, if one is configured."""
     spec = cfg.identity_provider
+    return spec if spec and spec.get("issuer") else None
+
+
+def enabled(cfg: Config) -> bool:
+    """Whether the console issues agent tokens through the IdP: it is trusted and its admin client is set."""
+    spec = trusted(cfg)
     return bool(spec and spec.get("client_id") and spec.get("client_secret"))
 
 
@@ -71,21 +79,24 @@ def client_of(claims: dict) -> str | None:
 
 
 def audiences(cfg: Config) -> list[str]:
-    """What `aud` may be: the gateway's audience, or a client it registered (an IdP that sets `aud` to the client)."""
-    return [cfg.audience, *(cid for cid, entry in agents(cfg).items() if not entry.get("revoked_at"))]
+    """What `aud` may be in the IdP's tokens: the audience, or a client registered here (an IdP that sets `aud` to the
+    client id)."""
+    spec = trusted(cfg) or {}
+    return [spec.get("audience") or cfg.audience,
+            *(cid for cid, entry in agents(cfg).items() if not entry.get("revoked_at"))]
 
 
 def _settings(cfg: Config) -> dict:
     """The admin client and the IdP's endpoints: configured, else from the issuer's discovery metadata."""
     from contextgw.guardrails.identity import metadata
 
-    spec = resolve_env(cfg.identity_provider or {})
+    spec = resolve_env(trusted(cfg) or {})
     if not (spec.get("client_id") and spec.get("client_secret")):
-        raise ContextgwError("invalid_request", "identity.provider needs client_id and client_secret")
+        raise ContextgwError("invalid_request", "identity.provider needs issuer, client_id and client_secret")
     token_url, registration_url = spec.get("token_url"), spec.get("registration_url")
     if not (token_url and registration_url):
         try:
-            meta = metadata(cfg.issuer)
+            meta = metadata(spec["issuer"])
         except Exception:
             meta = {}
         token_url = token_url or meta.get("token_endpoint")

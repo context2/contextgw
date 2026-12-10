@@ -106,8 +106,11 @@ def fake():
 
 @pytest.fixture
 def cfg(fake, tmp_path):
-    return Config({}, fake.issuer, "cx", "auto", audit=str(tmp_path / "audit.jsonl"),
-                  identity_provider={"client_id": "admin", "client_secret": "env:TEST_IDP_SECRET"})
+    """The gateway's own key set as the default issuer, and the fake IdP trusted beside it."""
+    keys = identity.ensure_dev_keys(tmp_path / "keys")
+    return Config({}, "https://dev.local", "cx", str(keys), audit=str(tmp_path / "audit.jsonl"),
+                  identity_provider={"issuer": fake.issuer, "jwks": "auto", "client_id": "admin",
+                                     "client_secret": "env:TEST_IDP_SECRET"})
 
 
 @pytest.fixture(autouse=True)
@@ -158,7 +161,34 @@ def test_a_wrong_admin_secret_is_a_plain_error(fake, cfg, monkeypatch):
         idp.issue(cfg, "support-bot", [], [])
 
 
+def test_the_default_issuer_keeps_working_beside_the_idp(fake, cfg, tmp_path):
+    local = identity.mint(tmp_path / "keys", "dev-assistant", groups=["engineering"], aud="cx", iss="https://dev.local")
+    p = identity.authenticate(f"Bearer {local}", cfg)
+    assert p.agent == "dev-assistant" and "group:engineering" in p.groups
+
+
+def test_a_token_never_passes_by_naming_the_issuer_whose_key_did_not_sign_it(fake, cfg, tmp_path):
+    now = int(time.time())
+    local_key = (tmp_path / "keys" / "private.pem").read_bytes()
+    claiming_idp = jwt.encode({"iss": fake.issuer, "sub": "x", "aud": "cx", "exp": now + 60}, local_key, "RS256",
+                              headers={"kid": "dev"})
+    claiming_local = jwt.encode({"iss": "https://dev.local", "sub": "x", "aud": "cx", "exp": now + 60},
+                                fake.key.as_pem(private=True), "RS256", headers={"kid": "k1"})
+    for forged in (claiming_idp, claiming_local):
+        with pytest.raises(ContextgwError) as e:
+            identity.authenticate(f"Bearer {forged}", cfg)
+        assert e.value.code == "unauthenticated"
+
+
+def test_any_idp_token_for_the_gateways_audience_is_trusted_as_its_subject(fake, cfg):
+    now = int(time.time())
+    person = jwt.encode({"iss": fake.issuer, "sub": "alice", "aud": "cx", "exp": now + 60, "groups": ["admins"]},
+                        fake.key.as_pem(private=True), "RS256", headers={"kid": "k1"})
+    p = identity.authenticate(f"Bearer {person}", cfg)
+    assert p.agent == "alice" and "group:admins" in p.groups
+
+
 def test_without_a_provider_nothing_changes(tmp_path):
     plain = Config({}, "https://dev.local", "cx", "jwks.json", audit=str(tmp_path / "audit.jsonl"))
-    assert not idp.enabled(plain) and idp.audiences(plain) == ["cx"]
+    assert not idp.enabled(plain) and not idp.trusted(plain) and idp.audiences(plain) == ["cx"]
     assert idp.principal(plain, {"sub": "anyone"}) is None

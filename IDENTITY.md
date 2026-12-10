@@ -13,8 +13,11 @@ Tokens can come from two places:
 | Revoke | Settings, Tokens in the console | Settings, Tokens in the console (deletes the agent's client at the IdP), or in the IdP |
 | Use it for | Development, demos, small installs | Production |
 
-> **One issuer at a time.** The gateway trusts a single issuer. When it is your IdP, every token comes from the IdP,
-> including the ones the console issues once `identity.provider` is set (step 3), and `cx token` is switched off.
+> **Both at once.** The gateway always trusts its default issuer (`identity`), and also your IdP when
+> `identity.provider` names it. Each token is checked against the issuer it names, with that issuer's keys, so one
+> issuer's token can never pass as the other's. With the IdP's admin client set, the console issues new agent tokens
+> through the IdP; tokens from the default issuer (`cx token`, earlier agents, your admin token) keep working.
+> Identity is set in `values.yaml` only: the console shows it but never changes it.
 
 ## 1. The claims the gateway reads
 
@@ -60,22 +63,27 @@ repositories.
 
 ### Configure the gateway
 
+Keep the default issuer, and add your IdP under `provider`:
+
 ```yaml
 identity:
-  issuer: https://idp.example.com/realms/acme   # exactly the iss the IdP puts in its tokens
-  audience: cx                                  # an aud the IdP puts in tokens meant for this gateway
-  jwks: auto                                    # discover the key set from the issuer
+  issuer: https://dev.local                     # the default issuer: the gateway's own key set, always trusted
+  audience: cx
+  jwks: .contextgw/jwks.json
   resource: https://cx.example.com              # this gateway's public URL, when behind a proxy
-admin: [group:platform-admins]                  # who may use the console and the admin API
+  provider:
+    issuer: https://idp.example.com/realms/acme # exactly the iss the IdP puts in its tokens
+    jwks: auto                                  # discover the IdP's key set from its issuer
+    # audience: cx                              # the aud its tokens carry; the default is identity.audience
+admin: [group:admins]                          # who may use the console and the admin API, from either issuer
 ```
 
 `jwks: auto` reads `<issuer>/.well-known/openid-configuration` (then RFC 8414 metadata) and uses its `jwks_uri`. Give
 the JWKS URL instead when the IdP does not publish discovery metadata. Keys are cached for five minutes and fetched
 again when a token names an unknown `kid`, so key rotation needs nothing from you.
 
-You can make the same change from the console: **Guardrails**, then the **Identity** layer. The console refuses a change that
-would reject your own token or remove your admin access, so sign in with an IdP token **before** switching (see
-step 5), or change `values.yaml` and restart.
+To trust only the IdP, set `identity.issuer`, `audience` and `jwks` to the IdP's own and leave `provider` out.
+Either way, change `values.yaml` and restart: the console shows identity but never changes it.
 
 ### Make the IdP issue suitable tokens
 
@@ -106,10 +114,12 @@ Give the gateway one admin client of its own, and the console's **Connect, Issue
 
 ```yaml
 identity:
-  issuer: https://idp.example.com/realms/acme
+  issuer: https://dev.local
   audience: cx
-  jwks: auto
+  jwks: .contextgw/jwks.json
   provider:
+    issuer: https://idp.example.com/realms/acme
+    jwks: auto
     client_id: env:IDP_CLIENT_ID               # the admin client: it may register and delete clients
     client_secret: env:IDP_CLIENT_SECRET       # always an env: reference, never the value
     scope: <the scopes that allow registration, if the IdP needs them>
@@ -135,26 +145,27 @@ Replace `<org>` with your organization's name. The exact endpoints are on each a
    `cx:search`, `cx:read`, `cx:write`.
 2. **Create one admin application for the gateway.** **Applications**, **New Application**, **M2M Application**,
    named *Context Gateway*. Under **API Authorization**, authorize it for the management API that allows Dynamic
-   Client Registration (*Dynamic Client Registration API*), with the scopes to create, view and delete clients
-   (`internal_dcr_create internal_dcr_view internal_dcr_delete`). Copy its client id and secret into the gateway's
-   environment as `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET`.
+   Client Registration, with the scopes it lists for creating, viewing and deleting clients. Copy its client id and
+   secret into the gateway's environment as `IDP_CLIENT_ID` and `IDP_CLIENT_SECRET`.
 3. **Use JWT access tokens.** Under the application's **Protocol** tab, set the access token type to **JWT**.
 4. **For people (console admins),** create a standard web or single-page application, authorize it for the same
    API resource, and under **User Attributes** request **groups**, so admins' tokens carry `groups`. Put admins in
-   an Asgardeo group such as `platform-admins`.
-5. **Point the gateway at Asgardeo:**
+   an Asgardeo group named `admins`, which the gateway grants as `group:admins`.
+5. **Connect Asgardeo beside the default issuer:**
 
    ```yaml
    identity:
-     issuer: https://api.asgardeo.io/t/<org>/oauth2/token
+     issuer: https://dev.local
      audience: cx
-     jwks: https://api.asgardeo.io/t/<org>/oauth2/jwks
+     jwks: .contextgw/jwks.json
      provider:
+       issuer: https://api.asgardeo.io/t/<org>/oauth2/token
+       jwks: https://api.asgardeo.io/t/<org>/oauth2/jwks
        client_id: env:IDP_CLIENT_ID
        client_secret: env:IDP_CLIENT_SECRET
-       scope: internal_dcr_create internal_dcr_view internal_dcr_delete
+       scope: <the registration API's scopes, as Asgardeo lists them in step 2>
        registration_url: https://api.asgardeo.io/t/<org>/api/identity/oauth2/dcr/v1.1/register
-   admin: [group:platform-admins]
+   admin: [group:admins]
    ```
 
 6. **Issue an agent token** in the console: **Connect**, enter the agent's name and groups, **Issue token**. The
@@ -169,7 +180,8 @@ Replace `<org>` with your organization's name. The exact endpoints are on each a
    resource, and grant it as `agent:<its sub>`; decode a token (step 7) to see that `sub`.
 
    Check the scope names and the registration URL against your Asgardeo organization: they are on the management
-   API's page in the Asgardeo console.
+   API's page in the Asgardeo console. To try them before the gateway does, get the admin client's token with those
+   scopes, then `POST` a test client to the registration URL with it: `201` means they are right.
 
 ### Keycloak, Entra ID, Okta, Auth0
 

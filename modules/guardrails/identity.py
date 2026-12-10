@@ -83,13 +83,22 @@ def _keys(jwks: str | None, kid: str | None, issuer: str = "") -> list:
     return found
 
 
-def _decode(token: str, cfg: Config) -> dict:
+def _decode(token: str, cfg: Config) -> tuple[dict, bool]:
+    """The verified claims, and whether the identity provider issued them. A token naming the provider's issuer is
+    checked with the provider's keys and audiences; any other with the gateway's own, so a token never passes by
+    claiming the issuer whose keys did not sign it."""
+    provider = idp.trusted(cfg)
+    claimed = jwt.decode(token, options={"verify_signature": False}).get("iss")
+    if provider and claimed == provider["issuer"]:
+        issuer, jwks, audience, via = provider["issuer"], provider.get("jwks", "auto"), idp.audiences(cfg), True
+    else:
+        issuer, jwks, audience, via = cfg.issuer, cfg.jwks, cfg.audience, False
     error: Exception = jwt.InvalidTokenError("no key")
     kid = jwt.get_unverified_header(token).get("kid")
-    for key in _keys(cfg.jwks, kid, cfg.issuer):  # without a kid, any configured key
+    for key in _keys(jwks, kid, issuer):  # without a kid, any configured key
         try:
-            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=idp.audiences(cfg), issuer=cfg.issuer,
-                              options={"require": ["exp", "sub", "aud", "iss"]})
+            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=audience, issuer=issuer,
+                              options={"require": ["exp", "sub", "aud", "iss"]}), via
         except jwt.InvalidSignatureError as e:
             error = e
     raise error
@@ -166,10 +175,10 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
         raise ContextgwError("unauthenticated", "missing bearer token")
     token = authorization[7:].strip()
     try:
-        claims = _decode(token, cfg)
-        if is_revoked(cfg, claims.get("jti")):
+        claims, via_provider = _decode(token, cfg)
+        if not via_provider and is_revoked(cfg, claims.get("jti")):
             raise jwt.InvalidTokenError("token revoked")
-        if registered := idp.principal(cfg, claims):  # an agent the console registered at the IdP
+        if via_provider and (registered := idp.principal(cfg, claims)):  # an agent registered at the IdP here
             return registered
         return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
