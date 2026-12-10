@@ -64,6 +64,7 @@ if [ -s "$config_file" ]; then
   pod_config "$name-check" "$name-check" "$work" > "$work/check-pod.json"
   jq -n --arg image "$image" --argjson envs "$(envs "$values_file")" '{
     metadata: {name: "check"}, image: {image: $image}, command: ["cx", "check"], envs: $envs,
+    linux: {security_context: {namespace_options: {network: 2, pid: 1}}},
     labels: {app: "contextgw-check"}, log_path: "check.log"
   }' > "$work/check.json"
   pod=$(crictl runp "$work/check-pod.json")
@@ -96,6 +97,7 @@ start_gateway() {
   jq -n --arg image "$img" --arg cache "$cache" --arg log "$(basename "$log_file")" \
     --argjson envs "$(envs "$values")" '{
     metadata: {name: "contextgw"}, image: {image: $image}, envs: $envs, labels: {app: "contextgw"}, log_path: $log,
+    linux: {security_context: {namespace_options: {network: 2, pid: 1}}},
     mounts: [{container_path: "/data/cache", host_path: $cache, readonly: false}]
   }' > "$work/container.json" || return 1
   pod=$(crictl runp "$work/pod.json") || return 1
