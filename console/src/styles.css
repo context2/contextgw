@@ -185,12 +185,6 @@ body {
 .art-badge-mint .art-badge { fill: var(--art-mint); } .art-badge-mint { color: #04140f; }
 .art-badge-danger .art-badge { fill: var(--art-danger); } .art-badge-danger { color: #ffffff; }
 .art-spark-b { fill: var(--pi-from); } .art-spark-m { fill: var(--pi-to); } .art-soft { opacity: .2; }
-.art-spin { transform-box: view-box; transform-origin: 180px 112px; animation: art-spin 48s linear infinite; }
-.art-rev { animation-duration: 64s; animation-direction: reverse; }
-.art-pulse { animation: art-pulse 3.2s ease-in-out infinite; }
-@keyframes art-spin { to { transform: rotate(360deg); } }
-@keyframes art-pulse { 0%, 100% { opacity: .9; } 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .art-spin, .art-pulse { animation: none; } }
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; margin-bottom: 8px;
   border: 1px solid var(--app-border); color: var(--app-muted); }
 .empty h3 { margin: 0; font-size: 14px; font-weight: 600; }

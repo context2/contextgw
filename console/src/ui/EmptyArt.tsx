@@ -104,11 +104,9 @@ export function EmptyArt({ scene, label }: { scene: SceneName; label: string }) 
       </defs>
       <rect width="360" height="224" fill={`url(#${id}p)`} mask={`url(#${id}k)`} />
       {RINGS.map((r) => <ellipse key={r.rx} cx={CX} cy={CY} rx={r.rx} ry={r.ry} className="art-orbit" />)}
-      <g className="art-spin"><circle cx={CX + RINGS[0].rx} cy={CY} r="6" className="art-spark-m art-soft" /><circle cx={CX + RINGS[0].rx} cy={CY} r="2.4" className="art-spark-m" /></g>
-      <g className="art-spin art-rev"><circle cx={CX - RINGS[1].rx} cy={CY} r="5" className="art-spark-b art-soft" /><circle cx={CX - RINGS[1].rx} cy={CY} r="2" className="art-spark-b" /></g>
       {(s.sparks ?? []).map(([angle, ring, kind]) => {
         const [x, y] = at(angle, ring);
-        return <g key={`${angle}${ring}`} className="art-pulse"><circle cx={x} cy={y} r="5" className={`art-spark-${kind} art-soft`} /><circle cx={x} cy={y} r="2.2" className={`art-spark-${kind}`} /></g>;
+        return <g key={`${angle}${ring}`}><circle cx={x} cy={y} r="5" className={`art-spark-${kind} art-soft`} /><circle cx={x} cy={y} r="2.2" className={`art-spark-${kind}`} /></g>;
       })}
       <circle cx={CX} cy={CY} r="72" fill={`url(#${id}o)`} />
       <circle cx={CX} cy={CY} r="52" className="art-ring" />

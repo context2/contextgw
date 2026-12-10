@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Every empty page in the console has its own picture: the page's object in the middle, with what can fill it on dotted
   orbits, drawn in the sidebar's hand and gradient, with a + where you can create, a ? where nothing matched and a red
-  x where something is blocked. Its lights move slowly and stop for anyone who turns off motion.
+  x where something is blocked. The pictures are still: nothing in them moves.
 
 ## [0.1.7] - 2026-12-10
 
