@@ -28,7 +28,9 @@ def build_app(cfg: Config) -> FastAPI:
         from contextgw.extensions import console
         console.preload(cfg)
     embedder = load_embedder(cfg)
-    store = open_store(cfg, embedder and embedder.dimensions)
+    # With the console, models change from it and every chunk is re-embedded after, so a new vector size rebuilds the
+    # collection; without it, the clear refusal stands.
+    store = open_store(cfg, embedder and embedder.dimensions, replace_mismatch=cfg.console_enabled)
     ctx = Context(cfg, store, embedder)
     ctx.pipeline.sync()
     telemetry.setup(cfg.otlp_endpoint)

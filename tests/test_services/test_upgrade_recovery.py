@@ -66,3 +66,81 @@ def test_startup_updates_a_blocked_module_from_the_marketplace_then_from_the_ima
     assert tried == [("onnx", "https://market.example"), ("onnx", None),
                      ("docling", "https://market.example"), ("docling", None)]
     assert "onnx" not in blocked and "docling" in blocked  # docling stays blocked, and falls back where it can
+
+
+class FakeQdrant:
+    """Enough of Qdrant's REST API to create, size and drop one collection."""
+
+    def __init__(self, size):
+        self.size, self.calls = size, []
+
+    def __call__(self, request):
+        import json
+
+        import httpx
+
+        path, method = request.url.path, request.method
+        self.calls.append((method, path))
+        if path.endswith("/exists"):
+            return httpx.Response(200, json={"result": {"exists": self.size is not None}})
+        if method == "GET":
+            return httpx.Response(200, json={"result": {"config": {"params": {"vectors": {"size": self.size}}}}})
+        if method == "DELETE":
+            self.size = None
+        elif method == "PUT" and not path.endswith("/index"):
+            self.size = json.loads(request.content)["vectors"]["size"]
+        return httpx.Response(200, json={"result": True})
+
+
+def qdrant(monkeypatch, fake):
+    import httpx
+
+    from contextgw.providers import qdrant as module
+
+    real = httpx.Client
+    monkeypatch.setattr(module.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(fake), **kw))
+    return module.QdrantIndex
+
+
+def test_a_new_embedder_of_another_size_rebuilds_the_collection_when_the_console_manages_models(monkeypatch):
+    fake = FakeQdrant(384)
+    index = qdrant(monkeypatch, fake)("http://qdrant:6333", "contextgw", 768, replace_mismatch=True)
+    assert index.replaced and index.ready and fake.size == 768
+    assert ("DELETE", "/collections/contextgw") in fake.calls
+
+
+def test_without_the_console_a_size_mismatch_is_still_refused_clearly(monkeypatch):
+    fake = FakeQdrant(384)
+    with pytest.raises(ValueError, match="384-dimension vectors but the embedder makes 768"):
+        qdrant(monkeypatch, fake)("http://qdrant:6333", "contextgw", 768)
+    assert fake.size == 384 and not any(method == "DELETE" for method, _ in fake.calls)
+
+
+def test_the_same_size_keeps_the_collection(monkeypatch):
+    fake = FakeQdrant(384)
+    index = qdrant(monkeypatch, fake)("http://qdrant:6333", "contextgw", 384, replace_mismatch=True)
+    assert not index.replaced and not any(method == "DELETE" for method, _ in fake.calls)
+
+
+def test_a_model_chosen_in_the_console_that_cannot_load_never_stops_the_start(blocked, caplog):
+    assert models.optional("embedder", "no-such-embedder", soft=True) is None
+    assert models.optional("reranker", {"type": "onnx", "model": "/nowhere"}, soft=True) is None
+    assert "starting with keyword search only" in caplog.text and "starting with no reranking" in caplog.text
+
+
+def test_a_rebuilt_collection_is_embedded_again_even_for_the_same_model(monkeypatch):
+    from contextgw.extensions import console_models
+
+    saved = {"embedded_with": "Xenova/bge-base-en-v1.5"}
+    monkeypatch.setattr(console_models, "setting", lambda ctx, key: saved.get(key))
+    monkeypatch.setattr(console_models, "save_setting", lambda ctx, key, value: saved.__setitem__(key, value))
+    embedded = []
+
+    class Ctx:
+        embedder = type("E", (), {"model_id": "Xenova/bge-base-en-v1.5", "embed": lambda self, t: [[0.0]] * len(t)})()
+        store = type("S", (), {"index": type("I", (), {"replaced": True})(), "chunks": lambda self, s, g: [],
+                               "upsert": lambda self, c, v: embedded.append(c)})()
+        cfg = type("C", (), {"spaces": {"handbook": None}})()
+        pipeline = type("P", (), {"changed": lambda self: embedded.append("changed")})()
+    console_models.reembed(Ctx())
+    assert embedded == ["changed"]  # ran through every space, though the recorded model is the same

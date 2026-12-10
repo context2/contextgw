@@ -88,15 +88,21 @@ FALLBACK = {"embedder": (None, "keyword search only"), "reranker": (None, "no re
             "tokenizer": ("chars", "approximate token counts")}
 
 
-def optional(kind: str, spec, **kwargs):
+def optional(kind: str, spec, soft: bool = False, **kwargs):
     """Load an embedder, reranker or tokenizer; when the module it comes from is missing or blocked (an installed
     module built for another gateway version), start with the built-in fallback and say why, instead of not starting.
-    The console shows the blocked module, and updating it restores the model."""
+    The console shows the blocked module, and updating it restores the model. With `soft` (models chosen in the
+    console), any failure to load falls back too, such as a model that cannot be downloaded: a choice made in the
+    console never stops the gateway, and the console shows what is running instead."""
     try:
         return plugins.load(kind, spec, **kwargs)
-    except plugins.NotInstalled as e:
+    except Exception as e:
+        if not (soft or isinstance(e, plugins.NotInstalled)):
+            raise
         fallback, meaning = FALLBACK[kind]
-        log.error("%s unavailable, starting with %s: %s", kind, meaning, e)
+        missing = isinstance(e, plugins.NotInstalled)
+        log.error("%s unavailable, starting with %s: %s", kind, meaning, e if missing else type(e).__name__,
+                  exc_info=not missing)
         return plugins.load(kind, fallback, **kwargs) if fallback else None
 
 
@@ -105,7 +111,7 @@ def load_embedder(cfg: Config) -> Embedder | None:
     spec = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
     if spec is None and cfg.embedder == "auto":
         log.info("embedder auto: the onnx module is not installed; using keyword search")
-    return optional("embedder", spec, cfg=cfg)  # API-backed embedders read llm.upstream
+    return optional("embedder", spec, soft=cfg.console_enabled, cfg=cfg)  # API-backed embedders read llm.upstream
 
 
 class CharTokenizer:

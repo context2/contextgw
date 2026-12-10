@@ -2,6 +2,7 @@
 """The vector index in Qdrant, over its REST API. A point's id is its PostgreSQL content row; its payload carries what
 every search filters on before scoring: the space versions holding the row, its grants, source and update time."""
 
+import logging
 from collections import defaultdict
 
 import httpx
@@ -9,13 +10,17 @@ import httpx
 from contextgw.db.models import Scope
 from contextgw.extensions import telemetry
 
+log = logging.getLogger("contextgw")
 KEYWORDS = ("spaces", "acl", "source")
 PAGE = 1024
 
 
 class QdrantIndex:
-    def __init__(self, url: str, collection: str, dimensions: int | None = None, api_key: str | None = None):
+    def __init__(self, url: str, collection: str, dimensions: int | None = None, api_key: str | None = None,
+                 replace_mismatch: bool = False):
         self.name = collection
+        self.replace_mismatch = replace_mismatch  # a collection of another size is rebuilt, not refused
+        self.replaced = False  # its vectors were dropped here, so every chunk needs embedding again
         self.http = httpx.Client(base_url=url.rstrip("/"), headers={"api-key": api_key} if api_key else {},
                                  timeout=10)
         self.ready = self._call("GET", f"/collections/{collection}/exists")["exists"]
@@ -30,6 +35,12 @@ class QdrantIndex:
     def _ensure(self, dimensions: int) -> None:
         if self.ready:
             size = self._call("GET", f"/collections/{self.name}")["config"]["params"]["vectors"]["size"]
+            if size != dimensions and self.replace_mismatch:
+                log.warning("Qdrant collection '%s' holds %d-dimension vectors but the embedder makes %d: replacing "
+                            "it; every chunk is embedded again from PostgreSQL", self.name, size, dimensions)
+                self.drop()
+                self.ready, self.replaced = False, True
+                return self._ensure(dimensions)
             if size != dimensions:
                 raise ValueError(f"Qdrant collection '{self.name}' holds {size}-dimension vectors but the embedder "
                                  f"makes {dimensions}; set QDRANT_COLLECTION to a new collection")

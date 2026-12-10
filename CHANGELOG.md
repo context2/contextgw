@@ -19,6 +19,11 @@ new builds to your marketplace (`make modules`) before upgrading; if you do not,
   modules the image ships. Whatever still cannot load falls back instead of stopping the start: keyword search for a
   blocked embedder, no reranking, approximate token counts, and files of a blocked parser keep their last indexed
   copy. A blocked guardrail still stops the start.
+- Choosing an embedding model of another size in the console no longer stops the gateway at the restart that
+  applies it. The Qdrant collection, whose vectors come from PostgreSQL, is rebuilt at the new size and every chunk
+  is embedded again in the background; meanwhile search uses keywords. Without the console the mismatch is still
+  refused, with how to fix it. A model chosen in the console that cannot load (a failed download, a wrong ID) starts
+  the gateway with keyword search or no reranking, and the console shows what runs instead.
 
 ### Added
 - Overview shows the services the gateway relies on in one row at the bottom: PostgreSQL and Qdrant, and Valkey,

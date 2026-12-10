@@ -189,7 +189,7 @@ class Context:
         self.guardrails: list[Guardrail] = [plugins.load("guardrail", g) for g in cfg.guardrails]
         self._space_chains: dict[str, tuple[str, list[Guardrail]]] = {}
         self.tokens = optional("tokenizer", auto("tokenizer", cfg.tokenizer))
-        self.reranker: Reranker | None = optional("reranker", auto("reranker", cfg.reranker))
+        self.reranker: Reranker | None = optional("reranker", auto("reranker", cfg.reranker), soft=cfg.console_enabled)
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
