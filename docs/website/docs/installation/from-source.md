@@ -87,7 +87,7 @@ This runs `pnpm install --frozen-lockfile` and `pnpm build` in `console/`, writi
 Restart the server, then print a sign-in token:
 
 ```bash
-.venv/bin/cx token console-admin --group admins
+.venv/bin/cx token me --group admins
 make token ADMIN=me TTL=28800
 ```
 

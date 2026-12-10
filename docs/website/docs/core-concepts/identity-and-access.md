@@ -119,7 +119,7 @@ With an empty list, admin access is closed. Admin rights are separate from space
 With a local key set, `cx token` mints tokens:
 
 ```bash
-.venv/bin/cx token console-admin --group admins          # console and admin API
+.venv/bin/cx token me --group admins                   # console and admin API
 .venv/bin/cx token dev-assistant --group engineering     # an agent in a group
 .venv/bin/cx token dev-assistant --act alice             # an agent acting for a user
 ```

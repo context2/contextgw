@@ -21,7 +21,7 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 ## Admin token for the console
 
 ```bash
-.venv/bin/cx token console-admin --group admins
+.venv/bin/cx token me --group admins
 make token ADMIN=me TTL=28800        # the same, for 8 hours
 ```
 
@@ -31,7 +31,7 @@ Open `http://localhost:8080/console` and paste the token. It works because `valu
 admin: [group:admins]   # may call the admin API and use the console
 ```
 
-Any token carrying a grant on that list is an admin. If you change the list, mint with a matching `--group`. `console-admin` is only the token's subject; any name works. The console must be [built and enabled](console.md).
+Any token carrying a grant on that list is an admin. If you change the list, mint with a matching `--group`. `me` is only the token's subject; any name works. The console must be [built and enabled](console.md).
 
 ## Agent token
 
@@ -79,7 +79,7 @@ Repeat `--scope` to combine them. A token with no `cx:` scope is not limited. Sc
 When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
 
 ```bash
-.venv/bin/cx token console-admin --group admins --ttl 86400   # one day
+.venv/bin/cx token me --group admins --ttl 86400              # one day
 ```
 
 `cx token` is for a local key set only. Do not use it when `identity.jwks` is a URL or `auto`.
@@ -87,8 +87,8 @@ When the console signs you out or calls start failing as unauthorized, mint a ne
 ## In containers
 
 ```bash
-docker compose -f deploy/compose.yaml exec provider cx token console-admin --group admins
-kubectl -n contextgw exec deploy/contextgw -- cx token console-admin --group admins --ttl 3600
+docker compose -f deploy/compose.yaml exec provider cx token me --group admins
+kubectl -n contextgw exec deploy/contextgw -- cx token me --group admins --ttl 3600
 ```
 
 ## Issue and revoke in the console

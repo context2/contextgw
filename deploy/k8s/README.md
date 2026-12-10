@@ -50,7 +50,7 @@ kubectl -n contextgw logs deploy/contextgw
 ## Admin token
 
 ```bash
-TOKEN=$(kubectl -n contextgw exec deploy/contextgw -- cx token console-admin --group admins --ttl 3600)
+TOKEN=$(kubectl -n contextgw exec deploy/contextgw -- cx token me --group admins --ttl 3600)
 curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' -d '{"query": "how do I roll back a deployment?"}'
 ```

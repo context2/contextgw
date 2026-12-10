@@ -7,7 +7,7 @@ import { DOCS_URL } from '../ui/context';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 
-const COMMAND = 'cx token console-admin --group admins';
+const COMMAND = 'cx token me --group admins';
 
 // Checks the token before keeping it, so a bad paste never signs the tab in.
 async function verify(token: string): Promise<string | null> {

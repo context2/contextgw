@@ -87,7 +87,7 @@ curl -s localhost:8080/cx/v1/search \
 An admin token for the admin API:
 
 ```bash
-ADMIN=$(kubectl -n contextgw exec deploy/contextgw -- cx token console-admin --group admins --ttl 3600)
+ADMIN=$(kubectl -n contextgw exec deploy/contextgw -- cx token me --group admins --ttl 3600)
 curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"
 ```
 

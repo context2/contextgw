@@ -127,7 +127,7 @@ The code is `forbidden`. An unknown space gets the same answer, so existence is 
 ## 6. Read the audit log
 
 ```bash
-ADMIN=$(.venv/bin/cx token console-admin --group admins)
+ADMIN=$(.venv/bin/cx token me --group admins)
 curl -s "localhost:8080/cx/v1/admin/audit?user=alice&limit=5" -H "Authorization: Bearer $ADMIN"
 ```
 

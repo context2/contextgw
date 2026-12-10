@@ -167,7 +167,7 @@ Prints a token signed with the local key set. It works only when `identity.jwks`
 provider, issue tokens there.
 
 ```bash
-cx token console-admin --group admins           # sign in to the console
+cx token me --group admins                      # sign in to the console
 cx token dev-assistant --group engineering      # an agent in a group
 cx token dev-assistant --act alice              # an agent acting for a user
 ```

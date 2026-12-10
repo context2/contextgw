@@ -33,7 +33,7 @@ You need Python 3.11 or newer. Run this from a checkout of the [repository](http
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[onnx,documents,tiktoken]"
 .venv/bin/cx serve                                   # REST and MCP on :8080
-.venv/bin/cx token console-admin --group admins      # admin token
+.venv/bin/cx token me --group admins                 # admin token
 ```
 
 The web console at `http://localhost:8080/console` also needs a build (`make console`, which needs Node.js and pnpm). The [quickstart](get-started/quickstart.md) walks through the whole path.

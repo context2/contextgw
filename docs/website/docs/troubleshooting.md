@@ -42,7 +42,7 @@ The space is unknown, or you may not read it; both give the same answer. Compare
 The token must carry a grant listed in `admin` (default `group:admins`):
 
 ```bash
-.venv/bin/cx token console-admin --group admins
+.venv/bin/cx token me --group admins
 ```
 
 ### Everything is denied

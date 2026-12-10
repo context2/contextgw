@@ -113,7 +113,7 @@ make console
 In another terminal, print an admin token:
 
 ```bash
-.venv/bin/cx token console-admin --group admins
+.venv/bin/cx token me --group admins
 ```
 
 Open `http://localhost:8080/console` and paste the token. The group must match a grant in `admin:` in `values.yaml`, which is `group:admins`.

@@ -23,7 +23,7 @@ console:
 
 ```bash
 cx serve
-cx token console-admin --group admins        # sign in with a token carrying an admin grant
+cx token me --group admins                   # sign in with a token carrying an admin grant
 ```
 
 Open `http://localhost:8080/console` and paste the token. The tab keeps it in session storage. See [Tokens](tokens.md). `make start` installs the core, builds the console, indexes and serves.

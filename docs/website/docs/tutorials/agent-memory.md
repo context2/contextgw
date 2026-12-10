@@ -100,7 +100,7 @@ An agent acting alone always keeps its own memories, whatever the scope.
 ## Administer
 
 ```bash
-ADMIN=$(.venv/bin/cx token console-admin --group admins)
+ADMIN=$(.venv/bin/cx token me --group admins)
 curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"
 ```
 

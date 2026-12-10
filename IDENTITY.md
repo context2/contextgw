@@ -50,7 +50,7 @@ admin: [group:admins]
 Issue tokens from the command line:
 
 ```bash
-.venv/bin/cx token console-admin --group admins --ttl 28800     # sign in to the console
+.venv/bin/cx token me --group admins --ttl 28800                # sign in to the console
 .venv/bin/cx token dev-assistant --group engineering            # an agent
 .venv/bin/cx token dev-assistant --act alice                    # an agent acting for alice
 .venv/bin/cx token search-bot --group engineering --scope cx:search
