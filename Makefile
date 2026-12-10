@@ -21,7 +21,7 @@ test:  ## unit and contract tests
 lint:  ## ruff
 	$(BIN)/ruff check .
 
-package-check:  ## build the cx wheel, check it ships no module code, stays in its size budget, and loads modules
+package-check:  ## build the contextgw wheel, check it ships no module code, stays in its size budget, and loads modules
 	$(PYTHON) scripts/check_package.py
 
 eval:  ## retrieval quality gate

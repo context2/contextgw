@@ -31,10 +31,10 @@ def test_builds_are_reproducible_and_carry_the_extras_requirements(modules):
 
 
 def test_nested_extras_expand_to_their_own_requirements(modules):
-    extras = {"vector": ["numpy>=1"], "train": ["cx[vector]", "datasets>=2"]}
+    extras = {"vector": ["numpy>=1"], "train": ["contextgw[vector]", "datasets>=2"]}
     assert modules.requirements("train", extras) == ["numpy>=1", "datasets>=2"]
     with pytest.raises(SystemExit):
-        modules.requirements("a", {"a": ["cx[b]"], "b": ["cx[a]"]})
+        modules.requirements("a", {"a": ["contextgw[b]"], "b": ["contextgw[a]"]})
 
 
 def test_the_pep503_index_links_each_wheel_with_its_sha256(modules):

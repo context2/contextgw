@@ -84,7 +84,7 @@ Unknown top-level request fields are ignored. Unknown `filters` and `retrieval` 
 ## Check conformance
 
 ```bash
-pip install "cx[conformance]"
+pip install "contextgw[conformance]"
 cx conformance http://localhost:8080 --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
 ```
 

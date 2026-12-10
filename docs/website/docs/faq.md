@@ -103,7 +103,7 @@ Write a class that follows the interface and name it as `package.module:Class` i
 ### How do I check another provider against CXI?
 
 ```bash
-pip install "cx[conformance]"
+pip install "contextgw[conformance]"
 cx conformance https://provider.example --token "$TOKEN" --restricted-token "$NARROWER_TOKEN"
 ```
 

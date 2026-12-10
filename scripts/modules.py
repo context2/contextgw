@@ -46,10 +46,10 @@ def wheel_name(name: str, version: str) -> str:
 
 
 def requirements(extra: str, extras: dict[str, list[str]], seen: frozenset = frozenset()) -> list[str]:
-    """An extra's requirements, with cx[other] references expanded into that extra's own."""
+    """An extra's requirements, with contextgw[other] references expanded into that extra's own."""
     found: list[str] = []
     for requirement in extras[extra]:
-        nested = re.fullmatch(r"cx\[([\w,-]+)\]", requirement.replace(" ", ""))
+        nested = re.fullmatch(r"contextgw\[([\w,-]+)\]", requirement.replace(" ", ""))
         if not nested:
             found.append(requirement)
             continue

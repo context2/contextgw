@@ -103,7 +103,7 @@ def test_uninstall_removes_only_packages_nothing_else_needs(env, monkeypatch):
 
 def test_the_gateways_own_packages_are_known():
     found = market.core_packages()
-    assert {"cx", "httpx", "fastapi", "pyjwt"} <= found and "jsonpath-ng" not in found
+    assert {"contextgw", "httpx", "fastapi", "pyjwt"} <= found and "jsonpath-ng" not in found
 
 
 def test_modules_this_gateway_does_not_fit_are_blocked(monkeypatch):

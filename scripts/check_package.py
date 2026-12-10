@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Check the cx package as users get it: build the wheel, install it into a fresh virtualenv, and fail when
+"""Check the contextgw package as users get it: build the wheel, install it into a fresh virtualenv, and fail when
 - the wheel ships marketplace module code,
 - the installed core grows past its size or package budget,
 - a connector loads without its module, or a module's wheel does not make it load.
@@ -50,12 +50,12 @@ def main() -> None:
     work = Path(tempfile.mkdtemp(prefix="cx-package-"))
     try:
         run(sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", "-w", str(work / "wheels"), str(ROOT))
-        wheel = next((work / "wheels").glob("cx-*.whl"))
+        wheel = next((work / "wheels").glob("contextgw-*.whl"))
         names = zipfile.ZipFile(wheel).namelist()
         code = sorted(p.name for p in (ROOT / "modules" / "connectors").glob("*.py"))
         leaked = [n for n in names if n.startswith("cxmodules/") or n.rsplit("/", 1)[-1] in code]
         if leaked:
-            raise SystemExit(f"the cx wheel ships marketplace module code: {leaked}")
+            raise SystemExit(f"the contextgw wheel ships marketplace module code: {leaked}")
         print(f"cx wheel: {wheel.name}, {len(names)} files, no module code")
 
         venv.create(work / "env", with_pip=True)

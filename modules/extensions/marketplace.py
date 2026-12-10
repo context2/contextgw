@@ -41,7 +41,7 @@ from cx.services.retrieval.models import auto, auto_embedder
 
 log = logging.getLogger("cx")
 
-PACKAGE = "cx"  # this gateway's distribution
+PACKAGE = "contextgw"  # this gateway's distribution
 PREFIX = "cx-module-"  # marketplace modules are distributions named cx-module-<name>
 TTL = 60.0  # seconds the marketplace index is cached
 STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "modules.json"  # installed modules, with locks

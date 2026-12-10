@@ -28,7 +28,7 @@ There are two kinds of module:
 
 Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` turns reranking off.
 
-The PostgreSQL driver and the Qdrant client are part of the base install, so there are no `postgres` or `qdrant` modules. The `cx[postgres]` and `cx[qdrant]` extras still resolve but are empty.
+The PostgreSQL driver and the Qdrant client are part of the base install, so there are no `postgres` or `qdrant` modules. The `contextgw[postgres]` and `contextgw[qdrant]` extras still resolve but are empty.
 
 ## Where modules come from
 
