@@ -18,7 +18,7 @@ def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     cfg = config.load()
     assert cfg.spaces == {} and cfg.admin == ["group:admins"] and cfg.console_enabled
-    assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("https://dev.local", "cx", tmp_path / ".cx" / "jwks.json")
+    assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("https://dev.local", "cx", tmp_path / ".contextgw" / "jwks.json")
 
 
 def test_a_missing_named_file_is_an_error(tmp_path, monkeypatch):
