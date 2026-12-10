@@ -5,8 +5,10 @@
   where admins create folders and upload files. The source indexes that folder like any other, so Markdown, text,
   CSV, HTML, and PDF or Word with the docling module all work, and deleting a file removes its document on the
   next sync. Every change resyncs the space in the background.
-- Reading a document is for admins and is audited; its content passes through the guardrail chain first, as it would
-  for an agent, so secrets stay redacted here too.
+- Reading a document is for admins and is audited; its content and each chunk pass through the guardrail chain
+  first, as they would for an agent, so secrets stay redacted here too.
+- An uploaded file can be downloaded as it was uploaded, by admins only, and each download is audited. It is the
+  admin's own file, so it is not redacted: the guardrails apply to what agents and the console read, not to it.
 - A document can be removed here when it was uploaded (its file is deleted) or pushed. One from another connector
   would come back on the next sync, so the console says where to remove it instead."""
 
@@ -196,6 +198,22 @@ def console_delete_file(ctx: Context, p, req: Removal) -> dict:
     return {"space_id": req.space_id, "path": req.path, "deleted": True}
 
 
+def upload_file(ctx: Context, space_id: str, path: str) -> Path:
+    """An uploaded file on disk, inside the space's uploads; a folder or a missing file is not found."""
+    target = _within(_root(ctx, space_id), path)
+    if not target.is_file():
+        raise ContextgwError("not_found", f"no file at '{path}'")
+    return target
+
+
+@operation(Removal)
+def console_download_file(ctx: Context, p, req: Removal) -> dict:
+    """Check an admin may download an uploaded file, and audit it; the route then sends the file itself."""
+    ctx.require_admin(p)
+    file = upload_file(ctx, req.space_id, req.path)
+    return {"space_id": req.space_id, "path": req.path, "name": file.name, "size": file.stat().st_size}
+
+
 @operation(DocumentAt)
 def console_document(ctx: Context, p, req: DocumentAt) -> dict:
     """One document for admins: its content (through the guardrails), metadata, access list and chunks."""
@@ -208,7 +226,7 @@ def console_document(ctx: Context, p, req: DocumentAt) -> dict:
     content, flags = guard("\n\n".join(c.text for c in chunks), ctx.guardrails)
     meta = chunks[0].metadata
     parts = [{"chunk_id": c.chunk_id, "heading_path": c.metadata.get("heading_path", []),
-              "characters": len(c.text)} for c in chunks]
+              "characters": len(c.text), "text": guard(c.text, ctx.guardrails)[0]} for c in chunks]
     source = meta.get("source")
     return {"space_id": req.space_id, "space_name": ctx.cfg.spaces[req.space_id].name,
             "document_id": req.document_id, "title": meta.get("title") or req.document_id,

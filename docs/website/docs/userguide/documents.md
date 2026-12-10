@@ -106,7 +106,7 @@ The REST path takes a single segment. For ids that contain `/` (files in subfold
 curl -s -X DELETE localhost:8080/cx/v1/documents/incident-2026-11-02 -H "Authorization: Bearer $TOKEN"
 ```
 
-A document that comes from a connector returns on the next sync, so remove it at the source. In the console, admins can read any document (content after guardrails, audited) with `GET /cx/v1/admin/console/spaces/{id}/documents/{document_id}`, and remove uploaded or pushed ones with `DELETE`.
+A document that comes from a connector returns on the next sync, so remove it at the source. In the console, admins can read any document and each of its chunks (after guardrails, audited) with `GET /cx/v1/admin/console/spaces/{id}/documents/{document_id}`, and remove uploaded or pushed ones with `DELETE`. An uploaded file can be downloaded as it was uploaded with `GET /cx/v1/admin/console/spaces/{id}/files/download?path=...`; that is admin-only and audited, and the file is not redacted, since it is the admin's own upload.
 
 ## Quarantine at ingest
 

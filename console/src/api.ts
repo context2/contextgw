@@ -37,6 +37,22 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   return data as T;
 }
 
+/** Fetch a file from the API and save it under its name; the console's marker header rides along, as with api(). */
+export async function download(path: string, name: string): Promise<void> {
+  const res = await fetch(`/cx/v1${path}`, { headers: MARKER });
+  if (res.status === 401) session.signOut();
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail ?? res.statusText);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const link = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function useApi<T>(path: string | null) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
   const [version, setVersion] = useState(0);
@@ -247,7 +263,7 @@ export interface DocumentDetail {
   read: string[];
   content: string;
   flags: string[];
-  chunks: { chunk_id: string; heading_path: string[]; characters: number }[];
+  chunks: { chunk_id: string; heading_path: string[]; characters: number; text: string }[];
   removable: boolean;
 }
 export interface SpaceDetail extends Versions {

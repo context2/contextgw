@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core';
-import { FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
+import { Download, Eye, FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
 import { useRef, useState } from 'react';
-import { api, type SpaceDetail, useApi, useLive } from '../api';
+import { api, download, type SpaceDetail, useApi, useLive } from '../api';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, TimeAgo, notify, useGo } from '../ui';
 import { StatusBadge } from '../ui/status';
 import { SkeletonRows } from '../ui/Skeletons';
@@ -80,6 +80,10 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
       view.refresh();
     },
   });
+  const save = (path: string, file: string) =>
+    notify(download(`${base}/files/download?path=${encodeURIComponent(path)}`, file), `Downloaded ${file}`);
+  const open = (f: Row) => (f.kind === 'folder' ? setFolder(f.path)
+    : f.indexed ? go('spaces', `doc:${space.space_id}/${f.document_id}`) : undefined);
   const trail = folder ? folder.split('/') : [];
   const nameBad = !!name.trim() && !NAME.test(name.trim());
 
@@ -106,14 +110,25 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
     { key: 'size', title: 'Size', align: 'right', render: (f) => <span className="tabular">{f.kind === 'folder' ? '—' : size(f.size)}</span> },
     { key: 'modified', title: 'Modified', render: (f) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={f.modified} /></Text> },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 56,
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 132,
       render: (f) => (
-        <Tooltip label="Delete">
-          <ActionIcon aria-label={`Delete ${f.name}`} onKeyDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); remove(f.path, f.kind === 'folder'); }}>
-            <Trash size={14} />
-          </ActionIcon>
-        </Tooltip>
+        <span className="row-actions" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+          {f.kind === 'file' && (
+            <>
+              <Tooltip label={f.indexed ? 'View content and chunks' : 'Viewable once indexed'}>
+                <ActionIcon aria-label={`View ${f.name}`} disabled={!f.indexed} onClick={() => open(f)}><Eye size={15} /></ActionIcon>
+              </Tooltip>
+              <Tooltip label="Download">
+                <ActionIcon aria-label={`Download ${f.name}`} onClick={() => save(f.path, f.name)}><Download size={15} /></ActionIcon>
+              </Tooltip>
+            </>
+          )}
+          <Tooltip label="Delete">
+            <ActionIcon className="row-action-danger" aria-label={`Delete ${f.name}`} onClick={() => remove(f.path, f.kind === 'folder')}>
+              <Trash size={15} />
+            </ActionIcon>
+          </Tooltip>
+        </span>
       ),
     },
   ];
@@ -171,9 +186,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
             <EmptyBlock art="files" title={folder ? 'Empty folder' : 'No files yet'}
               description={`Drop files here or upload them. Markdown, text, CSV, HTML, PDF or Word, up to ${MAX_MB} MB each.`} />
           ) : (
-            <DataTable label="Files" columns={columns} rows={rows} rowKey={(f) => f.path}
-              onRowClick={(f) => (f.kind === 'folder' ? setFolder(f.path)
-                : f.indexed ? go('spaces', `doc:${space.space_id}/${f.document_id}`) : undefined)} />
+            <DataTable label="Files" columns={columns} rows={rows} rowKey={(f) => f.path} onRowClick={open} />
           )}
       </div>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

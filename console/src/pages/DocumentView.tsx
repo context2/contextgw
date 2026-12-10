@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Anchor, Button, Card, Group, Stack, Tabs, Text, Tooltip } from '@mantine/core';
-import { ExternalLink, Trash } from '../icons';
+import { Alert, Anchor, Button, Card, Group, Spoiler, Tabs, Text, Tooltip } from '@mantine/core';
+import { Download, ExternalLink, Trash } from '../icons';
 import { Fragment, type ReactNode, useState } from 'react';
-import { api, type DocumentDetail, useApi } from '../api';
+import { api, download, type DocumentDetail, useApi } from '../api';
 import { Confirm, type ConfirmState, CopyButton, ErrorBlock, Grants, Meta, Page, TimeAgo, notify, useGo } from '../ui';
 import { routeHref } from '../ui/context';
 import { EntityHeader } from '../ui/Entity';
@@ -25,6 +25,13 @@ export default function DocumentView({ space, document }: { space: string; docum
       if (await notify(api(path, 'DELETE'), 'Document removed')) go('spaces', space);
     },
   });
+  const uploaded = d?.source === 'upload' && d.path;
+  const save = () => {
+    if (!d?.path) return;
+    const name = d.path.split('/').pop() ?? d.path;
+    void notify(download(`/admin/console/spaces/${encodeURIComponent(space)}/files/download?path=${encodeURIComponent(d.path)}`, name),
+      `Downloaded ${name}`);
+  };
   return (
     <Page title={d?.title ?? document}
       crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: d?.space_name ?? space, to: ['spaces', space] }, { label: d?.title ?? document }]}
@@ -38,6 +45,7 @@ export default function DocumentView({ space, document }: { space: string; docum
       )}
       actions={d && (
         <>
+          {uploaded && <Button variant="default" leftSection={<Download size={14} />} onClick={save}>Download</Button>}
           {d.source_url?.startsWith('http') && (
             <Button variant="default" component="a" href={d.source_url} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>
               Original
@@ -83,22 +91,26 @@ export default function DocumentView({ space, document }: { space: string; docum
             </Card>
           )}
           {tab === 'chunks' && (
-            <div className="table-wrap">
+            <ol className="chunks">
               {d.chunks.map((c, i) => (
-                <Group key={c.chunk_id} px="md" py={10} gap="md" wrap="nowrap" className="row-divided">
-                  <Text size="xs" c="dimmed" className="mono" w={28}>{i + 1}</Text>
-                  <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-                    <Text size="sm" truncate>
+                <li key={c.chunk_id} className="chunk">
+                  <div className="chunk-head">
+                    <span className="chunk-n tabular">{i + 1}</span>
+                    <Text size="sm" fw={500} truncate style={{ flex: 1, minWidth: 0 }}>
                       {c.heading_path.length ? c.heading_path.map((h, j) => (
                         <Fragment key={j}>{j > 0 && <Text span c="dimmed"> › </Text>}{h}</Fragment>
                       )) : <Text span c="dimmed">No heading</Text>}
                     </Text>
-                    <div><IdChip value={c.chunk_id} label="chunk ID" /></div>
-                  </Stack>
-                  <Text size="xs" c="dimmed" className="tabular">{c.characters.toLocaleString()} chars</Text>
-                </Group>
+                    <Text size="xs" c="dimmed" className="tabular">{c.characters.toLocaleString()} chars</Text>
+                    <IdChip value={c.chunk_id} label="chunk ID" />
+                    <CopyButton value={c.text} label="Copy chunk" />
+                  </div>
+                  <Spoiler maxHeight={132} showLabel="Show all" hideLabel="Show less" className="chunk-spoiler">
+                    <pre className="chunk-text">{c.text}</pre>
+                  </Spoiler>
+                </li>
               ))}
-            </div>
+            </ol>
           )}
         </>
       )}

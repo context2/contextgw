@@ -734,6 +734,12 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def delete_file(p: P, space_id: str, path: str):
         return documents.console_delete_file(ctx, p, {"space_id": space_id, "path": path})
 
+    @api.get("/spaces/{space_id}/files/download")
+    def download_file(p: P, space_id: str, path: str):
+        out = documents.console_download_file(ctx, p, {"space_id": space_id, "path": path})
+        return FileResponse(documents.upload_file(ctx, space_id, path), filename=out["name"],
+                            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
     @api.get("/spaces/{space_id}/documents/{document_id:path}")
     def document(p: P, space_id: str, document_id: str):
         return documents.console_document(ctx, p, {"space_id": space_id, "document_id": document_id})
