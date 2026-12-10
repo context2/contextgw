@@ -16,6 +16,7 @@ import signal
 import sys
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -25,6 +26,7 @@ import httpx
 ROOT = "contextgw"
 SKIP = ("cache",)  # under the data directory: downloads that come back by themselves
 INTERVAL = 5.0
+WORKERS = 16  # parallel downloads in `pull`: a module install is thousands of small files
 NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
 
 
@@ -124,16 +126,21 @@ class Mirror:
         return found
 
     def pull(self) -> int:
-        """Copy every object into the data directory. Returns the number of files copied."""
-        keys = self.bucket.list(f"{ROOT}/")
-        for key in keys:
-            if key.endswith("/"):
-                continue
+        """Copy every object into the data directory, several at a time. Returns the number of files copied."""
+        keys = [k for k in self.bucket.list(f"{ROOT}/") if not k.endswith("/")]
+        print(f"blob: copying {len(keys)} files from {self.bucket.bucket}/{ROOT}/", file=sys.stderr, flush=True)
+
+        def fetch(key: str) -> None:
             file = self.path(key)
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(self.bucket.get(key))
             if file.is_relative_to(self.modules / "bin"):
                 file.chmod(0o755)
+
+        with ThreadPoolExecutor(WORKERS) as pool:
+            for done, _ in enumerate(pool.map(fetch, keys), 1):
+                if done % 500 == 0:
+                    print(f"blob: {done}/{len(keys)} files copied", file=sys.stderr, flush=True)
         self.seen = self.files()
         return len(keys)
 

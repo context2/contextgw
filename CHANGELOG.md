@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-10
+
 ### Changed
+- With `BLOB_URL` set, the start copies the bucket 16 files at a time and logs its progress (`blob: copying N files`),
+  so a data directory with installed modules no longer holds the gateway back silently for many minutes.
+- The containerd deploy gives each container its own PID namespace, so tini runs as PID 1 without a warning.
 - The containerd deploy sets each pod's cgroup parent to match containerd's cgroup driver (`contextgw.slice` with systemd,
   `/contextgw` with cgroupfs), so crictl no longer warns that `cgroup_parent is not set`.
 
@@ -278,7 +283,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/context2/contextgw/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/context2/contextgw/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/context2/contextgw/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/context2/contextgw/compare/v0.1.2...v0.1.3
