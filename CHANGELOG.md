@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-10
+
+### Fixed
+- Dark mode buttons and controls have proper colours. Red buttons are a strong red instead of a pale pink with white
+  text, and the switch thumb, checkbox tick, chosen chip and current page number show on the white fill instead of
+  vanishing into it. Every colour keeps a strong shade in dark mode; only the main action turns white.
+- A button that is loading keeps its own look, so its spinner shows: primary buttons stay filled, outlined ones keep
+  their edge, in light and dark.
+
+### Changed
+- Loading skeletons take the shape of what is coming: rows for lists and tables, labelled fields for forms, bars for
+  the requests chart, a feed for recent activity, a header and text for detail pages, cards for guardrails, nodes for
+  the graph and the gate path for an access check. They are one quiet tone a step off the card in each scheme and
+  breathe together, instead of grey blocks and plain bars.
+- The sidebar has a little more room: taller rows with a gap between them and more space between groups, and its icons
+  are drawn with a 1.5px line.
+
 ## [0.1.8] - 2026-12-10
 
 ### Changed
@@ -304,7 +321,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/context2/contextgw/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/context2/contextgw/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/context2/contextgw/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/context2/contextgw/compare/v0.1.5...v0.1.6
