@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The page loading picture: a small flame in characters that starts grey, and its hottest characters take the gateway's gradient as it burns
+// The page loading picture: a small flame in characters that starts grey, and its hotter characters take the gateway's gradient as it burns
 import { useEffect, useRef } from 'react';
 
 const FLAME = ' .:^*x$#@';
@@ -34,7 +34,7 @@ export function Loading({ compact = false }: { compact?: boolean }) {
     const paint = (t: number) => {
       const text = fire(cols, rows, t);
       els[0]!.textContent = text;
-      els[1]!.textContent = text.replace(/[^$#@\n]/g, ' ');  // only the hottest characters take the gradient
+      els[1]!.textContent = text.replace(/[^x$#@\n]/g, ' ');  // the hotter half of the characters take the gradient
     };
     paint(0.6);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

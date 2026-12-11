@@ -812,8 +812,8 @@ svg[stroke='currentColor'] {
 .flame-loader[data-compact] .flame { font-size: 11px; }
 .flame-grey { color: var(--app-muted); opacity: 0.55; }
 .flame-lit { position: absolute; inset: 0; color: transparent; background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text;
-  animation: flame-catch 3.2s ease-in-out infinite; }
-@keyframes flame-catch { 0%, 12% { opacity: 0; } 42%, 78% { opacity: 1; } 100% { opacity: 0; } }
+  animation: flame-catch 2.6s ease-in-out infinite; }
+@keyframes flame-catch { 0% { opacity: 0; } 14%, 86% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .flame-lit { animation: none; opacity: 1; } }
 /* While a page's code loads, the animation takes the whole content area and sits in its middle */
 .page[aria-busy='true'] { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding-block: 0; }
