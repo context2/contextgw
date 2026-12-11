@@ -61,7 +61,7 @@ export default function Guardrails({ id }: { id?: string }) {
       {!view.data ? (!view.error && <SkeletonCards count={3} />) : tab === 'content' ? (
         <Stack gap="xl">
         <Templates templates={view.data.templates ?? []} saved={saved} onApplied={view.reload} onTry={setTrying} />
-        <Grid gutter="xl" align="flex-start">
+        <Grid gap="xl" align="flex-start">
           <Grid.Col span={{ base: 12, lg: 7 }}>
             <ContentChain chain={chain} setChain={setChain} saved={saved} dirty={dirty} about={about}
               onAdd={() => setAdding(true)} onSaved={view.reload} />
