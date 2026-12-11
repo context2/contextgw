@@ -53,7 +53,7 @@ export default function TablesPage() {
 
   return (
     <Page title="Tables" description="CSV files in your spaces as read-only SQL tables, filtered to what you may read.">
-      <div className="bench" data-solo={tables.length === 0 || undefined}>
+      <div className="bench" data-solo={tables.length === 0 || layout === 'table' || undefined}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns"
         toolbar={<ViewSwitch value={layout} onChange={setLayout} />}

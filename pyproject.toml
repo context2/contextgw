@@ -1,6 +1,6 @@
 [project]
 name = "contextgw"
-version = "0.3.8"
+version = "0.3.9"
 description = "A permission-aware context gateway for AI agents, fronted by any AI gateway"
 readme = "README.md"
 requires-python = ">=3.11"

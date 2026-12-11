@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-12
+
+### Fixed
+- The console's Tables page in table view gets the full width instead of being squeezed into the narrow column beside
+  the query, and its result rows are shorter.
+
 ## [0.3.8] - 2026-12-12
 
 ### Changed
@@ -674,7 +680,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.8...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.9...HEAD
+[0.3.9]: https://github.com/context2/contextgw/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/context2/contextgw/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/context2/contextgw/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/context2/contextgw/compare/v0.3.5...v0.3.6
