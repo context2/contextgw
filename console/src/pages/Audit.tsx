@@ -1,12 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Button, Chip, Drawer, Group, SegmentedControl, Select, Stack, Text, Tooltip } from '@mantine/core';
-import { Braces, Copy, Download } from '../icons';
-import { Fragment, type ReactNode, useMemo, useState } from 'react';
+import { Anchor, Button, Chip, Group, SegmentedControl, Select, Text, Tooltip } from '@mantine/core';
+import { Braces, ChevronRight, Copy, Download } from '../icons';
+import { useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
-import { type Column, DataTable, ListShell, Page, useGo, useListing } from '../ui';
-import { useCopy } from '../ui/copy';
+import { CodeBlock, type Column, DataTable, ListShell, Page, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { IdChip } from '../ui/IdChip';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome as status } from '../ui/outcome';
 import { RowMenu } from '../ui/RowMenu';
@@ -30,7 +28,12 @@ export default function Audit() {
   const [anchor, setAnchor] = useState(() => new Date());
   const [zone, setZone] = useState<'utc' | 'local'>('local');
   const [filters, setFilters] = useState<Record<Facet, string[]>>({ status: [], agent: [], op: [] });
-  const [open, setOpen] = useState<AuditRecord | null>(null);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggle = (r: AuditRecord) => setOpen((now) => {
+    const next = new Set(now);
+    if (!next.delete(r.request_id)) next.add(r.request_id);
+    return next;
+  });
 
   const since = range === 'all' ? null : new Date(anchor.getTime() - Number(range) * 60_000);
   const query = new URLSearchParams({ limit: String(LIMIT) });
@@ -71,6 +74,8 @@ export default function Audit() {
   const time = (iso: string) => stamp(iso, zone);
 
   const columns: Column<AuditRecord>[] = [
+    { key: 'open', title: <span className="sr-only">Open</span>, width: 36,
+      render: (r) => <span className="row-caret" data-open={open.has(r.request_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
     { key: 'status', title: 'Status', render: (r) => <StatusBadge tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
     { key: 'agent', title: 'Agent', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
@@ -135,12 +140,10 @@ export default function Audit() {
         <Text size="xs" c="dimmed" my={8} px={16}>
           {list.filtered.length.toLocaleString()} of {all.length.toLocaleString()}{all.length === LIMIT ? '+' : ''} events
         </Text>
-        <DataTable label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.request_id} onRowClick={setOpen} />
+        <DataTable label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.request_id} onRowClick={toggle}
+          expanded={(r) => (open.has(r.request_id) ? <Expanded record={r} /> : null)} />
         </div>
       </ListShell>
-      <Drawer opened={!!open} onClose={() => setOpen(null)} title="Request" size="lg">
-        {open && <Details record={open} time={time} />}
-      </Drawer>
     </Page>
   );
 }
@@ -154,47 +157,16 @@ function stamp(iso: string, zone: 'utc' | 'local'): string {
   return `${y}-${pad(mo)}-${pad(day)} ${pad(h)}:${pad(mi)}:${pad(s)}`;
 }
 
-function Details({ record, time }: { record: AuditRecord; time: (iso: string) => string }) {
-  const [copied, copy] = useCopy();
+// One audit record opened in place: the record as it is stored, as JSON, and its trace when it has one
+function Expanded({ record }: { record: AuditRecord }) {
   const go = useGo();
-  const fields = useMemo(() => {
-    const rows: [string, ReactNode][] = [
-      ['Request ID', <IdChip key="id" value={record.request_id} label="request ID" />],
-      ['Time', `${time(record.ts)}`],
-      ['Agent', record.agent],
-      ['User', record.user ?? '—'],
-      ['Operation', record.op],
-      ['Error', record.error ?? '—'],
-      ['Spaces', record.spaces.join(', ') || '—'],
-      ['Documents', record.document_ids.join(', ') || '—'],
-    ];
-    if (record.policy) rows.push(['Policy', <pre key="policy" className="code">{JSON.stringify(record.policy, null, 2)}</pre>]);
-    const traceId = record.trace_id;
-    rows.push(['Trace ID', traceId
-      ? <Anchor key="trace" component="button" type="button" className="mono" onClick={() => go('traces', traceId)}>{traceId}</Anchor>
-      : '—'], ['Span ID', record.span_id ?? '—']);
-    const shown = new Set(['ts', 'request_id', 'agent', 'user', 'op', 'error', 'spaces', 'document_ids', 'policy', 'trace_id', 'span_id']);
-    for (const [key, value] of Object.entries(record)) {
-      if (shown.has(key) || value === undefined || value === null) continue;
-      const label = key.replaceAll('_', ' ');
-      rows.push([label.charAt(0).toUpperCase() + label.slice(1),
-        typeof value === 'object' ? <pre key={key} className="code">{JSON.stringify(value, null, 2)}</pre> : String(value)]);
-    }
-    return rows;
-  }, [record, time, go]);
+  const traceId = record.trace_id;
   return (
-    <Stack gap="lg">
-      <Group justify="space-between">
-        <StatusBadge tone={OUTCOME_TONE[status(record)]}>{status(record)}</StatusBadge>
-        <Tooltip label={copied ? 'Copied' : 'Copy as JSON'}>
-          <ActionIcon variant="default" aria-label="Copy as JSON" onClick={() => copy(JSON.stringify(record, null, 2))}><Copy size={14} /></ActionIcon>
-        </Tooltip>
-      </Group>
-      <dl className="kv">
-        {fields.map(([key, value]) => (
-          <Fragment key={key}><dt>{key}</dt><dd>{value}</dd></Fragment>
-        ))}
-      </dl>
-    </Stack>
+    <div className="audit-json">
+      <CodeBlock code={JSON.stringify(record, null, 2)} />
+      {traceId && (
+        <Anchor component="button" type="button" size="sm" mt={8} onClick={() => go('traces', traceId)}>Open its trace</Anchor>
+      )}
+    </div>
   );
 }

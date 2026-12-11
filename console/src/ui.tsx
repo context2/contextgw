@@ -2,7 +2,7 @@
 import {
   ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
-import { type CSSProperties, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
@@ -287,9 +287,9 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label }: {
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded }: {
   columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
-  label: string;
+  label: string; expanded?: (row: T) => ReactNode | null;
 }) {
   const shown = listing ? listing.rows : rows;
   const total = listing ? listing.filtered.length : rows.length;
@@ -317,16 +317,22 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {shown.map((row) => (
-              <Table.Tr key={rowKey(row)} data-clickable={onRowClick ? true : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                onKeyDown={onRowClick ? (e) => {
-                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
-                } : undefined}>
-                {columns.map((c) => <Table.Td key={c.key} style={{ textAlign: c.align }}>{c.render(row)}</Table.Td>)}
-              </Table.Tr>
-            ))}
+            {shown.map((row) => {
+              const below = expanded ? expanded(row) : null;  // a row opened in place, below its own
+              return (
+                <Fragment key={rowKey(row)}>
+                  <Table.Tr data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
+                    tabIndex={onRowClick ? 0 : undefined} aria-expanded={expanded ? !!below : undefined}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onKeyDown={onRowClick ? (e) => {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
+                    } : undefined}>
+                    {columns.map((c) => <Table.Td key={c.key} style={{ textAlign: c.align }}>{c.render(row)}</Table.Td>)}
+                  </Table.Tr>
+                  {below && <Table.Tr className="row-expanded"><Table.Td colSpan={columns.length}>{below}</Table.Td></Table.Tr>}
+                </Fragment>
+              );
+            })}
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>

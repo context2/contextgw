@@ -192,6 +192,10 @@ body {
   font-family: var(--mantine-font-family-monospace); font-size: 12px; line-height: 1.6; overflow: auto;
 }
 .code-wrap { position: relative; }
+.row-caret { display: inline-flex; color: var(--app-muted); transition: transform 120ms ease; }
+.row-caret[data-open] { transform: rotate(90deg); }
+.row-expanded > td { padding: 4px 16px 16px !important; background: var(--btn-hover); }
+.audit-json .code { max-height: 420px; overflow: auto; margin: 0; }
 .code-wrap .code-copy { position: absolute; top: 8px; right: 8px; }
 
 .id-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 6px; border: 0; border-radius: var(--radius-chip);
