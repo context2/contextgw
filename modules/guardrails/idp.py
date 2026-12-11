@@ -291,6 +291,19 @@ def revoke(cfg: Config, agent_id: str) -> dict | None:
     return entry
 
 
+def regrant(cfg: Config, agent: str, groups: list[str], scopes: list[str]) -> int:
+    """Give the agent's working IdP identities these groups and permissions, from their next request on. Returns how
+    many changed."""
+    with _writing:
+        entries = agents(cfg)
+        live = [e for e in entries.values() if e["agent"] == agent and not e["revoked_at"]]
+        for entry in live:
+            entry.update(groups=list(groups), scopes=list(scopes))
+        if live:
+            _save(cfg, entries)
+    return len(live)
+
+
 def principal(cfg: Config, claims: dict):
     """The agent a token was issued to, or None when it is not one created here. The IdP names an agent by its id in
     `sub`; an OAuth client registered by 0.2.1 is named by `azp` or `client_id`."""

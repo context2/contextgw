@@ -1,18 +1,20 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Anchor, Button, Group, NumberInput, Progress, RingProgress, SegmentedControl, SimpleGrid, Skeleton, Stack, Tabs, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Anchor, Button, Checkbox, Group, NumberInput, Progress, RingProgress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Tabs,
+  TagsInput, Text, Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { Trash } from '../icons';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, session, useApi, useLive } from '../api';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo,
+  CodeBlock, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo,
   useListing,
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge, Permissions, StatusBadge } from '../ui/status';
+import { IdpBadge, PERMISSIONS, Permissions, StatusBadge } from '../ui/status';
+import { LIFETIMES } from './Tokens';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -26,9 +28,10 @@ interface Agent {
 }
 interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number }
 interface Access {
-  agent: string; groups: string[]; permissions: string[] | null; spaces: { space_id: string; name: string; read: boolean; write: boolean; document_count: number }[];
-  search?: { error: string | null; results: { document_id: string; space_id: string; title: string; score: number }[] };
+  agent: string; groups: string[]; scopes: string[]; permissions: string[] | null; tokens: number; editable: boolean;
+  spaces: { space_id: string; name: string; write: boolean }[];
 }
+interface Granted { token: string | null; id?: string; expires_in?: number; revoked: string[]; updated: number }
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
 
 const memories = (a: Agent) => a.owners.reduce((n, o) => n + o.memories.length, 0);
@@ -227,9 +230,7 @@ function AgentView({ id }: { id: string }) {
             </>
           )}
           {tab === 'access' && (
-            <Section title="Permissions and access" description="What its tokens allow, and which spaces it may read and write.">
-              <AgentAccess agent={id} />
-            </Section>
+            <AgentAccess agent={id} onChanged={view.refresh} />
           )}
           {tab === 'memories' && (
             <Section title="Memories" description="What it remembers, by the user it acted for.">
@@ -346,63 +347,83 @@ function TokenLimit({ agent, fallback, used, onSaved }: { agent: Agent; fallback
   );
 }
 
-// What the agent may read and write with the groups its tokens carry, and a search run as the agent
-function AgentAccess({ agent }: { agent: string }) {
+// What the agent may do and the spaces it can use; saving reissues its token, or changes an identity provider agent at once
+function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => void }) {
   const [access, setAccess] = useState<Access | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
+  const [groups, setGroups] = useState<string[]>([]);
+  const [scopes, setScopes] = useState<string[]>([]);
+  const [hours, setHours] = useState('24');
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    api<Access>('/admin/console/agents/access', 'POST', { agent }).then(setAccess, (e: Error) => setError(e.message));
-  }, [agent]);
-  const search = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setBusy(true);
-    try {
-      setAccess(await api<Access>('/admin/console/agents/access', 'POST', { agent, query: query.trim() }));
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setBusy(false);
-  };
+  const [issued, setIssued] = useState<Granted | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const load = (draft?: string[]) => api<Access>('/admin/console/agents/access', 'POST', { agent, groups: draft }).then((a) => {
+    setAccess(a);
+    if (!draft) { setGroups(a.groups); setScopes(a.scopes); }
+  }, (e: Error) => setError(e.message));
+  useEffect(() => { void load(); }, [agent]);
+  const editGroups = (next: string[]) => { setGroups(next); void load(next); };
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const changed = !!access && (!same(groups, access.groups) || !same(scopes, access.scopes));
+  const self = session.claims().jti ?? null;
+  const save = () => setConfirm({
+    title: 'Change permissions?', label: 'Save', danger: false,
+    body: access?.tokens ? `${agent}'s working tokens are revoked and one new token is issued with these permissions and groups. Agents created at your identity provider change at once, with no new token.`
+      : `A new token is issued for ${agent} with these permissions and groups.`,
+    run: async () => {
+      setBusy(true);
+      const done = await notify(api<Granted>('/admin/console/agents/grant', 'PUT', { agent, groups, scopes, ttl_hours: Number(hours) }), `Permissions changed for ${agent}`);
+      setBusy(false);
+      if (!done) return;
+      if (self && done.revoked.includes(self)) { session.signOut(); return; }
+      setIssued(done);
+      onChanged();
+      void load();
+    },
+  });
+  if (error) return <ErrorBlock error={error} />;
+  if (!access) return <Skeleton height={240} />;
   return (
-    <>
-      {error ? <p className="side-quiet">{error}</p> : !access ? <Skeleton height={80} /> : (
-        <Stack gap="sm">
-          <Group gap={6} wrap="wrap"><Text size="xs" c="dimmed">Permissions</Text><Permissions value={access.permissions} unknown="Issued elsewhere" /></Group>
-          <p className="side-quiet">
-            {access.groups.length ? `With the groups its tokens carry: ${access.groups.join(', ')}.` : 'Its tokens carry no groups; only grants naming it or everyone apply.'}
-          </p>
+    <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
+      <Section title="Permissions" description="What it may do, and the groups that decide its spaces. Saving issues it a new token.">
+        <Stack gap="md">
+          <Checkbox.Group label="Permissions" value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)}
+            description="None chosen: search, read and write. All (*): every permission.">
+            <Group gap="lg" mt={8}>
+              {PERMISSIONS.map((perm) => (
+                <Checkbox key={perm.value} value={perm.value} label={perm.label} disabled={perm.value !== 'cx:*' && scopes.includes('cx:*')} />
+              ))}
+            </Group>
+          </Checkbox.Group>
+          <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
+            description="Spaces that grant group:<name> become readable" />
+          <Select label="New token valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} maw={240}
+            description="For a token issued by this gateway" />
+          <Group><Button loading={busy} disabled={!changed || !access.editable} onClick={save}>Save and reissue token</Button></Group>
+          {issued?.token && (
+            <Stack gap="sm">
+              <Alert color="blue" variant="light" title={`New token for ${agent}`}>
+                Copy it now. It is not stored and won't be shown again. Its earlier tokens no longer work.
+              </Alert>
+              <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
+            </Stack>
+          )}
+          {issued && !issued.token && <Text size="sm" c="dimmed">Changed at your identity provider's agent; its token works as before, with the new permissions.</Text>}
+        </Stack>
+      </Section>
+      <Section title="Spaces it can use" description={changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
+        {access.spaces.length === 0 ? <p className="side-quiet">No space grants it access. Add a group a space grants, or grant agent:{agent} on a space.</p> : (
           <ul className="side-list">
             {access.spaces.map((sp) => (
               <li key={sp.space_id}>
                 <span className="side-path">{sp.name}</span>
-                {sp.read && <span className="side-tokens tabular">{sp.document_count.toLocaleString()} documents</span>}
-                <StatusBadge tone={sp.write ? 'success' : sp.read ? 'neutral' : 'danger'}>{sp.write ? 'Read and write' : sp.read ? 'Read' : 'No access'}</StatusBadge>
+                <StatusBadge tone={sp.write ? 'success' : 'neutral'}>{sp.write ? 'Read and write' : 'Read'}</StatusBadge>
               </li>
             ))}
           </ul>
-          <form onSubmit={search}>
-            <Group gap="xs" wrap="nowrap" align="flex-end">
-              <TextInput size="xs" style={{ flex: 1 }} label={`Search as ${agent}`} placeholder="Try a question it might ask"
-                value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
-              <Button size="xs" type="submit" variant="default" loading={busy} disabled={!query.trim()}>Search</Button>
-            </Group>
-          </form>
-          {access.search && (access.search.error ? <p className="side-quiet">{access.search.error}</p>
-            : access.search.results.length === 0 ? <p className="side-quiet">Nothing it may read matched.</p> : (
-              <ul className="side-list">
-                {access.search.results.map((r) => (
-                  <li key={`${r.space_id}/${r.document_id}`}>
-                    <span className="side-path">{r.title}<i aria-hidden="true">·</i>{r.space_id}</span>
-                    <span className="side-tokens tabular">{r.score.toFixed(2)}</span>
-                  </li>
-                ))}
-              </ul>
-            ))}
-        </Stack>
-      )}
-    </>
+        )}
+      </Section>
+      <Confirm state={confirm} onClose={() => setConfirm(null)} />
+    </SimpleGrid>
   );
 }

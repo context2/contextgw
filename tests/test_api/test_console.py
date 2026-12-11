@@ -485,12 +485,10 @@ def test_a_source_is_connected_and_disconnected_without_the_space_form(cfg, docs
 def test_the_agents_page_shows_access_and_sets_a_token_limit(cfg, dist, admin, auth):
     with app_for(cfg, dist) as c:
         c.post("/cx/v1/search", json={"query": "deploy"}, headers=auth("dev-assistant", groups=["engineering"]))
-        access = c.post(f"{BASE}/agents/access", json={"agent": "dev-assistant", "groups": ["engineering"],
-                                                       "query": "roll back a deployment"}, headers=admin).json()
+        access = c.post(f"{BASE}/agents/access", json={"agent": "dev-assistant", "groups": ["engineering"]},
+                        headers=admin).json()
         by_space = {s["space_id"]: s for s in access["spaces"]}
-        assert by_space["engineering"]["read"] and by_space["engineering"]["document_count"]
-        assert not by_space["finance"]["read"] and by_space["finance"]["document_count"] == 0
-        assert {r["space_id"] for r in access["search"]["results"]} <= {"engineering", "company"}
+        assert "engineering" in by_space and "finance" not in by_space  # only what it may use
         agents = c.get(f"{BASE}/agents", headers=admin).json()
         assert agents["tokens_per_day"] == 0
         assert {a["agent"]: a for a in agents["agents"]}["dev-assistant"]["token_limit"] is None
@@ -500,8 +498,22 @@ def test_the_agents_page_shows_access_and_sets_a_token_limit(cfg, dist, admin, a
         assert cleared["usage"]["tokens_per_day"] is None
         engineer = auth("dev-assistant", groups=["engineering"])
         assert c.post(f"{BASE}/agents/access", json={"agent": "x"}, headers=engineer).status_code == 403
-    records = [json.loads(line) for line in Path(cfg.audit).read_text().splitlines()]
-    assert not [r for r in records if r["agent"] == "dev-assistant" and r["op"] == "search"][1:]  # tested as the admin
+
+
+def test_changing_an_agents_permissions_reissues_its_token(cfg, dist, admin):
+    with app_for(cfg, dist) as c:
+        made = {"subject": "helper-bot", "groups": ["engineering"]}
+        first = c.post(f"{BASE}/tokens", json=made, headers=admin).json()
+        changed = c.put(f"{BASE}/agents/grant", json={"agent": "helper-bot", "groups": ["finance"],
+                                                     "scopes": ["cx:search"]}, headers=admin).json()
+        assert changed["revoked"] == [first["id"]] and changed["token"]
+        old = c.post("/cx/v1/search", json={"query": "budget"}, headers={"Authorization": f"Bearer {first['token']}"})
+        assert old.status_code == 401
+        new = {"Authorization": f"Bearer {changed['token']}"}
+        assert c.get("/cx/v1/documents/service-deployment", headers=new).status_code == 403  # search only now
+        access = c.post(f"{BASE}/agents/access", json={"agent": "helper-bot"}, headers=admin).json()
+        assert access["groups"] == ["finance"] and access["scopes"] == ["cx:search"]
+        assert "finance" in {s["space_id"] for s in access["spaces"]}
 
 
 def test_the_event_stream_is_admin_only(cfg, dist, auth):

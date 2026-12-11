@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - An agent's page has tabs: Overview (its figures, its tokens and its daily token limit), Permissions and access, and
   Memories. Its working tokens can be revoked there, and forgetting all its memories is only at the top of the page.
+- An agent's permissions and groups can be changed on its Permissions and access tab. Saving revokes its working
+  tokens and issues one new token, shown once; an agent created at your identity provider changes at once, keeping its
+  token. `PUT /admin/console/agents/grant`.
+- The tab lists only the spaces the agent can use, read or read and write, and previews them as groups are edited.
+  Document counts and searching as the agent are gone; `POST /admin/console/agents/access` no longer takes `query`.
 
 ## [0.2.6] - 2026-12-11
 

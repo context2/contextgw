@@ -4,7 +4,6 @@ guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is 
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
 import asyncio
-import copy
 import importlib
 import importlib.metadata
 import importlib.util
@@ -36,7 +35,6 @@ from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity, idp
 from contextgw.guardrails.content import guard
-from contextgw.guardrails.request import RateLimiter
 from contextgw.providers.resilience import public_url
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
@@ -568,7 +566,16 @@ def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
 class AgentAccess(rq.Request):
     agent: str = Field(pattern=NAME)
     groups: list[Annotated[str, Field(pattern=NAME)]] | None = Field(None, max_length=20)  # none: its tokens' groups
-    query: str | None = Field(None, max_length=500)  # also search as the agent
+
+
+Scope = Literal["cx:search", "cx:read", "cx:write", "cx:spaces", "cx:admin", "cx:*"]
+
+
+class AgentGrant(rq.Request):
+    agent: str = Field(pattern=NAME)
+    groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
+    scopes: list[Scope] = Field(default_factory=list, max_length=6)  # none: search, read and write
+    ttl_hours: int = Field(24, ge=1, le=8760)  # for a token issued here
 
 
 DEFAULT_PERMISSIONS = ["cx:search", "cx:read", "cx:write"]  # what a token with no permissions set may do
@@ -606,30 +613,43 @@ def permissions(ctx: Context, agent: str) -> list[str] | None:
 
 @operation(AgentAccess)
 def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
-    """What an agent may read and write, space by space, with the groups its tokens carry or those given; with a
-    query, what a search as the agent returns. The search spends none of its quota and is audited as this call."""
+    """What an agent may do: its permissions and groups, as its newest working token carries them, and the spaces
+    it may read, and write, with those groups or the ones given."""
     ctx.require_admin(p)
+    tokens = sorted(_working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
     groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
     who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)))
     listed = []
     for space_id, space in ctx.cfg.spaces.items():
-        read = ctx.policy.allows(who, space_id, "read")
-        documents = {c.document_id for c in ctx.store.chunks([space_id], who.sets())} if read else set()
-        listed.append({"space_id": space_id, "name": space.name, "read": read,
-                       "write": read and ctx.policy.allows(who, space_id, "write"), "document_count": len(documents)})
-    out = {"agent": req.agent, "groups": groups, "spaces": listed, "permissions": permissions(ctx, req.agent)}
-    if req.query:
-        trial = copy.copy(ctx)
-        trial.limiter, trial.cache = RateLimiter(), None
-        trial._audit = lambda *args, **kwargs: None
-        try:
-            found = trial.search(who, {"query": req.query, "top_k": 5})["results"]
-        except ContextgwError as e:
-            return out | {"search": {"error": e.message, "results": []}}
-        out["search"] = {"error": None, "results": [
-            {"document_id": r["document_id"], "space_id": r["space_id"], "score": r["score"],
-             "title": r["metadata"].get("title") or r["document_id"]} for r in found]}
-    return out
+        if ctx.policy.allows(who, space_id, "read"):
+            listed.append({"space_id": space_id, "name": space.name,
+                           "write": ctx.policy.allows(who, space_id, "write")})
+    return {"agent": req.agent, "groups": groups, "scopes": tokens[0].get("scopes", []) if tokens else [],
+            "permissions": permissions(ctx, req.agent), "tokens": len(tokens),
+            "editable": bool(tokens) or local_keys(ctx.cfg), "spaces": listed}
+
+
+@operation(AgentGrant)
+def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
+    """Change what an agent may do. An agent created at the identity provider changes at once, since the gateway
+    keeps its groups and permissions; tokens issued here carry them, so they are revoked and one new token is issued,
+    shown once."""
+    ctx.require_admin(p)
+    changed = idp.regrant(ctx.cfg, req.agent, req.groups, req.scopes) if idp.trusted(ctx.cfg) else 0
+    local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
+             and not e["revoked_at"] and e["expires_at"] > time.time()} if local_keys(ctx.cfg) else {}
+    out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": changed}
+    if not local and changed:
+        return out
+    if not local_keys(ctx.cfg):
+        raise ContextgwError("invalid_request", f"{req.agent} has no token here to change; issue it one from your "
+                             "identity provider")
+    newest = max(local.values(), key=lambda e: e["issued_at"], default={})
+    made = _issue(ctx, req.agent, req.groups, newest.get("act"), req.ttl_hours, renews=next(iter(local), None),
+                  scopes=req.scopes)
+    for jti in local:
+        identity.revoke(_issued(ctx), jti)
+    return out | {"token": made["token"], "id": made["id"], "expires_in": made["expires_in"]}
 
 
 # Console sign-in: the token lives in an HttpOnly cookie, out of reach of page scripts
@@ -926,6 +946,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.post("/agents/access")
     def agent_access(p: P, req: AgentAccess):
         return console_agent_access(ctx, p, req)
+
+    @api.put("/agents/grant")
+    def agent_grant(p: P, req: AgentGrant):
+        return console_agent_grant(ctx, p, req)
 
     @api.put("/agents/limit")
     def agent_limit(p: P, req: runtime.AgentLimit):
