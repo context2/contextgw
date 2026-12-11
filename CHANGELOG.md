@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-12
+
+### Changed
+- The console's Tables page puts the tables in a column beside the query and its rows, and shows a scanning line while a query runs.
+- The scanning rule under page titles keeps a faint line of characters instead of bare dots.
+
 ## [0.3.4] - 2026-12-12
 
 ### Changed
@@ -645,7 +651,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/context2/contextgw/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/context2/contextgw/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/context2/contextgw/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/context2/contextgw/compare/v0.3.1...v0.3.2

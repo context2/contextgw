@@ -820,3 +820,14 @@ svg[stroke='currentColor'] {
 }
 
 .mantine-SegmentedControl-root { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+
+/* Tables: the tables on the left as a column of cards, the query and its rows beside them */
+.bench { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.bench[data-solo] { grid-template-columns: minmax(0, 1fr); }
+.bench > * { min-width: 0; }
+.bench-main { display: flex; flex-direction: column; gap: 20px; }
+.bench .cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.bench .toolbar > * { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.bench .toolbar > .seg, .bench .toolbar > :last-child:not(:first-child) { flex: 0 1 auto; }
+.query-running { font-size: 11px; opacity: 0.9; }
+@media (max-width: 1000px) { .bench { grid-template-columns: minmax(0, 1fr); } }

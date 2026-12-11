@@ -4,6 +4,7 @@ import { Play } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { api, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, ViewSwitch, useGo, useListing } from '../ui';
+import { AsciiField } from '../ui/Ascii';
 import { SkeletonTableCards } from '../ui/Skeletons';
 
 interface TableInfo { table: string; space_id: string; document_id?: string; columns: { name: string; example?: string }[] }
@@ -52,6 +53,7 @@ export default function TablesPage() {
 
   return (
     <Page title="Tables" description="CSV files in your spaces as read-only SQL tables, filtered to what you may read.">
+      <div className="bench" data-solo={tables.length === 0 || undefined}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: tables.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search tables and columns"
         toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
@@ -81,6 +83,7 @@ export default function TablesPage() {
           </div>
         )}
       </ListShell>
+      <div className="bench-main">
       {tables.length > 0 && (
         <Section title="Query" actions={
           <SegmentedControl value={tab} onChange={(v) => { setTab(v as 'sql' | 'ask'); setOut(null); setError(''); }}
@@ -91,9 +94,10 @@ export default function TablesPage() {
               <Textarea value={text} onChange={(e) => setText(e.currentTarget.value)} autosize minRows={tab === 'sql' ? 3 : 1}
                 aria-label={tab === 'sql' ? 'SQL' : 'Question'}
                 placeholder={tab === 'sql' ? 'SELECT … FROM …' : 'Which release had the most incidents?'}
-                description={tab === 'sql' ? 'One read-only SELECT. Click a table above to start.' : 'An LLM writes the SQL from the visible tables. Needs a provider on Models.'}
+                description={tab === 'sql' ? 'One read-only SELECT. Click a table to start.' : 'An LLM writes the SQL from the visible tables. Needs a provider on Models.'}
                 styles={tab === 'sql' ? { input: { fontFamily: 'var(--mantine-font-family-monospace)' } } : undefined} />
               <Group><Button type="submit" disabled={!text.trim()} loading={running} leftSection={<Play size={13} />}>Run</Button></Group>
+              {running && <AsciiField className="query-running" cols={90} rows={1} variant="scan" fps={16} />}
             </Stack>
           </form>
         </Section>
@@ -117,6 +121,8 @@ export default function TablesPage() {
           <Text size="xs" c="dimmed">{out.rows.length} {out.rows.length === 1 ? 'row' : 'rows'}{out.truncated ? ', truncated' : ''}</Text>
         </Stack>
       )}
+      </div>
+      </div>
     </Page>
   );
 }

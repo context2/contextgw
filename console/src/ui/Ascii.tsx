@@ -30,7 +30,7 @@ function frame(variant: AsciiVariant, cols: number, rows: number, t: number, see
       } else if (variant === 'scan') {
         const head = (t * 18) % (cols + 40) - 20;
         const d = head - x;
-        v = d >= 0 && d < 24 ? 1 - d / 24 : 0.06 + 0.05 * Math.sin(x * 0.4 + t);
+        v = d >= 0 && d < 24 ? 1 - d / 24 : 0.2 + 0.06 * Math.sin(x * 0.4 + t);
       } else if (variant === 'stars') {
         const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
         const phase = n - Math.floor(n);
