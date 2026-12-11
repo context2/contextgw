@@ -295,7 +295,6 @@ body {
 .rows .row + .row { border-top: 1px solid var(--app-border); }
 .rows .row:first-child { padding-top: 0; }
 .rows .row:last-child { padding-bottom: 0; }
-.ops .op { padding: 16px; border-bottom: 1px solid var(--app-border); border-right: 1px solid var(--app-border); }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0; font-size: 13px; }
 .kv dt { color: var(--app-muted); }
 .kv dd { margin: 0; word-break: break-all; }

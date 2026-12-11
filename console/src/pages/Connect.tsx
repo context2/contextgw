@@ -13,16 +13,6 @@ type Issued = { token: string; subject: string; groups: string[]; act: string | 
 const BELOW = ['label', 'input', 'description', 'error'] as const;
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
 
-const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
-  { title: 'Search', text: 'Ranked, cited passages across readable spaces.', tools: ['search'] },
-  { title: 'Fetch', text: 'A whole document by ID, after guardrails.', tools: ['fetch_document'] },
-  { title: 'Spaces', text: 'The spaces the caller may read.', tools: ['list_spaces'] },
-  { title: 'Related', text: 'Documents linked from a passage.', tools: ['get_related'] },
-  { title: 'Memory', text: 'Per agent and user memories.', tools: ['remember', 'recall', 'forget'] },
-  { title: 'Tables', text: 'Read-only SQL or questions over CSV tables.', tools: ['query_table', 'ask_table'] },
-  { title: 'Create spaces', text: 'Create spaces and connect sources, with its permission.', tools: ['create_space', 'connect_source', 'disconnect_source', 'test_source', 'list_sources', 'sync_space'] },
-];
-
 const WAYS = [
   { id: 'mcp', icon: SiModelcontextprotocol, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: TbApi, title: 'REST', text: 'Services and scripts' },
   { id: 'gateway', icon: Network, title: 'AI Gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: A2AMark, title: 'A2A', text: 'Agent to agent' },
@@ -55,20 +45,6 @@ export default function Connect() {
 
       <Section title="2. Connect" description="Every way returns the same permission-filtered, cited results.">
         <Ways origin={origin} token={issued?.token} />
-      </Section>
-
-      <Section title="What agents can do" description="Each call returns only what the token may read, and is audited.">
-        <div className="table-wrap">
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing={0} className="ops">
-            {OPERATIONS.map((op) => (
-              <div key={op.title} className="op">
-                <Text size="sm" fw={500}>{op.title}</Text>
-                <Text size="xs" c="dimmed" mb={8}>{op.text}</Text>
-                <Group gap={4}>{op.tools.map((t) => <Code key={t}>{t}</Code>)}</Group>
-              </div>
-            ))}
-          </SimpleGrid>
-        </div>
       </Section>
     </Page>
   );

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The console's Tables page puts the tables in a column beside the query and its rows, and shows a scanning line while a query runs.
 - The scanning rule under page titles keeps a faint line of characters instead of bare dots.
+- The console's Connect page no longer lists "What agents can do"; the permissions step already names each operation.
 
 ## [0.3.4] - 2026-12-12
 
