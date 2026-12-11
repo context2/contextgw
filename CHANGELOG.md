@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.20] - 2026-12-12
+
+### Changed
+- The console's Tables page follows the other pages: a search and Cards or Table switch over the list, then a Query
+  section and a Results section, like Spaces and Agents, in place of the two-pane workbench.
+
 ## [0.3.19] - 2026-12-12
 
 ### Fixed
@@ -740,7 +746,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.19...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.20...HEAD
+[0.3.20]: https://github.com/context2/contextgw/compare/v0.3.19...v0.3.20
 [0.3.19]: https://github.com/context2/contextgw/compare/v0.3.18...v0.3.19
 [0.3.18]: https://github.com/context2/contextgw/compare/v0.3.17...v0.3.18
 [0.3.17]: https://github.com/context2/contextgw/compare/v0.3.16...v0.3.17

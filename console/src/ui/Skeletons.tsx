@@ -259,21 +259,21 @@ export function SkeletonAgentCards({ count = 6 }: { count?: number }) {
   );
 }
 
-/** The Tables workbench: the tree of tables on the left, the editor and its empty result on the right. */
-export function SkeletonWorkbench() {
+/** The Tables cards: the table name, its space and column count, then its columns as chips. */
+export function SkeletonTableCards({ count = 3 }: { count?: number }) {
   return (
-    <Busy className="wb skel-wb">
-      <div className="wb-side">
-        <div className="skel-row" style={{ justifyContent: 'space-between' }}><Skeleton height={8} width={56} /><Skeleton height={14} width={22} /></div>
-        {[0, 1, 2, 3].map((n) => <Skeleton key={n} height={LINE} width={n === 0 ? '84%' : `${46 + n * 8}%`} ml={n === 0 ? 0 : 18} />)}
-      </div>
-      <div className="wb-main">
-        <div className="wb-bar"><Skeleton height={26} width={84} /><Skeleton height={8} width={150} /></div>
-        <div className="skel-text" style={{ padding: 16, flex: 'none' }}>
-          <Skeleton height={LINE} width="62%" /><Skeleton height={LINE} width="44%" /><Skeleton height={LINE} width="52%" />
+    <Busy className="cards">
+      {Array.from({ length: count }, (_, n) => (
+        <div key={n} className="card">
+          <div className="card-body">
+            <Skeleton height={12} width={WIDTHS[n % WIDTHS.length]} maw={200} radius="xl" />
+            <Skeleton height={8} width={SHORT[n % SHORT.length]} radius="xl" />
+          </div>
+          <div className="skel-row" style={{ gap: 6, padding: '0 18px 16px', flexWrap: 'wrap' }}>
+            {[54, 40, 62, 48, 70].map((w, i) => <Skeleton key={i} height={20} width={w} radius={6} />)}
+          </div>
         </div>
-        <div style={{ padding: '0 16px 16px' }}><Skeleton height={26} width={64} /></div>
-      </div>
+      ))}
     </Busy>
   );
 }

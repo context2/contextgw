@@ -812,38 +812,7 @@ svg[stroke='currentColor'] {
 
 .mantine-SegmentedControl-root { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
-/* Tables: one workbench, the tables and their columns as a tree on the left, the query and its rows on the right */
-.wb { display: grid; grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
-.wb-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-right: 1px solid var(--app-border); }
-.wb-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--app-muted); }
-.wb-n { padding: 0 6px; border-radius: 999px; background: var(--btn-hover); }
-.wb-tree, .wb-cols { margin: 0; padding: 0; list-style: none; font-family: var(--mantine-font-family-monospace); font-size: 12.5px; }
-.wb-cols { margin: 2px 0 6px 10px; }
-.wb-table, .wb-col { display: flex; align-items: baseline; gap: 8px; width: 100%; min-width: 0; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--app-title); font: inherit; text-align: left; cursor: pointer; }
-.wb-table:hover, .wb-col:hover { background: var(--btn-hover); }
-.wb-table[data-open] { background: color-mix(in srgb, var(--pi-from) 10%, transparent); font-weight: 600; }
-.wb-table > span, .wb-col > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-tree i, .wb-col i { flex-shrink: 0; font-style: normal; color: var(--app-muted); }
-.wb-col { color: var(--app-muted); }
-.wb-col em { margin-left: auto; padding-left: 8px; overflow: hidden; max-width: 7em; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-style: normal; opacity: 0.7; }
-.wb-none { padding: 8px; color: var(--app-muted); }
-.wb-main { display: flex; flex-direction: column; min-width: 0; }
-.wb-form { display: flex; flex-direction: column; }
-.wb-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--app-border); }
-.wb-hint { font-size: 12px; color: var(--app-muted); }
-.wb-editor { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 6px; }
-.wb-editor > .mantine-InputWrapper-root { flex: 1; min-width: 0; }
-.wb-prompt { padding-top: 2px; font-family: var(--mantine-font-family-monospace); font-size: 13px; color: var(--pi-from); }
-.wb-editor textarea { padding: 0; font-size: 13.5px; line-height: 1.55; }
-.wb-run { display: flex; align-items: center; gap: 12px; padding: 6px 16px 16px; }
-.wb-keys { font-family: var(--mantine-font-family-monospace); font-size: 11px; color: var(--app-muted); }
-.wb-out { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-top: 1px solid var(--app-border); }
-.wb-out .table-wrap { border-radius: var(--radius-control); }
-.wb-out .table-wrap tbody td { height: 42px; }
-.wb-out .table-wrap thead th { height: 36px; }
-.wb-empty { margin: 0; padding: 28px 16px 36px; border-top: 1px solid var(--app-border); text-align: center; font-family: var(--mantine-font-family-monospace); font-size: 12px; color: var(--app-muted); }
 .query-running { font-size: 11px; opacity: 0.9; }
-@media (max-width: 800px) { .wb { grid-template-columns: minmax(0, 1fr); } .wb-side { border-right: 0; border-bottom: 1px solid var(--app-border); } }
 
 /* The token steps: no step indicator; the footer says which step it is, and the form is a two column grid with its action in a footer */
 .steps .mantine-Stepper-steps { display: none; }
@@ -856,7 +825,6 @@ svg[stroke='currentColor'] {
 
 /* Loading shapes: square bars, like characters, and round marks only where the real thing is round */
 .skel .mantine-Skeleton-root:not([style*="1000px"]) { border-radius: 4px !important; }
-.skel-wb .wb-side, .skel-wb .wb-main { min-height: 220px; }
 
 /* The token's permissions: one checkbox to a line, what it lets the agent do beneath */
 .perm-list { border: 1px solid var(--app-border); border-radius: var(--radius-control); }
