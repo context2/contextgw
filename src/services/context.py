@@ -53,6 +53,7 @@ HIDDEN_METADATA = ("content_hash", "context")  # internal to indexing, never ret
 
 # The policy decisions made while serving the current request, for its audit record.
 DECISIONS: ContextVar[list | None] = ContextVar("decisions", default=None)
+OVERRIDE: ContextVar[list | None] = ContextVar("override", default=None)  # an admin's own grant sets, to flag reads
 
 Hits = list[tuple[Chunk, float]]
 
@@ -195,7 +196,7 @@ class Context:
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
-                                   cfg.agent_tokens_per_day)
+                                   cfg.agent_tokens_per_day, cfg.agent_rate_per_minute)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
         self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states
@@ -213,14 +214,20 @@ class Context:
             decisions.append(decision)
 
     def _allows(self, p: Principal, space_id: str, action: str) -> bool:
-        admin = space_id in self.cfg.spaces and is_admin(p, self.cfg.admin)  # admins may read and write every space
-        allowed = admin or self.policy.allows(p, space_id, action)
+        allowed = self.policy.allows(p, space_id, action)
+        if not allowed and space_id in self.cfg.spaces and is_admin(p, self.cfg.admin):  # admins use every space
+            allowed = True
+            self._record((f"admin_override:{action}:{space_id}", True))
         self._record((f"{action}:{space_id}", allowed))
         return allowed
 
     def grants(self, p: Principal) -> list[list[str]]:
         """The grant sets a document's access list must match: none for an admin, who may read every document."""
-        return [] if is_admin(p, self.cfg.admin) else p.sets()
+        if not is_admin(p, self.cfg.admin):
+            OVERRIDE.set(None)
+            return p.sets()
+        OVERRIDE.set(p.sets())  # results its own grants would not reach are flagged admin_override
+        return []
 
     def readable(self, p: Principal) -> list[str]:
         return [sid for sid in self.cfg.spaces if self._allows(p, sid, "read")]
@@ -444,6 +451,7 @@ class Context:
     def ingest(self, p, req: rq.IngestRequest) -> dict:
         self._require_write(p, req.space_id)
         written = self.pipeline.push(req)
+        self.tables.keep(req.space_id, req.document_id, req.content if req.content_type == "text/csv" else None)
         return {"document_id": req.document_id, "space_id": req.space_id, "chunks": written}
 
     @operation(rq.DocumentRef)
@@ -455,6 +463,7 @@ class Context:
         self._require_write(p, space_id)
         with self.pipeline.lock:
             self.store.delete_document(space_id, req.document_id)
+        self.tables.keep(space_id, req.document_id, None)
         self._invalidate()
         return {"document_id": req.document_id, "space_id": space_id, "deleted": True}
 
@@ -702,6 +711,8 @@ class Context:
             content, flags, n = self._fit(content, flags, remaining)
             metadata, more = self._clean({k: v for k, v in chunk.metadata.items() if k not in HIDDEN_METADATA}, chain)
             flags = _merge_flags(flags, more)
+            if (own := OVERRIDE.get()) and not all(set(s) & set(chunk.acl.get("read", [])) for s in own):
+                flags = [*flags, "admin_override"]
             results.append({"chunk_id": chunk.chunk_id, "document_id": chunk.document_id,
                             "space_id": chunk.space_id, "content": content, "score": round(raw / top, 4),
                             "metadata": metadata, "highlights": highlights(query, content) if query else [],

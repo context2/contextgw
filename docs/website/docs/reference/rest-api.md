@@ -163,7 +163,8 @@ A token that is not an admin's changes only spaces it may write to.
 | POST | `/cx/v1/spaces/{space_id}/sources` | `source`; replaces a source of the same name |
 | DELETE | `/cx/v1/spaces/{space_id}/sources/{name}` | The source's type, or a JSON source's name |
 | POST | `/cx/v1/sources/test` | `source`; lists its first documents without saving it |
-| GET | `/cx/v1/spaces/{space_id}/sources` | Each source's name, type, where it reads from and who added it, never its credentials, and the last sync |
+| PATCH | `/cx/v1/spaces/{space_id}/sources/{name}` | `changes`: only the settings to change; a source values.yaml added is changed there |
+| GET | `/cx/v1/spaces/{space_id}/sources` | Each source's name, type, where it reads from and who added it, never its credentials, whether the space is syncing, and the last sync |
 | POST | `/cx/v1/spaces/{space_id}/sync` | `force=true` re-indexes unchanged documents; the sync runs in the background |
 
 ## Admin

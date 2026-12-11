@@ -6,6 +6,7 @@ import threading
 import time
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -378,6 +379,10 @@ def test_an_admin_reads_and_writes_every_space_and_document(sctx):
     push(sctx, DEV, "engineering", "staff-only", "Zebraquokka rota for the on-call staff", read=["group:security"])
     assert "staff-only" in docs(sctx.search(admin, {"query": "zebraquokka rota", "mode": "keyword"}))
     assert "staff-only" not in docs(sctx.search(DEV, {"query": "zebraquokka rota", "mode": "keyword"}))
+    found = sctx.search(admin, {"query": "zebraquokka rota", "mode": "keyword"})["results"]
+    assert "admin_override" in next(r for r in found if r["document_id"] == "staff-only")["flags"]
+    records = [json.loads(line) for line in Path(sctx.cfg.audit).read_text().splitlines()]
+    assert any(r["agent"] == "ops" and r.get("flags", {}).get("admin_override") for r in records)
     push(sctx, admin, "finance", "budget-note", "Quarterly budget note")
     limited = Principal("ops", None, ("group:admins",), ("cx:read",))  # a token limited away from admin is not one
     denied(lambda: sctx.search(limited, {"query": "budget", "spaces": ["finance"]}))

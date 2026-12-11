@@ -15,7 +15,8 @@ from contextgw.gateway.main import build_app
 
 TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
          "graph", "ingest", "delete_document", "remember", "recall", "forget",
-         "test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space"}
+         "test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space",
+         "update_source"}
 
 
 @pytest.fixture

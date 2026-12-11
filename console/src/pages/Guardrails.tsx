@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Badge, Button, Card, Drawer, Grid, Group, NumberInput, Stack, Switch, Text,
+  ActionIcon, Alert, Anchor, Badge, Button, Card, Drawer, Grid, Group, NumberInput, Stack, Switch, Text,
   TextInput, Textarea, Tooltip,
 } from '@mantine/core';
 import { Check, ChevronDown, ChevronUp, GripVertical, Lock, Pencil, Play, Plus, RotateCcw, Search, Trash } from '../icons';
@@ -33,6 +33,7 @@ export default function Guardrails({ id }: { id?: string }) {
   const [tab, setTab] = useState(id?.startsWith('edit:') ? id.slice(5) : id === 'add' ? 'content' : id || 'identity');
   const [editing, setEditing] = useState<string | null>(id?.startsWith('edit:') ? id.slice(5) : null);
   const [adding, setAdding] = useState(id === 'add');
+  const [trying, setTrying] = useState<GuardrailTemplate | null>(null);
 
   const saved = view.data?.active ?? [];
   const [chain, setChain] = useState<string[]>([]);
@@ -59,14 +60,14 @@ export default function Guardrails({ id }: { id?: string }) {
       {view.error && <ErrorBlock error={view.error} />}
       {!view.data ? (!view.error && <SkeletonCards count={3} />) : tab === 'content' ? (
         <Stack gap="xl">
-        <Templates templates={view.data.templates ?? []} saved={saved} onApplied={view.reload} />
+        <Templates templates={view.data.templates ?? []} saved={saved} onApplied={view.reload} onTry={setTrying} />
         <Grid gutter="xl" align="flex-start">
           <Grid.Col span={{ base: 12, lg: 7 }}>
             <ContentChain chain={chain} setChain={setChain} saved={saved} dirty={dirty} about={about}
               onAdd={() => setAdding(true)} onSaved={view.reload} />
           </Grid.Col>
           <Grid.Col span={{ base: 12, lg: 5 }} style={{ position: 'sticky', top: 16 }}>
-            <TryPanel chainSaved={saved.length} dirty={dirty} />
+            <TryPanel chainSaved={saved.length} dirty={dirty} trying={trying} onStopTrying={() => setTrying(null)} />
           </Grid.Col>
         </Grid>
         </Stack>
@@ -121,9 +122,23 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
 }
 
 // Ready-made chains for anyone who does not know where to start: pick the one that fits the data, apply it, adjust after
-function Templates({ templates, saved, onApplied }: { templates: GuardrailTemplate[]; saved: string[]; onApplied: () => void }) {
+function Templates({ templates, saved, onApplied, onTry }: {
+  templates: GuardrailTemplate[]; saved: string[]; onApplied: () => void; onTry: (t: GuardrailTemplate) => void;
+}) {
   const go = useGo();
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [title, setTitle] = useState('');
+  const [bestFor, setBestFor] = useState('');
+  const saveOwn = async () => {
+    const done = await notify(api('/admin/console/guardrails/templates', 'POST', { title: title.trim(), best_for: bestFor.trim(),
+      description: 'Saved from the gateway chain.', guardrails: saved }), `Saved ${title.trim()}`);
+    if (done) { setNaming(false); setTitle(''); setBestFor(''); onApplied(); }
+  };
+  const remove = (t: GuardrailTemplate) => setConfirm({
+    title: `Delete ${t.title}?`, label: 'Delete', danger: true, body: 'The template goes; the chain in use stays as it is.',
+    run: async () => { await notify(api(`/admin/console/guardrails/templates/${encodeURIComponent(t.id)}`, 'DELETE'), `Deleted ${t.title}`); onApplied(); },
+  });
   const inUse = (t: GuardrailTemplate) => JSON.stringify(t.guardrails) === JSON.stringify(saved);
   const apply = (t: GuardrailTemplate) => setConfirm({
     title: `Apply ${t.title}?`, label: 'Apply',
@@ -141,10 +156,24 @@ function Templates({ templates, saved, onApplied }: { templates: GuardrailTempla
   if (!templates.length) return null;
   return (
     <Stack gap="sm">
-      <div>
-        <Text fw={600}>Start from a template</Text>
-        <Text size="sm" c="dimmed">Not sure what to turn on? Pick the one that matches your data and apply it. You can change the chain after.</Text>
-      </div>
+      <Group justify="space-between" align="flex-start">
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <Text fw={600}>Start from a template</Text>
+          <Text size="sm" c="dimmed">Not sure what to turn on? Pick the one that matches your data, try it, then apply it. You can change the chain after.</Text>
+        </div>
+        <Button variant="default" leftSection={<Plus size={13} />} onClick={() => setNaming(true)}>Save the chain as a template</Button>
+      </Group>
+      {naming && (
+        <Card padding="md">
+          <Group align="flex-end" gap="sm">
+            <TextInput label="Name" placeholder="Our support chain" value={title} onChange={(e) => setTitle(e.currentTarget.value)} style={{ flex: 1, minWidth: 200 }} />
+            <TextInput label="Best for" placeholder="Support tickets" value={bestFor} onChange={(e) => setBestFor(e.currentTarget.value)} style={{ flex: 1, minWidth: 200 }} />
+            <Button disabled={!title.trim() || !saved.length} onClick={saveOwn}>Save</Button>
+            <Button variant="subtle" color="gray" onClick={() => setNaming(false)}>Cancel</Button>
+          </Group>
+          <Text size="xs" c="dimmed" mt={8}>Saves the chain as it is now, {saved.length} guardrails in this order.</Text>
+        </Card>
+      )}
       <div className="template-grid">
         {templates.map((t) => (
           <article key={t.id} className="beam guard-card template-card" data-on={inUse(t) || undefined}>
@@ -152,21 +181,39 @@ function Templates({ templates, saved, onApplied }: { templates: GuardrailTempla
               <Text fw={600}>{t.title}</Text>
               {inUse(t) ? <StatusBadge tone="success">In use</StatusBadge> : t.missing.length > 0 && <StatusBadge tone="warning">Needs a module</StatusBadge>}
             </Group>
-            <Text size="xs" c="dimmed" mt={2}>{t.best_for}</Text>
+            <Text size="xs" c="dimmed" mt={2}>{t.best_for || (t.custom ? 'Your own template' : '')}</Text>
             <Text size="sm" mt="sm">{t.description}</Text>
             <Group gap={4} mt="sm">{t.guardrails.map((g) => <Badge key={g} color="gray" variant="light">{displayName(g)}</Badge>)}</Group>
+            {!inUse(t) && <Difference template={t.guardrails} saved={saved} />}
             <Group gap="xs">
               {t.missing.length > 0 ? (
                 <Button size="xs" variant="default" onClick={() => go('marketplace')}>Install {t.missing.join(' and ')}</Button>
               ) : (
-                <Button size="xs" variant={inUse(t) ? 'default' : 'filled'} disabled={inUse(t)} onClick={() => apply(t)}>{inUse(t) ? 'Applied' : 'Apply'}</Button>
+                <>
+                  <Button size="xs" variant={inUse(t) ? 'default' : 'filled'} disabled={inUse(t)} onClick={() => apply(t)}>{inUse(t) ? 'Applied' : 'Apply'}</Button>
+                  {!inUse(t) && <Button size="xs" variant="default" leftSection={<Play size={12} />} onClick={() => onTry(t)}>Try</Button>}
+                </>
               )}
+              {t.custom && <Button size="xs" variant="subtle" color="gray" className="row-action-danger" ml="auto" onClick={() => remove(t)}>Delete</Button>}
             </Group>
           </article>
         ))}
       </div>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Stack>
+  );
+}
+
+// What applying a template changes: guardrails it adds and removes, against the chain in use
+function Difference({ template, saved }: { template: string[]; saved: string[] }) {
+  const added = template.filter((g) => !saved.includes(g));
+  const removed = saved.filter((g) => !template.includes(g));
+  if (!added.length && !removed.length) return <Text size="xs" c="dimmed" mt="sm">Same guardrails as now, in another order.</Text>;
+  return (
+    <Text size="xs" c="dimmed" mt="sm">
+      {added.length > 0 && <>Adds {added.map(displayName).join(', ')}. </>}
+      {removed.length > 0 && <>Removes {removed.map(displayName).join(', ')}.</>}
+    </Text>
   );
 }
 
@@ -303,7 +350,9 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
   );
 }
 
-function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean }) {
+function TryPanel({ chainSaved, dirty, trying, onStopTrying }: {
+  chainSaved: number; dirty: boolean; trying: GuardrailTemplate | null; onStopTrying: () => void;
+}) {
   const [text, setText] = useState(SAMPLE);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<{ text: string; flags: string[] } | null>(null);
@@ -312,7 +361,8 @@ function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean })
     setRunning(true);
     setError(null);
     try {
-      setResult(await api<{ text: string; flags: string[] }>('/admin/console/guardrails/try', 'POST', { text }));
+      setResult(await api<{ text: string; flags: string[] }>('/admin/console/guardrails/try', 'POST',
+        { text, guardrails: trying?.guardrails }));
     } catch (e) {
       setResult(null);
       setError((e as Error).message);
@@ -324,9 +374,14 @@ function TryPanel({ chainSaved, dirty }: { chainSaved: number; dirty: boolean })
       <Stack gap="md">
         <div>
           <Text size="sm" fw={600}>Test</Text>
-          <Text size="xs" c="dimmed">Runs the saved chain ({chainSaved === 1 ? '1 guardrail' : `${chainSaved} guardrails`})</Text>
+          {trying ? (
+            <Group gap={6}>
+              <Text size="xs" c="dimmed">Runs the {trying.title} template ({trying.guardrails.length} guardrails), not saved</Text>
+              <Anchor size="xs" component="button" type="button" onClick={() => { onStopTrying(); setResult(null); }}>Use the saved chain</Anchor>
+            </Group>
+          ) : <Text size="xs" c="dimmed">Runs the saved chain ({chainSaved === 1 ? '1 guardrail' : `${chainSaved} guardrails`})</Text>}
         </div>
-        {dirty && <Text size="xs" c="dimmed">Save the chain to test your changes.</Text>}
+        {dirty && !trying && <Text size="xs" c="dimmed">Save the chain to test your changes.</Text>}
         <Textarea autosize minRows={4} value={text} aria-label="Sample text" description="Ctrl or Cmd + Enter to run"
           styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 12 } }}
           onChange={(e) => setText(e.currentTarget.value)}

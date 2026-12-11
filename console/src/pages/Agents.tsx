@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Anchor, Button, Checkbox, Group, NumberInput, Progress, RingProgress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Tabs,
+  ActionIcon, Alert, Anchor, Badge, Button, Checkbox, Group, NumberInput, Progress, RingProgress, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Tabs,
   TagsInput, Text, Tooltip,
   UnstyledButton,
 } from '@mantine/core';
@@ -24,12 +24,15 @@ interface Agent {
   owners: { user: string | null; memories: Memory[] }[];
   source: 'idp' | null;
   token_limit: number | null;
+  rate_limit?: number | null;
+  idle?: boolean;
   permissions?: string[] | null;
 }
-interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number }
+interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number; rate_per_minute: number }
 interface Access {
   agent: string; groups: string[]; scopes: string[]; admin: boolean; permissions: string[] | null; tokens: number; editable: boolean;
-  spaces: { space_id: string; name: string; write: boolean }[];
+  spaces: { space_id: string; name: string; write: boolean; via: 'admin' | 'agent' | 'everyone' | 'group'; granted: boolean }[];
+  other_spaces: { space_id: string; name: string }[];
 }
 interface Granted { token: string | null; id?: string; expires_in?: number; revoked: string[]; updated: number }
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
@@ -78,7 +81,7 @@ function AgentList() {
 
   const columns: Column<Agent>[] = [
     { key: 'agent', title: 'Agent', sortable: true, render: (a) => (
-      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}</Group>
+      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}{a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}</Group>
     ) },
     { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
     { key: 'permissions', title: 'Permissions', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
@@ -152,6 +155,7 @@ function AgentList() {
                           <Orb name={a.agent} size={44} />
                           <Text fw={600} truncate>{a.agent}</Text>
                           {a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}
+                          {a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}
                         </Group>
                         {!!q && (
                           <RingProgress size={52} thickness={5} sections={[{ value: pct, color: pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue' }]}
@@ -223,10 +227,14 @@ function AgentView({ id }: { id: string }) {
                 <Section title="Tokens" description="Its tokens that still work. Revoking one refuses it from the next request on.">
                   <AgentTokens agent={id} onRevoked={view.refresh} />
                 </Section>
-                <Section title="Daily token limit" description="Tokens it may receive per day. No limit by default.">
-                  {agent ? <TokenLimit key={`${agent.agent}-${agent.token_limit}`} agent={agent} fallback={data?.tokens_per_day ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
+                <Section title="Limits" description="What it may use. No limit by default.">
+                  {agent ? <Limits key={`${agent.agent}-${agent.token_limit}-${agent.rate_limit}`} agent={agent} tokensDefault={data?.tokens_per_day ?? 0}
+                    rateDefault={data?.rate_per_minute ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
                 </Section>
               </SimpleGrid>
+              <Section title="Last 7 days" description="Requests it made each day, and how many were refused.">
+                <History agent={id} />
+              </Section>
             </>
           )}
           {tab === 'access' && (
@@ -294,7 +302,10 @@ function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => voi
         {mine.map((t) => (
           <li key={t.id}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <Group gap={6}><Permissions value={t.scopes ?? []} />{t.source === 'idp' && <IdpBadge />}</Group>
+              <Group gap={6}>
+                <Permissions value={t.scopes ?? []} />{t.source === 'idp' && <IdpBadge />}
+                {t.expires_at && t.expires_at * 1000 - Date.now() < 86_400_000 && <StatusBadge tone="warning">Expires soon</StatusBadge>}
+              </Group>
               <Meta items={[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
                 t.expires_at ? `expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'no expiry',
                 t.groups.length ? `groups ${t.groups.join(', ')}` : 'no groups']} />
@@ -308,48 +319,81 @@ function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => voi
   );
 }
 
-// The tokens one agent may receive per day: no limit by default, its own limit, or the gateway's default when one is set
-function TokenLimit({ agent, fallback, used, onSaved }: { agent: Agent; fallback: number; used: number; onSaved: () => void }) {
-  const own = agent.token_limit;
-  const quota = agent.usage.tokens_per_day;
-  const [mode, setMode] = useState<'none' | 'limit'>(own === null ? (fallback ? 'limit' : 'none') : own ? 'limit' : 'none');
-  const [amount, setAmount] = useState<number>(own || fallback || 100000);
-  const [busy, setBusy] = useState(false);
-  const save = async (tokens: number | null) => {
-    setBusy(true);
-    await notify(api('/admin/console/agents/limit', 'PUT', { agent: agent.agent, tokens_per_day: tokens }), 'Limit saved');
-    setBusy(false);
-    onSaved();
-  };
-  const changed = (mode === 'none' ? 0 : amount) !== (own ?? fallback);
+// One limit: no limit, its own, or the gateway's default when one is set; `value` is its own (null: the default)
+function LimitField({ label, unit, own, fallback, value, onChange }: {
+  label: string; unit: string; own: number | null; fallback: number; value: number | null; onChange: (v: number | null) => void;
+}) {
+  const mode = value === null ? 'default' : value === 0 ? 'none' : 'limit';
   return (
-    <Stack gap="sm">
-        <SegmentedControl size="xs" value={mode} onChange={(v) => setMode(v as 'none' | 'limit')} aria-label="Daily token limit"
-          data={[{ value: 'none', label: 'No limit' }, { value: 'limit', label: 'Limit' }]} />
-        {mode === 'limit' && (
-          <NumberInput size="xs" min={1} step={1000} thousandSeparator label="Tokens per day" value={amount}
-            onChange={(v) => setAmount(Math.max(1, Number(v) || 1))} />
-        )}
-        {!!quota && (
-          <>
-            <Progress value={Math.min(100, (used / quota) * 100)} size="sm" color={used >= quota ? 'red' : used >= quota * 0.8 ? 'yellow' : 'blue'} />
-            <p className="side-quiet">
-              {used.toLocaleString()} of {quota.toLocaleString()} tokens used{agent.usage.resets_at ? `, resets ${relativeTime(new Date(agent.usage.resets_at * 1000).toISOString())}` : ''}
-            </p>
-          </>
-        )}
-        <p className="side-quiet">{own === null ? (fallback ? `Follows the gateway's default of ${fallback.toLocaleString()} tokens.` : 'No limit, the default.') : 'Set for this agent.'}</p>
-        <Group gap="xs">
-          <Button size="xs" loading={busy} disabled={!changed} onClick={() => save(mode === 'none' ? 0 : amount)}>Save</Button>
-          {own !== null && <Button size="xs" variant="subtle" color="gray" disabled={busy} onClick={() => save(null)}>Use the default</Button>}
-        </Group>
+    <Stack gap={6}>
+      <Text size="sm" fw={500}>{label}</Text>
+      <SegmentedControl size="xs" value={mode} aria-label={label}
+        onChange={(v) => onChange(v === 'default' ? null : v === 'none' ? 0 : own || fallback || 1000)}
+        data={[{ value: 'default', label: fallback ? `Default (${fallback.toLocaleString()})` : 'Default (no limit)' }, { value: 'none', label: 'No limit' }, { value: 'limit', label: 'Its own' }]} />
+      {mode === 'limit' && (
+        <NumberInput size="xs" min={1} thousandSeparator suffix={` ${unit}`} value={value ?? 1} aria-label={`${label} value`}
+          onChange={(v) => onChange(Math.max(1, Number(v) || 1))} />
+      )}
     </Stack>
   );
 }
 
-// What the agent may do and the spaces it can use; saving reissues its token, or changes an identity provider agent at once
+// Its daily tokens and requests per minute, each its own, none, or the gateway's default
+function Limits({ agent, tokensDefault, rateDefault, used, onSaved }: {
+  agent: Agent; tokensDefault: number; rateDefault: number; used: number; onSaved: () => void;
+}) {
+  const [tokens, setTokens] = useState<number | null>(agent.token_limit);
+  const [rate, setRate] = useState<number | null>(agent.rate_limit ?? null);
+  const [busy, setBusy] = useState(false);
+  const quota = agent.usage.tokens_per_day;
+  const changed = tokens !== agent.token_limit || rate !== (agent.rate_limit ?? null);
+  const save = async () => {
+    setBusy(true);
+    await notify(api('/admin/console/agents/limit', 'PUT', { agent: agent.agent, tokens_per_day: tokens, rate_per_minute: rate }), 'Limits saved');
+    setBusy(false);
+    onSaved();
+  };
+  return (
+    <Stack gap="md">
+      <LimitField label="Tokens per day" unit="tokens" own={agent.token_limit} fallback={tokensDefault} value={tokens} onChange={setTokens} />
+      {!!quota && (
+        <div>
+          <Progress value={Math.min(100, (used / quota) * 100)} size="sm" color={used >= quota ? 'red' : used >= quota * 0.8 ? 'yellow' : 'blue'} />
+          <p className="side-quiet" style={{ marginTop: 6 }}>
+            {used.toLocaleString()} of {quota.toLocaleString()} tokens used today{agent.usage.resets_at ? `, resets ${relativeTime(new Date(agent.usage.resets_at * 1000).toISOString())}` : ''}
+          </p>
+        </div>
+      )}
+      <LimitField label="Requests per minute" unit="requests" own={agent.rate_limit ?? null} fallback={rateDefault} value={rate} onChange={setRate} />
+      <Group><Button size="xs" loading={busy} disabled={!changed} onClick={save}>Save limits</Button></Group>
+    </Stack>
+  );
+}
+
+// Requests per day for the last week, from the audit log, refused ones shaded
+function History({ agent }: { agent: string }) {
+  const view = useApi<{ days: { day: string; requests: number; refused: number }[] }>(`/admin/console/agents/${encodeURIComponent(agent)}/history`);
+  if (view.error) return <ErrorBlock error={view.error} />;
+  if (!view.data) return <Skeleton height={120} />;
+  const peak = Math.max(1, ...view.data.days.map((d) => d.requests));
+  return (
+    <div className="history" role="img" aria-label={view.data.days.map((d) => `${d.day}: ${d.requests} requests, ${d.refused} refused`).join('; ')}>
+      {view.data.days.map((d) => (
+        <div key={d.day} className="history-day">
+          <span className="tabular history-count">{d.requests.toLocaleString()}</span>
+          <i style={{ height: `${(d.requests / peak) * 100}%` }}><u style={{ height: d.requests ? `${(d.refused / d.requests) * 100}%` : 0 }} /></i>
+          <span className="history-label">{new Date(`${d.day}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' })}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// What the agent may do and the spaces it can use. Permissions and groups ride on its token, so saving them reissues it
+// (an identity provider agent changes at once); a space can also be granted to it by name, which needs no new token.
 function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => void }) {
-  const [access, setAccess] = useState<Access | null>(null);
+  const [base, setBase] = useState<Access | null>(null);  // as it is now
+  const [preview, setPreview] = useState<Access | null>(null);  // with the groups being edited
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<string[]>([]);
   const [scopes, setScopes] = useState<string[]>([]);
@@ -357,32 +401,55 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<Granted | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const load = (draft?: string[]) => api<Access>('/admin/console/agents/access', 'POST', { agent, groups: draft }).then((a) => {
-    setAccess(a);
-    if (!draft) { setGroups(a.groups); setScopes(a.scopes); }
-  }, (e: Error) => setError(e.message));
-  useEffect(() => { void load(); }, [agent]);
-  const editGroups = (next: string[]) => { setGroups(next); void load(next); };
+  const [adding, setAdding] = useState<{ space: string | null; access: string }>({ space: null, access: 'read' });
+  const ask = (draft?: string[]) => api<Access>('/admin/console/agents/access', 'POST', { agent, groups: draft });
+  const load = () => ask().then((a) => { setBase(a); setPreview(a); setGroups(a.groups); setScopes(a.scopes); }, (e: Error) => setError(e.message));
+  useEffect(() => { void load(); }, [agent]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const editGroups = (next: string[]) => { setGroups(next); ask(next).then(setPreview, () => undefined); };
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-  const changed = !!access && (!same(groups, access.groups) || !same(scopes, access.scopes));
+  const changed = !!base && (!same(groups, base.groups) || !same(scopes, base.scopes));
   const self = session.claims().jti ?? null;
-  const save = () => setConfirm({
-    title: 'Change permissions?', label: 'Save', danger: false,
-    body: access?.tokens ? `${agent}'s working tokens are revoked and one new token is issued with these permissions and groups. Agents created at your identity provider change at once, with no new token.`
-      : `A new token is issued for ${agent} with these permissions and groups.`,
-    run: async () => {
-      setBusy(true);
-      const done = await notify(api<Granted>('/admin/console/agents/grant', 'PUT', { agent, groups, scopes, ttl_hours: Number(hours) }), `Permissions changed for ${agent}`);
-      setBusy(false);
-      if (!done) return;
-      if (self && done.revoked.includes(self)) { session.signOut(); return; }
-      setIssued(done);
-      onChanged();
-      void load();
-    },
-  });
+  const label = (scope: string) => PERMISSIONS.find((x) => x.value === scope)?.label ?? scope;
+  const save = () => {
+    if (!base || !preview) return;
+    const names = (xs: { name: string }[]) => xs.map((x) => x.name);
+    const lines = [
+      ...scopes.filter((x) => !base.scopes.includes(x)).map((x) => `Gains the ${label(x)} permission`),
+      ...base.scopes.filter((x) => !scopes.includes(x)).map((x) => `Loses the ${label(x)} permission`),
+      ...groups.filter((g) => !base.groups.includes(g)).map((g) => `Joins group ${g}`),
+      ...base.groups.filter((g) => !groups.includes(g)).map((g) => `Leaves group ${g}`),
+      ...names(preview.spaces.filter((x) => !base.spaces.some((b) => b.space_id === x.space_id))).map((n) => `Can now use ${n}`),
+      ...names(base.spaces.filter((x) => !preview.spaces.some((b) => b.space_id === x.space_id))).map((n) => `Can no longer use ${n}`),
+    ];
+    setConfirm({
+      title: 'Change permissions?', label: 'Save and reissue',
+      body: (
+        <Stack gap="xs">
+          <ul className="change-list">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          <Text size="sm" c="dimmed">{base.tokens ? `Its ${base.tokens === 1 ? 'token is' : `${base.tokens} tokens are`} revoked and one new token is issued. An agent at your identity provider changes at once and keeps its token.`
+            : `A new token is issued for ${agent}.`}</Text>
+        </Stack>
+      ),
+      run: async () => {
+        setBusy(true);
+        const done = await notify(api<Granted>('/admin/console/agents/grant', 'PUT', { agent, groups, scopes, ttl_hours: Number(hours) }), `Permissions changed for ${agent}`);
+        setBusy(false);
+        if (!done) return;
+        if (self && done.revoked.includes(self)) { session.signOut(); return; }
+        setIssued(done);
+        onChanged();
+        void load();
+      },
+    });
+  };
+  const grant = async (space: string, access: string) => {
+    const done = await notify(api('/admin/console/agents/space', 'PUT', { agent, space_id: space, access }),
+      access === 'none' ? 'Access removed' : 'Access given');
+    if (done) { setAdding({ space: null, access: 'read' }); void load(); }
+  };
   if (error) return <ErrorBlock error={error} />;
-  if (!access) return <Skeleton height={240} />;
+  if (!base || !preview) return <Skeleton height={240} />;
+  const VIA: Record<string, string> = { admin: 'as an admin', agent: 'granted by name', everyone: 'open to everyone', group: 'through its groups' };
   return (
     <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
       <Section title="Permissions" description="What it may do, and the groups that decide its spaces. Saving issues it a new token.">
@@ -399,7 +466,7 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
             description="Spaces that grant group:<name> become readable" />
           <Select label="New token valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} maw={240}
             description="For a token issued by this gateway" />
-          <Group><Button loading={busy} disabled={!changed || !access.editable} onClick={save}>Save and reissue token</Button></Group>
+          <Group><Button loading={busy} disabled={!changed || !base.editable} onClick={save}>Save and reissue token</Button></Group>
           {issued?.token && (
             <Stack gap="sm">
               <Alert color="blue" variant="light" title={`New token for ${agent}`}>
@@ -411,17 +478,34 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
           {issued && !issued.token && <Text size="sm" c="dimmed">Changed at your identity provider's agent; its token works as before, with the new permissions.</Text>}
         </Stack>
       </Section>
-      <Section title="Spaces it can use" description={access.admin ? 'An admin: it may read and write every space and every document.' : changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
-        {access.spaces.length === 0 ? <p className="side-quiet">No space grants it access. Add a group a space grants, or grant agent:{agent} on a space.</p> : (
-          <ul className="side-list">
-            {access.spaces.map((sp) => (
-              <li key={sp.space_id}>
-                <span className="side-path">{sp.name}</span>
-                <StatusBadge tone={sp.write ? 'success' : 'neutral'}>{sp.write ? 'Read and write' : 'Read'}</StatusBadge>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Section title="Spaces it can use" description={preview.admin ? 'An admin: it may read and write every space and every document.' : changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
+        <Stack gap="md">
+          {preview.spaces.length === 0 ? <p className="side-quiet">No space grants it access yet.</p> : (
+            <ul className="side-list">
+              {preview.spaces.map((sp) => (
+                <li key={sp.space_id}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Text size="sm">{sp.name}</Text>
+                    <Text size="xs" c="dimmed">{VIA[sp.via]}</Text>
+                  </div>
+                  <StatusBadge tone={sp.write ? 'success' : 'neutral'}>{sp.write ? 'Read and write' : 'Read'}</StatusBadge>
+                  {sp.granted && !changed && (
+                    <Button size="compact-xs" variant="subtle" color="gray" className="row-action-danger" onClick={() => grant(sp.space_id, 'none')}>Remove</Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!preview.admin && preview.other_spaces.length > 0 && !changed && (
+            <Group align="flex-end" gap="xs">
+              <Select label="Give it a space" placeholder="Choose a space" value={adding.space} style={{ flex: 1, minWidth: 180 }}
+                data={preview.other_spaces.map((sp) => ({ value: sp.space_id, label: sp.name }))} onChange={(v) => setAdding({ ...adding, space: v })} />
+              <Select aria-label="Access" value={adding.access} w={150} onChange={(v) => v && setAdding({ ...adding, access: v })}
+                data={[{ value: 'read', label: 'Read' }, { value: 'write', label: 'Read and write' }]} />
+              <Button variant="default" disabled={!adding.space} onClick={() => adding.space && grant(adding.space, adding.access)}>Give access</Button>
+            </Group>
+          )}
+        </Stack>
       </Section>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </SimpleGrid>

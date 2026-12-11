@@ -5,7 +5,7 @@ title: Tables
 CSV files in a space's `path` folder become read-only SQL tables, under the same access rules as their documents. They are also searchable as text, in row groups.
 
 :::note
-Only CSV files under a space's `path` become SQL tables. CSV files that arrive through `connectors`, uploads or push are searchable but have no table.
+CSV files under a space's `path`, and CSVs pushed with `ingest` and `content_type: text/csv`, become SQL tables. Pushing the document again replaces its table, and deleting it drops the table. CSV files that arrive through `connectors` or uploads are searchable but have no table.
 :::
 
 ## List tables

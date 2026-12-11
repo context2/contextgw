@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Anchor, Badge, Button, Group, Switch, Text, Tooltip } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Select, Switch, Text, Tooltip } from '@mantine/core';
 import { Lock, RotateCcw } from '../icons';
 import { useEffect, useState } from 'react';
 import { api, type Guardrails, type SpaceDetail, useApi } from '../api';
@@ -36,6 +36,13 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
     else setOn(value ? [...on, name] : on.filter((n) => n !== name));
   };
   const dirty = JSON.stringify([on, off]) !== JSON.stringify([savedOn, savedOff]);
+  const ready = (gateway.data.templates ?? []).filter((t) => !t.missing.length);
+  const applyTemplate = (id: string | null) => {  // the space runs the template's guardrails: extras turned on, the rest of the defaults off
+    const chosen = ready.find((t) => t.id === id);
+    if (!chosen) return;
+    setOn(chosen.guardrails.filter((n) => !defaults.includes(n)));
+    setOff(defaults.filter((n) => !chosen.guardrails.includes(n) && !LOCKED.includes(n)));
+  };
   const changed = off.length + on.length;
   const save = async () => {
     setSaving(true);
@@ -53,6 +60,8 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
       </>}
       actions={
         <Group gap={8}>
+          <Select placeholder="Apply a template" aria-label="Apply a template to this space" w={200} value={null}
+            data={ready.map((t) => ({ value: t.id, label: t.title }))} onChange={applyTemplate} />
           {changed > 0 && !dirty && (
             <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} onClick={() => { setOn([]); setOff([]); }}>
               Use defaults

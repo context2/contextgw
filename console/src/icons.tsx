@@ -28,6 +28,7 @@ import {
   PiGraphDuotone,
   PiInfoFill,
   PiWarningCircle,
+  PiLink,
   PiList,
   PiKeyDuotone,
   PiLockSimple,
@@ -75,6 +76,7 @@ export const Info = icon(PiInfoFill);
 export const AlertCircle = icon(PiWarningCircle);
 export const Menu2 = icon(PiList);
 export const KeyRound = icon(PiKeyDuotone);
+export const Link = icon(PiLink);
 export const Lock = icon(PiLockSimple);
 export const LogOut = icon(PiSignOut);
 export const Network = icon(PiGraphDuotone);

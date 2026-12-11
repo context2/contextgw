@@ -34,8 +34,9 @@ export function useModuleActions(reload: () => void) {
       const done = await moduleCall(path, body);
       if (done.restart_required) setRestart(true);
       const version = path === 'uninstall' ? '' : ` ${x.latest ?? ''}`.trimEnd();
+      const shared = Object.entries(done.shared ?? {}).map(([pkg, mod]) => `${pkg} (with ${mod})`);
       set(x.name, { kind: 'done', text: path === 'uninstall' ? 'Uninstalled'
-        : `${path === 'update' ? 'Updated' : 'Installed'}${version}${done.restart_required ? '. Restart the gateway to finish.' : ''}` });
+        : `${path === 'update' ? 'Updated' : 'Installed'}${version}${shared.length ? `, sharing ${shared.join(', ')}` : ''}${done.restart_required ? '. Restart the gateway to finish.' : ''}` });
     } catch (e) {
       set(x.name, { kind: 'error', text: (e as Error).message, path });
     } finally {

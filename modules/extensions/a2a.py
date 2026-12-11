@@ -20,9 +20,9 @@ def card(base_url: str) -> dict:
                     "description": "Answers with the most relevant cited passages the caller may read.",
                     "examples": ["How do I roll back a deployment?"]},
                    {"id": "spaces", "name": "Create spaces and connect sources", "tags": ["admin", "spaces"],
-                    "description": "A data part with `action` (create_space, connect_source, disconnect_source, "
-                                   "test_source, list_sources or sync_space) and that action's arguments. Needs an "
-                                   "admin or the cx:spaces permission.",
+                    "description": "A data part with `action` (create_space, connect_source, update_source, "
+                                   "disconnect_source, test_source, list_sources or sync_space) and that action's "
+                                   "arguments. Needs an admin or the cx:spaces permission.",
                     "examples": ['{"action": "connect_source", "space_id": "docs", "source": {"type": "github", '
                                  '"repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}']}],
     }
@@ -69,7 +69,8 @@ def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
 
 ACTIONS = {"create_space": "console_create_space", "connect_source": "console_connect_source",
            "disconnect_source": "console_disconnect_source", "test_source": "console_test_source",
-           "list_sources": "console_list_sources", "sync_space": "console_sync_space"}
+           "list_sources": "console_list_sources", "sync_space": "console_sync_space",
+           "update_source": "console_update_source"}
 
 
 def _act(ctx: Context, p: Principal, asked: dict, message: dict) -> dict:

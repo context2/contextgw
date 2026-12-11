@@ -146,20 +146,33 @@ def console_sync(ctx: Context, p, req: SyncNow) -> dict:
 LIMITS = "agent_limits"
 
 
+RATES = "agent_rates"
+
+
 class AgentLimit(rq.Request):
     agent: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._@-]{1,128}$")]
     tokens_per_day: int | None = Field(None, ge=0)  # none: the gateway's default; 0: no limit
+    rate_per_minute: int | None = Field(None, ge=0, le=100000)  # none: the gateway's default; 0: no limit
+
+
+def _set(limits: dict, agent: str, value: int | None) -> dict:
+    """A new dict, so a request mid-check sees one whole."""
+    return {a: n for a, n in {**limits, agent: value}.items() if n is not None}
 
 
 @operation(AgentLimit)
 def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
-    """Set the tokens an agent may receive per day, 0 for no limit, or none to follow the gateway's default."""
+    """Set the tokens an agent may receive per day and the requests it may make per minute: 0 for no limit, or none
+    to follow the gateway's default."""
     ctx.require_admin(p)
-    limits = {**ctx.cfg.agent_tokens_per_day, req.agent: req.tokens_per_day}
-    limits = {agent: n for agent, n in limits.items() if n is not None}
-    ctx.cfg.agent_tokens_per_day = ctx.limiter.per_agent = limits  # a new dict, so a request mid-check sees one whole
-    save_setting(ctx, LIMITS, limits)
-    return {"agent": req.agent, "tokens_per_day": req.tokens_per_day, "usage": ctx.limiter.usage(req.agent)}
+    tokens = _set(ctx.cfg.agent_tokens_per_day, req.agent, req.tokens_per_day)
+    rates = _set(ctx.cfg.agent_rate_per_minute, req.agent, req.rate_per_minute)
+    ctx.cfg.agent_tokens_per_day = ctx.limiter.per_agent = tokens
+    ctx.cfg.agent_rate_per_minute = ctx.limiter.rate_per_agent = rates
+    save_setting(ctx, LIMITS, tokens)
+    save_setting(ctx, RATES, rates)
+    return {"agent": req.agent, "tokens_per_day": req.tokens_per_day, "rate_per_minute": req.rate_per_minute,
+            "usage": ctx.limiter.usage(req.agent)}
 
 def _owner(chunk) -> list:
     return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user]
@@ -199,9 +212,11 @@ def console_agents(ctx: Context, p, req) -> dict:
                 for c in newest]})
         out.append({"agent": agent, "usage": ctx.limiter.usage(agent), "owners": owners,
                     "source": "idp" if agent in provisioned else None,
-                    "token_limit": ctx.cfg.agent_tokens_per_day.get(agent)})
+                    "token_limit": ctx.cfg.agent_tokens_per_day.get(agent),
+                    "rate_limit": ctx.cfg.agent_rate_per_minute.get(agent)})
     return {"agents": out, "memory_scope": ctx.cfg.memory_scope, "memory_ttl_days": ctx.cfg.memory_ttl_days,
-            "identity_provider": idp.name(ctx.cfg), "tokens_per_day": ctx.cfg.tokens_per_day}
+            "identity_provider": idp.name(ctx.cfg), "tokens_per_day": ctx.cfg.tokens_per_day,
+            "rate_per_minute": ctx.cfg.rate_per_minute}
 
 
 class ForgetMemories(rq.Request):
@@ -317,6 +332,8 @@ def preload(cfg: Config) -> None:
     settings = read_file(cfg.console_spaces_file).get("settings", {})
     if isinstance(settings.get(LIMITS), dict):
         cfg.agent_tokens_per_day = dict(settings[LIMITS])
+    if isinstance(settings.get(RATES), dict):
+        cfg.agent_rate_per_minute = dict(settings[RATES])
     saved = settings.get(KEY)
     if not saved:
         return

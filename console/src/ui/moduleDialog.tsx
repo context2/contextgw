@@ -4,5 +4,5 @@ import { api } from '../api';
 
 /** Calls the gateway and rejects with its message. */
 export async function moduleCall(path: 'install' | 'update' | 'uninstall', body: object) {
-  return api<{ restart_required?: boolean }>(`/admin/console/modules/${path}`, 'POST', body);
+  return api<{ restart_required?: boolean; shared?: Record<string, string> }>(`/admin/console/modules/${path}`, 'POST', body);
 }

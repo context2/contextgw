@@ -519,6 +519,56 @@ def test_changing_an_agents_permissions_reissues_its_token(cfg, dist, admin):
         assert "finance" in {s["space_id"] for s in access["spaces"]}
 
 
+def test_an_agent_is_managed_from_its_page(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        c.post(f"{BASE}/tokens", json={"subject": "quiet-bot", "groups": []}, headers=admin)
+        listed = {a["agent"]: a for a in c.get(f"{BASE}/agents", headers=admin).json()["agents"]}
+        assert listed["quiet-bot"]["idle"] is True  # a token, but no calls yet
+        before = c.post(f"{BASE}/agents/access", json={"agent": "quiet-bot"}, headers=admin).json()
+        assert "finance" in {s["space_id"] for s in before["other_spaces"]}
+        grant = {"agent": "quiet-bot", "space_id": "finance", "access": "read"}
+        c.put(f"{BASE}/agents/space", json=grant, headers=admin)
+        after = c.post(f"{BASE}/agents/access", json={"agent": "quiet-bot"}, headers=admin).json()
+        finance = next(s for s in after["spaces"] if s["space_id"] == "finance")
+        assert finance["via"] == "agent" and finance["granted"] and not finance["write"]
+        c.put(f"{BASE}/agents/space", json={**grant, "access": "none"}, headers=admin)
+        gone = c.post(f"{BASE}/agents/access", json={"agent": "quiet-bot"}, headers=admin).json()
+        assert "finance" not in {s["space_id"] for s in gone["spaces"]}
+        c.post("/cx/v1/search", json={"query": "deploy"}, headers=auth("dev-assistant", groups=["engineering"]))
+        days = c.get(f"{BASE}/agents/dev-assistant/history", headers=admin).json()["days"]
+        assert len(days) == 7 and days[-1]["requests"] >= 1
+        limits = {"agent": "dev-assistant", "tokens_per_day": None, "rate_per_minute": 30}
+        assert c.put(f"{BASE}/agents/limit", json=limits, headers=admin).json()["usage"]["rate_per_minute"] == 30
+
+
+def test_a_source_changes_without_sending_it_whole(cfg, docs_root):
+    boss = Principal("ops-bot", None, ("group:admins",))
+    (docs_root / "other").mkdir()
+    live = Context(replace(cfg, console_files_root=str(docs_root), console_spaces_file=str(docs_root.parent / "s.yaml"),
+                           console_uploads_dir=str(docs_root.parent / "uploads")), open_store(cfg))
+    spaces.console_create_space(live, boss, HANDBOOK)
+    spaces.console_update_source(live, boss, {"space_id": "handbook", "name": "files", "changes": {"path": "other"}})
+    assert spaces.stored_sources(live, "handbook") == [{"type": "files", "path": "other"}]
+    with pytest.raises(ContextgwError, match="type cannot change"):
+        spaces.console_update_source(live, boss, {"space_id": "handbook", "name": "files",
+                                                  "changes": {"type": "upload"}})
+    assert "syncing" in spaces.console_list_sources(live, boss, {"space_id": "handbook"})
+
+
+def test_own_guardrail_templates_are_saved_tried_and_deleted(cfg, dist, admin):
+    with app_for(cfg, dist) as c:
+        mine = {"title": "Support chain", "guardrails": ["secrets-redaction", "pii-redaction"]}
+        made = c.post(f"{BASE}/guardrails/templates", json=mine, headers=admin).json()
+        templates = {t["id"]: t for t in c.get(f"{BASE}/guardrails", headers=admin).json()["templates"]}
+        assert templates[made["id"]]["custom"] is True
+        bad = {"title": "No secrets", "guardrails": ["pii-redaction"]}
+        assert c.post(f"{BASE}/guardrails/templates", json=bad, headers=admin).status_code == 400
+        sample = {"text": "mail jane@example.com", "guardrails": mine["guardrails"]}
+        tried = c.post(f"{BASE}/guardrails/try", json=sample, headers=admin).json()
+        assert "jane@example.com" not in tried["text"]
+        assert c.delete(f"{BASE}/guardrails/templates/{made['id']}", headers=admin).json()["deleted"] is True
+
+
 def test_guardrail_templates_name_real_guardrails_and_the_modules_they_need(cfg, dist, admin):
     from contextgw.core import plugins
     with app_for(cfg, dist) as c:

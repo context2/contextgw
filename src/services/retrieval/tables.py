@@ -8,6 +8,7 @@ import sqlite3
 import time
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
@@ -50,16 +51,26 @@ class Tables:
     def __init__(self, cfg: Config, store: BaseStore):
         self.cfg = cfg
         self.store = store
+        self.pushed = Path(cfg.audit).parent / "tables"  # CSVs pushed with ingest, one folder per space
+
+    def keep(self, space_id: str, document_id: str, csv_text: str | None) -> None:
+        """Keep a pushed CSV as a table, or drop it when the document is no longer one."""
+        path = self.pushed / space_id / f"{quote(document_id, safe='')}.csv"
+        if csv_text is None:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(csv_text)
 
     def visible(self, spaces: list[str], principals: list[list[str]]) -> dict[str, tuple[str, str, Path]]:
-        """Table name -> (space, document, file), for each CSV file whose document the caller may read."""
+        """Table name -> (space, document, file), for each CSV file or pushed CSV whose document the caller may read."""
         found = {}
         for sid in spaces:
             root = self.cfg.spaces[sid].path
-            if not root:
-                continue
-            for f in sorted(Path(root).glob("**/*.csv")):
-                doc_id = f.relative_to(root).with_suffix("").as_posix()
+            files = [(f.relative_to(root).with_suffix("").as_posix(), f)
+                     for f in sorted(Path(root).glob("**/*.csv"))] if root else []
+            files += [(unquote(f.stem), f) for f in sorted((self.pushed / sid).glob("*.csv"))]  # pushed with ingest
+            for doc_id, f in files:
                 if self.store.chunks([sid], principals, document_id=doc_id):
                     found[table_name(sid, doc_id)] = (sid, doc_id, f)
         return found
