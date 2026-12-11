@@ -143,7 +143,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 export function Summary({ items }: { items: { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void }[] }) {
   return (
     <Card className="summary">
-      <h2 className="summary-title">Summary<AsciiField className="summary-bars" cols={18} rows={2} variant="bars" fps={10} /></h2>
+      <h2>Summary</h2>
       <div className="summary-row">
         {items.map((item) => (
           <div key={item.label} className="summary-item">

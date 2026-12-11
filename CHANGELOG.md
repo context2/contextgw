@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.26] - 2026-12-12
+
+### Fixed
+- Summary, chart and activity panels in the console use the same card background as every other card again;
+  an earlier release had dropped that rule.
+
+### Removed
+- The small row of moving characters beside "Summary" on Overview, Agents and Graph.
+
 ## [0.3.25] - 2026-12-12
 
 ### Changed
@@ -782,7 +791,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.25...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.26...HEAD
+[0.3.26]: https://github.com/context2/contextgw/compare/v0.3.25...v0.3.26
 [0.3.25]: https://github.com/context2/contextgw/compare/v0.3.24...v0.3.25
 [0.3.24]: https://github.com/context2/contextgw/compare/v0.3.23...v0.3.24
 [0.3.23]: https://github.com/context2/contextgw/compare/v0.3.22...v0.3.23
