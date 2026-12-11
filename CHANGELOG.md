@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-11
+
+### Fixed
+- On phones the page's rails close in and its padding halves, so content uses the width; titles are smaller, and the
+  token's permission cards and the operations grid fit.
+- Overview's ASCII banner stays inside its box instead of running past the page's edge.
+
+### Changed
+- The phone menu matches the console: the page's colour, group names in brackets in mono, rows a thumb tall with the
+  page you are on marked by the accent bar, and a hairline between groups.
+
+
 ## [0.2.8] - 2026-12-11
 
 ### Added
@@ -573,7 +585,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.8...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.9...HEAD
+[0.2.9]: https://github.com/context2/contextgw/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/context2/contextgw/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/context2/contextgw/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/context2/contextgw/compare/v0.2.5...v0.2.6

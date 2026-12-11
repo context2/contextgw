@@ -849,3 +849,40 @@ svg[stroke='currentColor']:not(.ascii-keep) {
 .grant-card { margin: 0 -1px -1px 0; padding: 16px; border: 1px solid var(--grid-line) !important; border-radius: 0 !important; background: transparent; }
 .grant-card[data-checked] { background: color-mix(in srgb, var(--pi-from) 7%, transparent); }
 .grant-card[data-disabled] { opacity: 0.55; }
+
+/* Phones: the rails close in, the padding halves, and the banner's field stays inside its box */
+.hero-ascii > * { min-width: 0; }
+.hero-ascii .ascii-field { overflow: hidden; }
+@media (max-width: 600px) {
+  .page { width: calc(100% - 16px); padding-bottom: 64px; }
+  .page > nav, .page-head, .page-tabs, .page-rule { padding-inline: 16px; }
+  .page > nav { padding-top: 18px; }
+  .page-head { padding-top: 18px; }
+  .page-head h1 { font-size: 28px; }
+  .page > .mantine-Stack-root { gap: 18px !important; }
+  .page > .mantine-Stack-root > * { padding: 18px 16px; }
+  .page > .mantine-Stack-root > .boxed > .section-head { padding: 16px 16px 12px; }
+  .page > .mantine-Stack-root > .boxed > .section-body { padding: 18px 16px; }
+  .ops .op { padding: 16px; border-right: 0 !important; }
+  .hero-ascii-text { padding: 18px 16px; }
+  .hero-ascii .ascii-field { padding: 12px 16px; font-size: 8px; }
+  .grant-card { padding: 14px; }
+}
+
+/* The phone menu, in the console's own look: the page's colour, bracketed group names in mono, rows a thumb tall
+   with the page you are on marked by the accent bar, and a hairline between groups */
+.menu-drawer { background: var(--app-surface) !important; }
+.menu-head { height: var(--app-topbar); box-sizing: border-box; padding: 0 12px 0 16px; border-bottom: 1px solid var(--grid-line); }
+.menu-group { padding: 10px 8px 8px; }
+.menu-group + .menu-group { border-top: 1px solid var(--grid-line); }
+.menu-group h3 { margin: 4px 10px 6px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; font-weight: 500; letter-spacing: 0.12em; }
+.menu-group h3::before { content: '[ '; }
+.menu-group h3::after { content: ' ]'; }
+.menu-item { position: relative; height: 44px; padding: 0 12px; border-radius: 8px; }
+.menu-item svg { width: 19px; height: 19px; flex-shrink: 0; }
+.menu-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); }
+.menu-item[aria-current='page']::before {
+  content: ''; position: absolute; left: -8px; top: 11px; bottom: 11px; width: 2px; border-radius: 0 2px 2px 0;
+  background: linear-gradient(var(--pi-from), var(--pi-to)); }
+.menu-item[aria-current='page'] .rail-icon { stroke: url(#rail-gradient); }
+.menu-button { border-radius: 8px !important; border: 1px solid var(--grid-line) !important; background: transparent !important; }
