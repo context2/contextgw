@@ -57,7 +57,7 @@ Every operation, including denials, appends one JSON line to `storage.audit` (de
  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7"}
 ```
 
-Records may also carry `flags` (counts) and `error` (the code). They never hold content, queries, tokens or error messages. `capabilities`, `health` and `usage` are not audited. Flags on chat replies appear as op `chat_reply`.
+Records may also carry `flags` (counts) and `error` (the code). `admin_override` counts results an admin received that its own grants would not have reached, and the record's `policy.allow` lists `admin_override:<action>:<space>` for each space an admin used only as an admin. They never hold content, queries, tokens or error messages. `capabilities`, `health` and `usage` are not audited. Flags on chat replies appear as op `chat_reply`.
 
 Query it, newest first:
 

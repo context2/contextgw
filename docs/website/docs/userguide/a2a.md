@@ -29,7 +29,7 @@ The text parts form the query. `params.metadata` takes optional `spaces` and `to
 ## Create spaces and connect sources
 
 A message with a data part that has an `action` runs it instead of a search: `create_space`, `connect_source`,
-`disconnect_source`, `test_source`, `list_sources` or `sync_space`, with the same arguments as the [MCP tools](mcp.md#tools). It needs an admin, or
+`update_source`, `disconnect_source`, `test_source`, `list_sources` or `sync_space`, with the same arguments as the [MCP tools](mcp.md#tools). It needs an admin, or
 a token with the `cx:spaces` or `cx:*` permission, and the console turned on.
 
 ```json

@@ -55,6 +55,13 @@ def test_a_pushed_csv_is_indexed_row_by_row_with_its_columns(client, auth):
     assert "year=2010; vehicle=Falcon 9 zebraquokka" in got["content"]
     bad = client.post("/cx/v1/documents", json={**doc, "content_type": "application/zip"}, headers=h)
     assert bad.status_code == 400
+    tables = client.get("/cx/v1/tables", headers=h).json()["tables"]
+    assert "engineering__launches" in {t["table"] for t in tables}
+    sql = {"sql": "SELECT vehicle FROM engineering__launches WHERE year = 2012"}
+    rows = client.post("/cx/v1/tables/query", json=sql, headers=h).json()["rows"]
+    assert rows == [["Dragon"]]
+    client.delete("/cx/v1/documents/launches", headers=h)
+    assert "engineering__launches" not in {t["table"] for t in client.get("/cx/v1/tables", headers=h).json()["tables"]}
 
 
 def test_graph_endpoint(client, auth):
@@ -101,7 +108,8 @@ def test_admin_usage_and_webhook_routes(client, auth):
     assert records and records[0]["op"] == "search"
     assert client.get("/cx/v1/admin/status", headers=dev).status_code == 403
     usage = client.get("/cx/v1/usage", headers=dev).json()
-    assert usage == {"agent": "dev-assistant", "requests_today": usage["requests_today"], "tokens_per_day": None}
+    assert usage == {"agent": "dev-assistant", "requests_today": usage["requests_today"],
+                     "rate_per_minute": None, "tokens_per_day": None}
     assert client.post("/cx/v1/hooks/engineering", content=b"{}").status_code == 401  # no secret, no webhooks
 
 

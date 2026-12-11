@@ -12,6 +12,7 @@ import logging
 import re
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
@@ -133,6 +134,14 @@ class FolderBody(rq.Request):
 
 class GuardrailTry(rq.Request):
     text: rq.Text
+    guardrails: list[rq.Text] | None = Field(None, max_length=30)  # a chain to try instead of the active one
+
+
+class GuardrailTemplate(rq.Request):
+    title: str = Field(min_length=1, max_length=60)
+    description: str = Field("", max_length=300)
+    best_for: str = Field("", max_length=120)
+    guardrails: list[rq.Text] = Field(min_length=1, max_length=30)
 
 
 class ModuleRef(rq.Request):
@@ -282,10 +291,11 @@ TEMPLATES = [
 ]
 
 
-def _templates() -> list[dict]:
-    """Each template with the modules it still needs here; one needing none applies as it is."""
+def _templates(ctx: Context) -> list[dict]:
+    """Each template, ready-made then your own, with the modules it still needs here; one needing none applies as
+    it is."""
     found = []
-    for template in TEMPLATES:
+    for template in [*TEMPLATES, *({**t, "custom": True} for t in spaces.setting(ctx, CUSTOM, []))]:
         missing = sorted({needs("guardrail", g) for g in template["guardrails"]
                           if needs("guardrail", g) and not market.installed(needs("guardrail", g))})
         found.append({**template, "missing": missing})
@@ -298,7 +308,7 @@ def _guardrails(ctx: Context) -> dict:
                   "requires": plugins.required("guardrail", name)}
                  for name in plugins.BUILTIN["guardrail"]]
     return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
-            "settings": security.current(ctx), "templates": _templates()}
+            "settings": security.current(ctx), "templates": _templates(ctx)}
 
 
 # Operations
@@ -520,8 +530,49 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
 def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
     """Run text through the active chain, as retrieved content would be."""
     ctx.require_admin(p)
-    text, flags = guard(req.text, ctx.guardrails)
+    chain = ctx.guardrails
+    if req.guardrails is not None:
+        try:
+            chain = [plugins.load("guardrail", name) for name in req.guardrails]
+        except Exception:  # a template that needs a module or settings this gateway lacks
+            raise ContextgwError("invalid_request", "this chain cannot run here; a guardrail in it needs a module "
+                                 "or settings") from None
+    text, flags = guard(req.text, chain)
     return {"text": text, "flags": flags}
+
+
+CUSTOM = "guardrail_templates"
+
+
+@operation(GuardrailTemplate)
+def console_save_template(ctx: Context, p, req: GuardrailTemplate) -> dict:
+    """Save a chain as a template of your own, beside the ready-made ones. One with the same title is replaced."""
+    ctx.require_admin(p)
+    if unknown := [g for g in req.guardrails if g not in plugins.BUILTIN["guardrail"]]:
+        raise ContextgwError("invalid_request", f"no guardrail named {', '.join(unknown)}")
+    if "secrets-redaction" not in req.guardrails:
+        raise ContextgwError("invalid_request", "secrets-redaction always runs; keep it in the template")
+    slug = "custom-" + re.sub(r"[^a-z0-9]+", "-", req.title.lower()).strip("-")
+    saved = [t for t in spaces.setting(ctx, CUSTOM, []) if t["id"] != slug]
+    saved.append({"id": slug, "title": req.title, "description": req.description, "best_for": req.best_for,
+                  "guardrails": list(req.guardrails)})
+    spaces.save_setting(ctx, CUSTOM, saved[-20:])  # the newest twenty
+    return {"id": slug, "saved": True}
+
+
+class TemplateRef(rq.Request):
+    id: rq.Text
+
+
+@operation(TemplateRef)
+def console_delete_template(ctx: Context, p, req: TemplateRef) -> dict:
+    """Delete a template of your own; the ready-made ones stay."""
+    ctx.require_admin(p)
+    saved = spaces.setting(ctx, CUSTOM, [])
+    if not any(t["id"] == req.id for t in saved):
+        raise ContextgwError("not_found", f"no template '{req.id}' of your own")
+    spaces.save_setting(ctx, CUSTOM, [t for t in saved if t["id"] != req.id])
+    return {"id": req.id, "deleted": True}
 
 
 _source = spaces.describe_source
@@ -616,6 +667,16 @@ def _working(ctx: Context, agent: str) -> list[dict]:
     return found
 
 
+def _all_working(ctx: Context) -> list[dict]:
+    """Every token that still works, issued here or at the identity provider."""
+    now, found = time.time(), []
+    if local_keys(ctx.cfg):
+        found += [e for e in identity.tokens(_issued(ctx)).values() if not e["revoked_at"] and e["expires_at"] > now]
+    if idp.trusted(ctx.cfg):
+        found += [e for e in idp.agents(ctx.cfg).values() if not e["revoked_at"]]
+    return found
+
+
 def _agent_groups(ctx: Context, agent: str) -> list[str]:
     return list(dict.fromkeys(g for e in _working(ctx, agent) for g in e.get("groups", [])))
 
@@ -645,14 +706,64 @@ def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
     scopes = tokens[0].get("scopes", []) if tokens else []
     who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)), tuple(scopes))
     admin = identity.is_admin(who, ctx.cfg.admin)  # an admin reads and writes every space
-    listed = []
+    own = f"agent:{req.agent}"
+    listed, others = [], []
     for space_id, space in ctx.cfg.spaces.items():
-        if admin or ctx.policy.allows(who, space_id, "read"):
-            listed.append({"space_id": space_id, "name": space.name,
-                           "write": admin or ctx.policy.allows(who, space_id, "write")})
+        if not (admin or ctx.policy.allows(who, space_id, "read")):
+            others.append({"space_id": space_id, "name": space.name})
+            continue
+        via = ("admin" if admin else "agent" if own in space.read else "everyone" if "*" in space.read else "group")
+        listed.append({"space_id": space_id, "name": space.name, "via": via, "granted": own in space.read,
+                       "write": admin or ctx.policy.allows(who, space_id, "write")})
     return {"agent": req.agent, "groups": groups, "scopes": scopes, "admin": admin,
             "permissions": permissions(ctx, req.agent), "tokens": len(tokens),
-            "editable": bool(tokens) or local_keys(ctx.cfg), "spaces": listed}
+            "editable": bool(tokens) or local_keys(ctx.cfg), "spaces": listed, "other_spaces": others}
+
+
+class SourceChanges(rq.Request):
+    changes: dict = Field(min_length=1)
+
+
+class AgentSpace(rq.Request):
+    agent: str = Field(pattern=NAME)
+    space_id: rq.Text
+    access: Literal["none", "read", "write"]
+
+
+@operation(AgentSpace)
+def console_agent_space(ctx: Context, p, req: AgentSpace) -> dict:
+    """Grant an agent one space by name, `agent:<name>` in its read and write lists, or take that grant away. Grants
+    through its groups or everyone are left as they are."""
+    ctx.require_admin(p)
+    config = spaces._current(ctx, req.space_id)
+    own = f"agent:{req.agent}"
+    read = [g for g in config["read"] if g != own] + ([own] if req.access != "none" else [])
+    write = [g for g in config.get("write", []) if g != own] + ([own] if req.access == "write" else [])
+    if not read:
+        raise ContextgwError("invalid_request", "a space needs someone who may read it; grant another first")
+    spaces._update(ctx, spaces.SpaceConfig.model_validate({**config, "read": read, "write": write}))
+    return {"agent": req.agent, "space_id": req.space_id, "access": req.access}
+
+
+class AgentRef(rq.Request):
+    agent: str = Field(pattern=NAME)
+
+
+@operation(AgentRef)
+def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
+    """The agent's requests per day for the last 7 days, and how many were refused, from the audit log."""
+    ctx.require_admin(p)
+    today = datetime.now(UTC).date()
+    days = {(today - timedelta(days=n)).isoformat(): {"requests": 0, "refused": 0} for n in range(6, -1, -1)}
+    first = min(days)
+    for record in audit_log.newest(ctx.cfg.audit):
+        day = record["ts"][:10]
+        if day < first:
+            break
+        if record.get("agent") == req.agent and day in days and not record["op"].startswith(("admin_", "console_")):
+            days[day]["requests"] += 1
+            days[day]["refused"] += bool(record.get("error"))
+    return {"agent": req.agent, "days": [{"day": d, **n} for d, n in days.items()]}
 
 
 @operation(AgentGrant)
@@ -934,6 +1045,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def agent_disconnect_source(p: P, space_id: str, name: str):
         return spaces.console_disconnect_source(ctx, p, {"space_id": space_id, "name": name})
 
+    @agents.patch("/spaces/{space_id}/sources/{name}")
+    def agent_update_source(p: P, space_id: str, name: str, req: SourceChanges):
+        return spaces.console_update_source(ctx, p, {"space_id": space_id, "name": name, "changes": req.changes})
+
     @agents.get("/spaces/{space_id}/sources")
     def agent_list_sources(p: P, space_id: str):
         return spaces.console_list_sources(ctx, p, {"space_id": space_id})
@@ -954,6 +1069,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         security.check_lockout(ctx, req, request.headers.get("authorization"))
         return security.console_set_security(ctx, p, req)
 
+    @api.post("/guardrails/templates", status_code=201)
+    def save_template(p: P, req: GuardrailTemplate):
+        return console_save_template(ctx, p, req)
+
+    @api.delete("/guardrails/templates/{template_id}")
+    def delete_template(p: P, template_id: str):
+        return console_delete_template(ctx, p, {"id": template_id})
+
     @api.post("/guardrails/try")
     def try_guardrails(p: P, req: GuardrailTry):
         return console_try_guardrails(ctx, p, req)
@@ -973,6 +1096,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/agents")
     def agents(p: P):
         out = runtime.console_agents(ctx, p, {})
+        seen = {a["agent"] for a in out["agents"]}
+        issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)} - seen - {None}
+        live = {e["agent"] for e in idp.agents(ctx.cfg).values() if not e["revoked_at"]} if idp.trusted(ctx.cfg) \
+            else set()
+        out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
+                           "source": "idp" if name in live else None,
+                           "token_limit": ctx.cfg.agent_tokens_per_day.get(name),
+                           "rate_limit": ctx.cfg.agent_rate_per_minute.get(name)} for name in sorted(issued)]
         for agent in out["agents"]:
             agent["permissions"] = permissions(ctx, agent["agent"])
         return out
@@ -980,6 +1111,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.post("/agents/access")
     def agent_access(p: P, req: AgentAccess):
         return console_agent_access(ctx, p, req)
+
+    @api.put("/agents/space")
+    def agent_space(p: P, req: AgentSpace):
+        return console_agent_space(ctx, p, req)
+
+    @api.get("/agents/{agent}/history")
+    def agent_history(p: P, agent: str):
+        return console_agent_history(ctx, p, {"agent": agent})
 
     @api.put("/agents/grant")
     def agent_grant(p: P, req: AgentGrant):

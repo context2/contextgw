@@ -176,8 +176,25 @@ def check(built: list[dict]) -> list[str]:
 # Dependency locks
 
 @functools.cache
-def _resolve(requirements: tuple[str, ...], platform: str, python: str) -> dict[str, str]:
+def _resolve(requirements: tuple[str, ...], platform: str, python: str,
+             prefer: tuple[tuple[str, str], ...] = ()) -> dict[str, str]:
+    if prefer:  # the versions other modules already pin, so modules agree on what they share; else whatever resolves
+        try:
+            return resolve(list(requirements), platform, python, dict(prefer))
+        except SystemExit:
+            pass
     return resolve(list(requirements), platform, python)
+
+
+def pinned(lock_lines: list[str]) -> dict[str, str]:
+    """package -> version from lock lines, whatever their platform markers."""
+    found = {}
+    for line in lock_lines:
+        name, _, rest = line.partition("==")
+        version = re.split(r"[\s;]", rest, maxsplit=1)[0]
+        if name and version:
+            found[name] = version
+    return found
 
 
 def core() -> list[str]:
@@ -200,15 +217,21 @@ def tags(platform: str) -> list[str]:
     return [platform]
 
 
-def resolve(requirements: list[str], platform: str, python: str) -> dict[str, str]:
-    """package -> version pip resolves for `requirements` on one platform, from PyPI, binary wheels only."""
+def resolve(requirements: list[str], platform: str, python: str,
+            prefer: dict[str, str] | None = None) -> dict[str, str]:
+    """package -> version pip resolves for `requirements` on one platform, from PyPI, binary wheels only; `prefer`
+    constrains packages to the versions given."""
     import subprocess
     import tempfile
     if not requirements:
         return {}
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "report.json"
-        command = [sys.executable, "-m", "pip", "install", "--dry-run", "--quiet", "--ignore-installed",
+        constraints = []
+        if prefer:
+            (Path(folder) / "constraints.txt").write_text("".join(f"{p}=={v}\n" for p, v in sorted(prefer.items())))
+            constraints = ["-c", str(Path(folder) / "constraints.txt")]
+        command = [sys.executable, "-m", "pip", "install", "--dry-run", "--quiet", "--ignore-installed", *constraints,
                    "--only-binary=:all:", *[f"--platform={tag}" for tag in tags(platform)],
                    "--python-version", python,
                    "--target", str(Path(folder) / "target"), "--report", str(report), *requirements]
@@ -238,13 +261,14 @@ def hashes(package: str, version: str, attempts: int = 5) -> list[str]:
     raise AssertionError("unreachable")
 
 
-def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes) -> dict:
+def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes, prefer: dict | None = None) -> dict:
     """A module's dependency lock: one requirement line per package and version, with every file's hash and, unless
     every platform needs it, the markers of the platforms that do. Packages contextgw itself resolves to are left out: a
     module never changes the gateway's own dependencies."""
     if not requires:
         return {"lock": [], "platforms": [p["marker"] for p in platforms]}
-    resolver = resolver or (lambda reqs, platform, python: _resolve(tuple(reqs), platform, python))
+    preferred = tuple(sorted((prefer or {}).items()))
+    resolver = resolver or (lambda reqs, platform, python: _resolve(tuple(reqs), platform, python, preferred))
     needed: dict[tuple[str, str], list[str]] = {}
     for target in platforms:
         gateway = resolver(core(), target["platform"], target["python"])
@@ -331,10 +355,17 @@ def publish(index: dict, built: list[dict], locker=lock) -> tuple[dict, list[dic
     if conflicts:
         raise SystemExit(f"already published with other content: {', '.join(conflicts)}. "
                          "Bump these versions in modules/marketplace.toml.")
+    prefer = {}  # what the newest locked version of each module pins, so new locks agree with them
+    for module in index["modules"].values():
+        newest = [v for _, v in sorted(module["versions"].items(), key=lambda kv: tuple(map(int, kv[0].split("."))))
+                  if "lock" in v]
+        if newest:
+            prefer |= pinned(newest[-1]["lock"])
     for module in index["modules"].values():
         for entry in module["versions"].values():
             if "lock" not in entry:
-                entry.update(locker(entry.get("requires", []), platforms))
+                entry.update(locker(entry.get("requires", []), platforms, **({"prefer": prefer} if prefer else {})))
+                prefer |= pinned(entry["lock"])
     index["updated"] = now
     return index, added
 
@@ -371,12 +402,12 @@ def bundle(folder: str, locker=lock) -> dict:
     built = build()
     python = f"{sys.version_info.major}.{sys.version_info.minor}"
     linux = [{**p, "python": python} for p in catalog()["defaults"].get("platforms", []) if "linux" in p["marker"]]
-    index = {"modules": {}}
+    index, prefer = {"modules": {}}, {}
     for m in built:
         (out / m["file"]).parent.mkdir(parents=True, exist_ok=True)
         (out / m["file"]).write_bytes((OUT / m["file"]).read_bytes())
         try:
-            locked = locker(m["requires"], linux)
+            locked = locker(m["requires"], linux, **({"prefer": prefer} if prefer else {}))
         except SystemExit as e:  # a module this Python cannot install is left out, not the whole image
             print(f"  left out {m['name']}: {e}")
             continue
@@ -384,6 +415,7 @@ def bundle(folder: str, locker=lock) -> dict:
         module = index["modules"].setdefault(m["name"], {"latest": m["version"], "versions": {}})
         module.update({k: m[k] for k in ("title", "description", "provides")})
         module["versions"][m["version"]] = entry | locked
+        prefer |= pinned(locked.get("lock", []))
     index |= {"updated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "expires": "9999-12-31T00:00:00+00:00"}
     (out / "index.json").write_text(json.dumps(index, indent=2) + "\n")
     print(f"Bundled {len(index['modules'])} modules into {out}")

@@ -51,7 +51,8 @@ def test_token_quota_is_per_agent_and_reported(cfg):
     with pytest.raises(ContextgwError, match="quota"):
         ctx.search(DEV, {"query": "deploy"})
     assert ctx.usage(OUTSIDER)["tokens_remaining"] == 50
-    assert fresh(cfg).usage(DEV) == {"agent": "dev-assistant", "requests_today": 0, "tokens_per_day": None}
+    assert fresh(cfg).usage(DEV) == {"agent": "dev-assistant", "requests_today": 0, "rate_per_minute": None,
+                                     "tokens_per_day": None}
 
 
 def test_an_agents_own_token_limit_overrides_the_default(cfg):
@@ -61,6 +62,14 @@ def test_an_agents_own_token_limit_overrides_the_default(cfg):
     assert ctx.limiter.daily("sec-assistant").amount == 7
     unlimited = fresh(cfg)
     assert unlimited.limiter.daily("dev-assistant") is None  # no limit by default
+
+
+def test_an_agents_own_request_rate_overrides_the_default(cfg):
+    ctx = fresh(cfg, rate_per_minute=100, agent_rate_per_minute={"dev-assistant": 1, "random-bot": 0})
+    ctx.search(DEV, {"query": "deploy"})
+    with pytest.raises(ContextgwError, match="1 requests per minute"):
+        ctx.search(DEV, {"query": "deploy"})
+    assert ctx.usage(OUTSIDER)["rate_per_minute"] is None and ctx.limiter.rate("sec-assistant").amount == 100
 
 
 def test_search_cache_is_per_caller_and_cleared_on_writes(cfg, monkeypatch):

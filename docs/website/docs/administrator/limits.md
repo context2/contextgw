@@ -31,11 +31,13 @@ curl -s localhost:8080/cx/v1/usage -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json
-{"agent": "dev-assistant", "requests_today": 42, "tokens_per_day": 100000,
+{"agent": "dev-assistant", "requests_today": 42, "rate_per_minute": 60, "tokens_per_day": 100000,
  "tokens_remaining": 87500, "resets_at": 1796428800}
 ```
 
-`requests_today` is `null` if the counter store is unreachable. Without a quota, `tokens_per_day` is `null` and the last two fields are absent. This call is never refused for a used-up quota. The console's Agents page shows usage per agent.
+`requests_today` is `null` if the counter store is unreachable, and `rate_per_minute` is `null` when the agent has no
+request limit. An agent's own limits, set on its page in the console or under `limits.agent_tokens_per_day` and
+`limits.agent_rate_per_minute`, replace the gateway's for that agent; `0` is no limit. Without a quota, `tokens_per_day` is `null` and the last two fields are absent. This call is never refused for a used-up quota. The console's Agents page shows usage per agent.
 
 ## Result cache
 

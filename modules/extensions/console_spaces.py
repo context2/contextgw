@@ -31,6 +31,18 @@ Grant = Annotated[str, StringConstraints(pattern=r"^(\*|(agent|user|group|role):
 Secret = Annotated[str, StringConstraints(pattern=r"^env:[A-Za-z_][A-Za-z0-9_]*$")]  # a variable name, never a value
 WebUrl = Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]
 _lock = threading.Lock()
+_syncing: set[str] = set()  # spaces a sync started here is running for
+
+
+def sync_soon(ctx: Context, space_id: str, force: bool = False) -> None:
+    """Sync one space in the background, noting while it runs, so agents can ask whether it is done."""
+    def run():
+        _syncing.add(space_id)
+        try:
+            ctx.pipeline.sync(force=force, spaces=[space_id])
+        finally:
+            _syncing.discard(space_id)
+    threading.Thread(target=run, daemon=True).start()
 
 
 class Source(BaseModel):
@@ -142,6 +154,12 @@ class SpaceRef(rq.Request):
 class SpaceSync(rq.Request):
     space_id: rq.Text
     force: bool = False  # re-index unchanged documents too
+
+
+class SourceChange(rq.Request):
+    space_id: rq.Text
+    name: rq.Text  # the source's type, or a JSON source's own name
+    changes: dict = Field(min_length=1)  # settings to change; its type stays
 
 
 class SourceRef(rq.Request):
@@ -319,7 +337,7 @@ def _apply(ctx: Context, config: dict) -> None:
     ctx.pipeline.chunkers[sid] = plugins.load("chunker", ctx.cfg.spaces[sid].chunker)
     ctx.pipeline.changed()
     ctx.pipeline.rescan()  # the space's own guardrails may have changed
-    threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [sid]}, daemon=True).start()
+    sync_soon(ctx, sid)
 
 
 def load(ctx: Context) -> None:
@@ -406,18 +424,41 @@ def _name(spec) -> str:
 def console_connect_source(ctx: Context, p, req: SourceConnect) -> dict:
     """Connect a source to a space, or replace the one of the same name, then sync the space in the background."""
     _require_spaces(ctx, p, req.space_id)
-    added = req.source.model_dump()
+    return {"space_id": req.space_id, "source": _connect(ctx, req.space_id, req.source.model_dump()),
+            "connected": True}
+
+
+def _connect(ctx: Context, space_id: str, added: dict) -> str:
+    """Connect a source, replacing the one of the same name, once its connector loads here. Returns its name."""
     try:  # loaded now, so a connector whose module is missing fails here instead of in a later sync
-        plugins.load("connector", _connector(ctx, added, req.space_id))
+        plugins.load("connector", _connector(ctx, added, space_id))
     except ContextgwError:
         raise
     except (ImportError, ValueError, TypeError) as e:
         raise ContextgwError("invalid_request", f"the {added['type']} source cannot run here: {e}") from None
-    config = _current(ctx, req.space_id)
+    config = _current(ctx, space_id)
     name = _source_name(added)
     config["sources"] = [s for s in config.get("sources", []) if _source_name(s) != name] + [added]
     _update(ctx, SpaceConfig.model_validate(config))
-    return {"space_id": req.space_id, "source": name, "connected": True}
+    return name
+
+
+@operation(SourceChange)
+def console_update_source(ctx: Context, p, req: SourceChange) -> dict:
+    """Change some of a source's settings, keeping the rest as saved; secrets still only as env:NAME references.
+    Sources values.yaml added are changed there."""
+    _require_spaces(ctx, p, req.space_id)
+    saved = next((s for s in stored_sources(ctx, req.space_id) if _source_name(s) == req.name), None)
+    if saved is None:
+        raise ContextgwError("not_found", f"space '{req.space_id}' has no source '{req.name}' added here; one from "
+                             "values.yaml is changed there")
+    if "type" in req.changes and req.changes["type"] != saved["type"]:
+        raise ContextgwError("invalid_request", "a source's type cannot change; connect a new source instead")
+    changed = SourceTest.model_validate({"source": {**saved, **req.changes}}).source.model_dump()
+    if _source_name(changed) != req.name:
+        raise ContextgwError("invalid_request", "a JSON source's name cannot change; connect a new source instead")
+    _connect(ctx, req.space_id, changed)
+    return {"space_id": req.space_id, "source": req.name, "updated": True}
 
 
 @operation(SpaceRef)
@@ -433,7 +474,8 @@ def console_list_sources(ctx: Context, p, req: SpaceRef) -> dict:
     failed = set(status.get("failed_connectors") or [])
     listed = [{**describe_source(s), "name": _source_name(s), "added_by": "console" if _source_name(s) in added
                else "values.yaml", "failed": _source_name(s) in failed} for s in yaml_sources(space)]
-    return {"space_id": req.space_id, "sources": listed, "last_sync": status or None}
+    return {"space_id": req.space_id, "sources": listed, "syncing": req.space_id in _syncing,
+            "last_sync": status or None}
 
 
 @operation(SpaceSync)
@@ -442,9 +484,8 @@ def console_sync_space(ctx: Context, p, req: SpaceSync) -> dict:
     _require_spaces(ctx, p, req.space_id)
     if req.space_id not in ctx.cfg.spaces:
         raise ContextgwError("not_found", f"space '{req.space_id}' not found")
-    threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": [req.space_id]},
-                     daemon=True).start()
-    return {"space_id": req.space_id, "accepted": True, "force": req.force}
+    sync_soon(ctx, req.space_id, req.force)
+    return {"space_id": req.space_id, "accepted": True, "force": req.force, "syncing": True}
 
 
 @operation(SourceRef)
@@ -498,7 +539,7 @@ def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
         ctx.cfg.spaces = {**ctx.cfg.spaces, req.space_id: deepcopy(original)}
         ctx.pipeline.chunkers[req.space_id] = plugins.load("chunker", original.chunker)
     ctx.pipeline.changed()
-    threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [req.space_id]}, daemon=True).start()
+    sync_soon(ctx, req.space_id)
     return {"space_id": req.space_id, "reset": True}
 
 
@@ -536,3 +577,54 @@ def inherited(ctx: Context, space_id: str) -> tuple[list[dict], list[int], bool]
     if config is None:
         return own, list(range(len(own))), False
     return own, sorted(set(config.get("inherited", []))), True
+
+
+# MCP tools, for agents
+
+def mcp_tools(mcp, call) -> None:
+    """Tools to create spaces and connect sources to them, as the console does: for admins, and for tokens with the
+    cx:spaces or cx:* permission."""
+    Grants = Annotated[list[str], Field(description='"*", agent:<sub>, user:<sub>, group:<name> or role:<name>')]
+    Source = Annotated[AnySource, Field(description="The source; secrets only as env:NAME references")]
+
+    @mcp.tool(annotations={"openWorldHint": True})
+    def test_source(source: Source) -> dict:
+        """Try a source without saving it; returns the first documents it lists, or why it failed."""
+        return call(console_test_source, source=source.model_dump())
+
+    @mcp.tool
+    def create_space(space_id: Annotated[str, Field(description="Lowercase letters, digits and dashes")], name: str,
+                     read: Grants, write: Grants | None = None, description: str = "",
+                     sources: list[Source] | None = None) -> dict:
+        """Create a space, with any sources connected to it; it syncs in the background."""
+        return call(console_create_space, space_id=space_id, name=name, description=description, read=read,
+                    write=write or [], sources=[s.model_dump() for s in sources or []])
+
+    @mcp.tool
+    def connect_source(space_id: str, source: Source) -> dict:
+        """Connect a source to a space, replacing one of the same name; the space syncs in the background."""
+        return call(console_connect_source, space_id=space_id, source=source.model_dump())
+
+    @mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False})
+    def list_sources(space_id: str) -> dict:
+        """List a space's sources: name, type and where each reads from (never credentials), and the last sync."""
+        return call(console_list_sources, space_id=space_id)
+
+    @mcp.tool
+    def sync_space(space_id: str, force: Annotated[bool, Field(description="Re-index unchanged documents too")] = False
+                   ) -> dict:
+        """Sync a space from its sources now, in the background."""
+        return call(console_sync_space, space_id=space_id, force=force)
+
+    @mcp.tool
+    def update_source(space_id: str, name: Annotated[str, Field(description="The source's type, or a JSON source's "
+                                                                "name")],
+                      changes: Annotated[dict, Field(description="Only the settings to change")]) -> dict:
+        """Change some of a source's settings, keeping the rest; the space syncs in the background."""
+        return call(console_update_source, space_id=space_id, name=name, changes=changes)
+
+    @mcp.tool(annotations={"destructiveHint": True})
+    def disconnect_source(space_id: str, name: Annotated[str, Field(description="The source's type, or a JSON "
+                                                                    "source's name")]) -> dict:
+        """Disconnect a source from a space; the documents it brought in are removed."""
+        return call(console_disconnect_source, space_id=space_id, name=name)

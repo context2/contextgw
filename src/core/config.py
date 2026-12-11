@@ -53,6 +53,7 @@ class Config:
     rate_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
     tokens_per_day: int = 0  # per agent, counting returned tokens; 0 disables
     agent_tokens_per_day: dict = field(default_factory=dict)  # agent -> its own tokens_per_day; 0 is no limit
+    agent_rate_per_minute: dict = field(default_factory=dict)  # agent -> its own rate_per_minute; 0 is no limit
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
     cache_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
     embedder: Spec = "auto"  # the small ONNX model when the onnx module is installed, else keyword search
@@ -100,7 +101,7 @@ class Config:
 SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", "events": "nats",
             "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
-                      "agent_tokens_per_day cache_ttl cache_store",
+                      "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store",
             "llm": "upstream api_key model guard_output grounding",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "

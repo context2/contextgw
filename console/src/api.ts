@@ -181,7 +181,7 @@ export interface Guardrails {
   settings: SecuritySettings;
   templates: GuardrailTemplate[];
 }
-export interface GuardrailTemplate { id: string; title: string; best_for: string; description: string; guardrails: string[]; missing: string[] }
+export interface GuardrailTemplate { id: string; title: string; best_for: string; description: string; guardrails: string[]; missing: string[]; custom?: boolean }
 export interface SecuritySettings {
   issuer: string;
   audience: string;

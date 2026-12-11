@@ -350,7 +350,8 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
         raise ContextgwError("unavailable",
                              f"'{name}' {version} was installed but cannot be loaded; restart the gateway")
     return {"extra": name, "version": version, "previous": before, "packages": entry.get("requires", []),
-            "pinned": lock is not None, "installed": installed(name), "restart_required": restart}
+            "pinned": lock is not None, "installed": installed(name), "restart_required": restart,
+            "shared": shared}  # package -> the module whose installed version this one uses
 
 
 def _share(name: str, lock: list[str]) -> tuple[list[str], dict[str, str]]:

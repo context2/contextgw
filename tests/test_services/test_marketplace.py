@@ -98,12 +98,17 @@ def test_a_lock_pins_every_dependency_with_hashes_but_never_the_gateways_own(mod
     assert modules.lock([], PLATFORMS) == {"lock": [], "platforms": ["L", "M"]}
 
 
+def pinned_first(requires):
+    return dict.fromkeys(requires, "1")
+
+
 def test_publishing_locks_new_versions_and_backfills_older_ones(modules, monkeypatch):
     monkeypatch.setattr(modules, "catalog", lambda: {"defaults": {"platforms": PLATFORMS}})
-    locked = []
+    locked, preferred = [], []
 
-    def locker(requires, platforms):
+    def locker(requires, platforms, prefer=None):
         locked.append(tuple(requires))
+        preferred.append(dict(prefer or {}))
         return {"lock": [f"{r}==1 --hash=sha256:x" for r in requires], "platforms": ["L", "M"]}
 
     old = {"file": "files/a.whl", "sha256": "1" * 64, "requires": ["old-dep"], "requires_contextgw": ">=0"}
@@ -117,6 +122,7 @@ def test_publishing_locks_new_versions_and_backfills_older_ones(modules, monkeyp
     assert notion["versions"]["0.2.0"]["lock"] == ["new-dep==1 --hash=sha256:x"]
     assert notion["versions"]["0.1.0"]["lock"] == ["old-dep==1 --hash=sha256:x"]  # published before locks
     assert sorted(locked) == [("new-dep",), ("old-dep",)]
+    assert preferred[0] == {} and preferred[1] == pinned_first(locked[0])  # later locks prefer earlier pins
     _, again = modules.publish(index, [new], locker)
     assert again == [] and len(locked) == 2  # a locked version is never locked again
     with pytest.raises(SystemExit, match="already published with other content: notion 0.2.0"):

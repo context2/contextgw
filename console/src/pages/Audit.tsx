@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Anchor, Button, Chip, Group, SegmentedControl, Select, Text, Tooltip } from '@mantine/core';
-import { Braces, ChevronRight, Copy, Download } from '../icons';
-import { useState } from 'react';
+import { Braces, ChevronRight, Copy, Download, Link } from '../icons';
+import { useEffect, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
 import { CodeBlock, type Column, DataTable, ListShell, Page, useGo, useListing } from '../ui';
+import { routeHref } from '../ui/context';
 import { Filter } from '../ui/Filter';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome as status } from '../ui/outcome';
@@ -17,18 +18,20 @@ const RANGES = [
 const LIMIT = 1000;
 const BARS = 48;
 const FACETS = {
-  status: { label: 'Status', value: status },
-  agent: { label: 'Agent', value: (r: AuditRecord) => r.agent },
-  op: { label: 'Operation', value: (r: AuditRecord) => r.op },
+  status: { label: 'Status', values: (r: AuditRecord) => [status(r)] },
+  agent: { label: 'Agent', values: (r: AuditRecord) => [r.agent] },
+  op: { label: 'Operation', values: (r: AuditRecord) => [r.op] },
+  space: { label: 'Space', values: (r: AuditRecord) => r.spaces },
+  document: { label: 'Document', values: (r: AuditRecord) => r.document_ids },
 };
 type Facet = keyof typeof FACETS;
 
-export default function Audit() {
-  const [range, setRange] = useState('1440');
+export default function Audit({ id }: { id?: string }) {
+  const [range, setRange] = useState(id ? 'all' : '1440');  // a link to one event looks in all time
   const [anchor, setAnchor] = useState(() => new Date());
   const [zone, setZone] = useState<'utc' | 'local'>('local');
-  const [filters, setFilters] = useState<Record<Facet, string[]>>({ status: [], agent: [], op: [] });
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [filters, setFilters] = useState<Record<Facet, string[]>>({ status: [], agent: [], op: [], space: [], document: [] });
+  const [open, setOpen] = useState<Set<string>>(() => new Set(id ? [id] : []));
   const toggle = (r: AuditRecord) => setOpen((now) => {
     const next = new Set(now);
     if (!next.delete(r.request_id)) next.add(r.request_id);
@@ -44,7 +47,7 @@ export default function Audit() {
   const records = useApi<{ records: AuditRecord[] }>(`/admin/audit?${query}`);
   const all = records.data?.records ?? [];
   const chosen = all.filter((r) => (Object.keys(FACETS) as Facet[])
-    .every((f) => filters[f].length === 0 || filters[f].includes(FACETS[f].value(r))));
+    .every((f) => filters[f].length === 0 || FACETS[f].values(r).some((v) => filters[f].includes(v))));
   const [slot, setSlot] = useState<[number, number] | null>(null);  // the bar picked on the chart
   const times = chosen.map((r) => new Date(r.ts).getTime());
   const first = since?.getTime() ?? (times.length ? Math.min(...times) : anchor.getTime() - 60_000);
@@ -62,6 +65,7 @@ export default function Audit() {
     sort: ['when', 'desc'],
     pageSize: 25,
   });
+  useEffect(() => { if (id) list.setSearch(id); }, [id]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const download = () => {
     const lines = list.filtered.map((r) => JSON.stringify(r)).join('\n');
@@ -87,6 +91,7 @@ export default function Audit() {
         <RowMenu label={`${r.op} by ${r.agent}`} actions={[
           { key: 'id', label: 'Copy request ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.request_id) },
           { key: 'json', label: 'Copy as JSON', icon: <Braces size={14} />, onClick: () => void navigator.clipboard.writeText(JSON.stringify(r, null, 2)) },
+          { key: 'link', label: 'Copy link', icon: <Link size={14} />, onClick: () => void navigator.clipboard.writeText(`${window.location.origin}${routeHref('audit', r.request_id)}`) },
         ]} />
       ),
     },
@@ -108,7 +113,7 @@ export default function Audit() {
           <>
             <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time range" w={150} data={RANGES} />
             {(Object.keys(FACETS) as Facet[]).map((f) => (
-              <Filter key={f} label={FACETS[f].label} options={[...new Set(all.map(FACETS[f].value))].sort()} value={filters[f]}
+              <Filter key={f} label={FACETS[f].label} options={[...new Set(all.flatMap(FACETS[f].values))].sort()} value={filters[f]}
                 onChange={(v) => { setFilters({ ...filters, [f]: v }); list.setPage(1); }} />
             ))}
           </>

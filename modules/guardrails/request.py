@@ -21,11 +21,14 @@ REQUESTS = RateLimitItemPerDay(10**12)  # never reached: a counter with a one-da
 
 class RateLimiter:
     """Per agent: requests per minute, and returned tokens per day, where `per_agent` sets an agent's own daily
-    tokens (0: no limit) over `tokens_per_day`. `url` (valkey:// or redis://) shares the counts across replicas."""
+    tokens and `rate_per_agent` its own requests per minute (0: no limit) over the gateway's. `url` (valkey:// or
+    redis://) shares the counts across replicas."""
 
     def __init__(self, per_minute: int = 0, url: str | None = None, tokens_per_day: int = 0,
-                 user_per_minute: int = 0, per_agent: dict[str, int] | None = None):
-        self.item = RateLimitItemPerMinute(per_minute) if per_minute else None
+                 user_per_minute: int = 0, per_agent: dict[str, int] | None = None,
+                 rate_per_agent: dict[str, int] | None = None):
+        self.per_minute = per_minute
+        self.rate_per_agent = rate_per_agent if rate_per_agent is not None else {}
         self.user_item = RateLimitItemPerMinute(user_per_minute) if user_per_minute else None
         self.tokens_per_day = tokens_per_day
         self.per_agent = per_agent if per_agent is not None else {}  # read on each call, so a change applies at once
@@ -41,13 +44,19 @@ class RateLimiter:
         if self.user_item and user and not self.sliding.hit(self.user_item, "contextgw-user", user):
             raise ContextgwError("rate_limited", f"more than {self.user_item.amount} requests per minute for this user",
                           self._retry_after(self.sliding, self.user_item, "contextgw-user", user))
-        if self.item and not self.sliding.hit(self.item, "contextgw", agent):
-            raise ContextgwError("rate_limited", f"more than {self.item.amount} requests per minute",
-                          self._retry_after(self.sliding, self.item, "contextgw", agent))
+        rate = self.rate(agent)
+        if rate and not self.sliding.hit(rate, "contextgw", agent):
+            raise ContextgwError("rate_limited", f"more than {rate.amount} requests per minute",
+                          self._retry_after(self.sliding, rate, "contextgw", agent))
         tokens = self.daily(agent)
         if tokens and not self.limiter.test(tokens, "contextgw-tokens", agent):
             raise ContextgwError("rate_limited", f"the daily quota of {tokens.amount} tokens is used up",
                           self._retry_after(self.limiter, tokens, "contextgw-tokens", agent))
+
+    def rate(self, agent: str) -> RateLimitItemPerMinute | None:
+        """The agent's requests per minute: its own, else everyone's; None when it has no limit."""
+        amount = self.rate_per_agent.get(agent, self.per_minute)
+        return RateLimitItemPerMinute(amount) if amount else None
 
     def daily(self, agent: str) -> RateLimitItemPerDay | None:
         """The agent's daily token quota: its own, else everyone's; None when it has no limit."""
@@ -70,7 +79,8 @@ class RateLimiter:
         return None
 
     def usage(self, agent: str) -> dict:
-        counted = {"requests_today": self.requests(agent)}
+        rate = self.rate(agent)
+        counted = {"requests_today": self.requests(agent), "rate_per_minute": rate.amount if rate else None}
         tokens = self.daily(agent)
         if not tokens:
             return {**counted, "tokens_per_day": None}

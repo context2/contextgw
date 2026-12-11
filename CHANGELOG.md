@@ -7,29 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-11
+
 ### Added
-- Agents that create spaces can also list a space's sources (name, type, where each reads from and how the last sync
-  went, never credentials) and sync a space on demand: `list_sources` and `sync_space` over MCP and A2A, and
-  `GET /cx/v1/spaces/{id}/sources` and `POST /cx/v1/spaces/{id}/sync` over REST and an AI Gateway in front of it. They
-  need an admin, or the `cx:spaces` or `cx:*` permission and write access to the space.
+- From an agent's page: give it one space by name, read or read and write, or take that away; see its requests per
+  day for the last week; and set its own requests per minute beside its daily tokens, each its own, none, or the
+  gateway's default. `PUT /admin/console/agents/space`, `GET /admin/console/agents/{agent}/history`, and
+  `rate_per_minute` on `PUT /admin/console/agents/limit`; `limits.agent_rate_per_minute` in values.yaml; `/usage`
+  returns `rate_per_minute`.
+- Agents with a working token that have not called yet are listed, marked "No calls yet".
+- Changing an agent's permissions shows what changes first: permissions and groups gained or lost, and spaces it can
+  now use or no longer can. A token that expires within a day is marked.
+- Agents that create spaces can list a space's sources (name, type, where each reads from, whether the space is
+  syncing and how the last sync went, never credentials), change some of a source's settings without sending it
+  whole, and sync a space on demand: `list_sources`, `update_source` and `sync_space` over MCP and A2A, and
+  `GET` and `PATCH /cx/v1/spaces/{id}/sources/...` and `POST /cx/v1/spaces/{id}/sync` over REST and an AI Gateway in
+  front of it. They need an admin, or the `cx:spaces` or `cx:*` permission and write access to the space.
 - Guardrail templates on the Guardrails page's Content tab: Essentials, Internal knowledge, Privacy first, Outside
-  content and Regulated. Apply one in a click, then adjust the chain; a template that needs a module says which.
-  `GET /admin/console/guardrails` returns them as `templates`.
+  content and Regulated. Each says what applying it adds and removes; Try runs it on sample text before it is
+  applied; the chain in use can be saved as a template of your own; a space's Guardrails tab applies one to that
+  space alone. A template that needs a module says which.
+- Audit log: a link to one event (`/console/audit/<request id>`, Copy link in its menu), and filters by space and by
+  document. An event opens in place, below its row, as the record's JSON.
+- CSVs pushed with `ingest` and `content_type: text/csv` are tables for `query_table`, replaced when pushed again and
+  dropped when deleted.
+- The audit log marks what an admin read only as an admin: `admin_override` in `flags` for results its own grants
+  would not reach, and `admin_override:<action>:<space>` in `policy.allow`.
+- Installing a module says which packages it shares with modules already installed, and publishing prefers the
+  versions modules already published pin, so locks agree on shared packages.
 
 ### Fixed
 - Admins read and write every space and every document, so an admin agent no longer shows "no access" to spaces its
   groups are not granted. A token whose `cx:` scopes leave out `cx:admin` is not an admin.
+- The tools agents use to create spaces moved out of the core, which had gone past its 3,500 line budget.
 
 ### Changed
-- An audit log event opens in place, below its row, as the record's JSON with a copy button and a link to its
-  trace, instead of in a side panel. Several can be open at once.
-- An agent's page has tabs: Overview (its figures, its tokens and its daily token limit), Permissions and access, and
+- An agent's page has tabs: Overview (its figures, tokens, limits and last week), Permissions and access, and
   Memories. Its working tokens can be revoked there, and forgetting all its memories is only at the top of the page.
 - An agent's permissions and groups can be changed on its Permissions and access tab. Saving revokes its working
   tokens and issues one new token, shown once; an agent created at your identity provider changes at once, keeping its
   token. `PUT /admin/console/agents/grant`.
-- The tab lists only the spaces the agent can use, read or read and write, and previews them as groups are edited.
-  Document counts and searching as the agent are gone; `POST /admin/console/agents/access` no longer takes `query`.
+- The tab lists only the spaces the agent can use, and how: through its groups, by name, open to everyone, or as an
+  admin. Document counts and searching as the agent are gone; `POST /admin/console/agents/access` no longer takes
+  `query`.
+- The header's documentation and theme icons are redrawn: a closed book, a fuller moon and an even sun.
 
 ## [0.2.6] - 2026-12-11
 
@@ -528,7 +549,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.7...HEAD
+[0.2.7]: https://github.com/context2/contextgw/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/context2/contextgw/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/context2/contextgw/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/context2/contextgw/compare/v0.2.3...v0.2.4

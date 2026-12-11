@@ -148,7 +148,7 @@ def _grants(claims: dict) -> tuple[str, ...]:
 
 SEARCH = {"capabilities", "list_spaces", "search", "augment"}
 SPACE_OPERATIONS = {"console_create_space", "console_connect_source", "console_disconnect_source",
-                    "console_test_source", "console_list_sources", "console_sync_space"}
+                    "console_test_source", "console_list_sources", "console_sync_space", "console_update_source"}
 SCOPES = {
     "cx:search": SEARCH,
     "cx:read": SEARCH | {"fetch_document", "get_related", "graph", "list_tables", "query_table", "ask_table", "recall"},
