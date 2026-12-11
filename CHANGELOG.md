@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.29] - 2026-12-12
+
+### Changed
+- The console loads with a small flame of characters: grey at first, then its hottest characters take the gateway's
+  gradient while the rest stay grey. It replaces the mark.
+
 ## [0.3.28] - 2026-12-12
 
 ### Changed
@@ -803,7 +809,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.28...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.29...HEAD
+[0.3.29]: https://github.com/context2/contextgw/compare/v0.3.28...v0.3.29
 [0.3.28]: https://github.com/context2/contextgw/compare/v0.3.27...v0.3.28
 [0.3.27]: https://github.com/context2/contextgw/compare/v0.3.26...v0.3.27
 [0.3.26]: https://github.com/context2/contextgw/compare/v0.3.25...v0.3.26
