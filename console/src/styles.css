@@ -861,3 +861,7 @@ svg[stroke='currentColor'] {
 .steps .mantine-Input-input { height: 38px; font-size: 14px; }
 .step-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--app-border); }
 .step-foot > span { font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-muted); }
+
+/* Loading shapes: square bars, like characters, and round marks only where the real thing is round */
+.skel .mantine-Skeleton-root:not([style*="1000px"]) { border-radius: 4px !important; }
+.skel-wb .wb-side, .skel-wb .wb-main { min-height: 220px; }

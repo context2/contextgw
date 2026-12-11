@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.16] - 2026-12-12
+
+### Changed
+- The console's loading shapes match the pages they stand in for: the Tables page loads as its workbench, and every
+  loading bar is square like the characters around it, with round marks only where the real thing is round.
+
 ## [0.3.15] - 2026-12-12
 
 ### Added
@@ -715,7 +721,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.15...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.16...HEAD
+[0.3.16]: https://github.com/context2/contextgw/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/context2/contextgw/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/context2/contextgw/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/context2/contextgw/compare/v0.3.12...v0.3.13

@@ -47,7 +47,7 @@ export function SkeletonForm({ sections = [3, 4] }: { sections?: number[] }) {
             {Array.from({ length: fields }, (_, n) => (
               <div key={n} className="skel-field">
                 <Skeleton height={9} width={WIDTHS[(n + s) % WIDTHS.length]} maw={180} radius="xl" />
-                <Skeleton height={42} radius={12} />
+                <Skeleton height={42} radius={10} />
                 <Skeleton height={8} width={SHORT[(n + s) % SHORT.length]} radius="xl" />
               </div>
             ))}
@@ -109,7 +109,7 @@ export function SkeletonDetail({ lines = 6 }: { lines?: number }) {
   return (
     <Busy className="skel-detail">
       <div className="boxed skel-detail-head">
-        <Skeleton height={44} width={44} radius={12} />
+        <Skeleton height={44} width={44} radius={10} />
         <div className="skel-text">
           <Skeleton height={14} width={220} maw="70%" radius="xl" />
           <Skeleton height={8} width={140} maw="50%" radius="xl" />
@@ -259,21 +259,21 @@ export function SkeletonAgentCards({ count = 6 }: { count?: number }) {
   );
 }
 
-/** The Tables cards: the table name, its space and column count, then its columns as chips. */
-export function SkeletonTableCards({ count = 3 }: { count?: number }) {
+/** The Tables workbench: the tree of tables on the left, the editor and its empty result on the right. */
+export function SkeletonWorkbench() {
   return (
-    <Busy className="cards">
-      {Array.from({ length: count }, (_, n) => (
-        <div key={n} className="card">
-          <div className="card-body">
-            <Skeleton height={12} width={WIDTHS[n % WIDTHS.length]} maw={200} radius="xl" />
-            <Skeleton height={8} width={SHORT[n % SHORT.length]} radius="xl" />
-          </div>
-          <div className="skel-row" style={{ gap: 6, padding: '0 18px 16px', flexWrap: 'wrap' }}>
-            {[54, 40, 62, 48, 70].map((w, i) => <Skeleton key={i} height={20} width={w} radius={6} />)}
-          </div>
+    <Busy className="wb skel-wb">
+      <div className="wb-side">
+        <div className="skel-row" style={{ justifyContent: 'space-between' }}><Skeleton height={8} width={56} /><Skeleton height={14} width={22} /></div>
+        {[0, 1, 2, 3].map((n) => <Skeleton key={n} height={LINE} width={n === 0 ? '84%' : `${46 + n * 8}%`} ml={n === 0 ? 0 : 18} />)}
+      </div>
+      <div className="wb-main">
+        <div className="wb-bar"><Skeleton height={26} width={84} /><Skeleton height={8} width={150} /></div>
+        <div className="skel-text" style={{ padding: 16, flex: 'none' }}>
+          <Skeleton height={LINE} width="62%" /><Skeleton height={LINE} width="44%" /><Skeleton height={LINE} width="52%" />
         </div>
-      ))}
+        <div style={{ padding: '0 16px 16px' }}><Skeleton height={26} width={64} /></div>
+      </div>
     </Busy>
   );
 }

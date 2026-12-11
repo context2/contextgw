@@ -5,7 +5,7 @@ import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { api, useApi } from '../api';
 import { EmptyBlock, ErrorBlock, Page, useGo, useListing } from '../ui';
 import { AsciiField } from '../ui/Ascii';
-import { SkeletonTableCards } from '../ui/Skeletons';
+import { SkeletonWorkbench } from '../ui/Skeletons';
 
 interface TableInfo { table: string; space_id: string; document_id?: string; columns: { name: string; example?: string }[] }
 interface Rows { columns: string[]; rows: unknown[][]; truncated?: boolean; sql?: string }
@@ -47,7 +47,7 @@ export default function TablesPage() {
 
   let body;
   if (view.error) body = <ErrorBlock error={view.error} />;
-  else if (view.loading && !view.data) body = <SkeletonTableCards />;
+  else if (view.loading && !view.data) body = <SkeletonWorkbench />;
   else if (tables.length === 0) {
     body = <EmptyBlock art="tables" title="No readable tables" description="Add a CSV file to a space you can read."
       action={<Button variant="default" onClick={() => go('spaces')}>Open spaces</Button>} />;
