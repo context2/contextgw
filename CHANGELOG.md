@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-12
+
+### Removed
+- The numbered step indicator above the token form on the console's Connect page; the footer still shows the step.
+
 ## [0.3.13] - 2026-12-12
 
 ### Removed
@@ -704,7 +709,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.13...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.14...HEAD
+[0.3.14]: https://github.com/context2/contextgw/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/context2/contextgw/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/context2/contextgw/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/context2/contextgw/compare/v0.3.10...v0.3.11
