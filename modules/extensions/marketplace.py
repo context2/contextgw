@@ -362,7 +362,7 @@ def _share(name: str, lock: list[str]) -> tuple[list[str], dict[str, str]]:
         if mod == name:
             continue
         for line in held.get("lock") or []:
-            pkg = _name(line)
+            pkg = _package(line)
             if pkg and pkg in _pins([line]):
                 others[pkg] = (mod, line)
     wanted = _pins(lock)
@@ -370,11 +370,11 @@ def _share(name: str, lock: list[str]) -> tuple[list[str], dict[str, str]]:
     if not shared:
         return lock, {}
     log.info("module %s shares %s with the modules installed here", name, ", ".join(sorted(shared)))
-    kept = [line for line in lock if _name(line) not in shared]
+    kept = [line for line in lock if _package(line) not in shared]
     return kept + [others[pkg][1] for pkg in sorted(shared)], shared
 
 
-def _name(line: str) -> str | None:
+def _package(line: str) -> str | None:
     try:
         return _norm(Requirement(line.split(" --hash", 1)[0]).name)
     except InvalidRequirement:
