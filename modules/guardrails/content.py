@@ -2,6 +2,7 @@
 """Content guardrails on all outgoing content. Secrets (and optionally PII) are redacted; suspected prompt injections
 are flagged, not dropped, so the agent decides."""
 
+import hashlib
 import re
 import unicodedata
 from urllib.parse import urlsplit
@@ -283,7 +284,7 @@ class Denylist:
 
 
 class PresidioPii:
-    """Named-entity PII detection with Microsoft Presidio (optional `presidio` extra)."""
+    """Named-entity PII detection with Microsoft Presidio's analyzer (optional `presidio` extra), redacted here."""
 
     name = "presidio-pii"
 
@@ -292,27 +293,32 @@ class PresidioPii:
         if mode not in ("replace", "mask", "hash"):
             raise ValueError("presidio-pii: mode is replace, mask or hash")
         from presidio_analyzer import AnalyzerEngine
-        from presidio_anonymizer import AnonymizerEngine
 
         self.analyzer = AnalyzerEngine()
-        self.anonymizer = AnonymizerEngine()
         self.entities = entities
         self.language = language
         self.threshold = score_threshold
-        self.operators = None
-        if mode != "replace":
-            from presidio_anonymizer.entities import OperatorConfig
+        self.mode = mode
 
-            options = {"masking_char": "*", "chars_to_mask": 1000, "from_end": False} if mode == "mask" else {}
-            self.operators = {"DEFAULT": OperatorConfig(mode, options)}
+    def _redact(self, value: str, entity: str) -> str:
+        if self.mode == "mask":
+            return "*" * len(value)
+        if self.mode == "hash":
+            return hashlib.sha256(value.encode()).hexdigest()
+        return f"<{entity}>"
 
     def apply(self, text: str) -> tuple[str, list[str]]:
         found = self.analyzer.analyze(text=text, entities=self.entities, language=self.language,
                                       score_threshold=self.threshold)
         if not found:
             return text, []
-        cleaned = self.anonymizer.anonymize(text=text, analyzer_results=found, operators=self.operators)
-        return cleaned.text, ["pii_redacted"]
+        kept: list = []
+        for r in sorted(found, key=lambda r: (-r.score, r.start)):  # the surest finding wins where two overlap
+            if all(r.end <= k.start or r.start >= k.end for k in kept):
+                kept.append(r)
+        for r in sorted(kept, key=lambda r: r.start, reverse=True):
+            text = text[:r.start] + self._redact(text[r.start:r.end], r.entity_type) + text[r.end:]
+        return text, ["pii_redacted"]
 
 
 def guard(text: str, guardrails: list) -> tuple[str, list[str]]:

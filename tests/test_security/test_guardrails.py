@@ -1,5 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Content guardrails beyond secrets and PII: hidden text, markup, exfiltration links, denylist and wider patterns."""
+import sys
+import types
+
 import pytest
 
 from contextgw.core import plugins
@@ -10,6 +13,7 @@ from contextgw.guardrails.content import (
     MarkupSanitizer,
     NetworkPii,
     PiiRedaction,
+    PresidioPii,
     PromptInjectionScan,
     SecretsRedaction,
 )
@@ -132,3 +136,23 @@ def test_jailbreak_phrasings_are_flagged(text):
 ])
 def test_ordinary_text_is_not_flagged_as_injection(text):
     assert PromptInjectionScan().apply(text) == (text, [])
+
+
+def test_presidio_findings_are_redacted_without_the_anonymizer(monkeypatch):
+    class Found:
+        def __init__(self, entity_type, start, end, score):
+            self.entity_type, self.start, self.end, self.score = entity_type, start, end, score
+
+    class Analyzer:
+        def analyze(self, text, entities, language, score_threshold):
+            name, mail = text.index("Ada Lovelace"), text.index("ada@example.com")
+            return [Found("PERSON", name, name + 12, 0.85), Found("PERSON", name, name + 3, 0.4),
+                    Found("EMAIL_ADDRESS", mail, mail + 15, 1.0)]
+
+    monkeypatch.setitem(sys.modules, "presidio_analyzer", types.SimpleNamespace(AnalyzerEngine=Analyzer))
+    text = "Ada Lovelace wrote from ada@example.com today."
+    assert PresidioPii().apply(text) == ("<PERSON> wrote from <EMAIL_ADDRESS> today.", ["pii_redacted"])
+    masked, _ = PresidioPii(mode="mask").apply(text)
+    assert masked == "************ wrote from *************** today."
+    hashed, _ = PresidioPii(mode="hash").apply(text)
+    assert "Ada" not in hashed and "ada@" not in hashed and len(hashed.split()[0]) == 64

@@ -48,23 +48,27 @@ function usage(m: Plugin): Use {
   return { text: 'Chosen in values.yaml when the gateway starts.' };
 }
 
-type State = 'active' | 'installed' | 'needed' | 'missing';
-export const statusOf = (m: { active: boolean; installed: boolean }): State =>
-  (m.active && !m.installed ? 'needed' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
-export const RANK: Record<State, number> = { needed: 0, active: 1, installed: 2, missing: 3 };
+type State = 'blocked' | 'active' | 'installed' | 'needed' | 'missing';
+export const statusOf = (m: { active: boolean; installed: boolean; blocked?: boolean }): State =>
+  (m.blocked ? 'blocked' : m.active && !m.installed ? 'needed' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
+export const RANK: Record<State, number> = { blocked: 0, needed: 1, active: 2, installed: 3, missing: 4 };
 export const STATUS_FILTER = [
   { value: 'all', label: 'Any status' }, { value: 'active', label: 'In use' }, { value: 'installed', label: 'Installed' },
   { value: 'missing', label: 'Not installed' }, { value: 'needed', label: 'Needed, not installed' },
+  { value: 'blocked', label: 'Needs update' },
 ];
 
-export function StatusChip({ active, installed }: { active: boolean; installed: boolean }) {
-  const s = statusOf({ active, installed });
+export function StatusChip({ active, installed, blocked }: { active: boolean; installed: boolean; blocked?: boolean }) {
+  const s = statusOf({ active, installed, blocked });
+  if (s === 'blocked') {
+    return <Tooltip label="Built for another Context Gateway version, so it cannot run until updated"><span><StatusBadge tone="warning">Needs update</StatusBadge></span></Tooltip>;
+  }
   if (s === 'needed') {
     return <Tooltip label="Configured but not installed, so it cannot run"><span><StatusBadge tone="warning">Needs install</StatusBadge></span></Tooltip>;
   }
   if (s === 'active') return <StatusBadge tone="success">In use</StatusBadge>;
   if (s === 'installed') return <StatusBadge tone="neutral">Installed</StatusBadge>;
-  return <Text size="sm" c="dimmed" component="span">Not installed</Text>;
+  return <span className="status off"><i className="dot hollow tone-neutral" aria-hidden="true" />Not installed</span>;
 }
 
 export default function Marketplace({ id }: { id?: string }) {
@@ -77,13 +81,14 @@ export default function Marketplace({ id }: { id?: string }) {
   const canInstall = !!view.data?.install_enabled;
   const extraOf = (m: Plugin) => (m.extra ? view.data?.extras.find((x) => x.name === m.extra) : undefined);
 
+  const blocked = (m: Plugin) => !!extraOf(m)?.blocked;
   const inScope = plugins
     .filter((m) => category === 'all' || categoryOf(m.kind) === category)
-    .filter((m) => state === 'all' || statusOf(m) === state || (state === 'installed' && m.installed));
+    .filter((m) => state === 'all' || statusOf({ ...m, blocked: blocked(m) }) === state || (state === 'installed' && m.installed));
   const list = useListing(inScope, {
     search: (m) => [m.name, displayName(m.name), m.kind, m.description, info(m).summary, m.extra],
     sorts: {
-      status: (m) => `${RANK[statusOf(m)]}${displayName(m.name).toLowerCase()}`,
+      status: (m) => `${RANK[statusOf({ ...m, blocked: blocked(m) })]}${displayName(m.name).toLowerCase()}`,
       name: (m) => displayName(m.name).toLowerCase(),
     },
     sort: ['name', 'asc'],  // a fixed order: a row stays where it is while it installs
@@ -155,8 +160,8 @@ export default function Marketplace({ id }: { id?: string }) {
                     const manage = !!x && canInstall && (!x.version || outdated(x) || !!x.blocked || x.uses.length === 0);
                     return (
                       <MarketRow key={`${m.kind}/${m.name}`} icon={<PluginIcon name={m.name} kind={m.kind} size={44} />}
-                        title={displayName(m.name)} id={m.name} description={info(m).summary} onOpen={open}
-                        status={<StatusChip active={m.active} installed={m.installed} />}
+                        title={displayName(m.name)} id={`${m.name} · ${kindLabel(m.kind).toLowerCase()}`} description={info(m).summary} onOpen={open}
+                        status={<StatusChip active={m.active} installed={m.installed} blocked={!!x?.blocked} />}
                         note={x && <ModuleNote x={x} actions={actions} />}
                         actions={manage && x ? <ModuleButtons x={x} actions={actions} canInstall={canInstall} />
                           : addable ? <Button variant="default" leftSection={<Plus size={13} />} onClick={() => chain(m, true)}>Add</Button>
@@ -204,7 +209,7 @@ function PluginPage(props: {
         </Alert>
       )}
       <Card>
-        <Group justify="space-between" mb="lg"><span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span><StatusChip active={m.active} installed={m.installed} /></Group>
+        <Group justify="space-between" mb="lg"><span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span><StatusChip active={m.active} installed={m.installed} blocked={!!props.extra?.blocked} /></Group>
         <Facts items={[
           ['ID', <IdChip key="n" value={m.name} label="plugin ID" />],
           ['Type', kindLabel(m.kind)],

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
+### Fixed
+- Modules work with Context Gateway 0.3: every module is republished for any version before 1.0, and a gateway
+  updates the modules an upgrade blocked from the ones its image ships, when it starts.
+- The Presidio module installs: it no longer needs `presidio-anonymizer`, which pins `cryptography` below 51; the
+  guardrail replaces, masks or hashes what Presidio's analyzer finds itself.
+- A module's note wraps instead of being cut off, and "Not installed" lines up with the other statuses.
+
+### Changed
+- A plugin or module that needs an update says so in its status, and the status filter finds them.
+- Each plugin's row names its type, so plugins sharing a name, such as the LLM ones, are told apart.
+- Connect agent is an outlined pill with the gateway's blue to green gradient on a clear background.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
@@ -607,7 +621,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/context2/contextgw/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/context2/contextgw/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/context2/contextgw/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/context2/contextgw/compare/v0.2.7...v0.2.8

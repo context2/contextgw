@@ -435,8 +435,7 @@ def verify() -> dict[str, str]:
             manifest = {}
         needed = manifest.get("requires_contextgw")
         if needed and not fits(needed):
-            plugins.BLOCKED[name] = (f"needs Context Gateway {needed}, not {gateway_version()}; update the module "
-                                     "from the marketplace")
+            plugins.BLOCKED[name] = (f"needs Context Gateway {needed}, not {gateway_version()}; update it")
             log.error("module %s %s is blocked: it %s", name, dist.version, plugins.BLOCKED[name])
     return dict(plugins.BLOCKED)
 

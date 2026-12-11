@@ -16,10 +16,10 @@ export function ModulesPanel() {
   const [status, setStatus] = useState('all');
 
   const all = view.data?.extras ?? [];
-  const extras = all.filter((x) => status === 'all' || statusOf(x) === status || (status === 'installed' && x.active));
+  const extras = all.filter((x) => status === 'all' || statusOf({ ...x, blocked: !!x.blocked }) === status || (status === 'installed' && x.active));
   const list = useListing(extras, {
     search: (x) => [x.name, x.title, x.description, ...x.enables, ...x.packages],
-    sorts: { name: (x) => x.title.toLowerCase(), status: (x) => `${RANK[statusOf(x)]}${x.title.toLowerCase()}` },
+    sorts: { name: (x) => x.title.toLowerCase(), status: (x) => `${RANK[statusOf({ ...x, blocked: !!x.blocked })]}${x.title.toLowerCase()}` },
     sort: ['name', 'asc'],  // a fixed order: a row stays where it is while it installs
     pageSize: 25,
   });
@@ -78,7 +78,7 @@ export function ModulesPanel() {
           {list.filtered.map((x) => (
             <MarketRow key={x.name} icon={<PluginIcon name={x.name} kind="connector" size={44} />} title={x.title}
               id={`${x.name}${x.version ? ` ${x.version}` : ''}`} description={x.description} chips={chips(x)}
-              status={x.blocked ? <Badge color="red" variant="light">Blocked</Badge> : <StatusChip active={x.active} installed={x.installed} />}
+              status={<StatusChip active={x.active} installed={x.installed} blocked={!!x.blocked} />}
               note={<ModuleNote x={x} actions={actions} />} actions={controls(x)} />
           ))}
         </div>

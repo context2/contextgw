@@ -96,10 +96,16 @@ body {
 .kbd { padding: 0 6px; border-radius: var(--radius-chip); border: 1px solid var(--app-border); font: inherit; font-size: 11px; line-height: 18px;
   color: var(--app-muted); background: var(--app-surface); }
 .search-trigger .kbd { height: 26px; display: inline-grid; place-items: center; padding: 0 7px; border-radius: 6px; border-color: var(--nav-border); background: transparent; color: var(--nav-text); }
-.cta { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px 0 14px; flex-shrink: 0; border: 0; border-radius: 8px;
-  background: var(--btn-primary-bg); color: var(--btn-primary-text); font: inherit; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; cursor: pointer;
-  transition: background-color .15s ease, transform .15s ease; }
-.cta:hover { background: var(--btn-primary-hover); }
+.cta { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px 0 14px; flex-shrink: 0; border: 0;
+  border-radius: 999px; background: transparent; color: var(--mantine-color-text); font: inherit; font-size: 14px; font-weight: 500;
+  letter-spacing: -0.005em; cursor: pointer; transition: background-color .15s ease, transform .15s ease; }
+.cta::before { content: ''; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, #0044f4, #00fabe); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; }
+.cta svg { color: #0044f4; }
+[data-mantine-color-scheme='dark'] .cta svg { color: #00fabe; }
+.cta:hover { background: rgba(0, 68, 244, .06); }
+[data-mantine-color-scheme='dark'] .cta:hover { background: rgba(0, 250, 190, .08); }
 .cta:active { transform: scale(.98); }
 .cta:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--btn-ring); }
 .topbar .mantine-ActionIcon-root { width: 38px; height: 38px; border-radius: 8px; border: 0; background: transparent; color: var(--nav-text); }
@@ -186,6 +192,8 @@ body {
 .id-chip svg { opacity: 0.5; flex-shrink: 0; }
 
 .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: rgb(var(--tone)); }
+.dot.hollow { background: none; box-shadow: inset 0 0 0 1px rgb(var(--tone)); }
+.status.off { color: var(--app-muted); }
 .tone-success { --tone: var(--contextgw-success); }
 .tone-warning { --tone: var(--contextgw-warning); }
 .tone-danger { --tone: var(--contextgw-danger); }
@@ -522,8 +530,6 @@ body {
   .page-head > div:last-child { width: 100%; }
   .toolbar > * { flex: 1 1 100%; min-width: 0; max-width: 100%; }
   .toolbar > :is(.mantine-Button-root, .filter-button) { flex: 0 1 auto; }
-  .module-note { white-space: normal; line-height: 18px; }
-  .module-note > span { display: inline; height: auto; }
   .mantine-Tabs-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .mantine-Tabs-tab { flex-shrink: 0; }
   .mantine-Stepper-stepDescription { display: none; }
@@ -552,8 +558,9 @@ body {
 [data-mantine-color-scheme='dark'] .dialog-error { color: var(--mantine-color-red-4); }
 
 /* A module's state, on its own card or row */
-.module-note { min-height: 20px; font-size: 12px; line-height: 20px; color: var(--app-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.module-note > span { display: inline-flex; align-items: center; gap: 6px; height: 20px; vertical-align: top; }
+.module-note { min-height: 20px; font-size: 12px; line-height: 18px; padding-top: 1px; color: var(--app-muted); overflow-wrap: anywhere; }
+.module-note > span { display: inline; }
+.module-note svg { vertical-align: -2px; margin-right: 6px; }
 .module-note[data-kind='done'] { color: var(--mantine-color-green-7); font-weight: 600; }
 .module-note[data-kind='error'] { color: var(--mantine-color-red-7); }
 .module-note[data-kind='working'] { color: var(--mantine-color-text); }
@@ -573,7 +580,6 @@ body {
 .mrow-link { text-align: left; }
 .mrow-link:hover .mrow-name { text-decoration: underline; text-underline-offset: 3px; }
 .mrow-status { display: flex; align-items: center; min-height: 24px; }
-.mrow-status > .mantine-Text-root { padding-inline: 10px; white-space: nowrap; }
 .mrow-actions { display: flex; align-items: center; justify-content: flex-end; }
 @media (max-width: 760px) {
   .mrow { grid-template-columns: 44px minmax(0, 1fr); row-gap: 10px; }
