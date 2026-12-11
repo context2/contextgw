@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Stepper, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, KeyRound, Network } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
@@ -33,7 +33,7 @@ export default function Connect() {
           <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" leftSection={<Globe size={14} />}>Discovery</Button>
         </>
       }>
-      <Section title="1. Token" description="An agent's name and groups decide which spaces it may read.">
+      <Section title="Issue a token" description="Who the agent is, and what it may do. Its name and groups decide which spaces it may read.">
         {info.error ? <ErrorBlock error={info.error} /> : !info.data ? null : info.data.mint ? (
           <TokenForm onIssued={setIssued} issued={issued} viaIdp={info.data.through === 'idp'} />
         ) : (
@@ -44,7 +44,7 @@ export default function Connect() {
         )}
       </Section>
 
-      <Section title="2. Connect" description="Every way returns the same permission-filtered, cited results.">
+      <Section title="3. Connect" description="Every way returns the same permission-filtered, cited results.">
         <Ways origin={origin} token={issued?.token} />
       </Section>
     </Page>
@@ -65,9 +65,9 @@ const PRESETS: { label: string; scopes: string[] }[] = [
 ];
 type Preview = { spaces: { space_id: string; name: string; write: boolean }[]; admin: boolean };
 
-// Issuing a token in steps: who the agent is, then what it may do, then the token itself, shown once
+// Issuing a token on one page: who the agent is, what it may do, then the token itself, shown once
 function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void; issued: Issued | null; viaIdp: boolean }) {
-  const [step, setStep] = useState(0);
+  const [done, setDone] = useState(false);
   const [subject, setSubject] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
   const [scopes, setScopes] = useState<string[]>(['cx:search', 'cx:read']);
@@ -86,11 +86,12 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
   };
   const ready = !problems.subject && !problems.groups && !problems.act;
   useEffect(() => {  // the spaces the agent will use, with the groups chosen on the first step
-    if (step !== 1) return;
+    if (done || !NAME.test(subject) || groups.some((g) => !NAME.test(g))) { setPreview(null); return; }
     api<Preview>('/admin/console/agents/access', 'POST', { agent: subject, groups }).then(setPreview, () => setPreview(null));
-  }, [step, subject, groups]);
-  const next = () => { setTried(true); if (ready) setStep(1); };
+  }, [done, subject, groups]);
   const issue = async () => {
+    setTried(true);
+    if (!ready) return;
     setBusy(true);
     const made = await notify(api<Issued>('/admin/console/tokens', 'POST',
       { subject, groups, act: viaIdp ? null : act || null, ttl_hours: Number(hours), scopes }), `Issued a token for ${subject}`);
@@ -98,113 +99,107 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
       await api('/admin/console/agents/limit', 'PUT', { agent: subject, tokens_per_day: tokens === '' ? null : tokens, rate_per_minute: rate === '' ? null : rate }).catch(() => undefined);
     }
     setBusy(false);
-    if (made) { onIssued(made); setStep(2); }
+    if (made) { onIssued(made); setDone(true); }
   };
-  const restart = () => { setStep(0); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTried(false); };
+  const restart = () => { setDone(false); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTried(false); };
+
+  if (done && issued) {
+    return (
+      <Stack gap="sm">
+        <Alert color="blue" variant="light" title={`Token for ${issued.subject}`}>
+          Copy it now. It is not stored and won't be shown again. The examples below already use it.
+        </Alert>
+        {issued.groups.length === 0 && (
+          <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
+        )}
+        <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
+        <Group><Button variant="default" onClick={restart}>Issue another</Button></Group>
+      </Stack>
+    );
+  }
 
   return (
-    <Stack gap="lg">
-      <Stepper className="steps" active={step} size="sm" allowNextStepsSelect={false} onStepClick={(n) => n < step && setStep(n)}>
-        <Stepper.Step label="Agent" description="Who it is">
-          <form onSubmit={(e) => { e.preventDefault(); next(); }}>
-            <Stack gap="md" mt="lg">
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
-                <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
-                  description="Grant it on a space as agent:<name>" error={tried && problems.subject}
-                  onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-                <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
-                  description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
-                  onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
-                {!viaIdp && (
-                  <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
-                    description="It then sees only what both may read" error={tried && problems.act}
-                    onChange={(e) => setAct(e.currentTarget.value.trim())} />
-                )}
-                {!viaIdp && (
-                  <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Issue a new one when it expires" />
-                )}
-              </SimpleGrid>
-              {viaIdp && (
-                <Text size="xs" c="dimmed">
-                  Issued by your identity provider: the agent is created as an agent identity there, and the provider sets how long its token lasts.
-                </Text>
-              )}
-              <div className="step-foot"><span>Step 1 of 2</span><Button type="submit" rightSection={<span aria-hidden="true">{'->'}</span>}>Next: permissions</Button></div>
-            </Stack>
-          </form>
-        </Stepper.Step>
-        <Stepper.Step label="Permissions" description="What it may do">
-          <Stack gap="lg" mt="md">
-            <Group gap="xs">
-              <Text size="sm" c="dimmed" mr={4}>Start from</Text>
-              {PRESETS.map((pr) => (
-                <Button key={pr.label} size="xs" variant={JSON.stringify(pr.scopes) === JSON.stringify(scopes) ? 'filled' : 'default'}
-                  onClick={() => setScopes(pr.scopes)}>{pr.label}</Button>
-              ))}
-            </Group>
-            <Checkbox.Group value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)} aria-label="Permissions">
-              <div className="grant-grid">
-                {GRANTS.map((g) => {
-                  const off = g.value !== 'cx:*' && scopes.includes('cx:*');
-                  return (
-                    <Checkbox.Card key={g.value} value={g.value} className="grant-card" disabled={off}>
-                      <div className="grant-head">
-                        <Checkbox.Indicator disabled={off} />
-                        <Text fw={600} size="sm">{g.label}</Text>
-                      </div>
-                      <Text size="xs" c="dimmed">{g.text}</Text>
-                      <div className="grant-chips">{g.ops.map((o) => <Code key={o}>{o}</Code>)}</div>
-                    </Checkbox.Card>
-                  );
-                })}
-              </div>
-            </Checkbox.Group>
-            {scopes.length === 0 && <Text size="xs" c="dimmed">None chosen: it may search, read and write, as tokens without permissions always have.</Text>}
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" style={{ alignItems: 'start' }}>
-              <div>
-                <Text size="sm" fw={500} mb={6}>Spaces it will use</Text>
-                {!preview ? <Text size="xs" c="dimmed">Working out its spaces...</Text>
-                  : preview.admin ? <Text size="sm">Every space: its groups make it an admin.</Text>
-                  : preview.spaces.length === 0 ? <Text size="sm" c="dimmed">None yet. Add a group a space grants, or grant agent:{subject} on a space.</Text>
-                  : (
-                    <ul className="side-list">
-                      {preview.spaces.map((sp) => (
-                        <li key={sp.space_id}><span className="side-path">{sp.name}</span>
-                          <Text size="xs" c="dimmed">{sp.write && (scopes.includes('cx:write') || scopes.includes('cx:*') || !scopes.length) ? 'Read and write' : 'Read'}</Text></li>
-                      ))}
-                    </ul>
-                  )}
-              </div>
-              <div>
-                <Text size="sm" fw={500} mb={6}>Limits</Text>
-                <Stack gap="sm">
-                  <NumberInput label="Tokens per day" placeholder="The gateway's default" min={1} thousandSeparator value={tokens} onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
-                  <NumberInput label="Requests per minute" placeholder="The gateway's default" min={1} value={rate} onChange={(v) => setRate(v === '' ? '' : Number(v))} />
-                </Stack>
-              </div>
-            </SimpleGrid>
-            <div className="step-foot">
-              <Button variant="default" onClick={() => setStep(0)}>Back</Button>
-              <Button loading={busy} disabled={Number(hours) > MAX_HOURS} leftSection={<KeyRound size={14} />} onClick={issue}>Issue token</Button>
-            </div>
-          </Stack>
-        </Stepper.Step>
-        <Stepper.Completed>
-          {issued && (
-            <Stack gap="sm" mt="md">
-              <Alert color="blue" variant="light" title={`Token for ${issued.subject}`}>
-                Copy it now. It is not stored and won't be shown again. The examples below already use it.
-              </Alert>
-              {issued.groups.length === 0 && (
-                <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
-              )}
-              <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
-              <Group><Button variant="default" onClick={restart}>Issue another</Button></Group>
-            </Stack>
+    <form className="token-form" onSubmit={(e) => { e.preventDefault(); void issue(); }}>
+      <section className="form-block">
+        <h3 className="form-block-title">1. Token</h3>
+        <Stack gap="md">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
+            <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
+              description="Grant it on a space as agent:<name>" error={tried && problems.subject}
+              onChange={(e) => setSubject(e.currentTarget.value.trim())} />
+            <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
+              description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
+              onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
+            {!viaIdp && (
+              <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
+                description="It then sees only what both may read" error={tried && problems.act}
+                onChange={(e) => setAct(e.currentTarget.value.trim())} />
+            )}
+            {!viaIdp && (
+              <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Issue a new one when it expires" />
+            )}
+          </SimpleGrid>
+          {viaIdp && (
+            <Text size="xs" c="dimmed">
+              Issued by your identity provider: the agent is created as an agent identity there, and the provider sets how long its token lasts.
+            </Text>
           )}
-        </Stepper.Completed>
-      </Stepper>
-    </Stack>
+        </Stack>
+      </section>
+      <section className="form-block">
+        <h3 className="form-block-title">2. Permissions</h3>
+          <Stack gap="lg">
+        <Group gap="xs">
+          <Text size="sm" c="dimmed" mr={4}>Start from</Text>
+          {PRESETS.map((pr) => (
+            <Button key={pr.label} size="xs" variant={JSON.stringify(pr.scopes) === JSON.stringify(scopes) ? 'filled' : 'default'}
+              onClick={() => setScopes(pr.scopes)}>{pr.label}</Button>
+          ))}
+        </Group>
+        <Checkbox.Group value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)} aria-label="Permissions">
+          <div className="perm-list">
+            {GRANTS.map((g) => {
+              const off = g.value !== 'cx:*' && scopes.includes('cx:*');
+              return (
+                <div key={g.value} className="perm-row" data-disabled={off || undefined}>
+                  <Checkbox value={g.value} disabled={off} label={g.label} description={g.text} />
+                  <code className="perm-ops">{g.ops.join('  ')}</code>
+                </div>
+              );
+            })}
+          </div>
+        </Checkbox.Group>
+        {scopes.length === 0 && <Text size="xs" c="dimmed">None chosen: it may search, read and write, as tokens without permissions always have.</Text>}
+        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" style={{ alignItems: 'start' }}>
+          <div>
+            <Text size="sm" fw={500} mb={6}>Spaces it will use</Text>
+            {!preview ? <Text size="xs" c="dimmed">Working out its spaces...</Text>
+              : preview.admin ? <Text size="sm">Every space: its groups make it an admin.</Text>
+              : preview.spaces.length === 0 ? <Text size="sm" c="dimmed">None yet. Add a group a space grants, or grant agent:{subject} on a space.</Text>
+              : (
+                <ul className="side-list">
+                  {preview.spaces.map((sp) => (
+                    <li key={sp.space_id}><span className="side-path">{sp.name}</span>
+                      <Text size="xs" c="dimmed">{sp.write && (scopes.includes('cx:write') || scopes.includes('cx:*') || !scopes.length) ? 'Read and write' : 'Read'}</Text></li>
+                  ))}
+                </ul>
+              )}
+          </div>
+          <div>
+            <Text size="sm" fw={500} mb={6}>Limits</Text>
+            <Stack gap="sm">
+              <NumberInput label="Tokens per day" placeholder="The gateway's default" min={1} thousandSeparator value={tokens} onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
+              <NumberInput label="Requests per minute" placeholder="The gateway's default" min={1} value={rate} onChange={(v) => setRate(v === '' ? '' : Number(v))} />
+            </Stack>
+          </div>
+        </SimpleGrid>
+          </Stack>
+      </section>
+      <div className="step-foot">
+        <span />
+        <Button type="submit" loading={busy} disabled={Number(hours) > MAX_HOURS} leftSection={<KeyRound size={14} />}>Issue token</Button>
+      </div>
+    </form>
   );
 }
 

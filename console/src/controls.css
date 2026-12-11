@@ -111,7 +111,7 @@
 :root { --on-ink: #ffffff; }
 [data-mantine-color-scheme='dark'] { --on-ink: #0a0a0b; }
 [data-mantine-color-scheme='dark'] .mantine-Switch-input:checked:not(:disabled) + .mantine-Switch-track > .mantine-Switch-thumb { --switch-thumb-bg: var(--on-ink); --switch-thumb-bd: var(--on-ink); }
-.mantine-CheckboxIndicator-icon { color: var(--on-ink) !important; }
+.mantine-CheckboxIndicator-icon, .mantine-Checkbox-icon { color: var(--on-ink) !important; }
 .mantine-Chip-root:not([data-variant='outline']) { --chip-color: var(--on-ink); }
 .mantine-Pagination-control[data-active] { color: var(--on-ink); }
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.17] - 2026-12-12
+
+### Changed
+- The Connect page issues a token on one page: "1. Token" and "2. Permissions" sit under each other with one Issue
+  token button, instead of two steps with a Next button.
+- A token's permissions are a list of checkboxes, each with what it lets the agent do and the calls it opens, in
+  place of a row of cards.
+- Summary, chart and activity panels in the console have rounded corners like the other cards.
+
 ## [0.3.16] - 2026-12-12
 
 ### Changed
@@ -721,7 +730,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.16...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.17...HEAD
+[0.3.17]: https://github.com/context2/contextgw/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/context2/contextgw/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/context2/contextgw/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/context2/contextgw/compare/v0.3.13...v0.3.14
