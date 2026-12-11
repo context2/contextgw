@@ -863,10 +863,8 @@ svg[stroke='currentColor'] {
 .perm-row { padding: 14px 16px; }
 .perm-row + .perm-row { border-top: 1px solid var(--app-border); }
 .perm-row[data-disabled] { opacity: 0.5; }
-.perm-row .mantine-Checkbox-root { flex: 1; min-width: 0; }
 .perm-row .mantine-Checkbox-label { font-size: 14px; font-weight: 600; color: var(--app-title); }
 .perm-row .mantine-Checkbox-description { margin-top: 2px; font-size: 13px; line-height: 1.5; }
-@media (max-width: 800px) { .perm-row { flex-direction: column; gap: 8px; } .step-foot > .step-now {  text-transform: none; letter-spacing: 0; font-family: var(--mantine-font-family-monospace); font-size: 13px; color: var(--app-title); }
 
 /* The token form on one page: two blocks, each headed by its number and name, and the action in a footer */
 .token-form { display: flex; flex-direction: column; gap: 28px; }
