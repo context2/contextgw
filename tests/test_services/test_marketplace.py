@@ -98,6 +98,17 @@ def test_a_lock_pins_every_dependency_with_hashes_but_never_the_gateways_own(mod
     assert modules.lock([], PLATFORMS) == {"lock": [], "platforms": ["L", "M"]}
 
 
+def test_a_lock_is_refused_when_the_module_needs_another_version_of_the_gateways_own(modules):
+    def resolver(requirements, platform, python):
+        found = {"httpx": "0.28.1", "typer": "0.29.3"}
+        if "docling>=2" in requirements:
+            found |= {"docling": "2.158.0", "typer": "0.27.3"}
+        return found
+
+    with pytest.raises(SystemExit, match="typer 0.27.3, but the gateway resolves 0.29.3"):
+        modules.lock(["docling>=2"], PLATFORMS, resolver, lambda package, version: ["0" * 64])
+
+
 def pinned_first(requires):
     return dict.fromkeys(requires, "1")
 

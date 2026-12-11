@@ -160,7 +160,7 @@ export default function Marketplace({ id }: { id?: string }) {
                     const manage = !!x && canInstall && (!x.version || outdated(x) || !!x.blocked || x.uses.length === 0);
                     return (
                       <MarketRow key={`${m.kind}/${m.name}`} icon={<PluginIcon name={m.name} kind={m.kind} size={44} />}
-                        title={displayName(m.name)} id={`${m.name} · ${kindLabel(m.kind).toLowerCase()}`} description={info(m).summary} onOpen={open}
+                        title={displayName(m.name)} id={m.name} badge={kindLabel(m.kind)} description={info(m).summary} onOpen={open}
                         status={<StatusChip active={m.active} installed={m.installed} blocked={!!x?.blocked} />}
                         note={x && <ModuleNote x={x} actions={actions} />}
                         actions={manage && x ? <ModuleButtons x={x} actions={actions} canInstall={canInstall} />

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-11
+
+### Fixed
+- The Docling module installs: the gateway now uses typer below 0.28, the versions `docling-core` accepts, so it no
+  longer refuses to share packages with the modules already installed.
+- Publishing a module whose dependencies need another version of one of the gateway's own packages fails with the
+  package named, instead of locking a module that cannot install.
+
+### Changed
+- Each plugin's type in the Marketplace is a badge next to its name instead of text after a dot.
+
 ## [0.3.1] - 2026-12-11
 
 ### Fixed
@@ -621,7 +632,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/context2/contextgw/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/context2/contextgw/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/context2/contextgw/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/context2/contextgw/compare/v0.2.8...v0.2.9

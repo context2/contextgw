@@ -578,6 +578,7 @@ body {
 .mrow-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .mrow-name { font-size: 14px; font-weight: 500; color: var(--mantine-color-text); }
 .mrow-link { text-align: left; }
+.mrow-badge { align-self: center; }
 .mrow-link:hover .mrow-name { text-decoration: underline; text-underline-offset: 3px; }
 .mrow-status { display: flex; align-items: center; min-height: 24px; }
 .mrow-actions { display: flex; align-items: center; justify-content: flex-end; }

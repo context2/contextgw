@@ -264,7 +264,7 @@ def hashes(package: str, version: str, attempts: int = 5) -> list[str]:
 def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes, prefer: dict | None = None) -> dict:
     """A module's dependency lock: one requirement line per package and version, with every file's hash and, unless
     every platform needs it, the markers of the platforms that do. Packages contextgw itself resolves to are left out: a
-    module never changes the gateway's own dependencies."""
+    module never changes the gateway's own dependencies, and one that needs another version of them is refused."""
     if not requires:
         return {"lock": [], "platforms": [p["marker"] for p in platforms]}
     preferred = tuple(sorted((prefer or {}).items()))
@@ -276,6 +276,9 @@ def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashe
         for package, version in both.items():
             if package not in gateway:
                 needed.setdefault((package, version), []).append(target["marker"])
+            elif gateway[package] != version:  # left out of the lock, the module would run on a version it rejects
+                raise SystemExit(f"the module needs {package} {version}, but the gateway resolves {gateway[package]} "
+                                 f"on {target['platform']}; bound {package} in pyproject.toml so both agree")
     lines = []
     for (package, version), markers in sorted(needed.items()):
         where = "" if len(markers) == len(platforms) else " ; " + " or ".join(f"({m})" for m in markers)

@@ -438,7 +438,7 @@
       "name": "docling",
       "title": "PDF and Office Parsing",
       "description": "Layout-aware parsing of PDF and Word files with Docling, in process.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "documents",
