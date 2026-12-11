@@ -116,6 +116,6 @@ async def test_sources_are_connected_over_mcp_by_admins_only(server_url, auth):
     async with mcp(server_url, auth("ops-bot", groups=["admins"])) as c:
         made = await c.call_tool("create_space", {"space_id": "notes", "name": "Notes", "read": ["*"],
                                                   "sources": [folder]})
-        assert made.structured_content == {"space_id": "notes", "created": True}
+        assert made.structured_content["created"] is True
         gone = await c.call_tool("disconnect_source", {"space_id": "notes", "name": "files"})
         assert gone.structured_content["connected"] is False

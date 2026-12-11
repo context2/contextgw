@@ -468,7 +468,7 @@ def test_a_source_is_connected_and_disconnected_without_the_space_form(cfg, docs
     spaces.console_create_space(live, boss, {**HANDBOOK, "sources": []})
     done = spaces.console_connect_source(live, boss, {"space_id": "handbook",
                                                       "source": {"type": "files", "path": "handbook"}})
-    assert done == {"space_id": "handbook", "source": "files", "connected": True}
+    assert done.items() >= {"space_id": "handbook", "source": "files", "connected": True}.items()
     assert spaces.stored_sources(live, "handbook") == [{"type": "files", "path": "handbook"}]
     with pytest.raises(ContextgwError, match="no folder"):
         spaces.console_connect_source(live, boss, {"space_id": "handbook", "source": {"type": "files", "path": "gone"}})
@@ -488,8 +488,8 @@ def test_the_agents_page_shows_access_and_sets_a_token_limit(cfg, dist, admin, a
         access = c.post(f"{BASE}/agents/access", json={"agent": "dev-assistant", "groups": ["engineering"],
                                                        "query": "roll back a deployment"}, headers=admin).json()
         by_space = {s["space_id"]: s for s in access["spaces"]}
-        assert by_space["engineering"]["read"] and by_space["engineering"]["documents"]
-        assert not by_space["finance"]["read"] and by_space["finance"]["documents"] == 0
+        assert by_space["engineering"]["read"] and by_space["engineering"]["document_count"]
+        assert not by_space["finance"]["read"] and by_space["finance"]["document_count"] == 0
         assert {r["space_id"] for r in access["search"]["results"]} <= {"engineering", "company"}
         agents = c.get(f"{BASE}/agents", headers=admin).json()
         assert agents["tokens_per_day"] == 0

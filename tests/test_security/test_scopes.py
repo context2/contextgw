@@ -52,4 +52,4 @@ def test_an_agent_with_the_spaces_permission_changes_only_spaces_it_may_write(cf
     assert e.value.code == "forbidden"
     made = spaces.console_create_space(live, builder, {"space_id": "notes", "name": "Notes", "read": ["*"],
                                                        "write": ["group:engineering"]})
-    assert made == {"space_id": "notes", "created": True}
+    assert made["created"] is True

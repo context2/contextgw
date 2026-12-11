@@ -616,7 +616,7 @@ def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
         read = ctx.policy.allows(who, space_id, "read")
         documents = {c.document_id for c in ctx.store.chunks([space_id], who.sets())} if read else set()
         listed.append({"space_id": space_id, "name": space.name, "read": read,
-                       "write": read and ctx.policy.allows(who, space_id, "write"), "documents": len(documents)})
+                       "write": read and ctx.policy.allows(who, space_id, "write"), "document_count": len(documents)})
     out = {"agent": req.agent, "groups": groups, "spaces": listed, "permissions": permissions(ctx, req.agent)}
     if req.query:
         trial = copy.copy(ctx)

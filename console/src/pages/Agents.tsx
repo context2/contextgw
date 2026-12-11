@@ -26,7 +26,7 @@ interface Agent {
 }
 interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number }
 interface Access {
-  agent: string; groups: string[]; permissions: string[] | null; spaces: { space_id: string; name: string; read: boolean; write: boolean; documents: number }[];
+  agent: string; groups: string[]; permissions: string[] | null; spaces: { space_id: string; name: string; read: boolean; write: boolean; document_count: number }[];
   search?: { error: string | null; results: { document_id: string; space_id: string; title: string; score: number }[] };
 }
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
@@ -295,7 +295,7 @@ function AgentAccess({ agent }: { agent: string }) {
             {access.spaces.map((sp) => (
               <li key={sp.space_id}>
                 <span className="side-path">{sp.name}</span>
-                {sp.read && <span className="side-tokens tabular">{sp.documents.toLocaleString()} documents</span>}
+                {sp.read && <span className="side-tokens tabular">{sp.document_count.toLocaleString()} documents</span>}
                 <StatusBadge tone={sp.write ? 'success' : sp.read ? 'neutral' : 'danger'}>{sp.write ? 'Read and write' : sp.read ? 'Read' : 'No access'}</StatusBadge>
               </li>
             ))}
