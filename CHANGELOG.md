@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-11
+
+### Added
+- Issuing a token is two steps: who the agent is, then a permissions page with a card per permission and the
+  operations it allows, starting points (Read only, Read and write, Builder, Everything), the spaces the agent will use
+  with those groups, and its own daily tokens and requests per minute.
+- A demo mode: `VITE_DEMO=1 pnpm dev` in `console/` runs the console on sample data with no gateway behind it.
+  Changes last until the page reloads; a normal build never includes the sample data.
+
+### Changed
+- The console sits on a grid: the page is a column between two rails, each section a band between hairlines that run
+  the window's width, marked where they cross a rail, with panels meeting edge to edge on shared lines.
+- ASCII motion: a field of characters in the gateway's blue and green on Overview, under every page title, behind
+  sign-in and in empty states, a braille spinner while lists load, and page titles that resolve out of noise. All of
+  it pauses off screen and stays still for reduced motion.
+- Icons are drawn as dot matrix, labels, table headings and figures are set in JetBrains Mono, and buttons are more
+  compact, the main action filled with the gateway's blue.
+- The sidebar marks the page you are on with an accent bar, and names its groups in brackets when open; the top bar
+  is more compact, and both sit on the page's colour, set apart by hairlines.
+
+### Removed
+- The drawn empty-state scenes, replaced by the ASCII fields.
+
+
 ## [0.2.7] - 2026-12-11
 
 ### Added
@@ -549,7 +573,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.7...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.8...HEAD
+[0.2.8]: https://github.com/context2/contextgw/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/context2/contextgw/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/context2/contextgw/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/context2/contextgw/compare/v0.2.4...v0.2.5
