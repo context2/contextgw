@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-11
+
+### Fixed
+- Modules that share a dependency at a slightly different version no longer refuse to install, such as Presidio PII
+  or Cross Encoder beside Small Models, Quality and Exact Token Counts. Each module's lock is resolved when it is
+  published, so two locks often differ only by a release of a shared package (filelock, numpy, regex). The module
+  now uses the version already installed, `pip check` confirms everything still fits, and an install that would
+  break a module is undone with the reason.
+
+### Changed
+- An agent opens on its own page, at `/console/agents/<name>`, instead of a side panel: its figures, permissions and
+  access with search as the agent, its daily token limit, and its memories by user.
+
 ## [0.2.5] - 2026-12-11
 
 ### Added
@@ -491,7 +504,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/context2/contextgw/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/context2/contextgw/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/context2/contextgw/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/context2/contextgw/compare/v0.2.2...v0.2.3

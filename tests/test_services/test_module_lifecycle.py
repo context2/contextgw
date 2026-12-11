@@ -43,11 +43,26 @@ def test_a_lock_for_other_platforms_is_refused(env):
     assert env.calls == []
 
 
-def test_a_pin_that_clashes_with_another_module_is_refused(env):
+def test_a_pin_another_module_holds_at_another_version_is_shared(env):
+    theirs = "httpx-extra==2.0 --hash=sha256:" + "c" * 64
+    env.state.write_text(json.dumps({"slack": {"version": "0.1.0", "lock": [theirs]}}))
+    assert market.install(env.cfg, "notion")["version"] == "0.2.0"
+    assert env.calls[0][3] == "install" and env.calls[1][3] == "check"  # shared, then checked
+    assert json.loads(env.state.read_text())["notion"]["lock"] == [theirs]
+
+
+def test_a_shared_pin_that_breaks_a_module_is_undone_and_explained(env, monkeypatch):
     env.state.write_text(json.dumps({"slack": {"version": "0.1.0", "lock": ["httpx-extra==2.0 --hash=sha256:x"]}}))
-    with pytest.raises(ContextgwError, match=r"httpx-extra 1.0 \(the slack module pins 2.0\)"):
+    broken = "contextgw-module-notion 0.2.0 has requirement httpx-extra<2, but you have httpx-extra 2.0.\n"
+
+    def run(args, **_):
+        env.calls.append(args)
+        checking = args[3] == "check"
+        return subprocess.CompletedProcess(args, int(checking), stdout=broken if checking else "")
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ContextgwError, match="cannot share httpx-extra"):
         market.install(env.cfg, "notion")
-    assert env.calls == []
+    assert env.calls[-1][3:5] == ["uninstall", "-y"] and "notion" not in json.loads(env.state.read_text() or "{}")
 
 
 def test_pins_for_another_platform_do_not_clash(env):

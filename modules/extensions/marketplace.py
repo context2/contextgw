@@ -314,18 +314,13 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
     if not fits(entry.get("requires_contextgw")):
         raise ContextgwError("invalid_request",
                              f"'{name}' {version} needs Context Gateway {entry.get('requires_contextgw')}")
-    lock = entry.get("lock")
+    lock, shared = entry.get("lock"), {}
     if lock is not None:
         markers = entry.get("platforms") or []
         if markers and not any(Marker(m).evaluate() for m in markers):
             raise ContextgwError("invalid_request",
                                  f"'{name}' {version} is locked for other platforms: {'; '.join(markers)}")
-        others = {pkg: (mod, ver) for mod, held in state().items() if mod != name
-                  for pkg, ver in _pins(held.get("lock") or []).items()}
-        clashes = [f"{pkg} {ver} (the {others[pkg][0]} module pins {others[pkg][1]})"
-                   for pkg, ver in _pins(lock).items() if pkg in others and others[pkg][1] != ver]
-        if clashes:
-            raise ContextgwError("invalid_request", f"'{name}' {version} needs {', '.join(clashes)}")
+        lock, shared = _share(name, lock)
     data = fetch(url, entry["file"], timeout=60)
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
         raise ContextgwError("unavailable", f"'{name}' {version} does not match the marketplace index; not installed")
@@ -337,10 +332,15 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
             log.warning("module %s %s has no dependency lock; republish it to pin its dependencies", name, version)
             pip("install", str(wheel))
         else:
+            fresh = [pkg for pkg in _pins(lock) if not _has(pkg)]  # what this install adds, to undo if it must
             requirements = Path(folder) / "requirements.txt"
             requirements.write_text("\n".join([f"{wheel} --hash=sha256:{entry['sha256']}", *lock]) + "\n")
             offline = ["--no-index", "--find-links", f"{url}/deps/"] if cfg.console_marketplace_offline else []
             pip("install", "--require-hashes", "--no-deps", *offline, "-r", str(requirements))
+            if shared and (broken := _conflicts({PREFIX + name, *_pins(lock)})):
+                pip("uninstall", "-y", PREFIX + name, *fresh)
+                raise ContextgwError("invalid_request", f"'{name}' {version} cannot share {', '.join(shared)} with "
+                                     f"the modules installed here: {'; '.join(broken)}")
     plugins.BLOCKED.pop(name, None)
     restart = _unload(name) and before is not None and before != version
     held = state()
@@ -351,6 +351,42 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
                              f"'{name}' {version} was installed but cannot be loaded; restart the gateway")
     return {"extra": name, "version": version, "previous": before, "packages": entry.get("requires", []),
             "pinned": lock is not None, "installed": installed(name), "restart_required": restart}
+
+
+def _share(name: str, lock: list[str]) -> tuple[list[str], dict[str, str]]:
+    """A lock whose packages other installed modules pin at another version take that version instead: locks are
+    resolved when each module is published, so two modules often differ only by a release of a shared dependency.
+    Returns the lock to install and record, and package -> the module whose pin it shares."""
+    others: dict[str, tuple[str, str]] = {}
+    for mod, held in state().items():
+        if mod == name:
+            continue
+        for line in held.get("lock") or []:
+            pkg = _name(line)
+            if pkg and pkg in _pins([line]):
+                others[pkg] = (mod, line)
+    wanted = _pins(lock)
+    shared = {pkg: mod for pkg, (mod, line) in others.items() if pkg in wanted and _pins([line])[pkg] != wanted[pkg]}
+    if not shared:
+        return lock, {}
+    log.info("module %s shares %s with the modules installed here", name, ", ".join(sorted(shared)))
+    kept = [line for line in lock if _name(line) not in shared]
+    return kept + [others[pkg][1] for pkg in sorted(shared)], shared
+
+
+def _name(line: str) -> str | None:
+    try:
+        return _norm(Requirement(line.split(" --hash", 1)[0]).name)
+    except InvalidRequirement:
+        return None
+
+
+def _conflicts(packages: set[str]) -> list[str]:
+    """What `pip check` finds broken among these packages, or in what needs them."""
+    done = subprocess.run([sys.executable, "-m", "pip", "check"], capture_output=True, text=True, timeout=120)
+    wanted = {_norm(p) for p in packages}
+    return [line.strip() for line in (done.stdout or "").splitlines()
+            if line.strip() and ({_norm(word) for word in re.findall(r"[A-Za-z0-9][\w.-]*", line)} & wanted)]
 
 
 def update(cfg: Config, name: str) -> dict:

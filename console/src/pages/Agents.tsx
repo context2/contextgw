@@ -1,13 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Anchor, Button, Drawer, Group, NumberInput, Progress, RingProgress, SegmentedControl, Skeleton, Stack, Text, TextInput, Tooltip,
+  ActionIcon, Anchor, Button, Group, NumberInput, Progress, RingProgress, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, TextInput, Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { Trash } from '../icons';
 import { type FormEvent, useEffect, useState } from 'react';
 import { api, useApi, useLive } from '../api';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Summary, ViewSwitch, notify, relativeTime, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo,
   useListing,
 } from '../ui';
 import { Orb } from '../ui/Orb';
@@ -31,29 +31,39 @@ interface Access {
 }
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
 
-export default function AgentsPage() {
-  const view = useApi<Agents>('/admin/console/agents');
-  useLive(view.refresh);
-  const go = useGo();
-  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+const memories = (a: Agent) => a.owners.reduce((n, o) => n + o.memories.length, 0);
+const usedOf = (a: Agent) => {
+  const quota = a.usage.tokens_per_day;
+  return quota ? quota - (a.usage.tokens_remaining ?? quota) : 0;
+};
 
-  const [layout, setLayout] = useState('cards');
+function useForget(refresh: () => void) {
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const forget = async (body: Forget) => {
     await notify(api('/admin/console/memories/forget', 'POST', body), 'Forgotten');
-    view.refresh();
+    refresh();
   };
-  const askForget = (body: Forget, label: string) => setConfirm({
+  const ask = (body: Forget, label: string) => setConfirm({
     title: 'Forget memories?', label: 'Forget', danger: true, run: () => forget(body),
     body: `This permanently forgets ${label}.`,
   });
+  return { ask, dialog: <Confirm state={confirm} onClose={() => setConfirm(null)} /> };
+}
+
+export default function AgentsPage({ id }: { id?: string }) {
+  return id ? <AgentView id={id} /> : <AgentList />;
+}
+
+function AgentList() {
+  const view = useApi<Agents>('/admin/console/agents');
+  useLive(view.refresh);
+  const go = useGo();
+  const { ask: askForget, dialog } = useForget(view.refresh);
+  const open = (agent: string) => go('agents', agent);
+
+  const [layout, setLayout] = useState('cards');
   const data = view.data;
   const agents = data?.agents ?? [];
-  const memories = (a: Agent) => a.owners.reduce((n, o) => n + o.memories.length, 0);
-  const usedOf = (a: Agent) => {
-    const quota = a.usage.tokens_per_day;
-    return quota ? quota - (a.usage.tokens_remaining ?? quota) : 0;
-  };
   const list = useListing(agents, {
     search: (a) => [a.agent, ...a.owners.map((o) => o.user)],
     sorts: { agent: (a) => a.agent.toLowerCase(), requests: (a) => a.usage.requests_today ?? 0, memories, users: (a) => a.owners.length, used: usedOf },
@@ -62,7 +72,6 @@ export default function AgentsPage() {
   const users = new Set(agents.flatMap((a) => a.owners.map((o) => o.user ?? `${a.agent}:self`)));
   const quota = agents.find((a) => a.usage.tokens_per_day)?.usage.tokens_per_day ?? null;
   const figure = (n: number | string) => (data ? n : view.error ? '—' : <Skeleton height={26} width={56} />);
-  const selected = agents.find((a) => a.agent === open);
 
   const columns: Column<Agent>[] = [
     { key: 'agent', title: 'Agent', sortable: true, render: (a) => (
@@ -126,7 +135,7 @@ export default function AgentsPage() {
           skeleton={layout === 'table' ? undefined : <SkeletonAgentCards />}
           empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
           {layout === 'table' ? (
-            <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => setOpen(a.agent)} />
+            <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => open(a.agent)} />
           ) : (
             <div className="cards">
               {list.filtered.map((a) => {
@@ -134,7 +143,7 @@ export default function AgentsPage() {
                 const pct = q ? Math.min(100, (usedOf(a) / q) * 100) : 0;
                 return (
                   <article key={a.agent} className="card beam">
-                    <UnstyledButton className="card-body" onClick={() => setOpen(a.agent)}>
+                    <UnstyledButton className="card-body" onClick={() => open(a.agent)}>
                       <Group justify="space-between" wrap="nowrap">
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
                           <Orb name={a.agent} size={44} />
@@ -161,60 +170,82 @@ export default function AgentsPage() {
         </ListShell>
       </div>
 
-      <Drawer opened={!!selected} onClose={() => setOpen(null)} size="md" classNames={{ body: 'side-body', header: 'side-header' }}
-        title={selected && (
-          <span className="dialog-head">
-            <Orb name={selected.agent} size={38} />
-            <span style={{ minWidth: 0 }}>
-              <Group gap={6} wrap="nowrap"><b>{selected.agent}</b>{selected.source === 'idp' && <IdpBadge name={data?.identity_provider} />}</Group>
-              <small>{data?.memory_scope === 'user' ? 'Memories are shared per user' : 'Memories are kept per user it acts for'}</small>
-            </span>
-          </span>
-        )}>
-        {selected && (() => {
-          const used = usedOf(selected), total = memories(selected);
-          return (
-            <Stack gap="lg">
-              <dl className="side-stats">
-                {([['Requests', selected.usage.requests_today ?? 0], ['Tokens', used], ['Memories', total], ['Users', selected.owners.length]] as const)
-                  .map(([label, n]) => <div key={label}><dt>{label}</dt><dd className="tabular">{n.toLocaleString()}</dd></div>)}
-              </dl>
-              <TokenLimit key={selected.agent} agent={selected} fallback={data?.tokens_per_day ?? 0} used={used} onSaved={view.refresh} />
-              <AgentAccess key={`access-${selected.agent}`} agent={selected.agent} />
-              {selected.owners.length === 0 ? (
-                <section className="side-facet">
-                  <h3>Memories<span className="tabular">0</span></h3>
-                  <p className="side-quiet">Nothing remembered yet. Memories appear when this agent saves one with remember.</p>
-                </section>
-              ) : selected.owners.map((o) => (
-                <section key={o.user ?? '-'} className="side-facet">
-                  <h3>
-                    {o.user ? `For ${o.user}` : 'On its own'}<span className="tabular">{o.memories.length}</span>
-                    <Button size="compact-xs" variant="subtle" color="gray" className="row-action-danger" ml="auto"
-                      onClick={() => askForget({ agent: selected.agent, user: o.user }, `what ${selected.agent} remembers for ${o.user ?? 'itself'}`)}>
-                      Forget all
-                    </Button>
-                  </h3>
-                  <ul className="side-list">
-                    {o.memories.map((m) => (
-                      <li key={m.memory_id} className="side-memory">
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
-                          <Meta items={[`Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`]} />
-                        </div>
-                        <Tooltip label="Forget">
-                          <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => askForget({ memory_id: m.memory_id }, 'this memory')}><Trash size={14} /></ActionIcon>
-                        </Tooltip>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </Stack>
-          );
-        })()}
-      </Drawer>
-      <Confirm state={confirm} onClose={() => setConfirm(null)} />
+      {dialog}
+    </Page>
+  );
+}
+
+// One agent on its own page: its figures, permissions and access, daily token limit, and memories by user
+function AgentView({ id }: { id: string }) {
+  const view = useApi<Agents>('/admin/console/agents');
+  useLive(view.refresh);
+  const { ask: askForget, dialog } = useForget(view.refresh);
+  const data = view.data;
+  const agent = data?.agents.find((a) => a.agent === id);
+  const figure = (n: number) => (agent ? n.toLocaleString() : view.error ? '—' : <Skeleton height={26} width={56} />);
+  const used = agent ? usedOf(agent) : 0;
+  return (
+    <Page title={id} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
+      description={<Group gap={8} component="span">
+        {data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}
+        {agent?.source === 'idp' && <IdpBadge name={data?.identity_provider} />}
+      </Group>}
+      actions={agent && memories(agent) > 0 && (
+        <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />}
+          onClick={() => askForget({ agent: id }, `every memory ${id} holds`)}>Forget all memories</Button>
+      )}>
+      {view.error && <ErrorBlock error={view.error} />}
+      {data && !agent ? <ErrorBlock error={`No agent named ${id} has called this gateway.`} /> : (
+        <>
+          <Summary items={[
+            { label: 'Requests today', info: 'Calls this agent made today.', value: figure(agent?.usage.requests_today ?? 0) },
+            { label: 'Tokens today', info: 'Tokens returned to it today, counted when it has a limit.', value: figure(used) },
+            { label: 'Memories', info: 'Memories it holds across users.', value: figure(agent ? memories(agent) : 0) },
+            { label: 'Users', info: 'Users it holds memories for.', value: figure(agent?.owners.length ?? 0) },
+          ]} />
+          <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
+            <Section title="Permissions and access" description="What its tokens allow, and which spaces it may read and write.">
+              <AgentAccess agent={id} />
+            </Section>
+            <Section title="Daily token limit" description="Tokens it may receive per day. No limit by default.">
+              {agent ? <TokenLimit key={`${agent.agent}-${agent.token_limit}`} agent={agent} fallback={data?.tokens_per_day ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
+            </Section>
+          </SimpleGrid>
+          <Section title="Memories" description="What it remembers, by the user it acted for.">
+            {!agent ? <Skeleton height={80} /> : agent.owners.length === 0 ? (
+              <p className="side-quiet">Nothing remembered yet. Memories appear when this agent saves one with remember.</p>
+            ) : (
+              <Stack gap="lg">
+                {agent.owners.map((o) => (
+                  <section key={o.user ?? '-'} className="side-facet">
+                    <h3>
+                      {o.user ? `For ${o.user}` : 'On its own'}<span className="tabular">{o.memories.length}</span>
+                      <Button size="compact-xs" variant="subtle" color="gray" className="row-action-danger" ml="auto"
+                        onClick={() => askForget({ agent: id, user: o.user }, `what ${id} remembers for ${o.user ?? 'itself'}`)}>
+                        Forget all
+                      </Button>
+                    </h3>
+                    <ul className="side-list">
+                      {o.memories.map((m) => (
+                        <li key={m.memory_id} className="side-memory">
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
+                            <Meta items={[`Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`]} />
+                          </div>
+                          <Tooltip label="Forget">
+                            <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => askForget({ memory_id: m.memory_id }, 'this memory')}><Trash size={14} /></ActionIcon>
+                          </Tooltip>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </Stack>
+            )}
+          </Section>
+        </>
+      )}
+      {dialog}
     </Page>
   );
 }
@@ -234,9 +265,7 @@ function TokenLimit({ agent, fallback, used, onSaved }: { agent: Agent; fallback
   };
   const changed = (mode === 'none' ? 0 : amount) !== (own ?? fallback);
   return (
-    <section className="side-facet">
-      <h3>Daily token limit</h3>
-      <Stack gap="sm">
+    <Stack gap="sm">
         <SegmentedControl size="xs" value={mode} onChange={(v) => setMode(v as 'none' | 'limit')} aria-label="Daily token limit"
           data={[{ value: 'none', label: 'No limit' }, { value: 'limit', label: 'Limit' }]} />
         {mode === 'limit' && (
@@ -256,8 +285,7 @@ function TokenLimit({ agent, fallback, used, onSaved }: { agent: Agent; fallback
           <Button size="xs" loading={busy} disabled={!changed} onClick={() => save(mode === 'none' ? 0 : amount)}>Save</Button>
           {own !== null && <Button size="xs" variant="subtle" color="gray" disabled={busy} onClick={() => save(null)}>Use the default</Button>}
         </Group>
-      </Stack>
-    </section>
+    </Stack>
   );
 }
 
@@ -281,10 +309,8 @@ function AgentAccess({ agent }: { agent: string }) {
     }
     setBusy(false);
   };
-  const readable = access?.spaces.filter((sp) => sp.read) ?? [];
   return (
-    <section className="side-facet">
-      <h3>Access{access && <span className="tabular">{readable.length}</span>}</h3>
+    <>
       {error ? <p className="side-quiet">{error}</p> : !access ? <Skeleton height={80} /> : (
         <Stack gap="sm">
           <Group gap={6} wrap="wrap"><Text size="xs" c="dimmed">Permissions</Text><Permissions value={access.permissions} unknown="Issued elsewhere" /></Group>
@@ -320,6 +346,6 @@ function AgentAccess({ agent }: { agent: string }) {
             ))}
         </Stack>
       )}
-    </section>
+    </>
   );
 }
