@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-12
+
+### Added
+- The console draws a small animated ASCII scene beside each page's title, made for the page: packets crossing the
+  gateway on Overview, a request through the guardrail layers, a cursor down the Tables rows, a scrolling Audit Log,
+  agents blinking, a query typing itself in the Playground, a trace waterfall, sliders on Settings and more.
+
 ## [0.3.10] - 2026-12-12
 
 ### Changed
@@ -685,7 +692,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.10...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.11...HEAD
+[0.3.11]: https://github.com/context2/contextgw/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/context2/contextgw/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/context2/contextgw/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/context2/contextgw/compare/v0.3.7...v0.3.8

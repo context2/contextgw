@@ -6,6 +6,7 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContex
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
+import { PageArt } from './ui/Art';
 import { AsciiField, AsciiSpinner, Scramble } from './ui/Ascii';
 import { FlashBar, flash } from './ui/flash';
 import { SkeletonRows } from './ui/Skeletons';
@@ -54,6 +55,7 @@ export function Page(props: {
           <h1>{props.title ? <Scramble text={props.title} /> : loading(props.title, 26, 220)}</h1>
           {props.description && <p>{props.description}</p>}
         </div>
+        <PageArt title={props.title} />
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
       <AsciiField className="page-rule" cols={220} rows={1} variant="scan" fps={14} />
