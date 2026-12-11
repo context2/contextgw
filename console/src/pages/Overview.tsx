@@ -90,6 +90,7 @@ export default function Overview() {
           <span className="eyebrow">[ live ]</span>
           <p>Permission-aware context for every agent, through MCP, REST, an AI Gateway and A2A.</p>
         </div>
+        <AsciiField className="hero-stars" cols={140} rows={9} variant="stars" fps={8} />
       </section>
       <Summary items={([
         ['Requests', 'Every call to the gateway in this period, including denied ones.', stats?.requests, false, 'audit'],

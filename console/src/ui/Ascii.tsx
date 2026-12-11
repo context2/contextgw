@@ -5,7 +5,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 const RAMP = ' .·:-=+*#%';
 const NOISE = '!<>-_\\/[]{}=+*^?#:.';
 
-export type AsciiVariant = 'wave' | 'rain' | 'pulse' | 'flow';
+export type AsciiVariant = 'wave' | 'rain' | 'pulse' | 'flow' | 'scan' | 'stars' | 'bars' | 'ripple';
 
 function still(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,6 +27,20 @@ function frame(variant: AsciiVariant, cols: number, rows: number, t: number, see
       } else if (variant === 'pulse') {
         const dx = (x - cols / 2) / 2.2, dy = y - rows / 2;
         v = (Math.sin(Math.sqrt(dx * dx + dy * dy) * 0.55 - t * 2.4) + 1) / 2;
+      } else if (variant === 'scan') {
+        const head = (t * 18) % (cols + 40) - 20;
+        const d = head - x;
+        v = d >= 0 && d < 24 ? 1 - d / 24 : 0.06 + 0.05 * Math.sin(x * 0.4 + t);
+      } else if (variant === 'stars') {
+        const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        const phase = n - Math.floor(n);
+        v = phase > 0.9 ? (Math.sin(t * 2.2 + phase * 60) + 1) / 2 : phase > 0.7 ? 0.12 : 0;
+      } else if (variant === 'bars') {
+        const level = (Math.sin(x * 0.9 + t * 3) + Math.sin(x * 0.37 - t * 2.1) + 2) / 4;
+        v = (rows - y) / rows <= level ? 0.35 + 0.65 * ((rows - y) / rows) : 0;
+      } else if (variant === 'ripple') {
+        const dx = (x - cols * 0.3) / 2.2, dy = y - rows / 2, ex = (x - cols * 0.75) / 2.2;
+        v = (Math.sin(Math.sqrt(dx * dx + dy * dy) * 0.6 - t * 2) + Math.sin(Math.sqrt(ex * ex + dy * dy) * 0.5 - t * 1.6) + 2) / 4;
       } else {
         v = (Math.sin(x * 0.12 - t * 1.4 + Math.sin(y * 0.4 + t * 0.6) * 1.6) + 1) / 2 * (0.45 + 0.55 * ((y + 1) / rows));
       }

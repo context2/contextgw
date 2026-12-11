@@ -713,10 +713,16 @@ body {
 }
 .ascii-loading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 12px; color: var(--app-muted); }
 .ascii-spinner { display: inline-block; width: 1ch; font-family: var(--mantine-font-family-monospace); color: var(--pi-from); }
+.eyebrow::after { content: '_'; margin-left: 2px; animation: caret 1.1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eyebrow::after { animation: none; } }
 .eyebrow { display: inline-block; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 11px; font-weight: 500;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--pi-from); }
 .page-head { margin-bottom: 14px; }
 .page-head h1 { font-variant-ligatures: none; }
+.summary-title { display: flex; align-items: center; justify-content: space-between; }
+.summary-bars { font-size: 8px; line-height: 1; opacity: 0.8; }
+.hero-ascii .hero-stars { position: absolute; inset: 0; padding: 14px 18px; font-size: 12px; opacity: 0.45; }
 .page-rule { margin: 0 0 28px; font-size: 10px; opacity: 0.55; }
 .hero-ascii { position: relative; overflow: hidden; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
 .hero-ascii .ascii-field { padding: 14px 18px; font-size: 12px; opacity: 0.85; }
@@ -736,87 +742,8 @@ body {
 .status { font-family: var(--mantine-font-family-monospace); font-size: 12px; }
 @media (max-width: 720px) { .page-rule { display: none; } .hero-ascii .ascii-field { font-size: 9px; } }
 
-/* The grid: the page is a column between two hairline rails; each section is a band between hairlines that run the
-   full width of the window, with a plus where they cross a rail, and an empty band between sections */
-:root { --grid-line: #e4e4e7; --grid-plus: #a1a1aa; }
-[data-mantine-color-scheme='dark'] { --grid-line: #1f1f23; --grid-plus: #52525b; }
-.main { overflow-x: hidden; border-top-left-radius: 0; }  /* the grid's lines run past the column and stop at the window */
-.page { box-sizing: border-box; min-height: 100%; padding: 0 0 96px; border-inline: 1px solid var(--grid-line); }
-.page > nav, .page-head, .page-tabs, .page-rule { padding-inline: 32px; }
-.page > nav { padding-top: 28px; }
-.page-head { padding-top: 28px; margin-bottom: 18px; }
-.page-rule { margin-bottom: 0; padding-bottom: 18px; }
-.page > .mantine-Stack-root { gap: 28px !important; }
-.page > .mantine-Stack-root > * { position: relative; margin: 0; padding: 24px 32px; }
-.page > .mantine-Stack-root > *::before, .page > .mantine-Stack-root > *::after, .page-rule::after {
-  content: ''; position: absolute; left: -100vw; right: -100vw; height: 10px; pointer-events: none; opacity: 1;
-  background:
-    radial-gradient(circle at 0 0, transparent 5px, var(--grid-plus) 5.5px) left calc(100vw - 5px) top 0 / 5px 5px no-repeat,
-    radial-gradient(circle at 100% 0, transparent 5px, var(--grid-plus) 5.5px) left 100vw top 0 / 5px 5px no-repeat,
-    radial-gradient(circle at 0 100%, transparent 5px, var(--grid-plus) 5.5px) left calc(100vw - 5px) top 5px / 5px 5px no-repeat,
-    radial-gradient(circle at 100% 100%, transparent 5px, var(--grid-plus) 5.5px) left 100vw top 5px / 5px 5px no-repeat,
-    radial-gradient(circle at 0 0, transparent 5px, var(--grid-plus) 5.5px) right 100vw top 0 / 5px 5px no-repeat,
-    radial-gradient(circle at 100% 0, transparent 5px, var(--grid-plus) 5.5px) right calc(100vw - 5px) top 0 / 5px 5px no-repeat,
-    radial-gradient(circle at 0 100%, transparent 5px, var(--grid-plus) 5.5px) right 100vw top 5px / 5px 5px no-repeat,
-    radial-gradient(circle at 100% 100%, transparent 5px, var(--grid-plus) 5.5px) right calc(100vw - 5px) top 5px / 5px 5px no-repeat,
-    linear-gradient(var(--grid-line), var(--grid-line)) 0 4.5px / 100% 1px no-repeat;
-}
-.page > .mantine-Stack-root > *::before { top: -5px; }
-.page > .mantine-Stack-root > *::after { bottom: -5px; }
-.page-rule { position: relative; }
-.page-rule::after { bottom: -5px; }
-/* Square panels on the grid's lines */
-.page :is(.mantine-Card-root, .summary, .table-wrap, .guard-card, .card, .boxed, .hero-ascii, .list-box, .mlist, .chain, .split-form) {
-  border-radius: 0 !important; border-color: var(--grid-line) !important; box-shadow: none !important; }
-.page > .mantine-Stack-root > :is(.mantine-Card-root, .summary, .hero-ascii) { border: 0 !important; background: transparent; }
-.page > .mantine-Stack-root > .hero-ascii { padding: 0; }
-.hero-ascii-text { background: linear-gradient(transparent, var(--app-bg) 60%); }
-.summary h2 { border-radius: 0; }
-.cards { gap: 0 !important; }
-.cards > * { margin: 0 -1px -1px 0; }
-.signin-form { border-radius: 0; }
-.mantine-Badge-root { border-radius: 4px; font-family: var(--mantine-font-family-monospace); font-size: 11px; }
-
-/* A band of panels: the panels meet edge to edge, divided by one line, and touch the rails */
-.page > .mantine-Stack-root > :is(.mantine-SimpleGrid-root, .mantine-Grid-root, .cards) { padding: 0; gap: 0 !important; --grid-gutter: 0px !important; }
-.page > .mantine-Stack-root > :is(.mantine-SimpleGrid-root, .mantine-Grid-root) .mantine-Card-root { border: 0 !important; background: transparent; height: 100%; }
-.page > .mantine-Stack-root > .mantine-SimpleGrid-root > * + *,
-.page > .mantine-Stack-root > .mantine-Grid-root .mantine-Grid-col + .mantine-Grid-col { border-left: 1px solid var(--grid-line); }
-.page .mantine-Card-section { border-color: var(--grid-line) !important; }
-/* Overview's banner: the words beside the field, not over it */
-.hero-ascii { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; align-items: center; }
-.hero-ascii-text { position: static; padding: 24px 32px; background: none; }
-.hero-ascii .ascii-field { order: 2; padding: 16px 24px; border-left: 1px solid var(--grid-line); }
-@media (max-width: 900px) { .hero-ascii { grid-template-columns: 1fr; } .hero-ascii .ascii-field { border-left: 0; border-top: 1px solid var(--grid-line); }
-  .page > .mantine-Stack-root > .mantine-SimpleGrid-root > * + * { border-left: 0; border-top: 1px solid var(--grid-line); } }
-/* A card's title bar in a band runs the width of the band's content, with the same inset as the content */
-.page > .mantine-Stack-root > .summary h2 { margin: 0 0 20px; padding: 0 0 16px; border-bottom-color: var(--grid-line); }
-.page > .mantine-Stack-root > .mantine-SimpleGrid-root > .panel { padding: 24px 32px; }
-.page > .mantine-Stack-root > .mantine-SimpleGrid-root > .panel > .panel-head { margin: 0 0 20px; padding: 0 0 16px; border-bottom-color: var(--grid-line); }
-/* Whatever sits directly in a band drops its own frame: the band's lines are its frame */
-.page > .mantine-Stack-root > :not(.mantine-Alert-root) { border: 0 !important; border-radius: 0 !important; background: transparent; box-shadow: none !important; }
-.page > .mantine-Stack-root > .deps { padding: 0; }
-/* Square nodes in the diagrams, and tiles that share their borders */
-.page :is(.flow-source, .flow-layer, .tile-icon, .side-list, .chain-item, .template-card, .way, .ops, .op) { border-radius: 0 !important; }
-.template-grid { gap: 0 !important; }
-.template-grid > * { margin: 0 -1px -1px 0; }
-
-/* A section in a band: its header and body run rail to rail, the header ruled off across the whole column */
-.page > .mantine-Stack-root > .boxed > .section-head { margin-bottom: 20px; padding: 0 0 16px; border-bottom: 1px solid var(--grid-line); }
-.page > .mantine-Stack-root > .boxed > .section-body { padding: 0; }
-.page > .mantine-Stack-root > .list-box > .toolbar { padding: 0 0 16px; }
-/* A grid of tiles fills its band edge to edge, the tiles sharing one line, and a short last row is spanned */
-.section-body > .table-wrap:has(> .ops) { border: 0 !important; }
-.ops { gap: 0 !important; }
-.ops .op { padding: 20px; border-color: var(--grid-line) !important; }
-@media (min-width: 1200px) {
-  .ops > .op:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
-  .ops > .op:last-child:nth-child(3n + 2) { grid-column: span 2; }
-  .ops > .op:nth-child(3n) { border-right: 0; }
-}
-.ops .op:nth-last-child(-n + 1) { border-bottom: 0; }
-.op code, .op .mantine-Code-root { border-radius: 4px; }
-.page > .mantine-Stack-root > * { overflow: visible !important; }  /* a band's own lines and stars reach past it */
+:root { --grid-line: #e4e4e7; }
+[data-mantine-color-scheme='dark'] { --grid-line: #1f1f23; }
 
 /* A compact top bar: the same shapes, a size down */
 .search-trigger, .cta, .account { height: 32px; }
@@ -826,7 +753,7 @@ body {
 .topbar .mantine-ActionIcon-root { width: 32px; height: 32px; }
 .account .mantine-Avatar-root, .account > :first-child { width: 24px; height: 24px; min-width: 24px; }
 
-/* Sidebar on the grid: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a
+/* Sidebar: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a
    tint of the gateway's blue, group names in brackets in mono, and a quiet mono toggle at the foot */
 .rail { padding: 10px 8px 12px; }
 .rail-group { gap: 2px; }
@@ -853,10 +780,6 @@ svg[stroke='currentColor'] {
   -webkit-mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
   mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
 }
-.page { width: min(var(--app-content), calc(100% - 48px)); }  /* the rails, and their stars, sit inside the window */
-/* The top bar and the sidebar are two areas: one hairline under the bar runs the full width, over the sidebar too */
-.topbar { border-bottom: 1px solid var(--grid-line); }
-.main { border-top: 0; }
 /* One ground for the whole console: the top bar and the sidebar take the page's colour, set apart by hairlines alone */
 .shell, .topbar, .rail { background: var(--app-surface); }
 .main { border-left-color: var(--grid-line); }
@@ -869,24 +792,6 @@ svg[stroke='currentColor'] {
 .grant-card[data-disabled] { opacity: 0.55; }
 .grant-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .grant-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 10px; }
-
-/* Phones: the rails close in, the padding halves, and the banner's field stays inside its box */
-.hero-ascii > * { min-width: 0; }
-.hero-ascii .ascii-field { overflow: hidden; }
-@media (max-width: 600px) {
-  .page { width: calc(100% - 16px); padding-bottom: 64px; }
-  .page > nav, .page-head, .page-tabs, .page-rule { padding-inline: 16px; }
-  .page > nav { padding-top: 18px; }
-  .page-head { padding-top: 18px; }
-  .page-head h1 { font-size: 28px; }
-  .page > .mantine-Stack-root { gap: 18px !important; }
-  .page > .mantine-Stack-root > * { padding: 18px 16px; }
-  .page > .mantine-Stack-root > .boxed > .section-head { margin-bottom: 16px; padding-bottom: 12px; }
-  .page > .mantine-Stack-root > .mantine-SimpleGrid-root > .panel { padding: 18px 16px; }
-  .ops .op { padding: 16px; border-right: 0 !important; }
-  .hero-ascii-text { padding: 18px 16px; }
-  .hero-ascii .ascii-field { padding: 12px 16px; font-size: 8px; }
-}
 
 /* The phone menu, in the console's own look: the page's colour, bracketed group names in mono, rows a thumb tall
    with the page you are on marked by the accent bar, and a hairline between groups */

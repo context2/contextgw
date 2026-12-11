@@ -57,7 +57,7 @@ export function Page(props: {
         </div>
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
-      <AsciiField className="page-rule" cols={220} rows={1} variant="wave" fps={10} />
+      <AsciiField className="page-rule" cols={220} rows={1} variant="scan" fps={14} />
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       <FlashBar />
       <SectionNav root={root} />
@@ -144,7 +144,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 export function Summary({ items }: { items: { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void }[] }) {
   return (
     <Card className="summary">
-      <h2>Summary</h2>
+      <h2 className="summary-title">Summary<AsciiField className="summary-bars" cols={18} rows={2} variant="bars" fps={10} /></h2>
       <div className="summary-row">
         {items.map((item) => (
           <div key={item.label} className="summary-item">
@@ -212,7 +212,7 @@ export function EmptyBlock({ icon, art, title, description, action }: EmptyState
   return (
     <Card padding={0}>
       <div className="empty">
-        {art ? <AsciiField className="empty-ascii" cols={34} rows={9} variant="pulse" fps={12} /> : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+        {art ? <AsciiField className="empty-ascii" cols={34} rows={9} variant="ripple" fps={12} /> : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
         <h3>{title}</h3>
         {description && <p>{description}</p>}
         {action && <div style={{ marginTop: 10 }}>{action}</div>}

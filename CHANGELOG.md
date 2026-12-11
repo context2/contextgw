@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-12
+
+### Changed
+- The console drops the grid of hairlines, rails and plus marks around every page, and goes back to plain cards.
+- More ASCII motion in the console: a scanning rule under each page title, twinkling stars over the Overview banner,
+  an equaliser beside the summary, rippling empty states and a blinking caret on section labels.
+
 ## [0.3.3] - 2026-12-11
 
 ### Fixed
@@ -638,7 +645,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/context2/contextgw/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/context2/contextgw/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/context2/contextgw/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/context2/contextgw/compare/v0.3.0...v0.3.1
