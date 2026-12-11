@@ -12,7 +12,7 @@ import {
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge, StatusBadge } from '../ui/status';
+import { IdpBadge, Permissions, StatusBadge } from '../ui/status';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -22,10 +22,11 @@ interface Agent {
   owners: { user: string | null; memories: Memory[] }[];
   source: 'idp' | null;
   token_limit: number | null;
+  permissions?: string[] | null;
 }
 interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number }
 interface Access {
-  agent: string; groups: string[]; spaces: { space_id: string; name: string; read: boolean; write: boolean; documents: number }[];
+  agent: string; groups: string[]; permissions: string[] | null; spaces: { space_id: string; name: string; read: boolean; write: boolean; documents: number }[];
   search?: { error: string | null; results: { document_id: string; space_id: string; title: string; score: number }[] };
 }
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
@@ -68,6 +69,7 @@ export default function AgentsPage() {
       <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}</Group>
     ) },
     { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
+    { key: 'permissions', title: 'Permissions', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
     { key: 'memories', title: 'Memories', sortable: true, align: 'right', render: (a) => <span className="tabular">{memories(a)}</span> },
     { key: 'users', title: 'Users', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.owners.length}</span> },
     {
@@ -144,6 +146,7 @@ export default function AgentsPage() {
                             label={<Text size="10px" ta="center">{Math.round(pct)}%</Text>} />
                         )}
                       </Group>
+                      <Permissions value={a.permissions} unknown="Permissions issued elsewhere" />
                       <Group gap={24}>
                         {([['Requests today', a.usage.requests_today ?? 0], ['Memories', memories(a)], ['Users', a.owners.length]] as const).map(([label, n]) => (
                           <div key={label}><b className="card-figure">{n.toLocaleString()}</b><Text size="xs" c="dimmed">{label}</Text></div>
@@ -284,6 +287,7 @@ function AgentAccess({ agent }: { agent: string }) {
       <h3>Access{access && <span className="tabular">{readable.length}</span>}</h3>
       {error ? <p className="side-quiet">{error}</p> : !access ? <Skeleton height={80} /> : (
         <Stack gap="sm">
+          <Group gap={6} wrap="wrap"><Text size="xs" c="dimmed">Permissions</Text><Permissions value={access.permissions} unknown="Issued elsewhere" /></Group>
           <p className="side-quiet">
             {access.groups.length ? `With the groups its tokens carry: ${access.groups.join(', ')}.` : 'Its tokens carry no groups; only grants naming it or everyone apply.'}
           </p>

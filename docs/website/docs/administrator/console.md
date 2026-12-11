@@ -41,7 +41,7 @@ For development, `cd console && pnpm install && pnpm dev` serves the UI on port 
 | Page | What it does |
 |---|---|
 | Overview | Requests, denials and failures over time, recent activity, and the state of each service the gateway relies on |
-| Connect | How agents connect (MCP, REST, AI gateway, A2A), and agent tokens |
+| Connect | How agents connect (MCP, REST, AI Gateway, A2A), and agent tokens with their permissions |
 | Playground | Search as the signed-in principal, permissions and guardrails applied |
 | Spaces | Documents, data sources, access, snapshot, rollback and resume, sync or re-index. Updates live |
 | Tables | CSV tables you may read, queried with SQL or in words |

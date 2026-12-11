@@ -30,7 +30,7 @@ Tokens can come from two places:
 | `sub` | yes | The caller: grant it as `agent:<sub>` |
 | `groups`, `roles` | no | Each entry is a `group:<name>` grant; `role:<name>` entries are roles |
 | `act.sub` or `on_behalf_of` | no | The user an agent acts for: grant it as `user:<name>` |
-| `scope` or `scp` | no | `cx:search`, `cx:read`, `cx:write`, `cx:admin` narrow what the token may do |
+| `scope` or `scp` | no | `cx:search`, `cx:read`, `cx:write`, `cx:spaces`, `cx:admin`, `cx:*` set what the token may do |
 
 Signatures must be `RS256`, `RS384`, `RS512`, `ES256`, `ES384` or `PS256`. Unsigned and HMAC (`HS256`) tokens are
 refused, so the IdP must sign access tokens with an asymmetric key, which is the default for all the providers above.

@@ -26,6 +26,17 @@ The text parts form the query. `params.metadata` takes optional `spaces` and `to
 - `text`: numbered, cited passages, or `No accessible knowledge matched.`
 - `data`: the full [search](search.md) result.
 
+## Create spaces and connect sources
+
+A message with a data part that has an `action` runs it instead of a search: `create_space`, `connect_source`,
+`disconnect_source` or `test_source`, with the same arguments as the [MCP tools](mcp.md#tools). It needs an admin, or
+a token with the `cx:spaces` or `cx:*` permission, and the console turned on.
+
+```json
+{"kind": "data", "data": {"action": "connect_source", "space_id": "docs",
+  "source": {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}}
+```
+
 ## Errors
 
 | JSON-RPC code | Meaning |

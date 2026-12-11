@@ -143,7 +143,8 @@ def build_mcp(ctx: Context) -> FastMCP:
 
 
 def sources(mcp: FastMCP, call: Callable) -> None:
-    """Admin tools to create spaces and connect sources to them, as the console does; they need an admin token."""
+    """Tools to create spaces and connect sources to them, as the console does: for admins, and for tokens with the
+    cx:spaces or cx:* permission."""
     from contextgw.extensions import console_spaces as spaces
 
     Grants = Annotated[list[str], Field(description='"*", agent:<sub>, user:<sub>, group:<name> or role:<name>')]
@@ -151,24 +152,24 @@ def sources(mcp: FastMCP, call: Callable) -> None:
 
     @mcp.tool(annotations={"openWorldHint": True})
     def test_source(source: Source) -> dict:
-        """Admin: try a source without saving it; returns the first documents it lists, or why it failed."""
+        """Try a source without saving it; returns the first documents it lists, or why it failed."""
         return call(spaces.console_test_source, source=source.model_dump())
 
     @mcp.tool
     def create_space(space_id: Annotated[str, Field(description="Lowercase letters, digits and dashes")], name: str,
                      read: Grants, write: Grants | None = None, description: str = "",
                      sources: list[Source] | None = None) -> dict:
-        """Admin: create a space, with any sources connected to it; it syncs in the background."""
+        """Create a space, with any sources connected to it; it syncs in the background."""
         return call(spaces.console_create_space, space_id=space_id, name=name, description=description, read=read,
                     write=write or [], sources=[s.model_dump() for s in sources or []])
 
     @mcp.tool
     def connect_source(space_id: str, source: Source) -> dict:
-        """Admin: connect a source to a space, replacing one of the same name; the space syncs in the background."""
+        """Connect a source to a space, replacing one of the same name; the space syncs in the background."""
         return call(spaces.console_connect_source, space_id=space_id, source=source.model_dump())
 
     @mcp.tool(annotations={"destructiveHint": True})
     def disconnect_source(space_id: str, name: Annotated[str, Field(description="The source's type, or a JSON "
                                                                     "source's name")]) -> dict:
-        """Admin: disconnect a source from a space; the documents it brought in are removed."""
+        """Disconnect a source from a space; the documents it brought in are removed."""
         return call(spaces.console_disconnect_source, space_id=space_id, name=name)

@@ -19,6 +19,7 @@ from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Space, resolve_env
 from contextgw.core.model import ContextgwError
+from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
 from contextgw.providers.resilience import public_url
 from contextgw.services import memory
@@ -311,9 +312,19 @@ def load(ctx: Context) -> None:
 
 # Operations
 
+def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
+    """Creating spaces and connecting sources: admins, and agents whose token has cx:spaces or cx:*, which change
+    only spaces they may write to."""
+    if not identity.manages_spaces(p, ctx.cfg.admin):
+        raise ContextgwError("forbidden", "creating spaces needs an admin, or a token with the cx:spaces permission")
+    is_admin = bool(ctx.cfg.admin) and p.can(ctx.cfg.admin) and identity.permits(p, "admin")
+    if space_id and not is_admin and space_id in ctx.cfg.spaces and not ctx.policy.allows(p, space_id, "write"):
+        raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
+
+
 @operation(SpaceConfig)
 def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
-    ctx.require_admin(p)
+    _require_spaces(ctx, p)
     req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
     with _lock:
@@ -367,7 +378,7 @@ def _name(spec) -> str:
 @operation(SourceConnect)
 def console_connect_source(ctx: Context, p, req: SourceConnect) -> dict:
     """Connect a source to a space, or replace the one of the same name, then sync the space in the background."""
-    ctx.require_admin(p)
+    _require_spaces(ctx, p, req.space_id)
     added = req.source.model_dump()
     try:  # loaded now, so a connector whose module is missing fails here instead of in a later sync
         plugins.load("connector", _connector(ctx, added, req.space_id))
@@ -385,7 +396,7 @@ def console_connect_source(ctx: Context, p, req: SourceConnect) -> dict:
 @operation(SourceRef)
 def console_disconnect_source(ctx: Context, p, req: SourceRef) -> dict:
     """Disconnect a source from a space; the documents it brought in are removed with it."""
-    ctx.require_admin(p)
+    _require_spaces(ctx, p, req.space_id)
     config = _current(ctx, req.space_id)
     sources = [s for s in config.get("sources", []) if _source_name(s) != req.name]
     original = _yaml(ctx).get(req.space_id)
@@ -444,7 +455,7 @@ def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
 @operation(SourceTest)
 def console_test_source(ctx: Context, p, req: SourceTest) -> dict:
     """Try a source without saving it: the first few documents it lists, or why it failed."""
-    ctx.require_admin(p)
+    _require_spaces(ctx, p)
     try:
         connector = plugins.load("connector", _connector(ctx, req.source.model_dump()))
         found = []

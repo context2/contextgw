@@ -154,7 +154,8 @@ class TokenRequest(rq.Request):
     groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
     act: str | None = Field(None, pattern=NAME)  # the user the agent acts for, if any
     ttl_hours: int = Field(24, ge=1, le=720)
-    scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:admin"]] = Field(default_factory=list, max_length=4)
+    scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:spaces", "cx:admin", "cx:*"]] = Field(
+        default_factory=list, max_length=6)
 
 
 class TokenRef(rq.Request):
@@ -570,16 +571,37 @@ class AgentAccess(rq.Request):
     query: str | None = Field(None, max_length=500)  # also search as the agent
 
 
-def _agent_groups(ctx: Context, agent: str) -> list[str]:
-    """The groups the agent's working tokens carry, issued here or at the identity provider."""
+DEFAULT_PERMISSIONS = ["cx:search", "cx:read", "cx:write"]  # what a token with no permissions set may do
+
+
+def _working(ctx: Context, agent: str) -> list[dict]:
+    """The agent's tokens that still work, issued here or at the identity provider: their groups and scopes."""
     now, found = time.time(), []
     if local_keys(ctx.cfg):
-        found += [g for e in identity.tokens(_issued(ctx)).values() if e["subject"] == agent
-                  and not e["revoked_at"] and e["expires_at"] > now for g in e.get("groups", [])]
+        found += [e for e in identity.tokens(_issued(ctx)).values() if e["subject"] == agent
+                  and not e["revoked_at"] and e["expires_at"] > now]
     if idp.trusted(ctx.cfg):
-        found += [g for e in idp.agents(ctx.cfg).values() if e["agent"] == agent and not e["revoked_at"]
-                  for g in e.get("groups", [])]
-    return list(dict.fromkeys(found))
+        found += [e for e in idp.agents(ctx.cfg).values() if e["agent"] == agent and not e["revoked_at"]]
+    return found
+
+
+def _agent_groups(ctx: Context, agent: str) -> list[str]:
+    return list(dict.fromkeys(g for e in _working(ctx, agent) for g in e.get("groups", [])))
+
+
+def permissions(ctx: Context, agent: str) -> list[str] | None:
+    """What the agent's working tokens allow, as permissions; None when no token issued here is known for it."""
+    tokens = _working(ctx, agent)
+    if not tokens:
+        return None
+    found = []
+    for e in tokens:
+        found += e.get("scopes") or DEFAULT_PERMISSIONS
+        grants = tuple(identity._grant(g) for g in e.get("groups", []))
+        who = Principal(agent, None, grants, tuple(e.get("scopes") or ()))
+        if ctx.cfg.admin and who.can(ctx.cfg.admin) and identity.permits(who, "admin"):
+            found.append("cx:admin")
+    return ["cx:*"] if "cx:*" in found else list(dict.fromkeys(found))
 
 
 @operation(AgentAccess)
@@ -595,7 +617,7 @@ def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
         documents = {c.document_id for c in ctx.store.chunks([space_id], who.sets())} if read else set()
         listed.append({"space_id": space_id, "name": space.name, "read": read,
                        "write": read and ctx.policy.allows(who, space_id, "write"), "documents": len(documents)})
-    out = {"agent": req.agent, "groups": groups, "spaces": listed}
+    out = {"agent": req.agent, "groups": groups, "spaces": listed, "permissions": permissions(ctx, req.agent)}
     if req.query:
         trial = copy.copy(ctx)
         trial.limiter, trial.cache = RateLimiter(), None
@@ -851,6 +873,27 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def test_source(p: P, req: spaces.SourceTest):
         return spaces.console_test_source(ctx, p, req)
 
+    # The same for agents, at the API's own paths: admins, and tokens with the cx:spaces permission
+    agents = APIRouter(prefix="/cx/v1", tags=["spaces"])
+
+    @agents.post("/spaces", status_code=201)
+    def agent_create_space(p: P, req: spaces.SpaceConfig):
+        return spaces.console_create_space(ctx, p, req)
+
+    @agents.post("/spaces/{space_id}/sources", status_code=201)
+    def agent_connect_source(p: P, space_id: str, req: spaces.SourceTest):
+        return spaces.console_connect_source(ctx, p, {"space_id": space_id, "source": req.source.model_dump()})
+
+    @agents.delete("/spaces/{space_id}/sources/{name}")
+    def agent_disconnect_source(p: P, space_id: str, name: str):
+        return spaces.console_disconnect_source(ctx, p, {"space_id": space_id, "name": name})
+
+    @agents.post("/sources/test")
+    def agent_test_source(p: P, req: spaces.SourceTest):
+        return spaces.console_test_source(ctx, p, req)
+
+    app.include_router(agents)
+
     @api.put("/guardrails/settings")
     def set_security(p: P, req: security.SecuritySettings, request: Request):
         ctx.require_admin(p)
@@ -875,7 +918,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
 
     @api.get("/agents")
     def agents(p: P):
-        return runtime.console_agents(ctx, p, {})
+        out = runtime.console_agents(ctx, p, {})
+        for agent in out["agents"]:
+            agent["permissions"] = permissions(ctx, agent["agent"])
+        return out
 
     @api.post("/agents/access")
     def agent_access(p: P, req: AgentAccess):

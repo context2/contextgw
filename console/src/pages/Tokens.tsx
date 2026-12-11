@@ -9,7 +9,7 @@ import {
   useListing,
 } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge, StatusBadge, type Tone } from '../ui/status';
+import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
 import { SkeletonRows } from '../ui/Skeletons';
 
 type Status = 'active' | 'expired' | 'revoked';
@@ -87,7 +87,7 @@ export function TokensSection() {
       ),
     },
     { key: 'groups', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
-    { key: 'scopes', title: 'Limited to', render: (t) => <Text size="sm" c="dimmed">{t.scopes?.join(', ') || 'No limit'}</Text> },
+    { key: 'scopes', title: 'Permissions', render: (t) => <Permissions value={t.scopes ?? []} /> },
     { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
     { key: 'issued_at', title: 'Issued', sortable: true, render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.issued_at)} /></Text> },
     {

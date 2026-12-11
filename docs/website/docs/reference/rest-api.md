@@ -152,6 +152,18 @@ Queries are limited to tables from CSV documents the caller may read, and are ab
 `DELETE /cx/v1/memories` without `memory_id` permanently removes every memory of the calling agent and user.
 :::
 
+## Spaces and sources
+
+With the console on, admins and tokens with the `cx:spaces` or `cx:*` permission create spaces and connect sources.
+A token that is not an admin's changes only spaces it may write to.
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/cx/v1/spaces` | `space_id`, `name`, `read`, and optionally `write`, `description`, `sources` |
+| POST | `/cx/v1/spaces/{space_id}/sources` | `source`; replaces a source of the same name |
+| DELETE | `/cx/v1/spaces/{space_id}/sources/{name}` | The source's type, or a JSON source's name |
+| POST | `/cx/v1/sources/test` | `source`; lists its first documents without saving it |
+
 ## Admin
 
 These need a grant listed in [`admin`](./configuration.md#admin).

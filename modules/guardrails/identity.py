@@ -147,18 +147,29 @@ def _grants(claims: dict) -> tuple[str, ...]:
 
 
 SEARCH = {"capabilities", "list_spaces", "search", "augment"}
+SPACE_OPERATIONS = {"console_create_space", "console_connect_source", "console_disconnect_source",
+                    "console_test_source"}
 SCOPES = {
     "cx:search": SEARCH,
     "cx:read": SEARCH | {"fetch_document", "get_related", "graph", "list_tables", "query_table", "ask_table", "recall"},
     "cx:write": {"capabilities", "ingest", "delete_document", "remember", "forget"},
+    "cx:spaces": {"capabilities", "list_spaces", *SPACE_OPERATIONS},
 }
+ALL = "cx:*"  # every permission, creating spaces included
 
 
 def permits(p: Principal, operation: str) -> bool:
-    """Whether the token's scopes allow an operation. cx:admin and unscoped tokens are not limited."""
-    if not p.scopes or "cx:admin" in p.scopes:
+    """Whether the token's scopes allow an operation. cx:admin, cx:* and unscoped tokens are not limited."""
+    if not p.scopes or "cx:admin" in p.scopes or ALL in p.scopes:
         return True
     return any(operation in SCOPES.get(scope, ()) for scope in p.scopes)
+
+
+def manages_spaces(p: Principal, admin: list[str]) -> bool:
+    """Whether the caller may create spaces and connect sources: an admin, or a token with cx:spaces or cx:*."""
+    if ALL in p.scopes or "cx:spaces" in p.scopes:
+        return True
+    return bool(admin) and p.can(admin) and permits(p, "admin")
 
 
 def _scopes(claims: dict) -> tuple[str, ...]:
