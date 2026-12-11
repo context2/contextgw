@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.24] - 2026-12-12
+
+### Fixed
+- The console's loading animation sits exactly in the middle of the content area, across and down, and its label no
+  longer shifts as the dots change.
+
 ## [0.3.23] - 2026-12-12
 
 ### Changed
@@ -770,7 +776,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.23...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.24...HEAD
+[0.3.24]: https://github.com/context2/contextgw/compare/v0.3.23...v0.3.24
 [0.3.23]: https://github.com/context2/contextgw/compare/v0.3.22...v0.3.23
 [0.3.22]: https://github.com/context2/contextgw/compare/v0.3.21...v0.3.22
 [0.3.21]: https://github.com/context2/contextgw/compare/v0.3.20...v0.3.21
