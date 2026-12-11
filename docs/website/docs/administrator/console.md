@@ -36,6 +36,11 @@ The container image includes the console build, so `/console` is served from it.
 
 For development, `cd console && pnpm install && pnpm dev` serves the UI on port 3000 and proxies `/cx` to `cx serve` on 8080.
 
+To show the console with no gateway behind it, run it in demo mode: `cd console && VITE_DEMO=1 pnpm dev`, then open
+`http://localhost:3000/console/`. It opens signed in as an admin, on sample spaces, agents, audit events, traces,
+guardrails and modules; changes last until the page reloads. Only a build with `VITE_DEMO=1` includes the sample
+data.
+
 ## Pages
 
 | Page | What it does |

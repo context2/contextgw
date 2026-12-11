@@ -6,7 +6,7 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContex
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { EmptyArt, type SceneName } from './ui/EmptyArt';
+import { AsciiField, AsciiSpinner, Scramble } from './ui/Ascii';
 import { FlashBar, flash } from './ui/flash';
 import { SkeletonRows } from './ui/Skeletons';
 
@@ -51,11 +51,13 @@ export function Page(props: {
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
       <header className="page-head">
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1>{loading(props.title, 26, 220)}</h1>
+          {section && <span className="eyebrow">[ {section} ]</span>}
+          <h1>{props.title ? <Scramble text={props.title} /> : loading(props.title, 26, 220)}</h1>
           {props.description && <p>{props.description}</p>}
         </div>
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
+      <AsciiField className="page-rule" cols={220} rows={1} variant="wave" fps={10} />
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       <FlashBar />
       <SectionNav root={root} />
@@ -204,13 +206,13 @@ export function CodeBlock({ code, style }: { code: string; style?: CSSProperties
   );
 }
 
-interface EmptyState { icon?: ReactNode; art?: SceneName; title: string; description?: ReactNode; action?: ReactNode }
+interface EmptyState { icon?: ReactNode; art?: string; title: string; description?: ReactNode; action?: ReactNode }
 
 export function EmptyBlock({ icon, art, title, description, action }: EmptyState) {
   return (
     <Card padding={0}>
       <div className="empty">
-        {art ? <EmptyArt scene={art} label={title} /> : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+        {art ? <AsciiField className="empty-ascii" cols={34} rows={9} variant="pulse" fps={12} /> : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
         <h3>{title}</h3>
         {description && <p>{description}</p>}
         {action && <div style={{ marginTop: 10 }}>{action}</div>}
@@ -233,7 +235,7 @@ export function ListShell(props: {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = props.skeleton ?? <SkeletonRows />;
+  else if (loading) body = <><div className="ascii-loading"><AsciiSpinner /> loading</div>{props.skeleton ?? <SkeletonRows />}</>;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
   else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
   return (

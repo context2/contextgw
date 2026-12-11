@@ -2,7 +2,7 @@
 
 :root {
   --app-sidebar: 60px;
-  --app-topbar: 64px;
+  --app-topbar: 52px;
   --app-content: 1440px;
   --radius-chip: 6px;
   --radius-control: 10px;
@@ -129,7 +129,7 @@ body {
   transition: background 120ms, color 120ms; }
 .rail-item svg { flex-shrink: 0; width: 20px; height: 20px; }
 .rail-item:hover { background: var(--nav-raised); color: var(--nav-text-hover); text-decoration: none; }
-.rail-item[aria-current='page'] { background: var(--nav-active-bg); color: var(--nav-strong); font-weight: 600; }
+.rail-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); color: var(--nav-strong); font-weight: 600; }
 .rail-item[aria-current='page'] .rail-icon { stroke: url(#rail-gradient); }
 .rail-item:focus-visible { outline: 2px solid var(--nav-active-text); outline-offset: -2px; }
 .rail-toggle { margin-top: 8px; }
@@ -161,27 +161,8 @@ body {
 .meta > span + span::before { content: ',\00a0'; }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 48px 24px; }
-.empty:has(> .empty-art) { padding-top: 16px; }
-.empty-art { display: block; width: 100%; max-width: 400px; aspect-ratio: 360 / 224; margin-bottom: 6px; }
 
 /* Empty-page pictures: the sidebar's gradient on dotted orbits */
-:root { --art-dot: rgb(10 10 11 / 16%); --art-orbit: rgb(10 10 11 / 16%); --art-ring: rgb(0 68 244 / 14%); --art-sat-line: #dedee3;
-  --art-hero-a: #eef3ff; --art-hero-b: #e9faf4; --art-mint: #00b98d; --art-danger: #e5484d; }
-[data-mantine-color-scheme='dark'] { --art-dot: rgb(255 255 255 / 13%); --art-orbit: rgb(255 255 255 / 16%); --art-ring: rgb(255 255 255 / 12%);
-  --art-sat-line: #2c2c33; --art-hero-a: #0f1630; --art-hero-b: #0b2420; --art-mint: #00fabe; --art-danger: #ff6b6b; }
-.art-g1 { stop-color: var(--pi-from); } .art-g2 { stop-color: var(--pi-mid); } .art-g3 { stop-color: var(--pi-to); }
-.art-hero-a { stop-color: var(--art-hero-a); } .art-hero-b { stop-color: var(--art-hero-b); }
-.art-glow { stop-color: var(--pi-mid); stop-opacity: .16; } .art-glow-out { stop-color: var(--pi-mid); stop-opacity: 0; }
-.art-dot { fill: var(--art-dot); }
-.art-orbit { fill: none; stroke: var(--art-orbit); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
-.art-ring { fill: none; stroke: var(--art-ring); stroke-width: 1; }
-.art-dashed { stroke-dasharray: 2 4; }
-.art-disc, .art-badge-gap { fill: var(--card-bg); }
-.art-sat { fill: var(--card-bg); stroke: var(--art-sat-line); stroke-width: 1; }
-.art-halo { fill: none; stroke: var(--pi-from); stroke-opacity: .22; stroke-width: 1; stroke-dasharray: 2 3; }
-.art-badge-mint .art-badge { fill: var(--art-mint); } .art-badge-mint { color: #04140f; }
-.art-badge-danger .art-badge { fill: var(--art-danger); } .art-badge-danger { color: #ffffff; }
-.art-spark-b { fill: var(--pi-from); } .art-spark-m { fill: var(--pi-to); } .art-soft { opacity: .2; }
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; margin-bottom: 8px;
   border: 1px solid var(--app-border); color: var(--app-muted); }
 .empty h3 { margin: 0; font-size: 14px; font-weight: 600; }
@@ -435,7 +416,7 @@ body {
 .result { cursor: pointer; }
 
 /* Section jump bar */
-.jump { position: sticky; top: 0; z-index: 15; display: flex; gap: 6px; overflow-x: auto; margin: -12px 0 20px; padding: 10px 0;
+.jump { position: static; display: flex; gap: 6px; overflow-x: auto; margin: -12px 0 20px; padding: 10px 0;
   background: var(--app-surface); }
 .jump button { flex-shrink: 0; padding: 6px 14px; border: 1px solid var(--app-border); border-radius: 999px; background: transparent;
   color: var(--app-muted); font: inherit; font-size: 13px; cursor: pointer; }
@@ -711,3 +692,160 @@ body {
 .dep-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
 .dep-ms { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--app-muted); font-variant-numeric: tabular-nums; }
 .dep[data-status='slow'] .dep-ms, .dep[data-status='down'] .dep-ms { color: rgb(var(--tone)); }
+
+/* ASCII and terminal details: animated character fields in the accent gradient, mono labels, bracketed cards, a dot grid */
+.ascii-field {
+  margin: 0; overflow: hidden; white-space: pre; user-select: none; pointer-events: none;
+  font-family: var(--mantine-font-family-monospace); font-size: 11px; line-height: 1.15; letter-spacing: 0.02em;
+  background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.ascii-loading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 12px; color: var(--app-muted); }
+.ascii-spinner { display: inline-block; width: 1ch; font-family: var(--mantine-font-family-monospace); color: var(--pi-from); }
+.eyebrow { display: inline-block; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--pi-from); }
+.page-head { margin-bottom: 14px; }
+.page-head h1 { font-variant-ligatures: none; }
+.page-rule { margin: 0 0 28px; font-size: 10px; opacity: 0.55; }
+.hero-ascii { position: relative; overflow: hidden; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
+.hero-ascii .ascii-field { padding: 14px 18px; font-size: 12px; opacity: 0.85; }
+.hero-ascii-text { position: absolute; left: 0; bottom: 0; right: 0; padding: 14px 20px; background: linear-gradient(transparent, var(--card-bg) 55%); }
+.hero-ascii-text p { margin: 0; max-width: 560px; font-size: 15px; color: var(--app-title); }
+.hero-ascii-text .eyebrow { margin-bottom: 4px; }
+.empty .empty-ascii { margin-bottom: 10px; font-size: 10px; opacity: 0.8; }
+.signin { position: relative; overflow: hidden; }
+.signin-ascii { position: absolute; inset: 0; font-size: 12px; opacity: 0.22; }
+.signin-top, .signin-main { position: relative; }
+.signin-form { padding: 28px; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
+/* Mono labels where the console names things */
+.mantine-Table-th, .summary-label { font-family: var(--mantine-font-family-monospace); }
+.mantine-Table-th { font-size: 11px !important; font-weight: 500 !important; letter-spacing: 0.06em; text-transform: uppercase; }
+.summary-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--app-muted); }
+.summary-value { font-family: var(--mantine-font-family-monospace); letter-spacing: -0.02em; }
+.status { font-family: var(--mantine-font-family-monospace); font-size: 12px; }
+@media (max-width: 720px) { .page-rule { display: none; } .hero-ascii .ascii-field { font-size: 9px; } }
+
+/* The grid: the page is a column between two hairline rails; each section is a band between hairlines that run the
+   full width of the window, with a plus where they cross a rail, and an empty band between sections */
+:root { --grid-line: #e4e4e7; --grid-plus: #a1a1aa; }
+[data-mantine-color-scheme='dark'] { --grid-line: #1f1f23; --grid-plus: #52525b; }
+.main { overflow-x: hidden; border-top-left-radius: 0; }  /* the grid's lines run past the column and stop at the window */
+.page { box-sizing: border-box; min-height: 100%; padding: 0 0 96px; border-inline: 1px solid var(--grid-line); }
+.page > nav, .page-head, .page-tabs, .page-rule { padding-inline: 32px; }
+.page > nav { padding-top: 28px; }
+.page-head { padding-top: 28px; margin-bottom: 18px; }
+.page-rule { margin-bottom: 0; padding-bottom: 18px; }
+.page > .mantine-Stack-root { gap: 28px !important; }
+.page > .mantine-Stack-root > * { position: relative; margin: 0; padding: 24px 32px; }
+.page > .mantine-Stack-root > *::before, .page > .mantine-Stack-root > *::after, .page-rule::after {
+  content: ''; position: absolute; left: -100vw; right: -100vw; height: 10px; pointer-events: none; opacity: 1;
+  background:
+    radial-gradient(circle at 0 0, transparent 5px, var(--grid-plus) 5.5px) left calc(100vw - 5px) top 0 / 5px 5px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 5px, var(--grid-plus) 5.5px) left 100vw top 0 / 5px 5px no-repeat,
+    radial-gradient(circle at 0 100%, transparent 5px, var(--grid-plus) 5.5px) left calc(100vw - 5px) top 5px / 5px 5px no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 5px, var(--grid-plus) 5.5px) left 100vw top 5px / 5px 5px no-repeat,
+    radial-gradient(circle at 0 0, transparent 5px, var(--grid-plus) 5.5px) right 100vw top 0 / 5px 5px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 5px, var(--grid-plus) 5.5px) right calc(100vw - 5px) top 0 / 5px 5px no-repeat,
+    radial-gradient(circle at 0 100%, transparent 5px, var(--grid-plus) 5.5px) right 100vw top 5px / 5px 5px no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 5px, var(--grid-plus) 5.5px) right calc(100vw - 5px) top 5px / 5px 5px no-repeat,
+    linear-gradient(var(--grid-line), var(--grid-line)) 0 4.5px / 100% 1px no-repeat;
+}
+.page > .mantine-Stack-root > *::before { top: -5px; }
+.page > .mantine-Stack-root > *::after { bottom: -5px; }
+.page-rule { position: relative; }
+.page-rule::after { bottom: -5px; }
+/* Square panels on the grid's lines */
+.page :is(.mantine-Card-root, .summary, .table-wrap, .guard-card, .card, .boxed, .hero-ascii, .list-box, .mlist, .chain, .split-form) {
+  border-radius: 0 !important; border-color: var(--grid-line) !important; box-shadow: none !important; }
+.page > .mantine-Stack-root > :is(.mantine-Card-root, .summary, .hero-ascii) { border: 0 !important; background: transparent; }
+.page > .mantine-Stack-root > .hero-ascii { padding: 0; }
+.hero-ascii-text { background: linear-gradient(transparent, var(--app-bg) 60%); }
+.summary h2 { border-radius: 0; }
+.cards { gap: 0 !important; }
+.cards > * { margin: 0 -1px -1px 0; }
+.signin-form { border-radius: 0; }
+.mantine-Badge-root { border-radius: 4px; font-family: var(--mantine-font-family-monospace); font-size: 11px; }
+
+/* A band of panels: the panels meet edge to edge, divided by one line, and touch the rails */
+.page > .mantine-Stack-root > :is(.mantine-SimpleGrid-root, .mantine-Grid-root, .cards) { padding: 0; gap: 0 !important; --grid-gutter: 0px !important; }
+.page > .mantine-Stack-root > :is(.mantine-SimpleGrid-root, .mantine-Grid-root) .mantine-Card-root { border: 0 !important; background: transparent; height: 100%; }
+.page > .mantine-Stack-root > .mantine-SimpleGrid-root > * + *,
+.page > .mantine-Stack-root > .mantine-Grid-root .mantine-Grid-col + .mantine-Grid-col { border-left: 1px solid var(--grid-line); }
+.page .mantine-Card-section, .page .card-head { border-color: var(--grid-line) !important; }
+/* Overview's banner: the words beside the field, not over it */
+.hero-ascii { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; align-items: center; }
+.hero-ascii-text { position: static; padding: 24px 32px; background: none; }
+.hero-ascii .ascii-field { order: 2; padding: 16px 24px; border-left: 1px solid var(--grid-line); }
+@media (max-width: 900px) { .hero-ascii { grid-template-columns: 1fr; } .hero-ascii .ascii-field { border-left: 0; border-top: 1px solid var(--grid-line); }
+  .page > .mantine-Stack-root > .mantine-SimpleGrid-root > * + * { border-left: 0; border-top: 1px solid var(--grid-line); } }
+/* Whatever sits directly in a band drops its own frame: the band's lines are its frame */
+.page > .mantine-Stack-root > :not(.mantine-Alert-root) { border: 0 !important; border-radius: 0 !important; background: transparent; box-shadow: none !important; }
+.page > .mantine-Stack-root > .deps { padding: 0; }
+/* Square nodes in the diagrams, and tiles that share their borders */
+.page :is(.flow-source, .flow-layer, .tile-icon, .side-list, .chain-item, .template-card, .way, .ops, .op) { border-radius: 0 !important; }
+.template-grid { gap: 0 !important; }
+.template-grid > * { margin: 0 -1px -1px 0; }
+
+/* A section in a band: its header and body run rail to rail, the header ruled off across the whole column */
+.page > .mantine-Stack-root > .boxed { padding: 0; }
+.page > .mantine-Stack-root > .boxed > .section-head { padding: 20px 32px 16px; border-bottom: 1px solid var(--grid-line); }
+.page > .mantine-Stack-root > .boxed > .section-body { padding: 24px 32px; }
+/* A grid of tiles fills its band edge to edge, the tiles sharing one line, and a short last row is spanned */
+.page > .mantine-Stack-root > .boxed > .section-body:has(> .table-wrap > .ops) { padding: 0; }
+.section-body > .table-wrap:has(> .ops) { border: 0 !important; }
+.ops { gap: 0 !important; }
+.ops .op { padding: 20px 32px; border-color: var(--grid-line) !important; }
+@media (min-width: 1200px) {
+  .ops > .op:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  .ops > .op:last-child:nth-child(3n + 2) { grid-column: span 2; }
+  .ops > .op:nth-child(3n) { border-right: 0; }
+}
+.ops .op:nth-last-child(-n + 1) { border-bottom: 0; }
+.op code, .op .mantine-Code-root { border-radius: 4px; }
+.page > .mantine-Stack-root > * { overflow: visible !important; }  /* a band's own lines and stars reach past it */
+
+/* A compact top bar: the same shapes, a size down */
+.search-trigger, .cta, .account { height: 32px; }
+.search-trigger { font-size: 12.5px; }
+.search-trigger .kbd { height: 22px; padding: 0 7px; }
+.cta { padding: 0 14px 0 11px; font-size: 13px; }
+.topbar .mantine-ActionIcon-root { width: 32px; height: 32px; }
+.account .mantine-Avatar-root, .account > :first-child { width: 24px; height: 24px; min-width: 24px; }
+
+/* Sidebar on the grid: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a
+   tint of the gateway's blue, group names in brackets in mono, and a quiet mono toggle at the foot */
+.rail { padding: 10px 8px 12px; }
+.rail-group { gap: 2px; }
+.rail-group + .rail-group { margin-top: 10px; }
+.rail-item { position: relative; height: 36px; padding: 0 10px; border-radius: 8px; font-weight: 500; letter-spacing: -0.005em; }
+.rail-item svg { width: 19px; height: 19px; }
+.rail-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); color: var(--nav-strong); font-weight: 600; }
+.rail-item[aria-current='page']::before {
+  content: ''; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 2px; border-radius: 0 2px 2px 0;
+  background: linear-gradient(var(--pi-from), var(--pi-to)); }
+.rail-heading { height: 26px; padding: 0 10px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; letter-spacing: 0.12em; }
+.rail[data-wide] .rail-heading > span::before { content: '[ '; }
+.rail[data-wide] .rail-heading > span::after { content: ' ]'; }
+.rail:not([data-wide]) .rail-heading { padding: 0 6px; }
+.rail:not([data-wide]) .rail-heading::after { border-top-style: dashed; }
+.rail-toggle { margin-top: 10px; color: var(--nav-heading); font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; }
+.rail-toggle > span { text-transform: uppercase; }
+
+/* Icons drawn as dot matrix: every line icon is shown through a grid of pixels, like characters on a terminal.
+   Strokes are thickened first so each line keeps a full row of dots. */
+svg[stroke='currentColor']:not(.ascii-keep) {
+  -webkit-mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
+  mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
+}
+.page { width: min(var(--app-content), calc(100% - 48px)); }  /* the rails, and their stars, sit inside the window */
+/* The top bar and the sidebar are two areas: one hairline under the bar runs the full width, over the sidebar too */
+.topbar { border-bottom: 1px solid var(--grid-line); }
+.main { border-top: 0; }
+/* One ground for the whole console: the top bar and the sidebar take the page's colour, set apart by hairlines alone */
+.shell, .topbar, .rail { background: var(--app-surface); }
+.main { border-left-color: var(--grid-line); }
+
+/* The token's permissions: one card per permission, sharing borders */
+.grant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 0; }
+.grant-card { margin: 0 -1px -1px 0; padding: 16px; border: 1px solid var(--grid-line) !important; border-radius: 0 !important; background: transparent; }
+.grant-card[data-checked] { background: color-mix(in srgb, var(--pi-from) 7%, transparent); }
+.grant-card[data-disabled] { opacity: 0.55; }

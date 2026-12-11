@@ -114,3 +114,12 @@
 .mantine-Checkbox-icon { color: var(--on-ink); }
 .mantine-Chip-root:not([data-variant='outline']) { --chip-color: var(--on-ink); }
 .mantine-Pagination-control[data-active] { color: var(--on-ink); }
+
+/* Buttons on the grid: compact and rounded, the main action filled with the gateway's blue */
+:root { --btn-primary-bg: #1735f4; --btn-primary-hover: #1128c8; --btn-primary-text: #ffffff; --btn-line: #d9d9de; }
+[data-mantine-color-scheme='dark'] { --btn-primary-bg: #2f55ff; --btn-primary-hover: #4a6cff; --btn-primary-text: #ffffff; --btn-line: #2a2a30; }
+.mantine-Button-root { --button-height: 32px; --button-padding-x: 12px; --button-fz: 13px; font-weight: 500; letter-spacing: -0.005em; }
+.mantine-Button-root[data-size='xs'] { --button-height: 28px; --button-padding-x: 10px; --button-fz: 12px; }
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):is(:not(:disabled):not([data-disabled]), [data-loading]) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 1px 2px rgb(0 0 0 / 18%); }
+.mantine-Button-root[data-variant='default']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]) { background: var(--card-bg); }
