@@ -107,7 +107,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
         : !f.supported ? <StatusBadge tone="neutral">Unsupported type</StatusBadge>
           : f.indexed ? <StatusBadge tone="success">Indexed</StatusBadge> : <StatusBadge tone="neutral">Indexing</StatusBadge>),
     },
-    { key: 'size', title: 'Size', align: 'right', render: (f) => <span className="tabular">{f.kind === 'folder' ? '—' : size(f.size)}</span> },
+    { key: 'size', title: 'Size', align: 'right', render: (f) => <span className="tabular" style={{ whiteSpace: 'nowrap' }}>{f.kind === 'folder' ? '—' : size(f.size)}</span> },
     { key: 'modified', title: 'Modified', render: (f) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={f.modified} /></Text> },
     {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 132,

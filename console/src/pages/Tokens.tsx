@@ -1,24 +1,23 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Badge, Button, Group, SegmentedControl, Select, Text } from '@mantine/core';
-import { KeyRound, Plus, RefreshCw, Trash } from '../icons';
+import { Alert, Badge, Button, Group, SegmentedControl, Text } from '@mantine/core';
+import { Plus, RefreshCw, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import {
-  Dialog,
-  CodeBlock, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Section, TimeAgo, notify, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Section, TimeAgo, notify, useGo,
   useListing,
 } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
 import { SkeletonRows } from '../ui/Skeletons';
-import { DEFAULT_LIFETIME, LIFETIMES, neverExpires } from '../ui/lifetimes';
+import { neverExpires } from '../ui/lifetimes';
+import { useRenewToken } from '../ui/RenewToken';
 
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
   id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number | null; scopes?: string[];
   revoked_at: number | null; renews: string | null; status: Status; source?: 'idp';
 }
-interface Made { token: string; id: string; subject: string; expires_in: number }
 
 const STATUS: Record<Status, { label: string; tone: Tone }> = {
   active: { label: 'Active', tone: 'success' }, expired: { label: 'Expired', tone: 'neutral' }, revoked: { label: 'Revoked', tone: 'danger' },
@@ -28,13 +27,10 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 export function TokensSection() {
   const view = useApi<{ managed: boolean; tokens: Issued[]; identity_provider?: string | null }>('/admin/console/tokens');
   const go = useGo();
-  const [self, setSelf] = useState(() => session.claims().jti ?? null);
+  const self = session.claims().jti ?? null;
+  const renewal = useRenewToken(view.reload);
   const [status, setStatus] = useState<'all' | Status>('active');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const [renewing, setRenewing] = useState<Issued | null>(null);
-  const [hours, setHours] = useState(DEFAULT_LIFETIME);
-  const [busy, setBusy] = useState(false);
-  const [made, setMade] = useState<Made | null>(null);
 
   const all = view.data?.tokens ?? [];
   const shown = all.filter((t) => status === 'all' || t.status === status);
@@ -54,22 +50,6 @@ export function TokensSection() {
       else view.reload();
     },
   });
-  const renew = async (t: Issued) => {
-    setBusy(true);
-    const fresh = await notify(api<Made>(`/admin/console/tokens/${t.id}/renew`, 'POST', { ttl_hours: Number(hours) }),
-      `Renewed the token for ${t.subject}`);
-    setBusy(false);
-    setRenewing(null);
-    if (fresh) {
-      setMade(fresh);
-      if (t.id === self) {
-        await session.signIn(fresh.token);
-        setSelf(fresh.id);
-      }
-      view.reload();
-    }
-  };
-
   const columns: Column<Issued>[] = [
     {
       key: 'subject', title: 'Agent', sortable: true,
@@ -93,7 +73,7 @@ export function TokensSection() {
       key: 'expires_at', title: 'Expires', sortable: true,
       render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
         : t.expires_at === null ? <Text size="sm" c="dimmed">Set by your provider</Text>
-          : neverExpires(t) ? <Text size="sm" c="dimmed">Never</Text>
+          : neverExpires(t) ? <Text size="sm" c="dimmed">Never expires</Text>
           : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>),
     },
     {
@@ -101,7 +81,7 @@ export function TokensSection() {
       render: (t) => (
         <RowMenu label={`the token for ${t.subject}`} actions={[
           { key: 'renew', label: 'Renew', icon: <RefreshCw size={14} />, disabled: t.status === 'revoked',
-            onClick: () => { setHours('24'); setRenewing(t); } },
+            onClick: () => renewal.open(t) },
           { key: 'revoke', label: 'Revoke', icon: <Trash size={14} />, danger: true, disabled: t.status === 'revoked', onClick: () => revoke(t) },
         ]} />
       ),
@@ -133,29 +113,7 @@ export function TokensSection() {
             </ListShell>
           )}
 
-      <Dialog opened={!!renewing} onClose={() => setRenewing(null)} busy={busy} icon={<KeyRound size={22} />}
-        title={`Renew token for ${renewing?.subject ?? ''}`} subtitle="A new token replaces this one"
-        footer={(
-          <>
-            <Button variant="default" disabled={busy} onClick={() => setRenewing(null)}>Cancel</Button>
-            <Button loading={busy} onClick={() => renewing && renew(renewing)}>Renew</Button>
-          </>
-        )}>
-        {renewing?.source === 'idp' ? (
-          <Text size="sm" c="dimmed">The agent gets a new secret at your identity provider and a new token from it, with the same groups and limits. Earlier tokens stop working.</Text>
-        ) : (
-          <>
-            <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
-            <Select label="Expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
-          </>
-        )}
-      </Dialog>
-
-      <Dialog opened={!!made} onClose={() => setMade(null)} size="lg" icon={<KeyRound size={22} />} title="Copy the new token"
-        subtitle={made?.subject} footer={<Button onClick={() => setMade(null)}>Done</Button>}>
-        <Alert color="yellow" variant="light">Shown only once. The old token no longer works.</Alert>
-        {made && <CodeBlock code={made.token} style={{ wordBreak: 'break-all' }} />}
-      </Dialog>
+      {renewal.dialogs}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Section>
   );

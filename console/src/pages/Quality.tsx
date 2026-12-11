@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Anchor, Badge, Button, Group, RingProgress, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Group, RingProgress, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
 import { CircleCheck, CircleX, Play } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
-import { ErrorBlock, Page, Section, Stat, useGo } from '../ui';
+import { ErrorBlock, Page, Section, useGo } from '../ui';
 
 interface Report {
   cases: number; k: number; mode: string; mrr: number; 'hit@1': number; golden: string;
@@ -78,13 +78,20 @@ export default function QualityPage() {
             <>
               <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
                 {([[`Recall@${report.k}`, Number(report[`recall@${report.k}`])], ['MRR', report.mrr], ['Hit@1', report['hit@1']]] as const).map(([label, value]) => (
-                  <Stack key={label} gap={0} align="center">
-                    <RingProgress size={104} thickness={9} roundCaps sections={[{ value: value * 100, color: value >= 0.8 ? 'green' : value >= 0.5 ? 'yellow' : 'red' }]}
-                      label={<Text ta="center" fw={600}>{value.toFixed(2)}</Text>} />
-                    <Text size="xs" c="dimmed">{label}</Text>
-                  </Stack>
+                  <Card key={label} padding="md">
+                    <Stack gap={4} align="center">
+                      <RingProgress size={96} thickness={9} roundCaps sections={[{ value: value * 100, color: value >= 0.8 ? 'green' : value >= 0.5 ? 'yellow' : 'red' }]}
+                        label={<Text ta="center" fw={600}>{value.toFixed(2)}</Text>} />
+                      <Text size="xs" c="dimmed">{label}</Text>
+                    </Stack>
+                  </Card>
                 ))}
-                <Stat label="Leaks" value={report.leaks.length} hint={report.leaks.length ? 'Must be zero' : 'None found'} />
+                <Card padding="md">
+                  <Stack gap={4} align="center">
+                    <Text fz={32} fw={600} lh="96px" c={report.leaks.length ? 'red' : undefined}>{report.leaks.length}</Text>
+                    <Text size="xs" c="dimmed">{report.leaks.length ? 'Leaks, must be zero' : 'Leaks, none found'}</Text>
+                  </Stack>
+                </Card>
               </SimpleGrid>
               <Text size="xs" c="dimmed">{report.cases} questions from {report.golden}, {report.mode} search.</Text>
               {report.leaks.length > 0 && (

@@ -47,7 +47,7 @@ export const theme = createTheme({
   cursorType: 'pointer',
   focusRing: 'auto',
   components: {
-    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500, radius: 'xl' } }),
+    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500, radius: 'sm' } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', color: 'gray', size: 'md' } }),
     Badge: Badge.extend({ defaultProps: { variant: 'light', color: 'gray', radius: 'xs', size: 'sm', tt: 'none', fw: 500 } }),
     Card: Card.extend({ defaultProps: { withBorder: true, padding: 'lg', radius: 0 } }),
@@ -73,7 +73,7 @@ export const theme = createTheme({
 });
 
 export const resolver: CSSVariablesResolver = () => ({
-  variables: {},
+  variables: { '--input-height-md': '36px', '--input-height-sm': '32px' },
   light: {
     '--mantine-color-anchor': '#2f55d4',
     '--mantine-color-body': '#ffffff',

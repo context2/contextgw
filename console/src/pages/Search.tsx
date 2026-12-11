@@ -55,9 +55,9 @@ export default function SearchPage() {
           <Group gap={8}>
             <Filter label="Spaces" all="All readable spaces" value={spaces} onChange={setSpaces}
               options={(status.data?.spaces ?? []).map((s) => ({ value: s.space_id, label: s.name || s.space_id }))} />
-            <Select value={mode} onChange={(v) => v && setMode(v)} aria-label="Mode" w={150}
+            <Select value={mode} onChange={(v) => v && setMode(v)} aria-label="Mode" w={{ base: 'auto', sm: 150 }} flex={{ base: '1 1 130px', sm: '0 0 auto' }}
               data={[{ value: 'auto', label: 'Best mode' }, ...(caps.data?.search.modes ?? []).map((m) => ({ value: m, label: m }))]} />
-            <Select value={topK} onChange={(v) => v && setTopK(v)} aria-label="Results" w={130}
+            <Select value={topK} onChange={(v) => v && setTopK(v)} aria-label="Results" w={{ base: 'auto', sm: 130 }} flex={{ base: '1 1 120px', sm: '0 0 auto' }}
               data={TOP_K.map((n) => ({ value: n, label: `${n} results` }))} />
           </Group>
         </Stack>
@@ -81,9 +81,9 @@ export default function SearchPage() {
           <Stack gap="sm">
             {results.map((r, n) => (
               <Card key={r.chunk_id} padding="md" className="beam result" onClick={() => setOpen(open === r.chunk_id ? null : r.chunk_id)}>
-                <Group gap={8} mb={6} wrap="nowrap">
+                <Group gap={8} mb={6}>
                   <Text size="xs" c="dimmed" className="mono">{n + 1}</Text>
-                  <Text size="sm" fw={600} truncate style={{ flex: 1 }}>{r.metadata.title ?? r.document_id}</Text>
+                  <Text size="sm" fw={600} lineClamp={2} style={{ flex: '1 1 160px', minWidth: 0 }}>{r.metadata.title ?? r.document_id}</Text>
                   {r.flags.map((f) => <StatusBadge key={f} tone="warning">{f.replaceAll('_', ' ')}</StatusBadge>)}
                   <Badge color="gray">{spaceNames.get(r.space_id) ?? r.space_id}</Badge>
                   <Tooltip label="Score, relative to the best result">
@@ -95,7 +95,7 @@ export default function SearchPage() {
                 </Group>
                 <Highlight size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }} lineClamp={open === r.chunk_id ? undefined : 3}
                   highlight={asked.split(/\W+/).filter((w) => w.length > 3)}>{r.content}</Highlight>
-                <Button size="compact-xs" variant="subtle" mt={6} style={{ alignSelf: 'flex-start' }} aria-expanded={open === r.chunk_id}>{open === r.chunk_id ? 'Show less' : 'Show more'}</Button>
+                <Button size="compact-xs" variant="subtle" mt={6} ml={-8} style={{ alignSelf: 'flex-start' }} aria-expanded={open === r.chunk_id}>{open === r.chunk_id ? 'Show less' : 'Show more'}</Button>
                 <Group gap="md" mt={8}>
                   <Text size="xs" c="dimmed" className="mono">{r.document_id}</Text>
                   {r.metadata.source_url && (

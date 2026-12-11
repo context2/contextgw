@@ -59,8 +59,8 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
         (<Anchor size="sm" onClick={() => go('guardrails', 'content')}>edit defaults</Anchor>); turn any on or off here.
       </>}
       actions={
-        <Group gap={8}>
-          <Select placeholder="Apply a template" aria-label="Apply a template to this space" w={200} value={null}
+        <Group gap={8} w={{ base: '100%', sm: 'auto' }}>
+          <Select placeholder="Apply a template" aria-label="Apply a template to this space" w={{ base: '100%', sm: 200 }} value={null}
             data={ready.map((t) => ({ value: t.id, label: t.title }))} onChange={applyTemplate} />
           {changed > 0 && !dirty && (
             <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} onClick={() => { setOn([]); setOff([]); }}>

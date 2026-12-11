@@ -4,7 +4,7 @@ import {
   TagsInput, Text, Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { Trash } from '../icons';
+import { RefreshCw, Trash } from '../icons';
 import { useEffect, useState } from 'react';
 import { api, session, useApi, useLive } from '../api';
 import {
@@ -15,6 +15,7 @@ import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, PERMISSIONS, Permissions, StatusBadge } from '../ui/status';
 import { DEFAULT_LIFETIME, LIFETIMES, neverExpires } from '../ui/lifetimes';
+import { useRenewToken } from '../ui/RenewToken';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -195,10 +196,7 @@ function AgentView({ id }: { id: string }) {
   const total = agent ? memories(agent) : 0;
   return (
     <Page title={id} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
-      description={<Group gap={8} component="span">
-        {data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}
-        {agent?.source === 'idp' && <IdpBadge name={data?.identity_provider} />}
-      </Group>}
+      description={`${data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}${agent?.source === 'idp' ? ` Created at ${data?.identity_provider ?? 'your identity provider'}.` : ''}`}
       tabs={(
         <Tabs value={tab} onChange={(v) => v && setTab(v)}>
           <Tabs.List>
@@ -277,11 +275,12 @@ function AgentView({ id }: { id: string }) {
 
 interface AgentToken { id: string; subject: string; groups: string[]; scopes?: string[]; issued_at: number; expires_at: number | null; status: string; source?: 'idp' }
 
-// The agent's working tokens, each revocable here as on the Tokens page
+// The agent's working tokens, each renewable or revocable here as on the Tokens page
 function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => void }) {
   const view = useApi<{ managed: boolean; tokens: AgentToken[] }>('/admin/console/tokens');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const self = session.claims().jti ?? null;
+  const renewal = useRenewToken(() => { view.reload(); onRevoked(); });
   const mine = (view.data?.tokens ?? []).filter((t) => t.subject === agent && t.status === 'active');
   const revoke = (t: AgentToken) => setConfirm({
     title: 'Revoke token?', label: 'Revoke', danger: true,
@@ -300,20 +299,26 @@ function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => voi
     <>
       <ul className="side-list">
         {mine.map((t) => (
-          <li key={t.id}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Group gap={6}>
+          <li key={t.id} style={{ flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+              <Group gap={6} mb={4}>
                 <Permissions value={t.scopes ?? []} />{t.source === 'idp' && <IdpBadge />}
-                {t.expires_at && t.expires_at * 1000 - Date.now() < 86_400_000 && <StatusBadge tone="warning">Expires soon</StatusBadge>}
+                {t.expires_at && !neverExpires(t) && t.expires_at * 1000 - Date.now() < 86_400_000 && <StatusBadge tone="warning">Expires soon</StatusBadge>}
               </Group>
-              <Meta items={[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
-                neverExpires(t) ? 'never expires' : t.expires_at ? `expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'no expiry',
-                t.groups.length ? `groups ${t.groups.join(', ')}` : 'no groups']} />
+              <Text size="xs" c="dimmed">
+                {[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
+                  neverExpires(t) ? 'Never expires' : t.expires_at ? `Expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'Expiry set by your provider',
+                  t.groups.length ? `Groups ${t.groups.join(', ')}` : 'No groups'].join(' · ')}
+              </Text>
             </div>
-            <Button size="compact-xs" variant="default" className="btn-danger" onClick={() => revoke(t)}>Revoke</Button>
+            <Group gap={6} wrap="nowrap">
+              <Button size="sm" variant="default" leftSection={<RefreshCw size={12} />} onClick={() => renewal.open(t)}>Renew</Button>
+              <Button size="sm" variant="default" className="btn-danger" onClick={() => revoke(t)}>Revoke</Button>
+            </Group>
           </li>
         ))}
       </ul>
+      {renewal.dialogs}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </>
   );

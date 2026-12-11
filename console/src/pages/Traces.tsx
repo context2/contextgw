@@ -68,7 +68,7 @@ function TraceList() {
   return (
     <Page title="Traces" description="Recent requests this gateway handled, span by span. Set OTLP_ENDPOINT to keep them in your tracing backend too.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
+        search={list.search} onSearch={list.setSearch} placeholder="Search operations, agents, IDs"
         empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear here as agents call the gateway.' }}
         toolbar={
           <>
@@ -106,7 +106,7 @@ function Trace({ id }: { id: string }) {
       {view.error && <ErrorBlock error={view.error} />}
       {root && (
         <Section title="Spans" description="Each bar starts and ends where the span did within the trace. Select one to see its attributes.">
-          <div role="list" aria-label="Spans">
+          <div style={{ overflowX: 'auto' }}><div role="list" aria-label="Spans" style={{ minWidth: 440 }}>
             {spans.map((s) => (
               <div key={s.span_id} role="listitem">
               <UnstyledButton onClick={() => setPicked(s.span_id)} aria-pressed={selected?.span_id === s.span_id}
@@ -124,7 +124,7 @@ function Trace({ id }: { id: string }) {
               </UnstyledButton>
               </div>
             ))}
-          </div>
+          </div></div>
         </Section>
       )}
       {selected && (

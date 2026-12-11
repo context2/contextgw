@@ -142,7 +142,7 @@ export default function Audit({ id }: { id?: string }) {
             ))}
           </div>
         </div>
-        <Text size="xs" c="dimmed" my={8} px={16}>
+        <Text size="xs" c="dimmed" my={8}>
           {list.filtered.length.toLocaleString()} of {all.length.toLocaleString()}{all.length === LIMIT ? '+' : ''} events
         </Text>
         <DataTable label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.request_id} onRowClick={toggle}

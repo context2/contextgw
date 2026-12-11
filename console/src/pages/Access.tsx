@@ -36,13 +36,13 @@ export default function Access() {
         <form onSubmit={(e) => { e.preventDefault(); void explain(); }}>
           <Stack>
             <FormGrid>
-              <Autocomplete label="Document ID" required size="md" data={documents} value={form.document_id}
+              <Autocomplete label="Document ID" required placeholder="handbook/deploy" data={documents} value={form.document_id}
                 onChange={(document_id) => set({ document_id })} />
-              <Autocomplete label="Agent" required size="md" data={agents.data?.agents.map((a) => a.agent) ?? []} value={form.subject}
+              <Autocomplete label="Agent" required placeholder="support-bot" data={agents.data?.agents.map((a) => a.agent) ?? []} value={form.subject}
                 onChange={(subject) => set({ subject })} />
-              <TagsInput label="Groups" description="Press Enter after each one" value={form.groups}
+              <TagsInput label="Groups" placeholder="engineering" description="Press Enter after each one" value={form.groups}
                 onChange={(groups) => set({ groups })} />
-              <TextInput label="Acting for" description="Optional user" value={form.act}
+              <TextInput label="Acting for" placeholder="alice" description="Optional user" value={form.act}
                 onChange={(e) => set({ act: e.currentTarget.value })} />
             </FormGrid>
             <Group>

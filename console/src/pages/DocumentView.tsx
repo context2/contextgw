@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Card, Group, Spoiler, Tabs, Text, Tooltip } from
 import { Download, ExternalLink, Trash } from '../icons';
 import { Fragment, type ReactNode, useState } from 'react';
 import { api, download, type DocumentDetail, useApi } from '../api';
-import { Confirm, type ConfirmState, CopyButton, ErrorBlock, Grants, Meta, Page, TimeAgo, notify, useGo } from '../ui';
+import { Confirm, type ConfirmState, CopyButton, ErrorBlock, Grants, Page, TimeAgo, notify, useGo } from '../ui';
 import { routeHref } from '../ui/context';
 import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
@@ -73,7 +73,7 @@ export default function DocumentView({ space, document }: { space: string; docum
                 : <span key="url" className="mono">{d.source_url}</span>] as [string, ReactNode]] : []),
               ['Readable by', d.read.includes('*') ? 'Anyone who can read the space' : <Grants key="read" value={d.read} />],
               ['Updated', <TimeAgo key="updated" iso={d.last_updated} />],
-              ['Size', <Meta key="size" items={[`${d.chunks.length} chunks`, `${d.content.length.toLocaleString()} chars`]} />],
+              ['Size', `${d.chunks.length} chunks, ${d.content.length.toLocaleString()} chars`],
             ]} />
 
           {d.flags.length > 0 && (

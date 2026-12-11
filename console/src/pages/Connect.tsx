@@ -10,6 +10,7 @@ import { A2AMark } from '../ui/A2AMark';
 import { DEFAULT_LIFETIME, LIFETIMES } from '../ui/lifetimes';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null; source?: 'idp' };
+const BELOW = ['label', 'input', 'description', 'error'] as const;
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
 
 const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
@@ -19,7 +20,7 @@ const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
   { title: 'Related', text: 'Documents linked from a passage.', tools: ['get_related'] },
   { title: 'Memory', text: 'Per agent and user memories.', tools: ['remember', 'recall', 'forget'] },
   { title: 'Tables', text: 'Read-only SQL or questions over CSV tables.', tools: ['query_table', 'ask_table'] },
-  { title: 'Spaces', text: 'Create spaces and connect sources, with the Create spaces permission.', tools: ['create_space', 'connect_source', 'disconnect_source', 'test_source', 'list_sources', 'sync_space'] },
+  { title: 'Create spaces', text: 'Create spaces and connect sources, with its permission.', tools: ['create_space', 'connect_source', 'disconnect_source', 'test_source', 'list_sources', 'sync_space'] },
 ];
 
 const WAYS = [
@@ -130,20 +131,20 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
         <Stepper.Step label="Agent" description="Who it is">
           <form onSubmit={(e) => { e.preventDefault(); next(); }}>
             <Stack gap="md" mt="md">
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput label="Agent name" required placeholder="support-bot" value={subject}
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="lg" style={{ alignItems: 'start' }}>
+                <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
                   description="Grant it on a space as agent:<name>" error={tried && problems.subject}
                   onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-                <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
+                <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
                   description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
                   onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
                 {!viaIdp && (
-                  <TextInput label="Acts for user" placeholder="alice" value={act}
+                  <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
                     description="It then sees only what both may read" error={tried && problems.act}
                     onChange={(e) => setAct(e.currentTarget.value.trim())} />
                 )}
                 {!viaIdp && (
-                  <Select label="Expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES}
+                  <Select label="Expires after" inputWrapperOrder={[...BELOW]} value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} allowDeselect={false}
                     description="Issue a new one when it expires" />
                 )}
               </SimpleGrid>
@@ -159,33 +160,31 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
         <Stepper.Step label="Permissions" description="What it may do">
           <Stack gap="lg" mt="md">
             <Group gap="xs">
-              <Text size="sm" c="dimmed">Start from</Text>
+              <Text size="sm" c="dimmed" mr={4}>Start from</Text>
               {PRESETS.map((pr) => (
-                <Button key={pr.label} size="compact-sm" variant={JSON.stringify(pr.scopes) === JSON.stringify(scopes) ? 'filled' : 'default'}
+                <Button key={pr.label} size="xs" variant={JSON.stringify(pr.scopes) === JSON.stringify(scopes) ? 'filled' : 'default'}
                   onClick={() => setScopes(pr.scopes)}>{pr.label}</Button>
               ))}
             </Group>
-            <Checkbox.Group value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)}>
+            <Checkbox.Group value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)} aria-label="Permissions">
               <div className="grant-grid">
                 {GRANTS.map((g) => {
                   const off = g.value !== 'cx:*' && scopes.includes('cx:*');
                   return (
                     <Checkbox.Card key={g.value} value={g.value} className="grant-card" disabled={off}>
-                      <Group wrap="nowrap" align="flex-start" gap="sm">
+                      <div className="grant-head">
                         <Checkbox.Indicator disabled={off} />
-                        <div>
-                          <Text fw={600} size="sm">{g.label}</Text>
-                          <Text size="xs" c="dimmed" mt={2}>{g.text}</Text>
-                          <Group gap={4} mt={8}>{g.ops.map((o) => <Code key={o}>{o}</Code>)}</Group>
-                        </div>
-                      </Group>
+                        <Text fw={600} size="sm">{g.label}</Text>
+                      </div>
+                      <Text size="xs" c="dimmed">{g.text}</Text>
+                      <div className="grant-chips">{g.ops.map((o) => <Code key={o}>{o}</Code>)}</div>
                     </Checkbox.Card>
                   );
                 })}
               </div>
             </Checkbox.Group>
             {scopes.length === 0 && <Text size="xs" c="dimmed">None chosen: it may search, read and write, as tokens without permissions always have.</Text>}
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl">
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" style={{ alignItems: 'start' }}>
               <div>
                 <Text size="sm" fw={500} mb={6}>Spaces it will use</Text>
                 {!preview ? <Text size="xs" c="dimmed">Working out its spaces...</Text>
@@ -200,11 +199,13 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
                     </ul>
                   )}
               </div>
-              <Stack gap="sm">
-                <Text size="sm" fw={500}>Limits</Text>
-                <NumberInput label="Tokens per day" placeholder="The gateway's default" min={1} thousandSeparator value={tokens} onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
-                <NumberInput label="Requests per minute" placeholder="The gateway's default" min={1} value={rate} onChange={(v) => setRate(v === '' ? '' : Number(v))} />
-              </Stack>
+              <div>
+                <Text size="sm" fw={500} mb={6}>Limits</Text>
+                <Stack gap="sm">
+                  <NumberInput label="Tokens per day" placeholder="The gateway's default" min={1} thousandSeparator value={tokens} onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
+                  <NumberInput label="Requests per minute" placeholder="The gateway's default" min={1} value={rate} onChange={(v) => setRate(v === '' ? '' : Number(v))} />
+                </Stack>
+              </div>
             </SimpleGrid>
             <Group>
               <Button variant="default" onClick={() => setStep(0)}>Back</Button>

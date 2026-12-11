@@ -9,7 +9,7 @@ import SpaceGuardrails from './SpaceGuardrails';
 import { type ReactNode, useState } from 'react';
 import { api, type SourceConfig, type SpaceDetail, useApi, useLive } from '../api';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Meta, Page,
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Page,
   Section, TimeAgo, notify, useGo, useListing,
 } from '../ui';
 import { EntityHeader } from '../ui/Entity';
@@ -197,7 +197,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
     await notify(api(path(action), 'POST'), success);
     onChange();
   };
-  const list = [...space.versions].reverse();
+  const list = [...space.versions].sort((a, b) => b.created.localeCompare(a.created));
   return (
     <Section title="Versions"
       description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
@@ -216,7 +216,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
                     {v.label && <Badge color="gray">{v.label}</Badge>}
                     {serving && <StatusBadge tone="success">Serving</StatusBadge>}
                   </Group>
-                  <Meta items={[`${v.documents} documents`, <TimeAgo key="c" iso={v.created} action="Created" />]} />
+                  <Text size="xs" c="dimmed">{v.documents} documents, <TimeAgo iso={v.created} action="created" /></Text>
                 </div>
                 {!serving && (
                   <Button variant="default" leftSection={<RotateCcw size={13} />}
@@ -315,9 +315,9 @@ function SourceRow(props: {
     <Group px="md" py={12} gap="md" wrap="nowrap" className="row-divided" style={{ opacity: props.disconnected ? 0.55 : 1 }}>
       <PluginIcon name={props.type} kind="connector" size={36} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <Group gap={8}>
+        <Group gap={8} wrap="nowrap">
           <Text size="sm" fw={500}>{info.label}</Text>
-          <Text size="xs" c="dimmed">{props.origin}</Text>
+          <Text size="xs" c="dimmed" truncate>{props.origin}</Text>
         </Group>
         <Text size="xs" c="dimmed" className="mono" truncate>{props.target}</Text>
       </div>
