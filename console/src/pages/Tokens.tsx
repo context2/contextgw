@@ -11,6 +11,7 @@ import {
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
 import { SkeletonRows } from '../ui/Skeletons';
+import { DEFAULT_LIFETIME, LIFETIMES, neverExpires } from '../ui/lifetimes';
 
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
@@ -19,8 +20,6 @@ interface Issued {
 }
 interface Made { token: string; id: string; subject: string; expires_in: number }
 
-export const LIFETIMES = [{ value: '1', label: '1 hour' }, { value: '24', label: '1 day' }, { value: '168', label: '7 days' },
-  { value: '720', label: '30 days' }];
 const STATUS: Record<Status, { label: string; tone: Tone }> = {
   active: { label: 'Active', tone: 'success' }, expired: { label: 'Expired', tone: 'neutral' }, revoked: { label: 'Revoked', tone: 'danger' },
 };
@@ -33,7 +32,7 @@ export function TokensSection() {
   const [status, setStatus] = useState<'all' | Status>('active');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [renewing, setRenewing] = useState<Issued | null>(null);
-  const [hours, setHours] = useState('24');
+  const [hours, setHours] = useState(DEFAULT_LIFETIME);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
 
@@ -94,6 +93,7 @@ export function TokensSection() {
       key: 'expires_at', title: 'Expires', sortable: true,
       render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
         : t.expires_at === null ? <Text size="sm" c="dimmed">Set by your provider</Text>
+          : neverExpires(t) ? <Text size="sm" c="dimmed">Never</Text>
           : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>),
     },
     {
@@ -146,7 +146,7 @@ export function TokensSection() {
         ) : (
           <>
             <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
-            <Select label="Valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
+            <Select label="Expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} />
           </>
         )}
       </Dialog>

@@ -14,7 +14,7 @@ import {
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, PERMISSIONS, Permissions, StatusBadge } from '../ui/status';
-import { LIFETIMES } from './Tokens';
+import { DEFAULT_LIFETIME, LIFETIMES, neverExpires } from '../ui/lifetimes';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -307,7 +307,7 @@ function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => voi
                 {t.expires_at && t.expires_at * 1000 - Date.now() < 86_400_000 && <StatusBadge tone="warning">Expires soon</StatusBadge>}
               </Group>
               <Meta items={[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
-                t.expires_at ? `expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'no expiry',
+                neverExpires(t) ? 'never expires' : t.expires_at ? `expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'no expiry',
                 t.groups.length ? `groups ${t.groups.join(', ')}` : 'no groups']} />
             </div>
             <Button size="compact-xs" variant="default" className="btn-danger" onClick={() => revoke(t)}>Revoke</Button>
@@ -397,7 +397,7 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<string[]>([]);
   const [scopes, setScopes] = useState<string[]>([]);
-  const [hours, setHours] = useState('24');
+  const [hours, setHours] = useState(DEFAULT_LIFETIME);
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<Granted | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -464,7 +464,7 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
           </Checkbox.Group>
           <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
             description="Spaces that grant group:<name> become readable" />
-          <Select label="New token valid for" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} maw={240}
+          <Select label="New token expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} maw={240}
             description="For a token issued by this gateway" />
           <Group><Button loading={busy} disabled={!changed || !base.editable} onClick={save}>Save and reissue token</Button></Group>
           {issued?.token && (

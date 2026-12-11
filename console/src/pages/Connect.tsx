@@ -7,7 +7,7 @@ import { TbApi } from 'react-icons/tb';
 import { api, useApi } from '../api';
 import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
-import { LIFETIMES } from './Tokens';
+import { DEFAULT_LIFETIME, LIFETIMES } from '../ui/lifetimes';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null; source?: 'idp' };
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
@@ -94,7 +94,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
   const [groups, setGroups] = useState<string[]>([]);
   const [scopes, setScopes] = useState<string[]>(['cx:search', 'cx:read']);
   const [act, setAct] = useState('');
-  const [hours, setHours] = useState('24');
+  const [hours, setHours] = useState(DEFAULT_LIFETIME);
   const [tokens, setTokens] = useState<number | ''>('');
   const [rate, setRate] = useState<number | ''>('');
   const [preview, setPreview] = useState<Preview | null>(null);
