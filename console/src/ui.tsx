@@ -51,7 +51,6 @@ export function Page(props: {
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
       <header className="page-head">
         <div style={{ flex: 1, minWidth: 240 }}>
-          {section && <span className="eyebrow">[ {section} ]</span>}
           <h1>{props.title ? <Scramble text={props.title} /> : loading(props.title, 26, 220)}</h1>
           {props.description && <p>{props.description}</p>}
         </div>

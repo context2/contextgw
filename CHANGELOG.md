@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-12-12
+
+### Changed
+- The console no longer shows the bracketed section label, such as `[ OVERVIEW ]`, above each page's title.
+
 ## [0.3.9] - 2026-12-12
 
 ### Fixed
@@ -680,7 +685,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.9...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.10...HEAD
+[0.3.10]: https://github.com/context2/contextgw/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/context2/contextgw/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/context2/contextgw/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/context2/contextgw/compare/v0.3.6...v0.3.7
