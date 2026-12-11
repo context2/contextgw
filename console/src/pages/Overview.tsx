@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from '../icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type AuditRecord, useApi, useLive } from '../api';
 import { ErrorBlock, Page, Summary, TimeAgo, useGo } from '../ui';
+import { AsciiField } from '../ui/Ascii';
 import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
@@ -83,6 +84,13 @@ export default function Overview() {
         </Group>
       }>
       {audit.error && <ErrorBlock error={audit.error} />}
+      <section className="hero-ascii" aria-label="Context Gateway">
+        <AsciiField cols={140} rows={9} variant="flow" fps={14} />
+        <div className="hero-ascii-text">
+          <span className="eyebrow">[ live ]</span>
+          <p>Permission-aware context for every agent, through MCP, REST, an AI Gateway and A2A.</p>
+        </div>
+      </section>
       <Summary items={([
         ['Requests', 'Every call to the gateway in this period, including denied ones.', stats?.requests, false, 'audit'],
         ['Denied', 'Calls refused by identity, grants or limits.', stats?.denied, true, 'audit'],

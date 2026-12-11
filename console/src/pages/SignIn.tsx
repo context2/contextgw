@@ -1,4 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+import { AsciiField } from '../ui/Ascii';
 import { Alert, Anchor, Button, Divider, PasswordInput, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { session } from '../api';
@@ -51,6 +52,7 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         <Logo size={24} />
         <ThemeToggle />
       </div>
+      <AsciiField className="signin-ascii" cols={180} rows={48} variant="rain" fps={12} />
       <main className="signin-main">
         <form className="signin-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <Stack gap="xl">

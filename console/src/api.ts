@@ -6,10 +6,11 @@ const CLAIMS = 'contextgw.console.claims';
 interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
 
 const MARKER = { 'X-CX-Console': '1' };
+export const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
 
 export const session = {
-  active: () => sessionStorage.getItem(CLAIMS) !== null,
-  claims: (): Claims => JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}'),
+  active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,
+  claims: (): Claims => (DEMO ? { sub: 'admin', groups: ['admins'], jti: 'demo-session' } : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
   signIn: async (token: string) => {
     const res = await fetch('/console/session', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.trim() }),
@@ -26,6 +27,7 @@ export const session = {
 };
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (DEMO) return (await import('./demo')).demoApi<T>(path, method, body);
   const res = await fetch(`/cx/v1${path}`, {
     method,
     headers: { ...MARKER, 'Content-Type': 'application/json' },
@@ -118,7 +120,7 @@ export function useLive(onChange: () => void) {
   useEffect(() => {
     const listener = () => latest.current();
     listeners.add(listener);
-    if (!stream) connect();
+    if (!stream && !DEMO) connect();
     return () => {
       listeners.delete(listener);
       if (!listeners.size && stream) {

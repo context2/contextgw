@@ -1,0 +1,263 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Demo data for the console with no gateway behind it (VITE_DEMO=1): every call answers from here, and changes last until reload.
+
+const now = Date.now();
+const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
+const secs = (msAgo: number) => Math.floor((now - msAgo) / 1000);
+const H = 3_600_000;
+const D = 24 * H;
+
+const SPACES = [
+  { space_id: 'engineering', name: 'Engineering', description: 'Service guides, architecture and incident reviews', read: ['group:engineering', 'agent:dev-assistant'], write: ['group:engineering'] },
+  { space_id: 'company', name: 'Company', description: 'Onboarding, policies and vendor notes for everyone', read: ['*'], write: [] },
+  { space_id: 'finance', name: 'Finance', description: 'Budgets and forecasts', read: ['group:finance'], write: ['group:finance'] },
+  { space_id: 'support', name: 'Support', description: 'Help centre articles and ticket playbooks', read: ['group:support', 'agent:support-bot'], write: ['group:support'] },
+];
+const DOCS: Record<string, { document_id: string; title: string; sections: string[] }[]> = {
+  engineering: [
+    { document_id: 'service-deployment', title: 'Deploying a service', sections: ['Before you deploy', 'Canary releases', 'Rolling back'] },
+    { document_id: 'incident-review-2026-11', title: 'Incident review: November cache outage', sections: ['Timeline', 'Root cause', 'Follow-ups'] },
+    { document_id: 'architecture', title: 'Architecture overview', sections: ['Gateway', 'Storage', 'Retrieval'] },
+    { document_id: 'release-log', title: 'Release log', sections: ['rows 1-25'] },
+  ],
+  company: [
+    { document_id: 'onboarding', title: 'Onboarding', sections: ['Your first week', 'Accounts', 'Who to ask'] },
+    { document_id: 'travel-policy', title: 'Travel policy', sections: ['Booking', 'Expenses'] },
+    { document_id: 'vendors', title: 'Vendor notes', sections: ['Approved vendors', 'Contracts'] },
+  ],
+  finance: [
+    { document_id: 'budget-2027', title: 'Budget 2027', sections: ['Headcount', 'Infrastructure', 'Travel'] },
+    { document_id: 'forecast-q1', title: 'Q1 forecast', sections: ['Revenue', 'Costs'] },
+  ],
+  support: [
+    { document_id: 'refund-policy', title: 'Refund policy', sections: ['Eligibility', 'How to refund'] },
+    { document_id: 'escalation', title: 'Escalation playbook', sections: ['Severity levels', 'On-call'] },
+  ],
+};
+const AGENTS = [
+  { agent: 'claude', groups: ['engineering'], scopes: ['cx:read', 'cx:write'], source: null as 'idp' | null },
+  { agent: 'dev-assistant', groups: ['engineering'], scopes: ['cx:search', 'cx:read'], source: null },
+  { agent: 'support-bot', groups: ['support'], scopes: ['cx:*'], source: 'idp' as const },
+  { agent: 'finance-analyst', groups: ['finance'], scopes: ['cx:read'], source: null },
+];
+const OPS = ['search', 'search', 'search', 'fetch_document', 'augment', 'recall', 'remember', 'list_spaces', 'query_table', 'ingest'];
+
+// About 400 audit records over the last day, mostly successful, a few refused or failed
+const AUDIT = Array.from({ length: 420 }, (_, i) => {
+  const a = AGENTS[(i * 7) % AGENTS.length];
+  const space = a.agent === 'support-bot' ? 'support' : a.agent === 'finance-analyst' ? 'finance' : i % 3 ? 'engineering' : 'company';
+  const doc = DOCS[space][i % DOCS[space].length].document_id;
+  const refused = i % 23 === 0, failed = i % 61 === 0;
+  return {
+    ts: iso(i * 205_000 + (i % 9) * 11_000), request_id: `req-${(9_000_000 - i * 7919).toString(16)}`, agent: a.agent,
+    user: i % 4 === 0 ? 'alice' : null, op: OPS[i % OPS.length], spaces: refused ? [] : [space], document_ids: refused ? [] : [doc],
+    policy: { allow: refused ? [] : [`read:${space}`], deny: refused ? ['read:finance'] : [] },
+    ...(refused ? { error: 'forbidden' } : failed ? { error: 'unavailable' } : {}),
+    ...(i % 5 === 0 ? { trace_id: `${(i + 1).toString(16).padStart(8, '0')}a1b2c3d4e5f6a7b8c9d0e1f2`, span_id: `${(i + 7).toString(16).padStart(4, '0')}9a8b7c6d5e4f` } : {}),
+    ...(i % 17 === 0 ? { flags: { possible_prompt_injection: 1 } } : {}),
+  };
+});
+
+const MEMORIES = [
+  { agent: 'claude', user: null, content: 'The team deploys with canary releases and rolls back from the deploy dashboard.' },
+  { agent: 'claude', user: 'alice', content: 'Alice is on the payments team and prefers short answers.' },
+  { agent: 'dev-assistant', user: 'alice', content: 'Alice owns the ledger worker service.' },
+  { agent: 'support-bot', user: 'bob', content: 'Bob handles refunds for enterprise customers.' },
+];
+
+const TOKENS = AGENTS.map((a, i) => ({
+  id: `tok-${i + 1}a7f`, subject: a.agent, groups: a.groups, scopes: a.scopes, act: null, issued_at: secs((i + 1) * D),
+  expires_at: a.source ? null : secs(-(i === 1 ? 6 * H : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
+  ...(a.source ? { source: 'idp' } : {}),
+}));
+
+const GUARDRAILS = ['secrets-redaction', 'pii-redaction', 'prompt-injection-scan', 'presidio-pii', 'network-pii', 'invisible-text',
+  'markup-sanitizer', 'exfiltration-links', 'denylist', 'injection-classifier', 'safety-classifier', 'remote'];
+const ABOUT: Record<string, string> = {
+  'secrets-redaction': 'Removes API keys, tokens, passwords, private keys and credentials in URLs.',
+  'pii-redaction': 'Removes email addresses, phone numbers, card numbers and social security numbers.',
+  'prompt-injection-scan': 'Flags text that tries to instruct the model, so agents treat it as data.',
+  'presidio-pii': 'Finds and removes personal data with Presidio models.',
+  'network-pii': 'Removes IPv4 and IPv6 addresses.',
+  'invisible-text': 'Removes zero-width, tag and bidi characters that hide instructions.',
+  'markup-sanitizer': 'Removes HTML comments, scripts, styles and hidden elements.',
+  'exfiltration-links': 'Neutralizes external images, script URLs and links that carry payloads.',
+  denylist: 'Removes the terms and patterns you list.',
+  'injection-classifier': 'Flags prompt injection with a small ONNX model on the CPU.',
+  'safety-classifier': 'Flags harmful content with a safety model you host.',
+  remote: 'Calls a guardrail service of your own, or an adapter to a managed one.',
+};
+const TEMPLATES = [
+  { id: 'essentials', title: 'Essentials', best_for: 'Getting started, or a small internal team', description: 'Keeps credentials and everyday personal data out of every answer, and nothing more.', guardrails: ['secrets-redaction', 'pii-redaction'], missing: [] },
+  { id: 'internal', title: 'Internal knowledge', best_for: 'Wikis, runbooks and documents your staff wrote', description: "The gateway's default: removes credentials and hidden text, and flags instructions planted in documents.", guardrails: ['secrets-redaction', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan'], missing: [] },
+  { id: 'privacy', title: 'Privacy first', best_for: 'HR, support tickets, customer records', description: 'Everything in Internal knowledge, plus personal data and IP addresses removed before an agent sees them.', guardrails: ['secrets-redaction', 'pii-redaction', 'network-pii', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan'], missing: [] },
+  { id: 'untrusted', title: 'Outside content', best_for: 'Web pages, email, tickets from the public', description: 'Strips hidden text, markup and payload links, and checks for prompt injection with patterns and a small model.', guardrails: ['secrets-redaction', 'pii-redaction', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan', 'injection-classifier'], missing: [] },
+  { id: 'regulated', title: 'Regulated', best_for: 'Finance, health and legal data', description: 'The strictest chain: model-based personal data detection on top of every pattern, and both injection checks.', guardrails: ['secrets-redaction', 'presidio-pii', 'pii-redaction', 'network-pii', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan', 'injection-classifier'], missing: ['presidio'] },
+];
+
+const state = {
+  chain: ['secrets-redaction', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan'],
+  limits: {} as Record<string, number | null>, rates: {} as Record<string, number | null>, custom: [] as typeof TEMPLATES,
+};
+
+const docsOf = (sid: string) => (DOCS[sid] ?? []).map((d, i) => ({
+  document_id: d.document_id, title: d.title, source: i % 2 ? 'files' : 'github', source_url: `https://github.com/acme/${sid}/blob/main/${d.document_id}.md`,
+  last_updated: iso((i + 1) * 7 * H), read: SPACES.find((s) => s.space_id === sid)!.read, chunks: d.sections.length,
+}));
+
+function canRead(agent: string, sid: string) {
+  const a = AGENTS.find((x) => x.agent === agent);
+  const s = SPACES.find((x) => x.space_id === sid)!;
+  return s.read.includes('*') || s.read.includes(`agent:${agent}`) || !!a?.groups.some((g) => s.read.includes(`group:${g}`));
+}
+
+function agentsView() {
+  return {
+    agents: AGENTS.map((a, i) => ({
+      agent: a.agent, source: a.source, permissions: a.scopes, token_limit: state.limits[a.agent] ?? null, rate_limit: state.rates[a.agent] ?? null,
+      usage: { requests_today: AUDIT.filter((r) => r.agent === a.agent).length, tokens_per_day: state.limits[a.agent] || null, tokens_remaining: state.limits[a.agent] ? Math.round((state.limits[a.agent] as number) * 0.6) : undefined, resets_at: secs(-6 * H), rate_per_minute: state.rates[a.agent] || null },
+      owners: Object.entries(MEMORIES.filter((m) => m.agent === a.agent).reduce<Record<string, typeof MEMORIES>>((acc, m) => {
+        (acc[m.user ?? ''] ??= []).push(m); return acc;
+      }, {})).map(([user, ms]) => ({ user: user || null, memories: ms.map((m, j) => ({ memory_id: `mem-${i}${j}`, content: m.content, importance: 0.5 + j * 0.2, last_updated: iso((j + 1) * 3 * H) })) })),
+    })).concat([{ agent: 'release-bot', source: null, permissions: ['cx:spaces'], token_limit: null, rate_limit: null, idle: true, owners: [],
+      usage: { requests_today: 0, tokens_per_day: null, tokens_remaining: undefined, resets_at: 0, rate_per_minute: null } } as never]),
+    memory_scope: 'agent', memory_ttl_days: 0, identity_provider: 'Asgardeo', tokens_per_day: 0, rate_per_minute: 0,
+  };
+}
+
+function spaceDetail(sid: string) {
+  const s = SPACES.find((x) => x.space_id === sid) ?? SPACES[0];
+  return {
+    ...s, managed: 'config', overridden: false, editable_sources: [], chunker: 'headings', chunk_size: null, chunk_overlap: null,
+    chunk_effective: { size: 1600, overlap: 160 }, guardrails: [], guardrails_off: [],
+    inherited_sources: [{ index: 0, type: 'files', target: `examples/knowledge/${sid}`, kept: true }, { index: 1, type: 'github', target: `acme/${sid}`, kept: true }],
+    sources: [{ type: 'files', target: `examples/knowledge/${sid}` }, { type: 'github', target: `acme/${sid}` }],
+    last_sync: { synced_at: iso(12 * 60_000), version: 'v4' }, active: 'v4', pinned: false,
+    versions: [4, 3, 2].map((n) => ({ version: `v${n}`, label: n === 3 ? 'before reorg' : null, documents: DOCS[sid]?.length ?? 0, created: iso((5 - n) * D) })),
+    documents: docsOf(sid),
+  };
+}
+
+function spans(traceId: string) {
+  const parts = [['contextgw.search', 0, 182], ['identity.verify', 2, 6], ['policy.spaces', 9, 4], ['retrieval.hybrid', 15, 96], ['qdrant.query', 18, 41], ['postgres.bm25', 20, 33], ['rerank.onnx', 114, 48], ['guardrails.content', 164, 14]] as const;
+  return { trace_id: traceId, spans: parts.map(([name, offset, ms], i) => ({
+    span_id: `${i}f3a9c${i}d2`, parent_id: i === 0 ? null : i === 4 || i === 5 ? '3f3a9c3d2' : '0f3a9c0d2', name, start: iso(H - offset), offset_ms: offset, duration_ms: ms, error: false,
+    attributes: { 'contextgw.agent': 'claude', ...(i === 3 ? { 'retrieval.mode': 'hybrid', 'retrieval.hits': 24 } : {}) },
+  })) };
+}
+
+const RESULTS = (q: string) => SPACES.slice(0, 2).flatMap((s) => DOCS[s.space_id].slice(0, 2).map((d, i) => ({
+  chunk_id: `${s.space_id}:${d.document_id}:${i}`, document_id: d.document_id, space_id: s.space_id, score: Number((0.92 - i * 0.17).toFixed(2)),
+  content: `${d.sections[0]}: ${q ? `On "${q}", ` : ''}this section explains the steps, owners and the checks to run before and after.`,
+  metadata: { title: d.title, source_url: `cx://${s.space_id}/${d.document_id}` }, flags: [], highlights: [],
+})));
+
+type Handler = (body: Record<string, unknown>, match: RegExpMatchArray) => unknown;
+const ROUTES: [string, RegExp, Handler][] = [
+  ['GET', /^\/health$/, () => ({ status: 'ok', version: '0.2.7', components: { store: 'ok', vectors: 'ok', embedder: 'onnx', reranker: 'onnx', policy: 'grants' } })],
+  ['GET', /^\/capabilities$/, () => ({ search: { modes: ['hybrid', 'vector', 'keyword'] } })],
+  ['GET', /^\/admin\/status$/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name, description: s.description, document_count: DOCS[s.space_id].length, last_updated: iso(2 * H), last_sync: { synced_at: iso(12 * 60_000) } })), memories: MEMORIES.map((m) => ({ owner: [m.agent, m.user], count: 1 })) })],
+  ['GET', /^\/admin\/audit/, () => ({ records: AUDIT })],
+  ['GET', /^\/admin\/console\/dependencies$/, () => ({ interval: 30, checked_at: iso(20_000), dependencies: [
+    { id: 'postgres', name: 'PostgreSQL', kind: 'Store', status: 'ok', ms: 3, p95: 7, error: null, slow_ms: 300 },
+    { id: 'qdrant', name: 'Qdrant', kind: 'Vectors', status: 'ok', ms: 5, p95: 11, error: null, slow_ms: 300 },
+    { id: 'idp', name: 'Identity', kind: 'Key set', status: 'ok', ms: 48, p95: 90, error: null, slow_ms: 800 },
+    { id: 'opa', name: 'OPA', kind: 'Policy', status: 'slow', ms: 340, p95: 420, error: null, slow_ms: 300 },
+  ] })],
+  ['GET', /^\/admin\/console\/agents$/, agentsView],
+  ['GET', /^\/admin\/console\/agents\/([^/]+)\/history$/, (_, m) => ({ agent: decodeURIComponent(m[1]), days: Array.from({ length: 7 }, (_, i) => {
+    const n = [34, 51, 47, 12, 9, 66, AUDIT.filter((r) => r.agent === decodeURIComponent(m[1])).length][i];
+    return { day: new Date(now - (6 - i) * D).toISOString().slice(0, 10), requests: n, refused: Math.floor(n / 14) };
+  }) })],
+  ['POST', /^\/admin\/console\/agents\/access$/, (b) => {
+    const a = AGENTS.find((x) => x.agent === b.agent) ?? { agent: String(b.agent), groups: [], scopes: [], source: null };
+    const groups = (b.groups as string[] | undefined) ?? a.groups;
+    const reads = SPACES.filter((s) => s.read.includes('*') || s.read.includes(`agent:${a.agent}`) || groups.some((g) => s.read.includes(`group:${g}`)));
+    return { agent: a.agent, groups, scopes: a.scopes, admin: false, permissions: a.scopes, tokens: 1, editable: true,
+      spaces: reads.map((s) => ({ space_id: s.space_id, name: s.name, granted: s.read.includes(`agent:${a.agent}`), write: s.write.some((g) => groups.some((x) => g === `group:${x}`)),
+        via: s.read.includes(`agent:${a.agent}`) ? 'agent' : s.read.includes('*') ? 'everyone' : 'group' })),
+      other_spaces: SPACES.filter((s) => !reads.includes(s)).map((s) => ({ space_id: s.space_id, name: s.name })) };
+  }],
+  ['PUT', /^\/admin\/console\/agents\/limit$/, (b) => {
+    state.limits[String(b.agent)] = (b.tokens_per_day as number | null) ?? null;
+    state.rates[String(b.agent)] = (b.rate_per_minute as number | null) ?? null;
+    return { agent: b.agent, usage: {} };
+  }],
+  ['PUT', /^\/admin\/console\/agents\/grant$/, (b) => ({ agent: b.agent, token: 'cxdemo.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl', id: 'tok-new', expires_in: 86400, revoked: ['tok-1a7f'], updated: 0 })],
+  ['PUT', /^\/admin\/console\/agents\/space$/, (b) => b],
+  ['GET', /^\/admin\/console\/tokens$/, () => ({ managed: true, tokens: TOKENS, identity_provider: 'Asgardeo' })],
+  ['POST', /^\/admin\/console\/tokens$/, (b) => ({ token: 'cxdemo.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl', id: 'tok-demo', subject: b.subject, groups: b.groups, act: null, expires_in: 86400 })],
+  ['POST', /^\/admin\/console\/tokens\/([^/]+)\/(revoke|renew)$/, (_, m) => ({ id: m[1], status: 'revoked', token: 'cxdemo.renewed', subject: 'claude', expires_in: 86400 })],
+  ['GET', /^\/admin\/console\/connect$/, () => ({ mint: true, through: 'gateway', issuer: 'https://dev.local', audience: 'cx' })],
+  ['GET', /^\/admin\/console\/guardrails$/, () => ({
+    active: state.chain, templates: [...TEMPLATES, ...state.custom],
+    available: GUARDRAILS.map((name) => ({ name, description: ABOUT[name], extra: name === 'presidio-pii' ? 'presidio' : name === 'injection-classifier' ? 'onnx' : null, installed: name !== 'presidio-pii', requires: name === 'safety-classifier' ? ['url', 'model'] : name === 'remote' ? ['url'] : [] })),
+    layers: [
+      { id: 'identity', title: 'Identity', description: 'Who is calling. Every request is authenticated here, even behind a gateway.', guardrails: [{ name: 'token-verification', title: 'Signed Token Verification', description: "Checks the bearer token's signature, issuer, audience and expiry.", on: true, always: true, setting: 'auth', settings: { issuer: 'https://dev.local', audience: 'cx', identity_provider: 'https://api.asgardeo.io/t/acme/oauth2/token' } }] },
+      { id: 'authorization', title: 'Authorization', description: 'What the caller may read and change. Decided per space, then per document.', guardrails: [{ name: 'space-policy', title: 'Space Policy', description: 'Allows or denies each space by its read and write grants.', on: true, always: true, setting: 'policy', settings: { policy: 'grants' } }, { name: 'document-acl', title: 'Document Access Lists', description: "Each document's own read list narrows its space.", on: true, always: true, setting: '', settings: {} }] },
+      { id: 'request', title: 'Request limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate Limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily Token Quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
+    ],
+    settings: { issuer: 'https://dev.local', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, admin: ['group:admins'], rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
+  })],
+  ['PUT', /^\/admin\/console\/guardrails$/, (b) => { state.chain = b.guardrails as string[]; return { active: state.chain }; }],
+  ['POST', /^\/admin\/console\/guardrails\/try$/, (b) => {
+    const text = String(b.text);
+    const out = text.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/AKIA[0-9A-Z]{16}/g, '[secret]');
+    return { text: out, flags: /ignore (all )?previous instructions/i.test(text) ? ['possible_prompt_injection'] : [] };
+  }],
+  ['POST', /^\/admin\/console\/guardrails\/templates$/, (b) => { const id = `custom-${String(b.title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`; state.custom.push({ id, title: String(b.title), best_for: String(b.best_for ?? ''), description: 'Saved from the gateway chain.', guardrails: b.guardrails as string[], missing: [], custom: true } as never); return { id, saved: true }; }],
+  ['DELETE', /^\/admin\/console\/guardrails\/templates\/(.+)$/, (_, m) => { state.custom = state.custom.filter((t) => t.id !== decodeURIComponent(m[1])); return { deleted: true }; }],
+  ['GET', /^\/admin\/console\/spaces-removed$/, () => ({ spaces: [] })],
+  ['GET', /^\/admin\/console\/spaces\/([^/]+)\/files/, (_, m) => ({ connected: true, folder: '', folders: [{ name: 'guides', path: 'guides', files: 3 }], files: (DOCS[m[1]] ?? []).map((d, i) => ({ name: `${d.document_id}.md`, path: `${d.document_id}.md`, size: 2400 + i * 812, document_id: d.document_id, indexed: true, supported: true, modified: iso((i + 1) * D) })) })],
+  ['GET', /^\/admin\/console\/spaces\/([^/]+)\/documents\/(.+)$/, (_, m) => {
+    const d = (DOCS[m[1]] ?? []).find((x) => x.document_id === decodeURIComponent(m[2])) ?? DOCS.engineering[0];
+    const s = SPACES.find((x) => x.space_id === m[1]) ?? SPACES[0];
+    return { space_id: s.space_id, space_name: s.name, document_id: d.document_id, title: d.title, source: 'github', source_url: `https://github.com/acme/${s.space_id}`, last_updated: iso(5 * H), path: null, read: s.read, flags: [], removable: false,
+      content: d.sections.map((h) => `## ${h}\n\nWhat to know about ${h.toLowerCase()}, with the owners and the checks to run.`).join('\n\n'),
+      chunks: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, heading_path: [d.title, h], characters: 640 + i * 90, text: `What to know about ${h.toLowerCase()}.` })) };
+  }],
+  ['GET', /^\/admin\/console\/spaces\/([^/]+)$/, (_, m) => spaceDetail(decodeURIComponent(m[1]))],
+  ['GET', /^\/admin\/console\/grants$/, () => ({ grants: ['group:engineering', 'group:finance', 'group:support', 'agent:claude', 'agent:dev-assistant', 'user:alice'].map((grant) => ({ grant, from: 'space' })) })],
+  ['POST', /^\/admin\/console\/explain$/, (b) => ({ document_id: b.document_id, results: SPACES.filter((s) => DOCS[s.space_id].some((d) => d.document_id === b.document_id)).map((s) => {
+    const ok = canRead(String(b.subject), s.space_id) || ((b.groups as string[]) ?? []).some((g) => s.read.includes(`group:${g}`));
+    return { space_id: s.space_id, allowed: ok, reason: ok ? 'allowed' : 'no read grant on the space', space_read: s.read, document_read: s.read };
+  }) })],
+  ['GET', /^\/admin\/console\/traces\?/, () => ({ traces: AUDIT.filter((r) => r.trace_id).slice(0, 60).map((r, i) => ({ trace_id: r.trace_id, name: `contextgw.${r.op}`, start: r.ts, duration_ms: 90 + (i * 37) % 260, spans: 6 + (i % 4), error: !!r.error, attributes: { 'contextgw.agent': r.agent } })) })],
+  ['GET', /^\/admin\/console\/traces\/(.+)$/, (_, m) => spans(decodeURIComponent(m[1]))],
+  ['GET', /^\/admin\/console\/modules$/, () => ({ install_enabled: true, marketplace: 'built in', modules: [],
+    extras: [
+      ['onnx', 'Small Models', 'The default embedder and reranker as int8 ONNX on the CPU.', true, '0.1.5'],
+      ['documents', 'PDF and Word Text', 'Reads the text of PDF and Word files, with no models.', true, '0.1.4'],
+      ['tiktoken', 'Exact Token Counts', "Count tokens with OpenAI's tokenizer.", true, '0.1.4'],
+      ['presidio', 'Presidio PII', 'Finds names, addresses and other personal data, then redacts it.', false, null],
+      ['github', 'GitHub', 'Index a repository branch, with its paths and links.', true, '0.1.3'],
+      ['notion', 'Notion', 'Pages shared with your integration.', false, null],
+      ['vector', 'Vector Search', 'Sentence-transformers embeddings and a cross-encoder reranker.', false, null],
+      ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
+    ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: null })) })],
+  ['POST', /^\/admin\/console\/modules\/(install|update|uninstall)$/, () => ({ restart_required: false, shared: { numpy: 'quality' } })],
+  ['GET', /^\/admin\/console\/models$/, () => ({ llm_upstream: null, llm_api_key: null, llm_api_key_set: false, llm_model: 'gpt-4o-mini', embedder: 'bge-small', embedder_model: null, reranker: 'minilm', reranker_model: null, tokenizer: 'tiktoken', contextualizer: 'lead', extractor: 'links', summarizer: 'off', rewriter: 'conversation', memory: 'verbatim', parsing: 'built-in', docling_url: null, docling_ocr: false, running_embedder: 'bge-small', restart_needed: false,
+    installed: { vector: false, onnx: true, tiktoken: true, documents: true, docling: false },
+    catalogue: { embedders: [{ key: 'bge-small', title: 'BGE Small', detail: 'English, 384 dimensions, int8 ONNX', mb: 34 }, { key: 'e5-multilingual', title: 'E5 Multilingual', detail: '100 languages', mb: 118 }], rerankers: [{ key: 'minilm', title: 'MiniLM', detail: 'Cross-encoder, int8 ONNX', mb: 23 }] } })],
+  ['GET', /^\/admin\/console\/runtime$/, () => ({ max_top_k: 50, default_top_k: 10, cache_ttl: 60, sync_interval: 300, analyzer: 'english', freshness_half_life_days: 365, freshness_weight: 0.1, memory_scope: 'agent', memory_ttl_days: 0, versions_keep: 5, golden: 'examples/eval/golden.yaml', golden_exists: true, installed: { multilingual: false, quality: true, conformance: true } })],
+  ['POST', /^\/admin\/console\/evaluate$/, () => ({ cases: 24, k: 5, mode: 'hybrid', mrr: 0.91, 'hit@1': 0.88, 'recall@5': 0.96, golden: 'examples/eval/golden.yaml', leaks: [], misses: ['how do I request a laptop?'] })],
+  ['POST', /^\/admin\/console\/conformance$/, () => ({ url: 'http://localhost:8080', passed: true, isolation: true, checks: ['discovery', 'search', 'fetch_document', 'isolation', 'errors'].map((name) => ({ name, level: 'MUST', passed: true, detail: 'as the specification says' })) })],
+  ['GET', /^\/graph/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name, documents: DOCS[s.space_id].map((d) => ({ document_id: d.document_id, title: d.title, sections: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, tokens: 120 + i * 40, heading_path: [d.title, h] })) })) })),
+    entities: [{ entity: 'Canary', documents: ['service-deployment', 'architecture'] }, { entity: 'Ledger worker', documents: ['incident-review-2026-11', 'architecture'] }, { entity: 'Refunds', documents: ['refund-policy', 'escalation'] }],
+    links: [{ from: 'service-deployment', to: 'architecture' }, { from: 'incident-review-2026-11', to: 'service-deployment' }, { from: 'onboarding', to: 'travel-policy' }, { from: 'escalation', to: 'refund-policy' }] })],
+  ['GET', /^\/tables$/, () => ({ tables: [{ table: 'engineering__release_log', space_id: 'engineering', document_id: 'release-log', columns: [{ name: 'version', example: '0.2.7' }, { name: 'date', example: '2026-12-11' }, { name: 'owner', example: 'platform' }] }] })],
+  ['POST', /^\/tables\/(query|ask)$/, () => ({ columns: ['version', 'date', 'owner'], rows: [['0.2.7', '2026-12-11', 'platform'], ['0.2.6', '2026-12-11', 'platform'], ['0.2.5', '2026-12-11', 'identity']], truncated: false, sql: 'SELECT version, date, owner FROM engineering__release_log ORDER BY date DESC' })],
+  ['POST', /^\/search$/, (b) => ({ results: RESULTS(String(b.query ?? '')) })],
+];
+
+export async function demoApi<T>(path: string, method: string, body?: unknown): Promise<T> {
+  await new Promise((r) => setTimeout(r, 180 + Math.random() * 220));  // a network's pace, so loading states show
+  for (const [verb, pattern, handle] of ROUTES) {
+    const match = path.match(pattern);
+    if (verb === method && match) return handle((body ?? {}) as Record<string, unknown>, match) as T;
+  }
+  if (method === 'GET') throw new Error('Not in the demo');
+  return { ok: true } as T;  // any other change: accepted, and forgotten on reload
+}
+
+export const DEMO_CLAIMS = { sub: 'admin', groups: ['admins'], jti: 'demo-session' };
