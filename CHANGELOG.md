@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Agents that create spaces can also list a space's sources (name, type, where each reads from and how the last sync
+  went, never credentials) and sync a space on demand: `list_sources` and `sync_space` over MCP and A2A, and
+  `GET /cx/v1/spaces/{id}/sources` and `POST /cx/v1/spaces/{id}/sync` over REST and an AI Gateway in front of it. They
+  need an admin, or the `cx:spaces` or `cx:*` permission and write access to the space.
 - Guardrail templates on the Guardrails page's Content tab: Essentials, Internal knowledge, Privacy first, Outside
   content and Regulated. Apply one in a click, then adjust the chain; a template that needs a module says which.
   `GET /admin/console/guardrails` returns them as `templates`.

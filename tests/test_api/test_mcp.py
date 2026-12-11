@@ -15,7 +15,7 @@ from contextgw.gateway.main import build_app
 
 TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
          "graph", "ingest", "delete_document", "remember", "recall", "forget",
-         "test_source", "create_space", "connect_source", "disconnect_source"}
+         "test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space"}
 
 
 @pytest.fixture
@@ -117,5 +117,8 @@ async def test_sources_are_connected_over_mcp_by_admins_only(server_url, auth):
         made = await c.call_tool("create_space", {"space_id": "notes", "name": "Notes", "read": ["*"],
                                                   "sources": [folder]})
         assert made.structured_content["created"] is True
+        listed = await c.call_tool("list_sources", {"space_id": "notes"})
+        assert [s["type"] for s in listed.structured_content["sources"]] == ["files"]
+        assert (await c.call_tool("sync_space", {"space_id": "notes"})).structured_content["accepted"] is True
         gone = await c.call_tool("disconnect_source", {"space_id": "notes", "name": "files"})
         assert gone.structured_content["connected"] is False

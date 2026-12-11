@@ -524,22 +524,7 @@ def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
     return {"text": text, "flags": flags}
 
 
-def _source(connector: dict) -> dict:
-    """A connector as the console shows it: its type and where it reads from, never its credentials."""
-    target = {"github": lambda c: c.get("repo"), "confluence": lambda c: f"{c.get('base_url')} ({c.get('space_key')})",
-              "json": lambda c: c.get("url"), "files": lambda c: c.get("path"),
-              "gitlab": lambda c: c.get("project"), "jira": lambda c: f"{c.get('base_url')} ({c.get('project')})",
-              "notion": lambda c: "Pages shared with the integration", "sitemap": lambda c: c.get("url"),
-              "slack": lambda c: ", ".join(c.get("channels", [])),
-              "github-issues": lambda c: c.get("repo"),
-              "sharepoint": lambda c: c.get("site") or c.get("user") or c.get("drive"),
-              "google-drive": lambda c: c.get("folder") or c.get("drive"),
-              "s3": lambda c: f"s3://{c.get('bucket')}/{c.get('prefix', '')}",
-              "zendesk": lambda c: c.get("base_url"),
-              "servicenow": lambda c: c.get("base_url"),
-              "upload": lambda c: "Uploaded in the console"}
-    where = target.get(_name(connector), lambda c: None)(connector)
-    return {"type": _name(connector), "target": public_url(str(where)) if where else None}
+_source = spaces.describe_source
 
 
 @operation(SpaceRef)
@@ -948,6 +933,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @agents.delete("/spaces/{space_id}/sources/{name}")
     def agent_disconnect_source(p: P, space_id: str, name: str):
         return spaces.console_disconnect_source(ctx, p, {"space_id": space_id, "name": name})
+
+    @agents.get("/spaces/{space_id}/sources")
+    def agent_list_sources(p: P, space_id: str):
+        return spaces.console_list_sources(ctx, p, {"space_id": space_id})
+
+    @agents.post("/spaces/{space_id}/sync", status_code=202)
+    def agent_sync_space(p: P, space_id: str, force: bool = False):
+        return spaces.console_sync_space(ctx, p, {"space_id": space_id, "force": force})
 
     @agents.post("/sources/test")
     def agent_test_source(p: P, req: spaces.SourceTest):

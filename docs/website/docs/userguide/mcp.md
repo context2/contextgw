@@ -47,8 +47,10 @@ A request to `/mcp` without a valid bearer token gets HTTP `401` with a `WWW-Aut
 | `create_space` | `space_id`, `name`, `read`, `write`, `description`, `sources` | admin, write |
 | `connect_source` | `space_id`, `source` | admin, write |
 | `disconnect_source` | `space_id`, `name` | admin, destructive |
+| `list_sources` | `space_id` | admin, read |
+| `sync_space` | `space_id`, `force` | admin, write |
 
-The last four are listed when the console is on, and need an admin, or a token with the `cx:spaces` or `cx:*`
+The last six are listed when the console is on, and need an admin, or a token with the `cx:spaces` or `cx:*`
 permission, which changes only spaces it may write to. A `source` is what the console's
 space form saves, such as `{"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}`; secrets are only ever
 `env:` references. Connecting a source whose connector module is not installed fails at once, and a connected space

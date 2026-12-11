@@ -168,6 +168,17 @@ def sources(mcp: FastMCP, call: Callable) -> None:
         """Connect a source to a space, replacing one of the same name; the space syncs in the background."""
         return call(spaces.console_connect_source, space_id=space_id, source=source.model_dump())
 
+    @mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False})
+    def list_sources(space_id: str) -> dict:
+        """List a space's sources: name, type and where each reads from (never credentials), and the last sync."""
+        return call(spaces.console_list_sources, space_id=space_id)
+
+    @mcp.tool
+    def sync_space(space_id: str, force: Annotated[bool, Field(description="Re-index unchanged documents too")] = False
+                   ) -> dict:
+        """Sync a space from its sources now, in the background."""
+        return call(spaces.console_sync_space, space_id=space_id, force=force)
+
     @mcp.tool(annotations={"destructiveHint": True})
     def disconnect_source(space_id: str, name: Annotated[str, Field(description="The source's type, or a JSON "
                                                                     "source's name")]) -> dict:

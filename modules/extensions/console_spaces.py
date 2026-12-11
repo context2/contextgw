@@ -135,6 +135,15 @@ class SourceConnect(rq.Request):
     source: AnySource
 
 
+class SpaceRef(rq.Request):
+    space_id: rq.Text
+
+
+class SpaceSync(rq.Request):
+    space_id: rq.Text
+    force: bool = False  # re-index unchanged documents too
+
+
 class SourceRef(rq.Request):
     space_id: rq.Text
     name: rq.Text  # the source's type, or a JSON source's own name
@@ -205,6 +214,24 @@ def yaml_sources(space: Space) -> list[dict]:
 def _source_name(spec: dict) -> str:
     """The name sync files a source's documents under: the type, or a JSON source's own name."""
     return spec.get("name") if spec.get("type") == "json" else spec.get("type")
+
+
+def describe_source(connector: dict) -> dict:
+    """A connector as the console shows it: its type and where it reads from, never its credentials."""
+    target = {"github": lambda c: c.get("repo"), "confluence": lambda c: f"{c.get('base_url')} ({c.get('space_key')})",
+              "json": lambda c: c.get("url"), "files": lambda c: c.get("path"),
+              "gitlab": lambda c: c.get("project"), "jira": lambda c: f"{c.get('base_url')} ({c.get('project')})",
+              "notion": lambda c: "Pages shared with the integration", "sitemap": lambda c: c.get("url"),
+              "slack": lambda c: ", ".join(c.get("channels", [])),
+              "github-issues": lambda c: c.get("repo"),
+              "sharepoint": lambda c: c.get("site") or c.get("user") or c.get("drive"),
+              "google-drive": lambda c: c.get("folder") or c.get("drive"),
+              "s3": lambda c: f"s3://{c.get('bucket')}/{c.get('prefix', '')}",
+              "zendesk": lambda c: c.get("base_url"),
+              "servicenow": lambda c: c.get("base_url"),
+              "upload": lambda c: "Uploaded in the console"}
+    where = target.get(_name(connector), lambda c: None)(connector)
+    return {"type": _name(connector), "target": public_url(str(where)) if where else None}
 
 
 # Applying a space
@@ -393,6 +420,33 @@ def console_connect_source(ctx: Context, p, req: SourceConnect) -> dict:
     return {"space_id": req.space_id, "source": name, "connected": True}
 
 
+@operation(SpaceRef)
+def console_list_sources(ctx: Context, p, req: SpaceRef) -> dict:
+    """A space's sources: each one's name, type and where it reads from, never its credentials, whether the console
+    or values.yaml added it, and how the last sync went."""
+    _require_spaces(ctx, p, req.space_id)
+    space = ctx.cfg.spaces.get(req.space_id)
+    if space is None:
+        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
+    added = {_source_name(s) for s in stored_sources(ctx, req.space_id)}
+    status = ctx.pipeline.status.get(req.space_id) or {}
+    failed = set(status.get("failed_connectors") or [])
+    listed = [{**describe_source(s), "name": _source_name(s), "added_by": "console" if _source_name(s) in added
+               else "values.yaml", "failed": _source_name(s) in failed} for s in yaml_sources(space)]
+    return {"space_id": req.space_id, "sources": listed, "last_sync": status or None}
+
+
+@operation(SpaceSync)
+def console_sync_space(ctx: Context, p, req: SpaceSync) -> dict:
+    """Sync one space from its sources now, in the background; `force` re-indexes unchanged documents too."""
+    _require_spaces(ctx, p, req.space_id)
+    if req.space_id not in ctx.cfg.spaces:
+        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
+    threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": [req.space_id]},
+                     daemon=True).start()
+    return {"space_id": req.space_id, "accepted": True, "force": req.force}
+
+
 @operation(SourceRef)
 def console_disconnect_source(ctx: Context, p, req: SourceRef) -> dict:
     """Disconnect a source from a space; the documents it brought in are removed with it."""
@@ -406,10 +460,6 @@ def console_disconnect_source(ctx: Context, p, req: SourceRef) -> dict:
         raise ContextgwError("not_found", f"space '{req.space_id}' has no source '{req.name}'")
     _update(ctx, SpaceConfig.model_validate({**config, "sources": sources, "inherited": kept}))
     return {"space_id": req.space_id, "source": req.name, "connected": False}
-
-
-class SpaceRef(rq.Request):
-    space_id: rq.Text
 
 
 @operation(SpaceRef)

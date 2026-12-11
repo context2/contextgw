@@ -470,6 +470,9 @@ def test_a_source_is_connected_and_disconnected_without_the_space_form(cfg, docs
                                                       "source": {"type": "files", "path": "handbook"}})
     assert done.items() >= {"space_id": "handbook", "source": "files", "connected": True}.items()
     assert spaces.stored_sources(live, "handbook") == [{"type": "files", "path": "handbook"}]
+    listed = spaces.console_list_sources(live, boss, {"space_id": "handbook"})["sources"]
+    assert [(s["name"], s["added_by"]) for s in listed] == [("files", "console")] and "path" not in listed[0]
+    assert spaces.console_sync_space(live, boss, {"space_id": "handbook"})["accepted"] is True
     with pytest.raises(ContextgwError, match="no folder"):
         spaces.console_connect_source(live, boss, {"space_id": "handbook", "source": {"type": "files", "path": "gone"}})
     with pytest.raises(ContextgwError) as e:

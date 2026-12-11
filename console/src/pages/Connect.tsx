@@ -20,7 +20,7 @@ const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
   { title: 'Related', text: 'Documents linked from a passage.', tools: ['get_related'] },
   { title: 'Memory', text: 'Per agent and user memories.', tools: ['remember', 'recall', 'forget'] },
   { title: 'Tables', text: 'Read-only SQL or questions over CSV tables.', tools: ['query_table', 'ask_table'] },
-  { title: 'Spaces', text: 'Create spaces and connect sources, with the Create spaces permission.', tools: ['create_space', 'connect_source', 'disconnect_source', 'test_source'] },
+  { title: 'Spaces', text: 'Create spaces and connect sources, with the Create spaces permission.', tools: ['create_space', 'connect_source', 'disconnect_source', 'test_source', 'list_sources', 'sync_space'] },
 ];
 
 const WAYS = [
@@ -214,7 +214,7 @@ curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type
   "jsonrpc": "2.0", "id": 1, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "1", "parts": [{"kind": "text", "text": "How do we roll back?"}]}}
 }'`} />
-        {say(<>With the Create spaces permission, send a data part with an <Code>action</Code>: <Code>create_space</Code>, <Code>connect_source</Code>, <Code>disconnect_source</Code> or <Code>test_source</Code>.</>)}
+        {say(<>With the Create spaces permission, send a data part with an <Code>action</Code>: <Code>create_space</Code>, <Code>connect_source</Code>, <Code>disconnect_source</Code>, <Code>test_source</Code>, <Code>list_sources</Code> or <Code>sync_space</Code>.</>)}
         <CodeBlock code={`curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{
   "jsonrpc": "2.0", "id": 2, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "2", "parts": [{"kind": "data", "data": {
