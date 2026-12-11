@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Anchor, Button, Group, NumberInput, Progress, RingProgress, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, TextInput, Tooltip,
+  ActionIcon, Anchor, Button, Group, NumberInput, Progress, RingProgress, SegmentedControl, SimpleGrid, Skeleton, Stack, Tabs, Text, TextInput, Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { Trash } from '../icons';
 import { type FormEvent, useEffect, useState } from 'react';
-import { api, useApi, useLive } from '../api';
+import { api, session, useApi, useLive } from '../api';
 import {
   type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo,
   useListing,
@@ -175,78 +175,135 @@ function AgentList() {
   );
 }
 
-// One agent on its own page: its figures, permissions and access, daily token limit, and memories by user
+// One agent on its own page: its figures, tokens and daily limit, its permissions and access, and its memories by user
 function AgentView({ id }: { id: string }) {
   const view = useApi<Agents>('/admin/console/agents');
   useLive(view.refresh);
   const { ask: askForget, dialog } = useForget(view.refresh);
+  const [tab, setTab] = useState('overview');
   const data = view.data;
   const agent = data?.agents.find((a) => a.agent === id);
   const figure = (n: number) => (agent ? n.toLocaleString() : view.error ? '—' : <Skeleton height={26} width={56} />);
   const used = agent ? usedOf(agent) : 0;
+  const total = agent ? memories(agent) : 0;
   return (
     <Page title={id} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
       description={<Group gap={8} component="span">
         {data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}
         {agent?.source === 'idp' && <IdpBadge name={data?.identity_provider} />}
       </Group>}
-      actions={agent && memories(agent) > 0 && (
+      tabs={(
+        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
+          <Tabs.List>
+            <Tabs.Tab value="overview">Overview</Tabs.Tab>
+            <Tabs.Tab value="access">Permissions and access</Tabs.Tab>
+            <Tabs.Tab value="memories">Memories<Text span c="dimmed" size="xs">{agent ? ` ${total}` : ''}</Text></Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+      )}
+      actions={agent && total > 0 && (
         <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />}
           onClick={() => askForget({ agent: id }, `every memory ${id} holds`)}>Forget all memories</Button>
       )}>
       {view.error && <ErrorBlock error={view.error} />}
       {data && !agent ? <ErrorBlock error={`No agent named ${id} has called this gateway.`} /> : (
         <>
-          <Summary items={[
-            { label: 'Requests today', info: 'Calls this agent made today.', value: figure(agent?.usage.requests_today ?? 0) },
-            { label: 'Tokens today', info: 'Tokens returned to it today, counted when it has a limit.', value: figure(used) },
-            { label: 'Memories', info: 'Memories it holds across users.', value: figure(agent ? memories(agent) : 0) },
-            { label: 'Users', info: 'Users it holds memories for.', value: figure(agent?.owners.length ?? 0) },
-          ]} />
-          <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
+          {tab === 'overview' && (
+            <>
+              <Summary items={[
+                { label: 'Requests today', info: 'Calls this agent made today.', value: figure(agent?.usage.requests_today ?? 0) },
+                { label: 'Tokens today', info: 'Tokens returned to it today, counted when it has a limit.', value: figure(used) },
+                { label: 'Memories', info: 'Memories it holds across users.', value: figure(total) },
+                { label: 'Users', info: 'Users it holds memories for.', value: figure(agent?.owners.length ?? 0) },
+              ]} />
+              <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
+                <Section title="Tokens" description="Its tokens that still work. Revoking one refuses it from the next request on.">
+                  <AgentTokens agent={id} onRevoked={view.refresh} />
+                </Section>
+                <Section title="Daily token limit" description="Tokens it may receive per day. No limit by default.">
+                  {agent ? <TokenLimit key={`${agent.agent}-${agent.token_limit}`} agent={agent} fallback={data?.tokens_per_day ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
+                </Section>
+              </SimpleGrid>
+            </>
+          )}
+          {tab === 'access' && (
             <Section title="Permissions and access" description="What its tokens allow, and which spaces it may read and write.">
               <AgentAccess agent={id} />
             </Section>
-            <Section title="Daily token limit" description="Tokens it may receive per day. No limit by default.">
-              {agent ? <TokenLimit key={`${agent.agent}-${agent.token_limit}`} agent={agent} fallback={data?.tokens_per_day ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
+          )}
+          {tab === 'memories' && (
+            <Section title="Memories" description="What it remembers, by the user it acted for.">
+              {!agent ? <Skeleton height={80} /> : agent.owners.length === 0 ? (
+                <p className="side-quiet">Nothing remembered yet. Memories appear when this agent saves one with remember.</p>
+              ) : (
+                <Stack gap="lg">
+                  {agent.owners.map((o) => (
+                    <section key={o.user ?? '-'} className="side-facet">
+                      <h3>{o.user ? `For ${o.user}` : 'On its own'}<span className="tabular">{o.memories.length}</span></h3>
+                      <ul className="side-list">
+                        {o.memories.map((m) => (
+                          <li key={m.memory_id} className="side-memory">
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
+                              <Meta items={[`Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`]} />
+                            </div>
+                            <Tooltip label="Forget">
+                              <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => askForget({ memory_id: m.memory_id }, 'this memory')}><Trash size={14} /></ActionIcon>
+                            </Tooltip>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </Stack>
+              )}
             </Section>
-          </SimpleGrid>
-          <Section title="Memories" description="What it remembers, by the user it acted for.">
-            {!agent ? <Skeleton height={80} /> : agent.owners.length === 0 ? (
-              <p className="side-quiet">Nothing remembered yet. Memories appear when this agent saves one with remember.</p>
-            ) : (
-              <Stack gap="lg">
-                {agent.owners.map((o) => (
-                  <section key={o.user ?? '-'} className="side-facet">
-                    <h3>
-                      {o.user ? `For ${o.user}` : 'On its own'}<span className="tabular">{o.memories.length}</span>
-                      <Button size="compact-xs" variant="subtle" color="gray" className="row-action-danger" ml="auto"
-                        onClick={() => askForget({ agent: id, user: o.user }, `what ${id} remembers for ${o.user ?? 'itself'}`)}>
-                        Forget all
-                      </Button>
-                    </h3>
-                    <ul className="side-list">
-                      {o.memories.map((m) => (
-                        <li key={m.memory_id} className="side-memory">
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
-                            <Meta items={[`Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`]} />
-                          </div>
-                          <Tooltip label="Forget">
-                            <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => askForget({ memory_id: m.memory_id }, 'this memory')}><Trash size={14} /></ActionIcon>
-                          </Tooltip>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </Stack>
-            )}
-          </Section>
+          )}
         </>
       )}
       {dialog}
     </Page>
+  );
+}
+
+interface AgentToken { id: string; subject: string; groups: string[]; scopes?: string[]; issued_at: number; expires_at: number | null; status: string; source?: 'idp' }
+
+// The agent's working tokens, each revocable here as on the Tokens page
+function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => void }) {
+  const view = useApi<{ managed: boolean; tokens: AgentToken[] }>('/admin/console/tokens');
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const self = session.claims().jti ?? null;
+  const mine = (view.data?.tokens ?? []).filter((t) => t.subject === agent && t.status === 'active');
+  const revoke = (t: AgentToken) => setConfirm({
+    title: 'Revoke token?', label: 'Revoke', danger: true,
+    body: `${agent} can no longer call the gateway with it. This cannot be undone.${t.id === self ? ' This console uses it, so you will be signed out.' : ''}`,
+    run: async () => {
+      const done = await notify(api(`/admin/console/tokens/${t.id}/revoke`, 'POST'), `Revoked a token for ${agent}`);
+      if (done && t.id === self) session.signOut();
+      else { view.reload(); onRevoked(); }
+    },
+  });
+  if (view.error) return <ErrorBlock error={view.error} />;
+  if (!view.data) return <Skeleton height={80} />;
+  if (!view.data.managed) return <p className="side-quiet">Its tokens come from your identity provider; revoke them there.</p>;
+  if (!mine.length) return <p className="side-quiet">No working token was issued here for {agent}. Issue one on the Connect page.</p>;
+  return (
+    <>
+      <ul className="side-list">
+        {mine.map((t) => (
+          <li key={t.id}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Group gap={6}><Permissions value={t.scopes ?? []} />{t.source === 'idp' && <IdpBadge />}</Group>
+              <Meta items={[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
+                t.expires_at ? `expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'no expiry',
+                t.groups.length ? `groups ${t.groups.join(', ')}` : 'no groups']} />
+            </div>
+            <Button size="compact-xs" variant="default" className="btn-danger" onClick={() => revoke(t)}>Revoke</Button>
+          </li>
+        ))}
+      </ul>
+      <Confirm state={confirm} onClose={() => setConfirm(null)} />
+    </>
   );
 }
 

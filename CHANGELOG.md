@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- An agent's page has tabs: Overview (its figures, its tokens and its daily token limit), Permissions and access, and
+  Memories. Its working tokens can be revoked there, and forgetting all its memories is only at the top of the page.
+
 ## [0.2.6] - 2026-12-11
 
 ### Fixed
