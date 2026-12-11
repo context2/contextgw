@@ -314,38 +314,41 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
   open: boolean; onClose: () => void; available: View['available']; chain: string[]; onAdd: (name: string) => void;
 }) {
   const [search, setSearch] = useState('');
-  const shown = available.filter((g) => matches(search, g.name, displayName(g.name), g.description));
+  const shown = available.filter((g) => matches(search, g.name, displayName(g.name), g.description))
+    .sort((x, y) => Number(chain.includes(x.name)) - Number(chain.includes(y.name)));
   return (
-    <Drawer opened={open} onClose={onClose} title="Add a content guardrail" size="md">
-      <Stack gap="md">
-        <Text size="sm" c="dimmed">Added guardrails join the end of the chain. Save the chain to apply them.</Text>
-        <TextInput leftSection={<Search size={14} />} placeholder="Search" value={search} aria-label="Search guardrails"
+    <Drawer opened={open} onClose={onClose} size="md" title={<span className="cat-title"><span className="eyebrow">[ guardrails ]</span>Add a content guardrail</span>}>
+      <div className="cat">
+        <p className="cat-intro">Added guardrails join the end of the chain. Save the chain to apply them.</p>
+        <TextInput leftSection={<Search size={14} />} placeholder="Search guardrails" value={search} aria-label="Search guardrails"
+          rightSection={<span className="cat-count">{shown.length}/{available.length}</span>} rightSectionWidth={56}
           onChange={(e) => setSearch(e.currentTarget.value)} />
         {shown.length === 0 ? <Text size="sm" c="dimmed" ta="center" py="xl">No matches.</Text> : (
-          <div className="table-wrap">
+          <ul className="cat-list">
             {shown.map((g) => {
               const added = chain.includes(g.name);
+              const blocked = !g.installed || !!g.requires?.length;
               return (
-                <Group key={g.name} className="row-divided" px="md" py={12} gap="md" wrap="nowrap" align="flex-start">
-                  <span className="tile-icon"><PluginIcon name={g.name} size={48} /></span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <Text size="sm" fw={500}>{displayName(g.name)}</Text>
-                    <Text size="sm" c="dimmed">{g.description}</Text>
-                    {!g.installed && <Text size="xs" c="dimmed" mt={4}>Needs the {g.extra} module from the Marketplace.</Text>}
+                <li key={g.name} className="cat-item" data-added={added || undefined}>
+                  <span className="tile-icon"><PluginIcon name={g.name} size={44} /></span>
+                  <div className="cat-text">
+                    <b>{displayName(g.name)}</b>
+                    <span>{g.description}</span>
+                    {!g.installed && <code className="cat-note">needs the {g.extra} module, from the Marketplace</code>}
                     {g.installed && !!g.requires?.length && (
-                      <Text size="xs" c="dimmed" mt={4}>Set its {g.requires.map(settingLabel).join(' and ')} in values.yaml first.</Text>
+                      <code className="cat-note">set {g.requires.map(settingLabel).join(' and ')} in values.yaml first</code>
                     )}
                   </div>
                   {added ? <Badge color="gray" leftSection={<Check size={11} />}>Added</Badge> : (
-                    <Button variant="default" disabled={!g.installed || !!g.requires?.length} onClick={() => onAdd(g.name)}
+                    <Button variant="default" size="xs" disabled={blocked} onClick={() => onAdd(g.name)}
                       aria-label={`Add ${displayName(g.name)}`}>Add</Button>
                   )}
-                </Group>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </Stack>
+      </div>
     </Drawer>
   );
 }

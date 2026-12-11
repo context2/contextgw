@@ -98,7 +98,7 @@ export default function Audit({ id }: { id?: string }) {
   ];
 
   return (
-    <Page title="Audit log" description="Every request, including denials. Content, queries and tokens are never logged."
+    <Page title="Audit Log" description="Every request, including denials. Content, queries and tokens are never logged."
       actions={
         <Group gap={8}>
           <SegmentedControl value={zone} onChange={(v) => setZone(v as 'utc' | 'local')} aria-label="Time zone"

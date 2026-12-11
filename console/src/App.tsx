@@ -38,7 +38,7 @@ const PAGES: {
   { id: 'search', label: 'Playground', page: SearchPage, group: 'agents' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security' },
   { id: 'access', label: 'Access', page: Access, group: 'security' },
-  { id: 'audit', label: 'Audit log', page: Audit, group: 'observe' },
+  { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe' },
   { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'admin', keep: true },

@@ -830,3 +830,20 @@ svg[stroke='currentColor'] {
 .bench .toolbar > .seg, .bench .toolbar > :last-child:not(:first-child) { flex: 0 1 auto; }
 .query-running { font-size: 11px; opacity: 0.9; }
 @media (max-width: 1000px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+
+/* The guardrail catalogue: a search, then one card per guardrail with what it does and what it still needs */
+.cat-title { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+.cat-title .eyebrow { margin: 0; }
+.cat { display: flex; flex-direction: column; gap: 14px; }
+.cat-intro { margin: 0; font-size: 13px; color: var(--app-muted); }
+.cat-count { font-family: var(--mantine-font-family-monospace); font-size: 11px; color: var(--app-muted); }
+.cat-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cat-item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 14px;
+  border: 1px solid var(--app-border); border-radius: var(--radius-control); background: var(--card-bg); transition: border-color .12s ease; }
+.cat-item:hover { border-color: var(--btn-line-hover); }
+.cat-item[data-added] { opacity: 0.6; }
+.cat-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cat-text b { font-size: 14px; font-weight: 600; color: var(--app-title); }
+.cat-text > span { font-size: 13px; line-height: 1.5; color: var(--app-muted); }
+.cat-note { align-self: flex-start; margin-top: 6px; padding: 2px 6px; border-radius: 4px; background: var(--btn-hover); font-size: 11px; color: var(--app-muted); }
+@media (max-width: 480px) { .cat-item { grid-template-columns: 44px minmax(0, 1fr); } .cat-item > :last-child { grid-column: 2; justify-self: start; } }

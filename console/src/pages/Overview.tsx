@@ -107,7 +107,7 @@ export default function Overview() {
           {!stats ? <SkeletonChart /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
             : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
         </Panel>
-        <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit log</Anchor>}>
+        <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit Log</Anchor>}>
           {audit.loading && !records ? <SkeletonFeed /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
             <Stack gap={14}>
               {records.slice(0, 5).map((r) => (
