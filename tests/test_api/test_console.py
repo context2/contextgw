@@ -946,6 +946,20 @@ def test_issued_tokens_are_listed_revoked_and_renewed(cfg, dist, admin, auth):
         assert renew_revoked.status_code == 400  # revoked stays revoked
 
 
+def test_tokens_last_up_to_a_year_or_never_expire(cfg, dist, admin):
+    with app_for(cfg, dist) as c:
+        year = c.post(f"{BASE}/tokens", json={"subject": "support-bot", "ttl_hours": 8760}, headers=admin).json()
+        assert year["expires_in"] == 8760 * 3600
+        too_long = c.post(f"{BASE}/tokens", json={"subject": "support-bot", "ttl_hours": 8761}, headers=admin)
+        assert too_long.status_code == 400
+        never = c.post(f"{BASE}/tokens/{year['id']}/renew", json={"ttl_hours": 0}, headers=admin)
+        assert never.status_code == 201 and never.json()["expires_in"] >= 99 * 8760 * 3600
+        fresh = {"Authorization": f"Bearer {never.json()['token']}"}
+        assert c.get("/cx/v1/spaces", headers=fresh).status_code == 200
+        default = c.post(f"{BASE}/tokens/{never.json()['id']}/renew", headers=admin).json()
+        assert default["expires_in"] == 720 * 3600
+
+
 def test_traces_show_each_request_span_by_span(cfg, dist, admin, auth):
     with app_for(cfg, dist) as c:
         found = c.post("/cx/v1/search", json={"query": "roll back a deployment", "mode": "keyword"},

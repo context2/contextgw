@@ -206,7 +206,7 @@ request bodies.
 | POST | `/restart` | Restart the server |
 | GET | `/connect` | Whether tokens can be issued here, issuer and audience |
 | GET | `/grants` | Grants to suggest when editing access |
-| GET, POST | `/tokens` | List issued tokens, or issue one (`subject`, `groups`, `act`, `ttl_hours`: 24, up to 720) |
+| GET, POST | `/tokens` | List issued tokens, or issue one (`subject`, `groups`, `act`, `ttl_hours`: 720, up to 8760, 0 never expires) |
 | POST | `/tokens/{token_id}/revoke` | Revoke a token |
 | POST | `/tokens/{token_id}/renew` | Issue a replacement and revoke the old one |
 | GET, PUT | `/guardrails` | Read or replace the guardrail chain |
