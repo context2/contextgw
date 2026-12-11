@@ -19,6 +19,7 @@ from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Space, resolve_env
 from contextgw.core.model import ContextgwError
+from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
 from contextgw.providers.resilience import public_url
 from contextgw.services import memory
@@ -127,6 +128,16 @@ class SpaceConfig(rq.Request):
 
 class SourceTest(rq.Request):
     source: AnySource
+
+
+class SourceConnect(rq.Request):
+    space_id: rq.Text
+    source: AnySource
+
+
+class SourceRef(rq.Request):
+    space_id: rq.Text
+    name: rq.Text  # the source's type, or a JSON source's own name
 
 
 # The console's own spaces file
@@ -301,9 +312,19 @@ def load(ctx: Context) -> None:
 
 # Operations
 
+def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
+    """Creating spaces and connecting sources: admins, and agents whose token has cx:spaces or cx:*, which change
+    only spaces they may write to."""
+    if not identity.manages_spaces(p, ctx.cfg.admin):
+        raise ContextgwError("forbidden", "creating spaces needs an admin, or a token with the cx:spaces permission")
+    is_admin = bool(ctx.cfg.admin) and p.can(ctx.cfg.admin) and identity.permits(p, "admin")
+    if space_id and not is_admin and space_id in ctx.cfg.spaces and not ctx.policy.allows(p, space_id, "write"):
+        raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
+
+
 @operation(SpaceConfig)
 def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
-    ctx.require_admin(p)
+    _require_spaces(ctx, p)
     req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
     with _lock:
@@ -319,6 +340,11 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
 def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
     ctx.require_admin(p)
+    _update(ctx, req)
+    return {"space_id": req.space_id, "updated": True}
+
+
+def _update(ctx: Context, req: SpaceConfig) -> None:
     _check(ctx, req)
     with _lock:
         stored = _read(ctx)
@@ -327,7 +353,59 @@ def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
         config = req.model_dump()
         _apply(ctx, config)
         _write(ctx, {**stored, req.space_id: config})
-    return {"space_id": req.space_id, "updated": True}
+
+
+def _current(ctx: Context, space_id: str) -> dict:
+    """A space's setup as the console saves it: as saved, else from values.yaml with all its own sources kept."""
+    stored = _read(ctx).get(space_id)
+    if stored and not stored.get("deleted"):
+        return deepcopy(stored)
+    space = ctx.cfg.spaces.get(space_id)
+    if space is None:
+        raise ContextgwError("not_found", f"space '{space_id}' not found")
+    chunker = space.chunker if isinstance(space.chunker, dict) else {"type": space.chunker or "headings"}
+    return {"space_id": space_id, "name": space.name, "description": space.description, "read": list(space.read),
+            "write": list(space.write), "chunker": chunker["type"], "chunk_size": chunker.get("max_chars"),
+            "chunk_overlap": chunker.get("overlap"), "sources": [],
+            "inherited": list(range(len(yaml_sources(space)))), "guardrails": [_name(g) for g in space.guardrails],
+            "guardrails_off": list(space.guardrails_off)}
+
+
+def _name(spec) -> str:
+    return spec if isinstance(spec, str) else spec.get("type", "")
+
+
+@operation(SourceConnect)
+def console_connect_source(ctx: Context, p, req: SourceConnect) -> dict:
+    """Connect a source to a space, or replace the one of the same name, then sync the space in the background."""
+    _require_spaces(ctx, p, req.space_id)
+    added = req.source.model_dump()
+    try:  # loaded now, so a connector whose module is missing fails here instead of in a later sync
+        plugins.load("connector", _connector(ctx, added, req.space_id))
+    except ContextgwError:
+        raise
+    except (ImportError, ValueError, TypeError) as e:
+        raise ContextgwError("invalid_request", f"the {added['type']} source cannot run here: {e}") from None
+    config = _current(ctx, req.space_id)
+    name = _source_name(added)
+    config["sources"] = [s for s in config.get("sources", []) if _source_name(s) != name] + [added]
+    _update(ctx, SpaceConfig.model_validate(config))
+    return {"space_id": req.space_id, "source": name, "connected": True}
+
+
+@operation(SourceRef)
+def console_disconnect_source(ctx: Context, p, req: SourceRef) -> dict:
+    """Disconnect a source from a space; the documents it brought in are removed with it."""
+    _require_spaces(ctx, p, req.space_id)
+    config = _current(ctx, req.space_id)
+    sources = [s for s in config.get("sources", []) if _source_name(s) != req.name]
+    original = _yaml(ctx).get(req.space_id)
+    own = yaml_sources(original) if original else []
+    kept = [i for i in config.get("inherited", []) if i < len(own) and _source_name(own[i]) != req.name]
+    if len(sources) == len(config.get("sources", [])) and len(kept) == len(config.get("inherited", [])):
+        raise ContextgwError("not_found", f"space '{req.space_id}' has no source '{req.name}'")
+    _update(ctx, SpaceConfig.model_validate({**config, "sources": sources, "inherited": kept}))
+    return {"space_id": req.space_id, "source": req.name, "connected": False}
 
 
 class SpaceRef(rq.Request):
@@ -377,7 +455,7 @@ def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
 @operation(SourceTest)
 def console_test_source(ctx: Context, p, req: SourceTest) -> dict:
     """Try a source without saving it: the first few documents it lists, or why it failed."""
-    ctx.require_admin(p)
+    _require_spaces(ctx, p)
     try:
         connector = plugins.load("connector", _connector(ctx, req.source.model_dump()))
         found = []

@@ -20,6 +20,7 @@ import threading
 import time
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 import jwt
@@ -40,6 +41,22 @@ def trusted(cfg: Config) -> dict | None:
     """The identity provider the gateway trusts beside its own issuer, if one is configured."""
     spec = cfg.identity_provider
     return spec if spec and spec.get("issuer") else None
+
+
+def name(cfg: Config) -> str | None:
+    """What the console calls the identity provider: `identity.provider.name`, Asgardeo or WSO2 Identity Server from
+    its issuer, else Identity Provider."""
+    spec = trusted(cfg)
+    if not spec:
+        return None
+    if spec.get("name"):
+        return str(spec["name"])
+    host = urlparse(spec["issuer"]).hostname or ""
+    if host.endswith("asgardeo.io"):
+        return "Asgardeo"
+    if _oauth2_base(spec["issuer"]):
+        return "WSO2 Identity Server"
+    return "Identity Provider"
 
 
 def enabled(cfg: Config) -> bool:

@@ -126,7 +126,7 @@ characters.
 | `document_id` | required | Sending the same id again replaces the document |
 | `content` | required | The text |
 | `title` | the document id | Title |
-| `content_type` | `text/markdown` | `text/markdown` or `text/plain` |
+| `content_type` | `text/markdown` | `text/markdown`, `text/plain`, `text/csv` or `text/html` |
 | `acl.read` | `["*"]` | Narrows access inside the space |
 | `metadata` | `{}` | Extra metadata. The gateway sets `source` and `source_url` itself |
 
@@ -151,6 +151,18 @@ Queries are limited to tables from CSV documents the caller may read, and are ab
 :::warning
 `DELETE /cx/v1/memories` without `memory_id` permanently removes every memory of the calling agent and user.
 :::
+
+## Spaces and sources
+
+With the console on, admins and tokens with the `cx:spaces` or `cx:*` permission create spaces and connect sources.
+A token that is not an admin's changes only spaces it may write to.
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/cx/v1/spaces` | `space_id`, `name`, `read`, and optionally `write`, `description`, `sources` |
+| POST | `/cx/v1/spaces/{space_id}/sources` | `source`; replaces a source of the same name |
+| DELETE | `/cx/v1/spaces/{space_id}/sources/{name}` | The source's type, or a JSON source's name |
+| POST | `/cx/v1/sources/test` | `source`; lists its first documents without saving it |
 
 ## Admin
 

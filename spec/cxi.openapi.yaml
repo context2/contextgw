@@ -369,7 +369,7 @@ components:
         document_id: {type: string, minLength: 1}
         content: {type: string, minLength: 1}
         title: {type: string}
-        content_type: {enum: [text/markdown, text/plain]}
+        content_type: {enum: [text/markdown, text/plain, text/csv, text/html]}
         acl:
           type: object
           properties: {read: {type: array, items: {type: string}, minItems: 1}}

@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """MCP binding at /mcp: tools, document resources and a cited-answer prompt over the same `Context`."""
 import json
+from collections.abc import Callable
 from typing import Annotated, Any
 
 import anyio
@@ -42,10 +43,10 @@ def protect(app, cfg):
 def build_mcp(ctx: Context) -> FastMCP:
     mcp = FastMCP("cx", instructions=INSTRUCTIONS, version=VERSION)
 
-    def call(op: str, error: type[Exception] = ToolError, **req: Any) -> dict:
+    def call(op: str | Callable, error: type[Exception] = ToolError, **req: Any) -> dict:
         try:
             p = authenticate(get_http_request().headers.get("authorization"), ctx.cfg)
-            return getattr(ctx, op)(p, req)
+            return op(ctx, p, req) if callable(op) else getattr(ctx, op)(p, req)
         except ContextgwError as e:
             raise error(json.dumps(e.body())) from None
 
@@ -108,8 +109,10 @@ def build_mcp(ctx: Context) -> FastMCP:
 
     @mcp.tool
     def ingest(space_id: str, document_id: str, content: str, title: str | None = None,
-               content_type: str | None = None, acl: dict | None = None, metadata: dict | None = None) -> dict:
-        """Push a markdown/plain-text document into a space you may write to. Re-ingesting replaces it."""
+               content_type: Annotated[str | None, Field(description="text/markdown (default), text/plain, "
+                                                         "text/csv or text/html")] = None,
+               acl: dict | None = None, metadata: dict | None = None) -> dict:
+        """Push a markdown, plain-text, CSV or HTML document into a space you may write to. Re-ingesting replaces it."""
         return call("ingest", space_id=space_id, document_id=document_id, content=content, title=title,
                     content_type=content_type, acl=acl, metadata=metadata)
 
@@ -134,4 +137,39 @@ def build_mcp(ctx: Context) -> FastMCP:
         """Forget one memory by id, or every memory you hold for this user."""
         return call("forget", memory_id=memory_id)
 
+    if ctx.cfg.console_enabled:
+        sources(mcp, call)
     return mcp
+
+
+def sources(mcp: FastMCP, call: Callable) -> None:
+    """Tools to create spaces and connect sources to them, as the console does: for admins, and for tokens with the
+    cx:spaces or cx:* permission."""
+    from contextgw.extensions import console_spaces as spaces
+
+    Grants = Annotated[list[str], Field(description='"*", agent:<sub>, user:<sub>, group:<name> or role:<name>')]
+    Source = Annotated[spaces.AnySource, Field(description="The source; secrets only as env:NAME references")]
+
+    @mcp.tool(annotations={"openWorldHint": True})
+    def test_source(source: Source) -> dict:
+        """Try a source without saving it; returns the first documents it lists, or why it failed."""
+        return call(spaces.console_test_source, source=source.model_dump())
+
+    @mcp.tool
+    def create_space(space_id: Annotated[str, Field(description="Lowercase letters, digits and dashes")], name: str,
+                     read: Grants, write: Grants | None = None, description: str = "",
+                     sources: list[Source] | None = None) -> dict:
+        """Create a space, with any sources connected to it; it syncs in the background."""
+        return call(spaces.console_create_space, space_id=space_id, name=name, description=description, read=read,
+                    write=write or [], sources=[s.model_dump() for s in sources or []])
+
+    @mcp.tool
+    def connect_source(space_id: str, source: Source) -> dict:
+        """Connect a source to a space, replacing one of the same name; the space syncs in the background."""
+        return call(spaces.console_connect_source, space_id=space_id, source=source.model_dump())
+
+    @mcp.tool(annotations={"destructiveHint": True})
+    def disconnect_source(space_id: str, name: Annotated[str, Field(description="The source's type, or a JSON "
+                                                                    "source's name")]) -> dict:
+        """Disconnect a source from a space; the documents it brought in are removed."""
+        return call(spaces.console_disconnect_source, space_id=space_id, name=name)

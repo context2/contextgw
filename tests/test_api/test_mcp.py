@@ -14,7 +14,8 @@ from fastmcp.exceptions import ToolError
 from contextgw.gateway.main import build_app
 
 TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
-         "graph", "ingest", "delete_document", "remember", "recall", "forget"}
+         "graph", "ingest", "delete_document", "remember", "recall", "forget",
+         "test_source", "create_space", "connect_source", "disconnect_source"}
 
 
 @pytest.fixture
@@ -104,3 +105,17 @@ async def test_memory_over_mcp_is_per_user(server_url, auth):
     async with mcp(server_url, auth("dev-assistant", act="bob")) as c:
         theirs = (await c.call_tool("recall", {})).structured_content["results"]
     assert [r["content"] for r in mine] == ["I am on the payments team"] and theirs == []
+
+
+async def test_sources_are_connected_over_mcp_by_admins_only(server_url, auth):
+    folder = {"type": "files", "path": "examples/knowledge/company"}
+    async with mcp(server_url, auth("dev-assistant", groups=["engineering"])) as c:
+        with pytest.raises(ToolError) as e:
+            await c.call_tool("connect_source", {"space_id": "engineering", "source": folder})
+    assert json.loads(str(e.value))["error"]["code"] == "forbidden"
+    async with mcp(server_url, auth("ops-bot", groups=["admins"])) as c:
+        made = await c.call_tool("create_space", {"space_id": "notes", "name": "Notes", "read": ["*"],
+                                                  "sources": [folder]})
+        assert made.structured_content["created"] is True
+        gone = await c.call_tool("disconnect_source", {"space_id": "notes", "name": "files"})
+        assert gone.structured_content["connected"] is False

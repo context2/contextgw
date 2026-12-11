@@ -145,7 +145,8 @@ def resume(space: str):
 @app.command()
 def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeatable")] = None,
           act: Annotated[str | None, typer.Option(help="end user the agent acts for")] = None, ttl: int = 3600,
-          scope: Annotated[list[str] | None, typer.Option(help="cx:search|read|write|admin, repeatable")] = None):
+          scope: Annotated[list[str] | None,
+                           typer.Option(help="cx:search|read|write|spaces|admin|*, repeatable")] = None):
     """Mint a development token (local key set only)."""
     cfg = state["cfg"]
     if "://" in cfg.jwks:

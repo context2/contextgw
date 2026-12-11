@@ -18,7 +18,13 @@ def card(base_url: str) -> dict:
         "security": [{"bearer": []}],
         "skills": [{"id": "search", "name": "Search knowledge", "tags": ["knowledge", "rag"],
                     "description": "Answers with the most relevant cited passages the caller may read.",
-                    "examples": ["How do I roll back a deployment?"]}],
+                    "examples": ["How do I roll back a deployment?"]},
+                   {"id": "spaces", "name": "Create spaces and connect sources", "tags": ["admin", "spaces"],
+                    "description": "A data part with `action` (create_space, connect_source, disconnect_source or "
+                                   "test_source) and that action's arguments. Needs an admin or the cx:spaces "
+                                   "permission.",
+                    "examples": ['{"action": "connect_source", "space_id": "docs", "source": {"type": "github", '
+                                 '"repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}']}],
     }
 
 
@@ -44,6 +50,10 @@ def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
     if rpc.get("method") != "message/send":
         return reply | {"error": {"code": -32601, "message": "method not found; supported: message/send"}}
     message = (rpc.get("params") or {}).get("message") or {}
+    asked = next((part["data"] for part in message.get("parts", []) if part.get("kind") == "data"
+                  and isinstance(part.get("data"), dict) and "action" in part["data"]), None)
+    if asked is not None:
+        return reply | _act(ctx, p, asked, message)
     question = " ".join(part.get("text", "") for part in message.get("parts", []) if part.get("kind") == "text")
     options = (rpc.get("params") or {}).get("metadata") or {}
     try:
@@ -55,3 +65,24 @@ def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
     return reply | {"result": {"kind": "message", "role": "agent", "messageId": uuid4().hex,
                                "contextId": message.get("contextId"),
                                "parts": [{"kind": "text", "text": text}, {"kind": "data", "data": found}]}}
+
+
+ACTIONS = {"create_space": "console_create_space", "connect_source": "console_connect_source",
+           "disconnect_source": "console_disconnect_source", "test_source": "console_test_source"}
+
+
+def _act(ctx: Context, p: Principal, asked: dict, message: dict) -> dict:
+    """One space action from a data part, answered with its result as data."""
+    operation = ACTIONS.get(asked.get("action"))
+    if operation is None or not ctx.cfg.console_enabled:
+        return {"error": {"code": -32602, "message": f"unknown action; supported: {', '.join(ACTIONS)}"}}
+    from contextgw.extensions import console_spaces as spaces
+
+    try:
+        done = getattr(spaces, operation)(ctx, p, {k: v for k, v in asked.items() if k != "action"})
+    except ContextgwError as e:
+        return {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
+                          "data": e.body()}}
+    return {"result": {"kind": "message", "role": "agent", "messageId": uuid4().hex,
+                       "contextId": message.get("contextId"),
+                       "parts": [{"kind": "text", "text": f"{asked['action']} done."}, {"kind": "data", "data": done}]}}

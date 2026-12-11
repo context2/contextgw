@@ -12,10 +12,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
+from contextgw.core.model import ContextgwError, Principal
+from contextgw.db.crud import open_store
 from contextgw.extensions import console
 from contextgw.extensions import console_spaces as spaces
 from contextgw.extensions import marketplace as market
 from contextgw.gateway.main import build_app
+from contextgw.services.context import Context
 
 from ..conftest import ROOT
 
@@ -455,6 +458,50 @@ def test_trying_a_source(cfg, dist, docs_root, admin):
         failing = {"type": "json", "name": "feed", "url": "http://127.0.0.1:9/items?api_key=s3cr3tkey"}
         bad = c.post(f"{BASE}/sources/test", json={"source": failing}, headers=admin).json()
         assert bad["ok"] is False and "s3cr3tkey" not in bad["error"]
+
+
+
+def test_a_source_is_connected_and_disconnected_without_the_space_form(cfg, docs_root):
+    boss = Principal("ops-bot", None, ("group:admins",))
+    live = Context(replace(cfg, console_files_root=str(docs_root), console_spaces_file=str(docs_root.parent / "s.yaml"),
+                           console_uploads_dir=str(docs_root.parent / "uploads")), open_store(cfg))
+    spaces.console_create_space(live, boss, {**HANDBOOK, "sources": []})
+    done = spaces.console_connect_source(live, boss, {"space_id": "handbook",
+                                                      "source": {"type": "files", "path": "handbook"}})
+    assert done.items() >= {"space_id": "handbook", "source": "files", "connected": True}.items()
+    assert spaces.stored_sources(live, "handbook") == [{"type": "files", "path": "handbook"}]
+    with pytest.raises(ContextgwError, match="no folder"):
+        spaces.console_connect_source(live, boss, {"space_id": "handbook", "source": {"type": "files", "path": "gone"}})
+    with pytest.raises(ContextgwError) as e:
+        spaces.console_connect_source(live, Principal("dev-assistant"),
+                                      {"space_id": "handbook", "source": {"type": "files", "path": "handbook"}})
+    assert e.value.code == "forbidden"
+    assert spaces.console_disconnect_source(live, boss, {"space_id": "handbook", "name": "files"})["connected"] is False
+    assert spaces.stored_sources(live, "handbook") == []
+    with pytest.raises(ContextgwError, match="no source"):
+        spaces.console_disconnect_source(live, boss, {"space_id": "handbook", "name": "files"})
+
+
+def test_the_agents_page_shows_access_and_sets_a_token_limit(cfg, dist, admin, auth):
+    with app_for(cfg, dist) as c:
+        c.post("/cx/v1/search", json={"query": "deploy"}, headers=auth("dev-assistant", groups=["engineering"]))
+        access = c.post(f"{BASE}/agents/access", json={"agent": "dev-assistant", "groups": ["engineering"],
+                                                       "query": "roll back a deployment"}, headers=admin).json()
+        by_space = {s["space_id"]: s for s in access["spaces"]}
+        assert by_space["engineering"]["read"] and by_space["engineering"]["document_count"]
+        assert not by_space["finance"]["read"] and by_space["finance"]["document_count"] == 0
+        assert {r["space_id"] for r in access["search"]["results"]} <= {"engineering", "company"}
+        agents = c.get(f"{BASE}/agents", headers=admin).json()
+        assert agents["tokens_per_day"] == 0
+        assert {a["agent"]: a for a in agents["agents"]}["dev-assistant"]["token_limit"] is None
+        set_to = c.put(f"{BASE}/agents/limit", json={"agent": "dev-assistant", "tokens_per_day": 5}, headers=admin)
+        assert set_to.json()["usage"]["tokens_per_day"] == 5
+        cleared = c.put(f"{BASE}/agents/limit", json={"agent": "dev-assistant"}, headers=admin).json()
+        assert cleared["usage"]["tokens_per_day"] is None
+        engineer = auth("dev-assistant", groups=["engineering"])
+        assert c.post(f"{BASE}/agents/access", json={"agent": "x"}, headers=engineer).status_code == 403
+    records = [json.loads(line) for line in Path(cfg.audit).read_text().splitlines()]
+    assert not [r for r in records if r["agent"] == "dev-assistant" and r["op"] == "search"][1:]  # tested as the admin
 
 
 def test_the_event_stream_is_admin_only(cfg, dist, auth):

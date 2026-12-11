@@ -9,7 +9,7 @@ import {
   useListing,
 } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge, StatusBadge, type Tone } from '../ui/status';
+import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
 import { SkeletonRows } from '../ui/Skeletons';
 
 type Status = 'active' | 'expired' | 'revoked';
@@ -27,7 +27,7 @@ const STATUS: Record<Status, { label: string; tone: Tone }> = {
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 
 export function TokensSection() {
-  const view = useApi<{ managed: boolean; tokens: Issued[] }>('/admin/console/tokens');
+  const view = useApi<{ managed: boolean; tokens: Issued[]; identity_provider?: string | null }>('/admin/console/tokens');
   const go = useGo();
   const [self, setSelf] = useState(() => session.claims().jti ?? null);
   const [status, setStatus] = useState<'all' | Status>('active');
@@ -80,14 +80,14 @@ export function TokensSection() {
             <Text size="sm" fw={500}>{t.subject}</Text>
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
-            {t.source === 'idp' && <IdpBadge />}
+            {t.source === 'idp' && <IdpBadge name={view.data?.identity_provider} />}
           </Group>
-          <Text size="xs" c="dimmed">{t.source === 'idp' ? 'An agent at your identity provider' : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
+          <Text size="xs" c="dimmed">{t.source === 'idp' ? `An agent at ${view.data?.identity_provider ?? 'your identity provider'}` : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
     { key: 'groups', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
-    { key: 'scopes', title: 'Limited to', render: (t) => <Text size="sm" c="dimmed">{t.scopes?.join(', ') || 'No limit'}</Text> },
+    { key: 'scopes', title: 'Permissions', render: (t) => <Permissions value={t.scopes ?? []} /> },
     { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
     { key: 'issued_at', title: 'Issued', sortable: true, render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.issued_at)} /></Text> },
     {

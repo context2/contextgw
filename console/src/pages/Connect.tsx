@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Code, Group, MultiSelect, Select, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, Select, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, KeyRound, Network } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
@@ -7,6 +7,7 @@ import { TbApi } from 'react-icons/tb';
 import { api, useApi } from '../api';
 import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
+import { PERMISSIONS } from '../ui/status';
 import { LIFETIMES } from './Tokens';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null; source?: 'idp' };
@@ -19,11 +20,12 @@ const OPERATIONS: { title: string; text: string; tools: string[] }[] = [
   { title: 'Related', text: 'Documents linked from a passage.', tools: ['get_related'] },
   { title: 'Memory', text: 'Per agent and user memories.', tools: ['remember', 'recall', 'forget'] },
   { title: 'Tables', text: 'Read-only SQL or questions over CSV tables.', tools: ['query_table', 'ask_table'] },
+  { title: 'Spaces', text: 'Create spaces and connect sources, with the Create spaces permission.', tools: ['create_space', 'connect_source', 'disconnect_source', 'test_source'] },
 ];
 
 const WAYS = [
   { id: 'mcp', icon: SiModelcontextprotocol, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: TbApi, title: 'REST', text: 'Services and scripts' },
-  { id: 'gateway', icon: Network, title: 'AI gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: A2AMark, title: 'A2A', text: 'Agent to agent' },
+  { id: 'gateway', icon: Network, title: 'AI Gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: A2AMark, title: 'A2A', text: 'Agent to agent' },
 ];
 
 export default function Connect() {
@@ -32,7 +34,7 @@ export default function Connect() {
   const origin = window.location.origin;
 
   return (
-    <Page title="Connect" description="Issue a token, then connect an agent over MCP, REST, an AI gateway or A2A."
+    <Page title="Connect" description="Issue a token, then connect an agent over MCP, REST, an AI Gateway or A2A."
       actions={
         <>
           <Button variant="default" component="a" href={`${origin}/cx/v1/docs`} target="_blank" leftSection={<ExternalLink size={14} />}>API docs</Button>
@@ -105,8 +107,6 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
             <TextInput label="Agent name" required placeholder="support-bot" value={subject}
               description="Grant it on a space as agent:<name>" error={tried && problems.subject}
               onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-            <MultiSelect label="Limit to" description="Leave empty for no limit" value={scopes} onChange={setScopes}
-              data={[{ value: 'cx:search', label: 'Search only' }, { value: 'cx:read', label: 'Read' }, { value: 'cx:write', label: 'Write' }]} />
             <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
               description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
               onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
@@ -120,6 +120,14 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
                 description="Issue a new one when it expires" />
             )}
           </SimpleGrid>
+          <Checkbox.Group label="Permissions" value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)}
+            description="What the agent may do, on top of which spaces it may read. None chosen: search, read and write. All (*): every permission.">
+            <Group gap="lg" mt={8}>
+              {PERMISSIONS.map((perm) => (
+                <Checkbox key={perm.value} value={perm.value} label={perm.label} disabled={perm.value !== 'cx:*' && scopes.includes('cx:*')} />
+              ))}
+            </Group>
+          </Checkbox.Group>
           {viaIdp && (
             <Text size="xs" c="dimmed">
               Issued by your identity provider: the agent is created as an agent identity there, and the provider sets how long its token lasts. Renew it in Settings, Tokens.
@@ -142,6 +150,14 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
     </Stack>
   );
 }
+
+const SPACE_REST = (base: string) => `curl -s ${base}/cx/v1/spaces -H "Authorization: Bearer $GATEWAY_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"space_id": "docs", "name": "Docs", "read": ["group:engineering"]}'
+
+curl -s ${base}/cx/v1/spaces/docs/sources -H "Authorization: Bearer $GATEWAY_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"source": {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}'`;
 
 function Ways({ origin, token }: { origin: string; token?: string }) {
   const literal = token ?? '<your token>';
@@ -177,6 +193,8 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
   -H "Content-Type: application/json" -d '{"messages": "I deploy with canary releases"}'
 
 curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $GATEWAY_TOKEN"`} />
+        {say(<>With the Create spaces permission, create a space and connect a source to it. Secrets are only <Code>env:</Code> references.</>)}
+        <CodeBlock code={SPACE_REST(origin)} />
       </>)}
       {pane('gateway', <>
         {say(<>Behind WSO2 AI Gateway, Kong or agentgateway, point a request callout at <Code>augment</Code>. It returns the chat request with cited context added.</>)}
@@ -185,6 +203,8 @@ curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $GATEW
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
         {say('Or, with an upstream LLM set, use Context Gateway as an OpenAI base URL:')}
         <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=$GATEWAY_TOKEN`} />
+        {say(<>Route <Code>/cx/v1/spaces</Code> through the AI Gateway too, forwarding the caller's token, and agents with the Create spaces permission create spaces and connect sources behind it:</>)}
+        <CodeBlock code={SPACE_REST('https://<your AI Gateway>')} />
       </>)}
       {pane('a2a', <>
         {say(<>For agents that delegate over Agent2Agent. Context Gateway publishes an agent card and answers <Code>message/send</Code>.</>)}
@@ -193,6 +213,13 @@ curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $GATEW
 curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{
   "jsonrpc": "2.0", "id": 1, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "1", "parts": [{"kind": "text", "text": "How do we roll back?"}]}}
+}'`} />
+        {say(<>With the Create spaces permission, send a data part with an <Code>action</Code>: <Code>create_space</Code>, <Code>connect_source</Code>, <Code>disconnect_source</Code> or <Code>test_source</Code>.</>)}
+        <CodeBlock code={`curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{
+  "jsonrpc": "2.0", "id": 2, "method": "message/send",
+  "params": {"message": {"role": "user", "messageId": "2", "parts": [{"kind": "data", "data": {
+    "action": "connect_source", "space_id": "docs",
+    "source": {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}}]}}
 }'`} />
       </>)}
     </Tabs>

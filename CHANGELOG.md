@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-11
+
+### Added
+- Creating spaces and connecting sources over MCP (`create_space`, `connect_source`, `disconnect_source`,
+  `test_source`), REST (`POST /cx/v1/spaces`, `POST /cx/v1/spaces/{id}/sources`,
+  `DELETE /cx/v1/spaces/{id}/sources/{name}`, `POST /cx/v1/sources/test`), an AI Gateway in front of REST, and A2A
+  (a data part with an `action`). With the console on, for admins and tokens with the new permission.
+- Token permissions: `cx:spaces` creates spaces and connects sources on spaces the agent may write to, and `cx:*`
+  grants every permission. The Connect page sets a token's permissions (Search, Read, Write, Create spaces, All), and
+  the Tokens and Agents pages show them.
+- Each agent's daily token limit can be set on the Agents page: no limit by default, its own limit, or the gateway's
+  `tokens_per_day`. `limits.agent_tokens_per_day` sets them in values.yaml, and `PUT /admin/console/agents/limit`
+  from the console.
+- The Agents page shows what each agent may read and write, space by space, with the groups its tokens carry, and
+  can search as the agent to test its access, spending none of its quota. `POST /admin/console/agents/access`.
+
+### Changed
+- `ingest` takes `text/csv` and `text/html` as well as markdown and plain text, so a CSV is indexed row by row with its
+  column names instead of as plain text.
+- The identity provider badge names the provider, such as Asgardeo or WSO2 Identity Server, or
+  `identity.provider.name` when set, and marks only agents still live there.
+- The agent side panel matches the others: one-line figures, a quieter Forget all, and forgetting one memory asks
+  first.
+- The header's documentation and theme buttons use icons drawn like the menu's.
+- "AI Gateway" with a capital G on the Connect page.
+
 ## [0.2.4] - 2026-12-10
 
 ### Added
@@ -465,7 +491,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/context2/contextgw/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/context2/contextgw/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/context2/contextgw/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/context2/contextgw/compare/v0.2.1...v0.2.2

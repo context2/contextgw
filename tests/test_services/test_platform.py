@@ -54,6 +54,15 @@ def test_token_quota_is_per_agent_and_reported(cfg):
     assert fresh(cfg).usage(DEV) == {"agent": "dev-assistant", "requests_today": 0, "tokens_per_day": None}
 
 
+def test_an_agents_own_token_limit_overrides_the_default(cfg):
+    ctx = fresh(cfg, tokens_per_day=50, agent_tokens_per_day={"random-bot": 0, "sec-assistant": 7})
+    assert ctx.usage(DEV)["tokens_per_day"] == 50
+    assert ctx.usage(OUTSIDER)["tokens_per_day"] is None  # 0: no limit, whatever the default
+    assert ctx.limiter.daily("sec-assistant").amount == 7
+    unlimited = fresh(cfg)
+    assert unlimited.limiter.daily("dev-assistant") is None  # no limit by default
+
+
 def test_search_cache_is_per_caller_and_cleared_on_writes(cfg, monkeypatch):
     ctx, calls = fresh(cfg, cache_ttl=60), []
     real = ctx.store.search
