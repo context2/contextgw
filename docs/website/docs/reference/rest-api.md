@@ -126,7 +126,7 @@ characters.
 | `document_id` | required | Sending the same id again replaces the document |
 | `content` | required | The text |
 | `title` | the document id | Title |
-| `content_type` | `text/markdown` | `text/markdown` or `text/plain` |
+| `content_type` | `text/markdown` | `text/markdown`, `text/plain`, `text/csv` or `text/html` |
 | `acl.read` | `["*"]` | Narrows access inside the space |
 | `metadata` | `{}` | Extra metadata. The gateway sets `source` and `source_url` itself |
 

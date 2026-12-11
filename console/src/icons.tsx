@@ -7,7 +7,6 @@ import {
   PiArrowSquareOut,
   PiArrowUp,
   PiArrowsClockwise,
-  PiBookOpenText,
   PiBracketsCurly,
   PiCamera,
   PiCaretDown,
@@ -33,13 +32,11 @@ import {
   PiKeyDuotone,
   PiLockSimple,
   PiMagnifyingGlass,
-  PiMoon,
   PiPencilSimple,
   PiPlay,
   PiPlus,
   PiSignOut,
   PiStackDuotone,
-  PiSun,
   PiTrash,
   PiUploadSimple,
   PiX,
@@ -53,7 +50,6 @@ const icon = (Phosphor: IconType) => {
 
 export const ArrowDown = icon(PiArrowDown);
 export const ArrowUp = icon(PiArrowUp);
-export const BookOpen = icon(PiBookOpenText);
 export const Braces = icon(PiBracketsCurly);
 export const Camera = icon(PiCamera);
 export const Check = icon(PiCheck);
@@ -81,7 +77,6 @@ export const Menu2 = icon(PiList);
 export const KeyRound = icon(PiKeyDuotone);
 export const Lock = icon(PiLockSimple);
 export const LogOut = icon(PiSignOut);
-export const Moon = icon(PiMoon);
 export const Network = icon(PiGraphDuotone);
 export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
@@ -89,7 +84,6 @@ export const Plus = icon(PiPlus);
 export const RefreshCw = icon(PiArrowsClockwise);
 export const RotateCcw = icon(PiArrowCounterClockwise);
 export const Search = icon(PiMagnifyingGlass);
-export const Sun = icon(PiSun);
 export const Trash = icon(PiTrash);
 export const Upload = icon(PiUploadSimple);
 export const X = icon(PiX);

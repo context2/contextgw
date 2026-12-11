@@ -81,7 +81,7 @@ curl -s localhost:8080/cx/v1/documents -H "Authorization: Bearer $TOKEN" \
 |---|---|---|
 | `space_id`, `document_id`, `content` | yes | Pushing the same id again replaces the document |
 | `title` | no | Defaults to the id |
-| `content_type` | no | `text/markdown` (default) or `text/plain` |
+| `content_type` | no | `text/markdown` (default), `text/plain`, `text/csv` (rows with their column names) or `text/html` |
 | `acl.read` | no | Default `["*"]`: everyone who can read the space |
 | `metadata` | no | `source` and `source_url` are always set by the gateway |
 

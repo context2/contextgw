@@ -273,3 +273,12 @@ def test_without_a_provider_nothing_changes(tmp_path):
     plain = Config({}, "https://dev.local", "cx", "jwks.json", audit=str(tmp_path / "audit.jsonl"))
     assert not idp.enabled(plain) and not idp.trusted(plain) and idp.audiences(plain) == ["cx"]
     assert idp.principal(plain, {"sub": "anyone"}) is None
+
+
+def test_the_provider_is_named_from_its_issuer_or_its_name():
+    named = lambda **spec: idp.name(Config({}, "https://dev.local", "cx", "auto", identity_provider=spec))  # noqa: E731
+    assert named(issuer="https://api.asgardeo.io/t/acme/oauth2/token") == "Asgardeo"
+    assert named(issuer="https://is.acme.com/oauth2/token") == "WSO2 Identity Server"
+    assert named(issuer="https://login.acme.com") == "Identity Provider"
+    assert named(issuer="https://login.acme.com", name="Acme Login") == "Acme Login"
+    assert idp.name(Config({}, "https://dev.local", "cx", "auto")) is None

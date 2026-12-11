@@ -8,7 +8,7 @@ export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNod
   return <span className="status"><i className={`dot tone-${tone}`} aria-hidden="true" />{children}</span>;
 }
 
-// Marks an agent the console created at the identity provider, beside its name wherever it is listed
-export function IdpBadge() {
-  return <Badge color="gray" style={{ flexShrink: 0 }}>Identity provider</Badge>;
+// Marks an agent the console created at the identity provider, by the provider's name, beside its name wherever it is listed
+export function IdpBadge({ name }: { name?: string | null }) {
+  return <Badge color="gray" variant="light" title="Created at your identity provider" style={{ flexShrink: 0 }}>{name || 'Identity Provider'}</Badge>;
 }

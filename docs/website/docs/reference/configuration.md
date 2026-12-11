@@ -72,6 +72,7 @@ A local key set is for development. Anyone who can read its private key can mint
 | `user_rate_per_minute` | `0` | Requests per minute per user across agents; `0` disables |
 | `rate_store` | `$VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
 | `tokens_per_day` | `0` | Returned tokens per agent per day; `0` disables |
+| `agent_tokens_per_day` | `{}` | Agent name to its own `tokens_per_day`, over the one above; `0` is no limit. The console's Agents page sets these |
 | `cache_ttl` | `0` | Seconds to cache search results, keyed by request and caller grants; any sync or ingest change clears it |
 | `cache_store` | `$VALKEY_URL` | `valkey://` URL that shares the result cache across replicas; unset keeps it in the process. An outage counts as a miss |
 

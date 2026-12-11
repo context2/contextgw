@@ -20,14 +20,15 @@ REQUESTS = RateLimitItemPerDay(10**12)  # never reached: a counter with a one-da
 
 
 class RateLimiter:
-    """Per agent: requests per minute, and returned tokens per day. `url` (valkey:// or redis://) shares the counts
-    across replicas."""
+    """Per agent: requests per minute, and returned tokens per day, where `per_agent` sets an agent's own daily
+    tokens (0: no limit) over `tokens_per_day`. `url` (valkey:// or redis://) shares the counts across replicas."""
 
     def __init__(self, per_minute: int = 0, url: str | None = None, tokens_per_day: int = 0,
-                 user_per_minute: int = 0):
+                 user_per_minute: int = 0, per_agent: dict[str, int] | None = None):
         self.item = RateLimitItemPerMinute(per_minute) if per_minute else None
         self.user_item = RateLimitItemPerMinute(user_per_minute) if user_per_minute else None
-        self.tokens = RateLimitItemPerDay(tokens_per_day) if tokens_per_day else None
+        self.tokens_per_day = tokens_per_day
+        self.per_agent = per_agent if per_agent is not None else {}  # read on each call, so a change applies at once
         backend = url.replace("valkey://", "redis://", 1) if url else "memory://"
         storage = storage_from_string(backend, socket_connect_timeout=1, socket_timeout=1)
         self.limiter = FixedWindowRateLimiter(storage)
@@ -43,9 +44,15 @@ class RateLimiter:
         if self.item and not self.sliding.hit(self.item, "contextgw", agent):
             raise ContextgwError("rate_limited", f"more than {self.item.amount} requests per minute",
                           self._retry_after(self.sliding, self.item, "contextgw", agent))
-        if self.tokens and not self.limiter.test(self.tokens, "contextgw-tokens", agent):
-            raise ContextgwError("rate_limited", f"the daily quota of {self.tokens.amount} tokens is used up",
-                          self._retry_after(self.limiter, self.tokens, "contextgw-tokens", agent))
+        tokens = self.daily(agent)
+        if tokens and not self.limiter.test(tokens, "contextgw-tokens", agent):
+            raise ContextgwError("rate_limited", f"the daily quota of {tokens.amount} tokens is used up",
+                          self._retry_after(self.limiter, tokens, "contextgw-tokens", agent))
+
+    def daily(self, agent: str) -> RateLimitItemPerDay | None:
+        """The agent's daily token quota: its own, else everyone's; None when it has no limit."""
+        amount = self.per_agent.get(agent, self.tokens_per_day)
+        return RateLimitItemPerDay(amount) if amount else None
 
     @staticmethod
     def _retry_after(limiter, item, *keys: str) -> dict[str, str]:
@@ -53,8 +60,8 @@ class RateLimiter:
         return {"Retry-After": str(max(1, math.ceil(reset - time.time())))}
 
     def spend(self, agent: str, tokens: int) -> None:
-        if self.tokens and tokens:
-            self.limiter.hit(self.tokens, "contextgw-tokens", agent, cost=tokens)
+        if tokens and (daily := self.daily(agent)):
+            self.limiter.hit(daily, "contextgw-tokens", agent, cost=tokens)
 
     def requests(self, agent: str) -> int | None:
         """Requests in the agent's current one-day window; None when the counter store cannot be reached."""
@@ -64,10 +71,11 @@ class RateLimiter:
 
     def usage(self, agent: str) -> dict:
         counted = {"requests_today": self.requests(agent)}
-        if not self.tokens:
+        tokens = self.daily(agent)
+        if not tokens:
             return {**counted, "tokens_per_day": None}
-        reset, remaining = self.limiter.get_window_stats(self.tokens, "contextgw-tokens", agent)
-        return {**counted, "tokens_per_day": self.tokens.amount, "tokens_remaining": remaining, "resets_at": int(reset)}
+        reset, remaining = self.limiter.get_window_stats(tokens, "contextgw-tokens", agent)
+        return {**counted, "tokens_per_day": tokens.amount, "tokens_remaining": remaining, "resets_at": int(reset)}
 
 
 WEBHOOK_TOLERANCE = 300  # seconds a Standard Webhooks timestamp may differ from now, against replays

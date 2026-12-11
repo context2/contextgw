@@ -3,10 +3,11 @@ import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useState } from 'react';
 import { session } from '../api';
-import { BookOpen, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Moon, Sun, X } from '../icons';
+import { ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
+import { RailIcon } from './RailIcon';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
@@ -95,7 +96,7 @@ export function ThemeToggle() {
   return (
     <Tooltip label={label}>
       <ActionIcon aria-label={label} onClick={() => setColorScheme(scheme === 'dark' ? 'light' : 'dark')}>
-        {scheme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+        <RailIcon name={scheme === 'dark' ? 'sun' : 'moon'} size={18} />
       </ActionIcon>
     </Tooltip>
   );
@@ -106,7 +107,7 @@ export function DocsLink() {
     <Tooltip label="Documentation">
       <ActionIcon component="a" href={DOCS_URL} target="_blank"
         rel="noreferrer" aria-label="Documentation">
-        <BookOpen size={16} />
+        <RailIcon name="docs" size={18} />
       </ActionIcon>
     </Tooltip>
   );

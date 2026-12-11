@@ -132,6 +132,7 @@ identity:
     owner: <user id>@<org>                     # the user who owns the agents the gateway creates
     scope: internal_agent_mgt_create internal_agent_mgt_update internal_agent_mgt_delete internal_agent_mgt_view
     # agent_scope: <scopes to ask for in agents' tokens; the default is openid>
+    # name: <what the console calls the provider; Asgardeo and WSO2 Identity Server are known from the issuer>
     # token_url, authorize_url, authn_url and scim_url are found from an issuer ending in /oauth2/token; set them
     # when they cannot be
 ```

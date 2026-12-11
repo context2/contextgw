@@ -4,6 +4,7 @@ guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is 
 admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
 
 import asyncio
+import copy
 import importlib
 import importlib.metadata
 import importlib.util
@@ -35,6 +36,7 @@ from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity, idp
 from contextgw.guardrails.content import guard
+from contextgw.guardrails.request import RateLimiter
 from contextgw.providers.resilience import public_url
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
@@ -365,7 +367,8 @@ def console_connect(ctx: Context, p, req) -> dict:
     through = "idp" if idp.enabled(ctx.cfg) else "gateway" if local_keys(ctx.cfg) else None
     provider = idp.trusted(ctx.cfg)
     issuer = provider["issuer"] if through == "idp" else ctx.cfg.issuer
-    return {"mint": through is not None, "through": through, "issuer": issuer, "audience": ctx.cfg.audience}
+    return {"mint": through is not None, "through": through, "issuer": issuer, "audience": ctx.cfg.audience,
+            "identity_provider": idp.name(ctx.cfg)}
 
 
 @operation(rq.Empty)
@@ -440,7 +443,8 @@ def console_tokens(ctx: Context, p, req) -> dict:
                 "act": None, "issued_at": e["issued_at"], "expires_at": None, "revoked_at": e["revoked_at"],
                 "renews": None, "status": "revoked" if e["revoked_at"] else "active", "source": "idp"}
                for uid, e in idp.agents(ctx.cfg).items()] if provider else []
-    return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
+    return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True),
+            "identity_provider": idp.name(ctx.cfg)}
 
 
 @operation(TokenRef)
@@ -558,6 +562,52 @@ def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
     if not found:
         raise ContextgwError("not_found", f"document '{req.document_id}' not found")
     return {"document_id": req.document_id, "results": found}
+
+
+class AgentAccess(rq.Request):
+    agent: str = Field(pattern=NAME)
+    groups: list[Annotated[str, Field(pattern=NAME)]] | None = Field(None, max_length=20)  # none: its tokens' groups
+    query: str | None = Field(None, max_length=500)  # also search as the agent
+
+
+def _agent_groups(ctx: Context, agent: str) -> list[str]:
+    """The groups the agent's working tokens carry, issued here or at the identity provider."""
+    now, found = time.time(), []
+    if local_keys(ctx.cfg):
+        found += [g for e in identity.tokens(_issued(ctx)).values() if e["subject"] == agent
+                  and not e["revoked_at"] and e["expires_at"] > now for g in e.get("groups", [])]
+    if idp.trusted(ctx.cfg):
+        found += [g for e in idp.agents(ctx.cfg).values() if e["agent"] == agent and not e["revoked_at"]
+                  for g in e.get("groups", [])]
+    return list(dict.fromkeys(found))
+
+
+@operation(AgentAccess)
+def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
+    """What an agent may read and write, space by space, with the groups its tokens carry or those given; with a
+    query, what a search as the agent returns. The search spends none of its quota and is audited as this call."""
+    ctx.require_admin(p)
+    groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
+    who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)))
+    listed = []
+    for space_id, space in ctx.cfg.spaces.items():
+        read = ctx.policy.allows(who, space_id, "read")
+        documents = {c.document_id for c in ctx.store.chunks([space_id], who.sets())} if read else set()
+        listed.append({"space_id": space_id, "name": space.name, "read": read,
+                       "write": read and ctx.policy.allows(who, space_id, "write"), "documents": len(documents)})
+    out = {"agent": req.agent, "groups": groups, "spaces": listed}
+    if req.query:
+        trial = copy.copy(ctx)
+        trial.limiter, trial.cache = RateLimiter(), None
+        trial._audit = lambda *args, **kwargs: None
+        try:
+            found = trial.search(who, {"query": req.query, "top_k": 5})["results"]
+        except ContextgwError as e:
+            return out | {"search": {"error": e.message, "results": []}}
+        out["search"] = {"error": None, "results": [
+            {"document_id": r["document_id"], "space_id": r["space_id"], "score": r["score"],
+             "title": r["metadata"].get("title") or r["document_id"]} for r in found]}
+    return out
 
 
 # Console sign-in: the token lives in an HttpOnly cookie, out of reach of page scripts
@@ -826,6 +876,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/agents")
     def agents(p: P):
         return runtime.console_agents(ctx, p, {})
+
+    @api.post("/agents/access")
+    def agent_access(p: P, req: AgentAccess):
+        return console_agent_access(ctx, p, req)
+
+    @api.put("/agents/limit")
+    def agent_limit(p: P, req: runtime.AgentLimit):
+        return runtime.console_set_agent_limit(ctx, p, req)
 
     @api.get("/traces")
     def traces(p: P, limit: int = 200):

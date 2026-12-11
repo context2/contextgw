@@ -194,7 +194,8 @@ class Context:
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
-        self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute)
+        self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
+                                   cfg.agent_tokens_per_day)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
         self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states

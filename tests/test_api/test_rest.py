@@ -45,6 +45,18 @@ def test_ingest_fetch_related_delete(client, auth):
     assert client.delete("/cx/v1/documents/cache-flush", headers=h).json()["deleted"] is True
 
 
+
+def test_a_pushed_csv_is_indexed_row_by_row_with_its_columns(client, auth):
+    h = auth("dev-assistant", groups=["engineering"])
+    doc = {"space_id": "engineering", "document_id": "launches", "content_type": "text/csv",
+           "content": "year,vehicle\n2010,Falcon 9 zebraquokka\n2012,Dragon"}
+    assert client.post("/cx/v1/documents", json=doc, headers=h).status_code == 201
+    got = client.get("/cx/v1/documents/launches", headers=h).json()
+    assert "year=2010; vehicle=Falcon 9 zebraquokka" in got["content"]
+    bad = client.post("/cx/v1/documents", json={**doc, "content_type": "application/zip"}, headers=h)
+    assert bad.status_code == 400
+
+
 def test_graph_endpoint(client, auth):
     spaces = client.get("/cx/v1/graph?space=company", headers=auth("random-bot")).json()["spaces"]
     assert [s["space_id"] for s in spaces] == ["company"]

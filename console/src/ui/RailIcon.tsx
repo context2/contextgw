@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The rail's icons on one 24px grid, in the text color, drawn at 20px with a 1.5px line (1.8 on the grid); the CSS gives the current and hovered item <RailGradient />.
+// The rail's and header's icons on one 24px grid, in the text color, drawn at 20px with a 1.5px line (1.8 on the grid); the CSS gives the current and hovered item <RailGradient />.
 import type { ReactNode } from 'react';
 
 const dot = (cx: number, cy: number) => <circle cx={cx} cy={cy} r="1.1" fill="currentColor" stroke="none" />;
@@ -20,12 +20,15 @@ const ART: Record<string, ReactNode> = {
   marketplace: <><path d="M4.5 10v9a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-9" /><path d="M3 8.5 5 4h14l2 4.5a2.25 2.25 0 0 1-4.5.3 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0A2.25 2.25 0 0 1 3 8.5z" /><path d="M10 20.5v-5h4v5" /></>,
   models: <><path d="M12 3.5 19.5 8v8L12 20.5 4.5 16V8z" /><path d="M4.8 8.2 12 12.4l7.2-4.2M12 12.4v8" /></>,
   settings: <><path d="M10.29 5.62 L10.62 3.31 L13.38 3.31 L13.71 5.62 L15.30 6.28 L17.17 4.88 L19.12 6.83 L17.72 8.70 L18.38 10.29 L20.69 10.62 L20.69 13.38 L18.38 13.71 L17.72 15.30 L19.12 17.17 L17.17 19.12 L15.30 17.72 L13.71 18.38 L13.38 20.69 L10.62 20.69 L10.29 18.38 L8.70 17.72 L6.83 19.12 L4.88 17.17 L6.28 15.30 L5.62 13.71 L3.31 13.38 L3.31 10.62 L5.62 10.29 L6.28 8.70 L4.88 6.83 L6.83 4.88 L8.70 6.28z" /><circle cx="12" cy="12" r="3" /></>,
+  docs: <><path d="M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2z" /><path d="M12 6.5v13M6.8 8.6h2.6M6.8 11.6h2.6M14.6 8.6h2.6M14.6 11.6h2.6" /></>,
+  moon: <path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.8v1.9M12 19.3v1.9M2.8 12h1.9M19.3 12h1.9M5.5 5.5l1.35 1.35M17.15 17.15l1.35 1.35M5.5 18.5l1.35-1.35M17.15 6.85l1.35-1.35" /></>,
   runtime: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
 };
 
-export function RailIcon({ name }: { name: string }) {
+export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
   return (
-    <svg className="rail-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+    <svg className="rail-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {ART[name]}
     </svg>

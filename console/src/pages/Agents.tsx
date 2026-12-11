@@ -1,7 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Button, Drawer, Group, Progress, RingProgress, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import {
+  ActionIcon, Anchor, Button, Drawer, Group, NumberInput, Progress, RingProgress, SegmentedControl, Skeleton, Stack, Text, TextInput, Tooltip,
+  UnstyledButton,
+} from '@mantine/core';
 import { Trash } from '../icons';
-import { useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { api, useApi, useLive } from '../api';
 import {
   type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Meta, Page, Summary, ViewSwitch, notify, relativeTime, useGo,
@@ -9,7 +12,7 @@ import {
 } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge } from '../ui/status';
+import { IdpBadge, StatusBadge } from '../ui/status';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
@@ -18,8 +21,13 @@ interface Agent {
   usage: { requests_today: number | null; tokens_per_day: number | null; tokens_remaining?: number; resets_at?: number };
   owners: { user: string | null; memories: Memory[] }[];
   source: 'idp' | null;
+  token_limit: number | null;
 }
-interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number }
+interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number }
+interface Access {
+  agent: string; groups: string[]; spaces: { space_id: string; name: string; read: boolean; write: boolean; documents: number }[];
+  search?: { error: string | null; results: { document_id: string; space_id: string; title: string; score: number }[] };
+}
 type Forget = { memory_id?: string; agent?: string; user?: string | null };
 
 export default function AgentsPage() {
@@ -57,7 +65,7 @@ export default function AgentsPage() {
 
   const columns: Column<Agent>[] = [
     { key: 'agent', title: 'Agent', sortable: true, render: (a) => (
-      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge />}</Group>
+      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}</Group>
     ) },
     { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
     { key: 'memories', title: 'Memories', sortable: true, align: 'right', render: (a) => <span className="tabular">{memories(a)}</span> },
@@ -129,7 +137,7 @@ export default function AgentsPage() {
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
                           <Orb name={a.agent} size={44} />
                           <Text fw={600} truncate>{a.agent}</Text>
-                          {a.source === 'idp' && <IdpBadge />}
+                          {a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}
                         </Group>
                         {!!q && (
                           <RingProgress size={52} thickness={5} sections={[{ value: pct, color: pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue' }]}
@@ -155,28 +163,21 @@ export default function AgentsPage() {
           <span className="dialog-head">
             <Orb name={selected.agent} size={38} />
             <span style={{ minWidth: 0 }}>
-              <Group gap={6} wrap="nowrap"><b>{selected.agent}</b>{selected.source === 'idp' && <IdpBadge />}</Group>
+              <Group gap={6} wrap="nowrap"><b>{selected.agent}</b>{selected.source === 'idp' && <IdpBadge name={data?.identity_provider} />}</Group>
               <small>{data?.memory_scope === 'user' ? 'Memories are shared per user' : 'Memories are kept per user it acts for'}</small>
             </span>
           </span>
         )}>
         {selected && (() => {
-          const q = selected.usage.tokens_per_day, used = usedOf(selected), total = memories(selected);
+          const used = usedOf(selected), total = memories(selected);
           return (
             <Stack gap="lg">
               <dl className="side-stats">
-                {([['Requests today', selected.usage.requests_today ?? 0], ['Tokens today', used], ['Memories', total], ['Users', selected.owners.length]] as const)
+                {([['Requests', selected.usage.requests_today ?? 0], ['Tokens', used], ['Memories', total], ['Users', selected.owners.length]] as const)
                   .map(([label, n]) => <div key={label}><dt>{label}</dt><dd className="tabular">{n.toLocaleString()}</dd></div>)}
               </dl>
-              {!!q && (
-                <section className="side-facet">
-                  <h3>Daily token quota</h3>
-                  <Progress value={Math.min(100, (used / q) * 100)} size="sm" color={used >= q ? 'red' : used >= q * 0.8 ? 'yellow' : 'blue'} />
-                  <p className="side-quiet" style={{ marginTop: 8 }}>
-                    {used.toLocaleString()} of {q.toLocaleString()} tokens used{selected.usage.resets_at ? `, resets ${relativeTime(new Date(selected.usage.resets_at * 1000).toISOString())}` : ''}
-                  </p>
-                </section>
-              )}
+              <TokenLimit key={selected.agent} agent={selected} fallback={data?.tokens_per_day ?? 0} used={used} onSaved={view.refresh} />
+              <AgentAccess key={`access-${selected.agent}`} agent={selected.agent} />
               {selected.owners.length === 0 ? (
                 <section className="side-facet">
                   <h3>Memories<span className="tabular">0</span></h3>
@@ -185,8 +186,8 @@ export default function AgentsPage() {
               ) : selected.owners.map((o) => (
                 <section key={o.user ?? '-'} className="side-facet">
                   <h3>
-                    {o.user ? `For ${o.user}` : 'Acting alone'}<span className="tabular">{o.memories.length}</span>
-                    <Button size="compact-xs" variant="default" className="btn-danger" ml="auto"
+                    {o.user ? `For ${o.user}` : 'On its own'}<span className="tabular">{o.memories.length}</span>
+                    <Button size="compact-xs" variant="subtle" color="gray" className="row-action-danger" ml="auto"
                       onClick={() => askForget({ agent: selected.agent, user: o.user }, `what ${selected.agent} remembers for ${o.user ?? 'itself'}`)}>
                       Forget all
                     </Button>
@@ -196,10 +197,10 @@ export default function AgentsPage() {
                       <li key={m.memory_id} className="side-memory">
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
-                          <Meta items={[relativeTime(m.last_updated), `Importance ${m.importance.toFixed(2)}`]} />
+                          <Meta items={[`Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`]} />
                         </div>
                         <Tooltip label="Forget">
-                          <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => forget({ memory_id: m.memory_id })}><Trash size={14} /></ActionIcon>
+                          <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => askForget({ memory_id: m.memory_id }, 'this memory')}><Trash size={14} /></ActionIcon>
                         </Tooltip>
                       </li>
                     ))}
@@ -212,5 +213,109 @@ export default function AgentsPage() {
       </Drawer>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
+  );
+}
+
+// The tokens one agent may receive per day: no limit by default, its own limit, or the gateway's default when one is set
+function TokenLimit({ agent, fallback, used, onSaved }: { agent: Agent; fallback: number; used: number; onSaved: () => void }) {
+  const own = agent.token_limit;
+  const quota = agent.usage.tokens_per_day;
+  const [mode, setMode] = useState<'none' | 'limit'>(own === null ? (fallback ? 'limit' : 'none') : own ? 'limit' : 'none');
+  const [amount, setAmount] = useState<number>(own || fallback || 100000);
+  const [busy, setBusy] = useState(false);
+  const save = async (tokens: number | null) => {
+    setBusy(true);
+    await notify(api('/admin/console/agents/limit', 'PUT', { agent: agent.agent, tokens_per_day: tokens }), 'Limit saved');
+    setBusy(false);
+    onSaved();
+  };
+  const changed = (mode === 'none' ? 0 : amount) !== (own ?? fallback);
+  return (
+    <section className="side-facet">
+      <h3>Daily token limit</h3>
+      <Stack gap="sm">
+        <SegmentedControl size="xs" value={mode} onChange={(v) => setMode(v as 'none' | 'limit')} aria-label="Daily token limit"
+          data={[{ value: 'none', label: 'No limit' }, { value: 'limit', label: 'Limit' }]} />
+        {mode === 'limit' && (
+          <NumberInput size="xs" min={1} step={1000} thousandSeparator label="Tokens per day" value={amount}
+            onChange={(v) => setAmount(Math.max(1, Number(v) || 1))} />
+        )}
+        {!!quota && (
+          <>
+            <Progress value={Math.min(100, (used / quota) * 100)} size="sm" color={used >= quota ? 'red' : used >= quota * 0.8 ? 'yellow' : 'blue'} />
+            <p className="side-quiet">
+              {used.toLocaleString()} of {quota.toLocaleString()} tokens used{agent.usage.resets_at ? `, resets ${relativeTime(new Date(agent.usage.resets_at * 1000).toISOString())}` : ''}
+            </p>
+          </>
+        )}
+        <p className="side-quiet">{own === null ? (fallback ? `Follows the gateway's default of ${fallback.toLocaleString()} tokens.` : 'No limit, the default.') : 'Set for this agent.'}</p>
+        <Group gap="xs">
+          <Button size="xs" loading={busy} disabled={!changed} onClick={() => save(mode === 'none' ? 0 : amount)}>Save</Button>
+          {own !== null && <Button size="xs" variant="subtle" color="gray" disabled={busy} onClick={() => save(null)}>Use the default</Button>}
+        </Group>
+      </Stack>
+    </section>
+  );
+}
+
+// What the agent may read and write with the groups its tokens carry, and a search run as the agent
+function AgentAccess({ agent }: { agent: string }) {
+  const [access, setAccess] = useState<Access | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<Access>('/admin/console/agents/access', 'POST', { agent }).then(setAccess, (e: Error) => setError(e.message));
+  }, [agent]);
+  const search = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    setBusy(true);
+    try {
+      setAccess(await api<Access>('/admin/console/agents/access', 'POST', { agent, query: query.trim() }));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
+  const readable = access?.spaces.filter((sp) => sp.read) ?? [];
+  return (
+    <section className="side-facet">
+      <h3>Access{access && <span className="tabular">{readable.length}</span>}</h3>
+      {error ? <p className="side-quiet">{error}</p> : !access ? <Skeleton height={80} /> : (
+        <Stack gap="sm">
+          <p className="side-quiet">
+            {access.groups.length ? `With the groups its tokens carry: ${access.groups.join(', ')}.` : 'Its tokens carry no groups; only grants naming it or everyone apply.'}
+          </p>
+          <ul className="side-list">
+            {access.spaces.map((sp) => (
+              <li key={sp.space_id}>
+                <span className="side-path">{sp.name}</span>
+                {sp.read && <span className="side-tokens tabular">{sp.documents.toLocaleString()} documents</span>}
+                <StatusBadge tone={sp.write ? 'success' : sp.read ? 'neutral' : 'danger'}>{sp.write ? 'Read and write' : sp.read ? 'Read' : 'No access'}</StatusBadge>
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={search}>
+            <Group gap="xs" wrap="nowrap" align="flex-end">
+              <TextInput size="xs" style={{ flex: 1 }} label={`Search as ${agent}`} placeholder="Try a question it might ask"
+                value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+              <Button size="xs" type="submit" variant="default" loading={busy} disabled={!query.trim()}>Search</Button>
+            </Group>
+          </form>
+          {access.search && (access.search.error ? <p className="side-quiet">{access.search.error}</p>
+            : access.search.results.length === 0 ? <p className="side-quiet">Nothing it may read matched.</p> : (
+              <ul className="side-list">
+                {access.search.results.map((r) => (
+                  <li key={`${r.space_id}/${r.document_id}`}>
+                    <span className="side-path">{r.title}<i aria-hidden="true">·</i>{r.space_id}</span>
+                    <span className="side-tokens tabular">{r.score.toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </Stack>
+      )}
+    </section>
   );
 }

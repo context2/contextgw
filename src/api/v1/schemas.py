@@ -91,7 +91,7 @@ class IngestRequest(Request):
     document_id: Text
     content: Text
     title: Plain | None = None
-    content_type: Literal["text/markdown", "text/plain"] = "text/markdown"
+    content_type: Literal["text/markdown", "text/plain", "text/csv", "text/html"] = "text/markdown"
     acl: Acl = Acl()
     metadata: dict = {}
 

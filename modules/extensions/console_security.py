@@ -78,7 +78,8 @@ def _apply(ctx: Context, s: dict) -> None:
     cfg = ctx.cfg
     rate_store = resolve_env(s.get("rate_store"))
     try:
-        limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"], cfg.user_rate_per_minute)
+        limiter = RateLimiter(s["rate_per_minute"], rate_store, s["tokens_per_day"], cfg.user_rate_per_minute,
+                              cfg.agent_tokens_per_day)
     except Exception as e:  # a missing extra, or a store it cannot reach
         raise ContextgwError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
     cfg.admin = list(s["admin"])  # who issues tokens is set in values.yaml only, never from the console

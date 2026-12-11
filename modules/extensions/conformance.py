@@ -280,7 +280,7 @@ components:
         content: {type: string, minLength: 1}
         title: {type: string}
         content_type:
-          enum: [text/markdown, text/plain]
+          enum: [text/markdown, text/plain, text/csv, text/html]
         acl:
           type: object
           properties:
