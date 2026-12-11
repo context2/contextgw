@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- Tokens expire after 1, 3, 6 or 12 months, or never; the gateway takes `ttl_hours` up to 8760, and 0 for no expiry.
+- Renew an agent's token from its page on Agents, choosing how long the new one lasts, as on the Tokens page.
+
+### Changed
+- The console runs on Mantine 9, with the newest fonts and Vite.
+- Buttons, inputs and chips share one 8px radius and consistent heights instead of pill shapes.
+- The token's permission cards are equal height and top aligned, wrapping from five across to one on phones.
+- Every table heading is set in the same uppercase mono, sortable or not.
+- Quality's scores sit in four equal tiles; a trace's span waterfall and segmented controls scroll inside themselves.
+- A space's versions list the newest first.
+
+### Fixed
+- The sidebar's icons, current page marker and group separators are centred in the rail.
+- Checked boxes show their tick in dark mode.
+- On phones: page actions sit under the description, filters are compact, tap targets are at least 40px tall,
+  stepper labels no longer clip, and long titles, sizes and install notes wrap instead of being cut off.
+- Section headings, list toolbars and Overview's panels line up with the page's content edge.
+- A duplicate key on Connect no longer logs a React warning.
+
 ## [0.2.9] - 2026-12-11
 
 ### Fixed
@@ -585,7 +607,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.2.9...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/context2/contextgw/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/context2/contextgw/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/context2/contextgw/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/context2/contextgw/compare/v0.2.6...v0.2.7
