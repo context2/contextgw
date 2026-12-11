@@ -8,7 +8,7 @@ import { routeHref } from '../ui/context';
 import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
 import { StatusBadge } from '../ui/status';
-import { SkeletonDetail } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 export default function DocumentView({ space, document }: { space: string; document: string }) {
   const path = `/admin/console/spaces/${encodeURIComponent(space)}/documents/${encodeURIComponent(document)}`;
@@ -58,7 +58,7 @@ export default function DocumentView({ space, document }: { space: string; docum
         </>
       )}>
       {view.error && <ErrorBlock error={view.error} />}
-      {!d && !view.error && <SkeletonDetail lines={10} />}
+      {!d && !view.error && <Loading />}
       {d && (
         <>
           <EntityHeader status={d.flags.length ? <StatusBadge tone="warning">Flagged</StatusBadge> : <StatusBadge tone="success">Indexed</StatusBadge>}

@@ -6,9 +6,9 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContex
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { AsciiField, AsciiSpinner, Scramble } from './ui/Ascii';
+import { AsciiField, Scramble } from './ui/Ascii';
 import { FlashBar, flash } from './ui/flash';
-import { SkeletonRows } from './ui/Skeletons';
+import { Loading } from './ui/Loading';
 
 export const useGo = () => useContext(Navigation);
 
@@ -229,12 +229,12 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 
 export function ListShell(props: {
   state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
-  toolbar?: ReactNode; children: ReactNode; skeleton?: ReactNode;
+  toolbar?: ReactNode; children: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = <><div className="ascii-loading"><AsciiSpinner /> loading</div>{props.skeleton ?? <SkeletonRows />}</>;
+  else if (loading) body = <Loading />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
   else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
   return (

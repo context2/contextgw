@@ -9,7 +9,7 @@ import {
 } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
-import { SkeletonRows } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 import { neverExpires } from '../ui/lifetimes';
 import { useRenewToken } from '../ui/RenewToken';
 
@@ -92,7 +92,7 @@ export function TokensSection() {
     <Section title="Tokens" description="Tokens issued here, with this gateway's key set or through your identity provider. A revoked token is refused on its next request."
       actions={<Button leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
       {view.error ? <ErrorBlock error={view.error} />
-        : !view.data ? <SkeletonRows rows={3} />
+        : !view.data ? <Loading compact />
           : !view.data.managed ? (
             <Alert color="gray" variant="light">Tokens come from your identity provider. Manage them there.</Alert>
           ) : (

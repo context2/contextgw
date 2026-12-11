@@ -252,8 +252,6 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/graph/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name, documents: DOCS[s.space_id].map((d) => ({ document_id: d.document_id, title: d.title, sections: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, tokens: 120 + i * 40, heading_path: [d.title, h] })) })) })),
     entities: [{ entity: 'Canary', documents: ['service-deployment', 'architecture'] }, { entity: 'Ledger worker', documents: ['incident-review-2026-11', 'architecture'] }, { entity: 'Refunds', documents: ['refund-policy', 'escalation'] }],
     links: [{ from: 'service-deployment', to: 'architecture' }, { from: 'incident-review-2026-11', to: 'service-deployment' }, { from: 'onboarding', to: 'travel-policy' }, { from: 'escalation', to: 'refund-policy' }] })],
-  ['GET', /^\/tables$/, () => ({ tables: [{ table: 'engineering__release_log', space_id: 'engineering', document_id: 'release-log', columns: [{ name: 'version', example: '0.2.7' }, { name: 'date', example: '2026-12-11' }, { name: 'owner', example: 'platform' }] }] })],
-  ['POST', /^\/tables\/(query|ask)$/, () => ({ columns: ['version', 'date', 'owner'], rows: [['0.2.7', '2026-12-11', 'platform'], ['0.2.6', '2026-12-11', 'platform'], ['0.2.5', '2026-12-11', 'identity']], truncated: false, sql: 'SELECT version, date, owner FROM engineering__release_log ORDER BY date DESC' })],
   ['POST', /^\/search$/, (b) => ({ results: RESULTS(String(b.query ?? '')) })],
 ];
 

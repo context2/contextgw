@@ -6,7 +6,7 @@ import { type Health, session, useApi } from '../api';
 import { CopyButton, ErrorBlock, Page, Section } from '../ui';
 import { StatusBadge } from '../ui/status';
 import { TokensSection } from './Tokens';
-import { SkeletonFacts } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 export default function Settings() {
   const health = useApi<Health>('/health');
@@ -18,7 +18,7 @@ export default function Settings() {
       {health.error && <ErrorBlock error={health.error} />}
 
       <Section title="Gateway">
-        {!h ? <SkeletonFacts rows={5} /> : (
+        {!h ? <Loading compact /> : (
           <div className="rows">
             <Row label="Status">
               <StatusBadge tone={h.status === 'ok' ? 'success' : 'warning'}>{h.status === 'ok' ? 'Healthy' : h.status}</StatusBadge>

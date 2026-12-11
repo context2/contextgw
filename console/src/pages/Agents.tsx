@@ -17,7 +17,6 @@ import { IdpBadge, PERMISSIONS, Permissions, StatusBadge } from '../ui/status';
 import { LifetimeField } from '../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS, neverExpires } from '../ui/lifetimes';
 import { useRenewToken } from '../ui/RenewToken';
-import { SkeletonAgentCards } from '../ui/Skeletons';
 
 interface Memory { memory_id: string; content: string; importance: number; last_updated: string | null }
 interface Agent {
@@ -140,7 +139,6 @@ function AgentList() {
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
-          skeleton={layout === 'table' ? undefined : <SkeletonAgentCards />}
           empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
           {layout === 'table' ? (
             <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => open(a.agent)} />

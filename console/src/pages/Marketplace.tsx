@@ -12,7 +12,7 @@ import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
 import { type Extra, ModuleButtons, ModuleNote, type ModuleActions, outdated, useModuleActions } from '../ui/moduleActions';
 import { ModulesPanel } from './Modules';
-import { SkeletonDetail } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 type Plugin = View['modules'][number];
 
@@ -118,7 +118,7 @@ export default function Marketplace({ id }: { id?: string }) {
     if (!plugin) {
       return (
         <Page title="Marketplace" crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: view.data || view.error ? id : '' }]}>
-          {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <SkeletonDetail />
+          {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading />
             : <ErrorBlock error={`There is no plugin called ${id}.`} />}
         </Page>
       );

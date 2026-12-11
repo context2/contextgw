@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { api, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
 import { Page, Section, notify, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
-import { SkeletonForm } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 const SOURCES: { type: SourceConfig['type']; label: string; description: string }[] = [
   { type: 'upload', label: 'Uploads', description: 'Files uploaded in the console.' },
@@ -117,7 +117,7 @@ export default function SpaceForm({ id }: { id?: string }) {
   const crumbs = id ? [{ label: 'Spaces', to: ['spaces'] as [string] }, { label: space?.name ?? (existing.error ? id : ''), to: ['spaces', id] as [string, string] }, { label: 'Edit' }]
     : [{ label: 'Spaces', to: ['spaces'] as [string] }, { label: 'New' }];
   if (id && existing.loading && !space) {
-    return <Page title="Edit space" crumbs={crumbs}><SkeletonForm sections={[3, 4]} /></Page>;
+    return <Page title="Edit space" crumbs={crumbs}><Loading /></Page>;
   }
 
   return (

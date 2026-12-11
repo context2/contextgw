@@ -19,7 +19,7 @@ import { StatusBadge } from '../ui/status';
 import { AddSource, CHUNKERS, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
 import { PluginIcon } from '../ui/PluginIcon';
-import { SkeletonDetail } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 type Doc = SpaceDetail['documents'][number];
 
@@ -98,7 +98,7 @@ export default function SpaceView({ id }: { id: string }) {
         </>
       }>
       {view.error && <ErrorBlock error={view.error} />}
-      {!space && !view.error && <SkeletonDetail />}
+      {!space && !view.error && <Loading />}
       {space && (
         <>
           {syncing && <Alert color="gray" variant="light">First sync in progress. Documents appear as soon as it finishes.</Alert>}

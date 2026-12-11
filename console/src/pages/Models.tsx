@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
 import { RestartBanner, SaveBar } from '../ui/restart';
-import { SkeletonForm } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 interface Models {
   llm_upstream: string | null;
@@ -54,7 +54,7 @@ export default function ModelsPage() {
 
   const description = 'The models the gateway uses to index, search and answer. Changes apply at once, except the embedding model.';
   if (!view.data || !d) {
-    return <Page title="Models" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <SkeletonForm sections={[4, 4, 2]} />}</Page>;
+    return <Page title="Models" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <Loading />}</Page>;
   }
   const m = view.data;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });

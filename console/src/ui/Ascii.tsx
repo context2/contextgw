@@ -78,18 +78,6 @@ export function AsciiField({ cols = 72, rows = 12, variant = 'wave', fps = 14, c
     aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 
-const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-
-export function AsciiSpinner({ label = 'Loading' }: { label?: string }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (still()) return;
-    const timer = window.setInterval(() => setI((n) => (n + 1) % SPIN.length), 80);
-    return () => window.clearInterval(timer);
-  }, []);
-  return <span className="ascii-spinner" role="status" aria-label={label}>{SPIN[i]}</span>;
-}
-
 // Text that resolves out of random characters when it first appears or changes
 export function Scramble({ text, duration = 520 }: { text: string; duration?: number }) {
   const [shown, setShown] = useState(text);
@@ -107,4 +95,29 @@ export function Scramble({ text, duration = 520 }: { text: string; duration?: nu
     return () => cancelAnimationFrame(raf);
   }, [text, duration]);
   return <span aria-label={text}><span aria-hidden="true">{shown}</span></span>;
+}
+
+// What a page shows while it loads: a request crossing to the gateway's answer, in characters
+const frameOfLoader = (t: number, label: string, compact: boolean): string => {
+  const step = Math.floor(t * 9);
+  const track = Array.from({ length: 30 }, (_, i) => ((i - step) % 6 + 6) % 6 === 0 ? '>' : '-').join('');
+  const fill = [':::', '=::', '==:', '===', '##=', '###'][Math.floor(t * 3) % 6];
+  const dots = '.'.repeat(Math.floor(t * 2) % 4).padEnd(3, ' ');
+  const eyes = Math.floor(t * 0.8) % 5 === 4 ? '-_-' : 'o_o';
+  if (compact) return `|${eyes}|${track}|${fill}|  ${label}${dots}`;
+  return [` .---.${' '.repeat(30)}.---.`, ` |${eyes}|${track}|${fill}|`, ` '---'${' '.repeat(30)}'---'`, '', `${' '.repeat(14)}${label}${dots}`].join('\n');
+};
+
+export function AsciiLoader({ label = 'loading context', compact = false }: { label?: string; compact?: boolean }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.textContent = frameOfLoader(0.3, label, compact);
+    if (still()) return;
+    const start = performance.now();
+    const timer = window.setInterval(() => { if (!document.hidden) el.textContent = frameOfLoader((performance.now() - start) / 1000 + 0.3, label, compact); }, 110);
+    return () => window.clearInterval(timer);
+  }, [label, compact]);
+  return <div className="ascii-loader" data-compact={compact || undefined} role="status" aria-label="Loading"><pre ref={ref} aria-hidden="true" /></div>;
 }

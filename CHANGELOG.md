@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.21] - 2026-12-12
+
+### Changed
+- Pages and panels in the console load with one ASCII animation, a request crossing to the gateway's answer, in
+  place of the grey placeholder shapes. Small figures still show a loading bar.
+
+### Removed
+- The Tables page of the console. The gateway's tables API and the `query_table` and `ask_table` calls are unchanged.
+
 ## [0.3.20] - 2026-12-12
 
 ### Changed
@@ -746,7 +755,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.20...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.21...HEAD
+[0.3.21]: https://github.com/context2/contextgw/compare/v0.3.20...v0.3.21
 [0.3.20]: https://github.com/context2/contextgw/compare/v0.3.19...v0.3.20
 [0.3.19]: https://github.com/context2/contextgw/compare/v0.3.18...v0.3.19
 [0.3.18]: https://github.com/context2/contextgw/compare/v0.3.17...v0.3.18

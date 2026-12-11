@@ -10,7 +10,6 @@ import { StatusBadge } from '../ui/status';
 import SpaceForm from './SpaceForm';
 import DocumentView from './DocumentView';
 import SpaceView from './SpaceView';
-import { SkeletonSpaceCards } from '../ui/Skeletons';
 
 const path = (id: string, action: string) => `/admin/spaces/${encodeURIComponent(id)}/${action}`;
 
@@ -113,7 +112,6 @@ function SpaceList() {
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         toolbar={<ViewSwitch value={view} onChange={setView} />}
-        skeleton={view === 'table' ? undefined : <SkeletonSpaceCards />}
         empty={{ art: 'spaces', title: 'No spaces yet',
           description: 'Create a space, add files or connectors, and choose who may read it.',
           action: <Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button> }}>

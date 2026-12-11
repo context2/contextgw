@@ -4,6 +4,7 @@ import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEf
 import { session } from './api';
 import SignIn from './pages/SignIn';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
+import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { AccountMenu, Brand, DocsLink, MobileMenu, Sidebar, ThemeToggle } from './ui/Shell';
 
@@ -22,7 +23,6 @@ const RuntimePage = lazy(() => import('./pages/Runtime'));
 const SearchPage = lazy(() => import('./pages/Search'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Spaces = lazy(() => import('./pages/Spaces'));
-const TablesPage = lazy(() => import('./pages/Tables'));
 const Traces = lazy(() => import('./pages/Traces'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
@@ -31,7 +31,6 @@ const PAGES: {
 }[] = [
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge' },
-  { id: 'tables', label: 'Tables', page: TablesPage, group: 'knowledge' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge' },
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents' },
   { id: 'agents', label: 'Agents', page: Agents, group: 'agents' },
@@ -186,7 +185,7 @@ function Console() {
           {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <main ref={anchor} className="main">
             <SectionContext.Provider value={entry.label}>
-              <Suspense fallback={<div className="page" aria-busy="true" />}>
+              <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
                 <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
               </Suspense>
             </SectionContext.Provider>

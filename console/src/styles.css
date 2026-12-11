@@ -589,46 +589,13 @@ body {
 .mrow-actions .mantine-Button-root { min-width: 112px; }
 .mrow-main { min-height: 68px; justify-content: center; }
 
-/* Loading: bones in the shape of what is coming, one solid tone a step off the card, breathing slowly together */
+/* Small loading bars inside a figure or a line: one solid tone a step off the card, breathing slowly together */
 :root { --bone: #ececef; }
 [data-mantine-color-scheme='dark'] { --bone: #1f1f24; }
 @keyframes bone-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 .mantine-Skeleton-root[data-visible]::before { background: transparent; }
 .mantine-Skeleton-root[data-visible]::after { background: var(--bone); animation: bone-breathe 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .mantine-Skeleton-root[data-visible]::after { animation: none; } }
-.skel-text { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
-.skel-row { display: flex; align-items: center; gap: 14px; }
-.skel-rows { border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
-.skel-rows > .skel-row { height: 56px; padding: 0 16px; }
-.skel-rows > .skel-row + .skel-row { border-top: 1px solid var(--app-border); }
-.skel-rows > .skel-head { height: 44px; }
-.section-body > .skel-rows, .section-body .skel-rows { border: 0; background: transparent; }
-.section-body > .skel-rows > .skel-row { padding: 0; }
-.skel-form { display: flex; flex-direction: column; gap: 24px; }
-.skel-section-head { flex-direction: column; align-items: flex-start; gap: 8px; padding-block: 16px !important; }
-.skel-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-@media (max-width: 900px) { .skel-fields { grid-template-columns: minmax(0, 1fr); } }
-.skel-field { display: flex; flex-direction: column; gap: 8px; }
-.skel-facts > .skel-fact { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr); align-items: center; gap: 16px; height: 44px; }
-.skel-facts > .skel-fact + .skel-fact { border-top: 1px solid var(--app-border); }
-.skel-chart { display: flex; flex-direction: column; gap: 10px; }
-.skel-bars { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 1px; border-bottom: 1px solid var(--app-border); }
-.skel-bars > * { flex: 1; }
-.skel-axis { display: flex; justify-content: space-between; }
-.skel-feed { display: flex; flex-direction: column; gap: 18px; }
-.skel-detail { display: flex; flex-direction: column; gap: 20px; }
-.skel-detail-head { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 20px; padding: 20px; }
-.skel-detail-head > .skel-text { flex: 0 1 260px; }
-.skel-detail-facts { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-left: auto; }
-.skel-detail-facts > .skel-text { flex: none; }
-.skel-detail-body { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
-.skel-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
-.skel-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
-.skel-card-top { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-.skel-card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--app-border); }
-.skel-path { display: flex; align-items: center; gap: 12px; }
-.skel-path > i { flex: 1; min-width: 24px; height: 2px; background: var(--bone); }
-.skel-net { cursor: default; }
 
 /* A document's chunks: each one a numbered block with its heading, size and id, and its text below */
 .chunks { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none;
@@ -642,7 +609,6 @@ body {
   font-size: 12.5px; line-height: 1.65; color: var(--mantine-color-text); }
 .chunk-spoiler .mantine-Spoiler-control { margin-left: 36px; font-size: 12px; color: var(--app-muted); }
 .chunk-spoiler .mantine-Spoiler-control:hover { color: var(--mantine-color-text); }
-.skel-card-foot-split > span { flex: 1; display: grid; place-items: center; height: 36px; }
 
 /* A table's pager: rows per page and the pages, one quiet row of 30px controls */
 .table-pager { display: flex; align-items: center; gap: 16px; }
@@ -709,8 +675,6 @@ body {
   font-family: var(--mantine-font-family-monospace); font-size: 11px; line-height: 1.15; letter-spacing: 0.02em;
   background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.ascii-loading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 12px; color: var(--app-muted); }
-.ascii-spinner { display: inline-block; width: 1ch; font-family: var(--mantine-font-family-monospace); color: var(--pi-from); }
 .eyebrow::after { content: '_'; margin-left: 2px; animation: caret 1.1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .eyebrow::after { animation: none; } }
@@ -812,7 +776,6 @@ svg[stroke='currentColor'] {
 
 .mantine-SegmentedControl-root { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
-.query-running { font-size: 11px; opacity: 0.9; }
 
 /* The token steps: no step indicator; the footer says which step it is, and the form is a two column grid with its action in a footer */
 .steps .mantine-Stepper-steps { display: none; }
@@ -824,7 +787,6 @@ svg[stroke='currentColor'] {
 .step-foot > span { font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-muted); }
 
 /* Loading shapes: square bars, like characters, and round marks only where the real thing is round */
-.skel .mantine-Skeleton-root:not([style*="1000px"]) { border-radius: 4px !important; }
 
 /* The token's permissions: one checkbox to a line, what it lets the agent do beneath */
 .perm-list { border: 1px solid var(--app-border); border-radius: var(--radius-control); }
@@ -840,3 +802,8 @@ svg[stroke='currentColor'] {
 .form-block + .form-block { padding-top: 24px; border-top: 1px solid var(--app-border); }
 .form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
 .token-form .step-foot { margin-top: 0; }
+
+/* Loading: the request crossing to the gateway's answer, drawn in characters */
+.ascii-loader { display: grid; place-items: center; padding: 56px 16px; }
+.ascii-loader[data-compact] { padding: 28px 16px; }
+.ascii-loader pre { margin: 0; white-space: pre; user-select: none; font-family: var(--mantine-font-family-monospace); font-size: 13px; line-height: 1.25; font-variant-ligatures: none; color: var(--app-muted); }

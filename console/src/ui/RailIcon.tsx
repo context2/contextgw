@@ -7,7 +7,6 @@ const dot = (cx: number, cy: number) => <circle cx={cx} cy={cy} r="1.1" fill="cu
 const ART: Record<string, ReactNode> = {
   overview: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></>,
   spaces: <><path d="M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2z" /><path d="M12 6.5v13" /></>,
-  tables: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="M3.5 10h17M3.5 14.8h17M10 10v9.5" /></>,
   graph: <><circle cx="6" cy="17.5" r="2.5" /><circle cx="18" cy="17.5" r="2.5" /><circle cx="12" cy="5.8" r="2.5" /><path d="m10.8 8-3.6 7.2M13.2 8l3.6 7.2M8.5 17.5h7" /></>,
   connect: <><path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3.8a5.5 5.5 0 0 1-11 0zM12 16.8v3.7" /></>,
   agents: <><rect x="4" y="8" width="16" height="12" rx="4" /><path d="M12 8V5M2 13v2M22 13v2M9.5 16.5h5" /><circle cx="12" cy="3.8" r="1.2" />{dot(9, 12.8)}{dot(15, 12.8)}</>,

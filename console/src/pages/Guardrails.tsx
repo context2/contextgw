@@ -12,7 +12,7 @@ import { routeHref } from '../ui/context';
 import { LayerFlow } from '../ui/LayerFlow';
 import { displayName } from '../ui/names';
 import { PluginIcon } from '../ui/PluginIcon';
-import { SkeletonCards } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 
 const LOCKED = new Set(['secrets-redaction']);  // the gateway refuses a chain without these
@@ -58,7 +58,7 @@ export default function Guardrails({ id }: { id?: string }) {
         ]} />
       )}
       {view.error && <ErrorBlock error={view.error} />}
-      {!view.data ? (!view.error && <SkeletonCards count={3} />) : tab === 'content' ? (
+      {!view.data ? (!view.error && <Loading />) : tab === 'content' ? (
         <Stack gap="xl">
         <Templates templates={view.data.templates ?? []} saved={saved} onApplied={view.reload} onTry={setTrying} />
         <Grid gap="xl" align="flex-start">

@@ -5,7 +5,7 @@ import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section } from '../ui';
 import { Orb } from '../ui/Orb';
 import { StatusBadge } from '../ui/status';
-import { SkeletonPath } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 interface Decision { space_id: string; allowed: boolean; reason: string; space_read: string[]; document_read: string[] }
 
@@ -51,7 +51,7 @@ export default function Access() {
           </Stack>
         </form>
       </Section>
-      {state.busy && <SkeletonPath />}
+      {state.busy && <Loading compact />}
       {state.error && <ErrorBlock error={state.error} />}
       {state.results?.map((r) => {
         const space = r.reason !== 'no read grant on the space';

@@ -7,7 +7,7 @@ import { ErrorBlock, Section, notify, useGo } from '../ui';
 import { displayName } from '../ui/names';
 import { spaceConfig } from './SpaceForm';
 import { PluginIcon } from '../ui/PluginIcon';
-import { SkeletonRows } from '../ui/Skeletons';
+import { Loading } from '../ui/Loading';
 
 const NONE: string[] = [];
 const LOCKED = ['secrets-redaction'];  // the gateway refuses to turn these off for a space
@@ -24,7 +24,7 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
   useEffect(() => { setOn(savedOn); setOff(savedOff); }, [savedOn, savedOff]);
 
   if (gateway.error) return <ErrorBlock error={gateway.error} />;
-  if (!gateway.data) return <SkeletonRows rows={3} mark={false} />;
+  if (!gateway.data) return <Loading compact />;
   const defaults = gateway.data.active;
   const available = gateway.data.available;
   const names = [...defaults, ...available.map((g) => g.name).filter((n) => !defaults.includes(n)),
