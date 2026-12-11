@@ -67,3 +67,35 @@ def test_push_copies_changes_and_deletions_but_never_caches(tmp_path):
     assert set(bucket.objects) == {"contextgw/data/console.yaml", "contextgw/modules/modules.json"}
     (tmp_path / "console.yaml").write_text("spaces: {a: {}}")
     assert mirror.push() == 1 and bucket.objects["contextgw/data/console.yaml"] == b"spaces: {a: {}}"
+
+
+def test_a_stalled_or_failing_request_is_retried_not_fatal(monkeypatch):
+    monkeypatch.setattr(blob.time, "sleep", lambda _: None)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if len(calls) == 1:
+            raise blob.httpx.ReadTimeout("stalled", request=request)
+        if len(calls) == 2:
+            return blob.httpx.Response(503)
+        return blob.httpx.Response(200, content=b"data")
+
+    bucket = blob.Bucket("https://acct.r2.cloudflarestorage.com/b", "k", "s")
+    bucket.http = blob.httpx.Client(transport=blob.httpx.MockTransport(handler))
+    assert bucket.get("contextgw/data/a.txt") == b"data" and len(calls) == 3
+
+
+def test_a_missing_object_is_not_retried(monkeypatch):
+    monkeypatch.setattr(blob.time, "sleep", lambda _: None)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return blob.httpx.Response(404)
+
+    bucket = blob.Bucket("https://acct.r2.cloudflarestorage.com/b", "k", "s")
+    bucket.http = blob.httpx.Client(transport=blob.httpx.MockTransport(handler))
+    with pytest.raises(blob.httpx.HTTPStatusError):
+        bucket.get("contextgw/data/a.txt")
+    assert len(calls) == 1

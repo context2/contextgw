@@ -27,6 +27,7 @@ ROOT = "contextgw"
 SKIP = ("cache",)  # under the data directory: downloads that come back by themselves
 INTERVAL = 5.0
 WORKERS = 16  # parallel downloads in `pull`: a module install is thousands of small files
+ATTEMPTS = 5  # per request: one stalled read among thousands must not stop the gateway starting
 NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
 
 
@@ -45,11 +46,20 @@ class Bucket:
     def _send(self, method: str, key: str = "", query: dict | None = None, body: bytes = b"") -> httpx.Response:
         path = quote(f"/{self.bucket}/{key}" if key else f"/{self.bucket}", safe="/~")
         query = canonical(query or {})
-        headers = sign(method, self.host, path, query, body, self.access_key, self.secret_key, self.region)
-        response = self.http.request(method, self.endpoint + path + (f"?{query}" if query else ""), content=body,
-                                     headers=headers)
-        response.raise_for_status()
-        return response
+        for attempt in range(ATTEMPTS):
+            headers = sign(method, self.host, path, query, body, self.access_key, self.secret_key, self.region)
+            try:
+                response = self.http.request(method, self.endpoint + path + (f"?{query}" if query else ""),
+                                             content=body, headers=headers)
+                response.raise_for_status()
+                return response
+            except httpx.HTTPError as e:  # S3 GET, PUT and DELETE are idempotent, so a retry is safe
+                status = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else None
+                if (status is not None and status < 500 and status != 429) or attempt == ATTEMPTS - 1:
+                    raise
+                print(f"blob: {method} {key or self.bucket}: {type(e).__name__}, retrying", file=sys.stderr, flush=True)
+                time.sleep(2 ** attempt)
+        raise AssertionError("unreachable")
 
     def list(self, prefix: str) -> dict[str, int]:
         """Key -> size for every object under `prefix`."""

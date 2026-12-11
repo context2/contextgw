@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-11
+
+### Fixed
+- A gateway that keeps its data in a bucket starts even when a download from the bucket stalls or fails for a moment:
+  each request is retried, with backoff, instead of one timeout among thousands of files stopping the start.
+
 ## [0.3.2] - 2026-12-11
 
 ### Fixed
@@ -632,7 +638,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/context2/contextgw/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/context2/contextgw/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/context2/contextgw/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/context2/contextgw/compare/v0.2.9...v0.3.0
