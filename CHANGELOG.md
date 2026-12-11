@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.23] - 2026-12-12
+
+### Changed
+- The console's loading animation is a large field of drifting characters in the accent gradient, with its label
+  centred beneath, in the middle of the space the page will fill. It replaces the request fanning out to the layers.
+
 ## [0.3.22] - 2026-12-12
 
 ### Fixed
@@ -764,7 +770,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.22...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.23...HEAD
+[0.3.23]: https://github.com/context2/contextgw/compare/v0.3.22...v0.3.23
 [0.3.22]: https://github.com/context2/contextgw/compare/v0.3.21...v0.3.22
 [0.3.21]: https://github.com/context2/contextgw/compare/v0.3.20...v0.3.21
 [0.3.20]: https://github.com/context2/contextgw/compare/v0.3.19...v0.3.20

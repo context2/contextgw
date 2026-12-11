@@ -97,59 +97,12 @@ export function Scramble({ text, duration = 520 }: { text: string; duration?: nu
   return <span aria-label={text}><span aria-hidden="true">{shown}</span></span>;
 }
 
-// What a page shows while it loads: a request fanning out to the gateway's layers, one after another, in characters
-const LAYERS = ['identity', 'authorization', 'request limits', 'content'];
-const ROWS = [0, 2, 4, 6];
-const FORK = 18, BRANCH = 9;
-
-const fan = (t: number): string => {
-  const width = FORK + BRANCH + 21;
-  const grid = Array.from({ length: 7 }, () => Array<string>(width).fill(' '));
-  const put = (x: number, y: number, text: string) => { for (let i = 0; i < text.length; i++) grid[y][x + i] = text[i]; };
-  const cycle = 1.7, active = Math.floor(t / cycle) % LAYERS.length, local = (t % cycle) / cycle;
-  put(1, 3, '[ request ]');
-  for (let x = 12; x < FORK; x++) grid[3][x] = '-';
-  for (let y = 0; y <= 6; y++) grid[y][FORK] = '|';
-  grid[3][FORK] = '+';
-  const path: [number, number][] = [];
-  for (let x = 12; x < FORK; x++) path.push([x, 3]);
-  const row = ROWS[active];
-  for (let y = 3; y !== row; y += row > 3 ? 1 : -1) path.push([FORK, y + (row > 3 ? 1 : -1)]);
-  if (row === 3) path.push([FORK, 3]);
-  for (let x = FORK + 1; x < FORK + 1 + BRANCH; x++) path.push([x, row]);
-  const at = Math.min(path.length - 1, Math.floor(local * 1.25 * path.length));
-  LAYERS.forEach((name, i) => {
-    const y = ROWS[i];
-    put(FORK + 1, y, '-'.repeat(BRANCH - 1) + '>');
-    const lit = i === active && local * 1.25 * path.length >= path.length - 1;
-    const body = name.padEnd(16);
-    put(FORK + BRANCH + 1, y, lit ? `[#${body}#]` : `[ ${body} ]`);
-  });
-  for (let i = 0; i <= at; i++) if (i < at) grid[path[i][1]][path[i][0]] = '=';
-  grid[path[at][1]][path[at][0]] = '@';
-  return grid.map((r) => r.join('').trimEnd()).join('\n');
-};
-
-const frameOfLoader = (t: number, label: string, compact: boolean): string => {
-  const dots = '.'.repeat(Math.floor(t * 2) % 4).padEnd(3, ' ');
-  if (compact) {
-    const step = Math.floor(t * 9);
-    const track = Array.from({ length: 30 }, (_, i) => ((i - step) % 6 + 6) % 6 === 0 ? '>' : '-').join('');
-    return `[ request ]${track}[ ${['identity', 'authorization', 'limits', 'content'][Math.floor(t * 1.2) % 4].padEnd(13)} ]  ${label}${dots}`;
-  }
-  return `${fan(t)}\n\n${' '.repeat(18)}${label}${dots}`;
-};
-
-export function AsciiLoader({ label = 'checking every layer', compact = false }: { label?: string; compact?: boolean }) {
-  const ref = useRef<HTMLPreElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.textContent = frameOfLoader(0.3, label, compact);
-    if (still()) return;
-    const start = performance.now();
-    const timer = window.setInterval(() => { if (!document.hidden) el.textContent = frameOfLoader((performance.now() - start) / 1000 + 0.3, label, compact); }, 110);
-    return () => window.clearInterval(timer);
-  }, [label, compact]);
-  return <div className="ascii-loader" data-compact={compact || undefined} role="status" aria-label="Loading"><pre ref={ref} aria-hidden="true" /></div>;
+// What a page shows while it loads: a field of drifting characters with its label beneath, centred where the page will be
+export function AsciiLoader({ label = 'loading context', compact = false }: { label?: string; compact?: boolean }) {
+  return (
+    <div className="ascii-loader" data-compact={compact || undefined} role="status" aria-label="Loading">
+      <AsciiField cols={compact ? 44 : 76} rows={compact ? 4 : 13} variant="flow" fps={14} />
+      <span className="ascii-loader-label">{label}</span>
+    </div>
+  );
 }

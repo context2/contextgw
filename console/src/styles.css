@@ -805,10 +805,12 @@ svg[stroke='currentColor'] {
 .form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
 .token-form .step-foot { margin-top: 0; }
 
-/* Loading: the request crossing to the gateway's answer, drawn in characters */
-.ascii-loader { display: grid; place-items: center; padding: 56px 16px; }
-.ascii-loader[data-compact] { padding: 28px 16px; }
-.ascii-loader pre { margin: 0; white-space: pre; user-select: none; font-family: var(--mantine-font-family-monospace); font-size: 13px; line-height: 1.25; font-variant-ligatures: none; color: var(--app-muted); }
-
-/* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
-.page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }
+/* Loading: a drifting field of characters in the accent gradient, its label beneath, centred in the space the page will fill */
+.ascii-loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: min(62vh, 560px); padding: 32px 16px; text-align: center; }
+.ascii-loader[data-compact] { min-height: 0; padding: 28px 16px; gap: 12px; }
+.ascii-loader .ascii-field { max-width: 100%; font-size: 14px; line-height: 1.2; text-align: left; }
+.ascii-loader[data-compact] .ascii-field { font-size: 11px; }
+.ascii-loader-label { font-family: var(--mantine-font-family-monospace); font-size: 13px; letter-spacing: 0.04em; color: var(--app-muted); }
+.ascii-loader-label::after { content: ''; display: inline-block; width: 3ch; text-align: left; animation: loader-dots 1.2s steps(1) infinite; }
+@keyframes loader-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+@media (prefers-reduced-motion: reduce) { .ascii-loader-label::after { animation: none; content: '...'; } }
