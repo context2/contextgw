@@ -33,8 +33,8 @@ const SCENES: Partial<Record<string, Scene>> = {
   Tables: (t) => {
     const row = tick(t, 1.6) % 3;
     const rows = [['0.2.7', '12-11', 'platform'], ['0.2.6', '12-11', 'platform'], ['0.2.5', '12-11', 'identity']];
-    return ['+-------+-------+----------+', '| ver   | date  | owner    |', '+-------+-------+----------+',
-      ...rows.map((r, i) => `${i === row ? '>' : ' '}| ${r[0].padEnd(5)} | ${r[1]} | ${r[2].padEnd(8)} |${i === row ? '<' : ' '}`), '+-------+-------+----------+'];
+    return ['| ver   | date  | owner    |', '+-------+-------+----------+',
+      ...rows.map((r, i) => `${i === row ? '>' : ' '}| ${r[0].padEnd(5)} | ${r[1]} | ${r[2].padEnd(8)} |${i === row ? '<' : ' '}`)];
   },
   Graph: (t) => {
     const n = tick(t, 2) % 4;

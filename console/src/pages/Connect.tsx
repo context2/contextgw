@@ -103,11 +103,11 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
 
   return (
     <Stack gap="lg">
-      <Stepper active={step} size="sm" allowNextStepsSelect={false} onStepClick={(n) => n < step && setStep(n)}>
+      <Stepper className="steps" active={step} size="sm" allowNextStepsSelect={false} onStepClick={(n) => n < step && setStep(n)}>
         <Stepper.Step label="Agent" description="Who it is">
           <form onSubmit={(e) => { e.preventDefault(); next(); }}>
-            <Stack gap="md" mt="md">
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="lg" style={{ alignItems: 'start' }}>
+            <Stack gap="md" mt="lg">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
                 <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
                   description="Grant it on a space as agent:<name>" error={tried && problems.subject}
                   onChange={(e) => setSubject(e.currentTarget.value.trim())} />
@@ -129,7 +129,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
                   Issued by your identity provider: the agent is created as an agent identity there, and the provider sets how long its token lasts.
                 </Text>
               )}
-              <Group><Button type="submit">Next: permissions</Button></Group>
+              <div className="step-foot"><span>Step 1 of 2</span><Button type="submit" rightSection={<span aria-hidden="true">{'->'}</span>}>Next: permissions</Button></div>
             </Stack>
           </form>
         </Stepper.Step>
@@ -183,10 +183,10 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
                 </Stack>
               </div>
             </SimpleGrid>
-            <Group>
+            <div className="step-foot">
               <Button variant="default" onClick={() => setStep(0)}>Back</Button>
               <Button loading={busy} leftSection={<KeyRound size={14} />} onClick={issue}>Issue token</Button>
-            </Group>
+            </div>
           </Stack>
         </Stepper.Step>
         <Stepper.Completed>
