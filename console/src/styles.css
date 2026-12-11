@@ -858,17 +858,15 @@ svg[stroke='currentColor'] {
 .skel .mantine-Skeleton-root:not([style*="1000px"]) { border-radius: 4px !important; }
 .skel-wb .wb-side, .skel-wb .wb-main { min-height: 220px; }
 
-/* The token's permissions: one checkbox to a line, what it lets the agent do beneath, the calls it opens on the right */
+/* The token's permissions: one checkbox to a line, what it lets the agent do beneath */
 .perm-list { border: 1px solid var(--app-border); border-radius: var(--radius-control); }
-.perm-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 14px 16px; }
+.perm-row { padding: 14px 16px; }
 .perm-row + .perm-row { border-top: 1px solid var(--app-border); }
 .perm-row[data-disabled] { opacity: 0.5; }
 .perm-row .mantine-Checkbox-root { flex: 1; min-width: 0; }
 .perm-row .mantine-Checkbox-label { font-size: 14px; font-weight: 600; color: var(--app-title); }
 .perm-row .mantine-Checkbox-description { margin-top: 2px; font-size: 13px; line-height: 1.5; }
-.perm-ops { flex: 0 1 300px; min-width: 0; padding-top: 2px; background: transparent; font-size: 12px; line-height: 1.7; text-align: right; color: var(--app-muted); }
-@media (max-width: 800px) { .perm-row { flex-direction: column; gap: 8px; } .perm-ops { flex: none; padding-left: 28px; text-align: left; } }
-.step-foot > .step-now {  text-transform: none; letter-spacing: 0; font-family: var(--mantine-font-family-monospace); font-size: 13px; color: var(--app-title); }
+@media (max-width: 800px) { .perm-row { flex-direction: column; gap: 8px; } .step-foot > .step-now {  text-transform: none; letter-spacing: 0; font-family: var(--mantine-font-family-monospace); font-size: 13px; color: var(--app-title); }
 
 /* The token form on one page: two blocks, each headed by its number and name, and the action in a footer */
 .token-form { display: flex; flex-direction: column; gap: 28px; }

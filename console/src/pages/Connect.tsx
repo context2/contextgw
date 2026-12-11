@@ -52,12 +52,12 @@ export default function Connect() {
 }
 
 // What each permission lets an agent do, shown on the token's permissions step
-const GRANTS: { value: string; label: string; text: string; ops: string[] }[] = [
-  { value: 'cx:search', label: 'Search', text: 'Find ranked, cited passages in the spaces it may read.', ops: ['search', 'augment', 'list_spaces'] },
-  { value: 'cx:read', label: 'Read', text: 'Everything Search does, plus whole documents, the graph, tables and its memories.', ops: ['fetch_document', 'get_related', 'graph', 'query_table', 'recall'] },
-  { value: 'cx:write', label: 'Write', text: 'Push and delete documents in spaces it may write to, and keep memories.', ops: ['ingest', 'delete_document', 'remember', 'forget'] },
-  { value: 'cx:spaces', label: 'Create spaces', text: 'Create spaces, and connect, change, sync and remove their sources.', ops: ['create_space', 'connect_source', 'update_source', 'sync_space'] },
-  { value: 'cx:*', label: 'All (*)', text: 'Every permission above, and admin operations when its groups make it an admin.', ops: ['*'] },
+const GRANTS: { value: string; label: string; text: string }[] = [
+  { value: 'cx:search', label: 'Search', text: 'Find ranked, cited passages in the spaces it may read.' },
+  { value: 'cx:read', label: 'Read', text: 'Everything Search does, plus whole documents, the graph, tables and its memories.' },
+  { value: 'cx:write', label: 'Write', text: 'Push and delete documents in spaces it may write to, and keep memories.' },
+  { value: 'cx:spaces', label: 'Create spaces', text: 'Create spaces, and connect, change, sync and remove their sources.' },
+  { value: 'cx:*', label: 'All (*)', text: 'Every permission above, and admin operations when its groups make it an admin.' },
 ];
 const PRESETS: { label: string; scopes: string[] }[] = [
   { label: 'Read only', scopes: ['cx:search', 'cx:read'] }, { label: 'Read and write', scopes: ['cx:search', 'cx:read', 'cx:write'] },
@@ -163,7 +163,6 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
               return (
                 <div key={g.value} className="perm-row" data-disabled={off || undefined}>
                   <Checkbox value={g.value} disabled={off} label={g.label} description={g.text} />
-                  <code className="perm-ops">{g.ops.join('  ')}</code>
                 </div>
               );
             })}

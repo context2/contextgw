@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.18] - 2026-12-12
+
+### Changed
+- A token's permissions on the Connect page no longer list the calls each one opens, such as `search` and `list_spaces`.
+
 ## [0.3.17] - 2026-12-12
 
 ### Changed
@@ -730,7 +735,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.17...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.18...HEAD
+[0.3.18]: https://github.com/context2/contextgw/compare/v0.3.17...v0.3.18
 [0.3.17]: https://github.com/context2/contextgw/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/context2/contextgw/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/context2/contextgw/compare/v0.3.14...v0.3.15
