@@ -343,7 +343,11 @@ body {
 :root { --pi-bg: #edf2ff; --pi-edge: #d3ddf5; --pi-ink: #10245c; --pi-gold: #d97706; --pi-from: #1735f4; --pi-mid: #0284c7; --pi-to: #059669; }
 [data-mantine-color-scheme='dark'] { --pi-bg: #14161c; --pi-edge: #2a3142; --pi-ink: #ffffff; --pi-gold: #ffd166; --pi-from: #2f55ff; --pi-mid: #2fb7e8; --pi-to: #5ff2b0; }
 .pi { display: inline-grid; place-items: center; flex-shrink: 0; background: var(--pi-bg); box-shadow: inset 0 0 0 1px var(--pi-edge); }
-.pi-art [stroke='url(#pi-line)'] { stroke: var(--pi-line); }
+.pi-ascii { margin: 0; white-space: pre; user-select: none; font-family: var(--mantine-font-family-monospace); font-weight: 700; line-height: 1.05; letter-spacing: 0;
+  background: linear-gradient(110deg, var(--pi-from) 0%, var(--pi-mid) 38%, var(--pi-gold) 50%, var(--pi-to) 62%, var(--pi-from) 100%) 0 0 / 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: pi-sweep 4.5s linear infinite; }
+@keyframes pi-sweep { to { background-position: -260% 0; } }
+@media (prefers-reduced-motion: reduce) { .pi-ascii { animation: none; } }
 .tile-icon { display: contents; }
 
 /* Guardrail layers: lines fan from the request to each layer, on a dark ground in both schemes */

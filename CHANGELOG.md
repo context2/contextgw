@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-12
+
+### Changed
+- The console draws its guardrail, plugin and file icons in characters, with a light sweeping across them, to match
+  the rest of its ASCII look. Vendor marks are unchanged.
+
 ## [0.3.5] - 2026-12-12
 
 ### Changed
@@ -652,7 +658,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/context2/contextgw/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/context2/contextgw/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/context2/contextgw/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/context2/contextgw/compare/v0.3.2...v0.3.3
