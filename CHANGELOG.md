@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-12
+
+### Added
+- A token's lifetime in the console can be any length: choose Custom and give hours, days or months, up to the
+  gateway's limit of a year. It applies when issuing, renewing and reissuing a token.
+
 ## [0.3.14] - 2026-12-12
 
 ### Removed
@@ -709,7 +715,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.14...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.15...HEAD
+[0.3.15]: https://github.com/context2/contextgw/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/context2/contextgw/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/context2/contextgw/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/context2/contextgw/compare/v0.3.11...v0.3.12

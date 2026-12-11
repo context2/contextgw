@@ -14,7 +14,8 @@ import {
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, PERMISSIONS, Permissions, StatusBadge } from '../ui/status';
-import { DEFAULT_LIFETIME, LIFETIMES, neverExpires } from '../ui/lifetimes';
+import { LifetimeField } from '../ui/LifetimeField';
+import { DEFAULT_LIFETIME, MAX_HOURS, neverExpires } from '../ui/lifetimes';
 import { useRenewToken } from '../ui/RenewToken';
 import { SkeletonAgentCards } from '../ui/Skeletons';
 
@@ -469,9 +470,8 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
           </Checkbox.Group>
           <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
             description="Spaces that grant group:<name> become readable" />
-          <Select label="New token expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} maw={240}
-            description="For a token issued by this gateway" />
-          <Group><Button loading={busy} disabled={!changed || !base.editable} onClick={save}>Save and reissue token</Button></Group>
+          <LifetimeField label="New token expires after" value={hours} onChange={setHours} maw={300} description="For a token issued by this gateway" />
+          <Group><Button loading={busy} disabled={!changed || !base.editable || Number(hours) > MAX_HOURS} onClick={save}>Save and reissue token</Button></Group>
           {issued?.token && (
             <Stack gap="sm">
               <Alert color="blue" variant="light" title={`New token for ${agent}`}>

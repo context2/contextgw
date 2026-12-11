@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Select, Text } from '@mantine/core';
+import { Alert, Button, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, session } from '../api';
 import { KeyRound } from '../icons';
 import { CodeBlock, Dialog, notify } from '../ui';
-import { DEFAULT_LIFETIME, LIFETIMES } from './lifetimes';
+import { LifetimeField } from './LifetimeField';
+import { DEFAULT_LIFETIME, MAX_HOURS } from './lifetimes';
 
 export interface Renewable { id: string; subject: string; source?: 'idp' }
 interface Made { token: string; id: string; subject: string; expires_in: number }
@@ -35,7 +36,7 @@ export function useRenewToken(onRenewed: () => void) {
         footer={(
           <>
             <Button variant="default" disabled={busy} onClick={() => setRenewing(null)}>Cancel</Button>
-            <Button loading={busy} onClick={() => renewing && renew(renewing)}>Renew</Button>
+            <Button loading={busy} disabled={Number(hours) > MAX_HOURS} onClick={() => renewing && renew(renewing)}>Renew</Button>
           </>
         )}>
         {renewing?.source === 'idp' ? (
@@ -46,7 +47,7 @@ export function useRenewToken(onRenewed: () => void) {
         ) : (
           <>
             <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
-            <Select label="Expires after" value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} allowDeselect={false} />
+            <LifetimeField label="Expires after" value={hours} onChange={setHours} />
           </>
         )}
       </Dialog>

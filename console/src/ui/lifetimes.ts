@@ -6,6 +6,7 @@ export const LIFETIMES = [
   { value: '8760', label: '12 months' }, { value: '0', label: 'Never expires' },
 ];
 export const DEFAULT_LIFETIME = '720';
+export const MAX_HOURS = 8760;  // the longest the gateway issues for, a year; a longer ask is refused
 
 // A token issued to never expire still carries an expiry, a century out
 export const neverExpires = (t: { issued_at: number; expires_at: number | null }) =>

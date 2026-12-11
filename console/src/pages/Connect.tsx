@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Alert, Button, Checkbox, Code, Group, NumberInput, Select, SimpleGrid, Stack, Stepper, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Stepper, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, KeyRound, Network } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
@@ -7,7 +7,8 @@ import { TbApi } from 'react-icons/tb';
 import { api, useApi } from '../api';
 import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
-import { DEFAULT_LIFETIME, LIFETIMES } from '../ui/lifetimes';
+import { LifetimeField } from '../ui/LifetimeField';
+import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null; source?: 'idp' };
 const BELOW = ['label', 'input', 'description', 'error'] as const;
@@ -120,8 +121,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
                     onChange={(e) => setAct(e.currentTarget.value.trim())} />
                 )}
                 {!viaIdp && (
-                  <Select label="Expires after" inputWrapperOrder={[...BELOW]} value={hours} onChange={(v) => v && setHours(v)} data={LIFETIMES} allowDeselect={false}
-                    description="Issue a new one when it expires" />
+                  <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Issue a new one when it expires" />
                 )}
               </SimpleGrid>
               {viaIdp && (
@@ -185,7 +185,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
             </SimpleGrid>
             <div className="step-foot">
               <Button variant="default" onClick={() => setStep(0)}>Back</Button>
-              <Button loading={busy} leftSection={<KeyRound size={14} />} onClick={issue}>Issue token</Button>
+              <Button loading={busy} disabled={Number(hours) > MAX_HOURS} leftSection={<KeyRound size={14} />} onClick={issue}>Issue token</Button>
             </div>
           </Stack>
         </Stepper.Step>
