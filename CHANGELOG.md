@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.28] - 2026-12-12
+
+### Changed
+- The console loads with the Context Gateway mark as an SVG: its two circles start grey and apart, draw together and
+  take the gateway's blue and green, and the lens where they meet lights last. It replaces the flame.
+
 ## [0.3.27] - 2026-12-12
 
 ### Changed
@@ -797,7 +803,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.27...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.28...HEAD
+[0.3.28]: https://github.com/context2/contextgw/compare/v0.3.27...v0.3.28
 [0.3.27]: https://github.com/context2/contextgw/compare/v0.3.26...v0.3.27
 [0.3.26]: https://github.com/context2/contextgw/compare/v0.3.25...v0.3.26
 [0.3.25]: https://github.com/context2/contextgw/compare/v0.3.24...v0.3.25

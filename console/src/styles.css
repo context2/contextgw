@@ -803,14 +803,33 @@ svg[stroke='currentColor'] {
 .form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
 .token-form .step-foot { margin-top: 0; }
 
-/* Loading: a small flame of characters in the accent gradient, centred in the space the page will fill */
-.ascii-loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: min(62vh, 560px); padding: 32px 16px; text-align: center; }
-.ascii-loader[data-compact] { min-height: 0; padding: 28px 16px; gap: 12px; }
-.ascii-loader .ascii-field { max-width: 100%; font-size: 14px; line-height: 1.1; text-align: left; }
-.ascii-loader[data-compact] .ascii-field { font-size: 11px; }
+/* Loading: the mark's two circles start grey and apart, come together, and take the gateway's blue and green; the lens
+   where they meet lights last */
+.mark-loader { display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
+.mark-loader[data-compact] { min-height: 0; padding: 28px 16px; }
+.mark-loader svg { overflow: visible; }
+.mark-agent, .mark-user, .mark-lens { fill: var(--app-muted); opacity: 0.35; animation-duration: 2.6s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.mark-agent { animation-name: mark-agent; }
+.mark-user { animation-name: mark-user; }
+.mark-lens { fill: var(--nav-strong); opacity: 0; animation-name: mark-lens; }
+@keyframes mark-agent {
+  0%, 12% { transform: translateX(-4.4px); fill: var(--app-muted); opacity: 0.35; }
+  48%, 78% { transform: translateX(0); fill: #0044f4; opacity: 1; }
+  100% { transform: translateX(-4.4px); fill: var(--app-muted); opacity: 0.35; }
+}
+@keyframes mark-user {
+  0%, 12% { transform: translateX(4.4px); fill: var(--app-muted); opacity: 0.35; }
+  48%, 78% { transform: translateX(0); fill: #00fabe; opacity: 1; }
+  100% { transform: translateX(4.4px); fill: var(--app-muted); opacity: 0.35; }
+}
+@keyframes mark-lens { 0%, 45% { opacity: 0; } 60%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mark-agent, .mark-user, .mark-lens { animation: none; }
+  .mark-agent { fill: #0044f4; opacity: 1; } .mark-user { fill: #00fabe; opacity: 1; } .mark-lens { opacity: 1; }
+}
 /* While a page's code loads, the animation takes the whole content area and sits in its middle */
 .page[aria-busy='true'] { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding-block: 0; }
-.page[aria-busy='true'] > .ascii-loader { flex: 1; min-height: 0; }
+.page[aria-busy='true'] > .mark-loader { flex: 1; min-height: 0; }
 
 /* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
 .page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }

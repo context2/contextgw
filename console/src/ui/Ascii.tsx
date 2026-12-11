@@ -5,37 +5,14 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 const RAMP = ' .·:-=+*#%';
 const NOISE = '!<>-_\\/[]{}=+*^?#:.';
 
-export type AsciiVariant = 'wave' | 'rain' | 'pulse' | 'flow' | 'scan' | 'stars' | 'bars' | 'ripple' | 'fire';
+export type AsciiVariant = 'wave' | 'rain' | 'pulse' | 'flow' | 'scan' | 'stars' | 'bars' | 'ripple';
 
 function still(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-// A small flame: wide at the foot, tapering and licking sideways as it climbs, hottest at its core
-const FLAME = ' .:^*x$#@';
-function fire(cols: number, rows: number, t: number): string {
-  const lines: string[] = [];
-  const mid = (cols - 1) / 2;
-  for (let y = 0; y < rows; y++) {
-    const up = (rows - 1 - y) / rows;  // 0 at the foot, 1 at the tip
-    const sway = (Math.sin(up * 6 - t * 5) * 1.6 + Math.sin(up * 2.7 - t * 2.1) * 1.2) * up ** 1.4;
-    let line = '';
-    for (let x = 0; x < cols; x++) {
-      const tongue = 0.78 + 0.32 * ((Math.sin(x * 1.1 + t * 7 - up * 6) + Math.sin(x * 0.45 - t * 4.3 + up * 4) + 2) / 4);
-      const reach = (cols * 0.44 * Math.sqrt(1 - up) * (1 - 0.35 * up * up) + 0.3) * tongue * (up < 0.12 ? 0.88 + up : 1);
-      const off = Math.abs(x - mid - sway) / reach;
-      const flicker = (Math.sin(x * 1.3 + t * 9 - up * 8) + Math.sin(x * 0.7 - t * 6.5 + up * 5) + 2) / 4;
-      const heat = Math.max(0, 1 - off * off) ** 0.8 * (1 - up * 0.5) * (0.62 + 0.38 * flicker);
-      line += FLAME[Math.max(0, Math.min(FLAME.length - 1, Math.floor(heat * FLAME.length * 1.1)))];
-    }
-    lines.push(line);
-  }
-  return lines.join('\n');
-}
-
 // One frame of a field: each cell picks a character from the ramp by a value between 0 and 1
 function frame(variant: AsciiVariant, cols: number, rows: number, t: number, seed: number[]): string {
-  if (variant === 'fire') return fire(cols, rows, t);
   const lines: string[] = [];
   for (let y = 0; y < rows; y++) {
     let line = '';
@@ -118,13 +95,4 @@ export function Scramble({ text, duration = 520 }: { text: string; duration?: nu
     return () => cancelAnimationFrame(raf);
   }, [text, duration]);
   return <span aria-label={text}><span aria-hidden="true">{shown}</span></span>;
-}
-
-// What a page shows while it loads: a small flame flickering in the accent gradient, centred where the page will be
-export function AsciiLoader({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="ascii-loader" data-compact={compact || undefined} role="status" aria-label="Loading">
-      <AsciiField cols={compact ? 16 : 26} rows={compact ? 8 : 13} variant="fire" fps={16} />
-    </div>
-  );
 }
