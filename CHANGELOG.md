@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-12
+
+### Removed
+- The animated ASCII scene beside each console page's title, added in 0.3.11.
+
 ## [0.3.12] - 2026-12-12
 
 ### Changed
@@ -699,7 +704,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.12...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.13...HEAD
+[0.3.13]: https://github.com/context2/contextgw/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/context2/contextgw/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/context2/contextgw/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/context2/contextgw/compare/v0.3.9...v0.3.10
