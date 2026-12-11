@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.25] - 2026-12-12
+
+### Changed
+- The console's loading animation is a shaded torus spinning in the accent gradient, centred in the content area,
+  with no text beneath it.
+
 ## [0.3.24] - 2026-12-12
 
 ### Fixed
@@ -776,7 +782,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.24...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.25...HEAD
+[0.3.25]: https://github.com/context2/contextgw/compare/v0.3.24...v0.3.25
 [0.3.24]: https://github.com/context2/contextgw/compare/v0.3.23...v0.3.24
 [0.3.23]: https://github.com/context2/contextgw/compare/v0.3.22...v0.3.23
 [0.3.22]: https://github.com/context2/contextgw/compare/v0.3.21...v0.3.22

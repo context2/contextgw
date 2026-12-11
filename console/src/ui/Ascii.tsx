@@ -5,14 +5,41 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 const RAMP = ' .·:-=+*#%';
 const NOISE = '!<>-_\\/[]{}=+*^?#:.';
 
-export type AsciiVariant = 'wave' | 'rain' | 'pulse' | 'flow' | 'scan' | 'stars' | 'bars' | 'ripple';
+export type AsciiVariant = 'wave' | 'rain' | 'pulse' | 'flow' | 'scan' | 'stars' | 'bars' | 'ripple' | 'donut';
 
 function still(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// A spinning torus, lit from above and in front: the classic, drawn with the ramp's characters
+const SHADE = '.,-~:;=!*#$@';
+function donut(cols: number, rows: number, t: number): string {
+  const out = Array.from({ length: rows * cols }, () => ' ');
+  const depth = new Array<number>(rows * cols).fill(0);
+  const a = t * 1.1, b = t * 0.7;
+  const [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
+  const scale = Math.min(cols / 2.3, rows * 1.05);
+  for (let theta = 0; theta < 6.283; theta += 0.07) {
+    const [ct, st] = [Math.cos(theta), Math.sin(theta)];
+    for (let phi = 0; phi < 6.283; phi += 0.02) {
+      const [cp, sp] = [Math.cos(phi), Math.sin(phi)];
+      const h = ct + 2, d = 1 / (sp * h * sa + st * ca + 5);
+      const tt = sp * h * ca - st * sa;
+      const x = Math.floor(cols / 2 + scale * 1.0 * d * (cp * h * cb - tt * sb));
+      const y = Math.floor(rows / 2 + scale * 0.5 * d * (cp * h * sb + tt * cb));
+      const lum = Math.floor(8 * ((st * sa - sp * ct * ca) * cb - sp * ct * sa - st * ca - cp * ct * sb));
+      const at = x + cols * y;
+      if (y >= 0 && y < rows && x >= 0 && x < cols && d > depth[at]) { depth[at] = d; out[at] = SHADE[Math.max(0, Math.min(SHADE.length - 1, lum))]; }
+    }
+  }
+  const lines: string[] = [];
+  for (let y = 0; y < rows; y++) lines.push(out.slice(y * cols, (y + 1) * cols).join(''));
+  return lines.join('\n');
+}
+
 // One frame of a field: each cell picks a character from the ramp by a value between 0 and 1
 function frame(variant: AsciiVariant, cols: number, rows: number, t: number, seed: number[]): string {
+  if (variant === 'donut') return donut(cols, rows, t);
   const lines: string[] = [];
   for (let y = 0; y < rows; y++) {
     let line = '';
@@ -97,12 +124,11 @@ export function Scramble({ text, duration = 520 }: { text: string; duration?: nu
   return <span aria-label={text}><span aria-hidden="true">{shown}</span></span>;
 }
 
-// What a page shows while it loads: a field of drifting characters with its label beneath, centred where the page will be
-export function AsciiLoader({ label = 'loading context', compact = false }: { label?: string; compact?: boolean }) {
+// What a page shows while it loads: a torus spinning in the accent gradient, centred where the page will be
+export function AsciiLoader({ compact = false }: { compact?: boolean }) {
   return (
     <div className="ascii-loader" data-compact={compact || undefined} role="status" aria-label="Loading">
-      <AsciiField cols={compact ? 44 : 76} rows={compact ? 4 : 13} variant="flow" fps={14} />
-      <span className="ascii-loader-label">{label}</span>
+      <AsciiField cols={compact ? 34 : 64} rows={compact ? 14 : 26} variant="donut" fps={18} />
     </div>
   );
 }

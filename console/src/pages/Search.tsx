@@ -70,7 +70,7 @@ export default function SearchPage() {
         </div>
       )}
       {error && <ErrorBlock error={error} />}
-      {loading && <Loading compact label="searching" />}
+      {loading && <Loading compact />}
       {!loading && results?.length === 0 && (
         <EmptyBlock art="search" title="No readable matches"
           description="Try other words or spaces, or sign in with a token that has more groups." />
