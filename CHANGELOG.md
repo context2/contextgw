@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.22] - 2026-12-12
+
+### Fixed
+- Cards in the console share one background: Summary, chart and activity panels were a lighter grey than the lists,
+  guardrail cards and Overview banner, and code blocks were pure black. They now match.
+
+### Changed
+- The loading animation is a request fanning out to the gateway's layers, one after another, drawn in characters.
+
 ## [0.3.21] - 2026-12-12
 
 ### Changed
@@ -755,7 +764,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.21...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.22...HEAD
+[0.3.22]: https://github.com/context2/contextgw/compare/v0.3.21...v0.3.22
 [0.3.21]: https://github.com/context2/contextgw/compare/v0.3.20...v0.3.21
 [0.3.20]: https://github.com/context2/contextgw/compare/v0.3.19...v0.3.20
 [0.3.19]: https://github.com/context2/contextgw/compare/v0.3.18...v0.3.19

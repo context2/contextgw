@@ -8,6 +8,7 @@
   --radius-control: 10px;
   --radius-card: 16px;
   --card-bg: var(--mantine-color-body);
+  --inset-bg: #f6f6f7;  /* code and wells set into a card */
   /* Header, sidebar and the diagram panels; the dark values are below */
   --nav-bg: #f6f6f7;
   --nav-border: #e6e6e9;
@@ -39,6 +40,7 @@
 }
 [data-mantine-color-scheme='dark'] {
   --card-bg: #0f0f11;
+  --inset-bg: #0b0b0c;
   --nav-bg: #000000;
   --nav-border: #1d1d21;
   --nav-text: #8b8b93;
@@ -175,7 +177,7 @@ body {
 .empty p { margin: 0; max-width: 380px; font-size: 13px; color: var(--app-muted); }
 
 .code {
-  margin: 0; padding: 14px 16px; border-radius: var(--radius-control); border: 1px solid var(--app-border); background: var(--app-bg);
+  margin: 0; padding: 14px 16px; border-radius: var(--radius-control); border: 1px solid var(--app-border); background: var(--inset-bg);
   font-family: var(--mantine-font-family-monospace); font-size: 12px; line-height: 1.6; overflow: auto;
 }
 .code-wrap { position: relative; }
@@ -807,3 +809,6 @@ svg[stroke='currentColor'] {
 .ascii-loader { display: grid; place-items: center; padding: 56px 16px; }
 .ascii-loader[data-compact] { padding: 28px 16px; }
 .ascii-loader pre { margin: 0; white-space: pre; user-select: none; font-family: var(--mantine-font-family-monospace); font-size: 13px; line-height: 1.25; font-variant-ligatures: none; color: var(--app-muted); }
+
+/* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
+.page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }
