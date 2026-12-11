@@ -254,13 +254,51 @@ def _layers(cfg) -> list[dict]:
     ]
 
 
+# Ready-made content chains, redaction first and flags after, from the lightest to the strictest
+TEMPLATES = [
+    {"id": "essentials", "title": "Essentials", "best_for": "Getting started, or a small internal team",
+     "description": "Keeps credentials and everyday personal data out of every answer, and nothing more.",
+     "guardrails": ["secrets-redaction", "pii-redaction"]},
+    {"id": "internal", "title": "Internal knowledge", "best_for": "Wikis, runbooks and documents your staff wrote",
+     "description": "The gateway's default: removes credentials and hidden text, and flags instructions planted in "
+                    "documents.",
+     "guardrails": ["secrets-redaction", "invisible-text", "markup-sanitizer", "exfiltration-links",
+                    "prompt-injection-scan"]},
+    {"id": "privacy", "title": "Privacy first", "best_for": "HR, support tickets, customer records",
+     "description": "Everything in Internal knowledge, plus personal data and IP addresses removed before an agent "
+                    "sees them.",
+     "guardrails": ["secrets-redaction", "pii-redaction", "network-pii", "invisible-text", "markup-sanitizer",
+                    "exfiltration-links", "prompt-injection-scan"]},
+    {"id": "untrusted", "title": "Outside content", "best_for": "Web pages, email, tickets from the public",
+     "description": "Strips hidden text, markup and payload links, and checks for prompt injection with patterns and "
+                    "a small model.",
+     "guardrails": ["secrets-redaction", "pii-redaction", "invisible-text", "markup-sanitizer", "exfiltration-links",
+                    "prompt-injection-scan", "injection-classifier"]},
+    {"id": "regulated", "title": "Regulated", "best_for": "Finance, health and legal data",
+     "description": "The strictest chain: model-based personal data detection on top of every pattern, and both "
+                    "injection checks.",
+     "guardrails": ["secrets-redaction", "presidio-pii", "pii-redaction", "network-pii", "invisible-text",
+                    "markup-sanitizer", "exfiltration-links", "prompt-injection-scan", "injection-classifier"]},
+]
+
+
+def _templates() -> list[dict]:
+    """Each template with the modules it still needs here; one needing none applies as it is."""
+    found = []
+    for template in TEMPLATES:
+        missing = sorted({needs("guardrail", g) for g in template["guardrails"]
+                          if needs("guardrail", g) and not market.installed(needs("guardrail", g))})
+        found.append({**template, "missing": missing})
+    return found
+
+
 def _guardrails(ctx: Context) -> dict:
     available = [{"name": name, "description": PLUGIN_INFO.get(("guardrail", name), ""),
                   "extra": needs("guardrail", name), "installed": market.installed(needs("guardrail", name)),
                   "requires": plugins.required("guardrail", name)}
                  for name in plugins.BUILTIN["guardrail"]]
     return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
-            "settings": security.current(ctx)}
+            "settings": security.current(ctx), "templates": _templates()}
 
 
 # Operations
@@ -551,10 +589,11 @@ def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
         chunks = ctx.store.chunks([space_id], [], document_id=req.document_id)
         if not chunks:
             continue
-        space = ctx.policy.allows(who, space_id, "read")
+        admin = identity.is_admin(who, ctx.cfg.admin)
+        space = admin or ctx.policy.allows(who, space_id, "read")
         listed = chunks[0].acl.get("read", [])
-        document = who.can(listed)
-        reason = ("allowed" if space and document else
+        document = admin or who.can(listed)
+        reason = ("allowed as an admin" if admin else "allowed" if space and document else
                   "no read grant on the space" if not space else "not on the document's access list")
         found.append({"space_id": space_id, "allowed": space and document, "reason": reason,
                       "space_read": ctx.cfg.spaces[space_id].read, "document_read": listed})
@@ -618,13 +657,15 @@ def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
     ctx.require_admin(p)
     tokens = sorted(_working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
     groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
-    who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)))
+    scopes = tokens[0].get("scopes", []) if tokens else []
+    who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)), tuple(scopes))
+    admin = identity.is_admin(who, ctx.cfg.admin)  # an admin reads and writes every space
     listed = []
     for space_id, space in ctx.cfg.spaces.items():
-        if ctx.policy.allows(who, space_id, "read"):
+        if admin or ctx.policy.allows(who, space_id, "read"):
             listed.append({"space_id": space_id, "name": space.name,
-                           "write": ctx.policy.allows(who, space_id, "write")})
-    return {"agent": req.agent, "groups": groups, "scopes": tokens[0].get("scopes", []) if tokens else [],
+                           "write": admin or ctx.policy.allows(who, space_id, "write")})
+    return {"agent": req.agent, "groups": groups, "scopes": scopes, "admin": admin,
             "permissions": permissions(ctx, req.agent), "tokens": len(tokens),
             "editable": bool(tokens) or local_keys(ctx.cfg), "spaces": listed}
 

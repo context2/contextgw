@@ -165,11 +165,14 @@ def permits(p: Principal, operation: str) -> bool:
     return any(operation in SCOPES.get(scope, ()) for scope in p.scopes)
 
 
+def is_admin(p: Principal, admin: list[str]) -> bool:
+    """Whether the caller is an admin: a grant listed in `admin`, on a token not limited away from it."""
+    return bool(admin) and p.can(admin) and permits(p, "admin")
+
+
 def manages_spaces(p: Principal, admin: list[str]) -> bool:
     """Whether the caller may create spaces and connect sources: an admin, or a token with cx:spaces or cx:*."""
-    if ALL in p.scopes or "cx:spaces" in p.scopes:
-        return True
-    return bool(admin) and p.can(admin) and permits(p, "admin")
+    return ALL in p.scopes or "cx:spaces" in p.scopes or is_admin(p, admin)
 
 
 def _scopes(claims: dict) -> tuple[str, ...]:

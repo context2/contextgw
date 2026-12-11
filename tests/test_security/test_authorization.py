@@ -370,3 +370,14 @@ def test_cross_tenant_memories(sctx):
     assert sctx.recall(globex_alice, {"query": "account number"})["results"] == []
     assert sctx.forget(globex_alice, {})["forgotten"] == []
     assert sctx.recall(acme_alice, {"query": "account number"})["results"]
+
+
+def test_an_admin_reads_and_writes_every_space_and_document(sctx):
+    admin = Principal("ops", None, ("group:admins",))
+    assert {"engineering", "finance", "company"} <= {s["space_id"] for s in sctx.list_spaces(admin)["spaces"]}
+    push(sctx, DEV, "engineering", "staff-only", "Zebraquokka rota for the on-call staff", read=["group:security"])
+    assert "staff-only" in docs(sctx.search(admin, {"query": "zebraquokka rota", "mode": "keyword"}))
+    assert "staff-only" not in docs(sctx.search(DEV, {"query": "zebraquokka rota", "mode": "keyword"}))
+    push(sctx, admin, "finance", "budget-note", "Quarterly budget note")
+    limited = Principal("ops", None, ("group:admins",), ("cx:read",))  # a token limited away from admin is not one
+    denied(lambda: sctx.search(limited, {"query": "budget", "spaces": ["finance"]}))

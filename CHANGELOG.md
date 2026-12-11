@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Guardrail templates on the Guardrails page's Content tab: Essentials, Internal knowledge, Privacy first, Outside
+  content and Regulated. Apply one in a click, then adjust the chain; a template that needs a module says which.
+  `GET /admin/console/guardrails` returns them as `templates`.
+
+### Fixed
+- Admins read and write every space and every document, so an admin agent no longer shows "no access" to spaces its
+  groups are not granted. A token whose `cx:` scopes leave out `cx:admin` is not an admin.
+
 ### Changed
 - An agent's page has tabs: Overview (its figures, its tokens and its daily token limit), Permissions and access, and
   Memories. Its working tokens can be revoked there, and forgetting all its memories is only at the top of the page.

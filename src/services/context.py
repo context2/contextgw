@@ -33,7 +33,7 @@ from contextgw.db.crud import BaseStore
 from contextgw.db.models import diversify, highlights, mmr
 from contextgw.guardrails import audit
 from contextgw.guardrails.content import guard
-from contextgw.guardrails.identity import permits
+from contextgw.guardrails.identity import is_admin, permits
 from contextgw.guardrails.output import spotlight
 from contextgw.guardrails.request import RateLimiter, verify_webhook
 from contextgw.models.llm import chat
@@ -213,9 +213,14 @@ class Context:
             decisions.append(decision)
 
     def _allows(self, p: Principal, space_id: str, action: str) -> bool:
-        allowed = self.policy.allows(p, space_id, action)
+        admin = space_id in self.cfg.spaces and is_admin(p, self.cfg.admin)  # admins may read and write every space
+        allowed = admin or self.policy.allows(p, space_id, action)
         self._record((f"{action}:{space_id}", allowed))
         return allowed
+
+    def grants(self, p: Principal) -> list[list[str]]:
+        """The grant sets a document's access list must match: none for an admin, who may read every document."""
+        return [] if is_admin(p, self.cfg.admin) else p.sets()
 
     def readable(self, p: Principal) -> list[str]:
         return [sid for sid in self.cfg.spaces if self._allows(p, sid, "read")]
@@ -235,7 +240,7 @@ class Context:
             raise ContextgwError("forbidden", f"space '{space_id}' is not writable")
 
     def require_admin(self, p: Principal) -> None:
-        if not self.cfg.admin or not p.can(self.cfg.admin) or not permits(p, "admin"):
+        if not is_admin(p, self.cfg.admin):
             self._record(("admin", False))
             raise ContextgwError("forbidden", "admin access required")
 
@@ -260,7 +265,7 @@ class Context:
     def list_spaces(self, p, req) -> dict:
         spaces = []
         for sid in self.readable(p):
-            count, synced = self.store.stats(sid, p.sets())
+            count, synced = self.store.stats(sid, self.grants(p))
             space = self.cfg.spaces[sid]
             spaces.append({"space_id": sid, "name": space.name, "description": space.description,
                            "document_count": count, "last_synced": synced})
@@ -305,7 +310,7 @@ class Context:
 
     def _search(self, p: Principal, req: rq.SearchRequest) -> dict:
         spaces = self._scope(p, req.spaces)  # resolved first, so a revoked grant is never served from the cache
-        key = json.dumps([req.model_dump_json(), p.sets(), spaces])  # same request, grants and scope: same answer
+        key = json.dumps([req.model_dump_json(), self.grants(p), spaces])  # same request, grants and scope: same answer
         generation = self.cache.generation() if self.cache else ""
         if self.cache and (cached := self.cache.get(key, generation)) is not None:
             return cached
@@ -320,7 +325,7 @@ class Context:
         pool = max(top_k * 3, top_k + 10)  # headroom for de-duplication and reranking
         query = "" if mode == "vector" else req.query
         vector = None if mode == "keyword" else self._embed(req.query, query=True)
-        hits = self._freshen(self.store.search(query, vector, spaces, p.sets(), filters, pool))
+        hits = self._freshen(self.store.search(query, vector, spaces, self.grants(p), filters, pool))
         if self.reranker:  # the reranker has the final say on order
             hits = self.reranker.rerank(req.query, [chunk for chunk, _ in hits], pool)
         hits = mmr(hits, len(hits), req.diversity)
@@ -334,7 +339,7 @@ class Context:
 
     @operation(rq.FetchRequest)
     def fetch_document(self, p, req: rq.FetchRequest) -> dict:
-        chunks = self.store.chunks(self.readable(p), p.sets(), document_id=req.document_id)
+        chunks = self.store.chunks(self.readable(p), self.grants(p), document_id=req.document_id)
         if chunks:  # an id can exist in several readable spaces; serve the first one's document
             chunks = [c for c in chunks if c.space_id == chunks[0].space_id]
         if req.section:
@@ -354,25 +359,25 @@ class Context:
     def get_related(self, p, req: rq.RelatedRequest) -> dict:
         spaces = self.readable(p)
         top_k = min(req.top_k, self.cfg.max_top_k)
-        found = self.store.chunks(spaces, p.sets(), chunk_id=req.chunk_id)
+        found = self.store.chunks(spaces, self.grants(p), chunk_id=req.chunk_id)
         if not found:
             raise ContextgwError("not_found", f"chunk '{req.chunk_id}' not found")
         source = found[0]
         body = source.text.split("\n\n", 1)[-1]
         query = " ".join(re.findall(r"\w+", body)[:30]) or source.text
-        similar = self.store.search(query, self._embed(body), spaces, p.sets(), {}, top_k * 2)
+        similar = self.store.search(query, self._embed(body), spaces, self.grants(p), {}, top_k * 2)
         similar = [(chunk, score) for chunk, score in similar if chunk.chunk_id != source.chunk_id]
         # Knowledge-graph neighbours come first: linked documents, and documents sharing an entity.
         linked = set(source.metadata.get("links", []))
         entities = set(source.metadata.get("entities", []))
         if entities:
-            linked |= self.store.linked(spaces, p.sets(), entities)
+            linked |= self.store.linked(spaces, self.grants(p), entities)
         top = similar[0][1] if similar else 1.0
         neighbours, room = [], (top_k + 1) // 2
         for document_id in sorted(linked - {source.document_id}):
             if len(neighbours) == room:  # enough: the rest would be cut anyway, so they are never fetched
                 break
-            chunks = self.store.chunks(spaces, p.sets(), document_id=document_id)
+            chunks = self.store.chunks(spaces, self.grants(p), document_id=document_id)
             if chunks:
                 neighbours.append((chunks[0], top))
         taken = {chunk.document_id for chunk, _ in neighbours}
@@ -386,7 +391,7 @@ class Context:
         tree: dict[str, dict[str, dict]] = {sid: {} for sid in spaces}
         entities: dict[str, set[str]] = {}
         links: set[tuple[str, str]] = set()
-        for c in self.store.chunks(spaces, p.sets()):
+        for c in self.store.chunks(spaces, self.grants(p)):
             for entity in c.metadata.get("entities", []):
                 entities.setdefault(entity, set()).add(c.document_id)
             for target in c.metadata.get("links", []):
@@ -411,20 +416,20 @@ class Context:
     @operation(rq.Empty)
     def list_tables(self, p, req) -> dict:
         """Structured tables the caller may query, with columns and an example row."""
-        visible = self.tables.visible(self.readable(p), p.sets())
+        visible = self.tables.visible(self.readable(p), self.grants(p))
         tables, _ = self._clean(self.tables.schema(visible))
         return {"tables": tables}
 
     @operation(rq.TableQuery)
     def query_table(self, p, req: rq.TableQuery) -> dict:
         """Run one read-only SELECT over the tables the caller may read."""
-        visible = self.tables.visible(self.readable(p), p.sets())
+        visible = self.tables.visible(self.readable(p), self.grants(p))
         return self._rows(self.tables.query(visible, req.sql, req.max_rows))
 
     @operation(rq.TableQuestion)
     def ask_table(self, p, req: rq.TableQuestion) -> dict:
         """Text-to-SQL: an LLM writes the SELECT from the visible schemas, then it runs read-only."""
-        visible = self.tables.visible(self._scope(p, req.spaces), p.sets())
+        visible = self.tables.visible(self._scope(p, req.spaces), self.grants(p))
         if not visible:
             raise ContextgwError("not_found", "no tables are available to you")
         schema = "\n".join(f"{t['table']}({', '.join(c['name'] for c in t['columns'])})"
@@ -443,7 +448,7 @@ class Context:
 
     @operation(rq.DocumentRef)
     def delete_document(self, p, req: rq.DocumentRef) -> dict:
-        found = self.store.chunks(self.readable(p), p.sets(), document_id=req.document_id)
+        found = self.store.chunks(self.readable(p), self.grants(p), document_id=req.document_id)
         if not found:
             raise ContextgwError("not_found", f"document '{req.document_id}' not found")
         space_id = found[0].space_id
@@ -624,7 +629,7 @@ class Context:
         for chunk, score in hits:
             key = (chunk.space_id, chunk.document_id)
             if key not in siblings:
-                siblings[key] = self.store.chunks([chunk.space_id], p.sets(), document_id=chunk.document_id)
+                siblings[key] = self.store.chunks([chunk.space_id], self.grants(p), document_id=chunk.document_id)
             window = [c for c in siblings[key] if abs(c.seq - chunk.seq) <= n]
             window = [c for c in window if (*key, c.seq) not in covered]
             if not any(c.seq == chunk.seq for c in window):

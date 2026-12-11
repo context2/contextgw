@@ -516,6 +516,17 @@ def test_changing_an_agents_permissions_reissues_its_token(cfg, dist, admin):
         assert "finance" in {s["space_id"] for s in access["spaces"]}
 
 
+def test_guardrail_templates_name_real_guardrails_and_the_modules_they_need(cfg, dist, admin):
+    from contextgw.core import plugins
+    with app_for(cfg, dist) as c:
+        templates = c.get(f"{BASE}/guardrails", headers=admin).json()["templates"]
+    assert {t["id"] for t in templates} >= {"essentials", "internal", "privacy", "untrusted", "regulated"}
+    for t in templates:
+        assert t["guardrails"][0] == "secrets-redaction"  # redaction first, and it always runs
+        assert set(t["guardrails"]) <= set(plugins.BUILTIN["guardrail"])
+    assert "presidio" in {t["id"]: t for t in templates}["regulated"]["missing"] or market.installed("presidio")
+
+
 def test_the_event_stream_is_admin_only(cfg, dist, auth):
     with app_for(cfg, dist) as c:
         engineer = c.get(f"{BASE}/events", headers=auth("dev-assistant", groups=["engineering"]))

@@ -5,9 +5,9 @@ import {
 } from '@mantine/core';
 import { Check, ChevronDown, ChevronUp, GripVertical, Lock, Pencil, Play, Plus, RotateCcw, Search, Trash } from '../icons';
 import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
-import { api, type GuardrailLayer, type Guardrails as View, type SecuritySettings, useApi } from '../api';
+import { api, type GuardrailLayer, type GuardrailTemplate, type Guardrails as View, type SecuritySettings, useApi } from '../api';
 import { Grants } from './SpaceForm';
-import { CodeBlock, Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, matches, notify } from '../ui';
+import { CodeBlock, Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, matches, notify, useGo } from '../ui';
 import { routeHref } from '../ui/context';
 import { displayName } from '../ui/names';
 
@@ -58,6 +58,8 @@ export default function Guardrails({ id }: { id?: string }) {
       )}
       {view.error && <ErrorBlock error={view.error} />}
       {!view.data ? (!view.error && <SkeletonCards count={3} />) : tab === 'content' ? (
+        <Stack gap="xl">
+        <Templates templates={view.data.templates ?? []} saved={saved} onApplied={view.reload} />
         <Grid gutter="xl" align="flex-start">
           <Grid.Col span={{ base: 12, lg: 7 }}>
             <ContentChain chain={chain} setChain={setChain} saved={saved} dirty={dirty} about={about}
@@ -67,6 +69,7 @@ export default function Guardrails({ id }: { id?: string }) {
             <TryPanel chainSaved={saved.length} dirty={dirty} />
           </Grid.Col>
         </Grid>
+        </Stack>
       ) : (() => {
         const layer = layers.find((l) => l.id === tab);
         if (!layer) return <ErrorBlock error={`There is no layer called ${tab}.`} />;
@@ -113,6 +116,56 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
           </article>
         ))}
       </div>
+    </Stack>
+  );
+}
+
+// Ready-made chains for anyone who does not know where to start: pick the one that fits the data, apply it, adjust after
+function Templates({ templates, saved, onApplied }: { templates: GuardrailTemplate[]; saved: string[]; onApplied: () => void }) {
+  const go = useGo();
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const inUse = (t: GuardrailTemplate) => JSON.stringify(t.guardrails) === JSON.stringify(saved);
+  const apply = (t: GuardrailTemplate) => setConfirm({
+    title: `Apply ${t.title}?`, label: 'Apply',
+    body: (
+      <Stack gap="xs">
+        <Text size="sm">The content chain becomes these {t.guardrails.length} guardrails, in this order, from the next response on:</Text>
+        <ol className="template-steps">{t.guardrails.map((g) => <li key={g}>{displayName(g)}</li>)}</ol>
+      </Stack>
+    ),
+    run: async () => {
+      await notify(api('/admin/console/guardrails', 'PUT', { guardrails: t.guardrails }), `${t.title} applied`);
+      onApplied();
+    },
+  });
+  if (!templates.length) return null;
+  return (
+    <Stack gap="sm">
+      <div>
+        <Text fw={600}>Start from a template</Text>
+        <Text size="sm" c="dimmed">Not sure what to turn on? Pick the one that matches your data and apply it. You can change the chain after.</Text>
+      </div>
+      <div className="template-grid">
+        {templates.map((t) => (
+          <article key={t.id} className="beam guard-card template-card" data-on={inUse(t) || undefined}>
+            <Group justify="space-between" wrap="nowrap" align="flex-start">
+              <Text fw={600}>{t.title}</Text>
+              {inUse(t) ? <StatusBadge tone="success">In use</StatusBadge> : t.missing.length > 0 && <StatusBadge tone="warning">Needs a module</StatusBadge>}
+            </Group>
+            <Text size="xs" c="dimmed" mt={2}>{t.best_for}</Text>
+            <Text size="sm" mt="sm">{t.description}</Text>
+            <Group gap={4} mt="sm">{t.guardrails.map((g) => <Badge key={g} color="gray" variant="light">{displayName(g)}</Badge>)}</Group>
+            <Group gap="xs">
+              {t.missing.length > 0 ? (
+                <Button size="xs" variant="default" onClick={() => go('marketplace')}>Install {t.missing.join(' and ')}</Button>
+              ) : (
+                <Button size="xs" variant={inUse(t) ? 'default' : 'filled'} disabled={inUse(t)} onClick={() => apply(t)}>{inUse(t) ? 'Applied' : 'Apply'}</Button>
+              )}
+            </Group>
+          </article>
+        ))}
+      </div>
+      <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Stack>
   );
 }

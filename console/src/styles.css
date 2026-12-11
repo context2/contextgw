@@ -370,6 +370,10 @@ body {
 
 .guard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 20px; }
 .guard-card { padding: 20px; min-width: 0; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.template-card { display: flex; flex-direction: column; padding: 16px; }
+.template-card > :last-child { margin-top: auto; padding-top: 12px; }
+.template-steps { margin: 0; padding-left: 20px; font-size: 13px; color: var(--app-muted); }
 .guard-card .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 12px; border-top: 1px solid var(--app-border); }
 .guard-card .settings > .wide { grid-column: 1 / -1; }
 .guard-card .settings dd { white-space: normal; overflow-wrap: anywhere; }

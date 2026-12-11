@@ -120,9 +120,22 @@ The Guardrails page orders the chain, turns guardrails on or off (saved and appl
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /cx/v1/admin/console/guardrails` | Active chain, available guardrails and layers |
+| `GET /cx/v1/admin/console/guardrails` | Active chain, available guardrails, layers and templates |
 | `PUT /cx/v1/admin/console/guardrails` | Replace the chain (names only, so default options) |
 | `POST /cx/v1/admin/console/guardrails/try` | Run `text` through the chain |
+
+### Templates
+
+Not sure what to turn on? The Content tab starts with ready-made chains, redaction first and flags after. Apply one,
+then change it as you like. A template that needs a module says which, and links to the Marketplace.
+
+| Template | For | Chain |
+|---|---|---|
+| Essentials | Getting started, a small internal team | secrets, personal data |
+| Internal knowledge | Wikis, runbooks, staff documents (the default) | secrets, hidden text, markup, payload links, injection patterns |
+| Privacy first | HR, support tickets, customer records | Internal knowledge plus personal data and IP addresses |
+| Outside content | Web pages, email, public tickets | secrets, personal data, hidden text, markup, payload links, injection patterns and the injection model (Small Models module) |
+| Regulated | Finance, health, legal | Presidio PII (its module) on top of every pattern, and both injection checks |
 
 ## Building agents on retrieved content
 

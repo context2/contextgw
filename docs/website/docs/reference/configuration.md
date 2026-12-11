@@ -163,7 +163,8 @@ restrict them in NATS.
 ## admin
 
 A top-level list of grants that may call the admin API and use the console. The shipped file and the built-in defaults
-use `[group:admins]`. A file without the key closes the admin API.
+use `[group:admins]`. A file without the key closes the admin API. An admin reads and writes every space and every
+document, whatever their grants and access lists, unless its token's `cx:` scopes leave out `cx:admin`.
 
 ## console
 

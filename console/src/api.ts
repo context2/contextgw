@@ -179,7 +179,9 @@ export interface Guardrails {
   available: { name: string; description: string; extra: string | null; installed: boolean; requires?: string[] }[];
   layers: GuardrailLayer[];
   settings: SecuritySettings;
+  templates: GuardrailTemplate[];
 }
+export interface GuardrailTemplate { id: string; title: string; best_for: string; description: string; guardrails: string[]; missing: string[] }
 export interface SecuritySettings {
   issuer: string;
   audience: string;

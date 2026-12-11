@@ -28,7 +28,7 @@ interface Agent {
 }
 interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number }
 interface Access {
-  agent: string; groups: string[]; scopes: string[]; permissions: string[] | null; tokens: number; editable: boolean;
+  agent: string; groups: string[]; scopes: string[]; admin: boolean; permissions: string[] | null; tokens: number; editable: boolean;
   spaces: { space_id: string; name: string; write: boolean }[];
 }
 interface Granted { token: string | null; id?: string; expires_in?: number; revoked: string[]; updated: number }
@@ -411,7 +411,7 @@ function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => voi
           {issued && !issued.token && <Text size="sm" c="dimmed">Changed at your identity provider's agent; its token works as before, with the new permissions.</Text>}
         </Stack>
       </Section>
-      <Section title="Spaces it can use" description={changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
+      <Section title="Spaces it can use" description={access.admin ? 'An admin: it may read and write every space and every document.' : changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
         {access.spaces.length === 0 ? <p className="side-quiet">No space grants it access. Add a group a space grants, or grant agent:{agent} on a space.</p> : (
           <ul className="side-list">
             {access.spaces.map((sp) => (
