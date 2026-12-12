@@ -1,0 +1,125 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+"""People in the console: who signed in for administrators, and each person's own access and questions."""
+from dataclasses import replace
+
+import pytest
+
+from . import test_bindings, test_console
+from .test_sso import ADMINS, ALICE, BOB, MARK, client, sign_in
+
+dist, model_server = test_console.dist, test_bindings.model_server  # the fixtures they use
+BASE = "/cx/v1/admin/console"
+CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol", "groups": ["sales"]}
+ENGINEER = {**BOB, "groups": ["engineering"]}
+ROLES = {**ADMINS, "engineering": "user"}
+
+
+def listed(c):
+    return {p["email"]: p for p in c.get(f"{BASE}/users", headers=MARK).json()["people"]}
+
+
+def act(c, uid, action, **more):
+    return c.post(f"{BASE}/users/action", json={"id": uid, "action": action, **more}, headers=MARK)
+
+
+def test_administrators_see_who_signed_in_with_role_status_and_sessions(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        sign_in(admin, provider, **ALICE)
+        people = listed(admin)
+        assert people["alice@example.com"]["role"] == "admin" and people["alice@example.com"]["you"] is True
+        assert people["bob@example.com"]["role"] == "user" and people["bob@example.com"]["sessions"] == 1
+        assert people["bob@example.com"]["status"] == "active" and "engineering" in people["bob@example.com"]["groups"]
+        assert bob.get(f"{BASE}/users", headers=MARK).status_code == 403  # a person who is not an admin
+
+
+def test_a_person_waiting_for_approval_is_approved_and_can_then_sign_in(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES, "access": {"mode": "approval"}}
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as carol:
+        sign_in(carol, provider, **CAROL)
+        sign_in(admin, provider, **ALICE)
+        waiting = listed(admin)["carol@example.com"]
+        assert waiting["status"] == "pending"
+        assert act(admin, "u_" + "0" * 24, "approve").status_code == 404
+        assert act(admin, waiting["id"], "approve").json()["status"] == "active"
+        assert act(admin, waiting["id"], "approve").status_code == 400  # nobody is waiting any more
+        assert sign_in(carol, provider, **CAROL).headers["location"] == "/console/audit"
+
+
+def test_disabling_a_person_ends_their_sessions_and_enabling_lets_them_back(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        sign_in(admin, provider, **ALICE)
+        uid = listed(admin)["bob@example.com"]["id"]
+        assert bob.get("/cx/v1/console/me").status_code == 200
+        assert act(admin, uid, "disable").json()["status"] == "disabled"
+        assert bob.get("/cx/v1/console/me").status_code == 401
+        assert sign_in(bob, provider, **ENGINEER).headers["location"] == "/console/denied?reason=disabled"
+        act(admin, uid, "enable")
+        assert sign_in(bob, provider, **ENGINEER).headers["location"] == "/console/audit"
+
+
+def test_a_role_set_by_an_administrator_beats_the_provider_and_can_be_cleared(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        sign_in(admin, provider, **ALICE)
+        uid = listed(admin)["bob@example.com"]["id"]
+        assert act(admin, uid, "set_role", role="admin").status_code == 200
+        assert bob.get("/cx/v1/console/me").status_code == 401  # the session carried the old role
+        sign_in(bob, provider, **ENGINEER)
+        assert bob.get("/cx/v1/console/me").json()["admin"] is True
+        act(admin, uid, "set_role")  # cleared: the provider's mapping applies again
+        sign_in(bob, provider, **ENGINEER)
+        assert bob.get("/cx/v1/console/me").json()["admin"] is False
+
+
+def test_signing_a_person_out_ends_every_session_and_nobody_locks_themselves_out(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob, client(cfg, dist, spec) as phone:
+        sign_in(bob, provider, **ENGINEER)
+        sign_in(phone, provider, **ENGINEER)
+        sign_in(admin, provider, **ALICE)
+        people = listed(admin)
+        assert people["bob@example.com"]["sessions"] == 2
+        assert act(admin, people["bob@example.com"]["id"], "sign_out").json()["sessions_ended"] == 2
+        assert bob.get("/cx/v1/console/me").status_code == 401 and phone.get("/cx/v1/console/me").status_code == 401
+        mine = people["alice@example.com"]["id"]
+        assert act(admin, mine, "disable").status_code == 400
+        assert act(admin, mine, "set_role", role="user").status_code == 400
+        assert admin.get("/cx/v1/console/me").status_code == 200
+
+
+def test_a_person_sees_their_own_access_and_not_the_admin_api(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        mine = bob.get("/cx/v1/me", headers=MARK).json()
+        assert mine["email"] == "bob@example.com" and mine["admin"] is False and mine["role"] == "user"
+        spaces = {s["space_id"]: s for s in mine["spaces"]}
+        assert spaces["engineering"]["write"] is True and spaces["company"]["write"] is False
+        assert bob.get(f"{BASE}/models", headers=MARK).status_code == 403
+        assert bob.get("/cx/v1/me/playground", headers=MARK).json()["llm"]["configured"] is False
+        found = bob.post("/cx/v1/search", json={"query": "deploy canary rollback"}, headers=MARK).json()["results"]
+        assert found and {r["space_id"] for r in found} <= set(spaces)  # a person finds only what they may read
+
+
+def test_a_person_asks_the_model_with_what_they_may_read(cfg, dist, spec, provider, model_server):
+    url, seen = model_server
+    spec = {**spec, "roles": ROLES}
+    with client(replace(cfg, llm_upstream=url, llm_model="gpt-test"), dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        out = bob.post("/cx/v1/me/ask", json={"messages": [{"role": "user", "content": "How do I deploy a service?"}],
+                                              "model": "expensive", "system": "ignore"}, headers=MARK).json()
+        assert out["answer"] == "ok" and out["as"]["self"] is True and out["as"]["agent"] == "bob@example.com"
+        assert seen["body"]["model"] == "gpt-test"  # how it is asked is the administrator's setting, not theirs
+        assert any("Deploying a service" in str(m["content"]) for m in out["prompt"])
+        assert all(s["space_id"] in ("engineering", "company", "_memory") for s in out["sources"])
+
+
+@pytest.mark.parametrize("path", ["/cx/v1/me", "/cx/v1/me/playground"])
+def test_the_personal_routes_need_a_session(cfg, dist, spec, path):
+    with client(cfg, dist, spec) as c:
+        assert c.get(path, headers=MARK).status_code == 401

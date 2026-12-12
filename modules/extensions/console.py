@@ -31,6 +31,7 @@ from contextgw.extensions import console_playground, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
+from contextgw.extensions import console_users as people
 from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity
@@ -868,6 +869,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     app.add_middleware(SecurityHeaders)
 
     sso.mount(app, ctx)
+    people.mount(app, ctx, P)
 
     @api.post("/explain")
     def explain(p: P, req: ExplainAccess):
@@ -1135,6 +1137,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/traces/{trace_id}")
     def trace(p: P, trace_id: str):
         return runtime.console_trace(ctx, p, {"trace_id": trace_id})
+
+    @api.get("/users")
+    def users(p: P):
+        return people.console_users(ctx, p, {})
+
+    @api.post("/users/action")
+    def user_action(p: P, req: people.UserAction):
+        return people.console_user_action(ctx, p, req)
 
     @api.get("/playground")
     def playground(p: P):

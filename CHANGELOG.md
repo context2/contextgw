@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - People sign in to the console with an OpenID Connect application (`identity.sso`): authorization code flow with PKCE, the ID token checked, a session the gateway issues, roles mapped from the provider's groups, allowed domains and required groups, `auto`, `approval` and `deny` modes for new people, bootstrap admins, and logout that ends the session at the provider. The console has no sign-in page of its own: an unsigned-in visitor goes straight to the provider.
+- A Users page lists who signed in, with approve, disable, enable, set role and sign out everywhere, and sessions end at once when a person is disabled or their role changes.
+- People who are not admins get their own console: My access, My memories and the Playground as themselves (search, and ask the language model as the Models page sets it up). `GET /cx/v1/me`, `GET /cx/v1/me/playground` and `POST /cx/v1/me/ask` serve it.
 - `cx console-link` prints a single-use link (five minutes, hashed at rest, audited) that signs one admin in, for the first install and for an outage of the provider.
 
 ### Removed

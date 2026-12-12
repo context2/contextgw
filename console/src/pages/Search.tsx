@@ -2,7 +2,7 @@
 import { Button, Group, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
 import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';
-import { api, type Status, useApi } from '../api';
+import { api, session, type Status, useApi } from '../api';
 import { EmptyBlock, ErrorBlock, Page } from '../ui';
 import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
@@ -21,15 +21,17 @@ const remembered = (): string[] => {
 
 export default function SearchPage() {
   const caps = useApi<{ search: { modes: string[] } }>('/capabilities');
-  const status = useApi<Status>('/admin/status');
-  const info = useApi<PlaygroundInfo>('/admin/console/playground');
+  const self = session.claims().admin === false;  // a person who is not an admin searches and asks as themselves
+  const status = useApi<Status>(self ? null : '/admin/status');
+  const mine = useApi<{ spaces: { space_id: string; name: string }[] }>(self ? '/me' : null);
+  const info = useApi<PlaygroundInfo>(self ? '/me/playground' : '/admin/console/playground');
   const [tab, setTab] = useState<string | null>('search');
   const [persona, setPersona] = useState<Persona>({ agent: '', user: '' });
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState('auto');
   const [spaces, setSpaces] = useState<string[]>([]);
   const [topK, setTopK] = useState('10');
-  const [run, setRun] = useState<SearchRun | null>(null);
+  const [run, setRun] = useState<(Omit<SearchRun, 'as' | 'ms'> & Partial<Pick<SearchRun, 'as' | 'ms'>>) | null>(null);
   const [asked, setAsked] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -42,11 +44,9 @@ export default function SearchPage() {
     setError('');
     setLoading(true);
     try {
-      const body = {
-        query: text, mode: mode === 'auto' ? undefined : mode, top_k: Number(topK), spaces: spaces.length ? spaces : undefined,
-        agent: persona.agent || null, user: persona.user || null,
-      };
-      setRun(await api<SearchRun>('/admin/console/playground/search', 'POST', body));
+      const body = { query: text, mode: mode === 'auto' ? undefined : mode, top_k: Number(topK), spaces: spaces.length ? spaces : undefined };
+      setRun(self ? await api<SearchRun>('/search', 'POST', body)
+        : await api<SearchRun>('/admin/console/playground/search', 'POST', { ...body, agent: persona.agent || null, user: persona.user || null }));
       setAsked(text.trim());
       const next = [text.trim(), ...history.filter((h) => h !== text.trim())].slice(0, 6);
       setHistory(next);
@@ -58,14 +58,14 @@ export default function SearchPage() {
       setLoading(false);
     }
   };
-  const spaceList = (status.data?.spaces ?? []).map((s) => ({ value: s.space_id, label: s.name || s.space_id }));
+  const spaceList = (self ? mine.data?.spaces ?? [] : status.data?.spaces ?? []).map((s) => ({ value: s.space_id, label: s.name || s.space_id }));
   const spaceNames = new Map(spaceList.map((s) => [s.value, s.label]));
   const results = run?.results ?? null;
 
   return (
-    <Page title="Playground" description="Search or ask as yourself or as any agent, with its permissions and guardrails applied.">
+    <Page title="Playground" description={self ? 'Search and ask, with what you may read.' : 'Search or ask as yourself or as any agent, with its permissions and guardrails applied.'}>
       <Stack gap="md">
-        <RunAs info={info.data} value={persona} onChange={setPersona} />
+        {!self && <RunAs info={info.data} value={persona} onChange={setPersona} />}
         <Tabs value={tab} onChange={setTab} keepMounted>
           <Tabs.List>
             <Tabs.Tab value="search">Search</Tabs.Tab>
@@ -111,7 +111,7 @@ export default function SearchPage() {
             {!loading && !!results?.length && run && (
               <section aria-label="Results" style={{ marginTop: 16 }}>
                 <Text size="xs" c="dimmed" mb="sm">
-                  {results.length} {results.length === 1 ? 'result' : 'results'} for “{asked}”, as {ranAs(run.as)}, in {run.ms} ms
+                  {results.length} {results.length === 1 ? 'result' : 'results'} for “{asked}”{run.as && run.ms !== undefined ? `, as ${ranAs(run.as)}, in ${run.ms} ms` : ''}
                 </Text>
                 <Results results={results} asked={asked} spaceNames={spaceNames} />
               </section>
@@ -119,7 +119,7 @@ export default function SearchPage() {
           </Tabs.Panel>
 
           <Tabs.Panel value="ask">
-            <Ask info={info.data} persona={persona} spaceNames={spaceNames} />
+            <Ask info={info.data} persona={persona} spaceNames={spaceNames} self={self} />
           </Tabs.Panel>
         </Tabs>
       </Stack>

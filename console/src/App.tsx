@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Plus, Search } from './icons';
-import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
 import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
@@ -25,19 +25,26 @@ const SearchPage = lazy(() => import('./pages/Search'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Spaces = lazy(() => import('./pages/Spaces'));
 const Traces = lazy(() => import('./pages/Traces'));
+const Users = lazy(() => import('./pages/Users'));
+const MyAccess = lazy(() => import('./pages/me/MyAccess'));
+const MyMemories = lazy(() => import('./pages/me/MyMemories'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
+// Who sees a page: admins (the default), people who are not admins, or both
 const PAGES: {
-  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean;
+  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; show?: 'admin' | 'person' | 'both';
 }[] = [
+  { id: 'mine', label: 'My access', page: MyAccess, group: 'home', show: 'person' },
+  { id: 'memories', label: 'My memories', page: MyMemories, group: 'knowledge', show: 'person' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge' },
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents' },
   { id: 'agents', label: 'Agents', page: Agents, group: 'agents' },
-  { id: 'search', label: 'Playground', page: SearchPage, group: 'agents' },
+  { id: 'search', label: 'Playground', page: SearchPage, group: 'agents', show: 'both' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security' },
   { id: 'access', label: 'Access', page: Access, group: 'security' },
+  { id: 'users', label: 'Users', page: Users, group: 'security' },
   { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe' },
@@ -66,20 +73,20 @@ export default function App() {
   if (screen) return <Status kind={screen} />;
   if (state !== 'in') return null;
   const me = session.claims();
-  return me.admin === false ? <Status kind="noaccess" name={me.email ?? me.sub} /> : <Console />;
+  return <Console admin={me.admin !== false} />;
 }
 
 type Route = { page: string; id?: string };
 const routeKey = (r: Route) => `${r.page}/${r.id ?? ''}`;
 
-function readRoute(): Route {
+function readRoute(pages: typeof PAGES): Route {
   const legacy = window.location.hash.replace(/^#\/?/, '');  // old #/page links keep working
   const path = legacy || window.location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '');
   const cut = path.indexOf('/');
   const [page, id] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
-  if (page === 'modules') return { page: 'marketplace', id: 'modules' };
-  const known = PAGES.some((p) => p.id === page);
-  return { page: known ? page : 'overview', id: known && id ? decodeURIComponent(id) : undefined };
+  if (page === 'modules' && pages.some((p) => p.id === 'marketplace')) return { page: 'marketplace', id: 'modules' };
+  const known = pages.some((p) => p.id === page);
+  return { page: known ? page : pages[0].id, id: known && id ? decodeURIComponent(id) : undefined };
 }
 
 function useMediaQuery(query: string) {
@@ -93,16 +100,17 @@ function useMediaQuery(query: string) {
   return match;
 }
 
-function Console() {
+function Console({ admin }: { admin: boolean }) {
   const small = useMediaQuery('(max-width:900px)');
-  const [route, setRoute] = useState<Route>(readRoute);
+  const pages = useMemo(() => PAGES.filter((p) => (p.show ?? 'admin') === 'both' || (p.show ?? 'admin') === (admin ? 'admin' : 'person')), [admin]);
+  const [route, setRoute] = useState<Route>(() => readRoute(pages));
   const byLink = useRef(false);
   useEffect(() => {
-    const sync = () => setRoute(readRoute());
-    if (window.location.hash.startsWith('#/')) window.history.replaceState(null, '', routeHref(readRoute().page, readRoute().id));
+    const sync = () => setRoute(readRoute(pages));
+    if (window.location.hash.startsWith('#/')) window.history.replaceState(null, '', routeHref(readRoute(pages).page, readRoute(pages).id));
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, []);
+  }, [pages]);
   const go = useCallback((page: string, id?: string) => {
     const href = routeHref(page, id);
     byLink.current = true;
@@ -171,9 +179,9 @@ function Console() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
-  const entry = PAGES.find((p) => p.id === route.page)!;
+  const entry = pages.find((p) => p.id === route.page)!;
   const Current = entry.page;
-  const nav = PAGES.map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> }));
+  const nav = pages.map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> }));
   return (
     <Navigation.Provider value={go}>
       <div className="shell">
@@ -181,14 +189,14 @@ function Console() {
         <header className="topbar">
           {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <Brand />
-          {!small && <OrgSwitcher onManage={(id) => go('organizations', id)} />}
+          {!small && admin && <OrgSwitcher onManage={(id) => go('organizations', id)} />}
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
             <Search size={16} />
             <span>Search pages and spaces</span>
             <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
           </button>
-          <button type="button" className="cta" onClick={() => go('connect')}><Plus size={16} /><span>Connect agent</span></button>
+          {admin && <button type="button" className="cta" onClick={() => go('connect')}><Plus size={16} /><span>Connect agent</span></button>}
           <DocsLink />
           <ThemeToggle />
           <AccountMenu compact={small} />
