@@ -15,6 +15,7 @@ from contextgw.services.context import Context, operation
 
 OrgId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
 KEY = "orgs"
+DEFAULT = "default_org"
 _lock = threading.Lock()
 
 
@@ -42,13 +43,13 @@ def _persist(ctx: Context) -> None:
 
 def _listed(ctx: Context) -> list[dict]:
     return [{"org_id": o.org_id, "name": o.name, "spaces": sum(s.org == o.org_id for s in ctx.cfg.spaces.values()),
-             "default": o.org_id == ROOT} for o in ctx.cfg.orgs.values()]
+             "default": o.org_id == ctx.cfg.default_org} for o in ctx.cfg.orgs.values()]
 
 
 @operation(rq.Empty)
 def console_orgs(ctx: Context, p, req) -> dict:
     ctx.require_admin(p)
-    return {"orgs": _listed(ctx), "current": ctx.org(p)}
+    return {"orgs": _listed(ctx), "current": ctx.org(p), "default_org": ctx.cfg.default_org}
 
 
 @operation(OrgCreate)
@@ -76,8 +77,8 @@ def console_rename_org(ctx: Context, p, req: OrgRename) -> dict:
 @operation(OrgRef)
 def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     ctx.require_admin(p)
-    if req.org_id == ROOT:
-        raise ContextgwError("invalid_request", "the root organization cannot be deleted")
+    if req.org_id in (ROOT, ctx.cfg.default_org):
+        raise ContextgwError("invalid_request", "the root and the default organization cannot be deleted")
     with _lock:
         if req.org_id not in ctx.cfg.orgs:
             raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
@@ -88,8 +89,22 @@ def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     return {"org_id": req.org_id, "deleted": True}
 
 
+@operation(OrgRef)
+def console_default_org(ctx: Context, p, req: OrgRef) -> dict:
+    ctx.require_admin(p)
+    with _lock:
+        if req.org_id not in ctx.cfg.orgs:
+            raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
+        ctx.cfg.default_org = req.org_id
+        spaces.save_setting(ctx, DEFAULT, req.org_id)
+    ctx.pipeline.changed()
+    return {"org_id": req.org_id, "default": True}
+
+
 def load(ctx: Context) -> None:
     """At startup: the organizations created in the console join the ones values.yaml declares."""
+    if (chosen := spaces.setting(ctx, DEFAULT)) and chosen in {*ctx.cfg.orgs, *_saved(ctx)}:
+        ctx.cfg.default_org = chosen
     for org_id, saved in _saved(ctx).items():
         try:
             ctx.cfg.orgs = {**ctx.cfg.orgs, org_id: Org(org_id, str(saved.get("name") or org_id))}

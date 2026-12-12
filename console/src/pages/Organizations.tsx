@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Badge, Button, Group, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash } from '../icons';
+import { Check, Pencil, Plus, Trash } from '../icons';
 import { api, orgChoice, useApi } from '../api';
 import { type Column, Confirm, type ConfirmState, DataTable, Dialog, ListShell, Page, notify, useGo, useListing } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
@@ -26,6 +26,14 @@ export default function Organizations({ id }: { id?: string }) {
     sort: ['name', 'asc'],
   });
   const close = () => { setForm(null); if (id) go('organizations'); };
+  const makeDefault = (o: Org) => setConfirm({
+    title: 'Make this the default?', label: 'Make default',
+    body: `${o.name} becomes the default organization. Tokens with no org claim, and new spaces, belong to it from now on.`,
+    run: async () => {
+      await notify(api(`/admin/console/orgs/${o.org_id}/default`, 'PUT'), `${o.name} is the default organization`);
+      view.reload();
+    },
+  });
   const remove = (o: Org) => setConfirm({
     title: 'Delete organization?', label: 'Delete', danger: true,
     body: `${o.name} is removed. Tokens that name it can no longer see anything. Its spaces must be moved or deleted first.`,
@@ -56,6 +64,7 @@ export default function Organizations({ id }: { id?: string }) {
       render: (o) => (
         <RowMenu label={o.name} actions={[
           { key: 'switch', label: 'Switch to it', icon: <Plus size={14} />, onClick: () => orgChoice.set(o.org_id) },
+          ...(o.default ? [] : [{ key: 'default', label: 'Make default', icon: <Check size={14} />, onClick: () => makeDefault(o) }]),
           { key: 'rename', label: 'Rename', icon: <Pencil size={14} />, onClick: () => setForm({ org: o }) },
           ...(o.default ? [] : [{ key: 'delete', label: 'Delete', icon: <Trash size={14} />, onClick: () => remove(o) }]),
         ]} />

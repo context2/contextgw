@@ -28,24 +28,13 @@ module.exports = {
   }]],
   themeConfig: {
     colorMode: { respectPrefersColorScheme: true },
-    announcementBar: {
-      id: 'release-soon',
-      content: '<strong>Context Gateway is releasing soon.</strong>',
-      isCloseable: true,
-    },
+    docs: { sidebar: { autoCollapseCategories: true, hideable: true } },
     navbar: {
       title: 'Context Gateway',
       logo: { alt: 'Context Gateway', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
       items: [
-        { type: 'dropdown', label: 'Learn', position: 'right', items: [
-          { to: '/docs/get-started', label: 'Get started' },
-          { to: '/docs/concepts', label: 'Concepts' },
-          { to: '/docs/guides', label: 'Guides' },
-        ] },
-        { type: 'dropdown', label: 'Platform', position: 'right', items: [
-          { to: '/docs/operate', label: 'Operate' },
-          { to: '/docs/build', label: 'Build and extend' },
-        ] },
+        { to: '/docs/get-started/quickstart', label: 'Quickstart', position: 'right' },
+        { to: '/docs/', label: 'Docs', position: 'right', activeBaseRegex: '^/docs(?!/reference)' },
         { to: '/docs/reference', label: 'Reference', position: 'right' },
         { to: '/marketplace', label: 'Marketplace', position: 'right' },
         { href: repo, label: 'GitHub', position: 'right' },
@@ -53,17 +42,19 @@ module.exports = {
     },
     footer: {
       links: [
-        { title: 'Documentation', items: [
-          { label: 'Introduction', to: '/docs/' },
+        { title: 'Learn', items: [
           { label: 'Quickstart', to: '/docs/get-started/quickstart' },
-          { label: 'Installation', to: '/docs/installation/overview' },
+          { label: 'Concepts', to: '/docs/concepts' },
+          { label: 'Guides', to: '/docs/guides' },
         ] },
-        { title: 'Community', items: [
-          { label: 'Issues', href: `${repo}/issues` },
-          { label: 'Contributing', to: '/docs/developers/contributing' },
+        { title: 'Run it', items: [
+          { label: 'Install', to: '/docs/installation/overview' },
+          { label: 'Operate', to: '/docs/operate' },
+          { label: 'Reference', to: '/docs/reference' },
         ] },
-        { title: 'More', items: [
+        { title: 'Project', items: [
           { label: 'GitHub', href: repo },
+          { label: 'Issues', href: `${repo}/issues` },
           { label: 'License (Apache-2.0)', href: `${repo}/blob/main/LICENSE` },
         ] },
       ],

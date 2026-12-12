@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-12
+
+### Added
+- Any organization can be the default, from the organization switcher or the Organizations page, or with
+  `default_org` in `values.yaml`. Tokens without an `org` claim and new spaces belong to it.
+
+### Changed
+- The organization switcher in the console header is a compact chip with the organization's initial, with its
+  default marked and "Make default" in the menu.
+- The documentation site follows the console's look (Inter, neutral greys, hairline cards), has a flat header, an
+  accordion sidebar that opens only the area being read, and a simpler home page. Page URLs are unchanged.
+
+### Fixed
+- The Add a content guardrail drawer lists guardrails in tidy rows again, and drops its `[ guardrails ]` label.
+
 ## [0.4.3] - 2026-12-12
 
 ### Added
@@ -851,7 +866,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/context2/contextgw/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/context2/contextgw/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/context2/contextgw/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/context2/contextgw/compare/v0.4.0...v0.4.1

@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { type MouseEvent, type ReactNode, useState } from 'react';
-import { orgChoice, session, useApi } from '../api';
+import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
+import { api, orgChoice, session, useApi } from '../api';
 import { Buildings, Check, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Plus, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
@@ -81,34 +81,59 @@ export function MobileMenu(props: { groups: NavGroup[]; pages: NavPage[]; active
   );
 }
 
-interface OrgRow { org_id: string; name: string; spaces: number }
+interface OrgRow { org_id: string; name: string; spaces: number; default: boolean }
+
+const hue = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) % 360;
+
+export function OrgMark({ name, size = 20 }: { name: string; size?: number }) {
+  return (
+    <span className="org-mark" aria-hidden="true" style={{ width: size, height: size, background: `hsl(${hue(name)} 62% 46%)` }}>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
 
 export function OrgSwitcher({ onManage }: { onManage: (id?: string) => void }) {
-  const view = useApi<{ orgs: OrgRow[] }>('/admin/console/orgs');
+  const view = useApi<{ orgs: OrgRow[]; default_org: string }>('/admin/console/orgs');
   const current = orgChoice.get();
   const orgs = view.data?.orgs ?? [];
+  const home = view.data?.default_org;
+  useEffect(() => {
+    if (!home || localStorage.getItem('contextgw.console.org') !== null) return;
+    if (home === current) localStorage.setItem('contextgw.console.org', home);
+    else orgChoice.set(home);
+  }, [home, current]);
   const name = current ? orgs.find((o) => o.org_id === current)?.name ?? current : 'All organizations';
+  const makeDefault = async () => {
+    await api(`/admin/console/orgs/${current}/default`, 'PUT');
+    view.reload();
+  };
   return (
-    <Menu width={260} position="bottom-start">
+    <Menu width={248} position="bottom-start" offset={6}>
       <Menu.Target>
-        <UnstyledButton className="org-switch" aria-label="Switch organization">
-          <span className="org-label">Organization</span>
-          <span className="org-name"><Buildings size={16} />{name}<ChevronDown size={14} /></span>
+        <UnstyledButton className="org-switch" aria-label={`Organization: ${name}. Switch organization`}>
+          {current ? <OrgMark name={name} /> : <Buildings size={16} />}
+          <span className="org-name">{name}</span>
+          <ChevronDown size={12} />
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
+        <Menu.Label>Switch organization</Menu.Label>
         {orgs.map((o) => (
-          <Menu.Item key={o.org_id} rightSection={current === o.org_id ? <Check size={14} /> : null}
+          <Menu.Item key={o.org_id} leftSection={<OrgMark name={o.name} size={18} />}
+            rightSection={<Group gap={6} wrap="nowrap">{o.default && <Badge color="gray" size="xs">Default</Badge>}{current === o.org_id && <Check size={14} />}</Group>}
             onClick={() => current !== o.org_id && orgChoice.set(o.org_id)}>
             {o.name}
           </Menu.Item>
         ))}
-        <Menu.Item rightSection={current === '' ? <Check size={14} /> : null} onClick={() => current !== '' && orgChoice.set('')}>
+        <Menu.Item leftSection={<Buildings size={16} />} rightSection={current === '' ? <Check size={14} /> : null}
+          onClick={() => current !== '' && orgChoice.set('')}>
           All organizations
         </Menu.Item>
         <Menu.Divider />
+        {current && current !== home && <Menu.Item onClick={makeDefault}>Make {name} the default</Menu.Item>}
         <Menu.Item leftSection={<Plus size={14} />} onClick={() => onManage('new')}>New organization</Menu.Item>
-        <Menu.Item leftSection={<Buildings size={14} />} onClick={() => onManage()}>Organizations</Menu.Item>
+        <Menu.Item onClick={() => onManage()}>Manage organizations</Menu.Item>
       </Menu.Dropdown>
     </Menu>
   );

@@ -1,5 +1,5 @@
-// One sidebar with every page, grouped by area and open by default. Page ids, and so URLs, are unchanged.
-const group = (label, items, extra = {}) => ({ type: 'category', label, collapsed: false, items, ...extra });
+// One sidebar, grouped by area; only the area you are reading is open. Page ids, and so URLs, are unchanged.
+const group = (label, items, extra = {}) => ({ type: 'category', label, collapsed: true, items, ...extra });
 const landing = (label, description, slug) => ({ type: 'generated-index', title: label, description, slug });
 const area = (label, description, slug, items) => group(label, items, { link: landing(label, description, slug) });
 

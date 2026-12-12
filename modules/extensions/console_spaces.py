@@ -367,7 +367,7 @@ def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
 @operation(SpaceConfig)
 def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     _require_spaces(ctx, p)
-    mine = ctx.org(p) or ROOT
+    mine = ctx.org(p) or ctx.cfg.default_org
     if req.org and req.org != mine and ctx.org(p) is not None:
         raise ContextgwError("forbidden", f"this token may only create spaces in '{mine}'")
     org = req.org or mine

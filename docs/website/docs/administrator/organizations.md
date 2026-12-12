@@ -14,9 +14,16 @@ gateway has the `root` organization, and spaces and tokens belong to it unless t
 - The header is ignored for every other token, so a token cannot leave its organization.
 - Space grants and document access lists work as before, inside the organization.
 
+## Default organization
+
+The default organization is where a token without an `org` claim, and a new space, belong. It is `root` at first.
+Make another one the default in the console, from the organization switcher or the Organizations page, or set
+`default_org` in `values.yaml`. The default organization cannot be deleted.
+
 ## Configure
 
 ```yaml
+default_org: root
 orgs:
   acme:
     name: Acme
