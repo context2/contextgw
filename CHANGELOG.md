@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-13
+
+### Removed
+- The deploy no longer mints a ten-year admin token or sends it to Google Chat.
+
 ## [0.6.0] - 2026-12-12
 
 ### Changed
@@ -1007,7 +1012,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/context2/contextgw/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/context2/contextgw/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/context2/contextgw/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/context2/contextgw/compare/v0.5.0...v0.5.1
