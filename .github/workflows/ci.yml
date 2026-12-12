@@ -22,7 +22,7 @@ jobs:
           python scripts/modules.py check
           python scripts/catalog.py && git diff --exit-code docs/website/src/data/catalog.json
       - name: Secrets scan (the gitleaks CLI; its action needs a paid licence for organizations)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 dir /repo --redact --no-banner
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 dir /repo --redact --no-banner --verbose
 
   test:
     runs-on: ubuntu-latest
