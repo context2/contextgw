@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `memory_capture: auto` keeps worthwhile user turns in `augment` and the chat passthrough without a `remember` call. A worth-keeping check skips chatter, questions, one-off commands and secrets.
+- `memory_min_importance` drops minor memories, and `memory_half_life_days` makes unused memories fade and be pruned while recalled ones are reinforced.
+- Memory recalls use the result cache, which every memory write clears.
+
+### Fixed
+- The Recent activity list on the Overview page spreads its rows over the card, so a tall chart beside it no longer leaves empty space below.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

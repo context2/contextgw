@@ -98,6 +98,9 @@ A local key set is for development. Anyone who can read its private key can mint
 | `memory` | `verbatim` | `verbatim` or `llm`: how messages become memories |
 | `memory_scope` | `agent` | `agent`: memories belong to the agent and user pair. `user`: shared by every agent acting for that user |
 | `memory_ttl_days` | `0` | Forget memories not updated for this many days; `0` keeps them |
+| `memory_capture` | `explicit` | `auto`: `augment` keeps worthwhile user turns without a `remember` call |
+| `memory_min_importance` | `0` | Adds and updates rated below this (0 to 1) are not stored |
+| `memory_half_life_days` | `0` | Unused memories fade by this half-life and are pruned once faded; `0` turns decay off |
 | `webhook_secret` | none | HMAC key that enables `POST /cx/v1/hooks/{space_id}`, for example `env:WEBHOOK_SECRET` |
 | `golden` | `examples/eval/golden.yaml` | Golden question set for `cx eval` and `cx train` |
 

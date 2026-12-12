@@ -87,6 +87,9 @@ class Config:
     memory: Spec = "verbatim"  # verbatim | llm: how messages become memories
     memory_scope: str = "agent"  # agent: the agent and user pair | user: shared by every agent acting for the user
     memory_ttl_days: float = 0  # forget memories not updated for this long; 0 keeps them
+    memory_capture: str = "explicit"  # explicit: only what remember receives | auto: augment keeps worthwhile turns
+    memory_min_importance: float = 0  # adds and updates rated below this (0 to 1) are not stored
+    memory_half_life_days: float = 0  # unused memories fade by this half-life and are pruned; 0 is off
     summarizer: Spec = None  # llm: index a summary chunk for long documents
     webhook_secret: str | None = None  # HMAC key for POST /cx/v1/hooks/{space_id}
     memory_on_flag: str = "reject"  # store | reject: a memory flagged as prompt injection
@@ -113,7 +116,8 @@ SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", 
             "llm": "upstream api_key model guard_output grounding",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
-                        "memory_ttl_days summarizer webhook_secret memory_on_flag ingest_on_flag",
+                        "memory_ttl_days memory_capture memory_min_importance memory_half_life_days summarizer "
+                        "webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install marketplace marketplace_key marketplace_offline path spaces_file "
                        "files_root uploads_dir",
@@ -237,5 +241,6 @@ def load(path: str | os.PathLike | None = None) -> Config:
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
+    _one_of(cfg.memory_capture, ("explicit", "auto"), "memory_capture")
     _one_of(cfg.ingest_on_flag, ("index", "quarantine"), "ingest_on_flag")
     return cfg

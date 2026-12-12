@@ -2,11 +2,13 @@
 """Memory: owned by the exact agent and user pair, deduplicated, recalled into augment, and forgettable."""
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
-from contextgw.core.model import ContextgwError, Principal
+from contextgw.core.model import ISO, ContextgwError, Principal
 from contextgw.db.crud import open_store
+from contextgw.providers.cache import open_cache
 from contextgw.providers.memory import LlmMemory
 from contextgw.services.context import Context
 
@@ -127,3 +129,83 @@ def test_importance_lifts_a_memory(ctx, monkeypatch):
     ctx.memory = LlmMemory(ctx.cfg)
     ctx.remember(ALICE, {"messages": "I like tea, but coffee matters more"})
     assert contents(ctx.recall(ALICE, {"query": "like"}))[0] == "I like coffee"
+
+
+def test_worth_keeping_gate():
+    from contextgw.services.memory import worth
+    assert worth("I deploy with canary releases") and worth("My team owns the billing service")
+    for text in ("hello", "thanks!", "what is my deploy strategy?", "write a poem about my cat",
+                 "my password: hunter2hunter2", "ok", "the sky is blue today"):
+        assert not worth(text)
+
+
+def test_strength_decays_by_half_life_and_recalls_reinforce():
+    from contextgw.services.memory import faded, strength
+    now = datetime(2026, 6, 1, tzinfo=UTC)
+    fresh = {"importance": 0.8, "last_updated": "2026-06-01T00:00:00Z"}
+    month = {"importance": 0.8, "last_updated": "2026-05-02T00:00:00Z"}
+    assert strength(fresh, now, 30) == pytest.approx(0.8)
+    assert strength(month, now, 30) == pytest.approx(0.4, rel=0.01)
+    assert strength({**month, "hits": 5}, now, 30) > strength(month, now, 30)
+    assert strength({**month, "accessed": "2026-06-01T00:00:00Z"}, now, 30) == pytest.approx(0.8)
+    assert strength(month, now, 0) == 0.8 and not faded(month, now, 0)  # decay off
+    ancient = {"importance": 0.5, "last_updated": "2020-01-01T00:00:00Z"}
+    assert faded(ancient, now, 30) and not faded({**ancient, "importance": 0.95}, now, 30)
+
+
+def test_auto_capture_keeps_only_what_is_worth_keeping(cfg):
+    ctx = Context(replace(cfg, memory_capture="auto"), open_store(cfg))
+    for said in ("hello there friend", "how do I deploy?", "I prefer canary deployments"):
+        ctx.augment(ALICE, {"messages": [{"role": "user", "content": said}]})
+    assert contents(ctx.recall(ALICE, {})) == ["I prefer canary deployments"]
+    plain = Context(cfg, open_store(cfg))  # explicit mode captures nothing by itself
+    plain.augment(BOB, {"messages": [{"role": "user", "content": "I prefer canary deployments"}]})
+    assert plain.recall(BOB, {})["results"] == []
+
+
+def test_min_importance_drops_minor_memories(cfg, monkeypatch):
+    ctx = Context(replace(cfg, memory_min_importance=0.4), open_store(cfg))
+    answer = json.dumps([{"op": "add", "text": "I like tea", "importance": 0.1},
+                         {"op": "add", "text": "I run production", "importance": 0.8}])
+    monkeypatch.setattr("contextgw.models.llm.chat", lambda *a, **k: answer)
+    ctx.memory = LlmMemory(ctx.cfg)
+    ctx.remember(ALICE, {"messages": "I like tea and I run production"})
+    assert contents(ctx.recall(ALICE, {})) == ["I run production"]
+
+
+def test_unused_memories_fade_and_recalled_ones_are_reinforced(cfg):
+    ctx = Context(replace(cfg, memory_half_life_days=30), open_store(cfg))
+    ctx.remember(ALICE, {"messages": "I live in Lisbon"})
+    ctx.remember(ALICE, {"messages": "I deploy with canary releases"})
+    old = {c.text: c for c in ctx.store.chunks(["_memory"], [])}
+    for chunk in old.values():
+        chunk.metadata["last_updated"] = "2020-01-01T00:00:00Z"
+    old["I deploy with canary releases"].metadata["accessed"] = datetime.now(UTC).strftime(ISO)
+    ctx.store.upsert(list(old.values()))
+    assert contents(ctx.recall(ALICE, {"query": "canary"})) == ["I deploy with canary releases"]
+    [kept] = ctx.store.chunks(["_memory"], [])  # Lisbon faded away
+    assert kept.text == "I deploy with canary releases" and kept.metadata["hits"] == 1
+
+
+def test_important_memories_never_fade(cfg, monkeypatch):
+    ctx = Context(replace(cfg, memory_half_life_days=30), open_store(cfg))
+    monkeypatch.setattr("contextgw.models.llm.chat", lambda *a, **k: json.dumps(
+        [{"op": "add", "text": "I am allergic to penicillin", "importance": 1}]))
+    ctx.memory = LlmMemory(ctx.cfg)
+    ctx.remember(ALICE, {"messages": "I am allergic to penicillin"})
+    [chunk] = ctx.store.chunks(["_memory"], [])
+    chunk.metadata["last_updated"] = "2000-01-01T00:00:00Z"
+    ctx.store.upsert([chunk])
+    assert contents(ctx.recall(ALICE, {})) == ["I am allergic to penicillin"]
+
+
+def test_recall_is_cached_until_a_memory_changes(cfg):
+    ctx = Context(cfg, open_store(cfg))
+    ctx.cache = open_cache(None, 60)
+    ctx.remember(ALICE, {"messages": "I use vim"})
+    assert contents(ctx.recall(ALICE, {})) == ["I use vim"]
+    ctx.store.delete_document("_memory", ctx.store.chunks(["_memory"], [])[0].document_id)  # behind the cache's back
+    assert contents(ctx.recall(ALICE, {})) == ["I use vim"]  # served from the cache
+    ctx.forget(ALICE, {})
+    ctx.remember(ALICE, {"messages": "I use emacs"})
+    assert contents(ctx.recall(ALICE, {})) == ["I use emacs"]
