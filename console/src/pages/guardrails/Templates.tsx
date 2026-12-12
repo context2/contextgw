@@ -29,7 +29,7 @@ export function TemplateMenu({ templates, saved, onTry, onChanged }: {
         <Menu.Dropdown>
           <Menu.Label>Start from a ready-made chain</Menu.Label>
           {templates.map((t) => (
-            <Menu.Item key={t.id} onClick={() => (t.missing.length > 0 ? go('marketplace') : onTry(t))}>
+            <Menu.Item key={t.id} onClick={() => (t.missing.length > 0 ? go('marketplace', 'modules') : onTry(t))}>
               <Text size="sm" fw={500}>{t.title}</Text>
               <Text size="xs" c="dimmed">
                 {inUse(t) ? 'In use' : t.missing.length > 0 ? `Needs the ${t.missing.join(' and ')} module` : t.best_for || (t.custom ? 'Your own template' : `${t.guardrails.length} guardrails`)}

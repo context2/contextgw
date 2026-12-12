@@ -1,0 +1,22 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+import type { Result } from '../../api';
+
+export interface Persona { agent: string; user: string }
+export interface PlaygroundDefaults {
+  playground_system: string | null; playground_temperature: number | null; playground_max_tokens: number | null;
+  playground_knowledge: boolean; playground_memory: boolean; playground_top_k: number;
+}
+export interface PlaygroundInfo {
+  agents: { agent: string; groups: string[] }[];
+  defaults: PlaygroundDefaults;
+  llm: { configured: boolean; model: string; models: string[]; error: string | null };
+}
+interface Ran { agent: string; user: string | null; groups: string[]; scopes: string[]; admin: boolean; self: boolean }
+export interface SearchRun { results: Result[]; as: Ran; ms: number }
+interface Usage { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+export interface AskReply {
+  answer: string; model: string; flags: string[]; sources: Result[]; prompt: { role: string; content: unknown }[];
+  usage: Usage; as: Ran; ms: number; retrieval_ms: number;
+}
+export interface Turn { role: 'user' | 'assistant'; content: string; reply?: AskReply }
+export const ranAs = (r: Ran) => (r.self ? 'you' : r.agent) + (r.user ? ` for ${r.user}` : '');

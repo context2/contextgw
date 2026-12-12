@@ -60,7 +60,7 @@ function TraceList() {
       key: 'agent', title: 'Agent',
       render: (t) => (t.attributes.agent
         ? <Group gap={8} wrap="nowrap"><Orb name={String(t.attributes.agent)} size={22} /><Text size="sm">{String(t.attributes.agent)}</Text></Group>
-        : <Text size="sm" c="dimmed">—</Text>),
+        : <Text size="sm" c="dimmed">System</Text>),
     },
     { key: 'spans', title: 'Spans', align: 'right', render: (t) => t.spans },
     { key: 'duration', title: 'Duration', sortable: true, align: 'right', render: (t) => <span className="mono">{ms(t.duration_ms)}</span> },
@@ -130,7 +130,7 @@ function Trace({ id }: { id: string }) {
       {selected && (
         <Section title={label(selected.name)} description={selected.error ? 'This span ended in an error.' : `Started ${when(selected.start)}`}>
           <dl className="kv">
-            {[['Span ID', selected.span_id], ['Parent', selected.parent_id ?? '—'], ['Duration', ms(selected.duration_ms)],
+            {[['Span ID', selected.span_id], ['Parent', selected.parent_id ?? 'Root span'], ['Duration', ms(selected.duration_ms)],
               ...Object.entries(selected.attributes).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : String(v)])]
               .map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd className="mono">{v}</dd></Fragment>)}
           </dl>

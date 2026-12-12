@@ -1,16 +1,23 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Select, Switch, TextInput } from '@mantine/core';
+import { Autocomplete, Group, NumberInput, Select, Switch, TextInput, Textarea } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
 import { RestartBanner, SaveBar } from '../ui/restart';
 import { Loading } from '../ui/Loading';
+import type { PlaygroundInfo } from './playground/types';
 
 interface Models {
   llm_upstream: string | null;
   llm_api_key: string | null;
   llm_api_key_set: boolean;
   llm_model: string;
+  playground_system: string | null;
+  playground_temperature: number | null;
+  playground_max_tokens: number | null;
+  playground_knowledge: boolean;
+  playground_memory: boolean;
+  playground_top_k: number;
   embedder: string;  // 'off', a catalogue key or 'custom'
   embedder_model: string | null;
   reranker: string;
@@ -40,6 +47,8 @@ const NEEDS_LLM = 'Needs a language model provider';
 
 const draftOf = (m: Models): Draft => ({
   llm_upstream: m.llm_upstream, llm_api_key: m.llm_api_key, llm_model: m.llm_model, embedder: m.embedder,
+  playground_system: m.playground_system, playground_temperature: m.playground_temperature, playground_max_tokens: m.playground_max_tokens,
+  playground_knowledge: m.playground_knowledge ?? true, playground_memory: m.playground_memory ?? true, playground_top_k: m.playground_top_k ?? 5,
   embedder_model: m.embedder_model, reranker: m.reranker, reranker_model: m.reranker_model, tokenizer: m.tokenizer,
   contextualizer: m.contextualizer, extractor: m.extractor, summarizer: m.summarizer, rewriter: m.rewriter,
   memory: m.memory, parsing: m.parsing, docling_url: m.docling_url, docling_ocr: m.docling_ocr,
@@ -47,6 +56,7 @@ const draftOf = (m: Models): Draft => ({
 
 export default function ModelsPage() {
   const view = useApi<Models>('/admin/console/models');
+  const offered = useApi<PlaygroundInfo>('/admin/console/playground');  // the models the provider serves, to pick from
   const [d, setD] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
@@ -112,11 +122,32 @@ export default function ModelsPage() {
         <FormGrid>
           <TextInput label="Provider URL" placeholder="https://api.openai.com/v1" description="Empty turns LLM steps off"
             error={shown('llm_upstream')} value={d.llm_upstream ?? ''} onChange={(e) => set('llm_upstream', e.currentTarget.value.trim() || null)} />
-          <TextInput label="Model" placeholder="gpt-4o-mini" description="The name the provider expects"
-            error={shown('llm_model')} value={d.llm_model} onChange={(e) => set('llm_model', e.currentTarget.value)} />
+          <Autocomplete label="Model" placeholder="gpt-4o-mini" data={offered.data?.llm.models ?? []} limit={30}
+            description={offered.data?.llm.error ?? 'The name the provider expects. Pick one it serves, or type another'}
+            error={shown('llm_model')} value={d.llm_model} onChange={(v) => set('llm_model', v)} />
           <TextInput label="API key" placeholder="env:OPENAI_API_KEY" error={shown('llm_api_key')}
             description={m.llm_api_key_set && !m.llm_api_key ? 'A key is set. Leave empty to keep it.' : 'The variable holding the key, as env:NAME'}
             value={d.llm_api_key ?? ''} onChange={(e) => set('llm_api_key', e.currentTarget.value.trim() || null)} />
+        </FormGrid>
+      </Section>
+
+      <Section title="Playground" description="How the console Playground asks the language model. It never changes how agents call the gateway.">
+        <FormGrid>
+          <Textarea label="Instructions" placeholder="You answer from the context only, and say when it is not enough" autosize minRows={2} maxRows={8}
+            description="Sent as the system message" value={d.playground_system ?? ''} style={{ gridColumn: '1 / -1' }}
+            onChange={(e) => set('playground_system', e.currentTarget.value || null)} />
+          <NumberInput label="Temperature" placeholder="The provider's default" min={0} max={2} step={0.1} decimalScale={1}
+            value={d.playground_temperature ?? ''} onChange={(v) => set('playground_temperature', v === '' ? null : Number(v))} />
+          <NumberInput label="Max tokens" placeholder="The provider's default" min={1} max={8192}
+            value={d.playground_max_tokens ?? ''} onChange={(v) => set('playground_max_tokens', v === '' ? null : Number(v))} />
+          <Select label="Sources" description="Passages of context per question" allowDeselect={false} value={String(d.playground_top_k)}
+            onChange={(v) => v && set('playground_top_k', Number(v))} data={['3', '5', '10', '20'].map((n) => ({ value: n, label: n }))} />
+          <Group gap="xl" align="flex-start" style={{ gridColumn: '1 / -1' }}>
+            <Switch label="Knowledge" description="Add context from the spaces the agent may read" checked={d.playground_knowledge}
+              onChange={(e) => set('playground_knowledge', e.currentTarget.checked)} />
+            <Switch label="Memories" description="Add what the agent remembers about the user" checked={d.playground_memory}
+              onChange={(e) => set('playground_memory', e.currentTarget.checked)} />
+          </Group>
         </FormGrid>
       </Section>
 

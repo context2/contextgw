@@ -84,7 +84,7 @@ export default function Audit({ id }: { id?: string }) {
     { key: 'status', title: 'Status', render: (r) => <StatusBadge tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
     { key: 'agent', title: 'Agent', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
     { key: 'op', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
-    { key: 'spaces', title: 'Spaces', render: (r) => <Text size="sm" c="dimmed" truncate maw={200}>{r.spaces.join(', ') || '—'}</Text> },
+    { key: 'spaces', title: 'Spaces', render: (r) => <Text size="sm" c="dimmed" truncate maw={200}>{r.spaces.join(', ') || 'No space'}</Text> },
     {
       key: 'actions', title: <span className="sr-only">Actions</span>, width: 96, align: 'right',
       render: (r) => (

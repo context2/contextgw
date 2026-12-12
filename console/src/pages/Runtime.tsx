@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { NumberInput, Select, TextInput } from '@mantine/core';
+import { NumberInput, Select } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
@@ -17,13 +17,11 @@ interface Runtime {
   memory_scope: 'agent' | 'user';
   memory_ttl_days: number;
   versions_keep: number;
-  golden: string | null;
   installed: { multilingual: boolean; quality: boolean; conformance: boolean };
-  golden_exists: boolean;
   reindexing?: boolean;
 }
 const EDITABLE = ['max_top_k', 'default_top_k', 'cache_ttl', 'sync_interval', 'analyzer', 'freshness_half_life_days',
-  'freshness_weight', 'memory_scope', 'memory_ttl_days', 'versions_keep', 'golden'] as const;
+  'freshness_weight', 'memory_scope', 'memory_ttl_days', 'versions_keep'] as const;
 type Draft = Pick<Runtime, (typeof EDITABLE)[number]>;
 const draftOf = (r: Runtime) => Object.fromEntries(EDITABLE.map((k) => [k, r[k]])) as Draft;
 
@@ -96,15 +94,6 @@ export default function RuntimePage() {
             onChange={(v) => v && set('memory_scope', v as Draft['memory_scope'])}
             data={[{ value: 'agent', label: 'Each agent and user pair' }, { value: 'user', label: 'The user, across agents' }]} />
           {number('memory_ttl_days', 'Forget after (days)', 'Untouched memories are forgotten. 0 keeps them', { min: 0 })}
-        </FormGrid>
-      </Section>
-
-      <Section title="Evaluation" description="The golden question set Quality scores against.">
-        <FormGrid>
-          <TextInput label="Golden set" placeholder="examples/eval/golden.yaml" value={d.golden ?? ''}
-            description="A YAML file on the gateway host"
-            error={d.golden && d.golden === r.golden && !r.golden_exists ? 'File not found on the gateway host' : undefined}
-            onChange={(e) => set('golden', e.currentTarget.value.trim() || null)} />
         </FormGrid>
       </Section>
 

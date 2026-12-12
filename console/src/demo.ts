@@ -65,11 +65,22 @@ const MEMORIES = [
   { agent: 'support-bot', user: 'bob', content: 'Bob handles refunds for enterprise customers.' },
 ];
 
-const TOKENS = AGENTS.map((a, i) => ({
-  id: `tok-${i + 1}a7f`, subject: a.agent, groups: a.groups, scopes: a.scopes, act: null, issued_at: secs((i + 1) * D),
-  expires_at: a.source ? null : secs(-(i === 1 ? 6 * H : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
-  ...(a.source ? { source: 'idp' } : {}),
-}));
+const TOKENS = [
+  ...AGENTS.map((a, i) => ({
+    id: `tok-${i + 1}a7f`, subject: a.agent, groups: a.groups, scopes: a.scopes, act: i === 1 ? 'alice' : null, issued_at: secs((i + 1) * D),
+    expires_at: a.source ? null : secs(-(i === 1 ? 2 * D : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
+    last_used_at: a.source ? null : secs(i === 3 ? 9 * D : (i + 1) * 3 * 60_000), last_used_from: a.source ? null : `10.0.${i}.${20 + i * 7}`,
+    rate: i === 1 ? 120 : null, org: 'root', ...(a.source ? { source: 'idp' } : {}),
+  })),
+  { id: 'tok-5b21', subject: 'claude', groups: ['engineering'], scopes: ['cx:read', 'cx:write'], act: null, issued_at: secs(40 * D),
+    expires_at: secs(-10 * D), revoked_at: null, renews: 'tok-1a7f', status: 'active', last_used_at: secs(40 * 60_000),
+    last_used_from: '61.245.161.215', rate: null, org: 'root' },
+  { id: 'tok-3c90', subject: 'ci-runner', groups: ['engineering'], scopes: ['cx:search'], act: null, issued_at: secs(60 * D),
+    expires_at: secs(-30 * D), revoked_at: secs(20 * D), renews: null, status: 'revoked', last_used_at: secs(21 * D),
+    last_used_from: '172.16.4.9', rate: 30, org: 'root' },
+  { id: 'tok-7d14', subject: 'demo-notebook', groups: [], scopes: ['cx:read'], act: null, issued_at: secs(2 * D),
+    expires_at: secs(-5 * D), revoked_at: null, renews: null, status: 'active', last_used_at: null, last_used_from: null, rate: null, org: 'root' },
+];
 
 const GUARDRAILS = ['secrets-redaction', 'pii-redaction', 'prompt-injection-scan', 'presidio-pii', 'network-pii', 'invisible-text',
   'markup-sanitizer', 'exfiltration-links', 'denylist', 'injection-classifier', 'safety-classifier', 'remote'];
@@ -151,6 +162,19 @@ const RESULTS = (q: string) => SPACES.slice(0, 2).flatMap((s) => DOCS[s.space_id
   content: `${d.sections[0]}: ${q ? `On "${q}", ` : ''}this section explains the steps, owners and the checks to run before and after.`,
   metadata: { title: d.title, source_url: `cx://${s.space_id}/${d.document_id}` }, flags: [], highlights: [],
 })));
+
+const PLAYGROUND = { playground_system: 'You answer from the context only, and say when it is not enough', playground_temperature: null, playground_max_tokens: null, playground_knowledge: true, playground_memory: true, playground_top_k: 5 };
+const persona = (b: Record<string, unknown>) => {
+  const agent = AGENTS.find((a) => a.agent === b.agent);
+  return { agent: (b.agent as string) || 'admin', user: (b.user as string) || null, groups: agent ? agent.groups.map((g) => `group:${g}`) : ['group:admins'],
+    scopes: agent?.scopes ?? [], admin: !agent, self: !agent };
+};
+// What an agent may read: a space it is in a group of, or one open to everyone; the signed-in admin reads them all
+const playgroundResults = (q: string, agent: string | null, top: number) => {
+  const groups = AGENTS.find((a) => a.agent === agent)?.groups;
+  const readable = SPACES.filter((s) => !groups || s.read.includes('*') || s.read.some((g) => g === `agent:${agent}` || groups.some((x) => g === `group:${x}`)));
+  return RESULTS(q).filter((r) => readable.some((s) => s.space_id === r.space_id)).slice(0, top);
+};
 
 type Handler = (body: Record<string, unknown>, match: RegExpMatchArray) => unknown;
 const ROUTES: [string, RegExp, Handler][] = [
@@ -244,7 +268,7 @@ const ROUTES: [string, RegExp, Handler][] = [
       ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
     ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
   ['POST', /^\/admin\/console\/modules\/(install|update|uninstall)$/, () => ({ restart_required: false, shared: { numpy: 'quality' } })],
-  ['GET', /^\/admin\/console\/models$/, () => ({ llm_upstream: null, llm_api_key: null, llm_api_key_set: false, llm_model: 'gpt-4o-mini', embedder: 'bge-small', embedder_model: null, reranker: 'minilm', reranker_model: null, tokenizer: 'tiktoken', contextualizer: 'lead', extractor: 'links', summarizer: 'off', rewriter: 'conversation', memory: 'verbatim', parsing: 'built-in', docling_url: null, docling_ocr: false, running_embedder: 'bge-small', restart_needed: false,
+  ['GET', /^\/admin\/console\/models$/, () => ({ llm_upstream: null, llm_api_key: null, llm_api_key_set: false, llm_model: 'gpt-4o-mini', ...PLAYGROUND, embedder: 'bge-small', embedder_model: null, reranker: 'minilm', reranker_model: null, tokenizer: 'tiktoken', contextualizer: 'lead', extractor: 'links', summarizer: 'off', rewriter: 'conversation', memory: 'verbatim', parsing: 'built-in', docling_url: null, docling_ocr: false, running_embedder: 'bge-small', restart_needed: false,
     installed: { vector: false, onnx: true, tiktoken: true, documents: true, docling: false },
     catalogue: { embedders: [{ key: 'bge-small', title: 'BGE Small', detail: 'English, 384 dimensions, int8 ONNX', mb: 34 }, { key: 'e5-multilingual', title: 'E5 Multilingual', detail: '100 languages', mb: 118 }], rerankers: [{ key: 'minilm', title: 'MiniLM', detail: 'Cross-encoder, int8 ONNX', mb: 23 }] } })],
   ['GET', /^\/admin\/console\/runtime$/, () => ({ max_top_k: 50, default_top_k: 10, cache_ttl: 60, sync_interval: 300, analyzer: 'english', freshness_half_life_days: 365, freshness_weight: 0.1, memory_scope: 'agent', memory_ttl_days: 0, versions_keep: 5, golden: 'examples/eval/golden.yaml', golden_exists: true, installed: { multilingual: false, quality: true, conformance: true } })],
@@ -254,6 +278,33 @@ const ROUTES: [string, RegExp, Handler][] = [
     entities: [{ entity: 'Canary', documents: ['service-deployment', 'architecture'] }, { entity: 'Ledger worker', documents: ['incident-review-2026-11', 'architecture'] }, { entity: 'Refunds', documents: ['refund-policy', 'escalation'] }],
     links: [{ from: 'service-deployment', to: 'architecture' }, { from: 'incident-review-2026-11', to: 'service-deployment' }, { from: 'onboarding', to: 'travel-policy' }, { from: 'escalation', to: 'refund-policy' }] })],
   ['POST', /^\/search$/, (b) => ({ results: RESULTS(String(b.query ?? '')) })],
+  ['GET', /^\/admin\/console\/playground$/, () => ({
+    agents: AGENTS.map((a) => ({ agent: a.agent, groups: a.groups })), defaults: PLAYGROUND,
+    llm: { configured: true, model: 'gpt-4o-mini', models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'o4-mini', 'claude-sonnet-5-5'], error: null },
+  })],
+  ['POST', /^\/admin\/console\/playground\/search$/, (b) => {
+    const t0 = performance.now();
+    return { results: playgroundResults(String(b.query ?? ''), b.agent as string | null, Number(b.top_k ?? 10)), as: persona(b), ms: Math.round(performance.now() - t0) + 38 };
+  }],
+  ['POST', /^\/admin\/console\/playground\/ask$/, (b) => {
+    const turns = (b.messages as { role: string; content: string }[]);
+    const question = turns.filter((t) => t.role === 'user').at(-1)?.content ?? '';
+    const sources = PLAYGROUND.playground_knowledge ? playgroundResults(question, b.agent as string | null, PLAYGROUND.playground_top_k) : [];
+    const context = sources.map((r, i) => `[${i + 1}] ${r.metadata.title}: ${r.content}`).join('\n');
+    const prompt = [
+      ...(PLAYGROUND.playground_system ? [{ role: 'system', content: PLAYGROUND.playground_system }] : []),
+      ...(context ? [{ role: 'system', content: `Context from the knowledge you may read:\n\n${context}` }] : []),
+      ...turns,
+    ];
+    const who = persona(b);
+    return {
+      answer: sources.length
+        ? `Based on ${sources[0].metadata.title}: ${sources[0].content.split(': ').slice(1).join(': ')} [1]\n\nIf you need more detail, the ${sources.length > 1 ? sources[1].metadata.title : 'same guide'} covers the follow-up steps. [${sources.length > 1 ? 2 : 1}]`
+        : `I have no context for that as ${who.self ? 'you' : who.agent}, so I can only answer in general terms.`,
+      model: (b.model as string | null) || 'gpt-4o-mini', flags: [], sources, prompt, usage: { prompt_tokens: 420 + sources.length * 160, completion_tokens: 96, total_tokens: 516 + sources.length * 160 },
+      as: who, ms: 1240, retrieval_ms: 46,
+    };
+  }],
 ];
 
 export async function demoApi<T>(path: string, method: string, body?: unknown): Promise<T> {

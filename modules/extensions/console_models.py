@@ -10,7 +10,7 @@ import time
 from dataclasses import replace
 from typing import Annotated, Literal
 
-from pydantic import StringConstraints, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
@@ -41,6 +41,13 @@ class ModelSettings(rq.Request):
     llm_upstream: WebUrl | None = None  # an OpenAI-compatible base URL, such as https://api.openai.com/v1
     llm_api_key: Secret | Literal["keep"] | None = KEEP
     llm_model: Annotated[str, StringConstraints(min_length=1, max_length=200)] = "gpt-4o-mini"
+    # how the console Playground asks the model; the gateway itself never reads these
+    playground_system: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    playground_temperature: float | None = Field(None, ge=0, le=2)
+    playground_max_tokens: int | None = Field(None, ge=1, le=8192)
+    playground_knowledge: bool = True  # add context from the spaces the agent may read
+    playground_memory: bool = True  # and the memories it holds for the user
+    playground_top_k: int = Field(5, ge=1, le=20)
     # "off", a marketplace model by its catalogue key, "default" (the smallest), or "custom" with a model id
     embedder: Annotated[str, StringConstraints(max_length=60)] = "default"
     embedder_model: ModelId | None = None  # for "custom"
@@ -136,6 +143,13 @@ def _plain(spec, default: str) -> str:
     return spec.get("type", default) if isinstance(spec, dict) else (spec or default)
 
 
+def playground(ctx: Context) -> dict:
+    """How the Playground asks the model: what the Models page saved, else the defaults."""
+    saved = setting(ctx, KEY) or {}
+    fields = ModelSettings.model_fields
+    return {k: saved.get(k, fields[k].default) for k in fields if k.startswith("playground_")}
+
+
 def current(ctx: Context) -> dict:
     """The settings as the console edits them, with what is running and what each choice needs."""
     cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
@@ -144,7 +158,7 @@ def current(ctx: Context) -> dict:
     running = ctx.embedder.model_id if ctx.embedder else None
     return {
         "llm_upstream": cfg.llm_upstream, "llm_api_key": saved.get("llm_api_key"),
-        "llm_api_key_set": bool(cfg.llm_api_key), "llm_model": cfg.llm_model,
+        "llm_api_key_set": bool(cfg.llm_api_key), "llm_model": cfg.llm_model, **playground(ctx),
         "embedder": embedder, "embedder_model": embedder_model, "reranker": reranker, "reranker_model": reranker_model,
         "tokenizer": _plain(auto("tokenizer", cfg.tokenizer), "chars"),
         "contextualizer": _plain(cfg.contextualizer, "lead"),

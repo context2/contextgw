@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- The Evaluation section of the Runtime page, and a few unused exports in the console.
+
+### Added
+- The console Playground can run as any agent with working tokens, optionally for one of its users, with that agent's groups and permissions, and a new Ask tab chats with the language model provider using the context that agent may read and remember. The Models page chooses the model (from the provider's list) and sets the Playground's instructions, temperature, max tokens, knowledge, memories and number of sources; each answer shows its sources and the exact prompt sent, and the request can be copied as cURL. A run in the Playground is audited as the admin and is not charged to the agent's rate limit or quota.
+
+### Changed
+- The Models page sets the model for the Playground, with its instructions, temperature, max tokens, knowledge, memories and number of sources, and the model can be picked from the provider's list.
+- Identity provider tokens say "Not tracked here" and "Set by <provider>" where the Tokens page had a blank, and the Audit Log and Traces show "No space", "System" and "Root span" instead of a hyphen.
+- Each token on the Tokens page opens in place, like an audit event: the row keeps the agent, status, last use and expiry, and the opened token shows its groups, permissions, dates, address, limit, organization and IDs, with Renew and Revoke.
+
+### Fixed
+- The links that ask to install a module (Quality, and Guardrails templates) open the Modules tab of the Marketplace instead of Plugins.
+
 ## [0.5.1] - 2026-12-12
 
 ### Added

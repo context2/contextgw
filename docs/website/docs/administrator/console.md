@@ -47,7 +47,7 @@ data.
 |---|---|
 | Overview | Requests, denials and failures over time, recent activity, and the state of each service the gateway relies on |
 | Connect | How agents connect (MCP, REST, AI Gateway, A2A), and agent tokens with their permissions |
-| Playground | Search as the signed-in principal, permissions and guardrails applied |
+| Playground | Search, or ask the language model, as yourself or as any agent, with its permissions and guardrails applied |
 | Spaces | Documents, data sources, access, snapshot, rollback and resume, sync or re-index. Updates live |
 | Tables | CSV tables you may read, queried with SQL or in words |
 | Graph | Documents, sections, entities and links as you may see them |
@@ -122,3 +122,12 @@ In the image, modules installed from the console go to `/data/python` (`PYTHONUS
 Installs check the index signature and expiry, the wheel's sha256 and the dependency lock's hashes. Uninstalling is refused while the module is in use. A result with `restart_required` means a feature module's packages were already loaded; the page then offers a restart. See [Optional modules](../installation/optional-modules.md), and [Modules](../developers/modules.md) to publish your own.
 
 Every console endpoint (`/cx/v1/admin/console/...`) needs an admin grant. Operations are audited like any other. `/console` and `/console/` both open the UI.
+
+## Playground
+
+The Playground runs as you, or as any agent that has a working token (or a grant in a space). Pick **Run as**, and optionally **Acting for user**: the run then sees only what that agent, and that user, may read, with the groups and permissions its newest token carries. A token whose permissions leave out search or augment is refused, as it would be for the agent.
+
+- **Search** takes the same options as the `search` tool: spaces, mode and number of results. The last few queries are kept for the session.
+- **Ask the model** chats with the language model provider (`llm.upstream`, set on the Models page). The model gets what `augment` would add for that agent: context from the spaces it may read, and its memories. Which model it uses, and the instructions, temperature, maximum tokens, knowledge, memories and number of sources, are set on the **Models** page (Language model and Playground): pick any model the provider lists or type another. The tab shows that setup in one line, and each answer shows its sources and the exact prompt that was sent. **Copy as cURL** gives the matching `/v1/chat/completions` request.
+
+A run is audited as the admin (`console_playground_search`, `console_playground_ask`) and is never charged to the agent's rate limit or token quota. Admin endpoints: `GET /cx/v1/admin/console/playground` (agents and models), `POST .../playground/search` and `POST .../playground/ask`.

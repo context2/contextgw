@@ -15,6 +15,10 @@
 .row-caret[data-open] { transform: rotate(90deg); }
 .row-expanded > td { padding: 4px 16px 16px !important; background: var(--btn-hover); }
 .audit-json .code { max-height: 420px; overflow: auto; margin: 0; }
+.token-detail { display: grid; gap: 14px; padding-top: 4px; }
+.token-detail dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; margin: 0; }
+.token-detail dt { margin: 0 0 2px; font-size: 12px; color: var(--app-muted); }
+.token-detail dd { margin: 0; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .code-wrap .code-copy { position: absolute; top: 8px; right: 8px; }
 
 .id-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 6px; border: 0; border-radius: var(--radius-chip);
@@ -245,6 +249,12 @@
 .activity-bars i { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; background: rgb(var(--contextgw-chart-1)); }
 .activity-bars u { display: block; background: rgb(var(--contextgw-danger)); text-decoration: none; }
 
+/* Playground: run-as bar, recent queries and the chat thread */
+.run-as { padding: 12px 16px; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
+.chip-button { max-width: 260px; padding: 2px 10px; overflow: hidden; border: 1px solid var(--app-border); border-radius: 999px; background: transparent;
+  font: inherit; font-size: 12px; color: var(--app-muted); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.chip-button:hover { color: var(--mantine-color-text); background: var(--btn-hover); }
+.chat-turn[data-role='user'] { background: var(--btn-hover); }
 /* Playground examples */
 .examples { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
 .examples .choice { background: transparent; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
