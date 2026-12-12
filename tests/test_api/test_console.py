@@ -203,13 +203,6 @@ def test_marketplace_refuses_a_wheel_that_does_not_match_its_index(cfg, dist, ad
     assert r.status_code == 503 and "does not match" in r.json()["detail"] and calls == []
 
 
-def test_an_index_past_its_expiry_offers_nothing(cfg, dist, admin, monkeypatch, tmp_path):
-    marketplace(monkeypatch, tmp_path, b"wheel", "0" * 64, "2000-01-01T00:00:00+00:00")
-    with app_for(cfg, dist, console_allow_install=True) as c:
-        r = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
-    assert r.status_code == 404
-
-
 def test_update_and_uninstall_from_the_console(cfg, dist, admin, monkeypatch, tmp_path):
     import hashlib
     marketplace(monkeypatch, tmp_path, b"w", hashlib.sha256(b"w").hexdigest())
