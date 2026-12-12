@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, KeyRound, Network } from '../icons';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
 import { TbApi } from 'react-icons/tb';
 import { api, useApi } from '../api';
@@ -63,7 +63,6 @@ const PRESETS: { label: string; scopes: string[] }[] = [
   { label: 'Read only', scopes: ['cx:search', 'cx:read'] }, { label: 'Read and write', scopes: ['cx:search', 'cx:read', 'cx:write'] },
   { label: 'Builder', scopes: ['cx:search', 'cx:read', 'cx:write', 'cx:spaces'] }, { label: 'Everything', scopes: ['cx:*'] },
 ];
-type Preview = { spaces: { space_id: string; name: string; write: boolean }[]; admin: boolean };
 
 // Issuing a token on one page: who the agent is, what it may do, then the token itself, shown once
 function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void; issued: Issued | null; viaIdp: boolean }) {
@@ -75,7 +74,6 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
   const [hours, setHours] = useState(DEFAULT_LIFETIME);
   const [tokens, setTokens] = useState<number | ''>('');
   const [rate, setRate] = useState<number | ''>('');
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
 
@@ -85,10 +83,6 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
     act: act && !NAME.test(act) ? 'A plain user name, such as alice' : '',
   };
   const ready = !problems.subject && !problems.groups && !problems.act;
-  useEffect(() => {  // the spaces the agent will use, with the groups chosen on the first step
-    if (done || !NAME.test(subject) || groups.some((g) => !NAME.test(g))) { setPreview(null); return; }
-    api<Preview>('/admin/console/agents/access', 'POST', { agent: subject, groups }).then(setPreview, () => setPreview(null));
-  }, [done, subject, groups]);
   const issue = async () => {
     setTried(true);
     if (!ready) return;
@@ -169,29 +163,15 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
           </div>
         </Checkbox.Group>
         {scopes.length === 0 && <Text size="xs" c="dimmed">None chosen: it may search, read and write, as tokens without permissions always have.</Text>}
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" style={{ alignItems: 'start' }}>
-          <div>
-            <Text size="sm" fw={500} mb={6}>Spaces it will use</Text>
-            {!preview ? <Text size="xs" c="dimmed">Working out its spaces...</Text>
-              : preview.admin ? <Text size="sm">Every space: its groups make it an admin.</Text>
-              : preview.spaces.length === 0 ? <Text size="sm" c="dimmed">None yet. Add a group a space grants, or grant agent:{subject} on a space.</Text>
-              : (
-                <ul className="side-list">
-                  {preview.spaces.map((sp) => (
-                    <li key={sp.space_id}><span className="side-path">{sp.name}</span>
-                      <Text size="xs" c="dimmed">{sp.write && (scopes.includes('cx:write') || scopes.includes('cx:*') || !scopes.length) ? 'Read and write' : 'Read'}</Text></li>
-                  ))}
-                </ul>
-              )}
-          </div>
-          <div>
-            <Text size="sm" fw={500} mb={6}>Limits</Text>
-            <Stack gap="sm">
-              <NumberInput label="Tokens per day" placeholder="The gateway's default" min={1} thousandSeparator value={tokens} onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
-              <NumberInput label="Requests per minute" placeholder="The gateway's default" min={1} value={rate} onChange={(v) => setRate(v === '' ? '' : Number(v))} />
-            </Stack>
-          </div>
-        </SimpleGrid>
+        <div className="limits">
+          <Text size="sm" fw={500}>Limits</Text>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
+            <NumberInput label="Tokens per day" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} thousandSeparator value={tokens}
+              description="Most it may use in a day" onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
+            <NumberInput label="Requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} value={rate}
+              description="Most it may call in a minute" onChange={(v) => setRate(v === '' ? '' : Number(v))} />
+          </SimpleGrid>
+        </div>
           </Stack>
       </section>
       <div className="step-foot">

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The Connect page's token form no longer shows "Spaces it will use", and its limits, tokens per day and requests per
+  minute, sit side by side under their own heading.
+
 ## [0.3.30] - 2026-12-12
 
 ### Fixed

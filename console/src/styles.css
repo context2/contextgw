@@ -821,3 +821,4 @@ svg[stroke='currentColor'] {
 
 /* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
 .page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }
+.limits { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
