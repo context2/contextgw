@@ -319,7 +319,7 @@ function Catalogue({ open, onClose, available, chain, onAdd }: {
   const shown = available.filter((g) => matches(search, g.name, displayName(g.name), g.description))
     .sort((x, y) => Number(chain.includes(x.name)) - Number(chain.includes(y.name)));
   return (
-    <Drawer opened={open} onClose={onClose} size="md" title="Add a content guardrail">
+    <Drawer opened={open} onClose={onClose} size="md" title={<span className="dialog-head"><span><b>Add guardrail</b><small>It joins the end of the chain</small></span></span>}>
       <div className="cat">
         <p className="cat-intro">Added guardrails join the end of the chain. Save the chain to apply them.</p>
         <TextInput leftSection={<Search size={14} />} placeholder="Search guardrails" value={search} aria-label="Search guardrails"

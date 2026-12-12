@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-12
+
+### Changed
+- The organization switcher in the console header is the earlier one again: the Organization label above the name.
+  Default organizations are still managed on the Organizations page.
+- The Add guardrail drawer's title matches the other dialogs, with a short line under it.
+
 ## [0.4.4] - 2026-12-12
 
 ### Added
@@ -866,7 +873,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/context2/contextgw/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/context2/contextgw/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/context2/contextgw/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/context2/contextgw/compare/v0.4.1...v0.4.2
