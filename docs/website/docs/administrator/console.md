@@ -59,7 +59,11 @@ The **Users** page lists everyone who has signed in: role, status, groups, last 
 
 ### People who are not admins
 
-A person whose role is `user` gets a smaller console, not the admin one: **My access** (who they are, their groups, the spaces they may read and write), **My memories** (what agents remember about them, each forgettable, or all at once) and the **Playground** as themselves, to search and to ask the language model. The model is asked as the Models page sets it up, with only what that person may read and remember, and they cannot change how it is asked. The same routes are open to anyone with a session: `GET /cx/v1/me`, `GET /cx/v1/me/playground`, `POST /cx/v1/me/ask`, and the REST `search` and `memories` routes every token already has. Every admin endpoint still answers `403` to them; the console hides pages, the gateway decides.
+A person whose role is `user` gets a smaller console, not the admin one: **My tokens** (below), **My access** (who they are, their groups, the spaces they may read and write), **My memories** (what agents remember about them, each forgettable, or all at once) and the **Playground** as themselves, to search and to ask the language model. The model is asked as the Models page sets it up, with only what that person may read and remember, and they cannot change how it is asked. The same routes are open to anyone with a session: `GET /cx/v1/me`, `GET /cx/v1/me/playground`, `POST /cx/v1/me/ask`, and the REST `search` and `memories` routes every token already has. Every admin endpoint still answers `403` to them; the console hides pages, the gateway decides.
+
+### Personal tokens
+
+**My tokens** (every signed-in person, admins too) issues tokens that are the person: for a tool such as an MCP client that calls the gateway for them. A personal token has the person's identity and the same groups or fewer, never more, with `cx:search`, `cx:read` and `cx:write` at most, a lifetime of up to 30 days (a week by default), and a limit of 20 live tokens. It is shown once, listed with its last use, and revoked by its owner. Only a console session can create one: a personal token cannot make more. Disabling a person revokes their personal tokens along with their sessions; signing them out everywhere ends sessions only. Admins see these tokens on the Tokens page. API: `GET`/`POST /cx/v1/me/tokens`, `DELETE /cx/v1/me/tokens/{id}`.
 
 ### The first sign-in, and when the provider is down
 
