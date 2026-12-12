@@ -11,7 +11,6 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import uuid4
 
 import httpx
 import jwt
@@ -23,9 +22,7 @@ from joserfc.jwk import RSAKey
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.gateway.main import build_app
 from contextgw.guardrails.identity import authenticate
-from contextgw.providers.sql import ENGINES, engine
 
-from ..conftest import DSN, reachable
 from ..test_api.test_mcp import mcp, server_url  # noqa: F401  (server_url is a fixture)
 
 
@@ -345,23 +342,6 @@ def test_a_token_is_limited_by_its_own_rate_or_the_gateways(cfg):
     limiter.check("bot", None, "t3", rate=1)
     with pytest.raises(ContextgwError):
         limiter.check("bot", None, "t3", rate=1)  # its own limit wins over the gateway's
-
-
-@pytest.fixture
-def pg_dsn():
-    """A throwaway schema on the PostgreSQL the tests are pointed at, for the token registry alone."""
-    if not reachable(DSN, 5432):
-        pytest.skip("needs PostgreSQL: set DB_DSN")
-    name = f"contextgw_tokens_{uuid4().hex[:12]}"
-    admin = engine(DSN)
-    with admin.begin() as conn:
-        conn.exec_driver_sql(f'CREATE SCHEMA "{name}"')
-    dsn = f"{DSN}{'&' if '?' in DSN else '?'}options=-csearch_path%3D{name}"
-    yield dsn
-    if used := ENGINES.pop(dsn, None):
-        used.dispose()
-    with admin.begin() as conn:
-        conn.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
 
 
 @pytest.fixture(params=["file", "postgres"])
