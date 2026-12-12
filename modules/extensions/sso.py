@@ -90,6 +90,9 @@ def listed(value) -> list[str]:
     return [v for v in (value or []) if isinstance(v, str) and v]
 
 
+ADMIN_ROLE = {"group:admin", "role:admin"}  # the provider role that makes an admin: it is not a group of its own
+
+
 def group(name: str) -> str:
     return name if name.startswith(("group:", "role:")) else f"group:{name}"
 
@@ -105,7 +108,7 @@ def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
         return "denied", None, "group"
     if existing and existing.get("status") == "disabled":
         return "denied", None, "disabled"
-    admin = {"group:admin", "role:admin"} & set(map(group, roles))
+    admin = ADMIN_ROLE & set(map(group, roles))
     role = (existing or {}).get("role_override") or ("admin" if admin else None)
     explicit = role is not None
     if role is None:
@@ -312,8 +315,8 @@ def mount(app: FastAPI, ctx: Context) -> None:
             audit("sso_pending", who)
             return stop("pending", reason)
         ttl = SESSION
-        token = session(ctx, who, [g.removeprefix("group:") for g in map(group, roles)]
-                        + (admin_groups(cfg) if role == "admin" else []), role, ttl,
+        shown = [g.removeprefix("group:") for g in map(group, roles) if g not in ADMIN_ROLE]
+        token = session(ctx, who, shown + (admin_groups(cfg) if role == "admin" else []), role, ttl,
                         {"user": uid, "email": email, "name": record["name"]})
         audit("sso_login", who)
         out = RedirectResponse(began["next"], status_code=303)

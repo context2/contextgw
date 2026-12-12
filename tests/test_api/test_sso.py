@@ -52,6 +52,7 @@ def test_an_admin_signs_in_and_reaches_the_console_with_a_session(cfg, dist, spe
         assert r.status_code == 303 and r.headers["location"] == "/console/audit"
         me = c.get("/cx/v1/console/me").json()
         assert me["email"] == "alice@example.com" and me["admin"] is True and me["role"] == "admin"
+        assert "group:admin" not in me["groups"] and "group:admins" in me["groups"]
         assert c.get("/cx/v1/admin/status", headers=MARK).status_code == 200  # the cookie is the bearer token
         listed = c.get("/cx/v1/admin/console/tokens", headers=MARK).json()["tokens"]
         assert all(t.get("kind") != "session" for t in listed)  # sessions are not agent tokens

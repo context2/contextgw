@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-13
+
+### Fixed
+- The provider role `admin` makes a person an admin and is no longer also listed as the group `admin` next to `admins`.
+
 ## [0.6.2] - 2026-12-13
 
 ### Changed
@@ -1018,7 +1023,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/context2/contextgw/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/context2/contextgw/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/context2/contextgw/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/context2/contextgw/compare/v0.5.2...v0.6.0
