@@ -71,6 +71,10 @@ With the console on, the gateway is an OAuth 2.1 authorization server, and the p
 
 Tokens it issues see only what the person sees, and are revoked at once when the person is disabled. The **Apps** page lists the apps registered here, how many tokens each holds, and removes one, which ends all of its tokens. `POST /oauth/revoke` (RFC 7009) lets an app revoke its own. Registration and token requests are rate limited per address. The session cookie is `SameSite=Lax` so a sign-in that starts at another site (an app's browser window) finds it; state changes still need the console's `X-CX-Console` header.
 
+### The command line (`cx login`)
+
+`cx login --server https://cx.example.com` signs a person in from a terminal with a device code (RFC 8628): it prints a short code and a link, the person opens the link, signs in with single sign-on if needed, checks the code and approves, and the command is signed in. The tokens (an access token and a refresh token, renewed as needed) are kept in `~/.config/contextgw/credentials.json`, readable only by the user. `cx whoami` shows who the gateway says you are, and `cx logout` forgets the sign-in and revokes it. The server comes from `--server`, `$CX_SERVER` or `identity.resource`. The endpoints are `POST /oauth/device_authorization` and the `urn:ietf:params:oauth:grant-type:device_code` grant at `/oauth/token`, with `slow_down`, `authorization_pending` and `expired_token` answers; codes last ten minutes and a poll faster than five seconds is told to slow down.
+
 ### The first sign-in, and when the provider is down
 
 `cx console-link` prints a single-use URL that signs one admin in: valid for five minutes, one use, stored only as a hash, and audited. Run it on the host (`docker exec contextgw cx console-link`, `kubectl exec ... -- cx console-link`). It works while `identity.sso` is not set, so a new install can reach the console and then set it up. Once `identity.sso` is set it is refused unless `console_link: true`, which is for an outage of the provider. It is not a bearer token for the API.
