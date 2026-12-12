@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
 ### Added
 - Organizations: spaces and tokens belong to one organization, `root` by default. A token's `org` claim names its
   organization and is all it can see; admins reach every organization and pick one with the `X-CX-Org` header.
@@ -827,7 +829,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.3.30...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/context2/contextgw/compare/v0.3.30...v0.4.0
 [0.3.30]: https://github.com/context2/contextgw/compare/v0.3.29...v0.3.30
 [0.3.29]: https://github.com/context2/contextgw/compare/v0.3.28...v0.3.29
 [0.3.28]: https://github.com/context2/contextgw/compare/v0.3.27...v0.3.28
