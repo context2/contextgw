@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-12
+
 ### Removed
 - The Evaluation section of the Runtime page, and a few unused exports in the console.
 
@@ -977,7 +979,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/context2/contextgw/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/context2/contextgw/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/context2/contextgw/compare/v0.4.9...v0.5.0
 [0.4.9]: https://github.com/context2/contextgw/compare/v0.4.8...v0.4.9
