@@ -12,7 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `IDENTITY.md` and the identity docs describe the gateway as the one issuer.
 - The PostgreSQL tables are `content`, `members`, `access` and `tokens`, without the `contextgw_` prefix. Existing tables are renamed on the first start with their rows and indexes. Stop old replicas before starting the new version, and give the gateway a schema of its own on a shared database: startup stops with an error if a table of one of these names already exists and is not the gateway's.
 
+### Added
+- People sign in to the console with an OpenID Connect application (`identity.sso`): authorization code flow with PKCE, the ID token checked, a session the gateway issues, roles mapped from the provider's groups, allowed domains and required groups, `auto`, `approval` and `deny` modes for new people, bootstrap admins, and logout that ends the session at the provider. The console has no sign-in page of its own: an unsigned-in visitor goes straight to the provider.
+- `cx console-link` prints a single-use link (five minutes, hashed at rest, audited) that signs one admin in, for the first install and for an outage of the provider.
+
 ### Removed
+- Signing in to the console by pasting a token: the token field, `POST /console/session` and the token sign-in docs. Tokens still work at every API endpoint.
 - Creating agents at an identity provider (the Agents API and app-native sign-in) and everything around it in the console: the provider branch of Connect, provider agents in Tokens and Agents, and the provider badge. Agents are created in the gateway.
 - The "Signed Token Verification" entry on the Guardrails page: signature, issuer, audience and expiry are always checked, and it was not a setting.
 

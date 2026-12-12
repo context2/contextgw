@@ -298,7 +298,7 @@ def _source(where):
 def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
           aud: str = "cx", iss: str = "contextgw", ttl: int = 3600, renews: str | None = None,
           scopes: list[str] = (), org: str | None = None, signed: bool = False, rate: int | None = None,
-          reg=None) -> tuple[str, str]:
+          reg=None, extra: dict | None = None) -> tuple[str, str]:
     """A new token and its id: `cx_` and 32 random characters, of which only the hash is kept; `signed` makes a JWT."""
     ensure_dev_keys(directory)
     now = int(time.time())
@@ -313,7 +313,7 @@ def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str |
         claims["org"] = org
     if signed:
         token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
-    record(reg or directory, claims, renews=renews, secret=None if signed else token, rate=rate)
+    record(reg or directory, claims, renews=renews, secret=None if signed else token, rate=rate, extra=extra)
     return token, claims["jti"]
 
 
@@ -327,14 +327,16 @@ def tokens(where) -> dict[str, dict]:
     return _source(where).all()
 
 
-def record(where, claims: dict, renews: str | None = None, secret: str | None = None, rate: int | None = None) -> None:
+def record(where, claims: dict, renews: str | None = None, secret: str | None = None, rate: int | None = None,
+           extra: dict | None = None) -> None:
     act = claims.get("act")
     _source(where).put(claims["jti"], {
         "subject": claims["sub"], "groups": claims.get("groups", []), "scopes": claims.get("scope", "").split(),
         "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
         "expires_at": claims["exp"], "revoked_at": None, "renews": renews, "org": claims.get("org"),
         "aud": claims.get("aud"), "iss": claims.get("iss"), "rate": rate, "last_used_at": None,
-        "last_used_from": None, **({"hash": hashlib.sha256(secret.encode()).hexdigest()} if secret else {})})
+        "last_used_from": None, **({"hash": hashlib.sha256(secret.encode()).hexdigest()} if secret else {}),
+        **(extra or {})})
 
 
 def revoke(where, jti: str) -> dict | None:

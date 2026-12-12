@@ -20,10 +20,10 @@ docker run -d --name contextgw -p 8080:8080 \
 ```
 
 The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
-`http://localhost:8080/console` and sign in with a token:
+`http://localhost:8080/console` and sign in with the link the gateway prints once, or with your single sign-on:
 
 ```bash
-docker exec contextgw cx token me --group admins
+docker exec contextgw cx console-link
 ```
 
 Uploads, settings, the audit log and modules installed from the console are kept in the bucket under `contextgw/`.
@@ -46,10 +46,10 @@ Or locally, with PostgreSQL and Qdrant included:
 
 ```bash
 docker compose -f deploy/compose.yaml --profile local up -d
-docker compose -f deploy/compose.yaml exec provider cx token me --group admins
+docker compose -f deploy/compose.yaml exec provider cx console-link
 ```
 
-Open `http://localhost:8080/console` and paste the token.
+Open the link it prints (single use, five minutes) to sign in to the console.
 
 ## Docs
 

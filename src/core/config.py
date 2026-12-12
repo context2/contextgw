@@ -66,6 +66,7 @@ class Config:
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
     token_rate_per_minute: int = 0  # requests per minute per token issued here; its own limit wins; 0 is none
     token_registry: str = "file"  # file: tokens.json beside the key set | postgres: a table every replica shares
+    sso: dict = field(default_factory=dict)  # identity.sso: people sign in to the console with an OpenID Connect app
     cache_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
     embedder: Spec = "auto"  # the small ONNX model when the onnx module is installed, else keyword search
     reranker: Spec = "auto"
@@ -237,7 +238,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     cfg = Config(spaces, identity.get("issuer") or identity.get("resource") or ISSUER, identity.get("audience", "cx"),
                  jwks, identity.get("resource"),
                  identity_provider=identity.get("provider"), orgs=orgs,
-                 token_registry=identity.get("token_registry", "file"), **given)
+                 token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))

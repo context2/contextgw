@@ -49,10 +49,10 @@ docker run -d --name contextgw -p 8080:8080 \
 To listen on another port, set `PORT` and publish that port: `-e PORT=80 -p 80:80`. Docker lets the image's unprivileged user bind any port inside the container.
 
 The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
-`http://localhost:8080/console` and sign in with a token:
+`http://localhost:8080/console` and sign in with a single-use link:
 
 ```bash
-docker exec contextgw cx token me --group admins
+docker exec contextgw cx console-link
 ```
 
 Optional variables:

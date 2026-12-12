@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Text } from '@mantine/core';
 import { useState } from 'react';
-import { api, session } from '../api';
+import { api } from '../api';
 import { KeyRound } from '../icons';
 import { CodeBlock, Dialog, notify } from '../ui';
 import { LifetimeField } from './LifetimeField';
@@ -25,7 +25,6 @@ export function useRenewToken(onRenewed: () => void) {
     setRenewing(null);
     if (!fresh) return;
     setMade(fresh);
-    if (t.id === session.claims().jti) await session.signIn(fresh.token);
     onRenewed();
   };
 

@@ -15,7 +15,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
@@ -27,7 +27,7 @@ from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as organizations
-from contextgw.extensions import console_playground
+from contextgw.extensions import console_playground, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
@@ -464,7 +464,7 @@ def console_tokens(ctx: Context, p, req) -> dict:
     home = ctx.cfg.default_org
     listed = [{"id": jti, **{k: v for k, v in entry.items() if k != "hash"}, "org": entry.get("org") or home,
                "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
-              for jti, entry in identity.tokens(_issued(ctx)).items()]
+              for jti, entry in identity.tokens(_issued(ctx)).items() if entry.get("kind") != "session"]
     if org := ctx.org(p):
         listed = [t for t in listed if t["org"] == org]
     return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
@@ -742,7 +742,7 @@ def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     return out | {"token": made["token"], "id": made["id"], "expires_in": made["expires_in"]}
 
 
-# Console sign-in: the token lives in an HttpOnly cookie, out of reach of page scripts
+# Console sign-in: the session token lives in an HttpOnly cookie, out of reach of page scripts
 
 COOKIE = "contextgw_console"
 MARKER = b"x-cx-console"  # a cross-site page cannot send a custom header without a preflight the gateway never grants
@@ -802,10 +802,6 @@ class SecurityHeaders:
             await send(message)
 
         await self.app(scope, receive, add)
-
-
-class SignIn(rq.Request):
-    token: str = Field(min_length=1, max_length=8192)
 
 
 # Live updates
@@ -871,17 +867,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     app.add_middleware(CookieAuth)
     app.add_middleware(SecurityHeaders)
 
-    @app.post("/console/session", include_in_schema=False)
-    def sign_in(req: SignIn, request: Request, response: Response):
-        who = identity.authenticate(f"Bearer {req.token}", ctx.cfg)
-        ctx.require_admin(who)
-        response.set_cookie(COOKIE, req.token, httponly=True, samesite="strict", path="/cx/v1",
-                            secure=request.url.scheme == "https")
-        return identity.claims_of(req.token, ctx.cfg)
-
-    @app.delete("/console/session", include_in_schema=False, status_code=204)
-    def sign_out(response: Response):
-        response.delete_cookie(COOKIE, path="/cx/v1")
+    sso.mount(app, ctx)
 
     @api.post("/explain")
     def explain(p: P, req: ExplainAccess):

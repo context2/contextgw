@@ -51,13 +51,20 @@ give every replica the same key set.
 admin: [group:admins]   # may call the admin API and use the console
 ```
 
-## 4. An identity provider (deprecated)
+## 4. People sign in with single sign-on
+
+People reach the console through an OpenID Connect application (`identity.sso`), not by pasting a token. The gateway
+checks the provider's ID token once, at the callback, and issues the person a session token of its own, so the
+provider's tokens are never accepted by the API. See the console page of the docs for the settings, the role mapping
+and the first-install link (`cx console-link`).
+
+## 5. An identity provider's tokens (deprecated)
 
 `identity.provider` still trusts a second issuer's tokens in this release and logs a warning at startup. It goes in
 0.6.0: the gateway then accepts only its own tokens, and people sign in to the console with an OpenID Connect
 application instead. Creating agents at a provider is already removed; create them here.
 
-## 5. Behind an AI gateway
+## 6. Behind an AI gateway
 
 An AI gateway in front can check the signature and claims itself. Its issuer is `contextgw` (or your
 `identity.resource`), its audience `cx`, and its keys the gateway's `jwks.json`. Issue its tokens with `--jwt`.

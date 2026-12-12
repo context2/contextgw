@@ -39,7 +39,7 @@ The space is unknown, or you may not read it; both give the same answer. Compare
 
 ### `forbidden`: admin access required
 
-The token must carry a grant listed in `admin` (default `group:admins`):
+The token (or the person's role under single sign-on) must carry a grant listed in `admin` (default `group:admins`):
 
 ```bash
 .venv/bin/cx token me --group admins

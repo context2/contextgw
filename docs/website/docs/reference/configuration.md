@@ -42,6 +42,7 @@ first run), `admin: [group:admins]` and no spaces. Everything else takes the def
 | `audience` | `cx` | Expected `aud` claim. Leave it out |
 | `jwks` | `.cx/jwks.json` | The gateway's key set, made on first use. Leave it out |
 | `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
+| `sso` | none | People sign in to the console with an OpenID Connect application: `issuer`, `client_id`, `client_secret`, `redirect_uri`, `scopes`, `session_ttl`, `claims`, `roles`, `admins`, `access`, `console_link`, `logout`. See [Web console](../administrator/console.md#sign-in) |
 | `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
 
 If the whole block is omitted, the gateway's own issuer, audience and key set are used: nothing needs setting.
