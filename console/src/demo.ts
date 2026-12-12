@@ -266,4 +266,3 @@ export async function demoApi<T>(path: string, method: string, body?: unknown): 
   return { ok: true } as T;  // any other change: accepted, and forgotten on reload
 }
 
-export const DEMO_CLAIMS = { sub: 'admin', groups: ['admins'], jti: 'demo-session' };
