@@ -1,7 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Marketplace modules on this gateway: what is published, installed and in use, and installing."""
 
-import base64
 import hashlib
 import importlib
 import importlib.metadata
@@ -15,11 +14,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 
-from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from packaging.markers import Marker
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
@@ -29,7 +25,6 @@ from contextgw.core import plugins
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
 from contextgw.guardrails.content import SecretsRedaction
-from contextgw.providers import resilience
 from contextgw.services.ingest.pipeline import DEFAULT_PARSERS
 from contextgw.services.retrieval.models import auto, auto_embedder
 
@@ -166,49 +161,28 @@ def uses(cfg: Config, name: str) -> list[str]:
     return found
 
 
-# The signed index
+# The image's own modules
 
-def source(cfg: Config) -> str:
-    """Where modules come from: the configured marketplace, else the image's own, else nowhere."""
-    if cfg.console_marketplace:
-        return cfg.console_marketplace.rstrip("/")
-    return str(BUNDLED) if (BUNDLED / "index.json").exists() else ""
+def available() -> bool:
+    return (BUNDLED / "index.json").exists()
 
 
-def fetch(url: str, path: str, timeout: float = 10) -> bytes:
-    if url == str(BUNDLED):
-        return (BUNDLED / path).read_bytes()
-    return resilience.request("GET", f"{url}/{path}", timeout=timeout).content
+def fetch(path: str) -> bytes:
+    return (BUNDLED / path).read_bytes()
 
 
-def signed_index(url: str, key: str | None) -> dict:
-    """The index, only if signed by the configured key, unexpired and no older than the one last seen."""
-    body = fetch(url, "index.json")
-    if url != str(BUNDLED):
-        if not key:
-            raise ValueError("console.marketplace_key is not set")
-        load_pem_public_key(key.encode()).verify(base64.b64decode(fetch(url, "index.json.sig")), body)
-    index = json.loads(body)
-    if datetime.fromisoformat(index["expires"]) <= datetime.now(UTC):
-        raise ValueError("expired")
-    if _index.get("url") == url and index.get("updated", "") < _index.get("updated", ""):
-        raise ValueError("older than the index already seen")
-    return index
-
-
-def published(cfg: Config) -> dict:
-    """The marketplace's modules and versions, cached for a minute; empty without a marketplace or a valid index."""
-    url = source(cfg)
-    if not url:
+def published() -> dict:
+    """The modules and versions the image holds, cached for a minute; empty without a readable index."""
+    if not available():
         return {}
-    if _index.get("url") == url and time.monotonic() - _index["at"] < TTL:
+    if _index and time.monotonic() - _index["at"] < TTL:
         return _index["modules"]
     try:
-        index = signed_index(url, cfg.console_marketplace_key)
-    except Exception as e:  # unreachable, unsigned, expired or rolled back: nothing is offered
-        log.warning("marketplace index refused: %s", type(e).__name__)
+        index = json.loads(fetch("index.json"))
+    except Exception as e:  # unreadable: nothing is offered
+        log.warning("module index refused: %s", type(e).__name__)
         return {}
-    _index.update(url=url, at=time.monotonic(), modules=index.get("modules", {}), updated=index.get("updated", ""))
+    _index.update(at=time.monotonic(), modules=index.get("modules", {}))
     return _index["modules"]
 
 
@@ -291,16 +265,14 @@ def _unload(name: str) -> bool:
 
 def install(cfg: Config, name: str, version: str | None = None) -> dict:
     """Install, or update to, one published version of a module: the newest that fits this gateway by default."""
-    url = source(cfg)
-    if not url:
-        raise ContextgwError("invalid_request", "modules install only from a marketplace; set console.marketplace and "
-                      "console.marketplace_key")
-    versions = published(cfg).get(name, {}).get("versions", {})
+    if not available():
+        raise ContextgwError("invalid_request", "this image holds no modules to install")
+    versions = published().get(name, {}).get("versions", {})
     version = version or newest(versions)
     entry = versions.get(version or "")
     if not entry:
-        raise ContextgwError("not_found", f"the marketplace has no version of '{name}' for this gateway"
-                      if not version else f"the marketplace has no '{name}' {version}")
+        raise ContextgwError("not_found", f"the image has no version of '{name}' for this gateway"
+                      if not version else f"the image has no '{name}' {version}")
     if not fits(entry.get("requires_contextgw")):
         raise ContextgwError("invalid_request",
                              f"'{name}' {version} needs Context Gateway {entry.get('requires_contextgw')}")
@@ -311,9 +283,9 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
             raise ContextgwError("invalid_request",
                                  f"'{name}' {version} is locked for other platforms: {'; '.join(markers)}")
         lock, shared = _share(name, lock)
-    data = fetch(url, entry["file"], timeout=60)
+    data = fetch(entry["file"])
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-        raise ContextgwError("unavailable", f"'{name}' {version} does not match the marketplace index; not installed")
+        raise ContextgwError("unavailable", f"'{name}' {version} does not match the module index; not installed")
     before = installed_version(name)
     with tempfile.TemporaryDirectory() as folder:
         wheel = Path(folder) / entry["file"].rsplit("/", 1)[-1]
@@ -325,8 +297,7 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
             fresh = [pkg for pkg in _pins(lock) if not _has(pkg)]  # what this install adds, to undo if it must
             requirements = Path(folder) / "requirements.txt"
             requirements.write_text("\n".join([f"{wheel} --hash=sha256:{entry['sha256']}", *lock]) + "\n")
-            offline = ["--no-index", "--find-links", f"{url}/deps/"] if cfg.console_marketplace_offline else []
-            pip("install", "--require-hashes", "--no-deps", *offline, "-r", str(requirements))
+            pip("install", "--require-hashes", "--no-deps", "-r", str(requirements))
             if shared and (broken := _conflicts({PREFIX + name, *_pins(lock)})):
                 pip("uninstall", "-y", PREFIX + name, *fresh)
                 raise ContextgwError("invalid_request", f"'{name}' {version} cannot share {', '.join(shared)} with "
@@ -383,7 +354,7 @@ def update(cfg: Config, name: str) -> dict:
     current = installed_version(name)
     if current is None:
         raise ContextgwError("not_found", f"the '{name}' module is not installed from the marketplace")
-    latest = newest(published(cfg).get(name, {}).get("versions", {}))
+    latest = newest(published().get(name, {}).get("versions", {}))
     if latest is None or Version(latest) <= Version(current):
         return {"extra": name, "version": current, "previous": current, "updated": False, "restart_required": False}
     return {**install(cfg, name, latest), "updated": True}
@@ -433,25 +404,19 @@ def heal(cfg: Config) -> dict[str, str]:
     """Update each installed module that `verify` blocked to the newest version that fits this gateway."""
     healed = {}
     for name in [n for n in plugins.BLOCKED if installed_version(n) is not None]:
-        places = [cfg]
-        if cfg.console_marketplace and (BUNDLED / "index.json").exists():
-            places.append(replace(cfg, console_marketplace=None))  # the image's own modules
-        for where in places:
-            try:
-                done = install(where, name)
-            except Exception as e:  # unreachable, no fitting version, read-only disk: try the next place
-                reason = e.message if isinstance(e, ContextgwError) else type(e).__name__
-                log.warning("module %s not updated from %s: %s", name, source(where) or "nowhere", reason)
-                continue
-            healed[name] = done["version"]
-            log.info("module %s updated to %s, which fits Context Gateway %s", name, done["version"],
-                     gateway_version())
-            break
+        try:
+            done = install(cfg, name)
+        except Exception as e:  # no fitting version, read-only disk
+            reason = e.message if isinstance(e, ContextgwError) else type(e).__name__
+            log.warning("module %s not updated: %s", name, reason)
+            continue
+        healed[name] = done["version"]
+        log.info("module %s updated to %s, which fits Context Gateway %s", name, done["version"], gateway_version())
     return healed
 
 def overview(cfg: Config) -> list[dict]:
     """Every module: what it is, the version installed here and the newest that fits, and where it is in use."""
-    index = published(cfg)
+    index = published()
     rows = []
     for name in sorted({*plugins.MODULES, *index}):
         about = plugins.MODULES.get(name) or index[name]

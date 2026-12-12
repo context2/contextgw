@@ -152,21 +152,10 @@ the module. Tests map `modules` to that folder in `tests/conftest.py`. To try a 
 install its wheel from `dist/modules`.
 
 ```bash
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules
-make modules
+make modules    # build every module into dist/modules
 ```
 
-Published versions are immutable. An upload adds only versions the bucket does not have, and fails if a version
-already exists with other content. If you change a module's requirements or code, bump its version in
-`modules/marketplace.toml`.
-
-The bucket holds `index.json` (each module and version with its sha256, size, requirements, `requires_contextgw` and publish
-time), the wheels under `files/`, and a PEP 503 index under `simple/`. Serve it publicly and use that URL as
-`console.marketplace`. Without the console, install from it with pip:
-
-```bash
-pip install --extra-index-url https://modules.example.com/simple contextgw-module-vector==0.1.0
-```
+If you change a module's requirements or code, bump its version in `modules/marketplace.toml`. The image bundles every module with its dependency lock when it is built.
 
 ## Documentation site
 

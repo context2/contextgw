@@ -80,12 +80,5 @@ start: console  ## install the core only (modules come from the marketplace), bu
 console-link:  ## print a single-use link that signs an admin in to the console: make console-link NAME=me
 	@$(BIN)/cx console-link --name $(or $(NAME),admin)
 
-modules:  ## build marketplace modules into dist/modules, then ask before uploading them to R2 (UPLOAD=yes|no skips the question)
+modules:  ## build the modules into dist/modules
 	$(PYTHON) scripts/modules.py build
-	@answer="$(UPLOAD)"; \
-	if [ -z "$$answer" ]; then printf "Upload these modules to Cloudflare R2? [y/N] "; read answer; fi; \
-	case "$$answer" in [yY]|[yY][eE][sS]) $(MAKE) --no-print-directory modules-upload ;; *) echo "Not uploaded." ;; esac
-
-modules-upload:  ## publish dist/modules to R2: needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
-	@$(PYTHON) -c "import boto3" 2>/dev/null || $(PYTHON) -m pip install -q "boto3>=1.34"
-	$(PYTHON) scripts/modules.py upload

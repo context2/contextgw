@@ -116,11 +116,6 @@ The image sets `HF_HOME=/data/cache/huggingface` and `TIKTOKEN_CACHE_DIR=/data/c
 | `GATEWAY` | `kong` | Stack for `make smoke` |
 | `UPLOAD` | ask | `yes` or `no` for `make modules` |
 | `CXT` | `.venv/bin/cx` | The `cx` command used by `scripts/smoke.sh` |
-| `R2_ACCOUNT_ID` | none | Cloudflare account, to upload modules |
-| `R2_ACCESS_KEY_ID` | none | R2 access key |
-| `R2_SECRET_ACCESS_KEY` | none | R2 secret key |
-| `R2_BUCKET` | none | R2 bucket |
-| `R2_PREFIX` | empty | Optional key prefix in the bucket |
 
 ## Tests
 

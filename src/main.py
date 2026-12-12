@@ -173,52 +173,40 @@ login_commands.register(app, state)
 
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)
 app.add_typer(module, name="module")
-Market = Annotated[str | None, typer.Option(envvar="MARKETPLACE_URL", help="default console.marketplace")]
-Key = Annotated[str | None, typer.Option(envvar="MARKETPLACE_PUBLIC_KEY", help="the index's public key (PEM or file)")]
 
 
-def replace_market(marketplace: str | None, key: str | None) -> Config:
-    """This configuration, with the marketplace and key given on the command line taking precedence."""
-    from dataclasses import replace
-    cfg = state["cfg"]
-    key = Path(key).read_text() if key and Path(key).is_file() else key
-    return replace(cfg, console_marketplace=marketplace or cfg.console_marketplace,
-                   console_marketplace_key=key or cfg.console_marketplace_key)
-
-
-def modules(action: str, *args, marketplace: str | None = None, key: str | None = None) -> None:
+def modules(action: str, *args) -> None:
     """Run one marketplace action and print its result as JSON."""
     from contextgw.extensions import marketplace as market
-    cfg = replace_market(marketplace, key)
     try:
-        print(json.dumps(getattr(market, action)(cfg, *args), indent=2))
+        print(json.dumps(getattr(market, action)(state["cfg"], *args), indent=2))
     except ContextgwError as e:
         print(e.message, file=sys.stderr)
         raise typer.Exit(1) from None
 
 
 @module.command("list")
-def module_list(marketplace: Market = None, key: Key = None, as_json: Annotated[bool, typer.Option("--json")] = False):
+def module_list(as_json: Annotated[bool, typer.Option("--json")] = False):
     """Every module: the version installed here, the newest that fits, and where it is in use."""
     if as_json:
-        return modules("overview", marketplace=marketplace, key=key)
+        return modules("overview")
     from contextgw.extensions import marketplace as market
     print(f"{'MODULE':<14} {'INSTALLED':<10} {'LATEST':<8} IN USE")
-    for row in market.overview(replace_market(marketplace, key)):
+    for row in market.overview(state["cfg"]):
         installed = row["version"] or ("yes" if row["installed"] else "-")
         print(f"{row['name']:<14} {installed:<10} {row['latest'] or '-':<8} {', '.join(row['uses']) or '-'}")
 
 
 @module.command("install")
-def module_install(name: str, version: str | None = None, marketplace: Market = None, key: Key = None):
+def module_install(name: str, version: str | None = None):
     """Install a module from the marketplace: the newest version that fits, or --version."""
-    modules("install", name, version, marketplace=marketplace, key=key)
+    modules("install", name, version)
 
 
 @module.command("update")
-def module_update(name: str, marketplace: Market = None, key: Key = None):
+def module_update(name: str):
     """Update an installed module to the newest version that fits this gateway."""
-    modules("update", name, marketplace=marketplace, key=key)
+    modules("update", name)
 
 
 @module.command("uninstall")

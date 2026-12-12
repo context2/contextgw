@@ -28,9 +28,8 @@ log = logging.getLogger("contextgw")
 LOGIN = "contextgw_login"  # the state of a sign-in in progress, signed, on the way to the provider and back
 LOGIN_SECONDS = 600
 LINK_SECONDS = 300
-ROLES = {"admin": 2, "user": 1}  # a person with several mapped roles gets the highest
 USER_SCOPES = ("cx:search", "cx:read", "cx:write")
-UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+SESSION = 8 * 3600  # how long a console session lasts
 PATH = re.compile(r"(/console(/[\w\-./~%@:+=,]*)?|/cx/v1/oauth/authorize)(\?[\w\-./~%@:+=,&]*)?")
 
 
@@ -43,16 +42,6 @@ def settings(cfg: Config) -> dict | None:
     if not spec.get("client_id"):
         raise ContextgwError("invalid_request", "identity.sso needs issuer and client_id")
     return spec
-
-
-def seconds(value, default: int) -> int:
-    """`8h`, `30m`, `1d`, or a number of hours."""
-    if value is None:
-        return default
-    if isinstance(value, int | float):
-        return int(value * 3600)
-    found = re.fullmatch(r"(\d+)\s*([smhd])", str(value).strip())
-    return int(found[1]) * UNITS[found[2]] if found else default
 
 
 def _key(cfg: Config) -> bytes:
@@ -88,14 +77,11 @@ def safe_next(target: str | None) -> str:
     return target if PATH.fullmatch(target) and "//" not in target and ".." not in target else "/console/"
 
 
-def claim(claims: dict, path: str | None):
-    """A claim by its exact name (Auth0's are URLs, with dots), else by a dotted path (`realm_access.roles`)."""
-    if path in claims:
-        return claims[path]
-    value = claims
-    for part in (path or "").split("."):
-        value = value.get(part) if isinstance(value, dict) else None
-    return value
+def roles_of(claims: dict):
+    """The person's roles: the `roles` claim, or a namespaced one such as `https://example.com/roles` (Auth0)."""
+    if "roles" in claims:
+        return claims["roles"]
+    return next((v for k, v in claims.items() if k.endswith("/roles")), None)
 
 
 def listed(value) -> list[str]:
@@ -108,9 +94,9 @@ def group(name: str) -> str:
     return name if name.startswith(("group:", "role:")) else f"group:{name}"
 
 
-def decide(spec: dict, existing: dict | None, sub: str, email: str | None, verified: bool,
+def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
            roles: list[str]) -> tuple[str, str | None, str]:
-    """What a sign-in gets, as (status, role, reason): from the access rules, the role mapping and what is known."""
+    """What a sign-in gets, as (status, role, reason): the provider role `admin` is an admin, everyone else a user."""
     access, mode = spec.get("access") or {}, (spec.get("access") or {}).get("mode", "auto")
     domains = [d.lower() for d in access.get("allowed_domains") or []]
     if domains and not (email and verified and email.rsplit("@", 1)[-1].lower() in domains):
@@ -119,17 +105,13 @@ def decide(spec: dict, existing: dict | None, sub: str, email: str | None, verif
         return "denied", None, "group"
     if existing and existing.get("status") == "disabled":
         return "denied", None, "disabled"
-    mapping = {group(k): v for k, v in (spec.get("roles") or {}).items()}
-    mapped = [mapping[g] for g in map(group, roles) if g in mapping and mapping[g] in ROLES]
-    admins = {a.lower() for a in spec.get("admins") or []}
-    if sub.lower() in admins or (verified and email and email.lower() in admins):
-        mapped.append("admin")
-    role = (existing or {}).get("role_override") or max(mapped, key=ROLES.get, default=None)
+    admin = {"group:admin", "role:admin"} & set(map(group, roles))
+    role = (existing or {}).get("role_override") or ("admin" if admin else None)
     explicit = role is not None
     if role is None:
         if mode == "deny" and not existing:
             return "denied", None, "not-allowed"
-        role = access.get("default_role", "user")
+        role = "user"
     if existing and existing.get("status") == "active" or mode != "approval" or explicit:
         return "active", role, "ok"
     return "pending", role, "pending"
@@ -145,12 +127,12 @@ def session(ctx: Context, subject: str, groups: list[str], role: str, ttl: int, 
     return token
 
 
-def person(existing: dict | None, issuer: str, claims: dict, names: dict, roles: list[str], role: str | None,
+def person(existing: dict | None, issuer: str, claims: dict, roles: list[str], role: str | None,
            status: str) -> dict:
     """What the gateway keeps of a person: what the provider said at their last sign-in, and its own decisions."""
     kept = {k: existing[k] for k in ("created_at", "role_override") if existing and existing.get(k)}
-    return {"iss": issuer, "sub": claims["sub"], "email": claims.get(names.get("email", "email")),
-            "name": claims.get(names.get("name", "name")), "roles": roles, "role": role, "status": status,
+    return {"iss": issuer, "sub": claims["sub"], "email": claims.get("email"),
+            "name": claims.get("name"), "roles": roles, "role": role, "status": status,
             "created_at": int(time.time()), "last_login_at": int(time.time())} | kept
 
 
@@ -236,7 +218,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         challenge = _b64(hashlib.sha256(verifier.encode()).digest())
         query = urllib.parse.urlencode({
             "response_type": "code", "client_id": spec["client_id"], "redirect_uri": spec.get("redirect_uri")
-            or f"{base(r)}/console/callback", "scope": " ".join(spec.get("scopes") or ["openid", "profile", "email"]),
+            or f"{base(r)}/console/callback", "scope": "openid profile email",
             "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"})
         out = RedirectResponse(f"{endpoint}{'&' if '?' in endpoint else '?'}{query}", status_code=303)
         out.set_cookie(LOGIN, seal(cfg, {"state": state, "nonce": nonce, "verifier": verifier, "next": safe_next(next),
@@ -307,7 +289,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             got = exchange(r, code, began["verifier"])
             claims = verified(got["id_token"], began["nonce"])
             info = {}
-            if (not claim(claims, (spec.get("claims") or {}).get("roles", "roles")) or not claims.get("email")) \
+            if (not roles_of(claims) or not claims.get("email")) \
                     and found_userinfo(got):
                 info = userinfo(got)
         except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
@@ -315,23 +297,21 @@ def mount(app: FastAPI, ctx: Context) -> None:
             audit("sso_login", "unknown", "unauthenticated")
             return stop("denied", "token")
         merged = {**info, **claims}
-        names = spec.get("claims") or {}
         subject, issuer = claims["sub"], found_issuer(spec)
-        email, uid = merged.get(names.get("email", "email")), user_id(issuer, claims["sub"])
-        roles = listed(claim(merged, names.get("roles", "roles")))
+        email, uid = merged.get("email"), user_id(issuer, claims["sub"])
+        roles = listed(roles_of(merged))
         existing = users.get(uid)
-        status, role, reason = decide(spec, existing, subject, email, merged.get("email_verified", True) is not False,
-                                      roles)
+        status, role, reason = decide(spec, existing, email, merged.get("email_verified", True) is not False, roles)
         who = email or subject
         if status == "denied":
             audit("sso_denied", who, reason)
             return stop("denied", reason)
-        record = person(existing, issuer, merged, names, roles, role, status)
+        record = person(existing, issuer, merged, roles, role, status)
         users.put(uid, record)
         if status == "pending":
             audit("sso_pending", who)
             return stop("pending", reason)
-        ttl = seconds(spec.get("session_ttl"), 8 * 3600)
+        ttl = SESSION
         token = session(ctx, who, [g.removeprefix("group:") for g in map(group, roles)]
                         + (admin_groups(cfg) if role == "admin" else []), role, ttl,
                         {"user": uid, "email": email, "name": record["name"]})
@@ -376,6 +356,9 @@ def mount(app: FastAPI, ctx: Context) -> None:
         except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
             log.warning("back-channel logout refused: %s", type(e).__name__)
             return JSONResponse({"error": "invalid_request"}, status_code=400, headers={"Cache-Control": "no-store"})
+        for key, entry in list(seen.all().items()):  # a replay window of an hour is enough
+            if entry["expires_at"] < time.time():
+                seen.take(key)
         if not seen.put_if_absent(claims["jti"], {"expires_at": time.time() + 3600}):
             return JSONResponse({"error": "invalid_request", "error_description": "replayed"}, status_code=400)
         for uid, person in users.all().items():
@@ -393,7 +376,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             identity.revoke(identity.registry(cfg), found[0].token)
             audit("sso_logout", found[0].agent)
         target = "/console/signed-out"
-        if spec and spec.get("logout", "provider") == "provider":
+        if spec:
             try:
                 ended = identity.metadata(spec["issuer"]).get("end_session_endpoint")
             except (httpx.HTTPError, CircuitOpen, ValueError, jwt.PyJWTError):
@@ -407,13 +390,11 @@ def mount(app: FastAPI, ctx: Context) -> None:
 
     @app.get("/console/link", include_in_schema=False)
     def link(r: Request, token: str = ""):
-        if spec and not spec.get("console_link"):
-            return stop("unavailable", "link-off")
         entry = links.take(hashlib.sha256(token.encode()).hexdigest()) if token else None
         if not entry or entry["expires_at"] < time.time():
             audit("console_link", "unknown", "unauthenticated")
             return stop("denied", "link")
-        ttl = seconds((spec or {}).get("session_ttl"), 8 * 3600)
+        ttl = SESSION
         session_token = session(ctx, entry["subject"], entry["groups"], "admin", ttl, {"via": "console-link"})
         audit("console_link", entry["subject"])
         out = RedirectResponse("/console/", status_code=303)

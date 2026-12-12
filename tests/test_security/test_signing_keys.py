@@ -96,8 +96,8 @@ def test_an_old_signing_key_shows_in_health(cfg):
 
 def run(cfg, *args):
     path = folder(cfg).parent / "values.yaml"
-    path.write_text(f"identity: {{jwks: {cfg.jwks}}}\nstorage: {{audit: {cfg.audit}}}\n")
-    return CliRunner().invoke(cx, ["--config", str(path), "keys", *args])
+    path.write_text(f"storage: {{audit: {cfg.audit}}}\n")
+    return CliRunner().invoke(cx, ["--config", str(path), "keys", *args], env={"DATA_DIR": str(folder(cfg))})
 
 
 def test_the_cli_lists_rotates_retires_and_audits(cfg, token):

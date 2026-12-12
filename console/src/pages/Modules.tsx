@@ -53,21 +53,12 @@ export function ModulesPanel() {
         </Alert>
       )}
       {view.data?.install_enabled && !view.data.marketplace && (
-        <Alert color="yellow" variant="light">
-          No marketplace is set, so modules cannot be installed. Set <Code>console.marketplace</Code> and{' '}
-          <Code>console.marketplace_key</Code> in values.yaml.
-        </Alert>
+        <Alert color="yellow" variant="light">This image holds no modules to install.</Alert>
       )}
-      {view.data?.marketplace === 'built in' && (
+      {view.data?.marketplace && (
         <Text size="xs" c="dimmed">
           Modules come with this image. Each is checked against its sha256, and its dependencies install from pinned,
           hashed versions.
-        </Text>
-      )}
-      {view.data?.marketplace && view.data.marketplace !== 'built in' && (
-        <Text size="xs" c="dimmed">
-          Modules download from <span className="mono">{view.data.marketplace}</span>. Each is checked against its signed
-          sha256, and its dependencies install from pinned, hashed versions.
         </Text>
       )}
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}

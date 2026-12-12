@@ -16,7 +16,6 @@ from .test_sso import ALICE, BOB, MARK, client, sign_in
 
 dist = test_console.dist
 REDIRECT = "http://127.0.0.1:33418/callback"
-ROLES = {"group:platform": "admin", "engineering": "user"}
 ENGINEER = {**BOB, "roles": ["engineering"]}
 VERIFIER = "v" * 64
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
@@ -85,7 +84,6 @@ def test_apps_register_with_safe_redirects_and_as_public_clients_only(cfg, dist,
 
 
 def test_a_person_signs_in_agrees_and_the_app_gets_tokens_that_are_the_person(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **ENGINEER)
         client_id = register(c).json()["client_id"]
@@ -146,7 +144,6 @@ def test_a_loopback_app_may_use_another_port(cfg, dist, spec, provider):
 
 
 def test_denying_sends_the_app_access_denied_and_the_consent_belongs_to_one_person(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as c, client(cfg, dist, spec) as other:
         sign_in(c, provider, **ENGINEER)
         sign_in(other, provider, **ALICE)
@@ -202,7 +199,6 @@ def test_refreshing_rotates_the_token_and_a_reused_one_ends_the_whole_family(cfg
 
 
 def test_a_disabled_person_gets_no_new_tokens_and_loses_the_ones_they_have(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         sign_in(admin, provider, **ALICE)

@@ -24,14 +24,14 @@ def env(cfg, monkeypatch, tmp_path):
     entry = {"file": "files/contextgw_module_notion-{}-py3-none-any.whl", "sha256": SHA, "requires": [],
              "requires_contextgw": ">=0.0.1", "lock": ["httpx-extra==1.0 --hash=sha256:" + "b" * 64], "platforms": []}
     published = {"notion": {"versions": {v: {**entry, "file": entry["file"].format(v)} for v in ("0.1.0", "0.2.0")}}}
-    monkeypatch.setattr(market, "published", lambda cfg: published)
-    monkeypatch.setattr(market.resilience, "request", lambda method, url, **_: SimpleNamespace(content=WHEEL))
+    monkeypatch.setattr(market, "published", lambda: published)
+    monkeypatch.setattr(market, "available", lambda: True)
+    monkeypatch.setattr(market, "fetch", lambda path: WHEEL)
     monkeypatch.setattr(market, "STATE", tmp_path / "modules.json")
     monkeypatch.setattr(market, "loadable", lambda name: True)  # pip is not run, so nothing is really importable
     calls = []
     monkeypatch.setattr(subprocess, "run",
                         lambda args, **_: calls.append(args) or subprocess.CompletedProcess(args, 0))
-    cfg = replace(cfg, console_marketplace="https://modules.example.com", console_marketplace_key="pem")
     return SimpleNamespace(cfg=cfg, published=published, calls=calls, state=tmp_path / "modules.json")
 
 
@@ -157,14 +157,9 @@ def test_the_command_line_lists_installs_and_reports_errors(monkeypatch, tmp_pat
     runner = CliRunner()
     listed = runner.invoke(app, ["module", "list"])
     assert listed.exit_code == 0 and listed.stdout.startswith("MODULE") and "sharepoint" in listed.stdout
-    refused = runner.invoke(app, ["module", "install", "sharepoint"], env={"MARKETPLACE_URL": ""})
-    assert refused.exit_code == 1 and "only from a marketplace" in refused.output
-    monkeypatch.setattr(market, "install", lambda cfg, name, version: {"extra": name, "version": version,
-                                                                       "marketplace": cfg.console_marketplace,
-                                                                       "key": cfg.console_marketplace_key})
-    key = tmp_path / "market.pub"
-    key.write_text("PEM")
-    done = runner.invoke(app, ["module", "install", "s3", "--version", "0.1.0", "--marketplace", "https://m",
-                               "--key", str(key)])
-    assert done.exit_code == 0 and json.loads(done.stdout) == {"extra": "s3", "version": "0.1.0",
-                                                                "marketplace": "https://m", "key": "PEM"}
+    monkeypatch.setattr(market, "BUNDLED", tmp_path / "no-image")
+    refused = runner.invoke(app, ["module", "install", "sharepoint"])
+    assert refused.exit_code == 1 and "holds no modules" in refused.output
+    monkeypatch.setattr(market, "install", lambda cfg, name, version: {"extra": name, "version": version})
+    done = runner.invoke(app, ["module", "install", "s3", "--version", "0.1.0"])
+    assert done.exit_code == 0 and json.loads(done.stdout) == {"extra": "s3", "version": "0.1.0"}

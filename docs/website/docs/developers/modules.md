@@ -2,7 +2,7 @@
 title: Modules
 ---
 
-Everything optional in Context Gateway is a marketplace module. This page covers writing one, the connector SDK it builds on, and building, checking and publishing modules. To install them, see [Optional modules](../installation/optional-modules.md).
+Everything optional in Context Gateway is a marketplace module. This page covers writing one, the connector SDK it builds on, and building, checking and bundling modules. To install them, see [Optional modules](../installation/optional-modules.md).
 
 ## How a module is described
 
@@ -40,7 +40,7 @@ To try a connector from a checkout, install its wheel from `dist/modules`.
 
 ## The connector SDK
 
-Modules build on `contextgw.providers.base`. What its `__all__` lists is a stable API: changing it incompatibly means published modules need a new `requires_contextgw` range, and `tests/test_services/test_sdk.py` fails until that change is deliberate.
+Modules build on `contextgw.providers.base`. What its `__all__` lists is a stable API: changing it incompatibly means modules need a new `requires_contextgw` range, and `tests/test_services/test_sdk.py` fails until that change is deliberate.
 
 | Name | What it is |
 |---|---|
@@ -62,36 +62,10 @@ python scripts/modules.py build    # build every module into dist/modules and re
 python scripts/modules.py check    # build without recording: fails when content changed under a recorded version
 ```
 
-Builds are reproducible. Every module version's sha256 is recorded in `modules/marketplace-builds.json`, and the tests build every module and compare: changing a module's code, requirements, title or description without bumping its version fails the tests. Published versions are immutable, so this catches a forgotten bump before an upload would refuse it.
+Builds are reproducible. Every module version's sha256 is recorded in `modules/marketplace-builds.json`, and the tests build every module and compare: changing a module's code, requirements, title or description without bumping its version fails the tests. This catches a forgotten bump, so a module changed in an image always has a new version.
 
 `make package-check`, also run in CI, builds the `cx` wheel and fails if it ships any module code, if the core install grows past its size or package budget, or if a connector loads without its module.
 
-## Publish
+## Bundle
 
-```bash
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=cx-modules   # R2_PREFIX is optional
-export MARKETPLACE_SIGNING_KEY="$(cat marketplace.key)"
-make modules
-```
-
-`make modules` builds, then asks before uploading to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers in advance, and `make modules-upload` uploads what was built. An upload:
-
-- adds only versions the bucket does not have, and fails if a version exists with other content;
-- locks each new version's dependencies: it resolves the module's requirements together with cx's own, for each platform in `marketplace.toml`, keeps the packages cx itself does not need, and pins each at its exact version with the sha256 of every file PyPI has for it. Versions published before locks existed are locked too;
-- copies each module's title, description and plugins into the index, so gateways can show modules their own `marketplace.toml` does not know;
-- signs the index with an expiry 30 days out. Upload again to renew it.
-
-Create the signing key pair once, keep the private key secret and give gateways the public one:
-
-```bash
-openssl genpkey -algorithm ed25519 -out marketplace.key
-openssl pkey -in marketplace.key -pubout -out marketplace.pub
-```
-
-Lock platforms are `[[defaults.platforms]]` entries: a wheel platform tag, a Python version, and the environment marker that selects it. Resolving uses binary wheels only, so a requirement with no wheel for a listed platform fails the upload rather than leaving that platform without a lock.
-
-The bucket holds `index.json` and `index.json.sig`, wheels under `files/`, and a PEP 503 index under `simple/`. Serve it publicly and use that URL as `console.marketplace`.
-
-## Mirror
-
-`python scripts/modules.py mirror <marketplace url> <folder>` copies a marketplace for sites without internet access: the signed index unchanged, every wheel, the PEP 503 pages, and in `deps/` every file the locks allow, with a page linking them. See [Sites without internet access](../installation/optional-modules.md#sites-without-internet-access).
+The image's build runs `python scripts/modules.py bundle /marketplace`: every module is built, its dependencies are resolved together with cx's own for each platform in `marketplace.toml` and pinned at exact versions with the sha256 of every file PyPI has for them, and the result is written with an `index.json` into the image. Lock platforms are `[[defaults.platforms]]` entries: a wheel platform tag, a Python version, and the environment marker that selects it. Resolving uses binary wheels only, so a module with no wheel for a listed platform is left out of the image rather than shipped without a lock.

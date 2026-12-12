@@ -5,13 +5,12 @@ from dataclasses import replace
 import pytest
 
 from . import test_bindings, test_console
-from .test_sso import ADMINS, ALICE, BOB, MARK, client, sign_in
+from .test_sso import ALICE, BOB, MARK, client, sign_in
 
 dist, model_server = test_console.dist, test_bindings.model_server  # the fixtures they use
 BASE = "/cx/v1/admin/console"
 CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol", "roles": ["sales"]}
 ENGINEER = {**BOB, "roles": ["engineering"]}
-ROLES = {**ADMINS, "engineering": "user"}
 
 
 def listed(c):
@@ -23,7 +22,6 @@ def act(c, uid, action, **more):
 
 
 def test_administrators_see_who_signed_in_with_role_status_and_sessions(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         sign_in(admin, provider, **ALICE)
@@ -35,7 +33,7 @@ def test_administrators_see_who_signed_in_with_role_status_and_sessions(cfg, dis
 
 
 def test_a_person_waiting_for_approval_is_approved_and_can_then_sign_in(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES, "access": {"mode": "approval"}}
+    spec = {**spec, "access": {"mode": "approval"}}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as carol:
         sign_in(carol, provider, **CAROL)
         sign_in(admin, provider, **ALICE)
@@ -48,7 +46,6 @@ def test_a_person_waiting_for_approval_is_approved_and_can_then_sign_in(cfg, dis
 
 
 def test_disabling_a_person_ends_their_sessions_and_enabling_lets_them_back(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         sign_in(admin, provider, **ALICE)
@@ -62,7 +59,6 @@ def test_disabling_a_person_ends_their_sessions_and_enabling_lets_them_back(cfg,
 
 
 def test_a_role_set_by_an_administrator_beats_the_provider_and_can_be_cleared(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         sign_in(admin, provider, **ALICE)
@@ -77,7 +73,6 @@ def test_a_role_set_by_an_administrator_beats_the_provider_and_can_be_cleared(cf
 
 
 def test_signing_a_person_out_ends_every_session_and_nobody_locks_themselves_out(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob, client(cfg, dist, spec) as phone:
         sign_in(bob, provider, **ENGINEER)
         sign_in(phone, provider, **ENGINEER)
@@ -93,7 +88,6 @@ def test_signing_a_person_out_ends_every_session_and_nobody_locks_themselves_out
 
 
 def test_a_person_sees_their_own_access_and_not_the_admin_api(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         mine = bob.get("/cx/v1/me", headers=MARK).json()
@@ -108,7 +102,6 @@ def test_a_person_sees_their_own_access_and_not_the_admin_api(cfg, dist, spec, p
 
 def test_a_person_asks_the_model_with_what_they_may_read(cfg, dist, spec, provider, model_server):
     url, seen = model_server
-    spec = {**spec, "roles": ROLES}
     with client(replace(cfg, llm_upstream=url, llm_model="gpt-test"), dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         out = bob.post("/cx/v1/me/ask", json={"messages": [{"role": "user", "content": "How do I deploy a service?"}],
@@ -130,7 +123,6 @@ def issue_mine(c, **more):
 
 
 def test_a_person_issues_a_personal_token_that_is_them_with_the_same_groups_or_fewer(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **{**ENGINEER, "roles": ["engineering", "sales"]})
         made = issue_mine(bob, groups=["engineering"], ttl_hours=24)
@@ -149,7 +141,6 @@ def test_a_person_issues_a_personal_token_that_is_them_with_the_same_groups_or_f
 
 
 def test_a_personal_token_is_revoked_by_its_owner_and_cannot_make_more(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as bob, client(cfg, dist, spec) as alice:
         sign_in(bob, provider, **ENGINEER)
         sign_in(alice, provider, **ALICE)
@@ -162,7 +153,6 @@ def test_a_personal_token_is_revoked_by_its_owner_and_cannot_make_more(cfg, dist
 
 
 def test_disabling_a_person_revokes_their_personal_tokens_but_signing_out_keeps_them(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         sign_in(admin, provider, **ALICE)
@@ -178,7 +168,6 @@ def test_disabling_a_person_revokes_their_personal_tokens_but_signing_out_keeps_
 
 def test_a_person_holds_a_limited_number_of_personal_tokens(cfg, dist, spec, provider):
     from contextgw.extensions import console_users
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         for _ in range(console_users.MAX_PERSONAL):
@@ -187,7 +176,6 @@ def test_a_person_holds_a_limited_number_of_personal_tokens(cfg, dist, spec, pro
 
 
 def test_a_person_lists_and_ends_their_own_other_sessions(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as laptop, client(cfg, dist, spec) as phone, client(cfg, dist, spec) as other:
         sign_in(laptop, provider, **ENGINEER)
         sign_in(phone, provider, **ENGINEER)
@@ -203,7 +191,6 @@ def test_a_person_lists_and_ends_their_own_other_sessions(cfg, dist, spec, provi
 
 
 def test_signing_out_everywhere_else_keeps_the_session_in_use(cfg, dist, spec, provider):
-    spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as laptop, client(cfg, dist, spec) as phone, client(cfg, dist, spec) as tablet:
         for c in (laptop, phone, tablet):
             sign_in(c, provider, **ENGINEER)

@@ -1,17 +1,115 @@
 # contextgw configuration: keys left out take their defaults, see https://contextgw.cxt2.xyz/docs/reference/configuration
 
-admin: [group:admins]  # may call the admin API and use the console
+# Single sign-on for people (see SSO.md): remove the # to turn it on; without it the console is reached with `cx console-link`
+# identity:  # people sign in with single sign-on; agents use tokens the gateway issues (see SSO.md)
+#   sso:
+#     issuer: https://idp.example.com/realms/acme  # exactly the provider's issuer, trailing slash included if it has one
+#     client_id: env:SSO_CLIENT_ID
+#     client_secret: env:SSO_CLIENT_SECRET  # leave out for a public client
+#     redirect_uri: https://cx.example.com/console/callback
+#     access:
+#       allowed_domains: [example.com]
+#       require_roles: []
+#       mode: auto  # auto | approval | deny
+
+storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take precedence over these
+  dsn: env:DB_DSN  # PostgreSQL connection string
+  qdrant_url: env:QDRANT_URL  # include the scheme
+  qdrant_api_key: env:QDRANT_API_KEY
+  qdrant_collection: contextgw  # use a new one when the embedder's vector size changes
+  audit: .cx/audit.jsonl  # one JSON record per line
+
+limits:
+  max_top_k: 50
+  default_top_k: 10
+  rate_per_minute: 0  # per agent, sliding window; 0 disables
+  user_rate_per_minute: 0  # per user across agents; 0 disables
+  rate_store: env:VALKEY_URL  # valkey:// or redis:// shares counters across replicas
+  token_rate_per_minute: 0  # per token issued here; a token's own limit (cx token --rate) wins
+  tokens_per_day: 0  # returned tokens per agent per day; 0 disables
+  agent_tokens_per_day: {}  # agent name to its own tokens_per_day; the console's Agents page sets these
+  cache_ttl: 0  # seconds to cache search results; 0 disables
+  cache_store: env:VALKEY_URL  # valkey:// shares the result cache across replicas
+
+pipeline:
+  sync_interval: 300  # seconds between background syncs; 0 disables
+  embedder: auto  # auto | a model id or folder | {type: onnx, model: ...} | {type: openai} | null for keyword search only
+  reranker: auto  # auto | onnx | cross-encoder | a mapping | null to turn it off
+  tokenizer: auto  # auto | chars | tiktoken
+  parsers: {}  # content type to parser, e.g. application/pdf: {type: docling-serve, url: http://docling:5001, ocr: true}
+  guardrails:  # the gateway's content guardrail chain, in order; keep secrets-redaction
+    - secrets-redaction
+    - prompt-injection-scan
+    - invisible-text
+    - markup-sanitizer
+    - exfiltration-links
+    # - {type: exfiltration-links, allow_hosts: [docs.example.com]}
+    # - {type: denylist, terms: [Project Falcon], patterns: ['\bORD-\d{6}\b']}
+    # - pii-redaction
+    # - network-pii
+    # - {type: presidio-pii, language: en, mode: replace}
+    # - {type: injection-classifier, threshold: 0.9}
+    # - {type: safety-classifier, url: https://safety.example.com, model: guard}
+    # - {type: remote, url: https://guardrail.example.com, fail_open: false}
+  ingest_on_flag: index  # index | quarantine
+  memory_on_flag: reject  # store | reject
+  analyzer: english  # english | simple | snowball:<language>
+  contextualizer: lead  # lead | none | llm
+  extractor: links  # links | llm
+  rewriter: conversation  # conversation | llm
+  # summarizer: llm  # adds a summary chunk to long documents
+  freshness_half_life_days: 365  # 0 disables the freshness boost
+  freshness_weight: 0.1
+  memory: verbatim  # verbatim | llm
+  memory_scope: agent  # agent | user
+  memory_ttl_days: 0  # forget memories not updated for this long; 0 keeps them
+  memory_capture: explicit  # explicit | auto
+  memory_min_importance: 0  # adds and updates rated below this (0 to 1) are not stored
+  memory_half_life_days: 0  # unused memories fade by this half-life; 0 turns decay off
+  memory_token_budget: 0  # tokens of memories augment adds, up to ten; 0 adds the five most relevant
+  webhook_secret: env:WEBHOOK_SECRET  # enables POST /cx/v1/hooks/{space_id}
+  golden: examples/eval/golden.yaml  # question set for cx eval and cx train
+
+policy: grants  # grants | {type: opa, url: env:OPA_URL, ttl: 30, timeout: 2, threshold: 3, cooldown: 10}
+
+versions:
+  keep: 5  # versions kept per space, plus labelled snapshots; 0 turns versioning off
+
+events:
+  nats: env:NATS_URL  # ingests from cx.ingest and publishes audit records to cx.audit; unset disables events
+
+telemetry:
+  otlp_endpoint: env:OTLP_ENDPOINT  # OTLP/HTTP base URL for traces and audit events; unset keeps traces local
+
+llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table and the llm plugins
+  upstream: env:LLM_UPSTREAM
+  api_key: env:OPENAI_API_KEY
+  model: gpt-4o-mini
+  guard_output: true  # run guardrails on chat passthrough replies
+  grounding: false  # ask the model whether each reply is supported by the context
+
+console:
+  enabled: true
 
 orgs:  # optional: organizations beside root; a space or token without one is in root
-  # acme: {name: Acme}
+  acme: {name: Acme}
 
-spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"
+spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; group:<name> matches a person's SSO role
   engineering:
     name: Engineering
     description: Service guides, architecture and incident reviews
     read: [group:engineering, agent:dev-assistant]
     write: [group:engineering]
-    path: examples/knowledge/engineering
+    path: examples/knowledge/engineering  # folder synced by the files connector
+    # org: acme  # without it the space is in root
+    # chunker: headings  # headings | whole | code | {type: headings, max_chars: 1600, overlap: 200}
+    # trust: internal  # internal | external | public
+    # guardrails: []  # added for this space, after the gateway's chain
+    # guardrails_off: []  # gateway guardrails this space skips; secrets-redaction cannot be skipped
+    # connectors:  # further sources
+    #   - {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}
+    #   - {type: json, name: tickets, url: https://tickets.example.com/api, items: "$.items[*]",
+    #      fields: {id: key, title: summary, content: body}}
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone
@@ -22,3 +120,9 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"
     description: Budgets and forecasts
     read: [group:finance]
     write: [group:finance]
+  acme-handbook:
+    name: Acme handbook
+    description: Acme's own policies and runbooks
+    org: acme
+    read: [group:acme]
+    write: [group:acme]

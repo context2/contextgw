@@ -89,7 +89,6 @@ class Cfg:
     issuer: str = "contextgw"
     llm_upstream: str | None = None
     llm_api_key: str | None = None
-    console_marketplace: str | None = None
     parsers: dict = field(default_factory=dict)
 
 
@@ -108,9 +107,9 @@ def test_only_configured_services_are_checked(monkeypatch):
     states = {d["id"]: d["status"] for d in seen.snapshot()["dependencies"]}
     assert states == {"postgres": "ok", "qdrant": "down"}
 
-    everything = Cfg(llm_upstream="https://llm.example/v1", console_marketplace="https://market.example",
+    everything = Cfg(llm_upstream="https://llm.example/v1",
                      parsers={"application/pdf": {"type": "docling-serve", "url": "http://docling:5001"}})
     seen = Dependencies()
     register(seen, Ctx(everything))
-    assert list(seen.probes) == ["postgres", "qdrant", "llm", "marketplace", "docling"]
+    assert list(seen.probes) == ["postgres", "qdrant", "llm", "docling"]
     assert seen.probes["llm"].target == "llm.example"
