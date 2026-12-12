@@ -178,13 +178,15 @@ function Templates({ templates, saved, onApplied, onTry }: {
         {templates.map((t) => (
           <li key={t.id} className="template-row" data-on={inUse(t) || undefined}>
             <div className="template-main">
-              <Group gap="sm" wrap="nowrap">
-                <Text fw={600}>{t.title}</Text>
+              <div className="template-head">
+                <b>{t.title}</b>
                 {inUse(t) ? <StatusBadge tone="success">In use</StatusBadge> : t.missing.length > 0 && <StatusBadge tone="warning">Needs a module</StatusBadge>}
-              </Group>
-              <Text size="xs" c="dimmed">{t.best_for || (t.custom ? 'Your own template' : '')}</Text>
-              <Text size="sm" mt={6}>{t.description}</Text>
-              <Text size="xs" c="dimmed" mt={6} className="template-chain">{t.guardrails.map(displayName).join('  >  ')}</Text>
+                <span className="template-best">{t.best_for || (t.custom ? 'Your own template' : '')}</span>
+              </div>
+              <p className="template-desc">{t.description}</p>
+              <ol className="chain" aria-label="Guardrails in order">
+                {t.guardrails.map((g) => <li key={g}>{displayName(g)}</li>)}
+              </ol>
               {!inUse(t) && <Difference template={t.guardrails} saved={saved} />}
             </div>
             <Group gap="xs" wrap="nowrap" className="template-actions">

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-12
+
+### Changed
+- The guardrail templates are compact rows: name, status and what it is best for on one line, a two-line description,
+  and the guardrails in order as small tags.
+
 ## [0.4.5] - 2026-12-12
 
 ### Changed
@@ -873,7 +879,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.6...HEAD
+[0.4.6]: https://github.com/context2/contextgw/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/context2/contextgw/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/context2/contextgw/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/context2/contextgw/compare/v0.4.2...v0.4.3
