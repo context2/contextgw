@@ -132,17 +132,6 @@ export function Section({ title, description, actions, children, split }: {
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
-  const text = typeof value === 'string' && value.length > 10;
-  return (
-    <Card padding="md" h="100%">
-      <div className="stat-label">{label}</div>
-      <div className="stat-value" data-text={text || undefined} title={typeof value === 'string' ? value : undefined}>{value}</div>
-      {hint && <div className="stat-hint">{hint}</div>}
-    </Card>
-  );
-}
-
 // Headline figures in one card, a rule between each; an item with onClick opens what it counts
 export function Summary({ items }: { items: { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void }[] }) {
   return (

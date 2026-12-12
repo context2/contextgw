@@ -145,24 +145,10 @@
 .limits { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
 
 /* Chain templates as a list: name, what it is for and what it does on the left, try and apply on the right */
-.template-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
-.template-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 16px; }
-.template-row + .template-row { border-top: 1px solid var(--app-border); }
-.template-row[data-on] { background: color-mix(in srgb, var(--pi-from) 6%, transparent); }
-.template-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.template-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.template-head b { font-size: 14px; font-weight: 600; color: var(--app-title); }
-.template-best { font-size: 12px; color: var(--app-muted); }
-.template-best:not(:empty)::before { content: '\00b7'; margin-right: 8px; }
-.template-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--app-muted); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .tchain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
 .tchain li { padding: 1px 7px; border-radius: 5px; background: var(--btn-hover); font-family: var(--mantine-font-family-monospace); font-size: 11px; color: var(--app-muted); }
-.template-actions { flex-shrink: 0; }
-.template-count { flex-shrink: 0; font-family: var(--mantine-font-family-monospace); font-size: 12px; color: var(--app-muted); white-space: nowrap; }
-@media (max-width: 700px) { .template-row { flex-direction: column; gap: 12px; } }
 
 .cat { display: flex; flex-direction: column; gap: 14px; }
-.cat-intro { margin: 0; font-size: 13px; color: var(--app-muted); }
 .cat-count { font-family: var(--mantine-font-family-monospace); font-size: 11px; color: var(--app-muted); }
 .cat-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--app-border); border-radius: var(--radius-control); overflow: hidden; }
 .cat-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; }

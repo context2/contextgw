@@ -7,7 +7,7 @@ import { CodeBlock, Dialog, notify } from '../ui';
 import { LifetimeField } from './LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from './lifetimes';
 
-export interface Renewable { id: string; subject: string; source?: 'idp' }
+interface Renewable { id: string; subject: string; source?: 'idp' }
 interface Made { token: string; id: string; subject: string; expires_in: number }
 
 // Renewing a token: pick how long the new one lasts, then copy it once; the console's own token signs it in again

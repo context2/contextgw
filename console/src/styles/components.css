@@ -117,7 +117,6 @@
 .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 24px; margin: 12px 0 0; }
 .settings dt { font-size: 12px; color: var(--app-muted); }
 .settings dd { margin: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.savebar { position: sticky; bottom: 16px; box-shadow: var(--mantine-shadow-md); }
 .rows .row { padding: 12px 0; }
 .rows .row + .row { border-top: 1px solid var(--app-border); }
 .rows .row:first-child { padding-top: 0; }

@@ -50,9 +50,7 @@
 .gr-step-text { flex: 1; min-width: 0; }
 .gr-step-text p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--app-muted); }
 .gr-new { font-family: var(--mantine-font-family-monospace); font-size: 11px; color: rgb(var(--contextgw-warning)); }
-.gr-card .template-list { border: 0; border-radius: 0; background: transparent; }
 .gr-card .gr-savebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--app-border); background: var(--inset-bg); }
-.gr-name { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--app-border); background: var(--inset-bg); }
 .gr-section { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); gap: 16px 40px; padding: 20px; }
 .gr-section + .gr-section { border-top: 1px solid var(--app-border); }
 .gr-section b { font-size: 14px; font-weight: 600; color: var(--app-title); }
