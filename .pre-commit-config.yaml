@@ -1,0 +1,49 @@
+repos:
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.0.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: .venv/bin/ruff check
+        language: system
+        types: [python]
+      - id: comments
+        name: no multi-line comments
+        entry: .venv/bin/python scripts/check_comments.py
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: modules
+        name: module versions are bumped and the catalog is current
+        entry: sh -c '.venv/bin/python scripts/modules.py check >/dev/null && .venv/bin/python scripts/catalog.py >/dev/null && git diff --exit-code docs/website/src/data/catalog.json'
+        language: system
+        pass_filenames: false
+        files: ^(modules/|scripts/(modules|catalog)\.py|src/.*\.py|pyproject\.toml)
+      - id: version
+        name: versions agree
+        entry: .venv/bin/python scripts/check_version.py
+        language: system
+        pass_filenames: false
+        files: ^(pyproject\.toml|CHANGELOG\.md|src/core/model\.py)$
+      - id: console
+        name: console type check
+        entry: sh -c 'cd console && pnpm exec tsc --noEmit -p .'
+        language: system
+        pass_filenames: false
+        files: ^console/src/
+  - repo: local
+    hooks:
+      - id: tests
+        name: fast tests
+        entry: .venv/bin/pytest -q -x tests/test_services/test_catalog.py tests/test_services/test_marketplace.py tests/test_api/test_config.py
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

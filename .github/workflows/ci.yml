@@ -5,6 +5,22 @@ on:
   pull_request:
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e ".[dev]"
+      - run: |
+          ruff check .
+          python scripts/check_comments.py
+          python scripts/check_version.py
+          python scripts/modules.py check
+          python scripts/catalog.py && git diff --exit-code docs/website/src/data/catalog.json
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
   test:
     runs-on: ubuntu-latest
     services:
