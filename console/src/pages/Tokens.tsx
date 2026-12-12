@@ -50,7 +50,6 @@ export function TokensSection() {
     sort: ['issued_at', 'desc'],
   });
   const count = (s: Status) => all.filter((t) => t.status === s).length;
-  const soon = all.filter(expiresSoon);
 
   const revoke = (t: Issued) => setConfirm({
     title: 'Revoke token?', label: 'Revoke', danger: true,
@@ -83,14 +82,14 @@ export function TokensSection() {
     { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
     {
       key: 'last_used_at', title: 'Last used', sortable: true,
-      render: (t) => (t.source === 'idp' ? <Text size="sm" c="dimmed">—</Text> : t.last_used_at
+      render: (t) => (t.source === 'idp' ? <Text size="sm" c="dimmed">Not tracked here</Text> : t.last_used_at
         ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.last_used_at)} /></Text>
         : <Text size="sm" c="dimmed">Never used</Text>),
     },
     {
       key: 'expires_at', title: 'Expires', sortable: true,
       render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
-        : t.expires_at === null ? <Text size="sm" c="dimmed">Set by your provider</Text>
+        : t.expires_at === null ? <Text size="sm" c="dimmed">Set by {view.data?.identity_provider ?? 'your provider'}</Text>
           : neverExpires(t) ? <Text size="sm" c="dimmed">Never expires</Text>
           : (
             <Group gap={6} wrap="nowrap">
@@ -154,12 +153,6 @@ export function TokensSection() {
                     { value: 'revoked', label: `Revoked ${count('revoked')}` }, { value: 'all', label: `All ${all.length}` },
                   ]} />
               )}>
-              {soon.length > 0 && (
-                <Alert color="yellow" variant="light" mb="sm">
-                  {soon.length === 1 ? `The token for ${soon[0].subject} expires` : `${soon.length} tokens expire`} within {EXPIRING_SOON_HOURS / 24} days.
-                  Renew {soon.length === 1 ? 'it' : 'them'} from the row's menu so the agents using {soon.length === 1 ? 'it' : 'them'} keep working.
-                </Alert>
-              )}
               {shown.length === 0 ? <Text size="sm" c="dimmed" ta="center" py="xl">No {status === 'all' ? '' : `${status} `}tokens.</Text>
                 : <DataTable label="Tokens" columns={columns} rows={shown} listing={list} rowKey={(t) => t.id} onRowClick={toggle}
                   expanded={(t) => (open.has(t.id) ? details(t) : null)} />}

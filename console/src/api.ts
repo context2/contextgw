@@ -16,7 +16,7 @@ export const orgChoice = {
   },
 };
 const marked = () => ({ ...MARKER, ...(orgChoice.get() ? { 'X-CX-Org': orgChoice.get() } : {}) });
-export const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
+const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
 
 export const session = {
   active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,

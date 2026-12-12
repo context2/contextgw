@@ -249,6 +249,12 @@
 .activity-bars i { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; background: rgb(var(--contextgw-chart-1)); }
 .activity-bars u { display: block; background: rgb(var(--contextgw-danger)); text-decoration: none; }
 
+/* Playground: run-as bar, recent queries and the chat thread */
+.run-as { padding: 12px 16px; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
+.chip-button { max-width: 260px; padding: 2px 10px; overflow: hidden; border: 1px solid var(--app-border); border-radius: 999px; background: transparent;
+  font: inherit; font-size: 12px; color: var(--app-muted); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.chip-button:hover { color: var(--mantine-color-text); background: var(--btn-hover); }
+.chat-turn[data-role='user'] { background: var(--btn-hover); }
 /* Playground examples */
 .examples { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
 .examples .choice { background: transparent; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }

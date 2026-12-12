@@ -51,8 +51,8 @@ export default function QualityPage() {
     }
   };
   const r = runtime.data;
-  const needs = (text: string, page: string, label: string) => (
-    <Alert color="gray" variant="light">{text} <Anchor size="sm" onClick={() => go(page)}>{label}</Anchor></Alert>
+  const needs = (text: string, page: string, label: string, id?: string) => (
+    <Alert color="gray" variant="light">{text} <Anchor size="sm" onClick={() => go(page, id)}>{label}</Anchor></Alert>
   );
 
   return (
@@ -70,8 +70,8 @@ export default function QualityPage() {
           </Group>
         }>
         <Stack gap="md">
-          {r && !r.installed.quality && needs('Install the Retrieval Evaluation module first.', 'marketplace', 'Marketplace')}
-          {r && (!r.golden || !r.golden_exists) && needs('Set the golden question set first.', 'runtime', 'Runtime')}
+          {r && !r.installed.quality && needs('Install the Retrieval Evaluation module first.', 'marketplace', 'Open Modules', 'modules')}
+          {r && (!r.golden || !r.golden_exists) && <Alert color="gray" variant="light">Set <code>pipeline.golden</code> to a golden question set in values.yaml first.</Alert>}
           {error.eval && <ErrorBlock error={error.eval} />}
           {!report && !error.eval && r?.installed.quality && r.golden_exists && <Text size="sm" c="dimmed">No run yet.</Text>}
           {report && (
@@ -116,7 +116,7 @@ export default function QualityPage() {
             disabled={(!!running && running !== 'kit') || !r?.installed.conformance}>Run</Button>
         }>
         <Stack gap="md">
-          {r && !r.installed.conformance && needs('Install the Conformance Kit module first.', 'marketplace', 'Marketplace')}
+          {r && !r.installed.conformance && needs('Install the Conformance Kit module first.', 'marketplace', 'Open Modules', 'modules')}
           {error.kit && <ErrorBlock error={error.kit} />}
           {!kit && !error.kit && r?.installed.conformance && <Text size="sm" c="dimmed">No run yet.</Text>}
           {kit && (

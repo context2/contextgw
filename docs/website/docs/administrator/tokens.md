@@ -117,7 +117,7 @@ kubectl -n contextgw exec deploy/contextgw -- cx token me --group admins --ttl 3
 
 ## Issue and revoke in the console
 
-With a local `identity.jwks`, admins can issue agent tokens on the Connect page, and list, renew and revoke them on the Settings page. A token is shown once and never stored. New tokens last a week by default, and the Tokens page warns when one is within three days of expiring, so a renewal is never a surprise.
+With a local `identity.jwks`, admins can issue agent tokens on the Connect page, and list, renew and revoke them on the Settings page. A token is shown once and never stored. New tokens last a week by default, and the Tokens page marks one that is within three days of expiring with a Soon badge, so a renewal is never a surprise.
 
 | Endpoint | Purpose |
 |---|---|

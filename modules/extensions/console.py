@@ -27,6 +27,7 @@ from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as organizations
+from contextgw.extensions import console_playground
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
@@ -1196,6 +1197,18 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/traces/{trace_id}")
     def trace(p: P, trace_id: str):
         return runtime.console_trace(ctx, p, {"trace_id": trace_id})
+
+    @api.get("/playground")
+    def playground(p: P):
+        return console_playground.console_playground(ctx, p, {})
+
+    @api.post("/playground/search")
+    def playground_search(p: P, req: console_playground.PlaygroundSearch):
+        return console_playground.console_playground_search(ctx, p, req)
+
+    @api.post("/playground/ask")
+    def playground_ask(p: P, req: console_playground.PlaygroundAsk):
+        return console_playground.console_playground_ask(ctx, p, req)
 
     @api.post("/memories/pin")
     def pin_memory(p: P, req: runtime.PinMemory):
