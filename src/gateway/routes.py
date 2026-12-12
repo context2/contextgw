@@ -84,7 +84,8 @@ def gateway_router(ctx: Context, P) -> APIRouter:
     def resource_metadata(request: Request, path: str = ""):
         """RFC 9728 protected resource metadata: which authorization server issues tokens for this resource."""
         base = (cfg.resource or str(request.base_url)).rstrip("/")
-        return {"resource": f"{base}/{path}".rstrip("/"), "authorization_servers": [cfg.issuer],
+        server = base if cfg.console_enabled else cfg.issuer  # the console makes the gateway one
+        return {"resource": f"{base}/{path}".rstrip("/"), "authorization_servers": [server],
                 "bearer_methods_supported": ["header"], "resource_name": "Context Gateway",
                 "resource_documentation": f"{base}/cx/v1/docs"}
 

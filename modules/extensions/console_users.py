@@ -24,11 +24,11 @@ def _sessions(ctx: Context, uid: str) -> list[str]:
     """The ids of a person's live sessions, and of the personal tokens that go with them."""
     now = time.time()
     return [jti for jti, e in identity.registry(ctx.cfg).all().items()
-            if e.get("kind") in ("session", "personal") and e.get("user") == uid and not e["revoked_at"]
+            if e.get("kind") in ("session", "personal", "oauth") and e.get("user") == uid and not e["revoked_at"]
             and e["expires_at"] > now]
 
 
-def _end(ctx: Context, uid: str, kinds: tuple[str, ...] = ("session", "personal")) -> int:
+def _end(ctx: Context, uid: str, kinds: tuple[str, ...] = ("session", "personal", "oauth")) -> int:
     """End a person's sessions, and their personal tokens unless only sessions are asked for."""
     registry = identity.registry(ctx.cfg)
     ended = [jti for jti in _sessions(ctx, uid) if (registry.get(jti) or {}).get("kind") in kinds]

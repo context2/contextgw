@@ -56,7 +56,7 @@ def test_rest_401_carries_a_bearer_challenge(client):
 
 def test_protected_resource_metadata(client, cfg):
     meta = client.get("/.well-known/oauth-protected-resource").json()
-    assert meta == {"resource": "http://testserver", "authorization_servers": [cfg.issuer],
+    assert meta == {"resource": "http://testserver", "authorization_servers": ["http://testserver"],
                     "bearer_methods_supported": ["header"], "resource_name": "Context Gateway",
                     "resource_documentation": "http://testserver/cx/v1/docs"}
     assert client.get("/.well-known/oauth-protected-resource/mcp").json()["resource"] == "http://testserver/mcp"

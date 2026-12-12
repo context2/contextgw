@@ -2,6 +2,7 @@
 import { Plus, Search } from './icons';
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
+import Authorize from './pages/Authorize';
 import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
@@ -26,6 +27,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Spaces = lazy(() => import('./pages/Spaces'));
 const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
+const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const MyMemories = lazy(() => import('./pages/me/MyMemories'));
 const MyTokens = lazy(() => import('./pages/me/MyTokens'));
@@ -47,6 +49,7 @@ const PAGES: {
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security' },
   { id: 'access', label: 'Access', page: Access, group: 'security' },
   { id: 'users', label: 'Users', page: Users, group: 'security' },
+  { id: 'apps', label: 'Apps', page: Apps, group: 'agents' },
   { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe' },
@@ -61,18 +64,20 @@ const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge'
 
 export default function App() {
   const screen = statusKind(window.location.pathname);
+  const consent = /^\/console\/authorize\/?$/.test(window.location.pathname);  // a signed-in person, outside the console's chrome
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   useEffect(() => {
-    if (screen) return;
+    if (screen || consent) return;
     void session.load().then((ok) => setState(ok ? 'in' : 'out'));
     const out = () => setState('out');
     window.addEventListener('contextgw:signout', out);
     return () => window.removeEventListener('contextgw:signout', out);
-  }, [screen]);
+  }, [screen, consent]);
   useEffect(() => {  // the provider has the sign-in page: go there, and come back to this page
-    if (state === 'out' && !screen) window.location.assign(`/console/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-  }, [state, screen]);
+    if (state === 'out' && !screen && !consent) window.location.assign(`/console/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }, [state, screen, consent]);
   if (screen) return <Status kind={screen} />;
+  if (consent) return <Authorize />;
   if (state !== 'in') return null;
   const me = session.claims();
   return <Console admin={me.admin !== false} />;

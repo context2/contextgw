@@ -27,7 +27,7 @@ from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as organizations
-from contextgw.extensions import console_playground, sso
+from contextgw.extensions import console_playground, oauth, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
@@ -870,6 +870,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
 
     sso.mount(app, ctx)
     people.mount(app, ctx, P)
+    oauth.mount(app, ctx, P)
 
     @api.post("/explain")
     def explain(p: P, req: ExplainAccess):
@@ -1137,6 +1138,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/traces/{trace_id}")
     def trace(p: P, trace_id: str):
         return runtime.console_trace(ctx, p, {"trace_id": trace_id})
+
+    @api.get("/oauth/apps")
+    def oauth_apps(p: P):
+        return oauth.console_oauth_apps(ctx, p, {})
+
+    @api.delete("/oauth/apps/{app_id}")
+    def oauth_app_remove(p: P, app_id: str):
+        return oauth.console_oauth_app_remove(ctx, p, {"id": app_id})
 
     @api.get("/users")
     def users(p: P):
