@@ -215,7 +215,11 @@ def fresh_breaker(monkeypatch):
 @pytest.fixture
 def provider():
     """An OpenID Connect provider the gateway can sign people in with."""
+    from contextgw.guardrails import identity
+
     from .oidc_stub import Provider
+    identity.metadata.cache_clear()  # another provider may have had this port, with other keys
+    identity._jwks_client.cache_clear()
     p = Provider()
     yield p
     p.close()
@@ -223,6 +227,6 @@ def provider():
 
 @pytest.fixture
 def spec(provider):
-    """`identity.sso` for that provider, with the one-time console link on."""
+    """`identity.sso` for that provider."""
     return {"enabled": True, "issuer": provider.url, "client_id": "console", "client_secret": "s3cret",
-            "redirect_uri": "http://testserver/console/callback", "console_link": True}
+            "redirect_uri": "http://testserver/console/callback"}

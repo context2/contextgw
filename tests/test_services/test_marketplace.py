@@ -140,26 +140,6 @@ def test_publishing_locks_new_versions_and_backfills_older_ones(modules, monkeyp
         modules.publish(index, [{**new, "sha256": "9" * 64}], locker)
 
 
-def test_a_mirror_copies_the_signed_index_unchanged_and_only_locked_files(modules, tmp_path):
-    keep, other = "a" * 64, "b" * 64
-    index = {"modules": {"json-api": {"versions": {"0.1.0": {
-        "file": "files/contextgw_module_json_api-0.1.0-py3-none-any.whl", "sha256": "c" * 64,
-        "lock": [f"jsonpath-ng==1.7.0 --hash=sha256:{keep}"]}}}}}
-    pypi = {"urls": [{"filename": "jsonpath_ng-1.7.0-py3-none-any.whl", "url": "https://files/keep",
-                      "digests": {"sha256": keep}},
-                     {"filename": "jsonpath_ng-1.7.0.tar.gz", "url": "https://files/other",
-                      "digests": {"sha256": other}}]}
-    served = {"https://m/index.json": json.dumps(index).encode(), "https://m/index.json.sig": b"sig",
-              "https://m/files/contextgw_module_json_api-0.1.0-py3-none-any.whl": b"wheel",
-              "https://pypi.org/pypi/jsonpath-ng/1.7.0/json": json.dumps(pypi).encode(), "https://files/keep": b"dep"}
-    modules.mirror("https://m/", str(tmp_path), fetch=served.__getitem__)
-    assert (tmp_path / "index.json").read_bytes() == served["https://m/index.json"]  # still matches its signature
-    assert (tmp_path / "deps" / "jsonpath_ng-1.7.0-py3-none-any.whl").read_bytes() == b"dep"
-    assert not (tmp_path / "deps" / "jsonpath_ng-1.7.0.tar.gz").exists()
-    assert f"#sha256={keep}" in (tmp_path / "deps" / "index.html").read_text()
-    assert (tmp_path / "simple" / "contextgw-module-json-api" / "index.html").exists()
-
-
 def test_platforms_expand_to_every_tag_they_accept(modules):
     linux = modules.tags("manylinux_2_28_x86_64")
     assert linux[0] == "manylinux_2_28_x86_64" and "manylinux_2_17_x86_64" in linux
@@ -170,7 +150,6 @@ def test_platforms_expand_to_every_tag_they_accept(modules):
 
 
 def test_the_image_bundles_every_module_it_can_lock(modules, tmp_path, monkeypatch):
-    from types import SimpleNamespace
 
     from contextgw.extensions import marketplace as market
 
@@ -190,6 +169,5 @@ def test_the_image_bundles_every_module_it_can_lock(modules, tmp_path, monkeypat
     entry = next(iter(entry.values()))
     assert (tmp_path / "bundle" / entry["file"]).exists()
     monkeypatch.setattr(market, "BUNDLED", tmp_path / "bundle")
-    cfg = SimpleNamespace(console_marketplace=None, console_marketplace_key=None)
-    assert market.source(cfg) == str(tmp_path / "bundle")
-    assert market.signed_index(market.source(cfg), None)["modules"] == index["modules"]  # no key: it is the image's
+    monkeypatch.setattr(market, "_index", {})
+    assert market.available() and market.published() == index["modules"]

@@ -258,6 +258,9 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         wanted = form.get("scope", "").split() or SCOPES
         if not set(wanted) <= set(SCOPES):
             return error("invalid_scope", "ask for cx:search, cx:read or cx:write")
+        for key, entry in list(devices.all().items()):  # codes nobody answered are dropped as new ones are made
+            if entry["expires_at"] < time.time():
+                devices.take(key)
         device, shown = secrets.token_urlsafe(32), user_code()
         until = time.time() + DEVICE_SECONDS
         devices.put(digest(device), {"client": form["client_id"], "scope": wanted, "status": "pending",

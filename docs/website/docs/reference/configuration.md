@@ -18,15 +18,14 @@ A configuration that cannot be read stops the gateway with the problem on standa
 |---|---|
 | Environment references | A value that is exactly `env:NAME` is replaced by the variable `NAME`, at any depth. If it is unset, the value is empty: a setting takes its default, and a plugin option receives no value. A boolean setting given this way is true for `1`, `true`, `yes` or `on` |
 | Data directory | Paths starting with `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the configuration file. In the image `DATA_DIR=/data` |
-| Relative paths | Other relative paths resolve against the folder of the configuration file. If nothing exists there but the path exists in the working directory (`/app` in the image), that one is used. This covers `identity.jwks`, `storage.audit`, `pipeline.golden`, `console.path`, `console.spaces_file`, `console.files_root`, `console.uploads_dir`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
+| Relative paths | Other relative paths resolve against the folder of the configuration file. If nothing exists there but the path exists in the working directory (`/app` in the image), that one is used. This covers `storage.audit`, `pipeline.golden`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
 | Not rewritten | Values containing `://` |
 | Service variables | When the file leaves them out, `limits.rate_store` and `limits.cache_store` take `VALKEY_URL`, `events.nats` takes `NATS_URL`, `telemetry.otlp_endpoint` takes `OTLP_ENDPOINT`, and `policy` becomes `{type: opa, url: $OPA_URL}` when `OPA_URL` is set. A value in the file wins. Shown as `$NAME` below |
 | Plugin specs | A built-in name, `package.module:Class`, or a mapping with `type` and constructor options. See [Writing plugins](../developers/plugins.md) |
 | Omitted or `null` keys | Take the default in the tables below |
 
 :::note
-**Default** below means the value used when your file omits the key. The `values.yaml` shipped in the repository sets only
-`admin` and `spaces`; everything else takes these defaults.
+**Default** below means the value used when your file omits the key. The `values.yaml` shipped in the repository lists the settings you are most likely to change; everything else takes these defaults.
 :::
 
 ## Without a configuration file
@@ -38,14 +37,11 @@ first run), `admin: [group:admins]` and no spaces. Everything else takes the def
 
 | Key | Default | Meaning |
 |---|---|---|
-| `issuer` | `contextgw`, or `resource` when set | Expected `iss` claim. Leave it out |
-| `audience` | `cx` | Expected `aud` claim. Leave it out |
-| `jwks` | `.cx/jwks.json` | The gateway's key set, made on first use. Leave it out |
 | `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
-| `sso` | none | People sign in to the console with an OpenID Connect application: `issuer`, `client_id`, `client_secret`, `redirect_uri`, `scopes`, `session_ttl`, `access`, `console_link`, `logout`. See [Web console](../administrator/console.md#sign-in) |
+| `sso` | none | People sign in to the console with an OpenID Connect application: `issuer`, `client_id`, `client_secret`, `redirect_uri` and `access`. See [Web console](../administrator/console.md#sign-in) and `SSO.md` |
 | `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
 
-If the whole block is omitted, the gateway's own issuer, audience and key set are used: nothing needs setting.
+The gateway's own issuer, audience and key set are fixed: `identity.issuer`, `audience` and `jwks` stop startup if set.
 
 :::danger
 Anyone who can read the private key can mint any token. Keep it in a secret and out of images.
@@ -177,14 +173,7 @@ document, whatever their grants and access lists, unless its token's `cx:` scope
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Serve the admin endpoints, and the UI at `/console` when it is built |
-| `allow_install` | `true` | Let admins install, update and uninstall modules from the console. The module is downloaded from the marketplace, checked and installed on the gateway's host |
-| `marketplace` | none | URL of a module marketplace. Unset, modules install from the one built into the image |
-| `marketplace_key` | none | PEM public key the marketplace index must be signed with |
-| `marketplace_offline` | `false` | Take module dependencies from the marketplace's `deps/` folder (a [mirror](../installation/optional-modules.md#sites-without-internet-access)), never from PyPI |
-| `path` | `console/dist` | Folder of the built console |
-| `spaces_file` | `.cx/spaces.yaml` | Where console changes are saved |
-| `files_root` | `.` | Folder sources created in the console must be inside this folder |
-| `uploads_dir` | `.cx/uploads` | Files uploaded in the console, one folder per space |
+| `allow_install` | `true` | Let admins install, update and uninstall modules from the console. The module comes from the image's own index, is checked and is installed on the gateway's host |
 
 :::warning
 Set `console.allow_install: true` only if admins should be able to install modules.

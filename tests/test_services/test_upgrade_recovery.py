@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """An upgrade never strands the gateway: an installed module built for an older version is updated at startup."""
-from dataclasses import dataclass
 
 import pytest
 
@@ -39,32 +38,22 @@ def test_a_parser_from_a_blocked_module_fails_its_files_not_the_start(blocked):
         parsers["application/pdf"].parse(None)
 
 
-@dataclass
-class Cfg:
-    console_marketplace: str | None = "https://market.example"
-
-
-def test_startup_updates_a_blocked_module_from_the_marketplace_then_from_the_image(blocked, monkeypatch, tmp_path):
+def test_startup_updates_a_blocked_module_from_the_image(blocked, monkeypatch):
     blocked.update(onnx="needs <0.2", docling="needs <0.2", gone="was uninstalled")
-    (tmp_path / "index.json").write_text("{}")
-    monkeypatch.setattr(marketplace, "BUNDLED", tmp_path)
     monkeypatch.setattr(marketplace, "installed_version", lambda name: None if name == "gone" else "0.1.4")
     tried = []
 
     def install(cfg, name, version=None):
-        tried.append((name, cfg.console_marketplace))
-        if cfg.console_marketplace:  # the configured marketplace has not been republished yet
-            raise marketplace.ContextgwError("not_found", f"the marketplace has no version of '{name}'")
+        tried.append(name)
         if name == "docling":
             raise OSError("read-only file system")
         blocked.pop(name)
         return {"version": "0.1.5"}
     monkeypatch.setattr(marketplace, "install", install)
 
-    assert marketplace.heal(Cfg()) == {"onnx": "0.1.5"}
-    assert tried == [("onnx", "https://market.example"), ("onnx", None),
-                     ("docling", "https://market.example"), ("docling", None)]
-    assert "onnx" not in blocked and "docling" in blocked  # docling stays blocked, and falls back where it can
+    assert marketplace.heal(None) == {"onnx": "0.1.5"}
+    assert tried == ["onnx", "docling"]
+    assert "onnx" not in blocked and "docling" in blocked  # docling stays blocked until it can be updated
 
 
 class FakeQdrant:

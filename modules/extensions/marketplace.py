@@ -14,7 +14,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
 from pathlib import Path
 
 from packaging.markers import Marker
@@ -173,16 +172,14 @@ def fetch(path: str) -> bytes:
 
 
 def published() -> dict:
-    """The modules and versions the image holds, cached for a minute; empty without an index or when it has expired."""
+    """The modules and versions the image holds, cached for a minute; empty without a readable index."""
     if not available():
         return {}
     if _index and time.monotonic() - _index["at"] < TTL:
         return _index["modules"]
     try:
         index = json.loads(fetch("index.json"))
-        if datetime.fromisoformat(index["expires"]) <= datetime.now(UTC):
-            raise ValueError("expired")
-    except Exception as e:  # unreadable or expired: nothing is offered
+    except Exception as e:  # unreadable: nothing is offered
         log.warning("module index refused: %s", type(e).__name__)
         return {}
     _index.update(at=time.monotonic(), modules=index.get("modules", {}))

@@ -161,8 +161,7 @@ already exists with other content. If you change a module's requirements or code
 `modules/marketplace.toml`.
 
 The bucket holds `index.json` (each module and version with its sha256, size, requirements, `requires_contextgw` and publish
-time), the wheels under `files/`, and a PEP 503 index under `simple/`. Serve it publicly and use that URL as
-`console.marketplace`. Without the console, install from it with pip:
+time), the wheels under `files/`, and a PEP 503 index under `simple/`. Install from it with pip:
 
 ```bash
 pip install --extra-index-url https://modules.example.com/simple contextgw-module-vector==0.1.0

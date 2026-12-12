@@ -35,16 +35,7 @@ The PostgreSQL driver and the Qdrant client are part of the base install, so the
 The image carries every module, built and locked when the image was built, so the console and `cx module` install them
 with nothing to set up. Each module's dependencies install from PyPI at the exact versions and hashes locked then.
 
-To serve modules of your own instead, point the gateway at a marketplace: a bucket of versioned module wheels with a
-signed index. Set it, and the public key its index is signed with:
-
-```yaml
-console:
-  marketplace: https://modules.example.com    # replace with your marketplace
-  marketplace_key: env:MARKETPLACE_PUBLIC_KEY  # the PEM public key that signs the index
-```
-
-Outside the image, without a marketplace, modules cannot be installed.
+Outside the image, modules cannot be installed from the console or `cx module`; install a module's package with pip.
 
 ## Install, update and uninstall
 
@@ -61,9 +52,7 @@ cx module update sharepoint
 cx module uninstall sharepoint
 ```
 
-`--marketplace` and `--key` (a PEM string or a file), or `MARKETPLACE_URL` and `MARKETPLACE_PUBLIC_KEY`, override the configuration.
-
-- **Install** downloads the module's wheel, checks it against the sha256 in the signed index, and installs it with its dependencies.
+- **Install** downloads the module's wheel, checks it against the sha256 in the image's index, and installs it with its dependencies.
 - **Update** installs the newest version whose `requires_contextgw` range fits this gateway. A connector module's new code is used from the next sync; a feature module whose packages were already loaded asks for a restart, and the console offers one.
 - **Uninstall** is refused while anything uses the module, and says what: "in use: space finance" or "embedder onnx". Otherwise it removes the module and the packages only it installed. Packages another module or cx itself needs stay.
 
@@ -71,7 +60,7 @@ A space whose connector module is missing keeps serving what it already indexed.
 
 ## Pinned dependencies
 
-Each published version carries a lock in the signed index: every package it needs, at an exact version, with the sha256 of every file PyPI has for that version, resolved for each platform in `modules/marketplace.toml`. Modules install from it with `pip --require-hashes --no-deps`, so a package changed on PyPI after publication cannot be installed, even under a version number the lock names. Locks never include packages cx itself depends on, so a module never changes the gateway's own dependencies.
+Each version in the image's index carries a lock: every package it needs, at an exact version, with the sha256 of every file PyPI has for that version, resolved for each platform in `modules/marketplace.toml`. Modules install from it with `pip --require-hashes --no-deps`, so a package changed on PyPI after publication cannot be installed, even under a version number the lock names. Locks never include packages cx itself depends on, so a module never changes the gateway's own dependencies.
 
 A module is refused when:
 
@@ -82,7 +71,7 @@ Versions published before locks existed get one at the next upload. Until then t
 
 ## Compatibility at startup
 
-Each module declares the Context Gateway versions it works with (`requires_contextgw`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded. The gateway then updates it at startup to the newest version that fits, from the configured marketplace or, failing that, from the modules the image ships. If it still cannot be updated (no fitting version, no network, a read-only disk), the gateway starts anyway: a blocked embedder means keyword search only, a blocked reranker means no reranking, exact token counts fall back to approximate ones, and files a blocked parser reads keep their last indexed copy. The log and the console say which module is blocked and why; updating it restores everything. A blocked guardrail still stops the start, so protection is never dropped silently.
+Each module declares the Context Gateway versions it works with (`requires_contextgw`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded. The gateway then updates it at startup to the newest version that fits, from the modules the image ships. If it still cannot be updated (no fitting version, no network, a read-only disk), the gateway starts anyway: a blocked embedder means keyword search only, a blocked reranker means no reranking, exact token counts fall back to approximate ones, and files a blocked parser reads keep their last indexed copy. The log and the console say which module is blocked and why; updating it restores everything. A blocked guardrail still stops the start, so protection is never dropped silently.
 
 ## Bake modules into an image
 
@@ -95,39 +84,10 @@ docker build -t contextgw:local --build-arg CONTEXTGW_MODULES="sharepoint,s3" .
 Each one is installed with `cx module install` from the modules built into the image, so the same sha256, version and
 lock checks apply.
 
-## Sites without internet access
-
-Mirror a marketplace, with every file its locks allow, into a folder:
-
-```bash
-python scripts/modules.py mirror https://modules.example.com ./cx-mirror
-```
-
-Serve the folder over HTTP inside your network and point gateways at it:
-
-```yaml
-console:
-  marketplace: https://modules.internal.example.com
-  marketplace_key: env:MARKETPLACE_PUBLIC_KEY
-  marketplace_offline: true    # dependencies from the mirror's deps/, never PyPI
-```
-
-The mirror keeps the signed index byte for byte, so it verifies with the same key. Its `deps/` folder holds only files whose hashes a lock names. Mirror again to take new versions.
-
 ## Trust model
 
-A module's code runs inside the gateway, with the gateway's access to your stores, tokens and sources. Installing a module therefore means trusting whoever holds the marketplace's signing key.
+A module's code runs inside the gateway, with the gateway's access to your stores, tokens and sources. The modules an image holds were built and locked when the image was built.
 
-- The marketplace key is the root of trust. Keep its private half offline or in a secrets manager, and give gateways only the public half.
-- An index is accepted only with a valid signature and before its expiry (30 days after signing), and never when it is older than one the gateway has already seen since it started, so a stale or rolled-back index is refused. The expiry bounds how long an old index stays usable across restarts.
-- A wheel must match the sha256 its index gives, and its dependencies the hashes of its lock.
+- A wheel must match the sha256 the image's index gives, and its dependencies the hashes of its lock.
 - Installing needs an admin and `console.allow_install`, or shell access for `cx module`.
-- There is one trusted key per gateway. Modules from another publisher must be published through your marketplace, under your key, after you have reviewed them.
-
-## Publish your own marketplace
-
-See [Modules](../developers/modules.md) for building, checking and publishing modules.
-
-## Third-party plugins
-
-Every plugin slot also accepts an importable `package.module:Class`. See [Plugins](../developers/plugins.md).
+- To add a module of your own, build it into an image or install its package with pip, after you have reviewed it.

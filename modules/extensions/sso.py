@@ -356,6 +356,9 @@ def mount(app: FastAPI, ctx: Context) -> None:
         except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
             log.warning("back-channel logout refused: %s", type(e).__name__)
             return JSONResponse({"error": "invalid_request"}, status_code=400, headers={"Cache-Control": "no-store"})
+        for key, entry in list(seen.all().items()):  # a replay window of an hour is enough
+            if entry["expires_at"] < time.time():
+                seen.take(key)
         if not seen.put_if_absent(claims["jti"], {"expires_at": time.time() + 3600}):
             return JSONResponse({"error": "invalid_request", "error_description": "replayed"}, status_code=400)
         for uid, person in users.all().items():

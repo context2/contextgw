@@ -7,7 +7,7 @@ from contextgw.core import config
 from contextgw.main import app
 
 YAML = """
-identity: {issuer: https://idp.example, audience: cx, jwks: keys/jwks.json}
+identity: {resource: https://idp.example}
 admin: [group:ops]
 spaces:
   handbook: {name: Handbook, read: ["*"]}
@@ -22,17 +22,17 @@ def test_yaml_text_is_the_configuration(monkeypatch, tmp_path):
 
 def test_a_flow_mapping_on_one_line_is_text_too(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    assert config.load("{identity: {issuer: https://one.example, audience: cx, jwks: keys/jwks.json}}").issuer == "https://one.example"
+    assert config.load("{identity: {resource: https://one.example}}").issuer == "https://one.example"
 
 
 def test_a_path_is_still_a_path(tmp_path):
     file = tmp_path / "other.yaml"
-    file.write_text("identity: {issuer: https://file, audience: cx}\n")
+    file.write_text("identity: {resource: https://file}\n")
     assert config.load(file).issuer == "https://file" and config.load(str(file)).issuer == "https://file"
 
 
 def test_text_beats_the_file_in_the_working_folder(monkeypatch, tmp_path):
-    (tmp_path / "values.yaml").write_text("identity: {issuer: https://file, audience: cx}\n")
+    (tmp_path / "values.yaml").write_text("identity: {resource: https://file}\n")
     monkeypatch.chdir(tmp_path)
     assert config.load(YAML).issuer == "https://idp.example"
 
@@ -75,16 +75,16 @@ def test_the_old_console_file_name_is_moved_to_spaces_yaml(monkeypatch, tmp_path
 
 def test_values_yaml_is_the_default_file_and_cx_yaml_is_not_read(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "cx.yaml").write_text("identity: {issuer: https://old-name, audience: cx}\n")
+    (tmp_path / "cx.yaml").write_text("identity: {resource: https://old-name}\n")
     assert config.load().issuer == config.ISSUER
-    (tmp_path / "values.yaml").write_text("identity: {issuer: https://values, audience: cx}\n")
+    (tmp_path / "values.yaml").write_text("identity: {resource: https://values}\n")
     assert config.load().issuer == "https://values"
 
 
 @pytest.mark.parametrize("text, words", [
     ("identity: {provider: {issuer: https://idp.example}}", "identity.provider is no longer supported"),
-    ("identity: {jwks: auto}", "identity.jwks must be a file"),
-    ("identity: {jwks: https://idp.example/jwks.json}", "identity.jwks must be a file"),
+    ("identity: {jwks: auto}", "identity.jwks is no longer a setting"),
+    ("identity: {jwks: https://idp.example/jwks.json}", "identity.jwks is no longer a setting"),
 ])
 def test_a_second_issuer_or_remote_keys_stop_startup_and_say_why(text, words):
     with pytest.raises(config.ConfigError, match=words):

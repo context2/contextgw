@@ -90,8 +90,4 @@ openssl pkey -in marketplace.key -pubout -out marketplace.pub
 
 Lock platforms are `[[defaults.platforms]]` entries: a wheel platform tag, a Python version, and the environment marker that selects it. Resolving uses binary wheels only, so a requirement with no wheel for a listed platform fails the upload rather than leaving that platform without a lock.
 
-The bucket holds `index.json` and `index.json.sig`, wheels under `files/`, and a PEP 503 index under `simple/`. Serve it publicly and use that URL as `console.marketplace`.
-
-## Mirror
-
-`python scripts/modules.py mirror <marketplace url> <folder>` copies a marketplace for sites without internet access: the signed index unchanged, every wheel, the PEP 503 pages, and in `deps/` every file the locks allow, with a page linking them. See [Sites without internet access](../installation/optional-modules.md#sites-without-internet-access).
+The bucket holds `index.json` and `index.json.sig`, wheels under `files/`, and a PEP 503 index under `simple/`.

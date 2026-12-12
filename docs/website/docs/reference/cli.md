@@ -194,8 +194,6 @@ cx module uninstall NAME
 
 | Option | Environment | Default |
 |---|---|---|
-| `--marketplace` | `MARKETPLACE_URL` | `console.marketplace` |
-| `--key` | `MARKETPLACE_PUBLIC_KEY` | `console.marketplace_key`. A PEM string or a file holding one |
 | `--version` | | The newest version whose `requires_contextgw` fits this gateway |
 
 `list` shows each module's installed version, the newest that fits, and where the configuration uses it. `install`, `update` and `uninstall` print the result as JSON and exit with status 1 and the reason when refused: no marketplace, a bad signature or sha256, a lock for other platforms, a shared dependency at another version that breaks it (checked with `pip check` and undone), or, for `uninstall`, a module still in use. See [Optional modules](../installation/optional-modules.md).

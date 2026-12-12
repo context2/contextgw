@@ -403,48 +403,11 @@ def bundle(folder: str, locker=lock) -> dict:
     return index
 
 
-# Mirrors
-
-def mirror(url: str, folder: str, fetch=None) -> int:
-    """Copy a marketplace into `folder` for a site without internet access."""
-    import httpx
-    fetch = fetch or (lambda u: httpx.get(u, timeout=120, follow_redirects=True).raise_for_status().content)
-    url, out = url.rstrip("/"), Path(folder)
-    body = fetch(f"{url}/index.json")
-    index = json.loads(body)
-    files = {"index.json": body, "index.json.sig": fetch(f"{url}/index.json.sig")}
-    allowed: dict[str, set[str]] = {}  # package==version -> the hashes the locks allow
-    for module in index["modules"].values():
-        for entry in module["versions"].values():
-            files[entry["file"]] = fetch(f"{url}/{entry['file']}")
-            for line in entry.get("lock", []):
-                pinned = line.split(" ", 1)[0]
-                allowed.setdefault(pinned, set()).update(re.findall(r"--hash=sha256:([0-9a-f]{64})", line))
-    files.update({path: html.encode() for path, html in _simple(index).items()})
-    links = []
-    for pinned, wanted in sorted(allowed.items()):
-        package, version = pinned.split("==")
-        for f in json.loads(fetch(f"{PYPI}/{package}/{version}/json"))["urls"]:
-            if f["digests"]["sha256"] in wanted:
-                files[f"deps/{f['filename']}"] = fetch(f["url"])
-                links.append(f'<a href="{escape(f["filename"])}#sha256={f["digests"]["sha256"]}">'
-                             f'{escape(f["filename"])}</a>')
-    page = "<!DOCTYPE html>\n<html><body>\n" + "\n".join(links) + "\n</body></html>\n"
-    files["deps/index.html"] = page.encode()
-    for path, data in files.items():
-        (out / path).parent.mkdir(parents=True, exist_ok=True)
-        (out / path).write_bytes(data)
-    print(f"Mirrored {len(files)} files from {url} into {out}")
-    return len(files)
-
-
 if __name__ == "__main__":
     commands = {"build": lambda: build(record=True), "check": lambda: build(), "upload": upload}
-    if len(sys.argv) == 4 and sys.argv[1] == "mirror":
-        mirror(sys.argv[2], sys.argv[3])
-    elif len(sys.argv) == 3 and sys.argv[1] == "bundle":
+    if len(sys.argv) == 3 and sys.argv[1] == "bundle":
         bundle(sys.argv[2])
     elif len(sys.argv) == 2 and sys.argv[1] in commands:
         commands[sys.argv[1]]()
     else:
-        raise SystemExit(f"usage: {sys.argv[0]} build|check|upload, bundle <folder>, or mirror <url> <folder>")
+        raise SystemExit(f"usage: {sys.argv[0]} build|check|upload, or bundle <folder>")

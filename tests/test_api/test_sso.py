@@ -204,15 +204,14 @@ def test_a_console_link_signs_one_admin_in_once(cfg, dist, spec):
         assert c.get(path, follow_redirects=False).headers["location"] == "/console/denied?reason=link"  # used once
 
 
-def test_a_console_link_expires_and_can_be_switched_off(cfg, dist, spec):
+def test_a_console_link_expires_and_works_beside_sso(cfg, dist, spec):
     cfg = replace(cfg, sso=spec)
     with app_for(cfg, dist) as c:
         old = sso.make_link(cfg, ttl=-1).removeprefix("http://localhost:8080")
         assert c.get(old, follow_redirects=False).headers["location"] == "/console/denied?reason=link"
-    off = replace(cfg, sso={**spec, "console_link": False})
-    with app_for(off, dist) as c:
-        fresh = sso.make_link(off).removeprefix("http://localhost:8080")
-        assert c.get(fresh, follow_redirects=False).headers["location"] == "/console/unavailable?reason=link-off"
+    with app_for(cfg, dist) as c:
+        fresh = sso.make_link(cfg).removeprefix("http://localhost:8080")
+        assert c.get(fresh, follow_redirects=False).headers["location"] == "/console/"
 
 
 def test_without_sso_the_console_link_is_the_way_in(cfg, dist):
@@ -233,13 +232,10 @@ def test_the_rules_decide_roles_and_status():
     assert sso.decide(spec, {"role_override": "user"}, None, False, ["admin"])[1] == "user"
 
 
-def test_durations_and_paths_are_read_strictly():
-    assert [sso.seconds(v, 1) for v in (8, "8h", "30m", "1d", "45s", "soon", None)] == [
-        28800, 28800, 1800, 86400, 45, 1, 1]
+def test_paths_and_lists_are_read_strictly():
     assert sso.safe_next("/console/spaces/new?x=1") == "/console/spaces/new?x=1"
     assert sso.safe_next("/console") == "/console"
     assert sso.listed("a, b") == ["a", "b"] and sso.listed(None) == [] and sso.listed(["a", 1]) == ["a"]
-
 
 
 def test_a_login_cookie_that_expired_or_was_changed_is_refused(cfg):
