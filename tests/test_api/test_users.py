@@ -123,3 +123,64 @@ def test_a_person_asks_the_model_with_what_they_may_read(cfg, dist, spec, provid
 def test_the_personal_routes_need_a_session(cfg, dist, spec, path):
     with client(cfg, dist, spec) as c:
         assert c.get(path, headers=MARK).status_code == 401
+
+
+def issue_mine(c, **more):
+    return c.post("/cx/v1/me/tokens", json={"label": "claude desktop", **more}, headers=MARK)
+
+
+def test_a_person_issues_a_personal_token_that_is_them_with_the_same_groups_or_fewer(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **{**ENGINEER, "groups": ["engineering", "sales"]})
+        made = issue_mine(bob, groups=["engineering"], ttl_hours=24)
+        assert made.status_code == 201 and made.json()["token"].startswith("cx_")
+        token = made.json()["token"]
+        hit = bob.post("/cx/v1/search", json={"query": "deploy canary rollback"},
+                       headers={"Authorization": f"Bearer {token}"}).json()["results"]
+        assert hit and {r["space_id"] for r in hit} <= {"engineering", "company"}
+        listed = bob.get("/cx/v1/me/tokens", headers=MARK).json()
+        [mine] = listed["tokens"]
+        assert mine["label"] == "claude desktop" and mine["groups"] == ["engineering"] and mine["status"] == "active"
+        assert "token" not in mine and listed["may"]["max_hours"] == 720  # it was shown once, at issue
+        assert issue_mine(bob, groups=["finance"]).status_code == 403  # never a group they do not have
+        assert issue_mine(bob, ttl_hours=721).status_code == 400
+        assert issue_mine(bob, scopes=["cx:admin"]).status_code == 400
+
+
+def test_a_personal_token_is_revoked_by_its_owner_and_cannot_make_more(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as bob, client(cfg, dist, spec) as alice:
+        sign_in(bob, provider, **ENGINEER)
+        sign_in(alice, provider, **ALICE)
+        made = issue_mine(bob).json()
+        header = {"Authorization": f"Bearer {made['token']}", **MARK}
+        assert bob.post("/cx/v1/me/tokens", json={"label": "again"}, headers=header).status_code == 403
+        assert alice.delete(f"/cx/v1/me/tokens/{made['id']}", headers=MARK).status_code == 404  # not hers
+        assert bob.delete(f"/cx/v1/me/tokens/{made['id']}", headers=MARK).json()["status"] == "revoked"
+        assert bob.post("/cx/v1/search", json={"query": "deploy"}, headers=header).status_code == 401
+
+
+def test_disabling_a_person_revokes_their_personal_tokens_but_signing_out_keeps_them(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        sign_in(admin, provider, **ALICE)
+        token = issue_mine(bob).json()["token"]
+        header = {"Authorization": f"Bearer {token}"}
+        uid = listed(admin)["bob@example.com"]["id"]
+        act(admin, uid, "sign_out")
+        assert bob.get("/cx/v1/console/me").status_code == 401
+        assert bob.post("/cx/v1/search", json={"query": "deploy"}, headers=header).status_code == 200
+        act(admin, uid, "disable")
+        assert bob.post("/cx/v1/search", json={"query": "deploy"}, headers=header).status_code == 401
+
+
+def test_a_person_holds_a_limited_number_of_personal_tokens(cfg, dist, spec, provider):
+    from contextgw.extensions import console_users
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **ENGINEER)
+        for _ in range(console_users.MAX_PERSONAL):
+            assert issue_mine(bob).status_code == 201
+        assert issue_mine(bob).status_code == 400

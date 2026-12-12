@@ -28,6 +28,7 @@ const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const MyMemories = lazy(() => import('./pages/me/MyMemories'));
+const MyTokens = lazy(() => import('./pages/me/MyTokens'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 // Who sees a page: admins (the default), people who are not admins, or both
@@ -36,6 +37,7 @@ const PAGES: {
 }[] = [
   { id: 'mine', label: 'My access', page: MyAccess, group: 'home', show: 'person' },
   { id: 'memories', label: 'My memories', page: MyMemories, group: 'knowledge', show: 'person' },
+  { id: 'mytokens', label: 'My tokens', page: MyTokens, group: 'agents', show: 'both' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge' },

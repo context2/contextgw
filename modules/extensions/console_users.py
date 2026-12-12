@@ -2,9 +2,10 @@
 """People: who signed in, their approval and role for administrators, and each person's own view of their access."""
 
 import time
-from typing import Literal
+from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError
@@ -14,18 +15,23 @@ from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
 
 ID = r"^u_[0-9a-f]{24}$"
+MAX_PERSONAL_HOURS = 24 * 30  # a personal token lasts at most a month, and a person holds a limited number
+MAX_PERSONAL = 20
+Group = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._@:-]{1,128}$")]
 
 
 def _sessions(ctx: Context, uid: str) -> list[str]:
-    """The ids of a person's live sessions."""
+    """The ids of a person's live sessions, and of the personal tokens that go with them."""
     now = time.time()
     return [jti for jti, e in identity.registry(ctx.cfg).all().items()
-            if e.get("kind") == "session" and e.get("user") == uid and not e["revoked_at"] and e["expires_at"] > now]
+            if e.get("kind") in ("session", "personal") and e.get("user") == uid and not e["revoked_at"]
+            and e["expires_at"] > now]
 
 
-def _end(ctx: Context, uid: str) -> int:
+def _end(ctx: Context, uid: str, kinds: tuple[str, ...] = ("session", "personal")) -> int:
+    """End a person's sessions, and their personal tokens unless only sessions are asked for."""
     registry = identity.registry(ctx.cfg)
-    ended = _sessions(ctx, uid)
+    ended = [jti for jti in _sessions(ctx, uid) if (registry.get(jti) or {}).get("kind") in kinds]
     for jti in ended:
         identity.revoke(registry, jti)
     return len(ended)
@@ -82,7 +88,7 @@ def console_user_action(ctx: Context, p, req: UserAction) -> dict:
         fields = {"role_override": req.role, "role": req.role or person.get("role")}
         people.update(req.id, **fields)
         _end(ctx, req.id)  # the session carries the role, so the new one applies at the next sign-in
-    ended = _end(ctx, req.id) if req.action == "sign_out" else 0
+    ended = _end(ctx, req.id, ("session",)) if req.action == "sign_out" else 0
     return {"id": req.id, "status": (people.get(req.id) or {}).get("status"), "sessions_ended": ended}
 
 
@@ -97,6 +103,74 @@ def my_access(ctx: Context, p, req) -> dict:
             "spaces": spaces, "memory_scope": ctx.cfg.memory_scope, "memories": len(ctx.memories.hits(p, None, 1000))}
 
 
+def _session_person(ctx: Context, p) -> str:
+    """The person a caller is, when they are signed in with a session: personal tokens cannot make more tokens."""
+    entry = identity.registry(ctx.cfg).get(p.token) if p.token else None
+    if not entry or entry.get("kind") != "session":
+        raise ContextgwError("forbidden", "sign in to the console to manage your tokens")
+    return entry["user"]
+
+
+def _status(e: dict, now: float) -> str:
+    return "revoked" if e["revoked_at"] else "expired" if e["expires_at"] <= now else "active"
+
+
+@operation(rq.Empty)
+def my_tokens(ctx: Context, p, req) -> dict:
+    """The signed-in person's own tokens."""
+    uid, now = _session_person(ctx, p), time.time()
+    mine = [{"id": jti, "label": e.get("label"), "groups": e["groups"], "scopes": e["scopes"],
+             "issued_at": e["issued_at"], "expires_at": e["expires_at"], "last_used_at": e.get("last_used_at"),
+             "last_used_from": e.get("last_used_from"), "status": _status(e, now)}
+            for jti, e in identity.registry(ctx.cfg).all().items()
+            if e.get("kind") == "personal" and e.get("user") == uid]
+    return {"tokens": sorted(mine, key=lambda t: t["issued_at"], reverse=True), "may": {
+        "groups": [g.removeprefix("group:") for g in p.groups], "scopes": list(sso.USER_SCOPES),
+        "max_hours": MAX_PERSONAL_HOURS}}
+
+
+class MyToken(rq.Request):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    groups: list[Group] | None = Field(None, max_length=20)  # a subset of the person's own; none is all of them
+    scopes: list[Literal["cx:search", "cx:read", "cx:write"]] | None = None
+    ttl_hours: int = Field(168, ge=1, le=MAX_PERSONAL_HOURS)
+
+
+@operation(MyToken)
+def my_token_create(ctx: Context, p, req: MyToken) -> dict:
+    """A token for the signed-in person: it is them, with the same groups or fewer, and is shown once."""
+    uid, mine = _session_person(ctx, p), {g.removeprefix("group:") for g in p.groups}
+    wanted = set(req.groups) if req.groups is not None else mine
+    if not wanted <= mine:
+        raise ContextgwError("forbidden", "a personal token cannot have a group you do not have")
+    held = [e for e in identity.registry(ctx.cfg).all().values() if e.get("kind") == "personal"
+            and e.get("user") == uid and not e["revoked_at"] and e["expires_at"] > time.time()]
+    if len(held) >= MAX_PERSONAL:
+        raise ContextgwError("invalid_request", f"you have {MAX_PERSONAL} tokens already: revoke one first")
+    scopes = list(req.scopes or sso.USER_SCOPES)
+    token, jti = identity.issue(
+        Path(ctx.cfg.jwks).parent, p.agent, groups=sorted(wanted), aud=ctx.cfg.audience, iss=ctx.cfg.issuer,
+        ttl=req.ttl_hours * 3600, scopes=scopes, reg=identity.registry(ctx.cfg), org=p.org,
+        extra={"kind": "personal", "user": uid, "label": req.label})
+    return {"token": token, "id": jti, "label": req.label, "groups": sorted(wanted), "scopes": scopes,
+            "expires_in": req.ttl_hours * 3600}
+
+
+class MyTokenRef(rq.Request):
+    id: str = Field(pattern=r"^[\w.\-]{1,128}$")
+
+
+@operation(MyTokenRef)
+def my_token_revoke(ctx: Context, p, req: MyTokenRef) -> dict:
+    """Revoke one of the signed-in person's own tokens."""
+    uid, registry = _session_person(ctx, p), identity.registry(ctx.cfg)
+    entry = registry.get(req.id)
+    if not entry or entry.get("kind") != "personal" or entry.get("user") != uid:
+        raise ContextgwError("not_found", "no such token")
+    identity.revoke(registry, req.id)
+    return {"id": req.id, "status": "revoked"}
+
+
 def mount(app, ctx: Context, P) -> None:
     """Routes for the people who are not admins: their own access and questions, behind the console's cookie."""
     from contextgw.extensions import console_playground as playground
@@ -108,6 +182,18 @@ def mount(app, ctx: Context, P) -> None:
     @app.get("/cx/v1/me/playground", include_in_schema=False)
     def my_info(p: P):
         return playground.my_playground(ctx, p, {})
+
+    @app.get("/cx/v1/me/tokens", include_in_schema=False)
+    def tokens(p: P):
+        return my_tokens(ctx, p, {})
+
+    @app.post("/cx/v1/me/tokens", include_in_schema=False, status_code=201)
+    def token_create(p: P, req: MyToken):
+        return my_token_create(ctx, p, req)
+
+    @app.delete("/cx/v1/me/tokens/{token_id}", include_in_schema=False)
+    def token_revoke(p: P, token_id: str):
+        return my_token_revoke(ctx, p, {"id": token_id})
 
     @app.post("/cx/v1/me/ask", include_in_schema=False)
     def my_question(p: P, req: playground.MyAsk):
