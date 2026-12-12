@@ -1,23 +1,11 @@
-import React, { useId } from 'react';
-import useBaseUrl from '@docusaurus/useBaseUrl';
-import { SlackLogo } from '@phosphor-icons/react';
-import {
-  siConfluence, siGithub, siGitlab, siGoogledrive, siHuggingface, siJira, siModelcontextprotocol, siNatsdotio, siNotion, siOnnx, siOpentelemetry,
-  siPostgresql, siQdrant, siSqlite, siZendesk,
-} from 'simple-icons';
-import A2AMark from './A2AMark';
+import React from 'react';
+import brands from '@site/src/data/brand-dots.json';
 import styles from './styles.module.css';
 
-// The console's plugin pictures (console/src/ui/PluginIcon.tsx): dots on a 12 by 12 grid. Vendor marks belong to their owners.
-const BRANDS = {
-  mcp: [siModelcontextprotocol],
-  github: [siGithub], 'github-issues': [siGithub], gitlab: [siGitlab, '#fc6d26'], confluence: [siConfluence, '#2684ff'],
-  jira: [siJira, '#2684ff'], notion: [siNotion], 'google-drive': [siGoogledrive, '#4285f4'], zendesk: [siZendesk],
-  sqlite: [siSqlite, '#0f80cc'], postgres: [siPostgresql, '#4169e1'], qdrant: [siQdrant, '#dc244c'], nats: [siNatsdotio, '#27aae1'],
-  otel: [siOpentelemetry, '#f5a800'], onnx: [siOnnx], 'sentence-transformers': [siHuggingface, '#ff9d00'],
-};
+// The console's plugin pictures (console/src/ui/PluginIcon.tsx): dots on a 12 by 12 grid. Vendor marks are drawn as dots too, from scripts/brand-dots.mjs.
 
 const ART = {
+  hash: [[3,0],[8,0],[3,1],[8,1],[1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],[8,3],[9,3],[10,3],[3,4],[8,4],[3,5],[8,5],[1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[3,8],[8,8],[3,9],[8,9],[3,10],[8,10]],
 key: [[3,2],[4,2],[5,2],[2,3],[6,3],[1,4],[7,4],[1,5],[7,5],[8,5],[9,5],[10,5],[11,5],[2,6],[6,6],[9,6],[11,6],[3,7],[4,7],[5,7],[11,7]],
 person: [[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[0,3],[11,3],[0,4],[3,4],[4,4],[7,4],[8,4],[9,4],[11,4],[0,5],[3,5],[4,5],[11,5],[0,6],[7,6],[8,6],[9,6],[11,6],[0,7],[2,7],[3,7],[4,7],[5,7],[11,7],[0,8],[11,8],[0,9],[1,9],[2,9],[3,9],[4,9],[5,9],[6,9],[7,9],[8,9],[9,9],[10,9],[11,9]],
 guard: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],[9,0],[10,0],[1,1],[10,1],[1,2],[10,2],[1,3],[8,3],[10,3],[1,4],[3,4],[7,4],[10,4],[1,5],[4,5],[6,5],[10,5],[2,6],[5,6],[9,6],[2,7],[9,7],[3,8],[8,8],[4,9],[7,9],[5,10],[6,10]],
@@ -43,6 +31,7 @@ file: [[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[1,1],[7,1],[8,1],[1,2],[7,2],[
 };
 
 const BY_NAME = {
+  postgres: 'memory', sqlite: 'memory', qdrant: 'memory', nats: 'cloud', otel: 'gauge', onnx: 'chip', opa: 'guard', a2a: 'link', slack: 'hash',
   agent: 'agent', search: 'magnifier', gateway: 'guard',
   'chip-kit': 'chip',
   rest: 'code',
@@ -59,25 +48,15 @@ const BY_KIND = {
 };
 const FILES = { log: 'LOG', markdown: 'MD', text: 'TXT', html: 'HTML', csv: 'CSV', pdf: 'PDF', docx: 'DOC', docling: 'DOC', json: 'JSON', code: 'CODE' };
 
-const mark = (key, size, label) => (
+const mark = (key, size, label, dots) => (
   <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 12 12" fill="var(--pi-ink)" shapeRendering="crispEdges">
-    {(ART[label ? 'file' : key] ?? ART.chip).map(([x, y]) => <rect key={`${x}-${y}`} x={x + 0.08} y={y + 0.08} width="0.84" height="0.84" />)}
+    {(dots ?? ART[label ? 'file' : key] ?? ART.chip).map(([x, y]) => <rect key={`${x}-${y}`} x={x + 0.08} y={y + 0.08} width="0.84" height="0.84" />)}
     {label && <text x="5.5" y="8.2" textAnchor="middle" fontSize="3.6" fontWeight="700" fontFamily="var(--ifm-font-family-monospace)" stroke="none">{label.slice(0, 3)}</text>}
   </svg>
 );
 
 export default function PluginIcon({ name, kind = 'guardrail', size = 48 }) {
-  const opa = useBaseUrl('img/logos/opa.svg');
-  const brand = BRANDS[name];
-  let art;
-  if (name === 'opa') art = <img src={opa} alt="" width={size * 0.66} height={size * 0.66} />;
-  else if (name === 'a2a') art = <A2AMark size={size * 0.62} />;
-  else if (name === 'slack') art = <SlackLogo size={size * 0.6} color="#e01e5a" weight="fill" />;
-  else if (brand) {
-    const [glyph, color] = brand;
-    art = <svg viewBox="0 0 24 24" width={size * 0.54} height={size * 0.54} fill={color || 'var(--pi-ink)'}><path d={glyph.path} /></svg>;
-  } else {
-    art = mark(BY_NAME[name] || BY_KIND[kind] || 'chip', size, FILES[name]);
-  }
+  const dots = brands[name];
+  const art = dots ? mark(null, size, undefined, dots) : mark(BY_NAME[name] || BY_KIND[kind] || 'chip', size, FILES[name]);
   return <span className={styles.tile} aria-hidden="true" style={{ width: size, height: size, borderRadius: size * 0.18 }}>{art}</span>;
 }

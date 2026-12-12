@@ -21,7 +21,6 @@ export default function Home() {
     <Layout title="Context Gateway" description="Documentation for CXT2 Context Gateway: permission-aware, cited and guardrailed context for AI agents.">
       <header className={styles.hero}>
         <div className="container">
-          <span className="eyebrow">[ documentation ]</span>
           <h1>Context Gateway</h1>
           <p>Give your agents cited, guardrailed context, and only what the caller may read.</p>
           <div className={styles.actions}>
