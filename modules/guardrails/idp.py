@@ -105,7 +105,8 @@ def _settings(cfg: Config) -> dict:
                              "redirect_uri to create agents")
     try:
         meta = metadata(spec["issuer"])
-    except Exception:
+    except Exception as e:  # discovery is optional here: the issuer's own paths are the fallback
+        log.info("identity provider metadata not read, using defaults: %s", type(e).__name__)
         meta = {}
     oauth2 = _oauth2_base(spec["issuer"])
     tenant = oauth2.removesuffix("/oauth2") if oauth2 else None

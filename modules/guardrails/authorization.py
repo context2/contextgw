@@ -2,6 +2,7 @@
 """Authorization guardrails: space policy (grants in values.yaml, or Open Policy Agent)."""
 
 import json
+import logging
 import urllib.request
 
 from cachetools import TTLCache
@@ -9,6 +10,8 @@ from cachetools import TTLCache
 from contextgw.core.config import Config
 from contextgw.core.model import Principal
 from contextgw.providers.resilience import Breaker, CircuitOpen
+
+log = logging.getLogger("contextgw")
 
 
 class GrantsPolicy:
@@ -55,7 +58,8 @@ class OpaPolicy:
                 answer = json.loads(r.read())
         except CircuitOpen:
             return False
-        except Exception:  # unreachable, timed out, HTTP error, not JSON: fail closed
+        except Exception as e:  # unreachable, timed out, HTTP error, not JSON: fail closed
+            log.warning("policy engine call failed, request denied: %s", type(e).__name__)
             self.breaker.failure(self.url)
             return False
         self.breaker.success(self.url)

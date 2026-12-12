@@ -1,5 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """The PostgreSQL store, on SQLAlchemy Core."""
+import logging
 import threading
 from contextlib import contextmanager
 from dataclasses import replace
@@ -13,6 +14,8 @@ from contextgw.core.model import Chunk
 from contextgw.db.models import BaseStore, Scope, bm25, index_text, terms
 from contextgw.extensions import telemetry
 from contextgw.providers.qdrant import QdrantIndex
+
+log = logging.getLogger("contextgw")
 
 CANDIDATES = 1000  # keyword candidates, by ts_rank: term frequency only, so hidden rows can't sway it
 WRITES = 0x6378_7772  # advisory lock: writes hold it shared, `check` exclusively
@@ -279,7 +282,8 @@ class PostgresStore(BaseStore):
         try:
             with self.engine.connect() as conn:
                 conn.exec_driver_sql("SELECT 1")
-        except Exception:
+        except Exception as e:
+            log.warning("postgres ping failed: %s", type(e).__name__)
             return "unavailable"
         return "ok"
 

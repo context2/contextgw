@@ -1,0 +1,37 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+from fastapi import FastAPI, Response
+from fastapi.testclient import TestClient
+
+from contextgw.extensions.console import CONSOLE_CSP, SecurityHeaders
+
+
+def client() -> TestClient:
+    app = FastAPI()
+
+    @app.get("/console/page")
+    def page():
+        return Response("<html></html>", media_type="text/html")
+
+    @app.get("/cx/v1/data")
+    def data():
+        return Response("{}", media_type="application/json", headers={"Referrer-Policy": "same-origin"})
+
+    app.add_middleware(SecurityHeaders)
+    return TestClient(app)
+
+
+def test_every_response_gets_the_safe_defaults():
+    r = client().get("/cx/v1/data")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "content-security-policy" not in r.headers
+
+
+def test_a_header_the_route_set_is_kept():
+    assert client().get("/cx/v1/data").headers["referrer-policy"] == "same-origin"
+
+
+def test_the_console_pages_carry_a_content_security_policy():
+    r = client().get("/console/page")
+    assert r.headers["content-security-policy"] == CONSOLE_CSP
+    assert "frame-ancestors 'none'" in CONSOLE_CSP and "script-src 'self'" in CONSOLE_CSP

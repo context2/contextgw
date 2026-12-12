@@ -1,0 +1,82 @@
+/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* Tokens, the dark scheme and the base elements */
+
+:root {
+  --app-sidebar: 60px;
+  --app-topbar: 52px;
+  --app-content: 1440px;
+  --radius-chip: 6px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --card-bg: var(--mantine-color-body);
+  --inset-bg: #f6f6f7;  /* code and wells set into a card */
+  /* Header, sidebar and the diagram panels; the dark values are below */
+  --nav-bg: #f6f6f7;
+  --nav-border: #e6e6e9;
+  --nav-text: #5d5d66;
+  --nav-text-hover: #0a0a0b;
+  --nav-heading: #6b6b75;
+  --nav-raised: #ececef;
+  --nav-strong: #0a0a0b;
+  --nav-active-text: #0a0a0b;
+  --nav-active-bg: #e7e7ea;
+  --panel-bg: var(--card-bg);
+  --panel-node: var(--app-surface);
+  --panel-hot: #ecf2ff;
+  --panel-border: var(--app-border);
+  --panel-text: #5a6480;
+  --panel-strong: #10245c;
+  --panel-line: #b3bdd3;
+  --panel-accent: #0044f4;
+  --panel-dot: #d3dae8;
+  --contextgw-success: 22, 163, 74;
+  --contextgw-warning: 202, 138, 4;
+  --contextgw-danger: 220, 38, 38;
+  --contextgw-neutral: 113, 113, 122;
+  --contextgw-chart-1: 0, 68, 244;
+  --contextgw-chart-2: 20, 184, 166;
+  --contextgw-chart-3: 139, 92, 246;
+  --contextgw-chart-4: 56, 189, 248;
+  --contextgw-chart-5: 161, 161, 170;
+}
+[data-mantine-color-scheme='dark'] {
+  --card-bg: #0f0f11;
+  --inset-bg: #0b0b0c;
+  --nav-bg: #000000;
+  --nav-border: #1d1d21;
+  --nav-text: #8b8b93;
+  --nav-text-hover: #ffffff;
+  --nav-heading: #7a7a82;
+  --nav-raised: #141416;
+  --nav-strong: #ffffff;
+  --nav-active-text: #ffffff;
+  --nav-active-bg: #18181b;
+  --panel-bg: var(--card-bg);
+  --panel-node: var(--app-surface);
+  --panel-hot: #10202a;
+  --panel-border: var(--app-border);
+  --panel-text: #a9bfe8;
+  --panel-strong: #ffffff;
+  --panel-line: #55617d;
+  --panel-accent: #00fabe;
+  --panel-dot: #252c3b;
+  --contextgw-success: 74, 222, 128;
+  --contextgw-warning: 250, 204, 21;
+  --contextgw-danger: 248, 113, 113;
+  --contextgw-neutral: 161, 161, 170;
+  --contextgw-chart-1: 89, 147, 255;
+  --contextgw-chart-2: 45, 212, 191;
+  --contextgw-chart-3: 167, 139, 250;
+  --contextgw-chart-4: 125, 211, 252;
+}
+
+html, body, #root { height: 100%; }
+html, body { overflow-x: clip; }  /* the page never scrolls sideways; wide tables scroll inside themselves */
+body {
+  margin: 0; background: var(--app-bg); color: var(--mantine-color-text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-feature-settings: 'cv11', 'ss01';
+}
+::selection { background: color-mix(in srgb, var(--mantine-color-text) 18%, transparent); }
+.mono { font-family: var(--mantine-font-family-monospace); font-size: 0.92em; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tabular { font-variant-numeric: tabular-nums; }

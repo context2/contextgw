@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "block-no-empty": true,
+    "declaration-block-no-duplicate-properties": [
+      true,
+      {
+        "ignore": [
+          "consecutive-duplicates-with-different-values"
+        ]
+      }
+    ],
+    "no-invalid-double-slash-comments": true,
+    "color-no-invalid-hex": true,
+    "property-no-unknown": true,
+    "unit-no-unknown": true,
+    "declaration-no-important": [
+      true,
+      {
+        "severity": "warning"
+      }
+    ]
+  }
+}

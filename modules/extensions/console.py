@@ -806,6 +806,40 @@ class CookieAuth:
         await self.app(scope, receive, send)
 
 
+CONSOLE_CSP = "; ".join((
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+    "font-src 'self' data:", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+    "frame-ancestors 'none'",
+))
+SAFE_HEADERS = {
+    b"x-content-type-options": b"nosniff", b"referrer-policy": b"no-referrer", b"x-frame-options": b"DENY",
+    b"permissions-policy": b"camera=(), microphone=(), geolocation=()",
+}
+
+
+class SecurityHeaders:
+    """Safe default headers on every response, and a Content-Security-Policy on the console's pages."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        console = scope["path"] == "/console" or scope["path"].startswith("/console/")
+
+        async def add(message):
+            if message["type"] == "http.response.start":
+                have = {name.lower() for name, _ in message["headers"]}
+                extra = dict(SAFE_HEADERS)
+                if console:
+                    extra[b"content-security-policy"] = CONSOLE_CSP.encode()
+                message["headers"] = [*message["headers"], *((k, v) for k, v in extra.items() if k not in have)]
+            await send(message)
+
+        await self.app(scope, receive, add)
+
+
 class SignIn(rq.Request):
     token: str = Field(min_length=1, max_length=8192)
 
@@ -871,6 +905,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     api = APIRouter(prefix="/cx/v1/admin/console")
     changes = Changes(ctx)
     app.add_middleware(CookieAuth)
+    app.add_middleware(SecurityHeaders)
 
     @app.post("/console/session", include_in_schema=False)
     def sign_in(req: SignIn, request: Request, response: Response):

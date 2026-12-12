@@ -41,8 +41,8 @@ repos:
         pass_filenames: false
         files: ^(pyproject\.toml|CHANGELOG\.md|src/core/model\.py)$
       - id: console
-        name: console type check
-        entry: sh -c 'cd console && pnpm exec tsc --noEmit -p .'
+        name: console type check and lint
+        entry: sh -c 'cd console && pnpm exec tsc --noEmit -p . && pnpm exec oxlint src && pnpm exec stylelint "src/**/*.css"'
         language: system
         pass_filenames: false
         files: ^console/src/

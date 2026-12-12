@@ -7,3 +7,4 @@ __pycache__/
 # fine-tuned embedders (cx train); not modules/models
 /models/
 /dist/
+*.tsbuildinfo

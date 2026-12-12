@@ -35,6 +35,8 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
 }) {
   // A refresh that changes nothing keeps the layout, and any node you moved
   const shape = JSON.stringify([nodes.map((n) => n.id), edges.map((e) => [e.from, e.to])]);
+  // `shape` stands for nodes and edges: a refresh that changes neither must not rerun the layout
+  // oxlint-disable-next-line react/exhaustive-deps
   const initial = useMemo(() => layout(nodes, edges), [shape]);
   const [moved, setMoved] = useState(new Map<string, Point>());
   const at = (id: string) => moved.get(id) ?? initial.get(id) ?? { x: 0, y: 0 };

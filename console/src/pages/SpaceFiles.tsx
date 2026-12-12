@@ -112,7 +112,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
     {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 132,
       render: (f) => (
-        <span className="row-actions" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <span className="row-actions" role="presentation" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
           {f.kind === 'file' && (
             <>
               <Tooltip label={f.indexed ? 'View content and chunks' : 'Viewable once indexed'}>

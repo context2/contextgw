@@ -2,8 +2,13 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono/index.css';
 import '@mantine/core/styles.css';
-import './styles.css';
-import './controls.css';
+import './styles/base.css';
+import './styles/shell.css';
+import './styles/components.css';
+import './styles/screens.css';
+import './styles/terminal.css';
+import './styles/guardrails.css';
+import './styles/controls.css';
 import { MantineProvider, localStorageColorSchemeManager } from '@mantine/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

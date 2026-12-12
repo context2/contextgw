@@ -1,0 +1,183 @@
+/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* The terminal look: it restyles shell and component rules above on purpose, so it loads after them */
+/* ASCII and terminal details: animated character fields in the accent gradient, mono labels, bracketed cards, a dot grid */
+.ascii-field {
+  margin: 0; overflow: hidden; white-space: pre; user-select: none; pointer-events: none;
+  font-family: var(--mantine-font-family-monospace); font-size: 11px; line-height: 1.15; letter-spacing: 0.02em;
+  background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.eyebrow::after { content: '_'; margin-left: 2px; animation: caret 1.1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eyebrow::after { animation: none; } }
+.eyebrow { display: inline-block; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--pi-from); }
+.page-head { margin-bottom: 14px; }
+.page-head h1 { font-variant-ligatures: none; }
+.page-rule { margin: 0 0 28px; font-size: 10px; opacity: 0.55; }
+.hero-ascii { position: relative; overflow: hidden; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
+.hero-ascii .ascii-field { order: 2; padding: 14px 18px; font-size: 12px; opacity: 0.85; }
+.hero-ascii { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; align-items: center; }
+.hero-ascii > * { min-width: 0; }
+.hero-ascii-text { padding: 20px 24px; }
+.hero-ascii-text p { margin: 0; max-width: 560px; font-size: 15px; color: var(--app-title); }
+.hero-ascii-text .eyebrow { margin-bottom: 4px; }
+.empty .empty-ascii { margin-bottom: 10px; font-size: 10px; opacity: 0.8; }
+.signin { position: relative; overflow: hidden; }
+.signin-ascii { position: absolute; inset: 0; font-size: 12px; opacity: 0.22; }
+.signin-top, .signin-main { position: relative; }
+.signin-form { padding: 28px; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
+/* Mono labels where the console names things */
+.mantine-Table-th, .summary-label { font-family: var(--mantine-font-family-monospace); }
+.mantine-Table-th { font-size: 11px !important; font-weight: 500 !important; letter-spacing: 0.06em; text-transform: uppercase; }
+.summary-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--app-muted); }
+.summary-value { font-family: var(--mantine-font-family-monospace); letter-spacing: -0.02em; }
+.status { font-family: var(--mantine-font-family-monospace); font-size: 12px; }
+@media (max-width: 720px) { .page-rule { display: none; } .hero-ascii { grid-template-columns: minmax(0, 1fr); } .hero-ascii .ascii-field { order: 0; font-size: 9px; } }
+
+:root { --grid-line: #e4e4e7; }
+[data-mantine-color-scheme='dark'] { --grid-line: #1f1f23; }
+
+/* A compact top bar: the same shapes, a size down */
+.search-trigger, .cta, .account { height: 32px; }
+.search-trigger { font-size: 12.5px; }
+.search-trigger .kbd { height: 22px; padding: 0 7px; }
+.cta { padding: 0 14px 0 11px; font-size: 13px; }
+.topbar .mantine-ActionIcon-root { width: 32px; height: 32px; }
+.account .mantine-Avatar-root, .account > :first-child { width: 24px; height: 24px; min-width: 24px; }
+
+/* Sidebar: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a tint of the gateway's blue, group names in brackets in mono, and a quiet mono toggle at the foot */
+.rail { padding: 10px 8px 12px; }
+.rail-group { gap: 2px; }
+.rail-group + .rail-group { margin-top: 10px; }
+.rail-item { position: relative; height: 36px; padding: 0 10px; border-radius: 8px; font-weight: 500; letter-spacing: -0.005em; }
+.rail-item svg { width: 19px; height: 19px; }
+.rail-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); color: var(--nav-strong); font-weight: 600; }
+.rail-item[aria-current='page']::before {
+  content: ''; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 2px; border-radius: 0 2px 2px 0;
+  background: linear-gradient(var(--pi-from), var(--pi-to)); }
+.rail-heading { height: 26px; padding: 0 10px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; letter-spacing: 0.12em; }
+.rail[data-wide] .rail-heading > span::before { content: '[ '; }
+.rail[data-wide] .rail-heading > span::after { content: ' ]'; }
+.rail:not([data-wide]) .rail-heading { padding: 0 6px; }
+.rail:not([data-wide]) .rail-heading::after { border-top-style: dashed; }
+.rail-toggle { margin-top: 10px; color: var(--nav-heading); font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; }
+.rail-toggle > span { text-transform: uppercase; }
+.rail:not([data-wide]) .rail-item { justify-content: center; padding: 0; }
+.rail:not([data-wide]) .rail-heading { justify-content: center; padding: 0 4px; }
+
+/* Icons drawn as dot matrix: every line icon is shown through a grid of pixels, like characters on a terminal. Strokes are thickened first so each line keeps a full row of dots. */
+svg[stroke='currentColor'] {
+  -webkit-mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
+  mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
+}
+/* Below 16px the dots merge into a crosshair or a smear, so small icons (buttons, badges, row actions) are drawn solid */
+svg[stroke='currentColor']:is([width='10'], [width='11'], [width='12'], [width='13'], [width='14'], [width='15']) { -webkit-mask: none; mask: none; }
+/* One ground for the whole console: the top bar and the sidebar take the page's colour, set apart by hairlines alone */
+.shell, .topbar, .rail { background: var(--app-surface); }
+.main { border-left-color: var(--grid-line); }
+
+
+/* The phone menu, in the console's own look: the page's colour, bracketed group names in mono, rows a thumb tall with the page you are on marked by the accent bar, and a hairline between groups */
+.menu-drawer { background: var(--app-surface) !important; }
+.menu-head { height: var(--app-topbar); box-sizing: border-box; padding: 0 12px 0 16px; border-bottom: 1px solid var(--grid-line); }
+.menu-group { padding: 10px 8px 8px; }
+.menu-group + .menu-group { border-top: 1px solid var(--grid-line); }
+.menu-group h3 { margin: 4px 10px 6px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; font-weight: 500; letter-spacing: 0.12em; }
+.menu-group h3::before { content: '[ '; }
+.menu-group h3::after { content: ' ]'; }
+.menu-item { position: relative; height: 44px; padding: 0 12px; border-radius: 8px; }
+.menu-item svg { width: 19px; height: 19px; flex-shrink: 0; }
+.menu-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); }
+.menu-item[aria-current='page']::before {
+  content: ''; position: absolute; left: -8px; top: 11px; bottom: 11px; width: 2px; border-radius: 0 2px 2px 0;
+  background: linear-gradient(var(--pi-from), var(--pi-to)); }
+.menu-item[aria-current='page'] .rail-icon { stroke: url(#rail-gradient); }
+.menu-button { border-radius: 8px !important; border: 1px solid var(--grid-line) !important; background: transparent !important; }
+
+/* Touch screens: the top bar's buttons and menu rows reach 40px */
+@media (max-width: 900px) {
+  .topbar .mantine-ActionIcon-root, .search-trigger, .account, .menu-button { width: 40px; height: 40px; min-width: 40px; }
+  .account { width: auto; }
+  .menu-item { min-height: 44px; }
+  .mantine-SegmentedControl-label { padding-block: 7px; }
+}
+
+.mantine-SegmentedControl-root { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+
+
+/* The token steps: no step indicator; the footer says which step it is, and the form is a two column grid with its action in a footer */
+.steps .mantine-Stepper-steps { display: none; }
+.steps .mantine-Stepper-content { padding-top: 0; }
+.steps .mantine-InputWrapper-label { margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--app-title); }
+.steps .mantine-InputWrapper-description { margin-top: 6px; font-size: 12px; line-height: 1.45; }
+.steps .mantine-Input-input { height: 38px; font-size: 14px; }
+.step-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--app-border); }
+.step-foot > span { font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-muted); }
+
+/* Loading shapes: square bars, like characters, and round marks only where the real thing is round */
+
+/* The token's permissions: one checkbox to a line, what it lets the agent do beneath */
+.perm-list { border: 1px solid var(--app-border); border-radius: var(--radius-control); }
+.perm-row { padding: 14px 16px; }
+.perm-row + .perm-row { border-top: 1px solid var(--app-border); }
+.perm-row[data-disabled] { opacity: 0.5; }
+.perm-row .mantine-Checkbox-label { font-size: 14px; font-weight: 600; color: var(--app-title); }
+.perm-row .mantine-Checkbox-description { margin-top: 2px; font-size: 13px; line-height: 1.5; }
+
+/* The token form on one page: two blocks, each headed by its number and name, and the action in a footer */
+.token-form { display: flex; flex-direction: column; gap: 28px; }
+.form-block { display: flex; flex-direction: column; gap: 16px; }
+.form-block + .form-block { padding-top: 24px; border-top: 1px solid var(--app-border); }
+.form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
+.token-form .step-foot { margin-top: 0; }
+
+/* Loading: a small flame of characters; two copies laid over each other, the grey one under, the one in the gateway's gradient fading in over it as the flame catches and out again as it settles */
+.flame-loader { display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
+.flame-loader[data-compact] { min-height: 0; padding: 28px 16px; }
+.flame-stack { position: relative; }
+.flame { margin: 0; white-space: pre; user-select: none; font-family: var(--mantine-font-family-monospace); font-size: 14px; line-height: 1.1; font-weight: 700; font-variant-ligatures: none; }
+.flame-loader[data-compact] .flame { font-size: 11px; }
+.flame-grey { color: var(--app-muted); opacity: 0.55; }
+.flame-lit { position: absolute; inset: 0; color: transparent; background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text;
+  animation: flame-catch 2.6s ease-in-out infinite; }
+@keyframes flame-catch { 0% { opacity: 0; } 14%, 86% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .flame-lit { animation: none; opacity: 1; } }
+/* While a page's code loads, the animation takes the whole content area and sits in its middle */
+.page[aria-busy='true'] { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding-block: 0; }
+.page[aria-busy='true'] > .flame-loader { flex: 1; min-height: 0; }
+
+/* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
+.page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }
+.limits { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+
+/* Chain templates as a list: name, what it is for and what it does on the left, try and apply on the right */
+.template-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
+.template-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 16px; }
+.template-row + .template-row { border-top: 1px solid var(--app-border); }
+.template-row[data-on] { background: color-mix(in srgb, var(--pi-from) 6%, transparent); }
+.template-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.template-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.template-head b { font-size: 14px; font-weight: 600; color: var(--app-title); }
+.template-best { font-size: 12px; color: var(--app-muted); }
+.template-best:not(:empty)::before { content: '\00b7'; margin-right: 8px; }
+.template-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--app-muted); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.tchain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
+.tchain li { padding: 1px 7px; border-radius: 5px; background: var(--btn-hover); font-family: var(--mantine-font-family-monospace); font-size: 11px; color: var(--app-muted); }
+.template-actions { flex-shrink: 0; }
+.template-count { flex-shrink: 0; font-family: var(--mantine-font-family-monospace); font-size: 12px; color: var(--app-muted); white-space: nowrap; }
+@media (max-width: 700px) { .template-row { flex-direction: column; gap: 12px; } }
+
+.cat { display: flex; flex-direction: column; gap: 14px; }
+.cat-intro { margin: 0; font-size: 13px; color: var(--app-muted); }
+.cat-count { font-family: var(--mantine-font-family-monospace); font-size: 11px; color: var(--app-muted); }
+.cat-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--app-border); border-radius: var(--radius-control); overflow: hidden; }
+.cat-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; }
+.cat-item + .cat-item { border-top: 1px solid var(--app-border); }
+.cat-item:hover { background: var(--btn-hover); }
+.cat-item[data-added] { opacity: 0.6; }
+.cat-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cat-text b { font-size: 13.5px; font-weight: 600; color: var(--app-title); }
+.cat-text > span { font-size: 12.5px; line-height: 1.45; color: var(--app-muted); }
+.cat-note { align-self: flex-start; margin-top: 6px; padding: 2px 6px; border-radius: 4px; background: var(--btn-hover); font-size: 11px; color: var(--app-muted); }
+@media (max-width: 480px) { .cat-item { grid-template-columns: 32px minmax(0, 1fr); } .cat-item > :last-child { grid-column: 2; justify-self: start; } }
+.mantine-Drawer-title { flex: 1; min-width: 0; }

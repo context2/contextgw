@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-12
+
+### Added
+- The console and API send `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers, and the
+  console's pages a `Content-Security-Policy` (scripts and connections from the same origin only, no framing).
+- `scripts/console_smoke.py` and `make console-smoke` open every console page at desktop and phone width, in light and dark, and fail on
+  a script error, sideways scrolling or a serious axe accessibility violation. CI runs it, with `make console-lint` (type check, oxlint, stylelint).
+- `make doctor` brings the virtualenv up to date with `pyproject.toml`; `make test-local` runs the whole suite against PostgreSQL, Qdrant,
+  NATS and Valkey started by Docker; `make release VERSION=x.y.z` bumps the three version files, checks, commits, tags and pushes.
+- The Guardrails Test box shows the text before and after the chain, and a previewed template lists its guardrails with the new ones marked.
+
+### Changed
+- Tables become one stacked card per row on a phone, so no column or row action sits off screen.
+- Small icons (under 16px) are drawn solid instead of as dots. The React and Mantine code load as separate cached chunks.
+- The console's stylesheet is split into six files by area, and `Guardrails.tsx` and `Agents.tsx` into a folder of smaller files each.
+- Tests that need PostgreSQL and Qdrant skip when those are down (and fail in CI), so the rest run anywhere.
+
+### Fixed
+- Accessibility: unnamed icons and dots, the page title's duplicate label, the table row's `aria-expanded`, code blocks that scroll without a
+  keyboard stop, and the low contrast of the organization label in the top bar.
+- The authorization policy engine, the identity provider metadata read and the PostgreSQL ping log why they failed instead of failing silently.
+
 ## [0.4.7] - 2026-12-12
 
 ### Changed
@@ -892,7 +914,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.7...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.8...HEAD
+[0.4.8]: https://github.com/context2/contextgw/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/context2/contextgw/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/context2/contextgw/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/context2/contextgw/compare/v0.4.4...v0.4.5

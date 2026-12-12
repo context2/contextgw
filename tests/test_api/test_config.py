@@ -34,7 +34,7 @@ def test_a_file_without_identity_or_spaces_still_loads(tmp_path):
     assert cfg.spaces == {} and cfg.rate_per_minute == 5 and cfg.issuer == "https://dev.local"
 
 
-def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch):
+def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch, needs_services):
     monkeypatch.chdir(tmp_path)
     cfg = config.load()
     identity.ensure_dev_keys(Path(cfg.jwks).parent)

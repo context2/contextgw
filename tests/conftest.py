@@ -4,12 +4,14 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import socket
 import sys
 import threading
 import time
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -41,8 +43,32 @@ DSN = os.environ.get("DB_DSN", "postgresql://contextgw:contextgw@localhost:5432/
 QDRANT = os.environ.get("QDRANT_URL", "http://localhost:6333")
 
 
+def reachable(url: str, default_port: int) -> bool:
+    parsed = urlsplit(url if "//" in url else f"//{url}")
+    try:
+        with socket.create_connection((parsed.hostname or "localhost", parsed.port or default_port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+@pytest.fixture(scope="session")
+def services_up():
+    """PostgreSQL and Qdrant answer; in CI their absence fails the run, elsewhere the tests that need them skip."""
+    up = reachable(DSN, 5432) and reachable(QDRANT, 6333)
+    if not up and os.environ.get("CI"):
+        pytest.fail("PostgreSQL and Qdrant must be running in CI")
+    return up
+
+
 @pytest.fixture
-def cfg(tmp_path):
+def needs_services(services_up):
+    if not services_up:
+        pytest.skip("needs PostgreSQL and Qdrant: run `make test-local`, or start them and set DB_DSN and QDRANT_URL")
+
+
+@pytest.fixture
+def cfg(tmp_path, needs_services):
     """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection."""
     keys = tmp_path / "keys"
     security.ensure_dev_keys(keys)

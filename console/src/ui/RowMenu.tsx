@@ -7,7 +7,7 @@ interface RowAction { key: string; label: string; icon: ReactNode; danger?: bool
 
 export function RowMenu({ actions, label }: { actions: RowAction[]; label: string }) {
   return (
-    <span className="row-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+    <span className="row-actions" role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       {actions.map((a) => (
         <Tooltip key={a.key} label={a.label}>
           <ActionIcon aria-label={`${a.label}: ${label}`} disabled={a.disabled} onClick={a.onClick}

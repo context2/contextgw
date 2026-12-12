@@ -202,7 +202,7 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
     <Tabs defaultValue="mcp" variant="unstyled">
       <Tabs.List className="ways">
         {WAYS.map((w) => (
-          <Tabs.Tab key={w.id} value={w.id} className="way" leftSection={<span className="way-icon"><w.icon size={22} /></span>}>
+          <Tabs.Tab key={w.id} value={w.id} className="way" leftSection={<span className="way-icon"><w.icon size={22} aria-hidden="true" /></span>}>
             <b>{w.title}</b><small>{w.text}</small>
           </Tabs.Tab>
         ))}

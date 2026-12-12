@@ -158,6 +158,7 @@ def test_newer_content_wins_a_tie(cfg):
 # 7. Multilingual
 
 def test_snowball_stems_other_languages():
+    pytest.importorskip("snowballstemmer", reason="the multilingual extra")
     spanish = Analyzer("snowball:spanish")
     assert spanish("desplegando despliegues")[0] == spanish("desplegar")[0]
 

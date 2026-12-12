@@ -75,6 +75,8 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
   const [current, setCurrent] = useState(0);
   const picked = useRef(false);  // a clicked section stays marked until you scroll yourself
   const heads = () => [...(root.current?.querySelectorAll<HTMLElement>('.boxed > .section-head h2') ?? [])];
+  // Runs after every render on purpose: the section titles come from the page's DOM, which changes without any prop
+  // oxlint-disable-next-line react/exhaustive-deps
   useEffect(() => {
     const found = heads().map((h) => h.textContent ?? '');
     if (found.join() !== titles.join()) setTitles(found);
@@ -95,6 +97,8 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
       scroller?.removeEventListener('wheel', release);
       scroller?.removeEventListener('touchmove', release);
     };
+  // The listeners attach once; heads() reads the live DOM when they fire
+  // oxlint-disable-next-line react/exhaustive-deps
   }, []);
   if (titles.length < 3) return null;
   return (
@@ -199,7 +203,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
 export function CodeBlock({ code, style }: { code: string; style?: CSSProperties }) {
   return (
     <div className="code-wrap" style={style}>
-      <pre className="code">{code}</pre>
+      <pre className="code" tabIndex={0}>{code}</pre>
       <span className="code-copy"><CopyButton value={code} /></span>
     </div>
   );
@@ -269,7 +273,7 @@ export function useListing<T>(items: T[], options: {
     const key = options.sorts[column];
     const order = direction === 'asc' ? 1 : -1;
     return key ? [...found].sort((a, b) => (key(a) < key(b) ? -order : key(a) > key(b) ? order : 0)) : found;
-  }, [items, search, column, direction]);
+  }, [items, search, column, direction, options]);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages);
   return {
@@ -296,14 +300,14 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
   const total = listing ? listing.filtered.length : rows.length;
   return (
     <div className="table-wrap">
-      <Table.ScrollContainer minWidth={560} type="native">
-        <Table aria-label={label} highlightOnHover={!!onRowClick}>
+      <Table.ScrollContainer minWidth={0} type="native">
+        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table">
           <Table.Thead>
-            <Table.Tr>
+            <Table.Tr role="row">
               {columns.map((c) => {
                 const active = listing?.column === c.key;
                 return (
-                  <Table.Th key={c.key} style={{ width: c.width, textAlign: c.align }}
+                  <Table.Th key={c.key} role="columnheader" style={{ width: c.width, textAlign: c.align }}
                     aria-sort={active ? (listing!.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
                     {c.sortable && listing ? (
                       <button type="button" className="sort-button" data-active={active || undefined}
@@ -322,13 +326,15 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
               const below = expanded ? expanded(row) : null;  // a row opened in place, below its own
               return (
                 <Fragment key={rowKey(row)}>
-                  <Table.Tr data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
-                    tabIndex={onRowClick ? 0 : undefined} aria-expanded={expanded ? !!below : undefined}
+                  <Table.Tr role="row" data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
+                    tabIndex={onRowClick ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={onRowClick ? (e) => {
                       if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
                     } : undefined}>
-                    {columns.map((c) => <Table.Td key={c.key} style={{ textAlign: c.align }}>{c.render(row)}</Table.Td>)}
+                    {columns.map((c) => (
+                      <Table.Td key={c.key} role="cell" data-label={typeof c.title === 'string' ? c.title : undefined} style={{ textAlign: c.align }}>{c.render(row)}</Table.Td>
+                    ))}
                   </Table.Tr>
                   {below && <Table.Tr className="row-expanded"><Table.Td colSpan={columns.length}>{below}</Table.Td></Table.Tr>}
                 </Fragment>

@@ -6,9 +6,19 @@ export default defineConfig({
   base: '/console/',
   plugins: [react()],
   server: { port: 3000, proxy: { '/cx': 'http://localhost:8080' } },
-  // shared libraries in one long-cached chunk (d3 stays with the Graph page); React and Mantine alone are ~570 kB
+  // React, Mantine and the rest in separate long-cached chunks, so a Mantine upgrade does not evict React (d3 stays with the Graph page)
   build: {
-    chunkSizeWarningLimit: 700,
-    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules\/(?!d3-)/ }] } } },
+    chunkSizeWarningLimit: 500,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
+            { name: 'mantine', test: /node_modules\/@mantine\// },
+            { name: 'vendor', test: /node_modules\/(?!d3-)/ },
+          ],
+        },
+      },
+    },
   },
 });
