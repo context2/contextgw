@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-12
+
+### Changed
+- The Guardrails page is one flow: a summary, then Identity, Authorization, Request limits and the content chain as numbered
+  stages on a line. Templates are a menu in the chain header that previews a chain in the Test box before you apply it.
+  The settings forms match the stage cards, and the Add guardrail drawer is a single divided list.
+- Badges and status labels use the interface font in sentence case, with a solid icon, a set height and better contrast.
+- Icons on filled buttons are drawn solid, and the organization menu's switch action has its own icon.
+- The content chain reads cleanly on a phone.
+
+### Fixed
+- The content chain rows picked up the template tag styles and rendered as chips.
+
 ## [0.4.6] - 2026-12-12
 
 ### Changed
@@ -879,7 +892,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.6...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.7...HEAD
+[0.4.7]: https://github.com/context2/contextgw/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/context2/contextgw/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/context2/contextgw/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/context2/contextgw/compare/v0.4.3...v0.4.4

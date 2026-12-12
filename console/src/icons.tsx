@@ -7,6 +7,7 @@ import {
   PiArrowSquareOut,
   PiArrowUp,
   PiArrowsClockwise,
+  PiArrowsLeftRight,
   PiBracketsCurly,
   PiBuildings,
   PiCamera,
@@ -85,6 +86,7 @@ export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
 export const Plus = icon(PiPlus);
 export const RefreshCw = icon(PiArrowsClockwise);
+export const Switch = icon(PiArrowsLeftRight);
 export const RotateCcw = icon(PiArrowCounterClockwise);
 export const Search = icon(PiMagnifyingGlass);
 export const Trash = icon(PiTrash);

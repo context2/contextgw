@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Badge, Button, Group, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
-import { Check, Pencil, Plus, Trash } from '../icons';
+import { Check, Pencil, Plus, Switch, Trash } from '../icons';
 import { api, orgChoice, useApi } from '../api';
 import { type Column, Confirm, type ConfirmState, DataTable, Dialog, ListShell, Page, notify, useGo, useListing } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
@@ -63,7 +63,7 @@ export default function Organizations({ id }: { id?: string }) {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 120,
       render: (o) => (
         <RowMenu label={o.name} actions={[
-          { key: 'switch', label: 'Switch to it', icon: <Plus size={14} />, onClick: () => orgChoice.set(o.org_id) },
+          { key: 'switch', label: 'Switch to it', icon: <Switch size={14} />, onClick: () => orgChoice.set(o.org_id) },
           ...(o.default ? [] : [{ key: 'default', label: 'Make default', icon: <Check size={14} />, onClick: () => makeDefault(o) }]),
           { key: 'rename', label: 'Rename', icon: <Pencil size={14} />, onClick: () => setForm({ org: o }) },
           ...(o.default ? [] : [{ key: 'delete', label: 'Delete', icon: <Trash size={14} />, onClick: () => remove(o) }]),
