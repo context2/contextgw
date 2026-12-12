@@ -534,7 +534,8 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
 def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
     """Undo the console's changes to a values.yaml space: it goes back to exactly what values.yaml says, and syncs."""
     ctx.require_admin(p)
-    ctx.space(p, req.space_id)
+    if req.space_id in ctx.cfg.spaces:
+        ctx.space(p, req.space_id)
     with _lock:
         original = _yaml(ctx).get(req.space_id)
         if original is None:
