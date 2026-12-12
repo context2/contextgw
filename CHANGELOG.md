@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-12
+
+### Added
+- Git hooks through pre-commit (`make hooks`): conventional commit messages, a secrets scan, lint, no multi-line
+  comments, module versions and the catalog, the console's types, and fast tests before a push.
+- A quick `checks` job that runs first in CI, and a `verify` job the release waits for: the tag, `pyproject.toml`,
+  `src/core/model.py` and the changelog must name one version.
+- A commit-message hook and a pull request check that refuse a Claude or Anthropic co-author credit.
+- A pull request template and CODEOWNERS.
+
 ## [0.4.2] - 2026-12-12
 
 ### Fixed
@@ -841,7 +851,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/context2/contextgw/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/context2/contextgw/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/context2/contextgw/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/context2/contextgw/compare/v0.3.30...v0.4.0

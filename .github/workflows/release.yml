@@ -5,7 +5,18 @@ on:
     tags: ["v*"]
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e ".[dev]"
+      - run: python scripts/check_version.py "${{ github.ref_name }}"
+      - run: ruff check . && python scripts/check_comments.py && python scripts/modules.py check
+
   image:
+    needs: verify
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
     steps:

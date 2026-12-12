@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-.PHONY: help install test lint eval serve smoke console start token modules modules-upload package-check
+.PHONY: help hooks check install test lint eval serve smoke console start token modules modules-upload package-check
 .DEFAULT_GOAL := help
 
 VENV ?= .venv
@@ -11,6 +11,16 @@ UPLOAD ?=
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
+
+hooks:  ## install the git hooks: commit message, secrets, lint, comments, modules and console checks, fast tests on push
+	$(BIN)/pip install -q pre-commit && $(BIN)/pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+
+check:  ## the quick checks CI runs first
+	$(BIN)/ruff check .
+	$(PYTHON) scripts/check_comments.py
+	$(PYTHON) scripts/check_version.py
+	$(PYTHON) scripts/modules.py check
+	$(PYTHON) scripts/catalog.py && git diff --exit-code docs/website/src/data/catalog.json
 
 install:  ## create the virtualenv with development extras
 	python3 -m venv $(VENV) && $(BIN)/pip install -e ".[dev]"

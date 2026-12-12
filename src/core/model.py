@@ -7,7 +7,7 @@ from http import HTTPStatus
 from typing import Protocol
 from uuid import uuid4
 
-VERSION = "0.4.2"  # this product
+VERSION = "0.4.3"  # this product
 ISO = "%Y-%m-%dT%H:%M:%SZ"  # timestamp format of stored metadata, always UTC
 ROOT = "root"  # the organization every space and token belongs to unless it names another
 
