@@ -174,31 +174,33 @@ function Templates({ templates, saved, onApplied, onTry }: {
           <Text size="xs" c="dimmed" mt={8}>Saves the chain as it is now, {saved.length} guardrails in this order.</Text>
         </Card>
       )}
-      <div className="template-grid">
+      <ul className="template-list">
         {templates.map((t) => (
-          <article key={t.id} className="beam guard-card template-card" data-on={inUse(t) || undefined}>
-            <Group justify="space-between" wrap="nowrap" align="flex-start">
-              <Text fw={600}>{t.title}</Text>
-              {inUse(t) ? <StatusBadge tone="success">In use</StatusBadge> : t.missing.length > 0 && <StatusBadge tone="warning">Needs a module</StatusBadge>}
-            </Group>
-            <Text size="xs" c="dimmed" mt={2}>{t.best_for || (t.custom ? 'Your own template' : '')}</Text>
-            <Text size="sm" mt="sm">{t.description}</Text>
-            <Group gap={4} mt="sm">{t.guardrails.map((g) => <Badge key={g} color="gray" variant="light">{displayName(g)}</Badge>)}</Group>
-            {!inUse(t) && <Difference template={t.guardrails} saved={saved} />}
-            <Group gap="xs">
+          <li key={t.id} className="template-row" data-on={inUse(t) || undefined}>
+            <div className="template-main">
+              <Group gap="sm" wrap="nowrap">
+                <Text fw={600}>{t.title}</Text>
+                {inUse(t) ? <StatusBadge tone="success">In use</StatusBadge> : t.missing.length > 0 && <StatusBadge tone="warning">Needs a module</StatusBadge>}
+              </Group>
+              <Text size="xs" c="dimmed">{t.best_for || (t.custom ? 'Your own template' : '')}</Text>
+              <Text size="sm" mt={6}>{t.description}</Text>
+              <Text size="xs" c="dimmed" mt={6} className="template-chain">{t.guardrails.map(displayName).join('  >  ')}</Text>
+              {!inUse(t) && <Difference template={t.guardrails} saved={saved} />}
+            </div>
+            <Group gap="xs" wrap="nowrap" className="template-actions">
               {t.missing.length > 0 ? (
                 <Button size="xs" variant="default" onClick={() => go('marketplace')}>Install {t.missing.join(' and ')}</Button>
               ) : (
                 <>
-                  <Button size="xs" variant={inUse(t) ? 'default' : 'filled'} disabled={inUse(t)} onClick={() => apply(t)}>{inUse(t) ? 'Applied' : 'Apply'}</Button>
                   {!inUse(t) && <Button size="xs" variant="default" leftSection={<Play size={12} />} onClick={() => onTry(t)}>Try</Button>}
+                  <Button size="xs" variant={inUse(t) ? 'default' : 'filled'} disabled={inUse(t)} onClick={() => apply(t)}>{inUse(t) ? 'Applied' : 'Apply'}</Button>
                 </>
               )}
-              {t.custom && <Button size="xs" variant="subtle" color="gray" className="row-action-danger" ml="auto" onClick={() => remove(t)}>Delete</Button>}
+              {t.custom && <Button size="xs" variant="subtle" color="gray" className="row-action-danger" onClick={() => remove(t)}>Delete</Button>}
             </Group>
-          </article>
+          </li>
         ))}
-      </div>
+      </ul>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Stack>
   );

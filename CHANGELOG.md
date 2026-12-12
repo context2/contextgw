@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The guardrail templates on the Guardrails page are a list, one row each with Try and Apply on the right, in place of
+  a grid of cards.
 - The Connect page's token form no longer shows "Spaces it will use", and its limits, tokens per day and requests per
   minute, sit side by side under their own heading.
 

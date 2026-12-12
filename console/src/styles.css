@@ -363,9 +363,6 @@ body {
 
 .guard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 20px; }
 .guard-card { padding: 20px; min-width: 0; }
-.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
-.template-card { display: flex; flex-direction: column; padding: 16px; }
-.template-card > :last-child { margin-top: auto; padding-top: 12px; }
 .change-list { margin: 0; padding-left: 18px; font-size: 14px; }
 .history { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; height: 160px; align-items: end; }
 .history-day { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
@@ -822,3 +819,13 @@ svg[stroke='currentColor'] {
 /* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
 .page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }
 .limits { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+
+/* Chain templates as a list: name, what it is for and what it does on the left, try and apply on the right */
+.template-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
+.template-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 16px 20px; }
+.template-row + .template-row { border-top: 1px solid var(--app-border); }
+.template-row[data-on] { background: color-mix(in srgb, var(--pi-from) 6%, transparent); }
+.template-main { flex: 1; min-width: 0; }
+.template-chain { font-family: var(--mantine-font-family-monospace); line-height: 1.6; }
+.template-actions { flex-shrink: 0; }
+@media (max-width: 700px) { .template-row { flex-direction: column; gap: 12px; } }
