@@ -24,7 +24,7 @@ from pydantic import Field
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Config
-from contextgw.core.model import ROOT, ContextgwError, Principal
+from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as organizations
@@ -481,13 +481,14 @@ def console_tokens(ctx: Context, p, req) -> dict:
     if not (local or provider):
         return {"managed": False, "tokens": []}
     now = time.time()
-    listed = [{"id": jti, **entry, "org": entry.get("org") or ROOT, "status": "revoked" if entry["revoked_at"] else
-               "expired" if entry["expires_at"] <= now else "active"}
+    home = ctx.cfg.default_org
+    listed = [{"id": jti, **entry, "org": entry.get("org") or home,
+               "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
               for jti, entry in identity.tokens(_issued(ctx)).items()] if local else []
     listed += [{"id": uid, "subject": e["agent"], "groups": e.get("groups", []), "scopes": e.get("scopes", []),
                 "act": None, "issued_at": e["issued_at"], "expires_at": None, "revoked_at": e["revoked_at"],
                 "renews": None, "status": "revoked" if e["revoked_at"] else "active", "source": "idp",
-                "org": e.get("org") or ROOT}
+                "org": e.get("org") or ctx.cfg.default_org}
                for uid, e in idp.agents(ctx.cfg).items()] if provider else []
     if org := ctx.org(p):
         listed = [t for t in listed if t["org"] == org]
@@ -967,6 +968,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             raise ContextgwError("invalid_request", "the organization id in the path and the body differ")
         return organizations.console_rename_org(ctx, p, req)
 
+    @api.put("/orgs/{org_id}/default")
+    def default_org(p: P, org_id: str):
+        return organizations.console_default_org(ctx, p, {"org_id": org_id})
+
     @api.delete("/orgs/{org_id}")
     def delete_org(p: P, org_id: str):
         return organizations.console_delete_org(ctx, p, {"org_id": org_id})
@@ -1110,7 +1115,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         seen = {a["agent"] for a in out["agents"]}
         org = ctx.org(p)
         issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)
-                  if not org or (e.get("org") or ROOT) == org} - seen - {None}
+                  if not org or (e.get("org") or ctx.cfg.default_org) == org} - seen - {None}
         live = {e["agent"] for e in idp.agents(ctx.cfg).values() if not e["revoked_at"]} if idp.trusted(ctx.cfg) \
             else set()
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,

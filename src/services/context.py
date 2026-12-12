@@ -216,7 +216,7 @@ class Context:
 
     def org(self, p: Principal) -> str | None:
         """The organization a caller works in: an admin's pick or token claim (none."""
-        return p.org if is_admin(p, self.cfg.admin) else p.org or ROOT
+        return p.org if is_admin(p, self.cfg.admin) else p.org or self.cfg.default_org
 
     def spaces_of(self, p: Principal) -> dict:
         """The spaces in the caller's organization, which for an admin without one is every space."""

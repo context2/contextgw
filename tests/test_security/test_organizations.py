@@ -112,3 +112,14 @@ def test_a_new_space_belongs_to_its_creators_org(octx):
     assert octx.cfg.spaces["far-docs"].org == "acme"
     denied(lambda: spaces.console_delete_space(octx, replace(ADMIN, org="root"), {"space_id": "acme-docs"}),
            "not_found")
+
+
+def test_any_organization_can_be_the_default(octx):
+    assert octx.cfg.default_org == "root" and ids(octx, DEV) == {"company"}
+    orgs.console_default_org(octx, ADMIN, {"org_id": "acme"})
+    assert octx.cfg.default_org == "acme"
+    assert ids(octx, DEV) == {"engineering"}  # a token without an org claim now belongs to the default
+    assert [o["org_id"] for o in orgs.console_orgs(octx, ADMIN, {})["orgs"] if o["default"]] == ["acme"]
+    denied(lambda: orgs.console_delete_org(octx, ADMIN, {"org_id": "acme"}), "invalid_request")
+    denied(lambda: orgs.console_default_org(octx, ADMIN, {"org_id": "nowhere"}), "not_found")
+    denied(lambda: orgs.console_default_org(octx, DEV, {"org_id": "root"}), "forbidden")

@@ -47,6 +47,7 @@ class Config:
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
     identity_provider: dict | None = None  # an IdP trusted beside the issuer, and the app agents sign in through
     orgs: dict[str, Org] = field(default_factory=lambda: {ROOT: Org(ROOT, ROOT)})  # organizations; root always exists
+    default_org: str = ROOT  # where a token without an org claim, and a new space, belong
     audit: str = ".contextgw/audit.jsonl"
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors
@@ -116,7 +117,7 @@ SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", 
             "versions": "keep",
             "console": "enabled allow_install marketplace marketplace_key marketplace_offline path spaces_file "
                        "files_root uploads_dir",
-            "": "policy admin"}
+            "": "policy admin default_org"}
 
 
 TRUST = ("internal", "external", "public")
@@ -205,6 +206,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
         orgs[oid] = Org(oid, (o or {}).get("name", oid))
     for space in spaces.values():
         orgs.setdefault(space.org, Org(space.org, space.org))
+    orgs.setdefault(raw.get("default_org") or ROOT, Org(raw.get("default_org") or ROOT, raw.get("default_org") or ROOT))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():

@@ -15,6 +15,8 @@
     "@easyops-cn/docusaurus-search-local": "^0.55.3",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.0.0",
