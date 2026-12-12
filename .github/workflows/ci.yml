@@ -21,8 +21,8 @@ jobs:
           python scripts/check_version.py
           python scripts/modules.py check
           python scripts/catalog.py && git diff --exit-code docs/website/src/data/catalog.json
-      - uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Secrets scan (the gitleaks CLI; its action needs a paid licence for organizations)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 dir /repo --redact --no-banner
 
   test:
     runs-on: ubuntu-latest
