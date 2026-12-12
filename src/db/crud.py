@@ -10,6 +10,9 @@ __all__ = ["BaseStore", "open_store", "terms"]
 
 def open_store(cfg: Config, dimensions: int | None = None, replace_mismatch: bool = False) -> BaseStore:
     """PostgreSQL and Qdrant. With `replace_mismatch`."""
+    if (cfg.dsn or "").startswith("memory://"):  # an in-process store for tests, with no services
+        from contextgw.providers.memory_store import memory_store
+        return memory_store(cfg.dsn)
     missing = [name for name, value in (("DB_DSN", cfg.dsn), ("QDRANT_URL", cfg.qdrant_url)) if not value]
     if missing:
         raise ValueError(f"set {' and '.join(missing)}: the store needs PostgreSQL and Qdrant")

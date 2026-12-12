@@ -49,6 +49,7 @@ pipeline:
   memory_capture: explicit      # auto: augment also keeps worthwhile user turns, without a remember call
   memory_min_importance: 0      # adds and updates rated below this (0 to 1) are not stored
   memory_half_life_days: 0      # unused memories fade by this half-life and are pruned; 0 turns decay off
+  memory_token_budget: 0        # tokens of memories augment adds, up to ten; 0 adds the five most relevant
 ```
 
 - `verbatim` gives every memory importance 0.5. `llm` rates each from 0 to 1.
@@ -60,13 +61,27 @@ pipeline:
 
 With `memory_capture: auto`, [`augment`](augment.md) and the chat passthrough keep the user's latest turn without a `remember` call, once it passes a worth-keeping check. The check skips greetings, questions, one-off commands (`write`, `show`, `explain` and the like), text under three words, anything that looks like a secret, and anything that does not say something about the user (`I`, `my`, `we`). `retrieval.remember: true` still remembers a turn unconditionally. The planner (`verbatim` or `llm`) then decides whether the turn adds, updates or replaces a memory, and `memory_min_importance` drops the minor ones.
 
+Capture runs in the background after the answer is sent, so the planner never slows the chat down. A memory captured this way can be recalled a moment after the turn, not within it.
+
+In `verbatim` mode a statement that restates a fact replaces the old one, not only a near-duplicate: where the user lives (`I live in…`, `I moved to…`), where they work, their name, and any `my <thing> is…`. `I live in Lisbon` followed by `I moved to Porto` leaves one memory.
+
 ### Decay
 
 With `memory_half_life_days` set, a memory's rank is its importance, halved for every half-life since it was last written or recalled, and lifted by up to 100% for repeated recalls. Each recall stores `accessed` and `hits` on the memory. A memory whose strength falls below 0.05 is pruned when its owner's memories are next read. Memories with importance 0.9 or more never fade. `memory_ttl_days` still applies as a hard limit.
 
+When the `llm` planner is in use, the faded memories of an owner are folded into one digest memory (`origin: digest`) before they are removed, so the gist stays. Without it, or if it fails, they are simply removed.
+
+### Pinning and provenance
+
+Every memory records its `origin` (`remember`, `auto` or `digest`) and, when the planner changed what was said, the user's turn it came from (`source_turn`). Admins can pin a memory on the console's Agent page, or with `POST /cx/v1/admin/console/memories/pin` (`memory_id`, `pinned`): a pinned memory never fades and never expires. The page also shows each memory's importance, last recall and number of recalls.
+
+### Recall budget
+
+By default `augment` adds the five most relevant memories. With `memory_token_budget` set it considers up to ten and adds as many as fit in that many tokens.
+
 ### Caching
 
-Recalls go through the [result cache](../administrator/limits.md) (`cache_ttl`), keyed by the caller's owner grant. Any memory add, update or forget clears the cache, so a forgotten memory is never served from it.
+Recalls go through the [result cache](../administrator/limits.md) (`cache_ttl`), kept per owner. A memory add, update, forget or prune clears only that owner's cached recalls, so one busy agent does not flush everyone else's, and a forgotten memory is never served from the cache. An admin forgetting or pinning from the console clears the whole cache.
 
 Memories are one-chunk documents in a reserved space with a single owner grant, so every search mode and guardrail applies to them. They are not [versioned](versions.md).
 

@@ -33,9 +33,9 @@ $(STAMP): pyproject.toml
 
 doctor: $(STAMP)  ## bring the virtualenv up to date with pyproject.toml, and say which services the tests can reach
 	@$(BIN)/python -c "import socket; [print(f'  {n:<11}', 'up' if not socket.socket().connect_ex(('localhost', p)) else 'not running') for n, p in (('PostgreSQL', 5432), ('Qdrant', 6333), ('NATS', 4222), ('Valkey', 6379))]"
-	@echo "tests that need PostgreSQL and Qdrant skip when they are down; make test-local starts them"
+	@echo "without PostgreSQL and Qdrant the tests run on an in-process store; make test-local starts the real ones"
 
-test: $(STAMP)  ## unit and contract tests (the ones that need PostgreSQL and Qdrant skip when those are down)
+test: $(STAMP)  ## unit and contract tests (on an in-process store when PostgreSQL and Qdrant are down, CX_TEST_STORE=memory forces it)
 	$(BIN)/pytest -q
 
 test-local:  ## start PostgreSQL, Qdrant, NATS and Valkey with Docker, run every test, stop them

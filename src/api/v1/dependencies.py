@@ -14,7 +14,7 @@ def caller(cfg: Config) -> Any:
     bearer = HTTPBearer(auto_error=False)
 
     def who(request: Request, cred: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]):
-        p = authenticate(f"Bearer {cred.credentials}" if cred else None, cfg)
+        p = authenticate(f"Bearer {cred.credentials}" if cred else None, cfg, request.client and request.client.host)
         return select_org(p, cfg, request.headers.get("x-cx-org"))
 
     return Annotated[Any, Security(who)]

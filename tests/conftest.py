@@ -8,10 +8,12 @@ import socket
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -61,19 +63,27 @@ def services_up():
     return up
 
 
+@pytest.fixture(scope="session")
+def in_memory(services_up):
+    """Without PostgreSQL and Qdrant (or with CX_TEST_STORE=memory) the tests run on the in-process store."""
+    return os.environ.get("CX_TEST_STORE") == "memory" or not services_up
+
+
 @pytest.fixture
-def needs_services(services_up):
-    if not services_up:
+def needs_services(in_memory):
+    """For tests about PostgreSQL or Qdrant themselves: they skip on the in-process store."""
+    if in_memory:
         pytest.skip("needs PostgreSQL and Qdrant: run `make test-local`, or start them and set DB_DSN and QDRANT_URL")
 
 
 @pytest.fixture
-def cfg(tmp_path, needs_services):
-    """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection."""
+def cfg(tmp_path, in_memory):
+    """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection, or the in-process store."""
     keys = tmp_path / "keys"
     security.ensure_dev_keys(keys)
     base = config.load(ROOT / "values.yaml")
-    with scratch(replace(base, dsn=DSN, qdrant_url=QDRANT)) as isolated:
+    with (nullcontext(replace(base, dsn=f"memory://{uuid4().hex}")) if in_memory
+          else scratch(replace(base, dsn=DSN, qdrant_url=QDRANT))) as isolated:
         yield replace(isolated, jwks=str(keys / "jwks.json"), audit=str(tmp_path / "audit.jsonl"),
                       embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
                       rate_store=None, cache_store=None,  # in process unless a test opts into Valkey

@@ -23,8 +23,9 @@ class RateLimiter:
 
     def __init__(self, per_minute: int = 0, url: str | None = None, tokens_per_day: int = 0,
                  user_per_minute: int = 0, per_agent: dict[str, int] | None = None,
-                 rate_per_agent: dict[str, int] | None = None):
+                 rate_per_agent: dict[str, int] | None = None, token_per_minute: int = 0):
         self.per_minute = per_minute
+        self.token_per_minute = token_per_minute
         self.rate_per_agent = rate_per_agent if rate_per_agent is not None else {}
         self.user_item = RateLimitItemPerMinute(user_per_minute) if user_per_minute else None
         self.tokens_per_day = tokens_per_day
@@ -34,10 +35,15 @@ class RateLimiter:
         self.limiter = FixedWindowRateLimiter(storage)
         self.sliding = MovingWindowRateLimiter(storage)  # per minute, so a window edge allows no double burst
 
-    def check(self, agent: str, user: str | None = None) -> None:
+    def check(self, agent: str, user: str | None = None, token: str | None = None, rate: int | None = None) -> None:
         """Raises `rate_limited` with an RFC 9110 Retry-After: seconds until the caller's window resets."""
         with suppress(Exception):  # counting alone never fails a request
             self.limiter.hit(REQUESTS, "contextgw-requests", agent)
+        if token and (per_token := rate or self.token_per_minute):
+            item = RateLimitItemPerMinute(per_token)  # a leaked token is throttled without touching its agent
+            if not self.sliding.hit(item, "contextgw-token", token):
+                raise ContextgwError("rate_limited", f"more than {per_token} requests per minute for this token",
+                                     self._retry_after(self.sliding, item, "contextgw-token", token))
         if self.user_item and user and not self.sliding.hit(self.user_item, "contextgw-user", user):
             raise ContextgwError("rate_limited", f"more than {self.user_item.amount} requests per minute for this user",
                           self._retry_after(self.sliding, self.user_item, "contextgw-user", user))

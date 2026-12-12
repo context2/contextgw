@@ -311,9 +311,9 @@ def test_result_cache_is_shared_across_replicas_and_cleared_on_change(cfg):
     first, second = Context(shared, open_store(cfg)), Context(shared, open_store(cfg))
     sync(first.store, shared)
     reads = []
-    for ctx in (first, second):
-        search = ctx.store.search
-        ctx.store.search = lambda *a, search=search: reads.append(1) or search(*a)
+    for store in {id(ctx.store): ctx.store for ctx in (first, second)}.values():  # one object on the in-process store
+        search = store.search
+        store.search = lambda *a, search=search: reads.append(1) or search(*a)
     query = {"query": f"deploy canary rollback {os.urandom(4).hex()}"}
     answer = first.search(DEV, query)["results"]
     assert second.search(DEV, query)["results"] == answer and len(reads) == 1

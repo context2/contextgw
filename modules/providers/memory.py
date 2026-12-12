@@ -8,19 +8,39 @@ from contextgw.core.model import ISO, Chunk, ContextgwError
 from contextgw.db.models import terms
 from contextgw.models.llm import LlmPlugin
 
+SLOTS = (("home", re.compile(r"\b(?:i|we)\s+(?:live|moved|relocated|reside|am based|are based)\b", re.IGNORECASE)),
+         ("employer", re.compile(r"\b(?:i|we)\s+(?:work|worked|joined)\b", re.IGNORECASE)),
+         ("name", re.compile(r"\bmy name is\b|\bcall me\b", re.IGNORECASE)))
+MY_THING = re.compile(r"\bmy\s+((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:is|are)\b", re.IGNORECASE)
+
+
+def slot(text: str) -> str | None:
+    """What a statement is about, when it states one fact a newer statement replaces: where the user lives, works..."""
+    for name, pattern in SLOTS:
+        if pattern.search(text):
+            return name
+    thing = MY_THING.search(text)
+    return f"my {thing.group(1).lower()}" if thing else None
+
 
 class VerbatimMemory:
-    """Each statement is kept as said; one that nearly repeats a memory (term-set Jaccard >= 0.8) replaces it."""
+    """Each statement is kept as said; one that nearly repeats a memory, or restates the same fact, replaces it."""
 
     def plan(self, said: list[str], known: dict[str, str]) -> list[dict]:
         ops = []
         for text in said:
-            same = self._near_duplicate(text, known)
+            same = self._near_duplicate(text, known) or self._same_fact(text, known)
             if same:
                 ops.append({"op": "update", "id": same, "text": text})
             else:
                 ops.append({"op": "add", "text": text})
         return ops
+
+    @staticmethod
+    def _same_fact(text: str, known: dict[str, str]) -> str | None:
+        """The id of a known memory about the same thing as `text` (where the user lives, their name...), if any."""
+        wanted = slot(text)
+        return next((memory_id for memory_id, old in known.items() if wanted and slot(old) == wanted), None)
 
     @staticmethod
     def _near_duplicate(text: str, known: dict[str, str]) -> str | None:
@@ -41,6 +61,12 @@ class LlmMemory(LlmPlugin):
               'of {"op": "add", "text": ...}, {"op": "update", "id": ..., "text": ...} or {"op": "delete", "id": ...}, '
               'adding "importance" from 0 to 1 to adds and updates. Update or delete memories that new facts change '
               "or contradict, and skip what is already known.")
+
+    def digest(self, texts: list[str]) -> str:
+        """One short statement keeping what lasts of memories that are about to fade."""
+        lines = "\n".join(f"- {t}" for t in texts)
+        return self.ask("Merge these old memories about a user into one short statement that keeps the lasting "
+                        f"facts and drops the rest. Answer with the statement only.\n{lines}", 200).strip()
 
     def plan(self, said: list[str], known: dict[str, str]) -> list[dict]:
         memories = "\n".join(f"{i}: {t}" for i, t in known.items()) or "(none)"
@@ -95,8 +121,9 @@ def strength(metadata: dict, now: datetime, half_life: float) -> float:
 
 
 def faded(metadata: dict, now: datetime, half_life: float) -> bool:
-    """Whether decay has taken a memory below the floor; important memories never fade."""
-    return bool(half_life) and metadata.get("importance", 0.5) < KEEP and strength(metadata, now, half_life) < FLOOR
+    """Whether decay has taken a memory below the floor; important and pinned memories never fade."""
+    keep = metadata.get("pinned") or metadata.get("importance", 0.5) >= KEEP
+    return bool(half_life) and not keep and strength(metadata, now, half_life) < FLOOR
 
 
 def importance(value) -> float:
@@ -104,10 +131,10 @@ def importance(value) -> float:
     return min(max(value, 0.0), 1.0) if isinstance(value, int | float) and not isinstance(value, bool) else 0.5
 
 
-def expired(metadata: dict, now: datetime, ttl: float, half_life: float) -> bool:
-    """Whether a memory is past `ttl` days since its last write, or has faded."""
-    old = ttl and metadata["last_updated"] < (now - timedelta(days=ttl)).strftime(ISO)
-    return bool(old) or faded(metadata, now, half_life)
+def stale(metadata: dict, now: datetime, ttl: float) -> bool:
+    """Whether a memory has gone `ttl` days without a write; pinned memories never do."""
+    cutoff = (now - timedelta(days=ttl)).strftime(ISO)
+    return bool(ttl) and not metadata.get("pinned") and metadata["last_updated"] < cutoff
 
 
 def weight(metadata: dict, now: datetime, half_life: float) -> float:

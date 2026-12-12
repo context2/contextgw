@@ -19,10 +19,11 @@ class LocalCache:
         self.entries = TTLCache(maxsize=1024, ttl=ttl)
         self.lock = threading.Lock()
         self.cleared = 0
+        self.scoped: dict[str, int] = {}
 
-    def generation(self) -> str:
+    def generation(self, scope: str = "") -> str:
         """Taken before a search reads the store; its result is only kept if no write cleared the cache since."""
-        return str(self.cleared)
+        return f"{self.cleared}.{self.scoped.get(scope, 0)}"
 
     def get(self, key: str, generation: str) -> dict | None:
         with self.lock:
@@ -31,13 +32,19 @@ class LocalCache:
 
     def set(self, key: str, value: dict, generation: str) -> None:
         with self.lock:
-            if generation == str(self.cleared):  # else a write landed meanwhile and this result may be stale
+            if generation == self.generation(key.partition("\0")[0]):  # else a write landed meanwhile
                 self.entries[key] = copy.deepcopy(value)
 
-    def clear(self) -> None:
+    def clear(self, scope: str | None = None) -> None:
+        """Everything, or only the entries of one scope (one memory owner)."""
         with self.lock:
-            self.cleared += 1
-            self.entries.clear()
+            if scope is None:
+                self.cleared += 1
+                self.entries.clear()
+                return
+            self.scoped[scope] = self.scoped.get(scope, 0) + 1
+            for key in [k for k in self.entries if k.startswith(f"{scope}\0")]:
+                del self.entries[key]
 
 
 class ValkeyCache:
@@ -49,10 +56,11 @@ class ValkeyCache:
         self.db = redis.Redis.from_url(url.replace("valkey://", "redis://", 1), socket_timeout=1)
         self.ttl = ttl
 
-    def generation(self) -> str:
+    def generation(self, scope: str = "") -> str:
         """Taken before a search reads the store; a result written under it is never read once a write bumps it."""
         try:
-            return (self.db.get(GENERATION) or b"0").decode()
+            counts = self.db.mget(GENERATION, f"{GENERATION}:{scope}")
+            return ".".join((count or b"0").decode() for count in counts)
         except Exception as e:
             log.warning("result cache unavailable: %s", type(e).__name__)
             return "unavailable"
@@ -81,9 +89,9 @@ class ValkeyCache:
         except Exception as e:
             log.warning("result cache unavailable: %s", type(e).__name__)
 
-    def clear(self) -> None:
+    def clear(self, scope: str | None = None) -> None:
         try:
-            self.db.incr(GENERATION)
+            self.db.incr(GENERATION if scope is None else f"{GENERATION}:{scope}")
         except Exception as e:
             log.warning("result cache not cleared: %s", type(e).__name__)
 
@@ -94,11 +102,11 @@ def open_cache(url: str | None, ttl: int) -> LocalCache | ValkeyCache | None:
     return ValkeyCache(url, ttl) if url else LocalCache(ttl)
 
 
-def memoize(cache: LocalCache | ValkeyCache | None, key: str, make) -> dict:
-    """`make()`'s result, kept under `key` unless a write cleared the cache while it ran."""
+def memoize(cache: LocalCache | ValkeyCache | None, key: str, make, scope: str = "") -> dict:
+    """`make()`'s result, kept under `key` unless a write cleared the cache (or its scope) while it ran."""
     if not cache:
         return make()
-    generation = cache.generation()
+    key, generation = f"{scope}\0{key}", cache.generation(scope)
     if (found := cache.get(key, generation)) is None:
         found = make()
         cache.set(key, found, generation)

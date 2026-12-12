@@ -63,6 +63,8 @@ class Config:
     agent_tokens_per_day: dict = field(default_factory=dict)  # agent -> its own tokens_per_day; 0 is no limit
     agent_rate_per_minute: dict = field(default_factory=dict)  # agent -> its own rate_per_minute; 0 is no limit
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
+    token_rate_per_minute: int = 0  # requests per minute per token issued here; its own limit wins; 0 is none
+    token_registry: str = "file"  # file: tokens.json beside the key set | postgres: a table every replica shares
     cache_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
     embedder: Spec = "auto"  # the small ONNX model when the onnx module is installed, else keyword search
     reranker: Spec = "auto"
@@ -88,6 +90,7 @@ class Config:
     memory_scope: str = "agent"  # agent: the agent and user pair | user: shared by every agent acting for the user
     memory_ttl_days: float = 0  # forget memories not updated for this long; 0 keeps them
     memory_capture: str = "explicit"  # explicit: only what remember receives | auto: augment keeps worthwhile turns
+    memory_token_budget: int = 0  # tokens of memories augment adds, up to ten; 0 adds the five most relevant
     memory_min_importance: float = 0  # adds and updates rated below this (0 to 1) are not stored
     memory_half_life_days: float = 0  # unused memories fade by this half-life and are pruned; 0 is off
     summarizer: Spec = None  # llm: index a summary chunk for long documents
@@ -112,12 +115,12 @@ class Config:
 SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", "events": "nats",
             "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
-                      "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store",
+                      "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store token_rate_per_minute",
             "llm": "upstream api_key model guard_output grounding",
             "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
                         "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
-                        "memory_ttl_days memory_capture memory_min_importance memory_half_life_days summarizer "
-                        "webhook_secret memory_on_flag ingest_on_flag",
+                        "memory_ttl_days memory_capture memory_min_importance memory_half_life_days "
+                        "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install marketplace marketplace_key marketplace_offline path spaces_file "
                        "files_root uploads_dir",
@@ -226,7 +229,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if jwks != "auto":
         jwks = file(jwks)
     cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"),
-                 identity_provider=identity.get("provider"), orgs=orgs, **given)
+                 identity_provider=identity.get("provider"), orgs=orgs,
+                 token_registry=identity.get("token_registry", "file"), **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))
@@ -242,5 +246,6 @@ def load(path: str | os.PathLike | None = None) -> Config:
     cfg.sync_interval = int(cfg.sync_interval)
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
     _one_of(cfg.memory_capture, ("explicit", "auto"), "memory_capture")
+    _one_of(cfg.token_registry, ("file", "postgres"), "token_registry")
     _one_of(cfg.ingest_on_flag, ("index", "quarantine"), "ingest_on_flag")
     return cfg

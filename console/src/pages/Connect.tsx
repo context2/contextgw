@@ -74,6 +74,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
   const [hours, setHours] = useState(DEFAULT_LIFETIME);
   const [tokens, setTokens] = useState<number | ''>('');
   const [rate, setRate] = useState<number | ''>('');
+  const [tokenRate, setTokenRate] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
 
@@ -88,14 +89,14 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
     if (!ready) return;
     setBusy(true);
     const made = await notify(api<Issued>('/admin/console/tokens', 'POST',
-      { subject, groups, act: viaIdp ? null : act || null, ttl_hours: Number(hours), scopes }), `Issued a token for ${subject}`);
+      { subject, groups, act: viaIdp ? null : act || null, ttl_hours: Number(hours), scopes, rate_per_minute: viaIdp || tokenRate === '' ? null : tokenRate }), `Issued a token for ${subject}`);
     if (made && (tokens !== '' || rate !== '')) {
       await api('/admin/console/agents/limit', 'PUT', { agent: subject, tokens_per_day: tokens === '' ? null : tokens, rate_per_minute: rate === '' ? null : rate }).catch(() => undefined);
     }
     setBusy(false);
     if (made) { onIssued(made); setDone(true); }
   };
-  const restart = () => { setDone(false); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTried(false); };
+  const restart = () => { setDone(false); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTokenRate(''); setTried(false); };
 
   if (done && issued) {
     return (
@@ -130,7 +131,12 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
                 onChange={(e) => setAct(e.currentTarget.value.trim())} />
             )}
             {!viaIdp && (
-              <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Issue a new one when it expires" />
+              <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Renew it before it expires" />
+            )}
+            {!viaIdp && (
+              <NumberInput label="This token's requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's token limit"
+                min={1} value={tokenRate} description="Throttles this token alone, not the agent"
+                onChange={(v) => setTokenRate(v === '' ? '' : Number(v))} />
             )}
           </SimpleGrid>
           {viaIdp && (

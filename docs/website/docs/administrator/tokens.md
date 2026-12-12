@@ -28,7 +28,9 @@ cx_QZz1h9tIJltHmzDFzwuf96tN5NR9zFxy
 
 They are `cx_` and 32 random characters. The gateway keeps only the token's SHA-256 hash in `tokens.json` beside the key set, together with its subject, groups, scopes, user, organization and expiry, so a revoked or expired token is refused on its next request. Tokens from an [identity provider](identity-provider.md) stay signed JWTs and are checked as before, and JWTs this gateway issued earlier keep working until they expire.
 
-With more than one replica, the registry must be shared: issue and revoke take effect on another replica when `tokens.json` reaches it (a few seconds with `BLOB_URL`). Use an identity provider for production.
+With more than one replica, the registry must be shared. Set `identity.token_registry: postgres` and the registry is a `contextgw_tokens` table in your PostgreSQL instead of `tokens.json`: an issue, a revoke or a use is then seen by every replica at once. Tokens already in `tokens.json` are imported the first time it is used. With the default `file` registry, a change reaches another replica when `tokens.json` does (a few seconds with `BLOB_URL`). Use an identity provider for production.
+
+The registry also records when and from which address each token was last used (at most once a minute per token), and the console's Tokens page shows it, so idle tokens are easy to find and revoke.
 
 ## Admin token for the console
 
@@ -82,6 +84,10 @@ Repeat `--scope` to combine them. A token with no `cx:` scope may search, read a
 when its grants make it an admin. The console's Connect page sets these as the token's permissions, and the Agents page
 shows each agent's. Scopes only narrow: space grants and document access lists still apply.
 
+## Limits per token
+
+`limits.token_rate_per_minute` limits every token issued here; `cx token --rate 60` (or `rate_per_minute` when issuing in the console) gives one token its own limit. A leaked token can then be throttled without touching the agent's other tokens. A caller over its limit gets `rate_limited` with a `Retry-After` header.
+
 ## Options
 
 | Option | Meaning |
@@ -91,6 +97,7 @@ shows each agent's. Scopes only narrow: space grants and document access lists s
 | `--act <user>` | The end user the agent acts for |
 | `--scope <scope>` | Limit what the token can do; repeatable |
 | `--ttl <seconds>` | Lifetime; default `3600` |
+| `--rate <n>` | This token's requests per minute, over the gateway's `token_rate_per_minute` |
 | `--jwt` | A signed JWT instead of a short token, for [AI gateways](../userguide/ai-gateways.md) that verify the signature |
 
 When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
@@ -110,12 +117,12 @@ kubectl -n contextgw exec deploy/contextgw -- cx token me --group admins --ttl 3
 
 ## Issue and revoke in the console
 
-With a local `identity.jwks`, admins can issue agent tokens on the Connect page, and list, renew and revoke them on the Settings page. A token is shown once and never stored.
+With a local `identity.jwks`, admins can issue agent tokens on the Connect page, and list, renew and revoke them on the Settings page. A token is shown once and never stored. New tokens last a week by default, and the Tokens page warns when one is within three days of expiring, so a renewal is never a surprise.
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /cx/v1/admin/console/connect` | Whether tokens can be issued here, plus issuer and audience |
-| `POST /cx/v1/admin/console/tokens` | Issue: `subject`, `groups` (up to 20), `act`, `ttl_hours` (1 to 8760, default 720; 0 never expires) |
+| `POST /cx/v1/admin/console/tokens` | Issue: `subject`, `groups` (up to 20), `act`, `ttl_hours` (1 to 8760, default 168, a week; 0 never expires), `rate_per_minute` |
 | `GET /cx/v1/admin/console/tokens` | List issued tokens: `active`, `expired` or `revoked` |
 | `POST /cx/v1/admin/console/tokens/{id}/revoke` | Refuse the token from its next request |
 | `POST /cx/v1/admin/console/tokens/{id}/renew` | Issue a replacement (`ttl_hours`, as on issue) and revoke the old one |

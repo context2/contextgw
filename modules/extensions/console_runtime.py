@@ -204,7 +204,10 @@ def console_agents(ctx: Context, p, req) -> dict:
             newest = sorted(chunks, key=lambda c: c.metadata.get("last_updated", ""), reverse=True)
             owners.append({"user": user, "memories": [
                 {"memory_id": c.chunk_id, "content": guard(c.text, ctx.guardrails)[0],
-                 "importance": c.metadata.get("importance", 0.5), "last_updated": c.metadata.get("last_updated")}
+                 "importance": c.metadata.get("importance", 0.5), "last_updated": c.metadata.get("last_updated"),
+                 "last_accessed": c.metadata.get("accessed"), "hits": c.metadata.get("hits", 0),
+                 "origin": c.metadata.get("origin", "remember"), "pinned": bool(c.metadata.get("pinned")),
+                 "source_turn": guard(c.metadata.get("source_turn") or "", ctx.guardrails)[0] or None}
                 for c in newest]})
         out.append({"agent": agent, "usage": ctx.limiter.usage(agent), "owners": owners,
                     "source": "idp" if agent in provisioned else None,
@@ -225,6 +228,22 @@ class ForgetMemories(rq.Request):
         if not self.memory_id and not self.agent:
             raise ValueError("name a memory, or the agent whose memories to forget")
         return self
+
+
+class PinMemory(rq.Request):
+    memory_id: str
+    pinned: bool = True
+
+
+@operation(PinMemory)
+def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
+    """Pin a memory so it never fades or expires, or let it age again."""
+    ctx.require_admin(p)
+    chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id)
+    if not chunks:
+        raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
+    ctx.memories.pin(chunks, req.pinned)
+    return {"memory_id": req.memory_id, "pinned": req.pinned}
 
 
 @operation(ForgetMemories)
@@ -305,7 +324,7 @@ def conformance(ctx: Context, base_url: str, token: str) -> dict:
     restricted = None
     if ctx.cfg.jwks and "://" not in ctx.cfg.jwks and Path(ctx.cfg.jwks).exists():
         restricted = identity.mint(Path(ctx.cfg.jwks).parent, "conformance-restricted", aud=ctx.cfg.audience,
-                                   iss=ctx.cfg.issuer, ttl=600)
+                                   iss=ctx.cfg.issuer, ttl=600, reg=identity.registry(ctx.cfg))
     checks = run(base_url, token, restricted)
     return {"url": base_url, "passed": all(c.passed for c in checks), "isolation": restricted is not None,
             "checks": [{"name": c.name, "level": c.level, "passed": c.passed, "detail": c.detail} for c in checks]}

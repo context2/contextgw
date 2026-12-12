@@ -12,13 +12,13 @@ def test_health_is_public_and_openapi_is_served(client):
     assert {"/cx/v1/search", "/cx/v1/spaces", "/cx/v1/documents/{document_id}"} <= set(paths)
 
 
-def test_liveness_and_readiness(client):
+def test_liveness_and_readiness(client, needs_services):
     assert client.get("/cx/v1/health/live").json() == {"status": "ok"}
     ready = client.get("/cx/v1/health/ready")
     assert ready.status_code == 200 and ready.json()["components"]["postgres"] == "ok"
 
 
-def test_not_ready_while_a_database_is_down(cfg, monkeypatch):
+def test_not_ready_while_a_database_is_down(cfg, monkeypatch, needs_services):
     monkeypatch.setattr(QdrantIndex, "ping", lambda self: "unavailable")
     with TestClient(build_app(cfg)) as c:
         ready = c.get("/cx/v1/health/ready")

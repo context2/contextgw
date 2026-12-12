@@ -42,6 +42,7 @@ first run), `admin: [group:admins]` and no spaces. Everything else takes the def
 | `audience` | required in an `identity` block | Expected `aud` claim. The shipped file uses `cx` |
 | `jwks` | `auto` | A JWKS URL, a local key file, or `auto` to discover it from the issuer (OpenID Connect Discovery, then RFC 8414). The shipped file uses `.cx/jwks.json` |
 | `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
+| `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `contextgw_tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
 
 If the whole block is omitted, the built-in development identity is used.
 
@@ -71,6 +72,7 @@ A local key set is for development. Anyone who can read its private key can mint
 | `rate_per_minute` | `0` | Requests per minute per agent, sliding window; `0` disables |
 | `user_rate_per_minute` | `0` | Requests per minute per user across agents; `0` disables |
 | `rate_store` | `$VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
+| `token_rate_per_minute` | `0` | Requests per minute for each token issued here, sliding window; a token's own limit (`cx token --rate`) wins; `0` disables |
 | `tokens_per_day` | `0` | Returned tokens per agent per day; `0` disables |
 | `agent_tokens_per_day` | `{}` | Agent name to its own `tokens_per_day`, over the one above; `0` is no limit. The console's Agents page sets these |
 | `cache_ttl` | `0` | Seconds to cache search results, keyed by request and caller grants; any sync or ingest change clears it |
@@ -101,6 +103,7 @@ A local key set is for development. Anyone who can read its private key can mint
 | `memory_capture` | `explicit` | `auto`: `augment` keeps worthwhile user turns without a `remember` call |
 | `memory_min_importance` | `0` | Adds and updates rated below this (0 to 1) are not stored |
 | `memory_half_life_days` | `0` | Unused memories fade by this half-life and are pruned once faded; `0` turns decay off |
+| `memory_token_budget` | `0` | Tokens of memories `augment` adds, up to ten; `0` adds the five most relevant |
 | `webhook_secret` | none | HMAC key that enables `POST /cx/v1/hooks/{space_id}`, for example `env:WEBHOOK_SECRET` |
 | `golden` | `examples/eval/golden.yaml` | Golden question set for `cx eval` and `cx train` |
 

@@ -152,6 +152,7 @@ class Install(rq.Request):
 
 
 NAME = r"^[A-Za-z0-9._@-]{1,128}$"  # a token's subject, user or group
+DEFAULT_HOURS = 168  # a week: short enough that a leaked token ages out, with renewal for those that stay
 INDEFINITE = 100 * 8760  # hours a token asked for with no expiry lasts, since every token carries one
 Hours = Annotated[int, Field(ge=0, le=8760)]  # how long a new token lasts, up to a year; 0 for no expiry
 
@@ -160,7 +161,8 @@ class TokenRequest(rq.Request):
     subject: str = Field(pattern=NAME)  # who the token is for: an agent's name
     groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
     act: str | None = Field(None, pattern=NAME)  # the user the agent acts for, if any
-    ttl_hours: Hours = 720
+    ttl_hours: Hours = DEFAULT_HOURS
+    rate_per_minute: int | None = Field(None, ge=1, le=100_000)  # this token's own requests per minute
     scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:spaces", "cx:admin", "cx:*"]] = Field(
         default_factory=list, max_length=6)
     org: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")  # the one organization the token belongs to
@@ -171,7 +173,7 @@ class TokenRef(rq.Request):
 
 
 class Lifetime(rq.Request):
-    ttl_hours: Hours = 720
+    ttl_hours: Hours = DEFAULT_HOURS
 
 
 class TokenRenewal(TokenRef, Lifetime):
@@ -445,7 +447,8 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
         raise ContextgwError("not_found", f"organization '{org}' not found")
     if not idp.enabled(ctx.cfg):  # with an identity provider connected, new agent tokens come from it
         if local_keys(ctx.cfg):
-            return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org)
+            return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org,
+                          rate=req.rate_per_minute)
         raise ContextgwError("invalid_request", "this gateway verifies tokens from your identity provider; issue them "
                              "there, or set identity.provider so the console can (IDENTITY.md)")
     if req.act:
@@ -457,18 +460,19 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
-           scopes: list[str] = (), org: str | None = None):
+           scopes: list[str] = (), org: str | None = None, rate: int | None = None):
     ttl = (ttl_hours or INDEFINITE) * 3600
     token, jti = identity.issue(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
-                                iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, org=org)
+                                iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, org=org, rate=rate,
+                                reg=identity.registry(ctx.cfg))
     return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl, "org": org}
 
 
-def _issued(ctx: Context) -> Path:
+def _issued(ctx: Context):
     if not local_keys(ctx.cfg):
         raise ContextgwError("invalid_request",
                              "this gateway verifies tokens from your identity provider; manage them there")
-    return Path(ctx.cfg.jwks).parent
+    return identity.registry(ctx.cfg)
 
 
 @operation(rq.Empty)
@@ -520,7 +524,7 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     if entry["revoked_at"]:
         raise ContextgwError("invalid_request", "a revoked token cannot be renewed; issue a new one")
     made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id,
-                  scopes=entry.get("scopes", []), org=entry.get("org"))  # a renewal never widens a limited token
+                  scopes=entry.get("scopes", []), org=entry.get("org"), rate=entry.get("rate"))  # never widens a token
     identity.revoke(_issued(ctx), req.id)
     return made
 
@@ -646,7 +650,7 @@ class AgentGrant(rq.Request):
     agent: str = Field(pattern=NAME)
     groups: list[Annotated[str, Field(pattern=NAME)]] = Field(default_factory=list, max_length=20)
     scopes: list[Scope] = Field(default_factory=list, max_length=6)  # none: search, read and write
-    ttl_hours: Hours = 720  # for a token issued here
+    ttl_hours: Hours = DEFAULT_HOURS  # for a token issued here
 
 
 DEFAULT_PERMISSIONS = ["cx:search", "cx:read", "cx:write"]  # what a token with no permissions set may do
@@ -1192,6 +1196,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/traces/{trace_id}")
     def trace(p: P, trace_id: str):
         return runtime.console_trace(ctx, p, {"trace_id": trace_id})
+
+    @api.post("/memories/pin")
+    def pin_memory(p: P, req: runtime.PinMemory):
+        return runtime.console_pin_memory(ctx, p, req)
 
     @api.post("/memories/forget")
     def forget(p: P, req: runtime.ForgetMemories):

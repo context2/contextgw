@@ -148,13 +148,14 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
           scope: Annotated[list[str] | None,
                            typer.Option(help="cx:search|read|write|spaces|admin|*, repeatable")] = None,
           org: Annotated[str | None, typer.Option(help="organization the token belongs to; default root")] = None,
-          signed: Annotated[bool, typer.Option("--jwt", help="a signed JWT, for gateways that verify it")] = False):
+          signed: Annotated[bool, typer.Option("--jwt", help="a signed JWT, for gateways that verify it")] = False,
+          rate: Annotated[int | None, typer.Option(help="this token's requests per minute")] = None):
     """Issue a token: short and opaque (cx_...), or with --jwt a signed JWT (local key set only)."""
     cfg = state["cfg"]
     if "://" in cfg.jwks:
         sys.exit("token minting needs a local JWKS file (identity.jwks)")
     print(security.mint(Path(cfg.jwks).parent, sub, groups=group or [], act=act, aud=cfg.audience, iss=cfg.issuer,
-                        ttl=ttl, scopes=scope or [], org=org, signed=signed))
+                        ttl=ttl, scopes=scope or [], org=org, signed=signed, rate=rate, reg=security.registry(cfg)))
 
 
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)

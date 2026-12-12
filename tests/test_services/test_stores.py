@@ -161,7 +161,7 @@ def test_hashes_documents_and_entity_links(store):
     assert store.linked(["a"], [["group:x"]], {"team:sre"}) == {"d2"}
 
 
-def test_versions_share_content_rows(cfg):
+def test_versions_share_content_rows(cfg, needs_services):
     import sqlalchemy as sa
 
     store = open_store(cfg)
@@ -191,7 +191,7 @@ def test_versions_keep_vectors_in_step(store):
     assert ids(store.search("", vector, ["a"], PUBLIC, {}, 5)) == ["c1"]  # the frozen version still has its vector
 
 
-def test_a_failed_vector_write_rolls_the_rows_back(store, monkeypatch):
+def test_a_failed_vector_write_rolls_the_rows_back(store, monkeypatch, needs_services):
     def down(points):
         raise ConnectionError("qdrant is down")
 
@@ -201,18 +201,18 @@ def test_a_failed_vector_write_rolls_the_rows_back(store, monkeypatch):
     assert store.chunks(["a"], PUBLIC) == []
 
 
-def test_health_reports_both_databases(store):
+def test_health_reports_both_databases(store, needs_services):
     assert {name: state() for name, state in store.components.items()} == {"postgres": "ok", "qdrant": "ok"}
 
 
-def test_the_store_needs_both_databases(cfg):
+def test_the_store_needs_both_databases(cfg, needs_services):
     with pytest.raises(ValueError, match="set QDRANT_URL"):
         open_store(replace(cfg, qdrant_url=None))
     with pytest.raises(ValueError, match="set DB_DSN and QDRANT_URL"):
         open_store(replace(cfg, dsn=None, qdrant_url=None))
 
 
-def test_check_finds_and_repairs_drift(store):
+def test_check_finds_and_repairs_drift(store, needs_services):
     put(store, chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "a", "deploy payments"))
     put(store, chunk("c3", "d3", "a", "restore backups"))
     embedder = HashEmbedder()
@@ -227,7 +227,7 @@ def test_check_finds_and_repairs_drift(store):
     assert ids(store.search("", vector, ["a"], PUBLIC, {}, 1)) == ["c1"]
 
 
-def test_check_rebuilds_a_lost_collection(store):
+def test_check_rebuilds_a_lost_collection(store, needs_services):
     put(store, chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "b", "deploy payments", read=["g"]))
     store.index.drop()
     store.index.ready = False
