@@ -42,7 +42,7 @@ first run), `admin: [group:admins]` and no spaces. Everything else takes the def
 | `audience` | required in an `identity` block | Expected `aud` claim. The shipped file uses `cx` |
 | `jwks` | `auto` | A JWKS URL, a local key file, or `auto` to discover it from the issuer (OpenID Connect Discovery, then RFC 8414). The shipped file uses `.cx/jwks.json` |
 | `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
-| `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `contextgw_tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
+| `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
 
 If the whole block is omitted, the built-in development identity is used.
 
