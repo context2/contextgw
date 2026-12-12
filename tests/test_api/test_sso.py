@@ -31,8 +31,8 @@ def sign_in(c, provider, next="/console/audit", **claims):
 
 
 ALICE = {"sub": "u-alice", "email": "alice@example.com", "email_verified": True, "name": "Alice",
-         "groups": ["platform"]}
-BOB = {"sub": "u-bob", "email": "bob@example.com", "email_verified": True, "name": "Bob", "groups": ["eng"]}
+         "roles": ["platform"]}
+BOB = {"sub": "u-bob", "email": "bob@example.com", "email_verified": True, "name": "Bob", "roles": ["eng"]}
 
 
 def test_login_sends_the_person_to_the_provider_with_pkce_state_and_nonce(cfg, dist, spec, provider):
@@ -89,8 +89,8 @@ def test_a_session_token_is_refused_once_signed_out_even_if_kept(cfg, dist, spec
 @pytest.mark.parametrize("claims, rules, reason", [
     ({**BOB, "email": "bob@evil.com"}, {"allowed_domains": ["example.com"]}, "domain"),
     ({**BOB, "email_verified": False}, {"allowed_domains": ["example.com"]}, "domain"),
-    ({**BOB, "groups": ["sales"]}, {"require_groups": ["eng", "platform"]}, "group"),
-    ({**BOB, "groups": ["sales"]}, {"mode": "deny"}, "not-allowed"),
+    ({**BOB, "roles": ["sales"]}, {"require_roles": ["eng", "platform"]}, "group"),
+    ({**BOB, "roles": ["sales"]}, {"mode": "deny"}, "not-allowed"),
 ])
 def test_people_the_rules_refuse_get_no_session_and_an_audit_record(cfg, dist, spec, provider, claims, rules, reason):
     with client(cfg, dist, {**spec, "roles": {}, "access": rules}) as c:
@@ -108,7 +108,7 @@ def test_the_allowed_domain_passes_a_verified_email(cfg, dist, spec, provider):
 
 def test_approval_mode_holds_an_unmapped_person_until_an_admin_approves(cfg, dist, spec, provider):
     rules = {"mode": "approval"}
-    carol = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "groups": ["sales"]}
+    carol = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "roles": ["sales"]}
     with client(cfg, dist, {**spec, "access": rules}) as c:
         r = sign_in(c, provider, **carol)
         assert r.headers["location"] == "/console/pending?reason=pending"
@@ -138,7 +138,7 @@ def test_bootstrap_admins_are_admins_before_any_role_mapping(cfg, dist, spec, pr
 
 
 def test_groups_missing_from_the_id_token_are_read_from_userinfo(cfg, dist, spec, provider):
-    provider.unsigned_groups = True
+    provider.unsigned_roles = True
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **ALICE)
         assert c.get("/cx/v1/console/me").json()["admin"] is True
@@ -253,3 +253,69 @@ def test_a_login_cookie_that_expired_or_was_changed_is_refused(cfg):
     assert sso.unseal(cfg, value)["state"] == "s"
     assert sso.unseal(cfg, value[:-2] + "xx") is None
     assert sso.unseal(cfg, sso.seal(cfg, {"state": "s", "exp": time.time() - 1})) is None
+
+
+def backchannel(c, token):
+    return c.post("/console/backchannel-logout", data={"logout_token": token})
+
+
+def test_a_back_channel_logout_ends_that_persons_sessions_only(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as alice, client(cfg, dist, spec) as phone, client(cfg, dist, spec) as bob:
+        for c, who in ((alice, ALICE), (phone, ALICE), (bob, BOB)):
+            sign_in(c, provider, **who)
+        assert backchannel(alice, provider.logout_token("u-alice")).status_code == 200
+        assert alice.get("/cx/v1/console/me").status_code == 401 and phone.get("/cx/v1/console/me").status_code == 401
+        assert bob.get("/cx/v1/console/me").status_code == 200  # someone else's session is theirs
+        assert backchannel(alice, provider.logout_token("u-nobody")).status_code == 200  # nothing to end is no error
+    records = [json.loads(line) for line in Path(cfg.audit).read_text().splitlines()]
+    assert any(r["op"] == "sso_backchannel_logout" and r["agent"] == "u-alice" for r in records)
+
+
+@pytest.mark.parametrize("over", [
+    {"events": {}}, {"nonce": "n"}, {"aud": "another-app"}, {"iat": 1}, {"sub": None}, {"events": None}])
+def test_a_logout_token_that_is_not_one_ends_nothing(cfg, dist, spec, provider, over):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        sub = over.pop("sub", "u-alice")
+        assert backchannel(c, provider.logout_token(sub, **over)).status_code == 400
+        assert c.get("/cx/v1/console/me").status_code == 200
+
+
+def test_a_logout_token_is_used_once_and_must_be_signed_by_the_provider(cfg, dist, spec, provider):
+    other = type(provider)()
+    try:
+        with client(cfg, dist, spec) as c:
+            sign_in(c, provider, **ALICE)
+            forged = other.logout_token("u-alice", iss=provider.url, aud="console")
+            assert backchannel(c, forged).status_code == 400 and c.get("/cx/v1/console/me").status_code == 200
+            token = provider.logout_token("u-alice")
+            assert backchannel(c, token).status_code == 200
+            sign_in(c, provider, **ALICE)
+            assert backchannel(c, token).status_code == 400  # replayed
+            assert c.get("/cx/v1/console/me").status_code == 200
+    finally:
+        other.close()
+
+
+def test_back_channel_logout_is_off_without_sso(cfg, dist):
+    with app_for(cfg, dist) as c:
+        assert backchannel(c, "x").status_code == 400
+
+
+def test_an_auth0_style_provider_signs_people_in(cfg, dist, spec, provider):
+    provider.slash = True  # the issuer ends with a slash
+    auth0 = {**spec, "issuer": provider.issuer, "claims": {"roles": "https://cx.example.com/roles"}}  # a URL, with dots
+    namespaced = {"sub": "auth0|u1", "email": "alice@example.com", "email_verified": True, "name": "Alice",
+                  "https://cx.example.com/roles": ["platform"]}
+    with client(cfg, dist, auth0) as c:
+        assert sign_in(c, provider, **namespaced).headers["location"] == "/console/audit"
+        me = c.get("/cx/v1/console/me").json()
+        assert me["admin"] is True and me["sub"] == "alice@example.com"
+        [person] = table(replace(cfg, sso=auth0), "users").all().values()
+        assert person["roles"] == ["platform"] and person["sub"] == "auth0|u1"
+
+
+def test_a_claim_is_found_by_its_exact_name_before_a_dotted_path():
+    assert sso.claim({"https://x.example/roles": ["a"]}, "https://x.example/roles") == ["a"]
+    assert sso.claim({"realm_access": {"roles": ["b"]}}, "realm_access.roles") == ["b"]
+    assert sso.claim({"a": 1}, "a.b") is None

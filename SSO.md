@@ -1,0 +1,151 @@
+# Single sign-on
+
+People sign in to the Context Gateway console with an OpenID Connect application at your identity provider (Auth0,
+Keycloak, Entra ID, Okta, Asgardeo or any compliant provider). The console has no password and no token field. Agents
+keep using tokens the gateway issues, so the provider is only for people.
+
+```
+person ── console ──► /console/login ──► your provider (its login page)
+                                              │
+person ◄── session cookie ◄── /console/callback ◄──┘   the gateway checks the ID token, then issues its own session
+```
+
+The gateway signs a person in with the authorization code flow and PKCE, checks the provider's ID token (signature,
+issuer, audience, expiry, nonce), and issues a session of its own: a revocable token in an `HttpOnly` cookie. The
+provider's tokens are not kept, and the API never accepts them. A person is known by the provider and their `sub`,
+never by email, and is created the first time they sign in.
+
+## Roles
+
+The provider tells the gateway a person's **roles**. Two things come from them:
+
+- **What they may read and write.** Each role is a `group:<role>` grant, so a space that lists `group:engineering` is
+  readable by anyone with the role `engineering`.
+- **Their gateway role**, `admin` or `user`, from the `roles:` mapping below. An `admin` uses the admin console and
+  the admin API, as the `admin` grants in `values.yaml` define; a `user` gets the smaller console (My access, My
+  memories, My tokens, the Playground).
+
+## Settings
+
+```yaml
+identity:
+  sso:
+    issuer: https://idp.example.com/realms/acme   # exactly the provider's issuer; discovery finds the endpoints
+    client_id: env:SSO_CLIENT_ID
+    client_secret: env:SSO_CLIENT_SECRET          # leave out for a public client (PKCE only)
+    redirect_uri: https://cx.example.com/console/callback   # register this at the provider
+    scopes: [openid, profile, email]              # add your provider's roles scope when it needs one
+    session_ttl: 8h
+    claims:
+      roles: roles                                # the claim with the person's roles: a name, a URL, or a path
+    roles:                                        # provider role to gateway role
+      platform-admins: admin
+      engineering: user
+    admins: [alice@example.com]                   # admins from their first sign-in, by subject or verified email
+    access:
+      allowed_domains: [example.com]              # verified emails only; empty allows any
+      require_roles: []                           # sign in only with one of these roles
+      default_role: user                          # for a person no role mapping names
+      mode: auto                                  # auto | approval | deny
+    console_link: false                           # see "The first sign-in"
+    logout: provider                              # provider | local
+```
+
+| Setting | Meaning |
+|---|---|
+| `issuer` | The provider's issuer, exactly as its metadata says, including a trailing slash if it has one (Auth0 does) |
+| `claims.roles` | Where the roles are in the ID token (or userinfo). A plain name, a URL (Auth0 requires one for custom claims), or a dotted path such as `realm_access.roles` |
+| `roles` | Maps a provider role to `admin` or `user`. A person with several takes the highest |
+| `admins` | Subjects or verified emails that are admins from the first sign-in, before any mapping exists |
+| `access.mode` | `auto`: anyone who passes the rules is let in. `approval`: a person no role names waits for an admin to approve them on the Users page. `deny`: only people already known, or named by a role |
+| `access.allowed_domains` | Email domains allowed. The provider must say the email is verified |
+| `access.require_roles` | A person with none of these is refused |
+| `session_ttl` | How long a session lasts: `8h`, `30m`, `1d`, or a number of hours |
+| `logout` | `provider` also signs the person out at the provider when it has an end session endpoint |
+
+Roles are read again at every sign-in, so removing a role at the provider takes effect when the session ends. An admin
+can also change a person's role on the **Users** page, which beats the mapping until cleared.
+
+## Auth0
+
+1. **Create the application.** Applications, Create Application, **Regular Web Application**. On its Settings tab copy
+   the Domain, Client ID and Client Secret.
+2. **Register the URLs.**
+   - Allowed Callback URLs: `https://cx.example.com/console/callback`
+   - Allowed Logout URLs: `https://cx.example.com/console/signed-out`
+   - If your plan has OpenID Connect Back-Channel Logout, set its URI to `https://cx.example.com/console/backchannel-logout`.
+3. **Create the roles** under User Management, Roles (for example `platform-admins` and `engineering`), and assign them
+   to people.
+4. **Put the roles in the ID token.** Auth0 leaves them out and only accepts custom claims named by a URL. Under
+   Actions, Library, build a custom action on the Login flow, then drag it into the flow:
+
+   ```js
+   exports.onExecutePostLogin = async (event, api) => {
+     api.idToken.setCustomClaim("https://cx.example.com/roles", event.authorization?.roles ?? []);
+   };
+   ```
+5. **Tell the gateway.**
+
+   ```yaml
+   identity:
+     sso:
+       issuer: https://YOUR-TENANT.us.auth0.com/     # note the trailing slash
+       client_id: env:SSO_CLIENT_ID
+       client_secret: env:SSO_CLIENT_SECRET
+       redirect_uri: https://cx.example.com/console/callback
+       claims:
+         roles: https://cx.example.com/roles
+       roles:
+         platform-admins: admin
+         engineering: user
+       access:
+         allowed_domains: [example.com]
+   ```
+
+An Auth0 database account is `email_verified: false` until the person verifies it; with `allowed_domains` set they are
+refused until then. Social logins are usually verified.
+
+## Other providers
+
+| Provider | `issuer` | Roles |
+|---|---|---|
+| Keycloak | `https://host/realms/<realm>` | Add a mapper that puts realm roles in the **ID token**, claim name `roles`, or use `claims.roles: realm_access.roles` |
+| Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | Define **app roles** on the application and assign them; they arrive in the `roles` claim. Groups past the overage limit are not in the token, so use app roles |
+| Okta | `https://<org>.okta.com/oauth2/default` | Add a groups claim to the ID token on the authorization server and set `claims.roles` to its name |
+| Asgardeo, WSO2 | `https://api.asgardeo.io/t/<org>/oauth2/token` | Add the roles to the ID token in the application's user attributes |
+
+Any provider that publishes `/.well-known/openid-configuration` and puts the person's roles in the ID token or userinfo
+works the same way.
+
+:::note
+The sign-in flow is tested against a stand-in provider that behaves like Auth0 (an issuer with a trailing slash and a
+URL-named roles claim) and like a plain one. It has not been run against a live Auth0, Keycloak, Entra ID or Okta tenant.
+:::
+
+## The first sign-in
+
+`cx console-link` prints a single-use link that signs one admin in (five minutes, stored as a hash, audited). Run it on
+the host: `docker exec contextgw cx console-link`, or `kubectl exec ... -- cx console-link`. It works while
+`identity.sso` is not set, so a new install can reach the console and then set it up. Once `identity.sso` is set it is
+refused unless `console_link: true`, which is for an outage of the provider. List your own email under `admins` and the
+first sign-in needs no link at all.
+
+## Several replicas
+
+Set `identity.token_registry: postgres`. People, sessions, authorization codes and the rest then live in PostgreSQL and
+are shared. The login state travels in a signed cookie, so the callback can reach any replica.
+
+## When it does not work
+
+| You see | It means |
+|---|---|
+| "Sign in is unavailable: not set up" | `identity.sso` is missing or has no `issuer` |
+| "The identity provider cannot be reached" | The gateway cannot fetch `issuer` + `/.well-known/openid-configuration`, or its `issuer` field differs from the setting (a trailing slash) |
+| "You cannot sign in: token" | The ID token failed a check: audience is not the client id, the signature does not match the provider's keys, or the nonce is wrong |
+| "You cannot sign in: domain" | The email is outside `allowed_domains`, or the provider says it is not verified |
+| "You cannot sign in: group" | The person has none of `access.require_roles`. Check the roles claim name |
+| "You cannot sign in: not-allowed" | `mode: deny`, and no role names the person |
+| Signed in, but not an admin | The roles claim is empty, or none maps to `admin` in `roles:`. Check `claims.roles` against what the provider puts in the ID token |
+| Back to the provider in a loop | The redirect URI at the provider differs from `redirect_uri`, or the cookie is blocked |
+
+Every refusal is in the audit log as `sso_denied` with its reason.

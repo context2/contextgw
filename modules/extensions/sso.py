@@ -89,7 +89,9 @@ def safe_next(target: str | None) -> str:
 
 
 def claim(claims: dict, path: str | None):
-    """A claim by name or dotted path (`realm_access.roles`)."""
+    """A claim by its exact name (Auth0's are URLs, with dots), else by a dotted path (`realm_access.roles`)."""
+    if path in claims:
+        return claims[path]
     value = claims
     for part in (path or "").split("."):
         value = value.get(part) if isinstance(value, dict) else None
@@ -107,18 +109,18 @@ def group(name: str) -> str:
 
 
 def decide(spec: dict, existing: dict | None, sub: str, email: str | None, verified: bool,
-           groups: list[str]) -> tuple[str, str | None, str]:
+           roles: list[str]) -> tuple[str, str | None, str]:
     """What a sign-in gets, as (status, role, reason): from the access rules, the role mapping and what is known."""
     access, mode = spec.get("access") or {}, (spec.get("access") or {}).get("mode", "auto")
     domains = [d.lower() for d in access.get("allowed_domains") or []]
     if domains and not (email and verified and email.rsplit("@", 1)[-1].lower() in domains):
         return "denied", None, "domain"
-    if (need := {group(g) for g in access.get("require_groups") or []}) and not need & {group(g) for g in groups}:
+    if (need := {group(g) for g in access.get("require_roles") or []}) and not need & {group(g) for g in roles}:
         return "denied", None, "group"
     if existing and existing.get("status") == "disabled":
         return "denied", None, "disabled"
     mapping = {group(k): v for k, v in (spec.get("roles") or {}).items()}
-    mapped = [mapping[g] for g in map(group, groups) if g in mapping and mapping[g] in ROLES]
+    mapped = [mapping[g] for g in map(group, roles) if g in mapping and mapping[g] in ROLES]
     admins = {a.lower() for a in spec.get("admins") or []}
     if sub.lower() in admins or (verified and email and email.lower() in admins):
         mapped.append("admin")
@@ -143,13 +145,23 @@ def session(ctx: Context, subject: str, groups: list[str], role: str, ttl: int, 
     return token
 
 
-def person(existing: dict | None, issuer: str, claims: dict, names: dict, groups: list[str], role: str | None,
+def person(existing: dict | None, issuer: str, claims: dict, names: dict, roles: list[str], role: str | None,
            status: str) -> dict:
     """What the gateway keeps of a person: what the provider said at their last sign-in, and its own decisions."""
     kept = {k: existing[k] for k in ("created_at", "role_override") if existing and existing.get(k)}
     return {"iss": issuer, "sub": claims["sub"], "email": claims.get(names.get("email", "email")),
-            "name": claims.get(names.get("name", "name")), "groups": groups, "role": role, "status": status,
+            "name": claims.get(names.get("name", "name")), "roles": roles, "role": role, "status": status,
             "created_at": int(time.time()), "last_login_at": int(time.time())} | kept
+
+
+def end_sessions(ctx: Context, uid: str) -> int:
+    """End every console session a person has; their personal and app tokens are theirs to revoke."""
+    registry, ended = identity.registry(ctx.cfg), 0
+    for jti, entry in registry.all().items():
+        if entry.get("kind") == "session" and entry.get("user") == uid and not entry["revoked_at"]:
+            identity.revoke(registry, jti)
+            ended += 1
+    return ended
 
 
 def admin_groups(cfg: Config) -> list[str]:
@@ -186,7 +198,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
 
     cfg = ctx.cfg
     spec = settings(cfg)
-    users, links = table(cfg, "users"), table(cfg, "console_links")
+    users, links, seen = table(cfg, "users"), table(cfg, "console_links"), table(cfg, "sso_logouts")
     if spec and not identity.registry(cfg):
         log.error("identity.sso needs the gateway's own key set (identity.jwks as a file) to issue sessions: off")
         spec = None
@@ -261,6 +273,28 @@ def mount(app: FastAPI, ctx: Context) -> None:
             return claims
         raise error
 
+    def logout_claims(token: str) -> dict:
+        """A logout token from the provider, checked as the specification asks: signed, ours, an event and no nonce."""
+        found = meta()
+        kid = jwt.get_unverified_header(token).get("kid")
+        error: Exception = jwt.InvalidTokenError("no key")
+        for key in identity._keys(found.get("jwks_uri"), kid, spec["issuer"]):
+            try:
+                claims = jwt.decode(token, key, algorithms=identity.ALGORITHMS, audience=spec["client_id"],
+                                    issuer=found.get("issuer") or spec["issuer"],
+                                    options={"require": ["iat", "jti", "events"]})
+            except jwt.InvalidSignatureError as e:
+                error = e
+                continue
+            if "http://schemas.openid.net/event/backchannel-logout" not in (claims.get("events") or {}):
+                raise jwt.InvalidTokenError("not a logout event")
+            if "nonce" in claims or not claims.get("sub"):
+                raise jwt.InvalidTokenError("a logout token has no nonce and names a subject")
+            if abs(time.time() - claims["iat"]) > 600:
+                raise jwt.InvalidTokenError("too old")
+            return claims
+        raise error
+
     @app.get("/console/callback", include_in_schema=False)
     def callback(r: Request, code: str | None = None, state: str | None = None, error: str | None = None):
         if not spec:
@@ -273,7 +307,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             got = exchange(r, code, began["verifier"])
             claims = verified(got["id_token"], began["nonce"])
             info = {}
-            if (not claim(claims, (spec.get("claims") or {}).get("groups", "groups")) or not claims.get("email")) \
+            if (not claim(claims, (spec.get("claims") or {}).get("roles", "roles")) or not claims.get("email")) \
                     and found_userinfo(got):
                 info = userinfo(got)
         except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
@@ -284,21 +318,21 @@ def mount(app: FastAPI, ctx: Context) -> None:
         names = spec.get("claims") or {}
         subject, issuer = claims["sub"], found_issuer(spec)
         email, uid = merged.get(names.get("email", "email")), user_id(issuer, claims["sub"])
-        groups = listed(claim(merged, names.get("groups", "groups")))
+        roles = listed(claim(merged, names.get("roles", "roles")))
         existing = users.get(uid)
         status, role, reason = decide(spec, existing, subject, email, merged.get("email_verified", True) is not False,
-                                      groups)
+                                      roles)
         who = email or subject
         if status == "denied":
             audit("sso_denied", who, reason)
             return stop("denied", reason)
-        record = person(existing, issuer, merged, names, groups, role, status)
+        record = person(existing, issuer, merged, names, roles, role, status)
         users.put(uid, record)
         if status == "pending":
             audit("sso_pending", who)
             return stop("pending", reason)
         ttl = seconds(spec.get("session_ttl"), 8 * 3600)
-        token = session(ctx, who, [g.removeprefix("group:") for g in map(group, groups)]
+        token = session(ctx, who, [g.removeprefix("group:") for g in map(group, roles)]
                         + (admin_groups(cfg) if role == "admin" else []), role, ttl,
                         {"user": uid, "email": email, "name": record["name"]})
         audit("sso_login", who)
@@ -330,6 +364,25 @@ def mount(app: FastAPI, ctx: Context) -> None:
         return {"sub": p.agent, "email": entry.get("email"), "name": entry.get("name"), "groups": list(p.groups),
                 "role": entry.get("role"), "admin": identity.is_admin(p, cfg.admin), "jti": p.token,
                 "expires_at": entry["expires_at"], "sso": bool(spec)}
+
+    @app.post("/console/backchannel-logout", include_in_schema=False)
+    async def backchannel(r: Request):
+        """OpenID Connect Back-Channel Logout: the provider says a person signed out, so their sessions end here."""
+        if not spec:
+            return JSONResponse({"error": "invalid_request"}, status_code=400)
+        form = urllib.parse.parse_qs((await r.body()).decode(errors="replace"))
+        try:
+            claims = logout_claims(form.get("logout_token", [""])[0])
+        except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
+            log.warning("back-channel logout refused: %s", type(e).__name__)
+            return JSONResponse({"error": "invalid_request"}, status_code=400, headers={"Cache-Control": "no-store"})
+        if not seen.put_if_absent(claims["jti"], {"expires_at": time.time() + 3600}):
+            return JSONResponse({"error": "invalid_request", "error_description": "replayed"}, status_code=400)
+        for uid, person in users.all().items():
+            if person.get("iss") == found_issuer(spec) and person.get("sub") == claims.get("sub"):
+                end_sessions(ctx, uid)
+        audit("sso_backchannel_logout", claims.get("sub", "unknown"))
+        return Response(status_code=200, headers={"Cache-Control": "no-store"})
 
     @app.post("/cx/v1/console/logout", include_in_schema=False)
     def logout(r: Request):

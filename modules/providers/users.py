@@ -52,6 +52,15 @@ class FileTable:
             self._save(entries)
             return entries[key]
 
+    def put_if_absent(self, key: str, entry: dict) -> bool:
+        """Add an entry unless the key is taken: whether this was the first time."""
+        with _writing:
+            entries = self.all()
+            if key in entries:
+                return False
+            self._save({**entries, key: entry})
+            return True
+
     def take(self, key: str) -> dict | None:
         """Remove an entry and return it: the one chance to use a single-use item."""
         with _writing:
@@ -95,6 +104,11 @@ class SqlTable:
             entry = row[0] | fields
             conn.execute(sa.update(self.table).where(self.table.c.key == key).values(entry=entry))
             return entry
+
+    def put_if_absent(self, key: str, entry: dict) -> bool:
+        with self.engine.begin() as conn:
+            return conn.execute(insert(self.table).values(key=key, entry=entry).on_conflict_do_nothing(
+                index_elements=["key"]).returning(self.table.c.key)).first() is not None
 
     def take(self, key: str) -> dict | None:
         with self.engine.begin() as conn:

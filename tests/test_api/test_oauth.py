@@ -17,7 +17,7 @@ from .test_sso import ALICE, BOB, MARK, client, sign_in
 dist = test_console.dist
 REDIRECT = "http://127.0.0.1:33418/callback"
 ROLES = {"group:platform": "admin", "engineering": "user"}
-ENGINEER = {**BOB, "groups": ["engineering"]}
+ENGINEER = {**BOB, "roles": ["engineering"]}
 VERIFIER = "v" * 64
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
 
