@@ -25,6 +25,8 @@ identity:
 
 Run these from the repository root. Each extends the `provider` service of `deploy/compose.yaml` (the image, with Valkey, NATS and OPA inside) and runs `postgres` and `qdrant` beside it. Create the local key set first, for example with `cx token dev-assistant`; the stack mounts `.cx/jwks.json` into `/data/jwks.json`.
 
+These gateways verify the token's signature, so mint tokens for them with `cx token <agent> --jwt`. The default `cx_` token is opaque and only the gateway can check it.
+
 ### agentgateway
 
 ```bash

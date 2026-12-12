@@ -183,10 +183,10 @@ const ROUTES: [string, RegExp, Handler][] = [
     state.rates[String(b.agent)] = (b.rate_per_minute as number | null) ?? null;
     return { agent: b.agent, usage: {} };
   }],
-  ['PUT', /^\/admin\/console\/agents\/grant$/, (b) => ({ agent: b.agent, token: 'cxdemo.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl', id: 'tok-new', expires_in: 86400, revoked: ['tok-1a7f'], updated: 0 })],
+  ['PUT', /^\/admin\/console\/agents\/grant$/, (b) => ({ agent: b.agent, token: 'cx_QZz1h9tIJltHmzDFzwuf96tN5NR9zFxy', id: 'tok-new', expires_in: 86400, revoked: ['tok-1a7f'], updated: 0 })],
   ['PUT', /^\/admin\/console\/agents\/space$/, (b) => b],
   ['GET', /^\/admin\/console\/tokens$/, () => ({ managed: true, tokens: TOKENS, identity_provider: 'Asgardeo' })],
-  ['POST', /^\/admin\/console\/tokens$/, (b) => ({ token: 'cxdemo.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl', id: 'tok-demo', subject: b.subject, groups: b.groups, act: null, expires_in: 86400 })],
+  ['POST', /^\/admin\/console\/tokens$/, (b) => ({ token: 'cx_QZz1h9tIJltHmzDFzwuf96tN5NR9zFxy', id: 'tok-demo', subject: b.subject, groups: b.groups, act: null, expires_in: 86400 })],
   ['POST', /^\/admin\/console\/tokens\/([^/]+)\/(revoke|renew)$/, (_, m) => ({ id: m[1], status: 'revoked', token: 'cxdemo.renewed', subject: 'claude', expires_in: 86400 })],
   ['GET', /^\/admin\/console\/connect$/, () => ({ mint: true, through: 'gateway', issuer: 'https://dev.local', audience: 'cx' })],
   ['GET', /^\/admin\/console\/guardrails$/, () => ({

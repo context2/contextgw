@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `memory_min_importance` drops minor memories, and `memory_half_life_days` makes unused memories fade and be pruned while recalled ones are reinforced.
 - Memory recalls use the result cache, which every memory write clears.
 
+### Changed
+- Tokens issued by `cx token` and the console are short and opaque (`cx_` and 32 characters, 35 in all) instead of a 588-character JWT. Only the token's hash is stored, in `tokens.json`. Earlier JWTs keep working, and `cx token --jwt` issues a signed JWT for AI gateways that verify the signature.
+
 ### Fixed
 - The Recent activity list on the Overview page spreads its rows over the card, so a tall chart beside it no longer leaves empty space below.
 

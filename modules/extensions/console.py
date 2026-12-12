@@ -15,7 +15,6 @@ from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 
-import jwt
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -460,9 +459,8 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
            scopes: list[str] = (), org: str | None = None):
     ttl = (ttl_hours or INDEFINITE) * 3600
-    token = identity.mint(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
-                          iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, org=org)
-    jti = jwt.decode(token, options={"verify_signature": False})["jti"]  # our own token, just signed
+    token, jti = identity.issue(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
+                                iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, org=org)
     return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl, "org": org}
 
 
@@ -482,7 +480,7 @@ def console_tokens(ctx: Context, p, req) -> dict:
         return {"managed": False, "tokens": []}
     now = time.time()
     home = ctx.cfg.default_org
-    listed = [{"id": jti, **entry, "org": entry.get("org") or home,
+    listed = [{"id": jti, **{k: v for k, v in entry.items() if k != "hash"}, "org": entry.get("org") or home,
                "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
               for jti, entry in identity.tokens(_issued(ctx)).items()] if local else []
     listed += [{"id": uid, "subject": e["agent"], "groups": e.get("groups", []), "scopes": e.get("scopes", []),
@@ -919,7 +917,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         ctx.require_admin(who)
         response.set_cookie(COOKIE, req.token, httponly=True, samesite="strict", path="/cx/v1",
                             secure=request.url.scheme == "https")
-        return jwt.decode(req.token, options={"verify_signature": False})
+        return identity.claims_of(req.token, ctx.cfg)
 
     @app.delete("/console/session", include_in_schema=False, status_code=204)
     def sign_out(response: Response):

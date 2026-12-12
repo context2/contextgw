@@ -18,6 +18,18 @@ Run the commands below from the repository root, after:
 python3 -m venv .venv && .venv/bin/pip install -e .
 ```
 
+## Token format
+
+Tokens issued here are short and opaque, like an API key:
+
+```text
+cx_QZz1h9tIJltHmzDFzwuf96tN5NR9zFxy
+```
+
+They are `cx_` and 32 random characters. The gateway keeps only the token's SHA-256 hash in `tokens.json` beside the key set, together with its subject, groups, scopes, user, organization and expiry, so a revoked or expired token is refused on its next request. Tokens from an [identity provider](identity-provider.md) stay signed JWTs and are checked as before, and JWTs this gateway issued earlier keep working until they expire.
+
+With more than one replica, the registry must be shared: issue and revoke take effect on another replica when `tokens.json` reaches it (a few seconds with `BLOB_URL`). Use an identity provider for production.
+
 ## Admin token for the console
 
 ```bash
@@ -79,6 +91,7 @@ shows each agent's. Scopes only narrow: space grants and document access lists s
 | `--act <user>` | The end user the agent acts for |
 | `--scope <scope>` | Limit what the token can do; repeatable |
 | `--ttl <seconds>` | Lifetime; default `3600` |
+| `--jwt` | A signed JWT instead of a short token, for [AI gateways](../userguide/ai-gateways.md) that verify the signature |
 
 When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
 
@@ -107,4 +120,4 @@ With a local `identity.jwks`, admins can issue agent tokens on the Connect page,
 | `POST /cx/v1/admin/console/tokens/{id}/revoke` | Refuse the token from its next request |
 | `POST /cx/v1/admin/console/tokens/{id}/renew` | Issue a replacement (`ttl_hours`, as on issue) and revoke the old one |
 
-These calls are admin-only and audited. Tokens minted locally (CLI or console) are recorded by id in `tokens.json` beside the key set, never the token itself. Agents the console created at your identity provider are recorded in `idp-agents.json` beside the audit log, and renew and revoke the same way. Revoke any other identity provider token at the provider.
+These calls are admin-only and audited. Tokens issued locally (CLI or console) are recorded in `tokens.json` beside the key set by id and hash, never the token itself. Agents the console created at your identity provider are recorded in `idp-agents.json` beside the audit log, and renew and revoke the same way. Revoke any other identity provider token at the provider.

@@ -265,3 +265,48 @@ async def test_mcp_ignores_identity_headers(server_url, auth):  # noqa: F811
     async with mcp(server_url, {**SPOOF, **auth("random-bot")}) as c:
         spaces = (await c.call_tool("list_spaces", {})).structured_content["spaces"]
         assert [s["space_id"] for s in spaces] == ["company"]
+
+
+def test_issued_tokens_are_short_and_opaque(cfg, token):
+    secret = token("dev-assistant", groups=["engineering"])
+    assert secret.startswith("cx_") and len(secret) == 35 and "." not in secret
+    p = authenticate(f"Bearer {secret}", cfg)
+    assert (p.agent, p.user, p.groups) == ("dev-assistant", None, ("group:engineering",))
+    assert secret != token("dev-assistant", groups=["engineering"])
+
+
+def test_issued_tokens_are_stored_only_as_a_hash(cfg, token):
+    secret = token("dev-assistant")
+    registry = (Path(cfg.jwks).parent / "tokens.json").read_text()
+    assert secret not in registry and hashlib.sha256(secret.encode()).hexdigest() in registry
+
+
+def test_issued_tokens_carry_the_user_and_scopes(cfg, token):
+    p = authenticate(f"Bearer {token('dev-assistant', act='alice', scopes=['cx:search', 'other'])}", cfg)
+    assert (p.agent, p.user, p.scopes) == ("dev-assistant", "alice", ("cx:search",))
+
+
+def test_issued_tokens_are_refused_when_unknown_expired_revoked_or_for_another_audience(cfg, token):
+    from contextgw.guardrails import identity
+    assert "unknown token" in rejected(cfg, "cx_" + "A" * 32)
+    assert "expired" in rejected(cfg, token("dev-assistant", ttl=-5))
+    assert "audience" in rejected(cfg, token("dev-assistant", aud="someone-else"))
+    secret = token("dev-assistant")
+    authenticate(f"Bearer {secret}", cfg)
+    digest = hashlib.sha256(secret.encode()).hexdigest()
+    [jti] = [j for j, e in identity.tokens(Path(cfg.jwks).parent).items() if e.get("hash") == digest]
+    identity.revoke(Path(cfg.jwks).parent, jti)
+    assert "revoked" in rejected(cfg, secret)
+
+
+def test_the_console_reads_a_tokens_identity_from_the_registry(cfg, token):
+    from contextgw.guardrails import identity
+    claims = identity.claims_of(token("dev-assistant", groups=["engineering"], act="alice"), cfg)
+    assert (claims["sub"], claims["groups"], claims["act"]) == ("dev-assistant", ["engineering"], {"sub": "alice"})
+    assert claims["jti"] and claims["exp"] > time.time()
+
+
+def test_a_signed_jwt_can_still_be_issued_and_is_checked_as_before(cfg, token):
+    signed_token = token("dev-assistant", groups=["engineering"], signed=True)
+    assert signed_token.count(".") == 2 and not signed_token.startswith("cx_")
+    assert authenticate(f"Bearer {signed_token}", cfg).groups == ("group:engineering",)
