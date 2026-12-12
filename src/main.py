@@ -12,6 +12,7 @@ import typer
 from contextgw.core import config
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
+from contextgw.extensions import key_commands
 from contextgw.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
@@ -164,6 +165,9 @@ def console_link(name: Annotated[str, typer.Option(help="who it signs in, as sho
     """Print a single-use URL that signs one admin in to the console, for the first install or when SSO is down."""
     from contextgw.extensions.sso import make_link
     print(make_link(state["cfg"], name, ttl))
+
+
+app.add_typer(key_commands.build(state), name="keys")
 
 
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)

@@ -19,6 +19,7 @@ from joserfc.jwk import RSAKey
 
 from contextgw.core.config import OLD_ISSUER, Config
 from contextgw.core.model import ContextgwError, Principal
+from contextgw.providers import keys
 from contextgw.providers.resilience import CircuitOpen, request
 from contextgw.providers.tokens import FileRegistry, sql_registry
 from contextgw.providers.tokens import revoke as revoke_token
@@ -263,6 +264,8 @@ def claims_of(token: str, cfg: Config) -> dict:
 def ensure_dev_keys(directory: str | Path) -> Path:
     d = Path(directory)
     pem, jwks = d / "private.pem", d / "jwks.json"
+    if (d / keys.META).exists():  # rotated: the first key may be retired, and `cx keys` manages the set
+        return jwks
     if not pem.exists():
         if jwks.exists():  # someone else's verification keys: never replace them with a key pair of our own
             raise ValueError(f"{jwks} has no private.pem beside it, so this gateway cannot sign tokens with it")
@@ -305,7 +308,9 @@ def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str |
     if org:
         claims["org"] = org
     if signed:
-        token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
+        kid, pem = keys.signer(directory)
+        token = jwt.encode(claims, pem, "RS256", headers={"kid": kid})
+        extra = {**(extra or {}), "kid": kid}  # recorded, so retiring a key says how many live tokens it still signs
     record(reg or directory, claims, renews=renews, secret=None if signed else token, rate=rate, extra=extra)
     return token, claims["jti"]
 

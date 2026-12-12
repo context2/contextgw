@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Gateway routes: the chat-completions passthrough, the A2A endpoints and RFC 9728 resource metadata."""
 import asyncio
+from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Request
@@ -12,6 +13,7 @@ from contextgw.api.v1.schemas import AugmentRequest
 from contextgw.core.model import ContextgwError
 from contextgw.extensions import a2a
 from contextgw.guardrails import output
+from contextgw.providers import keys
 from contextgw.services.context import Context
 
 
@@ -78,6 +80,11 @@ def gateway_router(ctx: Context, P) -> APIRouter:
         """Discovery (an RFC 8615 well-known URI): public, and enough to find everything else."""
         caps = ctx.describe()
         return {k: caps[k] for k in ("provider", "rest_base", "bindings", "endpoints")}
+
+    @api.get("/.well-known/jwks.json", include_in_schema=False)
+    def jwks():
+        """The gateway's public signing keys, for an AI gateway in front to verify tokens with."""
+        return JSONResponse(keys.public(Path(cfg.jwks).parent), headers={"Cache-Control": "public, max-age=300"})
 
     @api.get("/.well-known/oauth-protected-resource", include_in_schema=False)
     @api.get("/.well-known/oauth-protected-resource/{path:path}", include_in_schema=False)

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -14,6 +15,7 @@ from contextgw.api.v1.routes import rest_router
 from contextgw.core.config import Config
 from contextgw.db.crud import open_store
 from contextgw.gateway.routes import gateway_router
+from contextgw.providers import keys
 from contextgw.services.context import Context
 from contextgw.services.retrieval.models import load_embedder
 
@@ -31,6 +33,8 @@ def build_app(cfg: Config) -> FastAPI:
     # with the console, a new vector size rebuilds the collection, then re-embedding refills it
     store = open_store(cfg, embedder and embedder.dimensions, replace_mismatch=cfg.console_enabled)
     ctx = Context(cfg, store, embedder)
+    if cfg.jwks and "://" not in cfg.jwks and Path(cfg.jwks).exists():  # the signing key's age shows in health
+        ctx.components["signing key"] = lambda: keys.state(Path(cfg.jwks).parent)
     telemetry.setup(cfg.otlp_endpoint)
     if cfg.console_enabled:  # the console's Overview shows each service the gateway relies on, timed
         from contextgw.services import dependencies
