@@ -6,7 +6,7 @@ Context Gateway validates every token itself (signature, issuer, audience, expir
 
 ## The issuer
 
-The gateway is its own issuer. It signs the tokens its agents use with a key it makes on first use (`.cx/private.pem` and `.cx/jwks.json`), and verifies them with the same key set. Nothing needs configuring: the issuer is named `contextgw` (or the value of `identity.resource`, the gateway's public URL, when you set it), the audience is `cx`, and the keys sit beside `values.yaml`. Set `issuer`, `audience` or `jwks` in an `identity` block only to override them, for example when an AI gateway in front checks them.
+The gateway is its own issuer. It signs the tokens its agents use with a key it makes on first use (`.cx/private.pem` and `.cx/jwks.json`), and verifies them with the same key set. Nothing needs configuring: the issuer is named `contextgw` (or the value of `identity.resource`, the gateway's public URL, when you set it), the audience is `cx`, and the keys sit beside `values.yaml`. Set `issuer`, `audience` or `jwks` (a file) in an `identity` block only to override them, for example when an AI gateway in front checks them.
 
 ```yaml
 identity:
@@ -44,9 +44,9 @@ An example payload for an agent acting for a user:
  "act": {"sub": "alice"}, "groups": ["engineering"], "exp": 1796428800}
 ```
 
-## An identity provider (deprecated)
+## No other issuer
 
-`identity.provider` still trusts a second issuer (`issuer`, `jwks`, optionally `audience`) beside the gateway's own, and a warning is logged at startup. It goes in 0.6.0: the gateway then accepts only its own tokens, and people sign in through an OpenID Connect application instead (see the SSO plan in the issue tracker). Creating agents at a provider (`client_id`, `client_secret`, `owner` and the rest) is already removed: agents are created here, with `cx token` or the console's Connect page.
+The gateway accepts only its own tokens. `identity.provider`, and `identity.jwks` as a URL or `auto`, stop startup with a message that says so. Agents that had tokens at an identity provider are issued new ones here (`cx token`, or the console's Connect page); their groups, scopes and organization are in the token, so they carry over. People sign in through [single sign-on](console.md#sign-in), and MCP clients sign people in through the gateway, which is an OAuth authorization server.
 
 ## Admins
 

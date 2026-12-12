@@ -21,12 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cx console-link` prints a single-use link (five minutes, hashed at rest, audited) that signs one admin in, for the first install and for an outage of the provider.
 
 ### Removed
+- A second trusted issuer: `identity.provider` and a remote `identity.jwks` (a URL, or `auto`) now stop startup with a message that says why. The gateway accepts only its own tokens; agents get new ones from `cx token` or the console, and keep their groups, scopes and organization.
 - Signing in to the console by pasting a token: the token field, `POST /console/session` and the token sign-in docs. Tokens still work at every API endpoint.
 - Creating agents at an identity provider (the Agents API and app-native sign-in) and everything around it in the console: the provider branch of Connect, provider agents in Tokens and Agents, and the provider badge. Agents are created in the gateway.
 - The "Signed Token Verification" entry on the Guardrails page: signature, issuer, audience and expiry are always checked, and it was not a setting.
 
-### Deprecated
-- `identity.provider`, which still trusts a second issuer's tokens and now logs a warning at startup. The gateway accepts only its own tokens from 0.6.0.
 
 ## [0.5.2] - 2026-12-12
 

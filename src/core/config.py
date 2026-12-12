@@ -1,7 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Configuration: one YAML file declares the spaces (who may read and write, where documents come from)."""
 
-import logging
 import os
 from contextlib import suppress
 from dataclasses import dataclass, field, fields
@@ -46,7 +45,6 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
-    identity_provider: dict | None = None  # an IdP trusted beside the issuer, and the app agents sign in through
     orgs: dict[str, Org] = field(default_factory=lambda: {ROOT: Org(ROOT, ROOT)})  # organizations; root always exists
     default_org: str = ROOT  # where a token without an org claim, and a new space, belong
     audit: str = ".contextgw/audit.jsonl"
@@ -229,15 +227,14 @@ def load(path: str | os.PathLike | None = None) -> Config:
     given |= {key: os.environ[name] for key, name in ENV.items() if os.environ.get(name)}
 
     identity = raw.get("identity") or {}  # the gateway's own issuer, audience and keys need no setting
-    jwks = identity.get("jwks", "auto" if "issuer" in identity else LOCAL_KEYS)  # an issuer named: its keys, found
-    if jwks != "auto":
-        jwks = file(jwks)
-    if identity.get("provider"):
-        logging.getLogger("contextgw").warning("identity.provider is deprecated: the gateway will accept only its own "
-                                               "tokens from 0.6.0 (see IDENTITY.md)")
+    if "provider" in identity:
+        raise ConfigError("identity.provider is no longer supported: the gateway accepts only its own tokens. Remove "
+                          "it, issue agent tokens with `cx token` or the console, and sign people in with identity.sso")
+    jwks = identity.get("jwks", LOCAL_KEYS)
+    if jwks == "auto" or "://" in str(jwks):
+        raise ConfigError("identity.jwks must be a file: the gateway signs its own tokens (omit it for the default)")
     cfg = Config(spaces, identity.get("issuer") or identity.get("resource") or ISSUER, identity.get("audience", "cx"),
-                 jwks, identity.get("resource"),
-                 identity_provider=identity.get("provider"), orgs=orgs,
+                 file(jwks), identity.get("resource"), orgs=orgs,
                  token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):

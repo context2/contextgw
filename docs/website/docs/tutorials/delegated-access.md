@@ -135,4 +135,4 @@ Each record names the agent, user, operation, spaces, document IDs and policy de
 
 ## In production
 
-Your identity provider issues the delegated token, typically through RFC 8693 token exchange, with the user in `act.sub`. `cx` validates the signature, issuer, audience and expiry itself, even behind a gateway. Identity comes only from the signed token, never from request headers. See [Identity provider](../administrator/identity-provider.md) and [Policy](../administrator/policy.md).
+The gateway issues the delegated token (`cx token <agent> --act <user>`, or the console's Connect page), with the user in `act.sub`. `cx` validates the signature, issuer, audience and expiry itself, even behind a gateway. Identity comes only from the signed token, never from request headers. See [Identity provider](../administrator/identity-provider.md) and [Policy](../administrator/policy.md).

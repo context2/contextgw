@@ -185,7 +185,6 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/console\/dependencies$/, () => ({ interval: 30, checked_at: iso(20_000), dependencies: [
     { id: 'postgres', name: 'PostgreSQL', kind: 'Store', status: 'ok', ms: 3, p95: 7, error: null, slow_ms: 300 },
     { id: 'qdrant', name: 'Qdrant', kind: 'Vectors', status: 'ok', ms: 5, p95: 11, error: null, slow_ms: 300 },
-    { id: 'idp', name: 'Identity', kind: 'Key set', status: 'ok', ms: 48, p95: 90, error: null, slow_ms: 800 },
     { id: 'opa', name: 'OPA', kind: 'Policy', status: 'slow', ms: 340, p95: 420, error: null, slow_ms: 300 },
   ] })],
   ['GET', /^\/admin\/console\/agents$/, agentsView],
