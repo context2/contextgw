@@ -84,7 +84,7 @@ jobs:
       - run: make console-lint
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
-      - name: Every page at desktop and phone width, light and dark: no script error, no sideways scroll, no serious accessibility violation
+      - name: Every console page at desktop and phone width, light and dark, with no script error, sideways scroll or serious accessibility violation
         run: make console-smoke PWFLAGS=--with-deps
 
   image:
