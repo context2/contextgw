@@ -8,4 +8,5 @@ description = "Fake secrets the redaction guardrails are tested and demonstrated
 paths = [
   '''examples/knowledge/company/legacy-billing\.md''',
   '''tests/test_security/.*\.py''',
+  '''tests/test_services/test_memory_golden\.py''',
 ]
