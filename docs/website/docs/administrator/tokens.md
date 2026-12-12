@@ -2,7 +2,7 @@
 title: Tokens
 ---
 
-Every call to Context Gateway, and every console sign-in, needs a bearer token. For local development, the gateway signs tokens with its own key set. A production deployment should take OAuth 2.0 tokens from your [identity provider](identity-provider.md).
+Every call to Context Gateway, and every console sign-in, needs a bearer token. For local development, the gateway signs tokens with its own key set. See [Identity](identity-provider.md) for the issuer and its keys.
 
 ## Local key set
 
@@ -26,7 +26,7 @@ Tokens issued here are short and opaque, like an API key:
 cx_QZz1h9tIJltHmzDFzwuf96tN5NR9zFxy
 ```
 
-They are `cx_` and 32 random characters. The gateway keeps only the token's SHA-256 hash in `tokens.json` beside the key set, together with its subject, groups, scopes, user, organization and expiry, so a revoked or expired token is refused on its next request. Tokens from an [identity provider](identity-provider.md) stay signed JWTs and are checked as before, and JWTs this gateway issued earlier keep working until they expire.
+They are `cx_` and 32 random characters. The gateway keeps only the token's SHA-256 hash in `tokens.json` beside the key set, together with its subject, groups, scopes, user, organization and expiry, so a revoked or expired token is refused on its next request. JWTs this gateway issued earlier keep working until they expire.
 
 With more than one replica, the registry must be shared. Set `identity.token_registry: postgres` and the registry is a `contextgw_tokens` table in your PostgreSQL instead of `tokens.json`: an issue, a revoke or a use is then seen by every replica at once. Tokens already in `tokens.json` are imported the first time it is used. With the default `file` registry, a change reaches another replica when `tokens.json` does (a few seconds with `BLOB_URL`). Use an identity provider for production.
 

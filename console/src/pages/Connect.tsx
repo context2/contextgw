@@ -10,7 +10,7 @@ import { A2AMark } from '../ui/A2AMark';
 import { LifetimeField } from '../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 
-type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null; source?: 'idp' };
+type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null };
 const BELOW = ['label', 'input', 'description', 'error'] as const;
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
 
@@ -20,7 +20,7 @@ const WAYS = [
 ];
 
 export default function Connect() {
-  const info = useApi<{ mint: boolean; through: 'gateway' | 'idp' | null; issuer: string; audience: string }>('/admin/console/connect');
+  const info = useApi<{ mint: boolean; issuer: string; audience: string }>('/admin/console/connect');
   const [issued, setIssued] = useState<Issued | null>(null);
   const origin = window.location.origin;
 
@@ -35,11 +35,11 @@ export default function Connect() {
       }>
       <Section title="Issue a token" description="Who the agent is, and what it may do. Its name and groups decide which spaces it may read.">
         {info.error ? <ErrorBlock error={info.error} /> : !info.data ? null : info.data.mint ? (
-          <TokenForm onIssued={setIssued} issued={issued} viaIdp={info.data.through === 'idp'} />
+          <TokenForm onIssued={setIssued} issued={issued} />
         ) : (
           <Text size="sm">
-            Tokens come from your identity provider. Each needs issuer <Code>{info.data.issuer}</Code> and audience <Code>{info.data.audience}</Code>.
-            To issue them here, give the gateway its application's client under <Code>identity.provider</Code> (see IDENTITY.md).
+            This gateway has no key set of its own to sign tokens with, so it cannot issue them here. Point <Code>identity.jwks</Code> at a
+            key set made by this gateway, or run <Code>cx token</Code> on the host.
           </Text>
         )}
       </Section>
@@ -65,7 +65,7 @@ const PRESETS: { label: string; scopes: string[] }[] = [
 ];
 
 // Issuing a token on one page: who the agent is, what it may do, then the token itself, shown once
-function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void; issued: Issued | null; viaIdp: boolean }) {
+function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued: Issued | null }) {
   const [done, setDone] = useState(false);
   const [subject, setSubject] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
@@ -89,7 +89,7 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
     if (!ready) return;
     setBusy(true);
     const made = await notify(api<Issued>('/admin/console/tokens', 'POST',
-      { subject, groups, act: viaIdp ? null : act || null, ttl_hours: Number(hours), scopes, rate_per_minute: viaIdp || tokenRate === '' ? null : tokenRate }), `Issued a token for ${subject}`);
+      { subject, groups, act: act || null, ttl_hours: Number(hours), scopes, rate_per_minute: tokenRate === '' ? null : tokenRate }), `Issued a token for ${subject}`);
     if (made && (tokens !== '' || rate !== '')) {
       await api('/admin/console/agents/limit', 'PUT', { agent: subject, tokens_per_day: tokens === '' ? null : tokens, rate_per_minute: rate === '' ? null : rate }).catch(() => undefined);
     }
@@ -125,25 +125,14 @@ function TokenForm({ onIssued, issued, viaIdp }: { onIssued: (t: Issued) => void
             <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
               description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
               onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
-            {!viaIdp && (
-              <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
-                description="It then sees only what both may read" error={tried && problems.act}
-                onChange={(e) => setAct(e.currentTarget.value.trim())} />
-            )}
-            {!viaIdp && (
-              <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Renew it before it expires" />
-            )}
-            {!viaIdp && (
-              <NumberInput label="This token's requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's token limit"
-                min={1} value={tokenRate} description="Throttles this token alone, not the agent"
-                onChange={(v) => setTokenRate(v === '' ? '' : Number(v))} />
-            )}
+            <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
+              description="It then sees only what both may read" error={tried && problems.act}
+              onChange={(e) => setAct(e.currentTarget.value.trim())} />
+            <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Renew it before it expires" />
+            <NumberInput label="This token's requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's token limit"
+              min={1} value={tokenRate} description="Throttles this token alone, not the agent"
+              onChange={(v) => setTokenRate(v === '' ? '' : Number(v))} />
           </SimpleGrid>
-          {viaIdp && (
-            <Text size="xs" c="dimmed">
-              Issued by your identity provider: the agent is created as an agent identity there, and the provider sets how long its token lasts.
-            </Text>
-          )}
         </Stack>
       </section>
       <section className="form-block">

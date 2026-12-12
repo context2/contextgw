@@ -19,7 +19,7 @@ from contextgw.db.models import configure
 from contextgw.extensions import telemetry
 from contextgw.extensions.console_spaces import read_file, save_setting
 from contextgw.guardrails import audit as audit_log
-from contextgw.guardrails import identity, idp
+from contextgw.guardrails import identity
 from contextgw.guardrails.content import guard
 from contextgw.guardrails.request import RateLimiter
 from contextgw.providers.cache import open_cache
@@ -193,8 +193,6 @@ def console_agents(ctx: Context, p, req) -> dict:
         if not org or owner[0] in seen:  # memories carry no organization: they follow the agent that holds them
             held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
     agents = seen | {agent for agent, _ in held}
-    live = idp.agents(ctx.cfg).values() if idp.trusted(ctx.cfg) else []  # agents still at the identity provider
-    provisioned = {e["agent"] for e in live if not e["revoked_at"]}
     out = []
     for agent in sorted(agents):
         owners = []
@@ -210,11 +208,10 @@ def console_agents(ctx: Context, p, req) -> dict:
                  "source_turn": guard(c.metadata.get("source_turn") or "", ctx.guardrails)[0] or None}
                 for c in newest]})
         out.append({"agent": agent, "usage": ctx.limiter.usage(agent), "owners": owners,
-                    "source": "idp" if agent in provisioned else None,
                     "token_limit": ctx.cfg.agent_tokens_per_day.get(agent),
                     "rate_limit": ctx.cfg.agent_rate_per_minute.get(agent)})
     return {"agents": out, "memory_scope": ctx.cfg.memory_scope, "memory_ttl_days": ctx.cfg.memory_ttl_days,
-            "identity_provider": idp.name(ctx.cfg), "tokens_per_day": ctx.cfg.tokens_per_day,
+            "tokens_per_day": ctx.cfg.tokens_per_day,
             "rate_per_minute": ctx.cfg.rate_per_minute}
 
 

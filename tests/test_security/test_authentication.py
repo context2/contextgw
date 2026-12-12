@@ -388,3 +388,14 @@ def test_tokens_issued_before_the_registry_moved_to_postgres_still_work(cfg, tok
     moved = replace(cfg, token_registry="postgres", dsn=pg_dsn)
     assert authenticate(f"Bearer {secret}", moved).agent == "dev-assistant"
     assert len(identity.tokens(identity.registry(moved))) == 1
+
+
+def test_the_old_default_issuer_name_is_still_accepted(cfg, claims_token):
+    from contextgw.core.config import OLD_ISSUER
+    assert cfg.issuer != OLD_ISSUER
+    assert authenticate(f"Bearer {claims_token(iss=OLD_ISSUER)}", cfg).agent == "dev-assistant"
+
+
+def test_an_issued_token_under_the_old_default_issuer_name_is_still_accepted(cfg, token):
+    from contextgw.core.config import OLD_ISSUER
+    assert authenticate(f"Bearer {token('dev-assistant', iss=OLD_ISSUER)}", cfg).agent == "dev-assistant"

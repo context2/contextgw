@@ -55,8 +55,7 @@ Open `http://localhost:8080/console` and paste the token.
 
 [contextgw.cxt2.xyz/docs](https://contextgw.cxt2.xyz/docs)
 
-To take tokens from your identity provider (Asgardeo, Keycloak, Entra ID, Okta, Auth0 or any OpenID Connect
-provider) instead of the built-in key set, see [IDENTITY.md](IDENTITY.md).
+Tokens are issued and signed by the gateway itself; see [IDENTITY.md](IDENTITY.md).
 
 ## License
 

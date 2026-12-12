@@ -25,7 +25,7 @@ curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"   # 
 | `token revoked` | Issue a new token |
 | `malformed ... claim` | `sub` must be a non-empty string; `groups` and `roles` lists of strings; `act` an object with `sub` |
 
-`cx token` works only with a local `identity.jwks` file. With an identity provider, get tokens from the provider.
+`cx token` works only with a local `identity.jwks` file: the gateway signs its own tokens.
 
 ## Access
 

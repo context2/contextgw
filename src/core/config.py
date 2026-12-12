@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Configuration: one YAML file declares the spaces (who may read and write, where documents come from)."""
 
+import logging
 import os
 from contextlib import suppress
 from dataclasses import dataclass, field, fields
@@ -151,8 +152,10 @@ ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_AP
        "qdrant_collection": "QDRANT_COLLECTION"}
 
 # No configuration file: development sign-in (keys made on first run), no spaces, admins in group admins.
-DEFAULTS = {"identity": {"issuer": "https://dev.local", "audience": "cx", "jwks": ".contextgw/jwks.json"},
-            "admin": ["group:admins"]}
+DEFAULTS = {"admin": ["group:admins"]}
+ISSUER = "contextgw"  # the gateway's own issuer, unless identity.resource names its public URL
+OLD_ISSUER = "https://dev.local"  # what it was called before 0.6.0: tokens issued under it are still accepted
+LOCAL_KEYS = ".contextgw/jwks.json"  # created on first use, next to private.pem
 
 
 class ConfigError(ValueError):
@@ -224,11 +227,15 @@ def load(path: str | os.PathLike | None = None) -> Config:
                 given[prefix + key] = values[key]
     given |= {key: os.environ[name] for key, name in ENV.items() if os.environ.get(name)}
 
-    identity = raw.get("identity") or DEFAULTS["identity"]  # a file's own identity is taken as it is
-    jwks = identity.get("jwks", "auto")
+    identity = raw.get("identity") or {}  # the gateway's own issuer, audience and keys need no setting
+    jwks = identity.get("jwks", "auto" if "issuer" in identity else LOCAL_KEYS)  # an issuer named: its keys, found
     if jwks != "auto":
         jwks = file(jwks)
-    cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"),
+    if identity.get("provider"):
+        logging.getLogger("contextgw").warning("identity.provider is deprecated: the gateway will accept only its own "
+                                               "tokens from 0.6.0 (see IDENTITY.md)")
+    cfg = Config(spaces, identity.get("issuer") or identity.get("resource") or ISSUER, identity.get("audience", "cx"),
+                 jwks, identity.get("resource"),
                  identity_provider=identity.get("provider"), orgs=orgs,
                  token_registry=identity.get("token_registry", "file"), **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",

@@ -19,7 +19,7 @@ def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
     cfg = config.load()
     assert cfg.spaces == {} and cfg.admin == ["group:admins"] and cfg.console_enabled
     jwks = tmp_path / ".contextgw" / "jwks.json"
-    assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("https://dev.local", "cx", jwks)
+    assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("contextgw", "cx", jwks)
 
 
 def test_a_missing_named_file_is_an_error(tmp_path, monkeypatch):
@@ -31,7 +31,7 @@ def test_a_missing_named_file_is_an_error(tmp_path, monkeypatch):
 def test_a_file_without_identity_or_spaces_still_loads(tmp_path):
     (tmp_path / "values.yaml").write_text("limits:\n  rate_per_minute: 5\n")
     cfg = config.load(tmp_path / "values.yaml")
-    assert cfg.spaces == {} and cfg.rate_per_minute == 5 and cfg.issuer == "https://dev.local"
+    assert cfg.spaces == {} and cfg.rate_per_minute == 5 and cfg.issuer == "contextgw"
 
 
 def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch, needs_services):
