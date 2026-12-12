@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The gateway's own issuer is the only one that needs no setting: its default name is `contextgw` (or `identity.resource` when set) instead of `https://dev.local`, the audience is `cx` and the keys are made on first use, so `values.yaml` no longer shows an `identity` block. Tokens issued under `https://dev.local` keep working.
 - `IDENTITY.md` and the identity docs describe the gateway as the one issuer.
+- The PostgreSQL tables are `content`, `members`, `access` and `tokens`, without the `contextgw_` prefix. Existing tables are renamed on the first start with their rows and indexes. Stop old replicas before starting the new version, and give the gateway a schema of its own on a shared database: startup stops with an error if a table of one of these names already exists and is not the gateway's.
 
 ### Removed
 - Creating agents at an identity provider (the Agents API and app-native sign-in) and everything around it in the console: the provider branch of Connect, provider agents in Tokens and Agents, and the provider badge. Agents are created in the gateway.
