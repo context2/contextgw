@@ -53,7 +53,7 @@ def console_users(ctx: Context, p, req) -> dict:
         if e.get("kind") == "session" and not e["revoked_at"] and e["expires_at"] > time.time():
             live[e.get("user")] = live.get(e.get("user"), 0) + 1
     listed = [{"id": uid, "email": u.get("email"), "name": u.get("name"), "sub": u["sub"], "role": u.get("role"),
-               "status": u["status"], "groups": u.get("groups", []), "created_at": u.get("created_at"),
+               "status": u["status"], "roles": u.get("roles", []), "created_at": u.get("created_at"),
                "last_login_at": u.get("last_login_at"), "override": bool(u.get("role_override")),
                "sessions": live.get(uid, 0), "you": uid == _own(ctx, p)} for uid, u in people.items()]
     spec = sso.settings(ctx.cfg) or {}
@@ -156,6 +156,36 @@ def my_token_create(ctx: Context, p, req: MyToken) -> dict:
             "expires_in": req.ttl_hours * 3600}
 
 
+@operation(rq.Empty)
+def my_sessions(ctx: Context, p, req) -> dict:
+    """The signed-in person's live console sessions, with the one in use marked."""
+    uid, now = _session_person(ctx, p), time.time()
+    live = [{"id": jti, "issued_at": e["issued_at"], "expires_at": e["expires_at"],
+             "last_used_at": e.get("last_used_at"), "last_used_from": e.get("last_used_from"),
+             "via": e.get("via", "sso"), "current": jti == p.token}
+            for jti, e in identity.registry(ctx.cfg).all().items()
+            if e.get("kind") == "session" and e.get("user") == uid and not e["revoked_at"] and e["expires_at"] > now]
+    return {"sessions": sorted(live, key=lambda s: s["issued_at"], reverse=True)}
+
+
+class SessionEnd(rq.Request):
+    id: str | None = Field(None, pattern=r"^[\w.\-]{1,128}$")  # none ends every other session
+
+
+@operation(SessionEnd)
+def my_session_end(ctx: Context, p, req: SessionEnd) -> dict:
+    """End one of the signed-in person's sessions, or all the others. The one in use ends by signing out."""
+    uid, registry = _session_person(ctx, p), identity.registry(ctx.cfg)
+    mine = {jti: e for jti, e in registry.all().items() if e.get("kind") == "session" and e.get("user") == uid
+            and not e["revoked_at"] and jti != p.token}
+    if req.id is not None and req.id not in mine:
+        raise ContextgwError("not_found", "no such session, or it is the one in use: sign out to end that one")
+    ended = [req.id] if req.id else list(mine)
+    for jti in ended:
+        identity.revoke(registry, jti)
+    return {"ended": len(ended)}
+
+
 class MyTokenRef(rq.Request):
     id: str = Field(pattern=r"^[\w.\-]{1,128}$")
 
@@ -182,6 +212,18 @@ def mount(app, ctx: Context, P) -> None:
     @app.get("/cx/v1/me/playground", include_in_schema=False)
     def my_info(p: P):
         return playground.my_playground(ctx, p, {})
+
+    @app.get("/cx/v1/me/sessions", include_in_schema=False)
+    def sessions(p: P):
+        return my_sessions(ctx, p, {})
+
+    @app.delete("/cx/v1/me/sessions", include_in_schema=False)
+    def sessions_end_others(p: P):
+        return my_session_end(ctx, p, {})
+
+    @app.delete("/cx/v1/me/sessions/{session_id}", include_in_schema=False)
+    def session_end(p: P, session_id: str):
+        return my_session_end(ctx, p, {"id": session_id})
 
     @app.get("/cx/v1/me/tokens", include_in_schema=False)
     def tokens(p: P):

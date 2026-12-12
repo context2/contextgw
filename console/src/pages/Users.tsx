@@ -10,7 +10,7 @@ import { Loading } from '../ui/Loading';
 
 type Status = 'active' | 'pending' | 'disabled';
 interface Person {
-  id: string; email: string | null; name: string | null; sub: string; role: 'admin' | 'user' | null; status: Status; groups: string[];
+  id: string; email: string | null; name: string | null; sub: string; role: 'admin' | 'user' | null; status: Status; roles: string[];
   created_at: number | null; last_login_at: number | null; override: boolean; sessions: number; you: boolean;
 }
 type Action = 'approve' | 'disable' | 'enable' | 'set_role' | 'sign_out';
@@ -26,7 +26,7 @@ export default function Users() {
   const all = view.data?.people ?? [];
   const shown = all.filter((p) => status === 'all' || p.status === status);
   const list = useListing(shown, {
-    search: (p) => [p.email, p.name, p.sub, ...p.groups],
+    search: (p) => [p.email, p.name, p.sub, ...p.roles],
     sorts: { person: (p) => (p.name ?? p.email ?? p.sub).toLowerCase(), last_login_at: (p) => p.last_login_at ?? 0 },
     sort: ['last_login_at', 'desc'],
   });
@@ -56,7 +56,7 @@ export default function Users() {
     },
     { key: 'role', title: 'Role', render: (p) => <Badge color="gray" variant="light">{p.role === 'admin' ? 'Admin' : 'User'}{p.override ? ', set here' : ''}</Badge> },
     { key: 'status', title: 'Status', render: (p) => <StatusBadge tone={TONE[p.status]}>{LABEL[p.status]}</StatusBadge> },
-    { key: 'groups', title: 'Groups', render: (p) => <Grants value={p.groups} empty="None" /> },
+    { key: 'roles', title: 'Roles', render: (p) => <Grants value={p.roles} empty="None" /> },
     {
       key: 'last_login_at', title: 'Last sign-in', sortable: true,
       render: (p) => (p.last_login_at ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(p.last_login_at)} /></Text> : <Text size="sm" c="dimmed">Never</Text>),
@@ -80,7 +80,7 @@ export default function Users() {
   ];
 
   return (
-    <Page title="Users" description="People who signed in with single sign-on. Roles come from the provider's groups unless you set one here.">
+    <Page title="Users" description="People who signed in with single sign-on. The gateway role comes from the provider's roles unless you set one here.">
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <>
           {!view.data.sso && (
@@ -90,7 +90,7 @@ export default function Users() {
             <Alert color="yellow" variant="light" mb="md">{count('pending')} {count('pending') === 1 ? 'person is' : 'people are'} waiting for approval.</Alert>
           )}
           <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
-            search={list.search} onSearch={list.setSearch} placeholder="Search people, emails or groups"
+            search={list.search} onSearch={list.setSearch} placeholder="Search people, emails or roles"
             empty={{ art: 'tokens', title: 'Nobody has signed in yet', description: 'People appear here the first time they sign in with single sign-on.' }}
             toolbar={(
               <SegmentedControl value={status} onChange={(v) => setStatus(v as 'all' | Status)} aria-label="Status"

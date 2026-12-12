@@ -32,22 +32,22 @@ identity:
     client_id: env:SSO_CLIENT_ID
     client_secret: env:SSO_CLIENT_SECRET          # leave out for a public client (PKCE only)
     redirect_uri: https://cx.example.com/console/callback   # register this at the provider
-    scopes: [openid, profile, email]              # plus your provider's groups scope when it needs one
+    scopes: [openid, profile, email]              # plus your provider's roles scope when it needs one
     session_ttl: 8h
-    claims: {groups: groups}                      # the claim with the person's groups; a path such as realm_access.roles works
-    roles:                                        # provider group to role: admin or user
+    claims: {roles: roles}                        # the claim with the person's roles: a name, a URL (Auth0), or a path such as realm_access.roles
+    roles:                                        # provider role to gateway role: admin or user
       platform-admins: admin
       engineering: user
     admins: [alice@example.com]                   # admins from their first sign-in, by subject or verified email
     access:
       allowed_domains: [example.com]              # verified emails only; empty allows any
-      require_groups: []                          # sign in only with one of these groups
+      require_roles: []                           # sign in only with one of these roles
       default_role: user                          # for a person no role mapping names
       mode: auto                                  # auto | approval (new people wait for an admin) | deny (known people only)
     console_link: false                           # see below
 ```
 
-The gateway signs people in with the authorization code flow and PKCE, checks the provider's ID token (signature, issuer, audience, expiry, nonce), and issues the person a session of its own: a revocable token, `session_ttl` long, in an `HttpOnly` cookie. The provider's tokens are not kept and are never accepted by the API. A person is known by the provider and their `sub`, never by email, and is created the first time they sign in. Their groups and role are read again at every sign-in, so removing someone at the provider ends their access when their session does. A role `admin` makes the person an admin as the `admin` list in `values.yaml` defines it, and the console is for admins; `user` is a person with search, read and write permissions.
+The gateway signs people in with the authorization code flow and PKCE, checks the provider's ID token (signature, issuer, audience, expiry, nonce), and issues the person a session of its own: a revocable token, `session_ttl` long, in an `HttpOnly` cookie. The provider's tokens are not kept and are never accepted by the API. A person is known by the provider and their `sub`, never by email, and is created the first time they sign in. Their roles are read again at every sign-in, so removing someone at the provider ends their access when their session does. A role `admin` makes the person an admin as the `admin` list in `values.yaml` defines it, and the console is for admins; `user` is a person with search, read and write permissions.
 
 Signing out ends the session and, when the provider has an `end_session_endpoint`, signs the person out there too (`logout: local` keeps the provider session). The sign-in people see on the way back is the provider's. The gateway shows a short page only when a sign-in fails (access denied, waiting for approval), after sign-out, and when the provider is not set up or cannot be reached.
 
@@ -55,11 +55,11 @@ With several replicas, set `identity.token_registry: postgres`: people and sessi
 
 ### Users
 
-The **Users** page lists everyone who has signed in: role, status, groups, last sign-in and live sessions. With `access.mode: approval`, new people wait there until an admin approves them (`POST /cx/v1/admin/console/users/action` with `approve`). An admin can also disable or enable a person, set their role (which beats the provider's mapping until cleared), and sign them out everywhere. Disabling, changing a role and signing out end the person's sessions at once, and nobody can disable or demote themselves.
+The **Users** page lists everyone who has signed in: gateway role, status, provider roles, last sign-in and live sessions. With `access.mode: approval`, new people wait there until an admin approves them (`POST /cx/v1/admin/console/users/action` with `approve`). An admin can also disable or enable a person, set their role (which beats the provider's mapping until cleared), and sign them out everywhere. Disabling, changing a role and signing out end the person's sessions at once, and nobody can disable or demote themselves.
 
 ### People who are not admins
 
-A person whose role is `user` gets a smaller console, not the admin one: **My tokens** (below), **My access** (who they are, their groups, the spaces they may read and write), **My memories** (what agents remember about them, each forgettable, or all at once) and the **Playground** as themselves, to search and to ask the language model. The model is asked as the Models page sets it up, with only what that person may read and remember, and they cannot change how it is asked. The same routes are open to anyone with a session: `GET /cx/v1/me`, `GET /cx/v1/me/playground`, `POST /cx/v1/me/ask`, and the REST `search` and `memories` routes every token already has. Every admin endpoint still answers `403` to them; the console hides pages, the gateway decides.
+A person whose role is `user` gets a smaller console, not the admin one: **My tokens** (below), **My access** (who they are, their roles, the spaces they may read and write), **My memories** (what agents remember about them, each forgettable, or all at once) and the **Playground** as themselves, to search and to ask the language model. The model is asked as the Models page sets it up, with only what that person may read and remember, and they cannot change how it is asked. The same routes are open to anyone with a session: `GET /cx/v1/me`, `GET /cx/v1/me/playground`, `POST /cx/v1/me/ask`, and the REST `search` and `memories` routes every token already has. Every admin endpoint still answers `403` to them; the console hides pages, the gateway decides.
 
 ### Personal tokens
 

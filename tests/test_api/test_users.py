@@ -9,8 +9,8 @@ from .test_sso import ADMINS, ALICE, BOB, MARK, client, sign_in
 
 dist, model_server = test_console.dist, test_bindings.model_server  # the fixtures they use
 BASE = "/cx/v1/admin/console"
-CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol", "groups": ["sales"]}
-ENGINEER = {**BOB, "groups": ["engineering"]}
+CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol", "roles": ["sales"]}
+ENGINEER = {**BOB, "roles": ["engineering"]}
 ROLES = {**ADMINS, "engineering": "user"}
 
 
@@ -30,7 +30,7 @@ def test_administrators_see_who_signed_in_with_role_status_and_sessions(cfg, dis
         people = listed(admin)
         assert people["alice@example.com"]["role"] == "admin" and people["alice@example.com"]["you"] is True
         assert people["bob@example.com"]["role"] == "user" and people["bob@example.com"]["sessions"] == 1
-        assert people["bob@example.com"]["status"] == "active" and "engineering" in people["bob@example.com"]["groups"]
+        assert people["bob@example.com"]["status"] == "active" and "engineering" in people["bob@example.com"]["roles"]
         assert bob.get(f"{BASE}/users", headers=MARK).status_code == 403  # a person who is not an admin
 
 
@@ -132,7 +132,7 @@ def issue_mine(c, **more):
 def test_a_person_issues_a_personal_token_that_is_them_with_the_same_groups_or_fewer(cfg, dist, spec, provider):
     spec = {**spec, "roles": ROLES}
     with client(cfg, dist, spec) as bob:
-        sign_in(bob, provider, **{**ENGINEER, "groups": ["engineering", "sales"]})
+        sign_in(bob, provider, **{**ENGINEER, "roles": ["engineering", "sales"]})
         made = issue_mine(bob, groups=["engineering"], ttl_hours=24)
         assert made.status_code == 201 and made.json()["token"].startswith("cx_")
         token = made.json()["token"]
@@ -184,3 +184,29 @@ def test_a_person_holds_a_limited_number_of_personal_tokens(cfg, dist, spec, pro
         for _ in range(console_users.MAX_PERSONAL):
             assert issue_mine(bob).status_code == 201
         assert issue_mine(bob).status_code == 400
+
+
+def test_a_person_lists_and_ends_their_own_other_sessions(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as laptop, client(cfg, dist, spec) as phone, client(cfg, dist, spec) as other:
+        sign_in(laptop, provider, **ENGINEER)
+        sign_in(phone, provider, **ENGINEER)
+        sign_in(other, provider, **{**ENGINEER, "sub": "u-other", "email": "other@example.com"})
+        listed_ = laptop.get("/cx/v1/me/sessions", headers=MARK).json()["sessions"]
+        assert len(listed_) == 2 and [s["current"] for s in listed_].count(True) == 1  # not the other person's
+        current = next(s["id"] for s in listed_ if s["current"])
+        elsewhere = next(s["id"] for s in listed_ if not s["current"])
+        assert laptop.delete(f"/cx/v1/me/sessions/{current}", headers=MARK).status_code == 404  # sign out for that
+        assert other.delete(f"/cx/v1/me/sessions/{elsewhere}", headers=MARK).status_code == 404  # not theirs
+        assert laptop.delete(f"/cx/v1/me/sessions/{elsewhere}", headers=MARK).json()["ended"] == 1
+        assert phone.get("/cx/v1/console/me").status_code == 401 and laptop.get("/cx/v1/console/me").status_code == 200
+
+
+def test_signing_out_everywhere_else_keeps_the_session_in_use(cfg, dist, spec, provider):
+    spec = {**spec, "roles": ROLES}
+    with client(cfg, dist, spec) as laptop, client(cfg, dist, spec) as phone, client(cfg, dist, spec) as tablet:
+        for c in (laptop, phone, tablet):
+            sign_in(c, provider, **ENGINEER)
+        assert laptop.delete("/cx/v1/me/sessions", headers=MARK).json()["ended"] == 2
+        assert laptop.get("/cx/v1/console/me").status_code == 200
+        assert phone.get("/cx/v1/console/me").status_code == 401 and tablet.get("/cx/v1/console/me").status_code == 401

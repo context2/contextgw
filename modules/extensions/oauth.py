@@ -223,7 +223,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def tokens_for(uid: str, person: dict, client: str, scopes: list[str], family: str) -> dict:
         subject = person.get("email") or person["sub"]
         access, _ = identity.issue(
-            Path(cfg.jwks).parent, subject, groups=[g.removeprefix("group:") for g in person.get("groups", [])],
+            Path(cfg.jwks).parent, subject, groups=[g.removeprefix("group:") for g in person.get("roles", [])],
             aud=cfg.audience, iss=cfg.issuer, ttl=ACCESS_SECONDS, scopes=scopes, reg=identity.registry(cfg),
             extra={"kind": "oauth", "user": uid, "client": client, "family": family, "role": "user"})
         renewal = secrets.token_urlsafe(32)

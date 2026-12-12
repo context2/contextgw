@@ -55,7 +55,7 @@ Open the link it prints (single use, five minutes) to sign in to the console.
 
 [contextgw.cxt2.xyz/docs](https://contextgw.cxt2.xyz/docs)
 
-Tokens are issued and signed by the gateway itself; see [IDENTITY.md](IDENTITY.md).
+People sign in with single sign-on (see [SSO.md](SSO.md)); agents use tokens the gateway issues.
 
 ## License
 
