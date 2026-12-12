@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - People sign in to the console with an OpenID Connect application (`identity.sso`): authorization code flow with PKCE, the ID token checked, a session the gateway issues, roles mapped from the provider's groups, allowed domains and required groups, `auto`, `approval` and `deny` modes for new people, bootstrap admins, and logout that ends the session at the provider. The console has no sign-in page of its own: an unsigned-in visitor goes straight to the provider.
+- `cx login`, `cx whoami` and `cx logout` sign in to a gateway from a terminal with a device code (RFC 8628), approved in the browser; the gateway's OAuth metadata advertises the device authorization endpoint.
 - Signing keys can be rotated and retired without a restart: `cx keys list`, `rotate` and `retire` (which counts the live tokens signed with the key and needs `--force` to remove one that has some). The public keys are served at `/.well-known/jwks.json`, key changes are audited, and health shows when the signing key is over 180 days old.
 - A Users page lists who signed in, with approve, disable, enable, set role and sign out everywhere, and sessions end at once when a person is disabled or their role changes.
 - People who are not admins get their own console: My access, My memories and the Playground as themselves (search, and ask the language model as the Models page sets it up). `GET /cx/v1/me`, `GET /cx/v1/me/playground` and `POST /cx/v1/me/ask` serve it.

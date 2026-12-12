@@ -3,6 +3,7 @@ import { Plus, Search } from './icons';
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
 import Authorize from './pages/Authorize';
+import Device from './pages/Device';
 import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
@@ -64,7 +65,8 @@ const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge'
 
 export default function App() {
   const screen = statusKind(window.location.pathname);
-  const consent = /^\/console\/authorize\/?$/.test(window.location.pathname);  // a signed-in person, outside the console's chrome
+  const consent = /^\/console\/(authorize|device)\/?$/.test(window.location.pathname);
+  const device = window.location.pathname.replace(/\/$/, '') === '/console/device';  // a signed-in person, outside the console's chrome
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   useEffect(() => {
     if (screen || consent) return;
@@ -77,7 +79,7 @@ export default function App() {
     if (state === 'out' && !screen && !consent) window.location.assign(`/console/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [state, screen, consent]);
   if (screen) return <Status kind={screen} />;
-  if (consent) return <Authorize />;
+  if (consent) return device ? <Device /> : <Authorize />;
   if (state !== 'in') return null;
   const me = session.claims();
   return <Console admin={me.admin !== false} />;
