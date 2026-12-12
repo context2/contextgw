@@ -22,6 +22,16 @@ Anyone who can read `private.pem`, or run commands where it lives, can mint a to
 
 Outbound TLS trusts the operating system's certificate store, so company CAs and proxies work.
 
+## Signing keys
+
+```bash
+cx keys list                # every key, newest first, with its age and which one signs
+cx keys rotate              # a new key signs from now on; the earlier ones still verify
+cx keys retire <kid>        # remove an old key once its tokens have expired (--force to remove it with live tokens)
+```
+
+`rotate` adds a key to `jwks.json` and makes it the signer; no restart is needed, and tokens signed with earlier keys verify until you retire those. `retire` deletes the key's private half and counts the live tokens that were signed with it. Rotations and retirements are in the audit log. `GET /health` shows `signing key: old (N days)` when the signer is over 180 days old. With several replicas, mount the same key directory on all of them as a secret and rotate there. The public keys are served at `/.well-known/jwks.json` for an AI gateway in front to fetch.
+
 ## Token requirements
 
 - A JWT signed with `RS256`, `RS384`, `RS512`, `ES256`, `ES384` or `PS256`. Unsigned and HMAC tokens are refused.

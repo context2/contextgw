@@ -45,6 +45,23 @@ once), and **Settings, Tokens** lists, renews and revokes them.
 Anyone who can read `private.pem` can mint any token, admin included, so keep it out of images and repositories, and
 give every replica the same key set.
 
+## Signing keys
+
+One private key signs the tokens, so it can be rotated and retired without a restart:
+
+```bash
+cx keys list                # every key, newest first, with its age and which one signs
+cx keys rotate              # a new key signs from now on; the earlier ones still verify
+cx keys retire <kid>        # remove an old key once its tokens have expired
+```
+
+`rotate` adds a key and leaves the old ones in `jwks.json`, so tokens signed before still verify. `retire` removes a key
+and deletes its private half; it says how many live tokens were signed with it and refuses (without `--force`) while
+there are some, and it refuses to retire the key that signs. Both are written to the audit log. The gateway reads the
+key set when it changes, and its health shows `signing key: old (N days)` once the signer is 180 days old. With several
+replicas, mount one key directory (a secret) on all of them and rotate there. The public keys are published at
+`/.well-known/jwks.json`, so an AI gateway in front can fetch them instead of mounting a file.
+
 ## 3. Admins
 
 ```yaml
