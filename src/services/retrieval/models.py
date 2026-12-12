@@ -87,11 +87,7 @@ FALLBACK = {"embedder": (None, "keyword search only"), "reranker": (None, "no re
 
 
 def optional(kind: str, spec, soft: bool = False, **kwargs):
-    """Load an embedder, reranker or tokenizer; when the module it comes from is missing or blocked (an installed
-    module built for another gateway version), start with the built-in fallback and say why, instead of not starting.
-    The console shows the blocked module, and updating it restores the model. With `soft` (models chosen in the
-    console), any failure to load falls back too, such as a model that cannot be downloaded: a choice made in the
-    console never stops the gateway, and the console shows what is running instead."""
+    """Load an embedder, reranker or tokenizer."""
     try:
         return plugins.load(kind, spec, **kwargs)
     except Exception as e:

@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""SharePoint and OneDrive through Microsoft Graph. Each file's own permissions become its access list; a
-file whose permissions cannot be mapped to a grant is skipped, never made public."""
+"""SharePoint and OneDrive through Microsoft Graph."""
 
 import logging
 import urllib.parse
@@ -17,8 +16,7 @@ READABLE = {".md", ".txt", ".html", ".htm", ".csv", ".pdf", ".docx"}
 
 
 class SharePointConnector(TokenConnector):
-    """Files in a SharePoint document library or a OneDrive, through Microsoft Graph. Give one of `drive` (a drive
-    id), `site` (`host:/sites/name`, its default library) or `user` (that user's OneDrive)."""
+    """Files in a SharePoint document library or a OneDrive, through Microsoft Graph."""
 
     name = "sharepoint"
 
@@ -62,8 +60,7 @@ class SharePointConnector(TokenConnector):
             url = page.get("@odata.nextLink")
 
     def _items(self, drive: str) -> Iterator[dict]:
-        """Every file in the drive, or under `path`. A delta query without a token lists a whole drive; delta works
-        only on the root in SharePoint, so a folder is walked through its children instead."""
+        """Every file in the drive, or under `path`."""
         if not self.path:
             yield from self._pages(f"{self.graph}/drives/{drive}/root/delta")
             return

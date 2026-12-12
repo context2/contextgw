@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""AI safety and privacy: secrets and PII redaction, prompt injection, malicious documents, memory
-poisoning, citation and provenance integrity."""
+"""AI safety and privacy: secrets and PII redaction, prompt injection, malicious documents, memory poisoning."""
 import re
 
 import pytest

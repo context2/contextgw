@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Content guardrails on all outgoing content. Secrets (and optionally PII) are redacted; suspected prompt injections
-are flagged, not dropped, so the agent decides."""
+"""Content guardrails on all outgoing content."""
 
 import hashlib
 import re

@@ -6,6 +6,16 @@ const CLAIMS = 'contextgw.console.claims';
 interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
 
 const MARKER = { 'X-CX-Console': '1' };
+const ORG = 'contextgw.console.org';
+
+export const orgChoice = {
+  get: () => (DEMO ? 'root' : localStorage.getItem(ORG) ?? 'root'),
+  set: (id: string) => {
+    localStorage.setItem(ORG, id);
+    window.location.reload();
+  },
+};
+const marked = () => ({ ...MARKER, ...(orgChoice.get() ? { 'X-CX-Org': orgChoice.get() } : {}) });
 export const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
 
 export const session = {
@@ -30,7 +40,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   if (DEMO) return (await import('./demo')).demoApi<T>(path, method, body);
   const res = await fetch(`/cx/v1${path}`, {
     method,
-    headers: { ...MARKER, 'Content-Type': 'application/json' },
+    headers: { ...marked(), 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -41,7 +51,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 
 /** Fetch a file from the API and save it under its name; the console's marker header rides along, as with api(). */
 export async function download(path: string, name: string): Promise<void> {
-  const res = await fetch(`/cx/v1${path}`, { headers: MARKER });
+  const res = await fetch(`/cx/v1${path}`, { headers: marked() });
   if (res.status === 401) session.signOut();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -95,7 +105,7 @@ function connect() {
     if (stream === controller && listeners.size) setTimeout(() => stream === controller && connect(), 3000);
   };
   fetch('/cx/v1/admin/console/events', {
-    headers: { ...MARKER, Accept: 'text/event-stream' },
+    headers: { ...marked(), Accept: 'text/event-stream' },
     signal: controller.signal,
   }).then(async (res) => {
     if (res.status === 401) return session.signOut();

@@ -1,8 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Small int8 ONNX models on the CPU (`onnx` extra): an embedder and a cross-encoder reranker, with no PyTorch.
-
-A model is a Hugging Face repository at a pinned revision (downloaded once into the hub cache; set HF_HOME to choose
-where, and HF_HUB_OFFLINE=1 to never download) or a local folder holding the ONNX file and `tokenizer.json`."""
+"""Small int8 ONNX models on the CPU (`onnx` extra): an embedder and a cross-encoder reranker, with no PyTorch."""
 import math
 from pathlib import Path
 

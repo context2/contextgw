@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The models Context Gateway uses, chosen from the console: the LLM provider, the embedding model, the reranker,
-token counting, and the LLM-backed or built-in steps of indexing and conversation.
-
-The startup configuration only gives their starting values. A choice is saved with the console's other settings and
-outlasts a restart. Everything applies at once except the embedding model, which the store is opened for: a new one
-takes effect when the gateway restarts (the console can restart it), and every space is then re-embedded. Secrets are
-only ever `env:NAME` references."""
+"""The models Context Gateway uses, chosen from the console."""
 
 import importlib.util
 import logging
@@ -202,8 +196,7 @@ def _needs(s: dict) -> None:
 
 
 def _apply(ctx: Context, s: dict) -> bool:
-    """Make settings live, except the embedding model (see the module). Everything that can fail is built first, so a
-    failure changes nothing. True when indexing changed, so spaces should re-index."""
+    """Make settings live, except the embedding model (see the module)."""
     _needs(s)
     trial = replace(ctx.cfg)
     _configure(trial, s)
@@ -273,8 +266,7 @@ def console_restart(ctx: Context, p, req) -> dict:
 # Startup
 
 def preload(cfg: Config) -> None:
-    """Before the gateway builds its models: models chosen in the console replace the starting ones. If they no longer
-    apply, the starting ones stay, so a bad save never stops the gateway."""
+    """Before the gateway builds its models: models chosen in the console replace the starting ones."""
     saved = read_file(cfg.console_spaces_file).get("settings", {}).get(KEY)
     if not saved:
         return
@@ -286,8 +278,7 @@ def preload(cfg: Config) -> None:
 
 
 def reembed(ctx: Context) -> None:
-    """After the embedding model changed: embed every stored chunk again, a whole document at a time, so documents
-    pushed through the API get new vectors too, not only those a sync reads again."""
+    """After the embedding model changed: embed every stored chunk again, a whole document at a time."""
     if not ctx.embedder:
         return
     model, before = ctx.embedder.model_id, setting(ctx, "embedded_with")

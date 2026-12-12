@@ -46,8 +46,7 @@ class GitHubConnector(HttpConnector):
 
 
 class GitHubIssuesConnector(HttpConnector):
-    """Issues, pull requests and discussions of a GitHub repository, each with its comments, updated in the last
-    `days` days (0 for all). A public repository's items get the space's readers; a private repository needs `acl`."""
+    """Issues, pull requests and discussions of a GitHub repository, each with its comments."""
 
     name = "github-issues"
     DISCUSSIONS = """query($owner: String!, $name: String!, $after: String) {

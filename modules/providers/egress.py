@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Egress guard against SSRF: outbound calls never reach link-local or cloud metadata addresses.
-EGRESS_BLOCK_PRIVATE=1 also refuses every non-public address, except the CIDRs listed in EGRESS_ALLOW."""
+"""Egress guard against SSRF: outbound calls never reach link-local or cloud metadata addresses."""
 
 import ipaddress
 import os

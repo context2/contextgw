@@ -1,7 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Agent tokens issued through the identity provider: the console creates each agent as an agent identity there and
-signs it in with its agent ID and secret; that agent's tokens are the agent here, with the groups and scopes given
-in the console, until it is renewed or revoked."""
+"""Agent tokens issued through the identity provider."""
 import base64
 import hashlib
 import json
@@ -23,9 +21,7 @@ AGENT = "urn:scim:wso2:agent:schema"
 
 
 class FakeIdp:
-    """Like Asgardeo: discovery, a JWKS, the SCIM 2.0 Agents API, app-native authentication (authorize with
-    response_mode=direct, then authn) and the token endpoint. An agent's token has `sub` set to its agent id and
-    `aud` and `azp` to the application's client id."""
+    """Like Asgardeo: discovery, a JWKS, the SCIM 2.0 Agents API."""
 
     def __init__(self):
         self.key = RSAKey.generate_key(2048, {"kid": "k1", "use": "sig", "alg": "RS256"})

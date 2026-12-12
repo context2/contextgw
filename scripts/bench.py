@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Store benchmark: seed N synthetic chunks, then time searches, a version copy and an unchanged sync check.
-
-Usage:
-  python scripts/bench.py --chunks 100000 --dsn "$DB_DSN" --qdrant "$QDRANT_URL"
-Each run uses its own schema and collection, dropped afterwards.
-Targets: search p95 under 50 ms at 100k chunks on Postgres; an unchanged sync check under 1 s.
-"""
+"""Store benchmark: seed N synthetic chunks, then time searches, a version copy and an unchanged sync check."""
 import argparse
 import random
 import statistics

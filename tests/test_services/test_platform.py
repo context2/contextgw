@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Platform features: admin views, forced sync, token quotas, the search cache, webhooks, highlights,
-diversity, document summaries and the JSON connector."""
+"""Platform features: admin views, forced sync, token quotas, the search cache, webhooks, highlights, diversity."""
 import hashlib
 import hmac
 import threading

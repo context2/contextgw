@@ -29,8 +29,7 @@ def card(base_url: str) -> dict:
 
 
 def handle_raw(ctx: Context, p: Principal, body: bytes) -> dict | None:
-    """JSON-RPC 2.0 over HTTP: parse errors are -32700, malformed requests -32600, and notifications (no `id`) get no
-    reply. A2A defines no batches, so a batch is an invalid request."""
+    """JSON-RPC 2.0 over HTTP: parse errors are -32700, malformed requests -32600."""
     try:
         rpc = json.loads(body)
     except ValueError:

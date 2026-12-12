@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Request guardrails: per-agent rate limits and daily token quotas (in-process, or shared through Valkey or Redis),
-and webhook signatures (Standard Webhooks, or GitHub's X-Hub-Signature-256)."""
+"""Request guardrails: per-agent rate limits and daily token quotas (in-process, or shared through Valkey or Redis)."""
 
 import base64
 import hashlib
@@ -20,9 +19,7 @@ REQUESTS = RateLimitItemPerDay(10**12)  # never reached: a counter with a one-da
 
 
 class RateLimiter:
-    """Per agent: requests per minute, and returned tokens per day, where `per_agent` sets an agent's own daily
-    tokens and `rate_per_agent` its own requests per minute (0: no limit) over the gateway's. `url` (valkey:// or
-    redis://) shares the counts across replicas."""
+    """Per agent: requests per minute, and returned tokens per day."""
 
     def __init__(self, per_minute: int = 0, url: str | None = None, tokens_per_day: int = 0,
                  user_per_minute: int = 0, per_agent: dict[str, int] | None = None,
@@ -92,9 +89,7 @@ WEBHOOK_TOLERANCE = 300  # seconds a Standard Webhooks timestamp may differ from
 
 
 def verify_webhook(secret: str | None, body: bytes, headers: Mapping[str, str], now: float | None = None) -> bool:
-    """True when `body` is signed with `secret`, either as Standard Webhooks (`webhook-id`, `webhook-timestamp`,
-    `webhook-signature: v1,<base64 HMAC-SHA256 of id.timestamp.body>`; a `whsec_` secret is base64) or GitHub style
-    (`X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of body>`). No secret means webhooks are off."""
+    """True when `body` is signed with `secret`, either as Standard Webhooks."""
     if not secret:
         return False
     h = {k.lower(): v for k, v in headers.items()}

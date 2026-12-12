@@ -8,6 +8,7 @@ import {
   PiArrowUp,
   PiArrowsClockwise,
   PiBracketsCurly,
+  PiBuildings,
   PiCamera,
   PiCaretDown,
   PiCaretLeft,
@@ -87,5 +88,6 @@ export const RefreshCw = icon(PiArrowsClockwise);
 export const RotateCcw = icon(PiArrowCounterClockwise);
 export const Search = icon(PiMagnifyingGlass);
 export const Trash = icon(PiTrash);
+export const Buildings = icon(PiBuildings);
 export const Upload = icon(PiUploadSimple);
 export const X = icon(PiX);

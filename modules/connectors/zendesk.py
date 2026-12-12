@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Zendesk Help Center articles. User segments become access lists through a mapping you give; an article whose
-segments are not mapped is skipped."""
+"""Zendesk Help Center articles. User segments become access lists through a mapping you give."""
 
 import logging
 from collections.abc import Iterator
@@ -12,8 +11,7 @@ log = logging.getLogger("contextgw")
 
 
 class ZendeskConnector(HttpConnector):
-    """Published Help Center articles. Articles visible to everyone get the space's readers; articles limited to user
-    segments get the grants that `segments` maps those segments to, by id or name."""
+    """Published Help Center articles. Articles visible to everyone get the space's readers."""
 
     name = "zendesk"
 

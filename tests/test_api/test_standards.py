@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Open standards on the wire: RFC 9457 problem details, RFC 6750 and RFC 9728 bearer challenges and resource metadata,
-RFC 9110 Retry-After, OpenID Connect Discovery and RFC 8414, Standard Webhooks, JSON-RPC 2.0 and W3C Trace Context."""
+"""Open standards on the wire: RFC 9457 problem details."""
 import base64
 import hashlib
 import hmac

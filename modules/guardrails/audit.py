@@ -40,8 +40,7 @@ _written: dict[str, tuple[int, str]] = {}  # path -> (size after our last append
 
 
 def append(path: str, record: dict) -> str:
-    """Seal and append one record; the caller holds the log's write lock. The last line is remembered, so a write
-    does not read the file back unless something else changed it since (another process, a rotation)."""
+    """Seal and append one record; the caller holds the log's write lock."""
     remembered = _written.get(path)
     try:
         size = os.path.getsize(path)
@@ -57,8 +56,7 @@ def append(path: str, record: dict) -> str:
 
 
 def newest(path: str, block: int = 65536):
-    """The log's lines, newest first, read from the end of the file in blocks and parsed one at a time, so a caller
-    that needs the latest few never reads the rest. Needs no lock: a line still being written is skipped."""
+    """The log's lines, newest first, read from the end of the file in blocks and parsed one at a time."""
     if not os.path.exists(path):
         return
     with open(path, "rb") as f:

@@ -1,8 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Optional NATS (`nats` extra): `cx.ingest` takes pushed changes ({"op": "upsert" | "delete", "space_id", ...}),
-`cx.audit` publishes every audit record. Both speak CloudEvents 1.0 over the NATS protocol binding: audit records go
-out in binary mode (`ce-*` headers, the record as data), and ingest accepts plain JSON, binary or structured mode.
-NATS credentials grant publish rights, so messages carry no caller token."""
+"""Optional NATS (`nats` extra): `cx.ingest` takes pushed changes ({"op"."""
 
 import asyncio
 import json

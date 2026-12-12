@@ -1,7 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The web console (`console.enabled` in values.yaml): the built UI at /console, and admin endpoints for modules and
-guardrails under /cx/v1/admin/console. Every endpoint is an operation, so it is validated, rate-limited, audited and
-admin-only. Installing modules runs pip on this host, so it is off unless `console.allow_install` is set."""
+"""The web console (`console.enabled` in values.yaml)."""
 
 import asyncio
 import importlib
@@ -26,9 +24,10 @@ from pydantic import Field
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Config
-from contextgw.core.model import ContextgwError, Principal
+from contextgw.core.model import ROOT, ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
+from contextgw.extensions import console_orgs as organizations
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
@@ -165,6 +164,7 @@ class TokenRequest(rq.Request):
     ttl_hours: Hours = 720
     scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:spaces", "cx:admin", "cx:*"]] = Field(
         default_factory=list, max_length=6)
+    org: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")  # the one organization the token belongs to
 
 
 class TokenRef(rq.Request):
@@ -225,8 +225,7 @@ def _guard(name: str, title: str, description: str, on: bool, setting: str, alwa
 
 
 def _layers(cfg) -> list[dict]:
-    """The guardrails before content, one layer per stage in request order. Each fails closed; they are set in
-    values.yaml, so the console shows them as they are."""
+    """The guardrails before content, one layer per stage in request order."""
     policy = cfg.policy if isinstance(cfg.policy, dict) else {"type": cfg.policy or "grants"}
     key_source, key_location = security.key_set(cfg.jwks)
     return [
@@ -294,8 +293,7 @@ TEMPLATES = [
 
 
 def _templates(ctx: Context) -> list[dict]:
-    """Each template, ready-made then your own, with the modules it still needs here; one needing none applies as
-    it is."""
+    """Each template, ready-made then your own, with the modules it still needs here."""
     found = []
     for template in [*TEMPLATES, *({**t, "custom": True} for t in spaces.setting(ctx, CUSTOM, []))]:
         missing = sorted({needs("guardrail", g) for g in template["guardrails"]
@@ -317,8 +315,7 @@ def _guardrails(ctx: Context) -> dict:
 
 @operation(rq.Empty)
 def console_modules(ctx: Context, p, req) -> dict:
-    """Every plugin and every marketplace module: what each is, the version installed and the newest that fits, and
-    where it is in use."""
+    """Every plugin and every marketplace module."""
     ctx.require_admin(p)
     used = in_use(ctx.cfg)
     found = []
@@ -422,11 +419,10 @@ def console_connect(ctx: Context, p, req) -> dict:
 
 @operation(rq.Empty)
 def console_grants(ctx: Context, p, req) -> dict:
-    """Grants to suggest when editing access: those spaces and admins already use, and the agents and users seen
-    calling lately. Identities live in tokens, not here, so this is who the gateway has met, not a directory."""
+    """Grants to suggest when editing access: those spaces and admins already use."""
     ctx.require_admin(p)
     found: dict[str, str] = {}
-    for space in ctx.cfg.spaces.values():
+    for space in ctx.spaces_of(p).values():
         for grant in (*space.read, *space.write):
             found.setdefault(grant, "space")
     for grant in ctx.cfg.admin:
@@ -443,30 +439,31 @@ def console_grants(ctx: Context, p, req) -> dict:
 
 @operation(TokenRequest)
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
-    """An agent token: from the identity provider, which gets the agent as an agent identity, when the console
-    creates agents there; else signed with the local key set. The audit record names the operation, never the
-    token."""
+    """An agent token: from the identity provider, which gets the agent as an agent identity."""
     ctx.require_admin(p)
+    org = req.org or ctx.org(p)
+    if org and org not in ctx.cfg.orgs:
+        raise ContextgwError("not_found", f"organization '{org}' not found")
     if not idp.enabled(ctx.cfg):  # with an identity provider connected, new agent tokens come from it
         if local_keys(ctx.cfg):
-            return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes)
+            return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org)
         raise ContextgwError("invalid_request", "this gateway verifies tokens from your identity provider; issue them "
                              "there, or set identity.provider so the console can (IDENTITY.md)")
     if req.act:
         raise ContextgwError("invalid_request", "a token from the identity provider cannot act for a user; issue it "
                              "without one")
-    made = idp.issue(ctx.cfg, req.subject, req.groups, req.scopes)
+    made = idp.issue(ctx.cfg, req.subject, req.groups, req.scopes, org)
     return {"token": made["token"], "expires_in": made["expires_in"], "id": made["agent_id"], "subject": req.subject,
-            "groups": req.groups, "act": None, "source": "idp"}
+            "groups": req.groups, "act": None, "source": "idp", "org": org}
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
-           scopes: list[str] = ()):
+           scopes: list[str] = (), org: str | None = None):
     ttl = (ttl_hours or INDEFINITE) * 3600
     token = identity.mint(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
-                          iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes)
+                          iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, org=org)
     jti = jwt.decode(token, options={"verify_signature": False})["jti"]  # our own token, just signed
-    return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl}
+    return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl, "org": org}
 
 
 def _issued(ctx: Context) -> Path:
@@ -478,20 +475,22 @@ def _issued(ctx: Context) -> Path:
 
 @operation(rq.Empty)
 def console_tokens(ctx: Context, p, req) -> dict:
-    """Every token issued here, with this gateway's key set or for an agent created at the identity provider: who
-    it is for, its access, and whether it still works. Never the token itself, which is shown once, when issued."""
+    """Every token issued here, with this gateway's key set or for an agent created at the identity provider."""
     ctx.require_admin(p)
     local, provider = local_keys(ctx.cfg), idp.trusted(ctx.cfg) is not None
     if not (local or provider):
         return {"managed": False, "tokens": []}
     now = time.time()
-    listed = [{"id": jti, **entry, "status": "revoked" if entry["revoked_at"] else
+    listed = [{"id": jti, **entry, "org": entry.get("org") or ROOT, "status": "revoked" if entry["revoked_at"] else
                "expired" if entry["expires_at"] <= now else "active"}
               for jti, entry in identity.tokens(_issued(ctx)).items()] if local else []
     listed += [{"id": uid, "subject": e["agent"], "groups": e.get("groups", []), "scopes": e.get("scopes", []),
                 "act": None, "issued_at": e["issued_at"], "expires_at": None, "revoked_at": e["revoked_at"],
-                "renews": None, "status": "revoked" if e["revoked_at"] else "active", "source": "idp"}
+                "renews": None, "status": "revoked" if e["revoked_at"] else "active", "source": "idp",
+                "org": e.get("org") or ROOT}
                for uid, e in idp.agents(ctx.cfg).items()] if provider else []
+    if org := ctx.org(p):
+        listed = [t for t in listed if t["org"] == org]
     return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True),
             "identity_provider": idp.name(ctx.cfg)}
 
@@ -510,8 +509,7 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
 
 @operation(TokenRenewal)
 def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
-    """Issue a new token with the same subject, groups and user, and revoke the old one. An agent created at the
-    identity provider gets its new token from there, which sets how long it lasts."""
+    """Issue a new token with the same subject, groups and user, and revoke the old one."""
     ctx.require_admin(p)
     if (provisioned := idp.agents(ctx.cfg).get(req.id)) is not None:
         made = idp.renew(ctx.cfg, req.id)
@@ -523,7 +521,7 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     if entry["revoked_at"]:
         raise ContextgwError("invalid_request", "a revoked token cannot be renewed; issue a new one")
     made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id,
-                  scopes=entry.get("scopes", []))  # a renewal never widens a limited token
+                  scopes=entry.get("scopes", []), org=entry.get("org"))  # a renewal never widens a limited token
     identity.revoke(_issued(ctx), req.id)
     return made
 
@@ -582,12 +580,9 @@ _source = spaces.describe_source
 
 @operation(SpaceRef)
 def console_space(ctx: Context, p, req: SpaceRef) -> dict:
-    """One space for admins: its access rules and sources, versions, last sync and every document (titles, sources
-    and access lists, never content)."""
+    """One space for admins: its access rules and sources, versions, last sync and every document."""
     ctx.require_admin(p)
-    space = ctx.cfg.spaces.get(req.space_id)
-    if space is None:
-        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
+    space = ctx.space(p, req.space_id)
     listed: dict[str, dict] = {}
     for chunk in ctx.store.chunks([space.space_id], []):  # no grant filter: admins see every document
         meta = chunk.metadata
@@ -599,7 +594,7 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     sources = [{"type": "files", "target": space.path}] if space.path else []
     sources += [_source(c) for c in space.connectors]
     own, kept, overridden = spaces.inherited(ctx, space.space_id)
-    return {"space_id": space.space_id, "name": space.name, "description": space.description,
+    return {"space_id": space.space_id, "name": space.name, "description": space.description, "org": space.org,
             "read": space.read, "write": space.write, "chunker": _name(space.chunker), **_chunking(ctx, space),
             "guardrails": [_name(g) for g in space.guardrails], "guardrails_off": list(space.guardrails_off),
             "sources": sources,
@@ -623,7 +618,7 @@ def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
     ctx.require_admin(p)
     who = Principal(req.subject, req.act, tuple(f"group:{g}" for g in req.groups))
     found = []
-    for space_id in ctx.cfg.spaces:
+    for space_id in ctx.spaces_of(p):
         chunks = ctx.store.chunks([space_id], [], document_id=req.document_id)
         if not chunks:
             continue
@@ -700,8 +695,7 @@ def permissions(ctx: Context, agent: str) -> list[str] | None:
 
 @operation(AgentAccess)
 def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
-    """What an agent may do: its permissions and groups, as its newest working token carries them, and the spaces
-    it may read, and write, with those groups or the ones given."""
+    """What an agent may do: its permissions and groups, as its newest working token carries them."""
     ctx.require_admin(p)
     tokens = sorted(_working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
     groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
@@ -710,7 +704,7 @@ def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
     admin = identity.is_admin(who, ctx.cfg.admin)  # an admin reads and writes every space
     own = f"agent:{req.agent}"
     listed, others = [], []
-    for space_id, space in ctx.cfg.spaces.items():
+    for space_id, space in ctx.spaces_of(p).items():
         if not (admin or ctx.policy.allows(who, space_id, "read")):
             others.append({"space_id": space_id, "name": space.name})
             continue
@@ -734,9 +728,9 @@ class AgentSpace(rq.Request):
 
 @operation(AgentSpace)
 def console_agent_space(ctx: Context, p, req: AgentSpace) -> dict:
-    """Grant an agent one space by name, `agent:<name>` in its read and write lists, or take that grant away. Grants
-    through its groups or everyone are left as they are."""
+    """Grant an agent one space by name, `agent:<name>` in its read and write lists, or take that grant away."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     config = spaces._current(ctx, req.space_id)
     own = f"agent:{req.agent}"
     read = [g for g in config["read"] if g != own] + ([own] if req.access != "none" else [])
@@ -770,9 +764,7 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
 
 @operation(AgentGrant)
 def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
-    """Change what an agent may do. An agent created at the identity provider changes at once, since the gateway
-    keeps its groups and permissions; tokens issued here carry them, so they are revoked and one new token is issued,
-    shown once."""
+    """Change what an agent may do. An agent created at the identity provider changes at once."""
     ctx.require_admin(p)
     changed = idp.regrant(ctx.cfg, req.agent, req.groups, req.scopes) if idp.trusted(ctx.cfg) else 0
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
@@ -785,7 +777,7 @@ def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
                              "identity provider")
     newest = max(local.values(), key=lambda e: e["issued_at"], default={})
     made = _issue(ctx, req.agent, req.groups, newest.get("act"), req.ttl_hours, renews=next(iter(local), None),
-                  scopes=req.scopes)
+                  scopes=req.scopes, org=newest.get("org"))
     for jti in local:
         identity.revoke(_issued(ctx), jti)
     return out | {"token": made["token"], "id": made["id"], "expires_in": made["expires_in"]}
@@ -839,8 +831,7 @@ class Changes:
 
 
 async def stream(changes: Changes, request: Request, every: float = 1.0, keepalive: float = 15.0):
-    """Server-sent events: `changed` each time the store or sync state moves, and a comment now and then so proxies
-    keep the connection open. Ends when the browser goes away."""
+    """Server-sent events: `changed` each time the store or sync state moves."""
     seen = changes.fingerprint()
     yield "retry: 3000\nevent: ready\ndata: {}\n\n"
     quiet = 0.0
@@ -961,6 +952,24 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.put("/guardrails")
     def set_guardrails(p: P, req: GuardrailUpdate):
         return console_set_guardrails(ctx, p, req)
+
+    @api.get("/orgs")
+    def orgs(p: P):
+        return organizations.console_orgs(ctx, p, {})
+
+    @api.post("/orgs", status_code=201)
+    def create_org(p: P, req: organizations.OrgCreate):
+        return organizations.console_create_org(ctx, p, req)
+
+    @api.put("/orgs/{org_id}")
+    def rename_org(p: P, org_id: str, req: organizations.OrgRename):
+        if req.org_id != org_id:
+            raise ContextgwError("invalid_request", "the organization id in the path and the body differ")
+        return organizations.console_rename_org(ctx, p, req)
+
+    @api.delete("/orgs/{org_id}")
+    def delete_org(p: P, org_id: str):
+        return organizations.console_delete_org(ctx, p, {"org_id": org_id})
 
     @api.get("/spaces/{space_id}")
     def space(p: P, space_id: str):
@@ -1099,7 +1108,9 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def agents(p: P):
         out = runtime.console_agents(ctx, p, {})
         seen = {a["agent"] for a in out["agents"]}
-        issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)} - seen - {None}
+        org = ctx.org(p)
+        issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)
+                  if not org or (e.get("org") or ROOT) == org} - seen - {None}
         live = {e["agent"] for e in idp.agents(ctx.cfg).values() if not e["revoked_at"]} if idp.trusted(ctx.cfg) \
             else set()
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
@@ -1153,6 +1164,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return runtime.conformance(ctx, str(request.base_url), token)
 
     app.include_router(api)
+    organizations.load(ctx)  # before the spaces, which may belong to them
     spaces.load(ctx)  # the spaces created in the console, kept apart from values.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model

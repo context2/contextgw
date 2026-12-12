@@ -38,8 +38,7 @@ def index_version(cfg: Config) -> str:
 
 
 class Unavailable:
-    """A parser whose module is missing or blocked: the gateway still starts, and each file of its type fails to parse
-    (keeping its last indexed copy) until the module is updated."""
+    """A parser whose module is missing or blocked."""
 
     def __init__(self, reason: str):
         self.reason = reason
@@ -82,8 +81,7 @@ class Pipeline:
         configure(cfg.analyzer)
 
     def connectors(self, space: Space, missing: dict[str, str] | None = None) -> list[Connector]:
-        """The space's connectors. One whose marketplace module is not installed is left out and recorded in `missing`
-        (source -> module), so its source counts as failed: nothing it indexed is deleted, and the others still sync."""
+        """The space's connectors. One whose marketplace module is not installed is left out and recorded in."""
         found: list[Connector] = [FilesConnector(space.path)] if space.path else []
         for spec in space.connectors:
             try:
@@ -97,8 +95,7 @@ class Pipeline:
         return found
 
     def index(self, doc: SourceDocument, space_id: str, force: bool = False, known: dict | None = None) -> int:
-        """Index one document; skipped when content, chunker and model are unchanged (unless forced). `known`
-        holds the space's content hashes, fetched once per sync. Chunks are buffered until `flush`."""
+        """Index one document; skipped when content, chunker and model are unchanged (unless forced)."""
         parser = self.parsers.get(doc.content_type)
         if parser is None:
             log.warning("no parser for %s (%s); skipped", doc.content_type, doc.document_id)
@@ -149,8 +146,7 @@ class Pipeline:
         return clean
 
     def rescan(self) -> bool:
-        """After a guardrail change: ingest scanners load again and the index version follows. True when indexing
-        changed (quarantine is on), so spaces should index again."""
+        """After a guardrail change: ingest scanners load again and the index version follows."""
         with self.lock:
             self.scanners.clear()
             before, self.version = self.version, index_version(self.cfg)
@@ -182,9 +178,7 @@ class Pipeline:
             return written
 
     def sync(self, force: bool = False, spaces: list[str] | None = None) -> int:
-        """Incremental sync of every space (or the given ones); `force` re-indexes unchanged documents too.
-        Deletions apply only when every connector of a source succeeded. With versioning, changes go to a new
-        version that becomes active only if every connector succeeded; pinned (rolled-back) spaces are skipped."""
+        """Incremental sync of every space (or the given ones); `force` re-indexes unchanged documents too."""
         chosen = [s for s in self.cfg.spaces.values() if spaces is None or s.space_id in spaces]
         written = 0
         with self.lock:

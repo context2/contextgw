@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Backend-neutral retrieval: tokenising, BM25, rank fusion, and the store contract. Backends only fetch candidates the
-caller may see; ranking happens here, so every backend scores alike and hidden content never reaches the scorer."""
+"""Backend-neutral retrieval: tokenising, BM25, rank fusion, and the store contract."""
 
 import heapq
 import math
@@ -27,10 +26,7 @@ def _english(word: str) -> str:
 
 
 class Analyzer:
-    """Text to index terms: `english` (light stemming), `simple` (none), or `snowball:<language>`.
-
-    CJK runs are split into character bigrams, since they have no spaces between words.
-    """
+    """Text to index terms: `english` (light stemming), `simple` (none), or `snowball:<language>`."""
 
     def __init__(self, spec: str = "english"):
         kind, _, language = spec.partition(":")
@@ -132,8 +128,7 @@ class Scope(NamedTuple):
 
 def bm25(q: list[str], candidates: list[tuple[object, str, str, int]], n: int, avgdl: float,
          limit: int) -> list[tuple[object, float]]:
-    """Rank (item, tiebreak, terms, length) candidates against query terms `q`. `n` and `avgdl` describe the corpus
-    the caller may see; document frequency is counted over the candidates themselves."""
+    """Rank (item, tiebreak, terms, length) candidates against query terms `q`."""
     # Term frequencies: freqs[c][i] is how often query term i occurs in candidate c.
     freqs = []
     for _, _, indexed, _ in candidates:
@@ -175,9 +170,7 @@ def _logical(chunk: Chunk) -> Chunk:
 
 
 class BaseStore(ABC):
-    """A store fetches visible candidates; `search` decides keyword, vector or hybrid. Callers always name a space;
-    the store reads its active version (`space@vN`) and writes to the version a sync is building. Backends implement
-    the underscored methods on those physical space ids."""
+    """A store fetches visible candidates; `search` decides keyword, vector or hybrid."""
 
     def search(self, query: str, vector: list[float] | None, spaces: list[str], principals: list[list[str]],
                filters: dict | None, top_k: int) -> list[tuple[Chunk, float]]:
@@ -222,8 +215,7 @@ class BaseStore(ABC):
         return self._stats(self._read(space_id), principals)
 
     def hashes(self, space_id: str, document_id: str | None = None) -> dict[str, str | None]:
-        """Each indexed document's content hash, in one query, for incremental sync; an internal read, so unscoped.
-        With `document_id`, only that document's, for one push."""
+        """Each indexed document's content hash, in one query, for incremental sync; an internal read, so unscoped."""
         return {doc: h for doc, (h, _) in self._docs(self._view(space_id), document_id).items()}
 
     def documents(self, space_id: str, source: str) -> set[str]:
@@ -293,8 +285,7 @@ class BaseStore(ABC):
         self._state()["pending"][space] = f"{space}@v{n + 1}"
 
     def finish(self, space: str, ok: bool, keep: int) -> str | None:
-        """Activate the version the sync built (or drop it if a connector failed), then prune to `keep` versions;
-        labelled versions are never pruned. Returns the new version, if one was made."""
+        """Activate the version the sync built (or drop it if a connector failed), then prune to `keep` versions."""
         st = self._state()
         st["pending"].pop(space, None)
         built = st["building"].pop(space, None)

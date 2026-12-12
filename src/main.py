@@ -146,13 +146,14 @@ def resume(space: str):
 def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeatable")] = None,
           act: Annotated[str | None, typer.Option(help="end user the agent acts for")] = None, ttl: int = 3600,
           scope: Annotated[list[str] | None,
-                           typer.Option(help="cx:search|read|write|spaces|admin|*, repeatable")] = None):
+                           typer.Option(help="cx:search|read|write|spaces|admin|*, repeatable")] = None,
+          org: Annotated[str | None, typer.Option(help="organization the token belongs to; default root")] = None):
     """Mint a development token (local key set only)."""
     cfg = state["cfg"]
     if "://" in cfg.jwks:
         sys.exit("token minting needs a local JWKS file (identity.jwks)")
     print(security.mint(Path(cfg.jwks).parent, sub, groups=group or [], act=act, aud=cfg.audience, iss=cfg.issuer,
-                        ttl=ttl, scopes=scope or []))
+                        ttl=ttl, scopes=scope or [], org=org))
 
 
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)

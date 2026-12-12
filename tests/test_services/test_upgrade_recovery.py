@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""An upgrade never strands the gateway: an installed module built for an older version is updated at startup, and
-whatever still cannot load falls back instead of stopping the start."""
+"""An upgrade never strands the gateway: an installed module built for an older version is updated at startup."""
 from dataclasses import dataclass
 
 import pytest

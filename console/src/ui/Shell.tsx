@@ -2,8 +2,8 @@
 import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useState } from 'react';
-import { session } from '../api';
-import { ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, X } from '../icons';
+import { orgChoice, session, useApi } from '../api';
+import { Buildings, Check, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Plus, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -78,6 +78,39 @@ export function MobileMenu(props: { groups: NavGroup[]; pages: NavPage[]; active
         </nav>
       </Drawer>
     </>
+  );
+}
+
+interface OrgRow { org_id: string; name: string; spaces: number }
+
+export function OrgSwitcher({ onManage }: { onManage: (id?: string) => void }) {
+  const view = useApi<{ orgs: OrgRow[] }>('/admin/console/orgs');
+  const current = orgChoice.get();
+  const orgs = view.data?.orgs ?? [];
+  const name = current ? orgs.find((o) => o.org_id === current)?.name ?? current : 'All organizations';
+  return (
+    <Menu width={260} position="bottom-start">
+      <Menu.Target>
+        <UnstyledButton className="org-switch" aria-label="Switch organization">
+          <span className="org-label">Organization</span>
+          <span className="org-name"><Buildings size={16} />{name}<ChevronDown size={14} /></span>
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {orgs.map((o) => (
+          <Menu.Item key={o.org_id} rightSection={current === o.org_id ? <Check size={14} /> : null}
+            onClick={() => current !== o.org_id && orgChoice.set(o.org_id)}>
+            {o.name}
+          </Menu.Item>
+        ))}
+        <Menu.Item rightSection={current === '' ? <Check size={14} /> : null} onClick={() => current !== '' && orgChoice.set('')}>
+          All organizations
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item leftSection={<Plus size={14} />} onClick={() => onManage('new')}>New organization</Menu.Item>
+        <Menu.Item leftSection={<Buildings size={14} />} onClick={() => onManage()}>Organizations</Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 

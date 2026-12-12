@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Catch rate and false positives of the default injection scan. Static cases overstate robustness: add every miss
-or false alarm found in practice."""
+"""Catch rate and false positives of the default injection scan."""
 import pytest
 
 from contextgw.guardrails.content import PromptInjectionScan

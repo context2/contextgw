@@ -1,7 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The connector SDK that marketplace modules build on (contextgw.providers.base) keeps its shape. If one of these fails
-on purpose, the change is breaking for published modules: give modules/marketplace.toml a new `requires_contextgw`
-range."""
+"""The connector SDK that marketplace modules build on (contextgw.providers.base) keeps its shape."""
 import inspect
 
 from contextgw.providers import base

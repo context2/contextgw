@@ -1,16 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Documents and uploaded files in a space, from the console.
-
-- Uploading is a data source: a space connects an Upload source, and gets its own folder (`console.uploads_dir`)
-  where admins create folders and upload files. The source indexes that folder like any other, so Markdown, text,
-  CSV, HTML, and PDF or Word with the docling module all work, and deleting a file removes its document on the
-  next sync. Every change resyncs the space in the background.
-- Reading a document is for admins and is audited; its content and each chunk pass through the guardrail chain
-  first, as they would for an agent, so secrets stay redacted here too.
-- An uploaded file can be downloaded as it was uploaded, by admins only, and each download is audited. It is the
-  admin's own file, so it is not redacted: the guardrails apply to what agents and the console read, not to it.
-- A document can be removed here when it was uploaded (its file is deleted) or pushed. One from another connector
-  would come back on the next sync, so the console says where to remove it instead."""
+"""Documents and uploaded files in a space, from the console."""
 
 import base64
 import binascii
@@ -112,6 +101,7 @@ def _stamp(path: Path) -> str:
 def console_files(ctx: Context, p, req: Listing) -> dict:
     """One folder of a space's uploads: its folders and files, and which files are indexed."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     if not _has_uploads(ctx, req.space_id):
         return {"space_id": req.space_id, "connected": False, "folder": "", "folders": [], "files": []}
     root = _root(ctx, req.space_id)
@@ -139,6 +129,7 @@ def console_files(ctx: Context, p, req: Listing) -> dict:
 @operation(NewFolder)
 def console_new_folder(ctx: Context, p, req: NewFolder) -> dict:
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
     parent = _within(root, req.folder)
     if not parent.is_dir():
@@ -152,9 +143,9 @@ def console_new_folder(ctx: Context, p, req: NewFolder) -> dict:
 
 @operation(Upload)
 def console_upload(ctx: Context, p, req: Upload) -> dict:
-    """Save files into a folder of the space's uploads, then index them. Each file is reported on its own, so one bad
-    file does not stop the rest. A file with the same name is replaced."""
+    """Save files into a folder of the space's uploads, then index them."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
     folder = _within(root, req.folder)
     if not folder.is_dir():
@@ -186,6 +177,7 @@ def console_upload(ctx: Context, p, req: Upload) -> dict:
 def console_delete_file(ctx: Context, p, req: Removal) -> dict:
     """Delete an uploaded file, or a folder with everything in it. Its documents go on the resync that follows."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
     target = _within(root, req.path)
     if target == root or not target.exists():
@@ -210,6 +202,7 @@ def upload_file(ctx: Context, space_id: str, path: str) -> Path:
 def console_download_file(ctx: Context, p, req: Removal) -> dict:
     """Check an admin may download an uploaded file, and audit it; the route then sends the file itself."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     file = upload_file(ctx, req.space_id, req.path)
     return {"space_id": req.space_id, "path": req.path, "name": file.name, "size": file.stat().st_size}
 
@@ -218,8 +211,7 @@ def console_download_file(ctx: Context, p, req: Removal) -> dict:
 def console_document(ctx: Context, p, req: DocumentAt) -> dict:
     """One document for admins: its content (through the guardrails), metadata, access list and chunks."""
     ctx.require_admin(p)
-    if req.space_id not in ctx.cfg.spaces:
-        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
+    ctx.space(p, req.space_id)
     chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)  # admins see every document
     if not chunks:
         raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
@@ -239,8 +231,7 @@ def console_document(ctx: Context, p, req: DocumentAt) -> dict:
 def console_remove_document(ctx: Context, p, req: DocumentAt) -> dict:
     """Remove an uploaded document (its file too) or a pushed one."""
     ctx.require_admin(p)
-    if req.space_id not in ctx.cfg.spaces:
-        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
+    ctx.space(p, req.space_id)
     chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)
     if not chunks:
         raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")

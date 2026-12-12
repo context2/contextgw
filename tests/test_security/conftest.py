@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Security fixtures: a `Context` with two tenant spaces next to the sample ones, and helpers to mint arbitrary
-signed tokens."""
+"""Security fixtures: a `Context` with two tenant spaces next to the sample ones."""
 import base64
 import json
 import time

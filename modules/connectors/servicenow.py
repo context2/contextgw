@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""ServiceNow Knowledge articles. Read criteria become access lists through a mapping you give; an article whose
-criteria are not mapped, or that has "cannot read" criteria, is skipped."""
+"""ServiceNow Knowledge articles. Read criteria become access lists through a mapping you give."""
 
 import logging
 import urllib.parse
@@ -22,9 +21,7 @@ def _utc(value: str | None) -> str | None:
 
 
 class ServiceNowConnector(HttpConnector):
-    """Published Knowledge articles, from every knowledge base or one. Read criteria (the article's own, else its
-    knowledge base's) become grants through `criteria`, by user criteria sys_id or name. Articles with no criteria get
-    the space's readers; articles with any "cannot read" criteria are skipped, because a denial cannot be expressed."""
+    """Published Knowledge articles, from every knowledge base or one."""
 
     name = "servicenow"
     FIELDS = ("sys_id,number,short_description,text,sys_updated_on,kb_knowledge_base,"

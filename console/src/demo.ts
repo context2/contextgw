@@ -224,6 +224,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   }) })],
   ['GET', /^\/admin\/console\/traces\?/, () => ({ traces: AUDIT.filter((r) => r.trace_id).slice(0, 60).map((r, i) => ({ trace_id: r.trace_id, name: `contextgw.${r.op}`, start: r.ts, duration_ms: 90 + (i * 37) % 260, spans: 6 + (i % 4), error: !!r.error, attributes: { 'contextgw.agent': r.agent } })) })],
   ['GET', /^\/admin\/console\/traces\/(.+)$/, (_, m) => spans(decodeURIComponent(m[1]))],
+  ['GET', /^\/admin\/console\/orgs$/, () => ({ orgs: [{ org_id: 'root', name: 'root', spaces: SPACES.length, default: true }], current: 'root' })],
   ['GET', /^\/admin\/console\/modules$/, () => ({ install_enabled: true, marketplace: 'built in', modules: ([
     ['store', 'postgres', null, true], ['store', 'qdrant', null, true], ['connector', 'files', null, true], ['connector', 'upload', null, true],
     ['connector', 'github', 'github', false], ['connector', 'notion', 'notion', false], ['parser', 'pdf', 'documents', true],

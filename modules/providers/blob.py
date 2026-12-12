@@ -1,12 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The data directory kept in an S3-compatible bucket (Amazon S3, Cloudflare R2, MinIO, Google Cloud Storage).
-
-BLOB_URL names the bucket as `https://<endpoint>/<bucket>`, with BLOB_ACCESS_KEY and BLOB_SECRET_KEY. In the bucket,
-`contextgw/data/` holds the data directory and `contextgw/modules/` the modules installed from the console. Model caches
-stay local: they download again. `pull` copies the bucket into the data directory before the gateway starts; `watch`
-copies each change back every few seconds, and once more when it is stopped.
-
-    python -m contextgw.providers.blob pull | watch"""
+"""The data directory kept in an S3-compatible bucket (Amazon S3, Cloudflare R2, MinIO, Google Cloud Storage)."""
 
 import hashlib
 import hmac
@@ -113,8 +106,7 @@ def sign(method: str, host: str, path: str, query: str, body: bytes, access_key:
 
 
 class Mirror:
-    """The data directory and its copy in the bucket: `data/python` (the modules) to `contextgw/modules/`, everything
-    else but caches to `contextgw/data/`."""
+    """The data directory and its copy in the bucket."""
 
     def __init__(self, bucket: Bucket, data: Path):
         self.bucket, self.data = bucket, data

@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Quality: golden-set evaluation, run as real principals so a pass also proves nothing leaked, and fine-tuning
-the embedding model on pairs from the indexed knowledge (optional `train` extra); the golden set is never trained on."""
+"""Quality: golden-set evaluation, run as real principals so a pass also proves nothing leaked."""
 
 import tempfile
 from dataclasses import replace

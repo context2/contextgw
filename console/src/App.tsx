@@ -6,7 +6,7 @@ import SignIn from './pages/SignIn';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
-import { AccountMenu, Brand, DocsLink, MobileMenu, Sidebar, ThemeToggle } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, MobileMenu, OrgSwitcher, Sidebar, ThemeToggle } from './ui/Shell';
 
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
 const Access = lazy(() => import('./pages/Access'));
@@ -17,6 +17,7 @@ const GraphPage = lazy(() => import('./pages/Graph'));
 const Guardrails = lazy(() => import('./pages/Guardrails'));
 const ModelsPage = lazy(() => import('./pages/Models'));
 const Marketplace = lazy(() => import('./pages/Marketplace'));
+const Organizations = lazy(() => import('./pages/Organizations'));
 const Overview = lazy(() => import('./pages/Overview'));
 const Quality = lazy(() => import('./pages/Quality'));
 const RuntimePage = lazy(() => import('./pages/Runtime'));
@@ -40,6 +41,7 @@ const PAGES: {
   { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe' },
+  { id: 'organizations', label: 'Organizations', page: Organizations, group: 'admin' },
   { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'admin', keep: true },
   { id: 'models', label: 'Models', page: ModelsPage, group: 'admin' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'admin' },
@@ -170,6 +172,7 @@ function Console() {
         <header className="topbar">
           {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           <Brand />
+          {!small && <OrgSwitcher onManage={(id) => go('organizations', id)} />}
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
             <Search size={16} />

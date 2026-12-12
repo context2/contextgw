@@ -1,8 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The PostgreSQL store, on SQLAlchemy Core. Content rows are immutable and shared by every version holding them
-(copy-on-write); grants sit in an indexed table every read filters on before scoring; keyword search uses tsvector.
-Vectors live in Qdrant, written inside the same transaction so a failed vector write rolls the rows back. The two
-can still drift, for instance when a commit fails after Qdrant accepted its points; `check` finds and repairs that."""
+"""The PostgreSQL store, on SQLAlchemy Core."""
 import threading
 from contextlib import contextmanager
 from dataclasses import replace
@@ -63,8 +60,7 @@ def scratch(cfg: Config):
 
 
 class PostgresStore(BaseStore):
-    """Tables: `contextgw_content` (one immutable row per chunk), `contextgw_members` (which space versions hold which
-    rows) and `contextgw_access` (each row's grants)."""
+    """Tables: `contextgw_content` (one immutable row per chunk)."""
 
     def __init__(self, dsn: str, index: QdrantIndex):
         self.index = index
@@ -147,8 +143,7 @@ class PostgresStore(BaseStore):
                 self.index.respace(rids, lambda spaces, gone=space: [s for s in spaces if s != gone])
 
     def _unlink(self, conn, space_id: str, document_id: str | None = None) -> list[int]:
-        """Drop a document (or a whole space version) from a version, then delete content no version holds.
-        Returns the rows dropped; the caller updates their vectors."""
+        """Drop a document (or a whole space version) from a version, then delete content no version holds."""
         content, members = self.content, self.members
         where = members.c.space_id == space_id
         if document_id is not None:
@@ -251,9 +246,7 @@ class PostgresStore(BaseStore):
     # Consistency
 
     def check(self, embedder=None, repair: bool = False) -> dict:
-        """Compare Qdrant with PostgreSQL, the source of truth. Stray points belong to no row, missing rows have no
-        point (counted only with an embedder) and stale points carry the wrong spaces or grants. `repair` deletes,
-        re-embeds and rewrites them, which also rebuilds a lost collection. Writes wait while it runs."""
+        """Compare Qdrant with PostgreSQL, the source of truth."""
         content, members = self.content, self.members
         spaces = sa.select(sa.func.array_agg(members.c.space_id)).where(members.c.rid == content.c.rid)
         query = sa.select(content.c.rid, content.c.acl, content.c.meta, spaces.scalar_subquery().label("spaces"))

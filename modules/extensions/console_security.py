@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The guardrails before content, changed from the console: identity, authorization and request limits.
-
-The configuration file only gives their starting values. A change applies at once, is saved with the console's other
-settings, and outlasts a restart. Two rules keep it safe:
-- a change that would refuse the admin making it (their token, or their admin grant) is rejected, so no one locks
-  themselves out;
-- secrets and credentialed URLs are only ever `env:NAME` references, never values."""
+"""The guardrails before content, changed from the console: identity, authorization and request limits."""
 
 import logging
 import urllib.parse
@@ -48,8 +42,7 @@ class SecuritySettings(rq.Request):
 
 
 def key_set(jwks: str | None) -> tuple[str, str | None]:
-    """How the console names a key set: what kind it is, and where, as short as it can be said. A key file inside
-    the directory the gateway runs in is shown relative to it; a URL loses any credentials."""
+    """How the console names a key set: what kind it is, and where, as short as it can be said."""
     if not jwks or jwks == "auto":
         return "Discovered from the issuer", None
     if "://" in jwks:
@@ -61,8 +54,7 @@ def key_set(jwks: str | None) -> tuple[str, str | None]:
 
 
 def current(ctx: Context) -> dict:
-    """The settings as the console edits them. URLs lose any credentials; the webhook secret is never shown, only
-    its env reference when the console set it."""
+    """The settings as the console edits them. URLs lose any credentials."""
     cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
     policy = cfg.policy if isinstance(cfg.policy, dict) else {"type": cfg.policy or "grants"}
     shown = lambda key, value: saved.get(key) or (public_url(value) if value else None)  # noqa: E731
@@ -115,8 +107,7 @@ def console_set_security(ctx: Context, p, req: SecuritySettings) -> dict:
 
 
 def load(ctx: Context) -> None:
-    """At startup: settings saved in the console replace the starting ones. If they no longer apply, the starting
-    ones stay, so a bad save never stops the gateway."""
+    """At startup: settings saved in the console replace the starting ones."""
     saved = setting(ctx, KEY)
     if saved:
         try:

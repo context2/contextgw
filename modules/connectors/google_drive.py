@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Google Drive folders and shared drives. Each file's own permissions become its access list; a file whose
-permissions cannot be mapped to a grant is skipped, never made public."""
+"""Google Drive folders and shared drives. Each file's own permissions become its access list."""
 
 import json
 import logging
@@ -21,8 +20,7 @@ READABLE = {".md", ".txt", ".html", ".htm", ".csv", ".pdf", ".docx"}
 
 
 class GoogleDriveConnector(TokenConnector):
-    """Files in a Google Drive folder (and its subfolders) or a whole shared drive. Docs, Sheets and Slides are
-    exported as HTML, CSV and text."""
+    """Files in a Google Drive folder (and its subfolders) or a whole shared drive."""
 
     name = "google-drive"
     API = "https://www.googleapis.com/drive/v3"

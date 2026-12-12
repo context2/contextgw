@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Provider resilience: timeouts, bounded retries with backoff, and a circuit breaker per host, so one failing
-provider fails fast instead of stalling syncs and requests, and never affects providers on other hosts."""
+"""Provider resilience: timeouts, bounded retries with backoff, and a circuit breaker per host."""
 
 import re
 import threading
@@ -22,8 +21,7 @@ class CircuitOpen(Exception):
 
 
 class Breaker:
-    """Per key (a host): after `threshold` consecutive failures the circuit opens and calls fail fast for `cooldown`
-    seconds. Then one trial call is let through (half-open): success closes the circuit, failure opens it again."""
+    """Per key (a host): after `threshold` consecutive failures the circuit opens and calls fail fast for `cooldown`."""
 
     def __init__(self, threshold: int = 5, cooldown: float = 30.0, clock: Callable[[], float] = time.monotonic):
         self.threshold = threshold
@@ -87,8 +85,7 @@ def _send(method: str, url: str, timeout: float, kwargs: dict) -> httpx.Response
 
 def request(method: str, url: str, *, attempts: int = 3, backoff: float = 0.5, timeout: float = 30.0,
             breaker: Breaker | None = None, **kwargs) -> httpx.Response:
-    """An HTTP call with a timeout, up to `attempts` tries on connection errors, timeouts, 429 and 5xx (backing off,
-    honouring Retry-After up to MAX_WAIT), and the host's circuit breaker. Other 4xx answers are not retried."""
+    """An HTTP call with a timeout, up to `attempts` tries on connection errors, timeouts, 429 and 5xx."""
     breaker = breaker or BREAKER
     key = host(url)
     egress.check(url)

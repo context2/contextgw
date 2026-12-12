@@ -1,10 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Check the contextgw package as users get it: build the wheel, install it into a fresh virtualenv, and fail when
-- the wheel ships marketplace module code,
-- the installed core grows past its size or package budget,
-- a connector loads without its module, or a module's wheel does not make it load.
-
-Run with `make package-check`; CI runs it on every push. Raise a budget only as a deliberate decision."""
+"""Check the contextgw package as users get it."""
 
 import importlib.util
 import json

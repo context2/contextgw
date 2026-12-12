@@ -44,9 +44,7 @@ class FilesConnector:
 
 
 class UploadsConnector(FilesConnector):
-    """Files uploaded in the console: one folder per space, where folders are real directories. Its documents are
-    filed under their own source name, so they never mix with a Folder source's, and point at `cx://` locations
-    rather than paths on the server."""
+    """Files uploaded in the console: one folder per space, where folders are real directories."""
 
     name = "upload"
 

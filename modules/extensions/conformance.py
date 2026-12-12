@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The conformance kit: checks any context provider over HTTP, contextgw included. It finds the provider through
-discovery, validates every response against the JSON Schemas below, and checks errors, auth challenges and token
-budgets. Give a second, more restricted token and it also checks isolation between the two. Needs the `conformance`
-extra.
-
-    cx conformance https://provider.example --token "$TOKEN" --restricted-token "$OTHER"
-"""
+"""The conformance kit: checks any context provider over HTTP, contextgw included."""
 import json
 import uuid
 from collections.abc import Callable
