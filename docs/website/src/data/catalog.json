@@ -468,7 +468,7 @@
       "name": "github",
       "title": "GitHub",
       "description": "Files, issues, pull requests and discussions from GitHub repositories.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "confluence",
@@ -510,37 +510,37 @@
       "name": "json-api",
       "title": "JSON APIs",
       "description": "Records from any JSON API, mapped to documents with JSONPath.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "sharepoint",
       "title": "SharePoint and OneDrive",
       "description": "Files from SharePoint and OneDrive through Microsoft Graph, keeping each file's permissions.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "google-drive",
       "title": "Google Drive",
       "description": "Files from Google Drive folders and shared drives, keeping each file's permissions.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "s3",
       "title": "S3 and Compatible Storage",
       "description": "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with access set per prefix.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "zendesk",
       "title": "Zendesk",
       "description": "Help Center articles, with user segments mapped to groups.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "servicenow",
       "title": "ServiceNow",
       "description": "Knowledge articles, with user criteria mapped to groups.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     }
   ]
 }
