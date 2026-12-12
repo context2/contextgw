@@ -51,11 +51,13 @@ curl -s localhost:8080/cx/v1/search \
 
 The results include the `service-deployment` document.
 
-## Admin token
+## Console
 
 ```bash
-docker compose -f deploy/compose.yaml exec provider cx token me --group admins
+docker compose -f deploy/compose.yaml exec provider cx console-link
 ```
+
+Open the link it prints to sign in to the console. For the admin API, `cx token me --group admins` prints a token.
 
 ## Configuration and data
 

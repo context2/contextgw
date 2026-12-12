@@ -33,7 +33,7 @@ These gateways verify the token's signature, so mint tokens for them with `cx to
 docker compose -f deploy/gateways/agentgateway/compose.yaml up --build
 ```
 
-MCP is at `http://localhost:3000/mcp`. `config.yaml` checks the JWT strictly (issuer `https://dev.local`, audience `cx`, keys from `.cx/jwks.json`) and passes it through.
+MCP is at `http://localhost:3000/mcp`. `config.yaml` checks the JWT strictly (issuer `contextgw`, audience `cx`, keys from `.cx/jwks.json`) and passes it through.
 
 ### Kong
 

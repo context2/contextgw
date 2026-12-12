@@ -8,11 +8,6 @@ export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNod
   return <span className="status"><i className={`dot tone-${tone}`} aria-hidden="true" />{children}</span>;
 }
 
-// Marks an agent the console created at the identity provider, by the provider's name, beside its name wherever it is listed
-export function IdpBadge({ name }: { name?: string | null }) {
-  return <Badge color="gray" variant="light" title="Created at your identity provider" style={{ flexShrink: 0 }}>{name || 'Identity Provider'}</Badge>;
-}
-
 // What a token may do; none chosen means search, read and write, and cx:* means everything
 export const PERMISSIONS = [
   { value: 'cx:search', label: 'Search' }, { value: 'cx:read', label: 'Read' }, { value: 'cx:write', label: 'Write' },

@@ -12,7 +12,7 @@ This page assumes a server on `localhost:8080`, as in the [Quickstart](quickstar
 export GATEWAY_TOKEN=$(.venv/bin/cx token dev-assistant --group engineering --ttl 86400)
 ```
 
-`cx token` works only with a local key set (`identity.jwks` is a file). It lasts 3600 seconds unless you pass `--ttl`. In a deployment that uses your identity provider, get the token there. See [Tokens](../administrator/tokens.md).
+`cx token` works only with a local key set (`identity.jwks` is a file). It lasts 3600 seconds unless you pass `--ttl`. In a container, run it inside: `docker exec contextgw cx token ...`. See [Tokens](../administrator/tokens.md).
 
 The console's **Connect** page can also issue tokens and shows the snippets below with your address filled in.
 

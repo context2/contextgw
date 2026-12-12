@@ -77,8 +77,8 @@ start: console  ## install the core only (modules come from the marketplace), bu
 	$(BIN)/cx reindex
 	$(BIN)/cx serve
 
-token:  ## print a console sign-in token for an admin: make token ADMIN=me TTL=28800
-	@$(BIN)/cx token $(ADMIN) --group admins --ttl $(TTL)
+console-link:  ## print a single-use link that signs an admin in to the console: make console-link NAME=me
+	@$(BIN)/cx console-link --name $(or $(NAME),admin)
 
 modules:  ## build marketplace modules into dist/modules, then ask before uploading them to R2 (UPLOAD=yes|no skips the question)
 	$(PYTHON) scripts/modules.py build

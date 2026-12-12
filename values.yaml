@@ -1,10 +1,5 @@
 # contextgw configuration: keys left out take their defaults, see https://contextgw.cxt2.xyz/docs/reference/configuration
 
-identity:  # replace with your identity provider before production
-  issuer: https://dev.local
-  audience: cx
-  jwks: .contextgw/jwks.json  # local development key set; or https://<idp>/.well-known/jwks.json, or auto
-
 admin: [group:admins]  # may call the admin API and use the console
 
 orgs:  # optional: organizations beside root; a space or token without one is in root

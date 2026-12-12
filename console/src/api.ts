@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLAIMS = 'contextgw.console.claims';
 
-interface Claims { sub?: string; groups?: string[]; roles?: string[]; act?: { sub?: string }; jti?: string }
+interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; act?: { sub?: string }; jti?: string }
 
 const MARKER = { 'X-CX-Console': '1' };
 const ORG = 'contextgw.console.org';
@@ -20,18 +20,28 @@ const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and n
 
 export const session = {
   active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,
-  claims: (): Claims => (DEMO ? { sub: 'admin', groups: ['admins'], jti: 'demo-session' } : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
-  signIn: async (token: string) => {
-    const res = await fetch('/console/session', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.trim() }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail ?? res.statusText);
-    sessionStorage.setItem(CLAIMS, JSON.stringify(data));
+  claims: (): Claims => (DEMO ? { sub: 'admin', groups: ['admins'], jti: 'demo-session', admin: true } : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
+  // Asks the gateway who the session cookie belongs to; the cookie itself is out of reach of scripts
+  load: async (): Promise<boolean> => {
+    if (DEMO) return true;
+    const res = await fetch('/cx/v1/console/me', { headers: MARKER }).catch(() => null);
+    if (!res?.ok) {
+      sessionStorage.removeItem(CLAIMS);
+      return false;
+    }
+    sessionStorage.setItem(CLAIMS, JSON.stringify(await res.json()));
+    return true;
   },
-  signOut: () => {
+  // Ends the session here and at the provider, which sends the person on to its own sign-out page
+  signOut: async () => {
     sessionStorage.removeItem(CLAIMS);
-    void fetch('/console/session', { method: 'DELETE' });
+    const res = await fetch('/cx/v1/console/logout', { method: 'POST', headers: MARKER }).catch(() => null);
+    const out = res?.ok ? await res.json().catch(() => ({})) : {};
+    window.location.assign(out.redirect ?? '/console/signed-out');
+  },
+  // The gateway answered 401: the session ended, so the person signs in again
+  expired: () => {
+    sessionStorage.removeItem(CLAIMS);
     window.dispatchEvent(new Event('contextgw:signout'));
   },
 };
@@ -44,7 +54,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) session.signOut();
+  if (res.status === 401) session.expired();
   if (!res.ok) throw new Error(data.detail ?? res.statusText);
   return data as T;
 }
@@ -52,7 +62,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 /** Fetch a file from the API and save it under its name; the console's marker header rides along, as with api(). */
 export async function download(path: string, name: string): Promise<void> {
   const res = await fetch(`/cx/v1${path}`, { headers: marked() });
-  if (res.status === 401) session.signOut();
+  if (res.status === 401) session.expired();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.detail ?? res.statusText);
@@ -108,7 +118,7 @@ function connect() {
     headers: { ...marked(), Accept: 'text/event-stream' },
     signal: controller.signal,
   }).then(async (res) => {
-    if (res.status === 401) return session.signOut();
+    if (res.status === 401) return session.expired();
     if (!res.ok || !res.body) return retry();
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';

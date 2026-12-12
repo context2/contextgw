@@ -76,6 +76,6 @@ def test_the_old_console_file_name_is_moved_to_spaces_yaml(monkeypatch, tmp_path
 def test_values_yaml_is_the_default_file_and_cx_yaml_is_not_read(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "cx.yaml").write_text("identity: {issuer: https://old-name, audience: cx}\n")
-    assert config.load().issuer == config.DEFAULTS["identity"]["issuer"]
+    assert config.load().issuer == config.ISSUER
     (tmp_path / "values.yaml").write_text("identity: {issuer: https://values, audience: cx}\n")
     assert config.load().issuer == "https://values"

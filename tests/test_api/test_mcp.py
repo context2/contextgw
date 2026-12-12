@@ -74,7 +74,7 @@ def test_missing_token_is_rejected_over_mcp(server_url):
         expected = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource/mcp"'
         assert r.headers["www-authenticate"] == expected + (', error="invalid_token"' if headers else "")
         meta = httpx.get(f"{base}/.well-known/oauth-protected-resource/mcp").json()
-        assert meta["resource"] == server_url and meta["authorization_servers"] == ["https://dev.local"]
+        assert meta["resource"] == server_url and meta["authorization_servers"] == ["contextgw"]
 
 
 async def test_documents_are_mcp_resources(server_url, auth):

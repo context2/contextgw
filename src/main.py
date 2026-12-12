@@ -158,6 +158,14 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
                         ttl=ttl, scopes=scope or [], org=org, signed=signed, rate=rate, reg=security.registry(cfg)))
 
 
+@app.command("console-link")
+def console_link(name: Annotated[str, typer.Option(help="who it signs in, as shown in the audit log")] = "admin",
+                 ttl: Annotated[int, typer.Option(help="seconds it can be used")] = 300):
+    """Print a single-use URL that signs one admin in to the console, for the first install or when SSO is down."""
+    from contextgw.extensions.sso import make_link
+    print(make_link(state["cfg"], name, ttl))
+
+
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)
 app.add_typer(module, name="module")
 Market = Annotated[str | None, typer.Option(envvar="MARKETPLACE_URL", help="default console.marketplace")]

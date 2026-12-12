@@ -21,11 +21,11 @@ These need no bearer token: `GET /cx/v1/health`, the discovery document, the A2A
 | Issuer and audience | Must match `identity.issuer` and `identity.audience` |
 | Keys | `identity.jwks`: a local JWKS file, a JWKS URL, or `auto` (OpenID Connect Discovery, then RFC 8414 metadata; the metadata must name the issuer exactly) |
 | Key rotation | A key set from a URL is cached for 5 minutes and refetched for an unknown `kid`; a key file is reread when it changes |
-| Revocation | Tokens signed with the local key set can be revoked from the console. Revoke identity-provider tokens at the provider |
+| Revocation | Tokens can be revoked from the console, and are refused on their next request |
 
 An unauthenticated request gets HTTP 401 with a `WWW-Authenticate: Bearer` challenge that points to the RFC 9728 resource metadata, so MCP clients can discover how to sign in. Set `identity.resource` to the public URL when behind a proxy.
 
-`cx` keeps no directory of agents, users or groups. Manage identities wherever tokens are issued: your identity provider, or `cx token` and the console when `cx` signs its own. See [Identity provider](../administrator/identity-provider.md) and [Tokens](../administrator/tokens.md).
+`cx` keeps no directory of agents, users or groups. Tokens are issued by the gateway itself, with `cx token` and the console. See [Identity](../administrator/identity-provider.md) and [Tokens](../administrator/tokens.md).
 
 ## Claims and grants
 
@@ -127,7 +127,7 @@ With a local key set, `cx token` mints tokens:
 Tokens last one hour unless you pass `--ttl <seconds>`.
 
 :::danger
-The local key set is for development. Anyone who can read the private key can mint any identity. In production, point `identity` at your identity provider.
+Anyone who can read the private key can mint any identity. Keep it in a secret and out of images.
 :::
 
 ## Paths that carry no caller token

@@ -21,4 +21,4 @@ export function History({ agent }: { agent: string }) {
   );
 }
 
-// What the agent may do and the spaces it can use. Permissions and groups ride on its token, so saving them reissues it (an identity provider agent changes at once); a space can also be granted to it by name, which needs no new token.
+// What the agent may do and the spaces it can use. Permissions and groups ride on its token, so saving them reissues it; a space can also be granted to it by name, which needs no new token.

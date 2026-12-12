@@ -2,7 +2,7 @@
 import { Plus, Search } from './icons';
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from './api';
-import SignIn from './pages/SignIn';
+import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
@@ -51,13 +51,22 @@ const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge'
   { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' }, { id: 'admin', label: 'System' }];
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState(session.active());
+  const screen = statusKind(window.location.pathname);
+  const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   useEffect(() => {
-    const out = () => setSignedIn(false);
+    if (screen) return;
+    void session.load().then((ok) => setState(ok ? 'in' : 'out'));
+    const out = () => setState('out');
     window.addEventListener('contextgw:signout', out);
     return () => window.removeEventListener('contextgw:signout', out);
-  }, []);
-  return signedIn ? <Console /> : <SignIn onSignedIn={() => setSignedIn(true)} />;
+  }, [screen]);
+  useEffect(() => {  // the provider has the sign-in page: go there, and come back to this page
+    if (state === 'out' && !screen) window.location.assign(`/console/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }, [state, screen]);
+  if (screen) return <Status kind={screen} />;
+  if (state !== 'in') return null;
+  const me = session.claims();
+  return me.admin === false ? <Status kind="noaccess" name={me.email ?? me.sub} /> : <Console />;
 }
 
 type Route = { page: string; id?: string };

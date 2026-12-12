@@ -25,7 +25,7 @@ curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"   # 
 | `token revoked` | Issue a new token |
 | `malformed ... claim` | `sub` must be a non-empty string; `groups` and `roles` lists of strings; `act` an object with `sub` |
 
-`cx token` works only with a local `identity.jwks` file. With an identity provider, get tokens from the provider.
+`cx token` works only with a local `identity.jwks` file: the gateway signs its own tokens.
 
 ## Access
 
@@ -39,7 +39,7 @@ The space is unknown, or you may not read it; both give the same answer. Compare
 
 ### `forbidden`: admin access required
 
-The token must carry a grant listed in `admin` (default `group:admins`):
+The token (or the person's role under single sign-on) must carry a grant listed in `admin` (default `group:admins`):
 
 ```bash
 .venv/bin/cx token me --group admins
