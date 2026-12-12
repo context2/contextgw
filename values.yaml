@@ -1,19 +1,16 @@
 # contextgw configuration: keys left out take their defaults, see https://contextgw.cxt2.xyz/docs/reference/configuration
 
-identity:  # people sign in with single sign-on; agents use tokens the gateway issues (see SSO.md)
-  sso:
-    issuer: https://idp.example.com/realms/acme  # exactly the provider's issuer, trailing slash included if it has one
-    client_id: env:SSO_CLIENT_ID
-    client_secret: env:SSO_CLIENT_SECRET  # leave out for a public client
-    redirect_uri: https://cx.example.com/console/callback
-    scopes: [openid, profile, email]
-    session_ttl: 8h
-    access:
-      allowed_domains: [example.com]
-      require_roles: []
-      mode: auto  # auto | approval | deny
-    console_link: false  # true lets `cx console-link` work while SSO is set, for a provider outage
-    logout: provider  # provider | local
+# Single sign-on for people (see SSO.md): remove the # to turn it on; without it the console is reached with `cx console-link`
+# identity:  # people sign in with single sign-on; agents use tokens the gateway issues (see SSO.md)
+#   sso:
+#     issuer: https://idp.example.com/realms/acme  # exactly the provider's issuer, trailing slash included if it has one
+#     client_id: env:SSO_CLIENT_ID
+#     client_secret: env:SSO_CLIENT_SECRET  # leave out for a public client
+#     redirect_uri: https://cx.example.com/console/callback
+#     access:
+#       allowed_domains: [example.com]
+#       require_roles: []
+#       mode: auto  # auto | approval | deny
 
 storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take precedence over these
   dsn: env:DB_DSN  # PostgreSQL connection string
