@@ -31,7 +31,7 @@ LINK_SECONDS = 300
 ROLES = {"admin": 2, "user": 1}  # a person with several mapped roles gets the highest
 USER_SCOPES = ("cx:search", "cx:read", "cx:write")
 UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-PATH = re.compile(r"/console(/[\w\-./~%@:+=,]*)?(\?[\w\-./~%@:+=,&]*)?")
+PATH = re.compile(r"(/console(/[\w\-./~%@:+=,]*)?|/cx/v1/oauth/authorize)(\?[\w\-./~%@:+=,&]*)?")
 
 
 def settings(cfg: Config) -> dict | None:
@@ -165,6 +165,21 @@ def make_link(cfg: Config, name: str = "admin", ttl: int = LINK_SECONDS) -> str:
     return f"{base}/console/link?token={secret}"
 
 
+def signed_in(cfg: Config, r: Request) -> tuple[Principal, dict] | None:
+    """The signed-in person: their session token's principal and its record."""
+    from contextgw.extensions.console import COOKIE  # imported late: the console mounts this module
+
+    token = r.cookies.get(COOKIE)
+    if not token:
+        return None
+    try:
+        p = identity.authenticate(f"Bearer {token}", cfg)
+    except ContextgwError:
+        return None
+    entry = identity.registry(cfg).get(p.token) if p.token else None
+    return (p, entry) if entry and entry.get("kind") == "session" else None
+
+
 def mount(app: FastAPI, ctx: Context) -> None:
     """The sign-in routes. They are registered before the console's own, which answers every other /console path."""
     from contextgw.extensions.console import COOKIE  # imported late: the console mounts this module
@@ -194,7 +209,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         return found
 
     def cookie(out: Response, r: Request, token: str, ttl: int) -> None:
-        out.set_cookie(COOKIE, token, httponly=True, samesite="strict", path="/cx/v1", max_age=ttl,
+        out.set_cookie(COOKIE, token, httponly=True, samesite="lax", path="/cx/v1", max_age=ttl,
                        secure=r.url.scheme == "https")
 
     @app.get("/console/login", include_in_schema=False)
@@ -304,16 +319,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         return answer.json() if isinstance(answer.json(), dict) else {}
 
     def who(r: Request) -> tuple[Principal, dict] | None:
-        """The signed-in person: their session token's principal and its record."""
-        token = r.cookies.get(COOKIE)
-        if not token:
-            return None
-        try:
-            p = identity.authenticate(f"Bearer {token}", cfg)
-        except ContextgwError:
-            return None
-        entry = identity.registry(cfg).get(p.token) if p.token else None
-        return (p, entry) if entry and entry.get("kind") == "session" else None
+        return signed_in(cfg, r)
 
     @app.get("/cx/v1/console/me", include_in_schema=False)
     def me(r: Request):
