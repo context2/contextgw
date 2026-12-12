@@ -4,6 +4,13 @@ repos:
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
+  - repo: local
+    hooks:
+      - id: no-claude-credit
+        name: no Claude co-author in the commit message
+        entry: .venv/bin/python scripts/check_commit_message.py
+        language: system
+        stages: [commit-msg]
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.28.0
     hooks:

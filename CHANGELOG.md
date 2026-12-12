@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comments, module versions and the catalog, the console's types, and fast tests before a push.
 - A quick `checks` job that runs first in CI, and a `verify` job the release waits for: the tag, `pyproject.toml`,
   `src/core/model.py` and the changelog must name one version.
+- A commit-message hook and a pull request check that refuse a Claude or Anthropic co-author credit.
 - A pull request template and CODEOWNERS.
 
 ## [0.4.2] - 2026-12-12
