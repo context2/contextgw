@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
 ### Changed
 - The gateway's own issuer is the only one that needs no setting: its default name is `contextgw` (or `identity.resource` when set) instead of `https://dev.local`, the audience is `cx` and the keys are made on first use, so `values.yaml` no longer shows an `identity` block. Tokens issued under `https://dev.local` keep working.
 - `IDENTITY.md` and the identity docs describe the gateway as the one issuer.
@@ -1005,7 +1007,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/context2/contextgw/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/context2/contextgw/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/context2/contextgw/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/context2/contextgw/compare/v0.4.9...v0.5.0
