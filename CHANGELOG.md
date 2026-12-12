@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each token on the Tokens page opens in place, like an audit event: the row keeps the agent, status, last use and expiry, and the opened token shows its groups, permissions, dates, address, limit, organization and IDs, with Renew and Revoke.
 
 ### Fixed
+- The gateway smoke tests use a signed token (`cx token --jwt`), the Soon badge on the Tokens page passes the contrast check, and the image drops `setuptools`, which the image scan flagged.
 - The links that ask to install a module (Quality, and Guardrails templates) open the Modules tab of the Marketplace instead of Plugins.
 
 ## [0.5.1] - 2026-12-12
