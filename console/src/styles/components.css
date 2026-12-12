@@ -234,6 +234,10 @@
 .jump button:hover { color: var(--mantine-color-text); }
 .jump button[aria-current] { border-color: var(--mantine-color-text); color: var(--mantine-color-text); font-weight: 500; }
 
+/* A panel's list spreads its rows over the card's height, so a tall neighbour leaves no empty space below */
+.panel { display: flex; flex-direction: column; }
+.panel-fill { flex: 1; justify-content: space-evenly; }
+
 /* Audit activity: pick a bar to see its events */
 .activity { padding: 14px 0 0; }
 .activity-bars { display: flex; align-items: flex-end; gap: 2px; height: 64px; }
