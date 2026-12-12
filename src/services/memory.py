@@ -27,8 +27,7 @@ COMMAND = re.compile(r"^(please\s+)?(write|create|show|give|list|explain|summari
 
 
 def worth(text: str) -> bool:
-    """Whether a user turn is worth remembering on its own: a durable statement about the user, not chatter,
-    a question, a one-off task or a secret."""
+    """Whether a user turn is a durable statement about the user, not chatter, a question, a task or a secret."""
     text = text.strip()
     if len(text.split()) < MIN_WORDS or SMALLTALK.match(text) or SECRET.search(text):
         return False
