@@ -32,7 +32,8 @@ def protect(app, cfg):
         if is_mcp and scope["method"] != "OPTIONS":  # CORS preflights carry no token
             request = Request(scope)
             try:
-                await anyio.to_thread.run_sync(authenticate, request.headers.get("authorization"), cfg)
+                await anyio.to_thread.run_sync(authenticate, request.headers.get("authorization"), cfg,
+                                               request.client and request.client.host)
             except ContextgwError as e:
                 return await problem(request, e)(scope, receive, send)
         await app(scope, receive, send)
@@ -44,8 +45,10 @@ def build_mcp(ctx: Context) -> FastMCP:
 
     def call(op: str | Callable, error: type[Exception] = ToolError, **req: Any) -> dict:
         try:
-            headers = get_http_request().headers
-            p = select_org(authenticate(headers.get("authorization"), ctx.cfg), ctx.cfg, headers.get("x-cx-org"))
+            request = get_http_request()
+            headers, client = request.headers, request.client and request.client.host
+            p = authenticate(headers.get("authorization"), ctx.cfg, client)
+            p = select_org(p, ctx.cfg, headers.get("x-cx-org"))
             return op(ctx, p, req) if callable(op) else getattr(ctx, op)(p, req)
         except ContextgwError as e:
             raise error(json.dumps(e.body())) from None

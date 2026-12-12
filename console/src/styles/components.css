@@ -117,7 +117,6 @@
 .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 24px; margin: 12px 0 0; }
 .settings dt { font-size: 12px; color: var(--app-muted); }
 .settings dd { margin: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.savebar { position: sticky; bottom: 16px; box-shadow: var(--mantine-shadow-md); }
 .rows .row { padding: 12px 0; }
 .rows .row + .row { border-top: 1px solid var(--app-border); }
 .rows .row:first-child { padding-top: 0; }
@@ -233,6 +232,10 @@
   color: var(--app-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .jump button:hover { color: var(--mantine-color-text); }
 .jump button[aria-current] { border-color: var(--mantine-color-text); color: var(--mantine-color-text); font-weight: 500; }
+
+/* A panel's list spreads its rows over the card's height, so a tall neighbour leaves no empty space below */
+.panel { display: flex; flex-direction: column; }
+.panel-fill { flex: 1; justify-content: space-evenly; }
 
 /* Audit activity: pick a bar to see its events */
 .activity { padding: 14px 0 0; }

@@ -97,7 +97,7 @@ export function Preview({ template: t, saved, onApplied, onClose }: {
 }
 
 // What applying a template changes: guardrails it adds and removes, against the chain in use
-export function Difference({ template, saved }: { template: string[]; saved: string[] }) {
+function Difference({ template, saved }: { template: string[]; saved: string[] }) {
   const added = template.filter((g) => !saved.includes(g));
   const removed = saved.filter((g) => !template.includes(g));
   if (!added.length && !removed.length) return <Text size="xs" c="dimmed">Same guardrails as now, in another order.</Text>;

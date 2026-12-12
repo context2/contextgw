@@ -109,7 +109,7 @@ export default function Overview() {
         </Panel>
         <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit Log</Anchor>}>
           {audit.loading && !records ? <Loading compact /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
-            <Stack gap={14}>
+            <Stack gap={14} className="panel-fill">
               {records.slice(0, 5).map((r) => (
                 <Group key={r.request_id} gap={10} wrap="nowrap">
                   <Orb name={r.agent} size={30} />

@@ -1,5 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Security auditing: successes and denials, agent and user attribution, policy decisions."""
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -126,7 +127,7 @@ def test_tokens_never_reach_the_audit_log(cfg, auth):
         client.post("/cx/v1/search", json={"query": "budget", "spaces": ["finance"]}, headers=headers)
     log = Path(cfg.audit).read_text()
     token = headers["Authorization"].split()[1]
-    assert token not in log and token.split(".")[1] not in log and "Bearer" not in log
+    assert token not in log and hashlib.sha256(token.encode()).hexdigest() not in log and "Bearer" not in log
 
 
 def test_audit_records_join_their_otel_trace(sctx, monkeypatch):

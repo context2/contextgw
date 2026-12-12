@@ -879,7 +879,7 @@ def test_the_marketplace_lists_pinned_embedding_and_reranking_models(cfg, dist, 
     assert _choice({"model": "me/my-model"}, EMBEDDERS) == ("custom", "me/my-model")
 
 
-def test_the_overview_shows_each_service_the_gateway_relies_on(cfg, dist, admin, auth):
+def test_the_overview_shows_each_service_the_gateway_relies_on(cfg, dist, admin, auth, needs_services):
     with app_for(cfg, dist) as c:
         assert wait_for(lambda: all(d["status"] != "checking" for d in
                                     c.get(f"{BASE}/dependencies", headers=admin).json()["dependencies"]))
@@ -905,7 +905,7 @@ def test_a_space_can_set_its_chunk_size_and_overlap(cfg, dist, docs_root, admin)
         assert engineering["chunk_size"] is None and engineering["chunk_effective"] == {"size": 1600, "overlap": 200}
 
 
-def test_a_collection_from_another_embedder_is_refused_clearly(cfg):
+def test_a_collection_from_another_embedder_is_refused_clearly(cfg, needs_services):
     from contextgw.core.model import Chunk
     from contextgw.db.crud import open_store
 
@@ -957,7 +957,7 @@ def test_tokens_last_up_to_a_year_or_never_expire(cfg, dist, admin):
         fresh = {"Authorization": f"Bearer {never.json()['token']}"}
         assert c.get("/cx/v1/spaces", headers=fresh).status_code == 200
         default = c.post(f"{BASE}/tokens/{never.json()['id']}/renew", headers=admin).json()
-        assert default["expires_in"] == 720 * 3600
+        assert default["expires_in"] == 168 * 3600
 
 
 def test_traces_show_each_request_span_by_span(cfg, dist, admin, auth):

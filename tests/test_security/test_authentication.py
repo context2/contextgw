@@ -11,6 +11,7 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import uuid4
 
 import httpx
 import jwt
@@ -22,7 +23,9 @@ from joserfc.jwk import RSAKey
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.gateway.main import build_app
 from contextgw.guardrails.identity import authenticate
+from contextgw.providers.sql import ENGINES, engine
 
+from ..conftest import DSN, reachable
 from ..test_api.test_mcp import mcp, server_url  # noqa: F401  (server_url is a fixture)
 
 
@@ -265,3 +268,123 @@ async def test_mcp_ignores_identity_headers(server_url, auth):  # noqa: F811
     async with mcp(server_url, {**SPOOF, **auth("random-bot")}) as c:
         spaces = (await c.call_tool("list_spaces", {})).structured_content["spaces"]
         assert [s["space_id"] for s in spaces] == ["company"]
+
+
+def test_issued_tokens_are_short_and_opaque(cfg, token):
+    secret = token("dev-assistant", groups=["engineering"])
+    assert secret.startswith("cx_") and len(secret) == 35 and "." not in secret
+    p = authenticate(f"Bearer {secret}", cfg)
+    assert (p.agent, p.user, p.groups) == ("dev-assistant", None, ("group:engineering",))
+    assert secret != token("dev-assistant", groups=["engineering"])
+
+
+def test_issued_tokens_are_stored_only_as_a_hash(cfg, token):
+    secret = token("dev-assistant")
+    registry = (Path(cfg.jwks).parent / "tokens.json").read_text()
+    assert secret not in registry and hashlib.sha256(secret.encode()).hexdigest() in registry
+
+
+def test_issued_tokens_carry_the_user_and_scopes(cfg, token):
+    p = authenticate(f"Bearer {token('dev-assistant', act='alice', scopes=['cx:search', 'other'])}", cfg)
+    assert (p.agent, p.user, p.scopes) == ("dev-assistant", "alice", ("cx:search",))
+
+
+def test_issued_tokens_are_refused_when_unknown_expired_revoked_or_for_another_audience(cfg, token):
+    from contextgw.guardrails import identity
+    assert "unknown token" in rejected(cfg, "cx_" + "A" * 32)
+    assert "expired" in rejected(cfg, token("dev-assistant", ttl=-5))
+    assert "audience" in rejected(cfg, token("dev-assistant", aud="someone-else"))
+    secret = token("dev-assistant")
+    authenticate(f"Bearer {secret}", cfg)
+    digest = hashlib.sha256(secret.encode()).hexdigest()
+    [jti] = [j for j, e in identity.tokens(Path(cfg.jwks).parent).items() if e.get("hash") == digest]
+    identity.revoke(Path(cfg.jwks).parent, jti)
+    assert "revoked" in rejected(cfg, secret)
+
+
+def test_the_console_reads_a_tokens_identity_from_the_registry(cfg, token):
+    from contextgw.guardrails import identity
+    claims = identity.claims_of(token("dev-assistant", groups=["engineering"], act="alice"), cfg)
+    assert (claims["sub"], claims["groups"], claims["act"]) == ("dev-assistant", ["engineering"], {"sub": "alice"})
+    assert claims["jti"] and claims["exp"] > time.time()
+
+
+def test_a_signed_jwt_can_still_be_issued_and_is_checked_as_before(cfg, token):
+    signed_token = token("dev-assistant", groups=["engineering"], signed=True)
+    assert signed_token.count(".") == 2 and not signed_token.startswith("cx_")
+    assert authenticate(f"Bearer {signed_token}", cfg).groups == ("group:engineering",)
+
+
+def test_a_token_records_when_and_from_where_it_was_last_used(cfg, token):
+    from contextgw.guardrails import identity
+    secret = token("dev-assistant")
+    assert all(e["last_used_at"] is None for e in identity.tokens(Path(cfg.jwks).parent).values())
+    authenticate(f"Bearer {secret}", cfg, "10.0.0.7")
+    [entry] = [e for e in identity.tokens(Path(cfg.jwks).parent).values() if e.get("hash")]
+    assert entry["last_used_from"] == "10.0.0.7" and abs(entry["last_used_at"] - time.time()) < 5
+    authenticate(f"Bearer {secret}", cfg, "10.0.0.8")  # a new address is noted at once
+    [again] = [e for e in identity.tokens(Path(cfg.jwks).parent).values() if e.get("hash")]
+    assert again["last_used_from"] == "10.0.0.8"
+
+
+def test_a_token_carries_its_id_and_own_rate_limit(cfg, token):
+    p = authenticate(f"Bearer {token('dev-assistant', rate=2)}", cfg)
+    assert p.token and p.rate == 2
+    assert authenticate(f"Bearer {token('dev-assistant')}", cfg).rate is None
+
+
+def test_a_token_is_limited_by_its_own_rate_or_the_gateways(cfg):
+    from contextgw.guardrails.request import RateLimiter
+    limiter = RateLimiter(token_per_minute=3)
+    for _ in range(3):
+        limiter.check("bot", None, "t1")
+    with pytest.raises(ContextgwError) as e:
+        limiter.check("bot", None, "t1")
+    assert e.value.code == "rate_limited" and "this token" in e.value.message and e.value.headers["Retry-After"]
+    limiter.check("bot", None, "t2")  # another token of the same agent is not throttled
+    limiter.check("bot", None, "t3", rate=1)
+    with pytest.raises(ContextgwError):
+        limiter.check("bot", None, "t3", rate=1)  # its own limit wins over the gateway's
+
+
+@pytest.fixture
+def pg_dsn():
+    """A throwaway schema on the PostgreSQL the tests are pointed at, for the token registry alone."""
+    if not reachable(DSN, 5432):
+        pytest.skip("needs PostgreSQL: set DB_DSN")
+    name = f"contextgw_tokens_{uuid4().hex[:12]}"
+    admin = engine(DSN)
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f'CREATE SCHEMA "{name}"')
+    dsn = f"{DSN}{'&' if '?' in DSN else '?'}options=-csearch_path%3D{name}"
+    yield dsn
+    if used := ENGINES.pop(dsn, None):
+        used.dispose()
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
+
+
+@pytest.fixture(params=["file", "postgres"])
+def registry_cfg(request, cfg):
+    if request.param == "file":
+        return cfg
+    return replace(cfg, token_registry="postgres", dsn=request.getfixturevalue("pg_dsn"))
+
+
+def test_a_registry_issues_authenticates_and_revokes(registry_cfg):
+    from contextgw.guardrails import identity
+    cfg, reg = registry_cfg, identity.registry(registry_cfg)
+    secret, jti = identity.issue(Path(cfg.jwks).parent, "dev-assistant", groups=["engineering"], aud=cfg.audience,
+                                 iss=cfg.issuer, reg=reg)
+    assert authenticate(f"Bearer {secret}", cfg, "10.0.0.7").token == jti
+    assert identity.tokens(reg)[jti]["last_used_from"] == "10.0.0.7"
+    assert identity.revoke(reg, jti)["revoked_at"] and "revoked" in rejected(cfg, secret)
+    assert identity.revoke(reg, "no-such-token") is None
+
+
+def test_tokens_issued_before_the_registry_moved_to_postgres_still_work(cfg, token, pg_dsn):
+    from contextgw.guardrails import identity
+    secret = token("dev-assistant", groups=["engineering"])  # recorded in tokens.json
+    moved = replace(cfg, token_registry="postgres", dsn=pg_dsn)
+    assert authenticate(f"Bearer {secret}", moved).agent == "dev-assistant"
+    assert len(identity.tokens(identity.registry(moved))) == 1

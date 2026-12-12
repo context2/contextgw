@@ -19,7 +19,7 @@ export const PERMISSIONS = [
   { value: 'cx:spaces', label: 'Create spaces' }, { value: 'cx:*', label: 'All (*)' },
 ];
 const LABELS: Record<string, string> = { ...Object.fromEntries(PERMISSIONS.map((p) => [p.value, p.label])), 'cx:admin': 'Admin' };
-export const DEFAULT_PERMISSIONS = ['cx:search', 'cx:read', 'cx:write'];
+const DEFAULT_PERMISSIONS = ['cx:search', 'cx:read', 'cx:write'];
 
 export function Permissions({ value, unknown = 'Unknown' }: { value: string[] | null | undefined; unknown?: string }) {
   if (!value) return <Text size="sm" c="dimmed" component="span">{unknown}</Text>;

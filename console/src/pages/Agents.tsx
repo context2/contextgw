@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Anchor, Badge, Button, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { Trash } from '../icons';
+import { Pin, PinOff, Trash } from '../icons';
 import { useState } from 'react';
-import { useApi, useLive } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, relativeTime, useGo, useListing } from '../ui';
+import { api, useApi, useLive } from '../api';
+import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo, useListing } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, Permissions } from '../ui/status';
@@ -139,6 +139,8 @@ function AgentList() {
   );
 }
 
+const WHY = { remember: 'asked to remember', auto: 'captured automatically', digest: 'a digest of faded memories' } as const;
+
 // One agent on its own page: its figures, tokens and daily limit, its permissions and access, and its memories by user
 function AgentView({ id }: { id: string }) {
   const view = useApi<Agents>('/admin/console/agents');
@@ -208,8 +210,19 @@ function AgentView({ id }: { id: string }) {
                           <li key={m.memory_id} className="side-memory">
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</Text>
-                              <Meta items={[`Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`]} />
+                              <Meta items={[
+                                `Updated ${relativeTime(m.last_updated)}`, `importance ${m.importance.toFixed(2)}`,
+                                m.last_accessed ? `recalled ${relativeTime(m.last_accessed)}, ${m.hits ?? 0} times` : 'never recalled',
+                                WHY[m.origin ?? 'remember'], ...(m.pinned ? ['pinned'] : []),
+                              ]} />
+                              {m.source_turn && <Text size="xs" c="dimmed" mt={2}>From: {m.source_turn}</Text>}
                             </div>
+                            <Tooltip label={m.pinned ? 'Let it fade again' : 'Pin: never fades or expires'}>
+                              <ActionIcon aria-label={m.pinned ? 'Unpin this memory' : 'Pin this memory'}
+                                onClick={async () => { await notify(api('/admin/console/memories/pin', 'POST', { memory_id: m.memory_id, pinned: !m.pinned }), m.pinned ? 'Unpinned' : 'Pinned'); view.refresh(); }}>
+                                {m.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                              </ActionIcon>
+                            </Tooltip>
                             <Tooltip label="Forget">
                               <ActionIcon className="row-action-danger" aria-label="Forget this memory" onClick={() => askForget({ memory_id: m.memory_id }, 'this memory')}><Trash size={14} /></ActionIcon>
                             </Tooltip>

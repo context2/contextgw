@@ -1,13 +1,14 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Identity guardrails: every request is authenticated here, even behind a gateway."""
 
+import hashlib
 import json
-import os
 import re
-import threading
+import secrets
 import time
 import urllib.parse
 import uuid
+from contextlib import suppress
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -20,8 +21,12 @@ from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.guardrails import idp
 from contextgw.providers.resilience import CircuitOpen, request
+from contextgw.providers.tokens import FileRegistry, sql_registry
+from contextgw.providers.tokens import revoke as revoke_token
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # asymmetric only: no `none`, no HMAC confusion
+PREFIX = "cx_"  # tokens issued here; anything else is a JWT from an identity provider
+USED_EVERY = 60  # seconds between writes of a token's last use
 GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and roles, never agents, users or owners
 
 
@@ -203,10 +208,12 @@ def _scopes(claims: dict) -> tuple[str, ...]:
     return tuple(s for s in value if s.startswith("cx:"))
 
 
-def authenticate(authorization: str | None, cfg: Config) -> Principal:
+def authenticate(authorization: str | None, cfg: Config, client: str | None = None) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise ContextgwError("unauthenticated", "missing bearer token")
     token = authorization[7:].strip()
+    if token.startswith(PREFIX):
+        return _opaque(token, cfg, client)
     try:
         claims, via_provider = _decode(token, cfg)
         if not via_provider and is_revoked(cfg, claims.get("jti")):
@@ -216,6 +223,47 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
         return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims), _org(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
+
+
+def _opaque(token: str, cfg: Config, client: str | None = None) -> Principal:
+    """A token issued here (`cx_...`): known by its hash in the registry, which holds who it is for and until when."""
+    reg = registry(cfg)
+    found = reg.by_hash(hashlib.sha256(token.encode()).hexdigest()) if reg else None
+    if found is None:
+        raise ContextgwError("unauthenticated", "invalid token: unknown token")
+    jti, entry = found
+    if entry["revoked_at"]:
+        raise ContextgwError("unauthenticated", "invalid token: token revoked")
+    if entry["expires_at"] <= time.time():
+        raise ContextgwError("unauthenticated", "invalid token: token expired")
+    if entry.get("aud") != cfg.audience or entry.get("iss") != cfg.issuer:
+        raise ContextgwError("unauthenticated", "invalid token: wrong audience or issuer")
+    try:
+        org = _org(entry)
+    except jwt.InvalidTokenError as e:
+        raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
+    _used(reg, jti, entry, client)
+    return Principal(entry["subject"], entry["act"], _grants({"groups": entry["groups"]}),
+                     tuple(scope for scope in entry["scopes"] if scope.startswith("cx:")), org, jti, entry.get("rate"))
+
+
+def _used(reg, jti: str, entry: dict, client: str | None) -> None:
+    """Note when and from where a token was last used, at most once a minute so reads stay reads."""
+    now = int(time.time())
+    if now - (entry.get("last_used_at") or 0) >= USED_EVERY or (client and client != entry.get("last_used_from")):
+        with suppress(Exception):  # a registry that cannot be written must not refuse a valid token
+            reg.update(jti, last_used_at=now, last_used_from=client or entry.get("last_used_from"))
+
+
+def claims_of(token: str, cfg: Config) -> dict:
+    """The identity a token carries, for the console's sign-in: from the registry for `cx_` tokens, else the JWT's."""
+    reg = registry(cfg)
+    found = reg.by_hash(hashlib.sha256(token.encode()).hexdigest()) if reg and token.startswith(PREFIX) else None
+    if found is None:
+        return jwt.decode(token, options={"verify_signature": False})
+    jti, entry = found
+    return {"sub": entry["subject"], "groups": entry["groups"], "jti": jti, "exp": entry["expires_at"],
+            **({"act": {"sub": entry["act"]}} if entry["act"] else {})}
 
 
 # Development identity provider: a local RSA key and JWKS for offline use.
@@ -233,11 +281,29 @@ def ensure_dev_keys(directory: str | Path) -> Path:
     return jwks
 
 
-def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
-         aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None,
-         scopes: list[str] = (), org: str | None = None) -> str:
+def registry(cfg: Config):
+    """Where tokens are recorded: PostgreSQL when `identity.token_registry` says so, else beside the local keys."""
+    if cfg.token_registry == "postgres" and cfg.dsn:
+        local = cfg.jwks not in (None, "auto") and "://" not in cfg.jwks
+        return sql_registry(cfg.dsn, str(Path(cfg.jwks).parent) if local else None)
+    if cfg.jwks in (None, "auto") or "://" in cfg.jwks:
+        return None
+    return FileRegistry(Path(cfg.jwks).parent)
+
+
+def _source(where):
+    """A registry from a registry or from the directory of a local key set."""
+    return where if hasattr(where, "by_hash") else FileRegistry(where)
+
+
+def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
+          aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None,
+          scopes: list[str] = (), org: str | None = None, signed: bool = False, rate: int | None = None,
+          reg=None) -> tuple[str, str]:
+    """A new token and its id: `cx_` and 32 random characters, of which only the hash is kept; `signed` makes a JWT."""
     ensure_dev_keys(directory)
     now = int(time.time())
+    token = PREFIX + secrets.token_urlsafe(24)
     claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups),
               "jti": uuid.uuid4().hex}
     if act:
@@ -246,69 +312,37 @@ def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | 
         claims["scope"] = " ".join(scopes)
     if org:
         claims["org"] = org
-    token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
-    record(directory, claims, renews=renews)
-    return token
+    if signed:
+        token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
+    record(reg or directory, claims, renews=renews, secret=None if signed else token, rate=rate)
+    return token, claims["jti"]
 
 
-# Locally minted tokens are recorded by `jti` (never the token) so they can be listed, renewed and revoked.
-
-REGISTRY = "tokens.json"
-_writing = threading.Lock()
+def mint(directory: str | Path, sub: str, **options) -> str:
+    return issue(directory, sub, **options)[0]
 
 
-def _registry(directory: str | Path) -> Path:
-    return Path(directory) / REGISTRY
+# Locally issued tokens are recorded by `jti` (never the token) so they can be listed, renewed and revoked.
+
+def tokens(where) -> dict[str, dict]:
+    return _source(where).all()
 
 
-def tokens(directory: str | Path) -> dict[str, dict]:
-    path = _registry(directory)
-    return json.loads(path.read_text()) if path.exists() else {}
-
-
-def _save(directory: str | Path, entries: dict[str, dict]) -> None:
-    path = _registry(directory)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(entries, indent=2))
-    os.replace(temporary, path)  # readers see the old file or the new one, never half of one
-
-
-def record(directory: str | Path, claims: dict, renews: str | None = None) -> None:
+def record(where, claims: dict, renews: str | None = None, secret: str | None = None, rate: int | None = None) -> None:
     act = claims.get("act")
-    with _writing:
-        entries = tokens(directory)
-        entries[claims["jti"]] = {"subject": claims["sub"], "groups": claims.get("groups", []),
-                                  "scopes": claims.get("scope", "").split(),
-                                  "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
-                                  "expires_at": claims["exp"], "revoked_at": None, "renews": renews,
-                                  "org": claims.get("org")}
-        _save(directory, entries)
+    _source(where).put(claims["jti"], {
+        "subject": claims["sub"], "groups": claims.get("groups", []), "scopes": claims.get("scope", "").split(),
+        "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
+        "expires_at": claims["exp"], "revoked_at": None, "renews": renews, "org": claims.get("org"),
+        "aud": claims.get("aud"), "iss": claims.get("iss"), "rate": rate, "last_used_at": None,
+        "last_used_from": None, **({"hash": hashlib.sha256(secret.encode()).hexdigest()} if secret else {})})
 
 
-def revoke(directory: str | Path, jti: str) -> dict | None:
+def revoke(where, jti: str) -> dict | None:
     """Mark a token revoked; returns its entry, or None when no such token was issued here."""
-    with _writing:
-        entries = tokens(directory)
-        entry = entries.get(jti)
-        if entry is None:
-            return None
-        if not entry["revoked_at"]:
-            entry["revoked_at"] = int(time.time())
-            _save(directory, entries)
-        return entry
-
-
-@lru_cache(maxsize=4)
-def _revoked(path: str, _mtime_ns: int) -> frozenset[str]:
-    """Cached per file and modification time, so a revocation applies on the very next request."""
-    return frozenset(jti for jti, entry in json.loads(Path(path).read_text()).items() if entry.get("revoked_at"))
+    return revoke_token(_source(where), jti)
 
 
 def is_revoked(cfg: Config, jti) -> bool:
-    if not isinstance(jti, str) or cfg.jwks in (None, "auto") or "://" in cfg.jwks:
-        return False
-    path = _registry(Path(cfg.jwks).parent)
-    try:
-        return jti in _revoked(str(path), path.stat().st_mtime_ns)
-    except FileNotFoundError:
-        return False
+    reg = registry(cfg)
+    return bool(reg and isinstance(jti, str) and reg.revoked(jti))

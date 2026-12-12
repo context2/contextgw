@@ -1,4 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+from dataclasses import replace
+
 import pytest
 
 from contextgw.core.model import ContextgwError, Principal
@@ -7,7 +9,8 @@ from contextgw.guardrails.identity import authenticate
 
 def test_valid_token_maps_groups(cfg, token):
     p = authenticate(f"Bearer {token('dev-assistant', groups=['engineering', 'role:admin'])}", cfg)
-    assert p == Principal("dev-assistant", None, ("group:engineering", "role:admin"))
+    assert replace(p, token=None) == Principal("dev-assistant", None, ("group:engineering", "role:admin"))
+    assert p.token
 
 
 def test_delegated_user_from_act_claim(cfg, token):

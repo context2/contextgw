@@ -38,6 +38,8 @@ import {
   PiPencilSimple,
   PiPlay,
   PiPlus,
+  PiPushPin,
+  PiPushPinSlash,
   PiSignOut,
   PiStackDuotone,
   PiTrash,
@@ -56,6 +58,8 @@ export const ArrowUp = icon(PiArrowUp);
 export const Braces = icon(PiBracketsCurly);
 export const Camera = icon(PiCamera);
 export const Check = icon(PiCheck);
+export const Pin = icon(PiPushPin);
+export const PinOff = icon(PiPushPinSlash);
 export const ChevronDown = icon(PiCaretDown);
 export const ChevronLeft = icon(PiCaretLeft);
 export const ChevronRight = icon(PiCaretRight);

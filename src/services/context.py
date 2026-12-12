@@ -7,10 +7,9 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import lru_cache, wraps
 from pathlib import Path
-from uuid import uuid4
 
 from pydantic import BaseModel, ValidationError
 
@@ -38,7 +37,9 @@ from contextgw.guardrails.identity import is_admin, permits
 from contextgw.guardrails.output import spotlight
 from contextgw.guardrails.request import RateLimiter, verify_webhook
 from contextgw.models.llm import chat
+from contextgw.providers.agent_memory import Memories
 from contextgw.providers.cache import open_cache
+from contextgw.providers.memory import worth
 from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
@@ -156,7 +157,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
                     if not permits(p, fn.__name__):
                         raise ContextgwError("forbidden", "the token's scope does not allow this operation")
                     if limited:
-                        self.limiter.check(p.agent, p.user)
+                        self.limiter.check(p.agent, p.user, p.token, p.rate)
                     out = fn(self, p, _validate(schema, req))
                     if limited:
                         self.limiter.spend(p.agent, out.get("usage", {}).get("tokens_returned", 0))
@@ -194,10 +195,11 @@ class Context:
         self.reranker: Reranker | None = optional("reranker", auto("reranker", cfg.reranker), soft=cfg.console_enabled)
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
+        self.memories = Memories(self)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
-                                   cfg.agent_tokens_per_day, cfg.agent_rate_per_minute)
+                                   cfg.agent_tokens_per_day, cfg.agent_rate_per_minute, cfg.token_rate_per_minute)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
         self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states
@@ -314,9 +316,12 @@ class Context:
         searched = self._search(p, rq.SearchRequest(query=question, **options.model_dump()))
         recalled = {"results": []}
         if options.memory:
-            recalled = self._results(self._memories(p, question, 5), None)
+            budget = self.cfg.memory_token_budget
+            recalled = self._results(self.memories.hits(p, question, 10 if budget else 5), budget or None)
         if options.remember:  # after recall, so the new message is not handed back as a memory
             self.remember(p, {"messages": asked[-1]})
+        elif self.cfg.memory_capture == "auto" and worth(asked[-1]):
+            self.memories.capture(p, asked[-1])
         found, memories = self._trusted(searched["results"]), recalled["results"]
         blocks = []
         if found:
@@ -565,9 +570,9 @@ class Context:
         threading.Thread(target=self.pipeline.sync, kwargs={"spaces": [space_id]}, daemon=True).start()
         return {"space_id": space_id, "accepted": True}
 
-    def _invalidate(self) -> None:
+    def _invalidate(self, scope: str | None = None) -> None:
         if self.cache:
-            self.cache.clear()
+            self.cache.clear(scope)
 
     @operation(rq.RememberRequest)
     def remember(self, p, req: rq.RememberRequest) -> dict:
@@ -575,54 +580,17 @@ class Context:
         said = [req.messages] if isinstance(req.messages, str) else _user_turns(req.messages)
         if not said:
             raise ContextgwError("invalid_request", "nothing to remember: no user content")
-        known = {chunk.chunk_id: chunk.text for chunk, _ in self._memories(p, " ".join(said), 10)}
-        done, rejected = [], 0
-        for op in self.memory.plan(said, known):
-            kind = op.get("op")
-            memory_id = str(op.get("id"))
-            text = str(op.get("text") or "").strip()
-            if text and self.cfg.memory_on_flag == "reject" and "possible_prompt_injection" in guard(
-                    text, self.guardrails)[1]:
-                self._record(("memory-write", False))
-                rejected += 1
-                continue
-            if kind == "delete" and memory_id in known:
-                self.store.delete_document(memory.SPACE, memory_id)
-            elif text and kind == "add":
-                memory_id = f"m_{uuid4().hex[:12]}"
-                self._save_memory(p, memory_id, text, op.get("importance"))
-            elif text and kind == "update" and memory_id in known:
-                self._save_memory(p, memory_id, text, op.get("importance"))
-            else:
-                continue  # an unknown id, or nothing to write
-            content = text or known[memory_id]
-            flags = guard(content, self.guardrails)[1]  # so an attempt to plant instructions in memory is visible
-            done.append({"op": kind, "memory_id": memory_id, "content": content, "flags": flags})
-        return {"memories": done, **({"rejected": rejected} if rejected else {})}
-
-    def _save_memory(self, p: Principal, memory_id: str, text: str, importance) -> None:
-        """Store one memory under the caller's single owner grant; importance is clamped to 0..1, default 0.5."""
-        importance = min(max(importance, 0.0), 1.0) if isinstance(importance, int | float) else 0.5
-        metadata = {"source": "memory", "title": "memory", "last_updated": datetime.now(UTC).strftime(ISO),
-                    "source_url": f"cx://memory/{memory_id}", "importance": importance}
-        chunk = Chunk(memory_id, memory_id, memory.SPACE, text, metadata, {"read": [self._owner(p)]})
-        self.store.upsert([chunk], [self._embed(text)] if self.embedder else None)
+        return self.memories.remember(p, said)
 
     @operation(rq.RecallRequest)
     def recall(self, p, req: rq.RecallRequest) -> dict:
         """The caller's memories most relevant to `query`, or all of them, newest first."""
-        hits = self._memories(p, req.query, min(req.top_k, self.cfg.max_top_k))
-        return self._results(hits, req.token_budget, req.query)
+        return self.memories.recall(p, req)
 
     @operation(rq.ForgetRequest)
     def forget(self, p, req: rq.ForgetRequest) -> dict:
         """Delete one of the caller's memories, or every one of them when no id is given."""
-        mine = self.store.chunks([memory.SPACE], [[self._owner(p)]], chunk_id=req.memory_id)
-        if req.memory_id and not mine:
-            raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
-        for chunk in mine:
-            self.store.delete_document(memory.SPACE, chunk.document_id)
-        return {"forgotten": [chunk.chunk_id for chunk in mine]}
+        return self.memories.forget(p, req.memory_id)
 
     def health(self) -> dict:
         components = {"store": "postgres+qdrant"} | {name: state() for name, state in self.components.items()}
@@ -669,25 +637,6 @@ class Context:
             out.append((Chunk(chunk.chunk_id, chunk.document_id, chunk.space_id, text, metadata, chunk.acl, chunk.seq),
                         score))
         return out
-
-    def _owner(self, p: Principal) -> str:
-        return memory.owner(p, self.cfg.memory_scope)
-
-    def _memories(self, p: Principal, query: str | None, top_k: int) -> Hits:
-        """Only memories carrying the caller's owner grant are candidates, before any ranking."""
-        spaces = [memory.SPACE]
-        owner = [[self._owner(p)]]  # the single grant set a memory must carry
-        if ttl := self.cfg.memory_ttl_days:
-            cutoff = (datetime.now(UTC) - timedelta(days=ttl)).strftime(ISO)
-            for chunk in self.store.chunks(spaces, owner):
-                if chunk.metadata["last_updated"] < cutoff:
-                    self.store.delete_document(memory.SPACE, chunk.document_id)
-        if not query:
-            newest = sorted(self.store.chunks(spaces, owner), key=lambda c: c.metadata["last_updated"], reverse=True)
-            return [(chunk, 1.0) for chunk in newest[:top_k]]
-        hits = self._freshen(self.store.search(query, self._embed(query, query=True), spaces, owner, {}, top_k))
-        weighted = [(chunk, score * (0.5 + chunk.metadata.get("importance", 0.5))) for chunk, score in hits]
-        return _by_score(weighted)
 
     def _embed(self, text: str, query: bool = False) -> list[float] | None:
         if not self.embedder:

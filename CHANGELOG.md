@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `memory_capture: auto` keeps worthwhile user turns in `augment` and the chat passthrough without a `remember` call, in the background after the answer is sent. A worth-keeping check skips chatter, questions, one-off commands and secrets.
+- `memory_min_importance` drops minor memories, and `memory_half_life_days` makes unused memories fade while recalled ones are reinforced. With the `llm` planner, faded memories are folded into one digest memory before they are removed.
+- Memories can be pinned (console, or `POST /cx/v1/admin/console/memories/pin`) so they never fade or expire, and the Agents page shows each memory's origin, source turn, importance, last recall and recall count.
+- In `verbatim` mode a statement that restates a fact (where the user lives or works, their name, `my <thing> is...`) replaces the old one.
+- `memory_token_budget` makes `augment` add as many memories as fit in that many tokens instead of a fixed five.
+- Tokens record when and from which address they were last used, shown on the Tokens page.
+- `identity.token_registry: postgres` keeps issued tokens in a `contextgw_tokens` table every replica shares, instead of `tokens.json`; existing tokens are imported on first use.
+- `limits.token_rate_per_minute` limits each token issued here, and `cx token --rate` or `rate_per_minute` in the console gives one token its own limit.
+- The Tokens page warns when a token is within three days of expiring.
+- The tests run on an in-process store when PostgreSQL and Qdrant are not available (`CX_TEST_STORE=memory` forces it), and there is a golden set for memory.
+
+### Changed
+- Tokens issued by `cx token` and the console are short and opaque (`cx_` and 32 characters, 35 in all) instead of a 588-character JWT. Only the token's hash is stored. Earlier JWTs keep working, and `cx token --jwt` issues a signed JWT for AI gateways that verify the signature.
+- New tokens last a week by default in the console, down from a month.
+- A memory write clears only its owner's cached recalls, and memory recalls are cached per owner.
+- The memory logic moved out of the core into `modules/providers`, leaving the core well under its line budget.
+
+### Security
+- The bundled NATS server is 2.14.10, up from the end-of-life 2.11, which carried 33 fixable Go standard library vulnerabilities that the image scan now reports.
+- The image carries `setuptools` 78.1.1 or later, past a path traversal in the 70.3.0 the scan found.
+
+### Fixed
+- The Recent activity list on the Overview page spreads its rows over the card, so a tall chart beside it no longer leaves empty space below.
+- The navbar category names no longer have square brackets around them.
+
+### Removed
+- An unused console component, constant and CSS rules found by a dead-code scan.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
