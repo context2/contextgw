@@ -1,10 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Cut a release: bump the version in pyproject.toml, src/core/model.py and CHANGELOG.md, check, commit, tag and push.
-
-  python scripts/release.py 0.4.8 [--dry-run]
-
-The CHANGELOG's [Unreleased] section becomes the new version's, so write the notes there first.
-"""
+"""Cut a release: python scripts/release.py X.Y.Z [--dry-run], from the notes under [Unreleased] in CHANGELOG.md."""
 
 import re
 import subprocess

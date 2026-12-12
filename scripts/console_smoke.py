@@ -1,9 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Smoke-test the console in demo mode: every page, a desktop and a phone width, light and dark.
-
-Fails on a script error, a failed request, content wider than the screen, or a serious axe violation.
-  python scripts/console_smoke.py http://localhost:4173/console/ [--shots DIR] [--only guardrails,agents]
-"""
+"""Smoke-test the console in demo mode: scripts/console_smoke.py URL [--shots DIR] [--only a,b] [--no-axe]."""
 
 import argparse
 import json

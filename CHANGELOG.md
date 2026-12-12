@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-12
+
+### Fixed
+- The CI workflow file and the release checks failed on 0.4.8: a step name held a colon, and two new scripts had multi-line docstrings.
+
 ## [0.4.8] - 2026-12-12
 
 ### Added
@@ -914,7 +919,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.8...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.9...HEAD
+[0.4.9]: https://github.com/context2/contextgw/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/context2/contextgw/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/context2/contextgw/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/context2/contextgw/compare/v0.4.5...v0.4.6
