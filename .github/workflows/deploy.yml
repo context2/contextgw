@@ -59,22 +59,17 @@ jobs:
           REGISTRY_AUTH: ${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}
         run: |
           out=$(sudo bash deploy/containerd/deploy.sh "$IMAGE" <<< "$REGISTRY_AUTH")
-          token=$(sed -n 's/^token=//p' <<< "$out")
-          echo "::add-mask::$token"
-          [ -n "$token" ] || { echo "no token returned"; exit 1; }
           {
             echo "status=$(sed -n 's/^status=//p' <<< "$out")"
             echo "digest=$(sed -n 's/^digest=//p' <<< "$out")"
-            echo "token=$token"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Send the admin token to Google Chat
+      - name: Tell Google Chat
         env:
           GOOGLE_CHAT_WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
           STATUS: ${{ steps.deploy.outputs.status }}
           DIGEST: ${{ steps.deploy.outputs.digest }}
-          TOKEN: ${{ steps.deploy.outputs.token }}
         run: |
-          text="contextgw on $(hostname): $STATUS ($IMAGE, ${DIGEST:0:19})\\nAdmin token, valid for 10 years (revoke it on the console's Settings page):\\n$TOKEN"
+          text="contextgw on $(hostname): $STATUS ($IMAGE, ${DIGEST:0:19})"
           printf '{"text": "%s"}' "$text" | curl -fsS -o /dev/null -X POST \
             -H 'Content-Type: application/json; charset=UTF-8' --data-binary @- "$GOOGLE_CHAT_WEBHOOK"
