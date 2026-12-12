@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Marketplace module lifecycle on a gateway: installing from a lock, refusing clashes and other platforms, updating,
-uninstalling only what nothing uses, blocking modules this gateway does not fit, and `cx module` on the command line."""
+"""Marketplace module lifecycle on a gateway."""
 import hashlib
 import json
 import subprocess

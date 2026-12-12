@@ -20,6 +20,7 @@ from contextgw.core import plugins
 from contextgw.core.config import UNTRUSTED, Config
 from contextgw.core.model import (
     ISO,
+    ROOT,
     VERSION,
     Chunk,
     ContextgwError,
@@ -213,7 +214,26 @@ class Context:
         if decisions is not None and decision not in decisions:
             decisions.append(decision)
 
+    def org(self, p: Principal) -> str | None:
+        """The organization a caller works in: an admin's pick or token claim (none."""
+        return p.org if is_admin(p, self.cfg.admin) else p.org or ROOT
+
+    def spaces_of(self, p: Principal) -> dict:
+        """The spaces in the caller's organization, which for an admin without one is every space."""
+        org = self.org(p)
+        return {sid: s for sid, s in self.cfg.spaces.items() if org is None or s.org == org}
+
+    def space(self, p: Principal, space_id: str):
+        """A space in the caller's organization; another organization's space is as good as missing."""
+        space = self.spaces_of(p).get(space_id)
+        if space is None:
+            raise ContextgwError("not_found", f"space '{space_id}' not found")
+        return space
+
     def _allows(self, p: Principal, space_id: str, action: str) -> bool:
+        if space_id in self.cfg.spaces and space_id not in self.spaces_of(p):  # another organization's space
+            self._record((f"{action}:{space_id}", False))
+            return False
         allowed = self.policy.allows(p, space_id, action)
         if not allowed and space_id in self.cfg.spaces and is_admin(p, self.cfg.admin):  # admins use every space
             allowed = True
@@ -230,7 +250,7 @@ class Context:
         return []
 
     def readable(self, p: Principal) -> list[str]:
-        return [sid for sid in self.cfg.spaces if self._allows(p, sid, "read")]
+        return [sid for sid in self.spaces_of(p) if self._allows(p, sid, "read")]
 
     def _scope(self, p: Principal, requested: list[str] | None) -> list[str]:
         allowed = self.readable(p)
@@ -274,7 +294,7 @@ class Context:
         for sid in self.readable(p):
             count, synced = self.store.stats(sid, self.grants(p))
             space = self.cfg.spaces[sid]
-            spaces.append({"space_id": sid, "name": space.name, "description": space.description,
+            spaces.append({"space_id": sid, "name": space.name, "description": space.description, "org": space.org,
                            "document_count": count, "last_synced": synced})
         return {"spaces": spaces}
 
@@ -317,7 +337,7 @@ class Context:
 
     def _search(self, p: Principal, req: rq.SearchRequest) -> dict:
         spaces = self._scope(p, req.spaces)  # resolved first, so a revoked grant is never served from the cache
-        key = json.dumps([req.model_dump_json(), self.grants(p), spaces])  # same request, grants and scope: same answer
+        key = json.dumps([req.model_dump_json(), self.grants(p), spaces, self.org(p)])  # same request, caller and org
         generation = self.cache.generation() if self.cache else ""
         if self.cache and (cached := self.cache.get(key, generation)) is not None:
             return cached
@@ -483,9 +503,11 @@ class Context:
             when = datetime.fromisoformat(record["ts"])
             if (req.since and when < req.since) or (req.until and when > req.until):
                 return False
+            if org and record.get("org", ROOT) != org:
+                return False
             return all(record.get(key) == value for key, value in wanted.items())
 
-        found = []
+        org, found = self.org(p), []
         for record in audit.newest(self.cfg.audit):  # newest first, so the scan stops at the limit or the range's start
             if req.since and datetime.fromisoformat(record["ts"]) < req.since:
                 break
@@ -500,11 +522,10 @@ class Context:
         """Admin: each space's documents and last sync, and how many memories each owner holds."""
         self.require_admin(p)
         spaces = []
-        for sid in self.cfg.spaces:
+        for sid, space in self.spaces_of(p).items():
             count, updated = self.store.stats(sid, [])
-            space = self.cfg.spaces[sid]
             registry = self.store.versions(sid)
-            spaces.append({"space_id": sid, "name": space.name, "description": space.description,
+            spaces.append({"space_id": sid, "name": space.name, "description": space.description, "org": space.org,
                            "document_count": count, "last_updated": updated, "version": registry["active"],
                            "pinned": registry["pinned"], "last_sync": self.pipeline.status.get(sid)})
         owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], []))  # one owner grant each
@@ -515,7 +536,7 @@ class Context:
     def admin_versions(self, p, req: rq.VersionRequest) -> dict:
         """Admin: list a space's versions, snapshot it, roll it back (pinning it), or let syncs resume."""
         self.require_admin(p)
-        if req.space_id not in self.cfg.spaces:
+        if req.space_id not in self.spaces_of(p):
             raise ContextgwError("not_found", f"space '{req.space_id}' not found")
         if req.action == "rollback" and not req.version:
             raise ContextgwError("invalid_request", "rollback needs a version")
@@ -536,8 +557,7 @@ class Context:
         return {"agent": p.agent, **self.limiter.usage(p.agent)}
 
     def webhook(self, space_id: str, body: bytes, headers: Mapping[str, str] | str | None) -> dict:
-        """A signed push from a source system: sync that space in the background. `headers` may be GitHub's
-        signature header alone, for callers that only have that."""
+        """A signed push from a source system: sync that space in the background."""
         if not isinstance(headers, Mapping):
             headers = {"x-hub-signature-256": headers or ""}
         if not verify_webhook(self.cfg.webhook_secret, body, headers) or space_id not in self.cfg.spaces:
@@ -654,8 +674,7 @@ class Context:
         return memory.owner(p, self.cfg.memory_scope)
 
     def _memories(self, p: Principal, query: str | None, top_k: int) -> Hits:
-        """Only memories carrying the caller's owner grant are candidates, before any ranking. Expired ones are
-        forgotten first; the rest rank by relevance, recency and importance, or by recency alone without a query."""
+        """Only memories carrying the caller's owner grant are candidates, before any ranking."""
         spaces = [memory.SPACE]
         owner = [[self._owner(p)]]  # the single grant set a memory must carry
         if ttl := self.cfg.memory_ttl_days:
@@ -678,8 +697,7 @@ class Context:
         return self.embedder.embed([text])[0]
 
     def chain(self, space_id: str) -> list[Guardrail]:
-        """The gateway's guardrails less those the space turns off, then those it turns on.
-        Secrets redaction always runs."""
+        """The gateway's guardrails less those the space turns off, then those it turns on."""
         space = self.cfg.spaces.get(space_id)
         if not space or not (space.guardrails or space.guardrails_off or space.trust != "internal"):
             return self.guardrails
@@ -723,8 +741,7 @@ class Context:
         return {"results": results, "usage": {"tokens_returned": used}}
 
     def _clean(self, value, chain: list[Guardrail] | None = None):
-        """Guardrails over every string in returned metadata or rows (titles, headings, document leads, cells).
-        Returns the cleaned value and the flags raised anywhere inside it."""
+        """Guardrails over every string in returned metadata or rows (titles, headings, document leads, cells)."""
         chain = self.guardrails if chain is None else chain
         if isinstance(value, str):
             return guard(value, chain)
@@ -755,8 +772,7 @@ class Context:
 
     def _audit(self, rid: str, p: Principal, op: str, items: list[dict], error: str | None = None,
                decisions: list | None = None) -> None:
-        """One JSON line per request: who, what, which spaces and documents, and each policy decision. Never content,
-        queries or error messages, so nothing sensitive reaches the log."""
+        """One JSON line per request: who, what, which spaces and documents, and each policy decision."""
         spaces, documents = set(), set()
         for item in items:
             if "space_id" in item:
@@ -765,7 +781,7 @@ class Context:
                 if "document_id" in record:
                     documents.add(record["document_id"])
         line = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "request_id": rid,
-                "agent": p.agent, "user": p.user, "op": op,
+                "agent": p.agent, "user": p.user, "op": op, "org": self.org(p),
                 "spaces": sorted(spaces), "document_ids": sorted(documents)}
         if decisions:
             allowed = [decision for decision, ok in decisions if ok]

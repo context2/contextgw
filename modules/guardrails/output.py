@@ -84,8 +84,7 @@ def _clean_slots(slots: list, chain: list) -> tuple[list[str], str, bool]:
 
 
 def clean(raw: bytes, chain: list) -> tuple[bytes, list[str], str, int | None]:
-    """A chat-completions reply, plain or server-sent events: (bytes, flags, text, upstream total tokens).
-    The bytes are returned untouched unless a guardrail changed the text."""
+    """A chat-completions reply, plain or server-sent events: (bytes, flags, text, upstream total tokens)."""
     source = raw.decode("utf-8", "replace")
     streamed = source.lstrip().startswith(("data:", "event:", ":"))
     lines = source.split("\n") if streamed else [source]

@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Security auditing: successes and denials, agent and user attribution, policy decisions, and no
-sensitive data in the log."""
+"""Security auditing: successes and denials, agent and user attribution, policy decisions."""
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path

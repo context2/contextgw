@@ -13,7 +13,7 @@ from starlette.requests import Request
 
 from contextgw.api.openapi import problem
 from contextgw.core.model import VERSION, ContextgwError
-from contextgw.guardrails.identity import authenticate
+from contextgw.guardrails.identity import authenticate, select_org
 from contextgw.services.context import PREAMBLE, Context, cite
 
 INSTRUCTIONS = (
@@ -26,8 +26,7 @@ READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": Fals
 
 
 def protect(app, cfg):
-    """MCP authorization: a request to /mcp without a valid bearer token gets HTTP 401 with a Bearer challenge naming
-    the RFC 9728 resource metadata, so MCP clients can discover how to authenticate. Tools authenticate again."""
+    """MCP authorization: a request to /mcp without a valid bearer token gets HTTP 401 with a Bearer challenge."""
     async def guarded(scope, receive, send):
         is_mcp = scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp"
         if is_mcp and scope["method"] != "OPTIONS":  # CORS preflights carry no token
@@ -45,7 +44,8 @@ def build_mcp(ctx: Context) -> FastMCP:
 
     def call(op: str | Callable, error: type[Exception] = ToolError, **req: Any) -> dict:
         try:
-            p = authenticate(get_http_request().headers.get("authorization"), ctx.cfg)
+            headers = get_http_request().headers
+            p = select_org(authenticate(headers.get("authorization"), ctx.cfg), ctx.cfg, headers.get("x-cx-org"))
             return op(ctx, p, req) if callable(op) else getattr(ctx, op)(p, req)
         except ContextgwError as e:
             raise error(json.dumps(e.body())) from None

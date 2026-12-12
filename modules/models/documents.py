@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Document parsers: light PDF and Word text with no models (`documents` extra), and Docling running as its own
-service (`docling-serve`), so layout, tables and OCR never put PyTorch inside the gateway."""
+"""Document parsers: light PDF and Word text with no models (`documents` extra)."""
 import io
 import logging
 

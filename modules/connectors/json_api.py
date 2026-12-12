@@ -12,8 +12,7 @@ from contextgw.providers.resilience import public_url
 
 
 class JsonConnector(HttpConnector):
-    """Any JSON API: `items` is a JSONPath to the records, and `fields` maps id, title, content, url and updated to
-    JSONPaths inside each record. Give each one in a space its own `name`, since sync tracks deletions per name."""
+    """Any JSON API: `items` is a JSONPath to the records, and `fields` maps id, title, content."""
 
     def __init__(self, url: str, items: str = "$[*]", fields: dict | None = None, headers: dict | None = None,
                  acl: dict | None = None, content_type: str = "text/markdown", name: str = "json"):

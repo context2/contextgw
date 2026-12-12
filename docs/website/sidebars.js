@@ -21,7 +21,7 @@ module.exports = {
     group('Tutorials', ['tutorials/guard-llm-traffic', 'tutorials/delegated-access', 'tutorials/agent-memory']),
   ]),
   area('Operate', 'Run the gateway for your organisation.', '/operate', [
-    'administrator/console', 'administrator/tokens', 'administrator/identity-provider', 'administrator/policy',
+    'administrator/console', 'administrator/organizations', 'administrator/tokens', 'administrator/identity-provider', 'administrator/policy',
     'administrator/guardrails', 'administrator/limits', 'administrator/storage', 'administrator/observability',
     'troubleshooting', 'faq',
   ]),

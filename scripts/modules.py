@@ -1,16 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Build marketplace modules into dist/modules, bundle them into an image, publish them to Cloudflare R2, and mirror
-a marketplace for sites without internet access: build | check | bundle <folder> | upload | mirror <url> <folder>.
-
-modules/marketplace.toml describes every module. A module is an optional extra's requirements, its own code from
-modules/connectors/<name>.py, or both. Code ships only in its module's wheel, never in the contextgw wheel, so a gateway
-runs it only after installing that module.
-
-Every build is recorded in modules/marketplace-builds.json (module -> version -> sha256), and a build whose content
-changed under a recorded version fails: published versions are immutable, so a change needs a new version. Uploading
-also locks each new version's dependencies: exact versions with the sha256 of every file PyPI has for them, resolved
-for each platform in marketplace.toml, without the packages contextgw itself needs. Gateways install modules from
-that lock with `pip --require-hashes --no-deps`."""
+"""Build marketplace modules into dist/modules, bundle them into an image, publish them to Cloudflare R2."""
 
 import base64
 import functools
@@ -68,11 +57,7 @@ def code(name: str) -> dict[str, str]:
 
 def wheel(name: str, version: str, requires: list[str], requires_contextgw: str,
           sources: dict[str, str] | None = None, about: dict | None = None) -> bytes:
-    """A wheel with the module's code, if it has any, whose dependencies are the module's requirements, and a manifest
-    that describes it. A code module's plugins are also `contextgw.plugins` entry points, so a gateway can load them
-    even when its own marketplace.toml predates the module. contextgw itself is not a dependency: gateways check
-    `requires_contextgw` before installing, and naming `contextgw` here would let pip fetch an unrelated package of that
-    name from PyPI."""
+    """A wheel with the module's code, if it has any, whose dependencies are the module's requirements."""
     info = f"contextgw_module_{name.replace('-', '_')}-{version}.dist-info"
     sources, about = sources or {}, about or {}
     provides = about.get("provides", [])
@@ -123,8 +108,7 @@ def recorded() -> dict:
 
 
 def build(record: bool = False) -> list[dict]:
-    """Build every module in marketplace.toml into dist/modules. Fails when a module's content changed under a
-    version already recorded; with `record`, adds the versions not yet recorded to marketplace-builds.json."""
+    """Build every module in marketplace.toml into dist/modules."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     extras = pyproject["project"]["optional-dependencies"]
     market = catalog()
@@ -203,8 +187,7 @@ def core() -> list[str]:
 
 
 def tags(platform: str) -> list[str]:
-    """Every wheel tag a platform accepts: pip takes --platform literally, so manylinux_2_28 alone would miss the many
-    wheels built for older glibc, and macOS 14 would miss wheels for older macOS and universal2."""
+    """Every wheel tag a platform accepts: pip takes --platform literally."""
     if linux := re.fullmatch(r"manylinux_2_(\d+)_(\w+)", platform):
         glibc, arch = int(linux.group(1)), linux.group(2)
         return [f"manylinux_2_{v}_{arch}" for v in range(glibc, 16, -1)] + [f"manylinux2014_{arch}"]
@@ -219,8 +202,7 @@ def tags(platform: str) -> list[str]:
 
 def resolve(requirements: list[str], platform: str, python: str,
             prefer: dict[str, str] | None = None) -> dict[str, str]:
-    """package -> version pip resolves for `requirements` on one platform, from PyPI, binary wheels only; `prefer`
-    constrains packages to the versions given."""
+    """package -> version pip resolves for `requirements` on one platform, from PyPI, binary wheels only."""
     import subprocess
     import tempfile
     if not requirements:
@@ -262,9 +244,7 @@ def hashes(package: str, version: str, attempts: int = 5) -> list[str]:
 
 
 def lock(requires: list[str], platforms: list[dict], resolver=None, hasher=hashes, prefer: dict | None = None) -> dict:
-    """A module's dependency lock: one requirement line per package and version, with every file's hash and, unless
-    every platform needs it, the markers of the platforms that do. Packages contextgw itself resolves to are left out: a
-    module never changes the gateway's own dependencies, and one that needs another version of them is refused."""
+    """A module's dependency lock: one requirement line per package and version, with every file's hash and."""
     if not requires:
         return {"lock": [], "platforms": [p["marker"] for p in platforms]}
     preferred = tuple(sorted((prefer or {}).items()))
@@ -339,8 +319,7 @@ def sign(index: dict) -> tuple[bytes, bytes]:
 
 
 def publish(index: dict, built: list[dict], locker=lock) -> tuple[dict, list[dict]]:
-    """The index with the built versions it lacks, each with its dependency lock, and the versions to upload. Versions
-    published before locks existed get theirs now: the lock is in the signed index, so the wheel is unchanged."""
+    """The index with the built versions it lacks, each with its dependency lock, and the versions to upload."""
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     platforms = catalog()["defaults"].get("platforms", [])
     added, conflicts = [], []
@@ -399,8 +378,7 @@ def upload() -> None:
 # The image's own marketplace
 
 def bundle(folder: str, locker=lock) -> dict:
-    """Every module, built and locked for Linux on this Python, as a marketplace in `folder`: the image ships it, so
-    gateways install modules with no marketplace to set up. Its index is unsigned; it is trusted as the image is."""
+    """Every module, built and locked for Linux on this Python, as a marketplace in `folder`."""
     out = Path(folder)
     built = build()
     python = f"{sys.version_info.major}.{sys.version_info.minor}"
@@ -428,10 +406,7 @@ def bundle(folder: str, locker=lock) -> dict:
 # Mirrors
 
 def mirror(url: str, folder: str, fetch=None) -> int:
-    """Copy a marketplace into `folder` for a site without internet access: the signed index unchanged, every module
-    wheel, the PEP 503 pages, and in deps/ every file the dependency locks allow, with a page that links them. Serve
-    the folder over HTTP and set console.marketplace to it with console.marketplace_offline. Returns the number of
-    files copied."""
+    """Copy a marketplace into `folder` for a site without internet access."""
     import httpx
     fetch = fetch or (lambda u: httpx.get(u, timeout=120, follow_redirects=True).raise_for_status().content)
     url, out = url.rstrip("/"), Path(folder)

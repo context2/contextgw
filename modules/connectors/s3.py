@@ -1,7 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""S3-compatible object storage: Amazon S3, Cloudflare R2, MinIO and Google Cloud Storage's XML API. Requests are
-signed with AWS Signature Version 4, so no SDK is needed. Objects carry no usable permissions, so access comes from
-`prefixes` (longest match first), then `acl`, then everyone who can read the space."""
+"""S3-compatible object storage: Amazon S3, Cloudflare R2, MinIO and Google Cloud Storage's XML API."""
 
 import hashlib
 import hmac
@@ -47,8 +45,7 @@ def sign(method: str, url: str, region: str, access_key: str, secret_key: str, h
 
 
 class S3Connector(HttpConnector):
-    """Objects under a prefix of an S3-compatible bucket. `endpoint` selects another provider (R2, MinIO, GCS) and
-    path-style addressing; without it, Amazon S3 is addressed by virtual host in `region`."""
+    """Objects under a prefix of an S3-compatible bucket."""
 
     name = "s3"
 

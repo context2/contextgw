@@ -9,6 +9,7 @@ from uuid import uuid4
 
 VERSION = "0.3.30"  # this product
 ISO = "%Y-%m-%dT%H:%M:%SZ"  # timestamp format of stored metadata, always UTC
+ROOT = "root"  # the organization every space and token belongs to unless it names another
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503}
@@ -19,8 +20,7 @@ def request_id() -> str:
 
 
 class ContextgwError(Exception):
-    """An error with a stable code, serialised identically by every binding as RFC 9457 problem details. `headers`
-    carries HTTP headers the error implies, such as Retry-After."""
+    """An error with a stable code, serialised identically by every binding as RFC 9457 problem details."""
 
     def __init__(self, code: str, message: str, headers: dict[str, str] | None = None):
         super().__init__(message)
@@ -31,8 +31,7 @@ class ContextgwError(Exception):
         self.headers = headers or {}
 
     def body(self) -> dict:
-        """Problem details (`type`, `title`, `status`, `detail`), with `code` and `request_id` as extension members.
-        The `error` member repeats them in the earlier shape, for older clients."""
+        """Problem details (`type`, `title`, `status`, `detail`), with `code` and `request_id` as extension members."""
         return {"type": "about:blank", "title": HTTPStatus(self.status).phrase,
                 "status": self.status, "detail": self.message, "code": self.code, "request_id": self.request_id,
                 "error": {"code": self.code, "message": self.message, "request_id": self.request_id}}
@@ -46,6 +45,7 @@ class Principal:
     user: str | None = None
     groups: tuple[str, ...] = ()
     scopes: tuple[str, ...] = ()  # cx:* token scopes; none means no operation limit
+    org: str | None = None  # the organization the token names; an admin may pick one per request, else sees them all
 
     def sets(self) -> list[list[str]]:
         """Grant sets that must all match; with a user, access is agent ∩ user."""

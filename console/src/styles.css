@@ -98,6 +98,10 @@ body {
 .kbd { padding: 0 6px; border-radius: var(--radius-chip); border: 1px solid var(--app-border); font: inherit; font-size: 11px; line-height: 18px;
   color: var(--app-muted); background: var(--app-surface); }
 .search-trigger .kbd { height: 26px; display: inline-grid; place-items: center; padding: 0 7px; border-radius: 6px; border-color: var(--nav-border); background: transparent; color: var(--nav-text); }
+.org-switch { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; height: 38px; margin-left: 8px; padding: 0 10px; border-radius: 8px; color: var(--nav-text); }
+.org-switch:hover { background: var(--nav-raised); color: var(--nav-text-hover); }
+.org-label { font-size: 10px; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nav-heading); }
+.org-name { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.2; max-width: 200px; white-space: nowrap; }
 .cta { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px 0 14px; flex-shrink: 0; border: 0;
   border-radius: 999px; background: transparent; color: var(--mantine-color-text); font: inherit; font-size: 14px; font-weight: 500;
   letter-spacing: -0.005em; cursor: pointer; transition: background-color .15s ease, transform .15s ease; }
@@ -713,8 +717,7 @@ body {
 .topbar .mantine-ActionIcon-root { width: 32px; height: 32px; }
 .account .mantine-Avatar-root, .account > :first-child { width: 24px; height: 24px; min-width: 24px; }
 
-/* Sidebar: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a
-   tint of the gateway's blue, group names in brackets in mono, and a quiet mono toggle at the foot */
+/* Sidebar: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a tint of the gateway's blue, group names in brackets in mono, and a quiet mono toggle at the foot */
 .rail { padding: 10px 8px 12px; }
 .rail-group { gap: 2px; }
 .rail-group + .rail-group { margin-top: 10px; }
@@ -734,8 +737,7 @@ body {
 .rail:not([data-wide]) .rail-item { justify-content: center; padding: 0; }
 .rail:not([data-wide]) .rail-heading { justify-content: center; padding: 0 4px; }
 
-/* Icons drawn as dot matrix: every line icon is shown through a grid of pixels, like characters on a terminal.
-   Strokes are thickened first so each line keeps a full row of dots. */
+/* Icons drawn as dot matrix: every line icon is shown through a grid of pixels, like characters on a terminal. Strokes are thickened first so each line keeps a full row of dots. */
 svg[stroke='currentColor'] {
   -webkit-mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
   mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
@@ -745,8 +747,7 @@ svg[stroke='currentColor'] {
 .main { border-left-color: var(--grid-line); }
 
 
-/* The phone menu, in the console's own look: the page's colour, bracketed group names in mono, rows a thumb tall
-   with the page you are on marked by the accent bar, and a hairline between groups */
+/* The phone menu, in the console's own look: the page's colour, bracketed group names in mono, rows a thumb tall with the page you are on marked by the accent bar, and a hairline between groups */
 .menu-drawer { background: var(--app-surface) !important; }
 .menu-head { height: var(--app-topbar); box-sizing: border-box; padding: 0 12px 0 16px; border-bottom: 1px solid var(--grid-line); }
 .menu-group { padding: 10px 8px 8px; }
@@ -800,8 +801,7 @@ svg[stroke='currentColor'] {
 .form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
 .token-form .step-foot { margin-top: 0; }
 
-/* Loading: a small flame of characters; two copies laid over each other, the grey one under, the one in the gateway's
-   gradient fading in over it as the flame catches and out again as it settles */
+/* Loading: a small flame of characters; two copies laid over each other, the grey one under, the one in the gateway's gradient fading in over it as the flame catches and out again as it settles */
 .flame-loader { display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
 .flame-loader[data-compact] { min-height: 0; padding: 28px 16px; }
 .flame-stack { position: relative; }

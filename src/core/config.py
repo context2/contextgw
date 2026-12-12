@@ -1,8 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Configuration: one YAML file declares the spaces (who may read and write, where documents come from), the identity
-provider and each plug point. ``env:NAME`` values come from the environment; relative paths resolve against the file,
-else the working directory, and paths under ``.contextgw/`` (or the older ``.cx/``) against the data directory
-(``DATA_DIR``)."""
+"""Configuration: one YAML file declares the spaces (who may read and write, where documents come from)."""
 
 import os
 from contextlib import suppress
@@ -11,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from contextgw.core.model import ROOT
 
 Spec = str | dict | None  # plugin name, or {"type": name, **options}
 UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
@@ -30,6 +29,13 @@ class Space:
     guardrails: list[Spec] = field(default_factory=list)  # turned on for this space, after the gateway's chain
     guardrails_off: list[str] = field(default_factory=list)  # gateway guardrails skipped here; not secrets-redaction
     trust: str = "internal"  # internal | external | public: other than internal is guarded harder
+    org: str = ROOT  # the organization that owns the space
+
+
+@dataclass
+class Org:
+    org_id: str
+    name: str
 
 
 @dataclass
@@ -40,6 +46,7 @@ class Config:
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
     identity_provider: dict | None = None  # an IdP trusted beside the issuer, and the app agents sign in through
+    orgs: dict[str, Org] = field(default_factory=lambda: {ROOT: Org(ROOT, ROOT)})  # organizations; root always exists
     audit: str = ".contextgw/audit.jsonl"
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors
@@ -150,8 +157,7 @@ def is_text(value: str | os.PathLike | None) -> bool:
 
 
 def load(path: str | os.PathLike | None = None) -> Config:
-    """The configuration in `path`, which is a file or the YAML text itself (GATEWAY_VALUES may hold either). With
-    none, ./values.yaml when it exists, else the built-in defaults."""
+    """The configuration in `path`, which is a file or the YAML text itself (GATEWAY_VALUES may hold either)."""
     text = str(path) if is_text(path) else ""
     if text:
         path = None
@@ -192,7 +198,13 @@ def load(path: str | os.PathLike | None = None) -> Config:
                       for c in s.get("connectors", [])]
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
-                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"))
+                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"),
+                            s.get("org") or ROOT)
+    orgs = {ROOT: Org(ROOT, ROOT)}
+    for oid, o in (raw.get("orgs") or {}).items():
+        orgs[oid] = Org(oid, (o or {}).get("name", oid))
+    for space in spaces.values():
+        orgs.setdefault(space.org, Org(space.org, space.org))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
@@ -208,7 +220,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if jwks != "auto":
         jwks = file(jwks)
     cfg = Config(spaces, identity["issuer"], identity["audience"], jwks, identity.get("resource"),
-                 identity_provider=identity.get("provider"), **given)
+                 identity_provider=identity.get("provider"), orgs=orgs, **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))

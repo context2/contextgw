@@ -57,8 +57,7 @@ def _post(url: str, body: dict, headers: dict, timeout: float):
 
 
 class SafetyClassifier:
-    """A harmful-content model behind an OpenAI-compatible endpoint (Qwen3Guard, gpt-oss-safeguard, Llama Guard
-    on vLLM or Ollama). `policy` is the system prompt; a reply containing "unsafe" flags the text."""
+    """A harmful-content model behind an OpenAI-compatible endpoint."""
 
     name = "safety-classifier"
 
@@ -87,8 +86,7 @@ class SafetyClassifier:
 
 
 class RemoteGuardrail:
-    """Any guardrail service behind HTTP, for managed products or your own: POST {"text"} answers
-    {"flags": [...], "text": optional replacement}."""
+    """Any guardrail service behind HTTP, for managed products or your own: POST {"text"} answers."""
 
     name = "remote"
 

@@ -1,13 +1,14 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Identity guardrails: every request is authenticated here, even behind a gateway. Signature, issuer, audience and
-expiry are checked against our own key set; identity comes only from the signed token, never from headers."""
+"""Identity guardrails: every request is authenticated here, even behind a gateway."""
 
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
 import uuid
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -38,8 +39,7 @@ def _jwks_file(path: str, _mtime: float) -> jwt.PyJWKSet:
 
 @lru_cache
 def metadata(issuer: str) -> dict:
-    """The issuer's metadata: OpenID Connect Discovery, then RFC 8414 authorization server metadata, naming this exact
-    issuer. Successes are cached; failures are not, so a later request tries again."""
+    """The issuer's metadata: OpenID Connect Discovery, then RFC 8414 authorization server metadata."""
     parts = urllib.parse.urlsplit(issuer.rstrip("/"))
     for url in (f"{issuer.rstrip('/')}/.well-known/openid-configuration",
                 f"{parts.scheme}://{parts.netloc}/.well-known/oauth-authorization-server{parts.path}"):
@@ -67,8 +67,7 @@ def metadata_url(base_url: str, path: str = "") -> str:
 
 
 def challenge(base_url: str, path: str, token_sent: bool) -> str:
-    """An RFC 6750 Bearer challenge, with the RFC 9728 `resource_metadata` parameter MCP clients discover auth from.
-    `error="invalid_token"` only when a token was sent, as RFC 6750 section 3.1 asks."""
+    """An RFC 6750 Bearer challenge, with the RFC 9728 `resource_metadata` parameter MCP clients discover auth from."""
     error = ', error="invalid_token"' if token_sent else ""
     return f'Bearer resource_metadata="{metadata_url(base_url, path)}"{error}'
 
@@ -84,9 +83,7 @@ def _keys(jwks: str | None, kid: str | None, issuer: str = "") -> list:
 
 
 def _decode(token: str, cfg: Config) -> tuple[dict, bool]:
-    """The verified claims, and whether the identity provider issued them. A token naming the provider's issuer is
-    checked with the provider's keys and audiences; any other with the gateway's own, so a token never passes by
-    claiming the issuer whose keys did not sign it."""
+    """The verified claims, and whether the identity provider issued them."""
     provider = idp.trusted(cfg)
     claimed = jwt.decode(token, options={"verify_signature": False}).get("iss")
     if provider and claimed == provider["issuer"]:
@@ -175,6 +172,28 @@ def manages_spaces(p: Principal, admin: list[str]) -> bool:
     return ALL in p.scopes or "cx:spaces" in p.scopes or is_admin(p, admin)
 
 
+ORG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+
+
+def _org(claims: dict) -> str | None:
+    """`org`: the one organization the token belongs to. Optional; absent means the root organization."""
+    value = claims.get("org")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not ORG.match(value):
+        raise jwt.InvalidTokenError("malformed org claim")
+    return value
+
+
+def select_org(p: Principal, cfg: Config, wanted: str | None) -> Principal:
+    """An admin may name the organization a request is for; everyone else stays in the one their token names."""
+    if wanted and is_admin(p, cfg.admin):
+        if not ORG.match(wanted) or wanted not in cfg.orgs:
+            raise ContextgwError("not_found", f"organization '{wanted}' not found")
+        return replace(p, org=wanted)
+    return p
+
+
 def _scopes(claims: dict) -> tuple[str, ...]:
     """The cx:* entries of the `scope` string (RFC 9068) or `scp` list; other scopes are ignored."""
     value = claims.get("scope", claims.get("scp", []))
@@ -194,7 +213,7 @@ def authenticate(authorization: str | None, cfg: Config) -> Principal:
             raise jwt.InvalidTokenError("token revoked")
         if via_provider and (registered := idp.principal(cfg, claims)):  # an agent registered at the IdP here
             return registered
-        return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims))
+        return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims), _org(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
 
@@ -216,7 +235,7 @@ def ensure_dev_keys(directory: str | Path) -> Path:
 
 def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
          aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None,
-         scopes: list[str] = ()) -> str:
+         scopes: list[str] = (), org: str | None = None) -> str:
     ensure_dev_keys(directory)
     now = int(time.time())
     claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups),
@@ -225,6 +244,8 @@ def mint(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | 
         claims["act"] = {"sub": act}
     if scopes:
         claims["scope"] = " ".join(scopes)
+    if org:
+        claims["org"] = org
     token = jwt.encode(claims, (Path(directory) / "private.pem").read_bytes(), "RS256", headers={"kid": "dev"})
     record(directory, claims, renews=renews)
     return token
@@ -259,7 +280,8 @@ def record(directory: str | Path, claims: dict, renews: str | None = None) -> No
         entries[claims["jti"]] = {"subject": claims["sub"], "groups": claims.get("groups", []),
                                   "scopes": claims.get("scope", "").split(),
                                   "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
-                                  "expires_at": claims["exp"], "revoked_at": None, "renews": renews}
+                                  "expires_at": claims["exp"], "revoked_at": None, "renews": renews,
+                                  "org": claims.get("org")}
         _save(directory, entries)
 
 

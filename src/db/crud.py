@@ -9,8 +9,7 @@ __all__ = ["BaseStore", "open_store", "terms"]
 
 
 def open_store(cfg: Config, dimensions: int | None = None, replace_mismatch: bool = False) -> BaseStore:
-    """PostgreSQL and Qdrant. With `replace_mismatch`, a Qdrant collection of another vector size is rebuilt empty
-    (its vectors are derived from PostgreSQL, and re-embedded) instead of refused."""
+    """PostgreSQL and Qdrant. With `replace_mismatch`."""
     missing = [name for name, value in (("DB_DSN", cfg.dsn), ("QDRANT_URL", cfg.qdrant_url)) if not value]
     if missing:
         raise ValueError(f"set {' and '.join(missing)}: the store needs PostgreSQL and Qdrant")

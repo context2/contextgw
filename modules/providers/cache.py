@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The search result cache: in Valkey when a URL is given, shared by every replica, else in this process. Clearing
-bumps a generation number that every key includes, so stale entries are never read and simply expire."""
+"""The search result cache: in Valkey when a URL is given, shared by every replica, else in this process."""
 import copy
 import hashlib
 import json

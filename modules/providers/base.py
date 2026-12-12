@@ -1,10 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The connector SDK: content types, hashing, HTTP fetching and document building. A connector pulls documents from a
-source system, each with an ACL: the source's own permissions where it has them, otherwise the connector's `acl`
-option. Connectors other than local folders and uploads ship as marketplace modules and build on these helpers.
-
-What `__all__` lists is a stable API for modules. Changing it incompatibly needs a new `requires_contextgw` range in
-modules/marketplace.toml, and tests/test_services/test_sdk.py fails until the change is deliberate."""
+"""The connector SDK: content types, hashing, HTTP fetching and document building."""
 
 import base64
 import hashlib
@@ -39,9 +34,7 @@ def title(name: str) -> str:
 
 
 class HttpConnector:
-    """Shared JSON/bytes fetching, with a timeout, bounded retries and the host's circuit breaker; tests replace
-    `fetch`. Credentials live in each instance's own `headers`, sent only to its configured hosts: httpx drops
-    Authorization on a redirect to another origin."""
+    """Shared JSON/bytes fetching, with a timeout, bounded retries and the host's circuit breaker."""
 
     timeout = 30.0  # seconds per request
     attempts = 3  # tries per request, on connection errors, timeouts, 429 and 5xx
@@ -60,9 +53,7 @@ class HttpConnector:
 
 
 def source_acl(grants, everyone: bool = False) -> dict | None:
-    """The access list copied from a source: `*` when the source shares with everyone, else the grants that could be
-    mapped. None means no permission could be mapped, and the connector must skip the document (fail closed) rather
-    than fall back to the space's readers."""
+    """The access list copied from a source: `*` when the source shares with everyone."""
     if everyone:
         return PUBLIC
     grants = sorted(set(grants))
@@ -85,8 +76,7 @@ def mapped_grants(mapping: dict, *keys) -> list[str]:
 
 def document(connector, document_id: str, name: str, body: str | bytes, content_type: str, url: str,
              updated: str | None = None, version: str | None = None, acl: dict | None = None) -> SourceDocument:
-    """A document from a connector. `acl` defaults to the connector's own option, then the space's readers. The hash
-    covers `version` (or the content when there is none) and the access list, so a permission change re-indexes."""
+    """A document from a connector. `acl` defaults to the connector's own option, then the space's readers."""
     acl = acl or getattr(connector, "acl", None) or PUBLIC
     content = body.encode() if isinstance(body, str) else body
     return SourceDocument(
@@ -97,8 +87,7 @@ def document(connector, document_id: str, name: str, body: str | bytes, content_
 
 
 class TokenConnector(HttpConnector):
-    """An HTTP connector whose bearer token is fetched with `_token` on first use and renewed a minute before it
-    expires. `base_headers` are sent with every request."""
+    """An HTTP connector whose bearer token is fetched with `_token` on first use and renewed a minute before it."""
 
     token: str | None = None
     expires = 0.0

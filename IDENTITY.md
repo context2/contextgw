@@ -29,6 +29,7 @@ Tokens can come from two places:
 | `exp` | yes | Expired tokens are refused |
 | `sub` | yes | The caller: grant it as `agent:<sub>` |
 | `groups`, `roles` | no | Each entry is a `group:<name>` grant; `role:<name>` entries are roles |
+| `org` | no | The one organization the token belongs to; `root` when absent. Admins reach every organization |
 | `act.sub` or `on_behalf_of` | no | The user an agent acts for: grant it as `user:<name>` |
 | `scope` or `scp` | no | `cx:search`, `cx:read`, `cx:write`, `cx:spaces`, `cx:admin`, `cx:*` set what the token may do |
 

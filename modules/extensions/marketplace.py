@@ -1,12 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Marketplace modules on this gateway: what is published, installed and in use, and installing, updating and
-uninstalling them. The console and `cx module` both use it.
-
-Modules come only from the configured marketplace or, with none configured, from the one built into the image. A
-configured marketplace's index must be signed by the configured key and unexpired; the image's is trusted as the image
-itself is. A module's wheel must match the sha256 the index gives; and its dependencies install from the index's lock,
-exact versions with their hashes (`pip --require-hashes --no-deps`), so a changed package on PyPI cannot ride in on a
-listed module. At startup, an installed module whose `requires_contextgw` this gateway does not meet is blocked."""
+"""Marketplace modules on this gateway: what is published, installed and in use, and installing."""
 
 import base64
 import hashlib
@@ -51,8 +44,7 @@ _index: dict = {}
 
 
 def ensure_path() -> None:
-    """Make the folder modules install into exist and be searched by this process. Python searches the user site
-    only when it existed at startup, so on a fresh data volume the first install would land where nothing looks."""
+    """Make the folder modules install into exist and be searched by this process."""
     if not (site.ENABLE_USER_SITE and os.environ.get("PYTHONUSERBASE")):  # the image installs modules for its user
         return
     folder = site.getusersitepackages()
@@ -190,8 +182,7 @@ def fetch(url: str, path: str, timeout: float = 10) -> bytes:
 
 
 def signed_index(url: str, key: str | None) -> dict:
-    """The index, only if signed by the configured key, unexpired and no older than the one last seen. The image's
-    own index needs no signature."""
+    """The index, only if signed by the configured key, unexpired and no older than the one last seen."""
     body = fetch(url, "index.json")
     if url != str(BUNDLED):
         if not key:
@@ -290,8 +281,7 @@ def pip(*args: str) -> None:
 
 
 def _unload(name: str) -> bool:
-    """Drop a module's already imported code, so the next load imports what is installed now. True when the module
-    also imported packages that only a restart frees (a feature module's)."""
+    """Drop a module's already imported code, so the next load imports what is installed now."""
     if is_code(name):
         sys.modules.pop(probe(name), None)
         return False
@@ -355,9 +345,7 @@ def install(cfg: Config, name: str, version: str | None = None) -> dict:
 
 
 def _share(name: str, lock: list[str]) -> tuple[list[str], dict[str, str]]:
-    """A lock whose packages other installed modules pin at another version take that version instead: locks are
-    resolved when each module is published, so two modules often differ only by a release of a shared dependency.
-    Returns the lock to install and record, and package -> the module whose pin it shares."""
+    """A lock whose packages other installed modules pin at another version take that version instead."""
     others: dict[str, tuple[str, str]] = {}
     for mod, held in state().items():
         if mod == name:
@@ -442,10 +430,7 @@ def verify() -> dict[str, str]:
 
 
 def heal(cfg: Config) -> dict[str, str]:
-    """Update each installed module that `verify` blocked to the newest version that fits this gateway, so an upgrade
-    never strands it: from the configured marketplace first, then from the modules this image ships. A module that
-    cannot be updated stays blocked, and what it provides falls back (see retrieval.models.optional). Returns
-    module -> the version it now has."""
+    """Update each installed module that `verify` blocked to the newest version that fits this gateway."""
     healed = {}
     for name in [n for n in plugins.BLOCKED if installed_version(n) is not None]:
         places = [cfg]

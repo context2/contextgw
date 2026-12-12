@@ -1,10 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The services the gateway relies on, each timed with a light check every 15 seconds, for the console.
-
-Only what is configured is checked: PostgreSQL and Qdrant always; Valkey, NATS, the blob bucket, a remote key set,
-the language model, the marketplace and docling-serve when they are set. A check is one cheap round trip (a SELECT 1,
-a PING, a small GET), never a write, with a short timeout, and checks run side by side so one slow service never
-delays the rest. A failed check records why in plain words, never a secret: targets are host and port only."""
+"""The services the gateway relies on, each timed with a light check every 15 seconds, for the console."""
 
 import logging
 import os

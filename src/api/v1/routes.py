@@ -81,8 +81,7 @@ def rest_router(ctx: Context, P) -> APIRouter:
 
     @api.post("/hooks/{space_id}", status_code=202)
     async def hook(space_id: str, request: Request):
-        """Signed webhook from a source system (Standard Webhooks or GitHub): re-sync the space now. The HMAC
-        signature replaces a token."""
+        """Signed webhook from a source system (Standard Webhooks or GitHub): re-sync the space now."""
         return ctx.webhook(space_id, await request.body(), dict(request.headers))
 
     @api.get("/health")

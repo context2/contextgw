@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Authorization guardrails: space policy (grants in values.yaml, or Open Policy Agent). Document ACLs are enforced
-by the store on top, before any ranking. Every policy fails closed."""
+"""Authorization guardrails: space policy (grants in values.yaml, or Open Policy Agent)."""
 
 import json
 import urllib.request
@@ -26,12 +25,7 @@ class GrantsPolicy:
 
 
 class OpaPolicy:
-    """Asks an Open Policy Agent decision endpoint. Only a literal `true` allows; an error, timeout or any other answer
-    denies. Answers are cached briefly per principal and space; failures are not cached, so OPA recovers at once.
-    After `threshold` failures in a row the circuit opens and requests are denied without waiting on OPA.
-
-    Loaded with the gateway's configuration, the space grants are checked first and OPA can only narrow them; with no
-    URL (the bundled OPA is not running) the grants decide alone."""
+    """Asks an Open Policy Agent decision endpoint."""
 
     def __init__(self, url: str | None = None, ttl: float = 30.0, timeout: float = 2.0, threshold: int = 3,
                  cooldown: float = 10.0, cfg: Config | None = None):

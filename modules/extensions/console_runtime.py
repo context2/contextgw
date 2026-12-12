@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""What the console can run and tune beyond spaces, models and guardrails: the runtime settings (result limits, the
-cache, background sync, the keyword analyzer, freshness, memory and versions), syncing on demand, every agent's memories
-and token usage, recent traces, the golden-set evaluation and the conformance kit.
-
-Infrastructure (NATS, PostgreSQL, Qdrant) and telemetry (the OpenTelemetry Collector inside the image) are set before
-the gateway starts, in values.yaml and the compose file, and are never changed here. Settings apply at once, outlast a
-restart."""
+"""What the console can run and tune beyond spaces, models and guardrails."""
 
 import copy
 import importlib.util
@@ -20,7 +14,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import Config
-from contextgw.core.model import ContextgwError
+from contextgw.core.model import ROOT, ContextgwError
 from contextgw.db.models import configure
 from contextgw.extensions import telemetry
 from contextgw.extensions.console_spaces import read_file, save_setting
@@ -133,9 +127,9 @@ class SyncNow(rq.Request):
 def console_sync(ctx: Context, p, req: SyncNow) -> dict:
     """Sync one space, or all of them, in the background; the console hears when it finishes."""
     ctx.require_admin(p)
-    if req.space_id and req.space_id not in ctx.cfg.spaces:
-        raise ContextgwError("not_found", f"space '{req.space_id}' not found")
-    spaces = [req.space_id] if req.space_id else None
+    if req.space_id:
+        ctx.space(p, req.space_id)
+    spaces = [req.space_id] if req.space_id else list(ctx.spaces_of(p)) if ctx.org(p) else None
     threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": spaces}, daemon=True).start()
     return {"accepted": True, "force": req.force,  # the audit record lists the spaces from `spaces`
             "spaces": [{"space_id": sid} for sid in spaces or ctx.cfg.spaces]}
@@ -162,8 +156,7 @@ def _set(limits: dict, agent: str, value: int | None) -> dict:
 
 @operation(AgentLimit)
 def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
-    """Set the tokens an agent may receive per day and the requests it may make per minute: 0 for no limit, or none
-    to follow the gateway's default."""
+    """Set the tokens an agent may receive per day and the requests it may make per minute."""
     ctx.require_admin(p)
     tokens = _set(ctx.cfg.agent_tokens_per_day, req.agent, req.tokens_per_day)
     rates = _set(ctx.cfg.agent_rate_per_minute, req.agent, req.rate_per_minute)
@@ -178,12 +171,12 @@ def _owner(chunk) -> list:
     return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user]
 
 
-def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
-    """Agents in the newest audit records."""
+def _seen_agents(ctx: Context, org: str | None = None, limit: int = 5000) -> set[str]:
+    """Agents in the newest audit records, only those of one organization when given."""
     agents = set()
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
         agent = record.get("agent")
-        if agent:
+        if agent and (not org or record.get("org", ROOT) == org):
             agents.add(agent)
     return agents
 
@@ -192,11 +185,14 @@ def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
 def console_agents(ctx: Context, p, req) -> dict:
     """Every agent seen calling or holding memories, with its daily token usage and its memories by user."""
     ctx.require_admin(p)
+    org = ctx.org(p)
+    seen = _seen_agents(ctx, org)
     held: dict[tuple, list] = {}
     for chunk in ctx.store.chunks([memory.SPACE], []):
         owner = _owner(chunk)
-        held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
-    agents = _seen_agents(ctx) | {agent for agent, _ in held}
+        if not org or owner[0] in seen:  # memories carry no organization: they follow the agent that holds them
+            held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
+    agents = seen | {agent for agent, _ in held}
     live = idp.agents(ctx.cfg).values() if idp.trusted(ctx.cfg) else []  # agents still at the identity provider
     provisioned = {e["agent"] for e in live if not e["revoked_at"]}
     out = []
@@ -280,8 +276,7 @@ class EvaluateRequest(rq.Request):
 
 @operation(EvaluateRequest)
 def console_evaluate(ctx: Context, p, req: EvaluateRequest) -> dict:
-    """Score retrieval on the golden set against the live spaces, as each case's own principal, so a pass also
-    proves nothing leaked."""
+    """Score retrieval on the golden set against the live spaces, as each case's own principal."""
     ctx.require_admin(p)
     if not importlib.util.find_spec("ranx"):
         raise ContextgwError("invalid_request", "evaluation needs the quality module; install it first")
@@ -303,8 +298,7 @@ def console_evaluate(ctx: Context, p, req: EvaluateRequest) -> dict:
 
 
 def conformance(ctx: Context, base_url: str, token: str) -> dict:
-    """Run the conformance kit against this gateway, as the signed-in admin. With a local key set, a token that may
-    read nothing is minted for the isolation checks."""
+    """Run the conformance kit against this gateway, as the signed-in admin."""
     if not importlib.util.find_spec("jsonschema"):
         raise ContextgwError("invalid_request", "the conformance kit needs the conformance module; install it first")
     from contextgw.extensions.conformance import run
@@ -327,8 +321,7 @@ def console_conformance_access(ctx: Context, p, req) -> dict:
 # Startup
 
 def preload(cfg: Config) -> None:
-    """Before the gateway is built: runtime settings saved in the console replace the starting ones. If they no
-    longer apply, the starting ones stay, so a bad save never stops the gateway."""
+    """Before the gateway is built: runtime settings saved in the console replace the starting ones."""
     settings = read_file(cfg.console_spaces_file).get("settings", {})
     if isinstance(settings.get(LIMITS), dict):
         cfg.agent_tokens_per_day = dict(settings[LIMITS])

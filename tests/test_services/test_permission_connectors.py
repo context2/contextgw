@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""SharePoint, Google Drive, S3, Zendesk, ServiceNow and GitHub issues connectors against stand-in APIs: source
-permissions become access lists, and documents whose permissions cannot be mapped are skipped, never made public."""
+"""SharePoint, Google Drive, S3, Zendesk, ServiceNow and GitHub issues connectors against stand-in APIs."""
 import time
 import urllib.parse
 from datetime import UTC, datetime

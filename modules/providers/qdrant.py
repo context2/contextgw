@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The vector index in Qdrant, over its REST API. A point's id is its PostgreSQL content row; its payload carries what
-every search filters on before scoring: the space versions holding the row, its grants, source and update time."""
+"""The vector index in Qdrant, over its REST API."""
 
 import logging
 from collections import defaultdict

@@ -1,14 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Your identity provider, beside the gateway's own issuer. With `identity.provider` naming its issuer, tokens from
-that IdP are trusted as well as the gateway's own. With the client of a standard OpenID Connect application set too,
-the console creates each agent as an agent identity at the IdP (the SCIM 2.0 Agents API of WSO2 Identity Platform
-and Asgardeo) and signs it in through that application with its agent ID and secret (app-native authentication, then
-the authorization code grant with PKCE), so the agent gets one bearer token, as it would from the gateway's issuer.
-
-The gateway records which IdP agent is which agent here, with the groups and scopes given in the console, so a token
-for that agent is that agent: grants, the audit log, renewal and revocation work per agent. The agent secret is used
-once to get the token and never stored; renewing sets a new one. Only the application's secret is configured, as an
-env: reference."""
+"""Your identity provider, beside the gateway's own issuer."""
 
 import base64
 import hashlib
@@ -44,8 +35,7 @@ def trusted(cfg: Config) -> dict | None:
 
 
 def name(cfg: Config) -> str | None:
-    """What the console calls the identity provider: `identity.provider.name`, Asgardeo or WSO2 Identity Server from
-    its issuer, else Identity Provider."""
+    """What the console calls the identity provider."""
     spec = trusted(cfg)
     if not spec:
         return None
@@ -93,8 +83,7 @@ def _save(cfg: Config, entries: dict[str, dict]) -> None:
 
 
 def audiences(cfg: Config) -> list[str]:
-    """What `aud` may be in the IdP's tokens: the audience, or the application's client id, which the IdP puts in
-    tokens it issues through that application."""
+    """What `aud` may be in the IdP's tokens: the audience, or the application's client id."""
     spec = trusted(cfg) or {}
     client_id = resolve_env(spec.get("client_id")) if enabled(cfg) else None
     return [spec.get("audience") or cfg.audience, *([client_id] if client_id else [])]
@@ -107,8 +96,7 @@ def _oauth2_base(issuer: str) -> str | None:
 
 
 def _settings(cfg: Config) -> dict:
-    """The application's client and the IdP's endpoints: configured, else from the issuer's discovery metadata and
-    the issuer's form."""
+    """The application's client and the IdP's endpoints."""
     from contextgw.guardrails.identity import metadata
 
     spec = resolve_env(trusted(cfg) or {})
@@ -186,8 +174,7 @@ def _secret() -> str:
 
 
 def _agent_token(s: dict, agent_id: str, secret: str) -> dict:
-    """Sign the agent in with its agent ID and secret through the application, without a browser: start the flow at
-    the authorize endpoint, answer it with the credentials, and exchange the code for the agent's token."""
+    """Sign the agent in with its agent ID and secret through the application, without a browser."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     started = _call("POST", s["authorize_url"], attempts=1, headers={"Accept": "application/json"},
@@ -214,9 +201,8 @@ def _agent_token(s: dict, agent_id: str, secret: str) -> dict:
     return {"token": got["access_token"], "expires_in": int(got.get("expires_in", 0)) or None}
 
 
-def issue(cfg: Config, agent: str, groups: list[str], scopes: list[str]) -> dict:
-    """Create the agent at the IdP and get its first token. The gateway keeps only which IdP agent is which agent;
-    the agent secret is used once and dropped."""
+def issue(cfg: Config, agent: str, groups: list[str], scopes: list[str], org: str | None = None) -> dict:
+    """Create the agent at the IdP and get its first token."""
     s = _settings(cfg)
     profile = {"DisplayName": agent, "Description": "Context Gateway agent"} | (
         {"Owner": s["owner"]} if s.get("owner") else {})
@@ -227,8 +213,8 @@ def issue(cfg: Config, agent: str, groups: list[str], scopes: list[str]) -> dict
     agent_id, secret = created["id"], created.get("password")
     with _writing:
         entries = agents(cfg)
-        entries[agent_id] = {"agent": agent, "groups": groups, "scopes": scopes, "issued_at": int(time.time()),
-                             "renewed_at": None, "revoked_at": None,
+        entries[agent_id] = {"agent": agent, "groups": groups, "scopes": scopes, "org": org,
+                             "issued_at": int(time.time()), "renewed_at": None, "revoked_at": None,
                              "location": (created.get("meta") or {}).get("location")
                              or f"{s['scim_url']}/Agents/{agent_id}"}
         _save(cfg, entries)
@@ -271,8 +257,7 @@ def renew(cfg: Config, agent_id: str) -> dict:
 
 
 def revoke(cfg: Config, agent_id: str) -> dict | None:
-    """Refuse the agent's tokens from the next request on, and delete it at the IdP. None when no such agent was
-    created here. The IdP may be unreachable: the refusal here does not wait for it."""
+    """Refuse the agent's tokens from the next request on, and delete it at the IdP."""
     with _writing:
         entries = agents(cfg)
         entry = entries.get(agent_id)
@@ -292,8 +277,7 @@ def revoke(cfg: Config, agent_id: str) -> dict | None:
 
 
 def regrant(cfg: Config, agent: str, groups: list[str], scopes: list[str]) -> int:
-    """Give the agent's working IdP identities these groups and permissions, from their next request on. Returns how
-    many changed."""
+    """Give the agent's working IdP identities these groups and permissions, from their next request on."""
     with _writing:
         entries = agents(cfg)
         live = [e for e in entries.values() if e["agent"] == agent and not e["revoked_at"]]
@@ -305,8 +289,7 @@ def regrant(cfg: Config, agent: str, groups: list[str], scopes: list[str]) -> in
 
 
 def principal(cfg: Config, claims: dict):
-    """The agent a token was issued to, or None when it is not one created here. The IdP names an agent by its id in
-    `sub`; an OAuth client registered by 0.2.1 is named by `azp` or `client_id`."""
+    """The agent a token was issued to, or None when it is not one created here."""
     from contextgw.guardrails.identity import _grant
 
     entries = agents(cfg)
@@ -319,4 +302,4 @@ def principal(cfg: Config, claims: dict):
     if entry.get("renewed_at") and int(claims.get("iat", 0)) < entry["renewed_at"]:
         raise jwt.InvalidTokenError("token replaced by a renewal")
     grants = tuple(dict.fromkeys(_grant(name) for name in entry.get("groups", [])))
-    return Principal(entry["agent"], None, grants, tuple(entry.get("scopes", [])))
+    return Principal(entry["agent"], None, grants, tuple(entry.get("scopes", [])), entry.get("org"))

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Organizations: spaces and tokens belong to one organization, `root` by default. A token's `org` claim names its
+  organization and is all it can see; admins reach every organization and pick one with the `X-CX-Org` header.
+  The console has an organization switcher in its header and an Organizations page to create, rename and delete
+  them, and `cx token --org` issues a token for one.
+
 ### Changed
 - The guardrail templates on the Guardrails page are a list, one row each with Try and Apply on the right, in place of
   a grid of cards.

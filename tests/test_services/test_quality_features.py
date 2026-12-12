@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Retrieval quality: semantic default, contextual chunks, expansion, de-duplication, follow-ups,
-freshness, multilingual analyzers, the knowledge graph, and structured tables."""
+"""Retrieval quality: semantic default, contextual chunks, expansion, de-duplication, follow-ups, freshness."""
 import json
 import threading
 from dataclasses import replace

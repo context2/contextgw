@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""OpenAI-compatible embeddings over HTTP (no extra): any `/embeddings` endpoint, by default `llm.upstream`.
-Optional HyDE embeds each question with a short hypothetical answer written by `llm.model`."""
+"""OpenAI-compatible embeddings over HTTP (no extra): any `/embeddings` endpoint, by default `llm.upstream`."""
 
 import logging
 
@@ -21,8 +20,7 @@ HYDE_PROMPT = ("Write a short passage, two to four sentences, that could appear 
 
 
 class OpenAIEmbedder:
-    """Embeddings from an OpenAI-compatible endpoint. `url` and `api_key` default to `llm.upstream` and
-    `llm.api_key`; `dimensions` shortens text-embedding-3 vectors; `hyde` expands questions before embedding."""
+    """Embeddings from an OpenAI-compatible endpoint."""
 
     def __init__(self, cfg: Config, model: str = "text-embedding-3-small", dimensions: int | None = None,
                  url: str | None = None, api_key: str | None = None, batch_size: int = 256, hyde: bool = False,
@@ -61,8 +59,7 @@ class OpenAIEmbedder:
         return vectors
 
     def embed_query(self, text: str) -> list[float]:
-        """With `hyde`, the question plus a hypothetical answer, which sits closer to answering passages. Falls back
-        to the plain question when the LLM is unavailable."""
+        """With `hyde`, the question plus a hypothetical answer, which sits closer to answering passages."""
         if self.hyde:
             try:
                 passage = chat(self.cfg, HYDE_PROMPT, text, self.hyde_max_tokens)

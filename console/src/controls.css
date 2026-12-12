@@ -106,8 +106,7 @@
 .mantine-Button-section { margin-inline-end: 8px; }
 .mantine-Button-section[data-position='right'] { margin-inline-start: 8px; margin-inline-end: 0; }
 
-/* Marks drawn on the main colour (switch thumb, tick, chosen chip, current page) take the opposite of it:
-   white on the black fill in light, near-black on the white fill in dark */
+/* Marks drawn on the main colour (switch thumb, tick, chosen chip, current page) take the opposite of it: white on the black fill in light, near-black on the white fill in dark */
 :root { --on-ink: #ffffff; }
 [data-mantine-color-scheme='dark'] { --on-ink: #0a0a0b; }
 [data-mantine-color-scheme='dark'] .mantine-Switch-input:checked:not(:disabled) + .mantine-Switch-track > .mantine-Switch-thumb { --switch-thumb-bg: var(--on-ink); --switch-thumb-bd: var(--on-ink); }

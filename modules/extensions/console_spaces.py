@@ -1,9 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Spaces and data sources managed from the console. They are kept in their own file (`console.spaces_file`), never
-in values.yaml, and loaded at startup; changes apply at once and sync in the background. A space from values.yaml can be
-changed here too: the change is saved as an override in the same file, and values.yaml is never rewritten. Its own
-sources are kept by index (`inherited`), so their credentials never pass through the console. Secrets are only ever
-`env:NAME` references, and folders must sit inside `console.files_root`."""
+"""Spaces and data sources managed from the console."""
 
 import logging
 import os
@@ -18,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Space, resolve_env
-from contextgw.core.model import ContextgwError
+from contextgw.core.model import ROOT, ContextgwError
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
 from contextgw.providers.resilience import public_url
@@ -136,6 +132,7 @@ class SpaceConfig(rq.Request):
     inherited: list[int] = []  # for a values.yaml space: which of its own sources to keep, by position
     guardrails: list[rq.Text] = Field([], max_length=20)  # content guardrails turned on for this space
     guardrails_off: list[rq.Text] = Field([], max_length=20)  # gateway guardrails this space skips
+    org: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")] | None = None  # none: the caller's
 
 
 class SourceTest(rq.Request):
@@ -271,8 +268,7 @@ def uploads(ctx: Context, space_id: str) -> Path:
 
 
 def _connector(ctx: Context, source: dict, space_id: str | None = None) -> dict:
-    """A source as the pipeline's connector spec: env references resolved, folders made absolute, and an upload
-    source pointed at the space's own uploads folder."""
+    """A source as the pipeline's connector spec."""
     spec = resolve_env(dict(source))
     if spec["type"] == "files":
         spec["path"] = _folder(ctx, source["path"])
@@ -324,9 +320,10 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     trust = before.trust if before else "internal"  # set in values.yaml only
+    org = config.get("org") or (before.org if before else ROOT)
     space = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                   list(config.get("write", [])), path, connectors, chunker_spec(config),
-                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
+                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust, org)
     ctx.cfg.spaces = {**ctx.cfg.spaces, sid: space}  # a new dict: requests iterating the old one are never disturbed
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
@@ -341,8 +338,7 @@ def _apply(ctx: Context, config: dict) -> None:
 
 
 def load(ctx: Context) -> None:
-    """At startup: bring back the spaces the console created or changed, and drop the values.yaml spaces it removed. One
-    that no longer applies is skipped, not fatal."""
+    """At startup: bring back the spaces the console created or changed, and drop the values.yaml spaces it removed."""
     _yaml(ctx)  # capture values.yaml before anything overrides it
     for config in _read(ctx).values():
         try:
@@ -358,11 +354,12 @@ def load(ctx: Context) -> None:
 # Operations
 
 def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
-    """Creating spaces and connecting sources: admins, and agents whose token has cx:spaces or cx:*, which change
-    only spaces they may write to."""
+    """Creating spaces and connecting sources: admins, and agents whose token has cx:spaces or cx:*."""
     if not identity.manages_spaces(p, ctx.cfg.admin):
         raise ContextgwError("forbidden", "creating spaces needs an admin, or a token with the cx:spaces permission")
     is_admin = bool(ctx.cfg.admin) and p.can(ctx.cfg.admin) and identity.permits(p, "admin")
+    if space_id and space_id in ctx.cfg.spaces:
+        ctx.space(p, space_id)
     if space_id and not is_admin and space_id in ctx.cfg.spaces and not ctx.policy.allows(p, space_id, "write"):
         raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
 
@@ -370,7 +367,13 @@ def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
 @operation(SpaceConfig)
 def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     _require_spaces(ctx, p)
-    req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
+    mine = ctx.org(p) or ROOT
+    if req.org and req.org != mine and ctx.org(p) is not None:
+        raise ContextgwError("forbidden", f"this token may only create spaces in '{mine}'")
+    org = req.org or mine
+    if org not in ctx.cfg.orgs:
+        raise ContextgwError("not_found", f"organization '{org}' not found")
+    req = req.model_copy(update={"inherited": [], "org": org})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
     with _lock:
         if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
@@ -385,6 +388,9 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
 def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
+    if req.org and req.org not in ctx.cfg.orgs:
+        raise ContextgwError("not_found", f"organization '{req.org}' not found")
     _update(ctx, req)
     return {"space_id": req.space_id, "updated": True}
 
@@ -409,7 +415,8 @@ def _current(ctx: Context, space_id: str) -> dict:
     if space is None:
         raise ContextgwError("not_found", f"space '{space_id}' not found")
     chunker = space.chunker if isinstance(space.chunker, dict) else {"type": space.chunker or "headings"}
-    return {"space_id": space_id, "name": space.name, "description": space.description, "read": list(space.read),
+    return {"space_id": space_id, "name": space.name, "description": space.description, "org": space.org,
+            "read": list(space.read),
             "write": list(space.write), "chunker": chunker["type"], "chunk_size": chunker.get("max_chars"),
             "chunk_overlap": chunker.get("overlap"), "sources": [],
             "inherited": list(range(len(yaml_sources(space)))), "guardrails": [_name(g) for g in space.guardrails],
@@ -445,8 +452,7 @@ def _connect(ctx: Context, space_id: str, added: dict) -> str:
 
 @operation(SourceChange)
 def console_update_source(ctx: Context, p, req: SourceChange) -> dict:
-    """Change some of a source's settings, keeping the rest as saved; secrets still only as env:NAME references.
-    Sources values.yaml added are changed there."""
+    """Change some of a source's settings, keeping the rest as saved; secrets still only as env:NAME references."""
     _require_spaces(ctx, p, req.space_id)
     saved = next((s for s in stored_sources(ctx, req.space_id) if _source_name(s) == req.name), None)
     if saved is None:
@@ -463,8 +469,7 @@ def console_update_source(ctx: Context, p, req: SourceChange) -> dict:
 
 @operation(SpaceRef)
 def console_list_sources(ctx: Context, p, req: SpaceRef) -> dict:
-    """A space's sources: each one's name, type and where it reads from, never its credentials, whether the console
-    or values.yaml added it, and how the last sync went."""
+    """A space's sources: each one's name, type and where it reads from, never its credentials."""
     _require_spaces(ctx, p, req.space_id)
     space = ctx.cfg.spaces.get(req.space_id)
     if space is None:
@@ -507,6 +512,7 @@ def console_disconnect_source(ctx: Context, p, req: SourceRef) -> dict:
 def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
     """Remove a console space and every document in it."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     with _lock:
         stored = _read(ctx)
         if req.space_id not in ctx.cfg.spaces:
@@ -528,6 +534,7 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
 def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
     """Undo the console's changes to a values.yaml space: it goes back to exactly what values.yaml says, and syncs."""
     ctx.require_admin(p)
+    ctx.space(p, req.space_id)
     with _lock:
         original = _yaml(ctx).get(req.space_id)
         if original is None:
@@ -582,8 +589,7 @@ def inherited(ctx: Context, space_id: str) -> tuple[list[dict], list[int], bool]
 # MCP tools, for agents
 
 def mcp_tools(mcp, call) -> None:
-    """Tools to create spaces and connect sources to them, as the console does: for admins, and for tokens with the
-    cx:spaces or cx:* permission."""
+    """Tools to create spaces and connect sources to them, as the console does."""
     Grants = Annotated[list[str], Field(description='"*", agent:<sub>, user:<sub>, group:<name> or role:<name>')]
     Source = Annotated[AnySource, Field(description="The source; secrets only as env:NAME references")]
 

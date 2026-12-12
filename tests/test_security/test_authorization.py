@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Authorization: space and document ACLs, delegation, groups, fail-closed policy, revocation, isolation
-before ranking, and cross-space and cross-tenant attempts."""
+"""Authorization: space and document ACLs, delegation, groups, fail-closed policy, revocation."""
 import json
 import threading
 import time
@@ -294,8 +293,7 @@ def test_hidden_documents_cannot_move_bm25_statistics(sctx):
 
 @pytest.mark.parametrize("mode", ["keyword", "vector"])
 def test_filtering_happens_before_candidate_selection(sctx, mode):
-    """Hidden near-perfect matches outnumber top_k many times over; the visible weaker match must still come back.
-    A store that took the top candidates first and filtered after would return nothing."""
+    """Hidden near-perfect matches outnumber top_k many times over; the visible weaker match must still come back."""
     exact = "quarterly revenue forecast model"
     hidden = [Chunk(f"h{i}", f"h{i}", "acme", exact, {"source": "t"}, {"read": ["group:hidden"]}) for i in range(200)]
     visible = Chunk("v", "v", "acme", "revenue notes and a forecast draft", {"source": "t"}, {"read": ["*"]})

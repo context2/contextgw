@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""OpenTelemetry for every operation, always on: every request runs in a trace, so every audit record carries a
-trace id and a span id. Exporting is what `telemetry.otlp_endpoint` turns on; without one, traces stay in-process.
-
-- Spans join the caller's trace through W3C Trace Context (`traceparent`, `tracestate`).
-- Each audit record carries its span's trace and span ids, and is emitted as an OTel log event (`contextgw.audit`)
-  in that trace, so a collector holds the audit trail beside the traces it explains.
-- The latest spans stay in memory for the console's trace view: each replica keeps the ones it handled."""
+"""OpenTelemetry for every operation, always on."""
 
 import threading
 from collections import deque
@@ -33,8 +27,7 @@ def ids() -> dict:
 
 
 def audit(record: dict) -> None:
-    """An audit record as an OTel log event in the current trace. Its attributes are the record's fields, which
-    never hold content, queries or tokens."""
+    """An audit record as an OTel log event in the current trace."""
     attributes = {}
     for key, value in record.items():
         if key == "policy":
@@ -84,8 +77,7 @@ def _by_trace() -> dict[str, list[dict]]:
 
 
 def traces(limit: int = 200, hidden: tuple[str, ...] = ()) -> list[dict]:
-    """Recent traces, newest first, each summarised by its root span; roots named with a `hidden` prefix are left
-    out."""
+    """Recent traces, newest first, each summarised by its root span."""
     out = []
     for trace_id, members in _by_trace().items():
         ids = {m["span_id"] for m in members}
@@ -115,8 +107,7 @@ _ready = False
 
 
 def setup(endpoint: str | None, service: str = "contextgw") -> None:
-    """Trace every operation, so each one has real trace and span ids; export spans and audit events over OTLP when
-    an endpoint is configured. The providers are global, so only the first call sets them."""
+    """Trace every operation, so each one has real trace and span ids."""
     global _ready
     if _ready:
         return

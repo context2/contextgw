@@ -393,8 +393,7 @@ function History({ agent }: { agent: string }) {
   );
 }
 
-// What the agent may do and the spaces it can use. Permissions and groups ride on its token, so saving them reissues it
-// (an identity provider agent changes at once); a space can also be granted to it by name, which needs no new token.
+// What the agent may do and the spaces it can use. Permissions and groups ride on its token, so saving them reissues it (an identity provider agent changes at once); a space can also be granted to it by name, which needs no new token.
 function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => void }) {
   const [base, setBase] = useState<Access | null>(null);  // as it is now
   const [preview, setPreview] = useState<Access | null>(null);  // with the groups being edited

@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Minimal chat-completions client for the optional LLM-backed plugins (llm.upstream), with a timeout, bounded
-retries and a circuit breaker."""
+"""Minimal chat-completions client for the optional LLM-backed plugins (llm.upstream), with a timeout."""
 
 import httpx
 

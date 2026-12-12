@@ -1,11 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Plugin registry: a spec is a built-in name ("headings"), any importable "package.module:Class", or a mapping with
-a `type` and constructor options ({"type": "github", "repo": "org/docs"}). Third-party plugins need no registration.
-
-marketplace.toml describes every marketplace module. A code module's plugins are registered here by name, so
-configuration, the console and the catalogue know them, but their code is the `modules` package that only the module
-installs; loading one that is not installed says which module to install. Modules not in marketplace.toml add plugins
-through the `contextgw.plugins` entry point group ("kind.name = package.module:Class")."""
+"""Plugin registry: a spec is a built-in name ("headings"), any importable "package.module:Class"."""
 
 import importlib
 import importlib.metadata
