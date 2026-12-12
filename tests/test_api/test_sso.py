@@ -11,26 +11,12 @@ import pytest
 from contextgw.extensions import sso
 from contextgw.providers.users import table
 
-from ..oidc_stub import Provider
 from . import test_console
 from .test_console import app_for
 
 dist = test_console.dist
 MARK = {"X-CX-Console": "1"}
 ADMINS = {"group:platform": "admin", "group:eng": "user"}
-
-
-@pytest.fixture
-def provider():
-    p = Provider()
-    yield p
-    p.close()
-
-
-@pytest.fixture
-def spec(provider):
-    return {"enabled": True, "issuer": provider.url, "client_id": "console", "client_secret": "s3cret",
-            "redirect_uri": "http://testserver/console/callback", "roles": ADMINS, "console_link": True}
 
 
 def client(cfg, dist, spec):

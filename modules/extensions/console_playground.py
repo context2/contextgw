@@ -114,9 +114,34 @@ def console_playground_search(ctx: Context, p, req: PlaygroundSearch) -> dict:
 def console_playground_ask(ctx: Context, p, req: PlaygroundAsk) -> dict:
     """Ask the language model with an agent's context: what it may read and remember is what the model is given."""
     ctx.require_admin(p)
+    who, persona = _persona(ctx, p, req)
+    return ask(ctx, who, persona, req)
+
+
+class MyAsk(rq.Request):
+    messages: list[Turn] = Field(min_length=1, max_length=40)
+
+
+@operation(rq.Empty, audit=False)
+def my_playground(ctx: Context, p, req) -> dict:
+    """What a signed-in person can ask the model, as the Models page set it up."""
+    return {"llm": {"configured": bool(ctx.cfg.llm_upstream), "model": ctx.cfg.llm_model, "models": [], "error": None},
+            "defaults": console_models.playground(ctx), "agents": []}
+
+
+@operation(MyAsk)
+def my_ask(ctx: Context, p, req: MyAsk) -> dict:
+    """A person asks the model, given what they may read and remember. They cannot change how it is asked."""
+    who = Principal(p.agent, p.user, p.groups, p.scopes, p.org)
+    persona = {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
+               "admin": identity.is_admin(who, ctx.cfg.admin), "self": True}
+    return ask(ctx, who, persona, PlaygroundAsk(messages=req.messages))
+
+
+def ask(ctx: Context, who: Principal, persona: dict, req: PlaygroundAsk) -> dict:
+    """The question put to the model as `who`, with their context, and what came back."""
     if not ctx.cfg.llm_upstream:
         raise ContextgwError("unavailable", "set the language model provider first (Models, Language model)")
-    who, persona = _persona(ctx, p, req)
     _allowed(who, "augment")
     saved = console_models.playground(ctx)
     asked = {"system": req.system, "temperature": req.temperature, "max_tokens": req.max_tokens,

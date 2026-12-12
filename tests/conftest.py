@@ -210,3 +210,20 @@ def fresh_breaker(monkeypatch):
     monkeypatch.setattr(resilience, "BREAKER", Breaker())
     monkeypatch.setattr(resilience, "sleep", waits.append)
     return waits
+
+
+@pytest.fixture
+def provider():
+    """An OpenID Connect provider the gateway can sign people in with."""
+    from .oidc_stub import Provider
+    p = Provider()
+    yield p
+    p.close()
+
+
+@pytest.fixture
+def spec(provider):
+    """`identity.sso` for that provider, with a role mapping and the one-time console link on."""
+    return {"enabled": True, "issuer": provider.url, "client_id": "console", "client_secret": "s3cret",
+            "redirect_uri": "http://testserver/console/callback", "console_link": True,
+            "roles": {"group:platform": "admin", "group:eng": "user"}}

@@ -23,6 +23,9 @@ const ART: Record<string, ReactNode> = {
   moon: <path d="M20.5 13.6A8.5 8.5 0 1 1 10.4 3.5a6.6 6.6 0 0 0 10.1 10.1z" />,
   sun: <><circle cx="12" cy="12" r="3.6" /><path d="M12 2.8v2.2M12 19v2.2M2.8 12h2.2M19 12h2.2M5.5 5.5l1.55 1.55M16.95 16.95l1.55 1.55M5.5 18.5l1.55-1.55M16.95 7.05l1.55-1.55" /></>,
   organizations: <><rect x="9" y="3.5" width="6" height="5" rx="1.2" /><rect x="3.5" y="15.5" width="6" height="5" rx="1.2" /><rect x="14.5" y="15.5" width="6" height="5" rx="1.2" /><path d="M12 8.5V12M6.5 15.5V12h11v3.5" /></>,
+  users: <><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19.5c.4-3.3 2.6-5 5.5-5s5.1 1.7 5.5 5" /><circle cx="17" cy="9.5" r="2.4" /><path d="M16 14.6c2.6-.2 4.2 1.3 4.5 4.4" /></>,
+  mine: <><circle cx="12" cy="8.5" r="3.6" /><path d="M4.5 20c.5-4 3.4-6 7.5-6s7 2 7.5 6" /></>,
+  memories: <><path d="M12 4.5c-4.4 0-8 2.9-8 6.5 0 1.8.9 3.4 2.4 4.6L5.5 20l4-1.7c.8.2 1.6.2 2.5.2 4.4 0 8-2.9 8-6.5S16.4 4.5 12 4.5z" /><path d="M8.5 11h7M8.5 14h4" /></>,
   runtime: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
 };
 

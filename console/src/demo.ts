@@ -277,6 +277,14 @@ const ROUTES: [string, RegExp, Handler][] = [
     entities: [{ entity: 'Canary', documents: ['service-deployment', 'architecture'] }, { entity: 'Ledger worker', documents: ['incident-review-2026-11', 'architecture'] }, { entity: 'Refunds', documents: ['refund-policy', 'escalation'] }],
     links: [{ from: 'service-deployment', to: 'architecture' }, { from: 'incident-review-2026-11', to: 'service-deployment' }, { from: 'onboarding', to: 'travel-policy' }, { from: 'escalation', to: 'refund-policy' }] })],
   ['POST', /^\/search$/, (b) => ({ results: RESULTS(String(b.query ?? '')) })],
+  ['GET', /^\/admin\/console\/users$/, () => ({ sso: true, mode: 'approval', people: [
+    { id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera', sub: 'alice', role: 'admin', status: 'active', groups: ['platform-admins', 'engineering'], created_at: secs(40 * D), last_login_at: secs(5 * 60_000), override: false, sessions: 2, you: true },
+    { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva', sub: 'bob', role: 'user', status: 'active', groups: ['engineering'], created_at: secs(20 * D), last_login_at: secs(3 * H), override: false, sessions: 1, you: false },
+    { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', sub: 'carol', role: 'user', status: 'pending', groups: ['sales'], created_at: secs(30 * 60_000), last_login_at: secs(30 * 60_000), override: false, sessions: 0, you: false },
+    { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka', sub: 'dan', role: 'admin', status: 'active', groups: ['support'], created_at: secs(60 * D), last_login_at: secs(2 * D), override: true, sessions: 0, you: false },
+    { id: 'u_e5', email: 'erin@example.com', name: null, sub: 'erin', role: 'user', status: 'disabled', groups: [], created_at: secs(90 * D), last_login_at: secs(30 * D), override: false, sessions: 0, you: false },
+  ] })],
+  ['POST', /^\/admin\/console\/users\/action$/, (b) => ({ id: b.id, status: 'active', sessions_ended: 0 })],
   ['GET', /^\/admin\/console\/playground$/, () => ({
     agents: AGENTS.map((a) => ({ agent: a.agent, groups: a.groups })), defaults: PLAYGROUND,
     llm: { configured: true, model: 'gpt-4o-mini', models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'o4-mini', 'claude-sonnet-5-5'], error: null },
