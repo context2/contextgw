@@ -34,20 +34,14 @@ identity:
     redirect_uri: https://cx.example.com/console/callback   # register this at the provider
     scopes: [openid, profile, email]              # plus your provider's roles scope when it needs one
     session_ttl: 8h
-    claims: {roles: roles}                        # the claim with the person's roles: a name, a URL (Auth0), or a path such as realm_access.roles
-    roles:                                        # provider role to gateway role: admin or user
-      platform-admins: admin
-      engineering: user
-    admins: [alice@example.com]                   # admins from their first sign-in, by subject or verified email
     access:
       allowed_domains: [example.com]              # verified emails only; empty allows any
       require_roles: []                           # sign in only with one of these roles
-      default_role: user                          # for a person no role mapping names
       mode: auto                                  # auto | approval (new people wait for an admin) | deny (known people only)
     console_link: false                           # see below
 ```
 
-The gateway signs people in with the authorization code flow and PKCE, checks the provider's ID token (signature, issuer, audience, expiry, nonce), and issues the person a session of its own: a revocable token, `session_ttl` long, in an `HttpOnly` cookie. The provider's tokens are not kept and are never accepted by the API. A person is known by the provider and their `sub`, never by email, and is created the first time they sign in. Their roles are read again at every sign-in, so removing someone at the provider ends their access when their session does. A role `admin` makes the person an admin as the `admin` list in `values.yaml` defines it, and the console is for admins; `user` is a person with search, read and write permissions.
+The gateway signs people in with the authorization code flow and PKCE, checks the provider's ID token (signature, issuer, audience, expiry, nonce), and issues the person a session of its own: a revocable token, `session_ttl` long, in an `HttpOnly` cookie. The provider's tokens are not kept and are never accepted by the API. A person is known by the provider and their `sub`, never by email, and is created the first time they sign in. Their roles are read again at every sign-in, so removing someone at the provider ends their access when their session does. A provider role named `admin` makes the person an admin; every other role, and no role, is a normal user with search, read and write permissions. Nothing needs configuring for this.
 
 Signing out ends the session and, when the provider has an `end_session_endpoint`, signs the person out there too (`logout: local` keeps the provider session). The sign-in people see on the way back is the provider's. The gateway shows a short page only when a sign-in fails (access denied, waiting for approval), after sign-out, and when the provider is not set up or cannot be reached.
 

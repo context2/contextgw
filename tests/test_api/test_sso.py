@@ -16,7 +16,6 @@ from .test_console import app_for
 
 dist = test_console.dist
 MARK = {"X-CX-Console": "1"}
-ADMINS = {"group:platform": "admin", "group:eng": "user"}
 
 
 def client(cfg, dist, spec):
@@ -31,7 +30,7 @@ def sign_in(c, provider, next="/console/audit", **claims):
 
 
 ALICE = {"sub": "u-alice", "email": "alice@example.com", "email_verified": True, "name": "Alice",
-         "roles": ["platform"]}
+         "roles": ["admin"]}
 BOB = {"sub": "u-bob", "email": "bob@example.com", "email_verified": True, "name": "Bob", "roles": ["eng"]}
 
 
@@ -89,7 +88,7 @@ def test_a_session_token_is_refused_once_signed_out_even_if_kept(cfg, dist, spec
 @pytest.mark.parametrize("claims, rules, reason", [
     ({**BOB, "email": "bob@evil.com"}, {"allowed_domains": ["example.com"]}, "domain"),
     ({**BOB, "email_verified": False}, {"allowed_domains": ["example.com"]}, "domain"),
-    ({**BOB, "roles": ["sales"]}, {"require_roles": ["eng", "platform"]}, "group"),
+    ({**BOB, "roles": ["sales"]}, {"require_roles": ["eng", "admin"]}, "group"),
     ({**BOB, "roles": ["sales"]}, {"mode": "deny"}, "not-allowed"),
 ])
 def test_people_the_rules_refuse_get_no_session_and_an_audit_record(cfg, dist, spec, provider, claims, rules, reason):
@@ -106,14 +105,14 @@ def test_the_allowed_domain_passes_a_verified_email(cfg, dist, spec, provider):
         assert sign_in(c, provider, **BOB).headers["location"] == "/console/audit"
 
 
-def test_approval_mode_holds_an_unmapped_person_until_an_admin_approves(cfg, dist, spec, provider):
+def test_approval_mode_holds_a_person_without_the_admin_role_until_an_admin_approves(cfg, dist, spec, provider):
     rules = {"mode": "approval"}
     carol = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "roles": ["sales"]}
     with client(cfg, dist, {**spec, "access": rules}) as c:
         r = sign_in(c, provider, **carol)
         assert r.headers["location"] == "/console/pending?reason=pending"
         assert c.get("/cx/v1/console/me").status_code == 401
-        assert sign_in(c, provider, **BOB).headers["location"] == "/console/audit"  # a mapped role needs no approval
+        assert sign_in(c, provider, **ALICE).headers["location"] == "/console/audit"  # the admin role needs no approval
         [uid] = [k for k, v in table(replace(cfg, sso=spec), "users").all().items() if v["sub"] == "u-carol"]
         table(replace(cfg, sso=spec), "users").update(uid, status="active")
         assert sign_in(c, provider, **carol).headers["location"] == "/console/audit"
@@ -128,13 +127,10 @@ def test_a_disabled_person_is_refused_at_the_next_sign_in(cfg, dist, spec, provi
         assert sign_in(c, provider, **BOB).headers["location"] == "/console/denied?reason=disabled"
 
 
-def test_bootstrap_admins_are_admins_before_any_role_mapping(cfg, dist, spec, provider):
-    with client(cfg, dist, {**spec, "roles": {}, "admins": ["alice@example.com"]}) as c:
-        sign_in(c, provider, **ALICE)
-        assert c.get("/cx/v1/console/me").json()["admin"] is True
-    with client(cfg, dist, {**spec, "roles": {}, "admins": ["alice@example.com"]}) as c:
-        sign_in(c, provider, **{**ALICE, "email_verified": False})  # an unverified email is not enough
-        assert c.get("/cx/v1/console/me").json()["admin"] is False
+def test_only_the_admin_role_makes_an_admin(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **{**ALICE, "roles": ["platform-admins", "admins"]})  # other names are normal roles
+        assert c.get("/cx/v1/console/me").json()["role"] == "user"
 
 
 def test_groups_missing_from_the_id_token_are_read_from_userinfo(cfg, dist, spec, provider):
@@ -227,15 +223,14 @@ def test_without_sso_the_console_link_is_the_way_in(cfg, dist):
 
 
 def test_the_rules_decide_roles_and_status():
-    spec = {"roles": {"platform": "admin", "group:eng": "user"}, "admins": ["root"],
-            "access": {"mode": "approval", "default_role": "user"}}
-    assert sso.decide(spec, None, "s", "a@x.io", True, ["platform"]) == ("active", "admin", "ok")
-    assert sso.decide(spec, None, "s", "a@x.io", True, ["eng", "platform"])[1] == "admin"  # the highest role
-    assert sso.decide(spec, None, "s", "a@x.io", True, ["other"]) == ("pending", "user", "pending")
-    assert sso.decide(spec, None, "root", None, False, [])[:2] == ("active", "admin")
-    assert sso.decide(spec, {"status": "active", "role": "user"}, "s", None, False, [])[0] == "active"
-    assert sso.decide(spec, {"status": "disabled"}, "s", None, False, ["platform"]) == ("denied", None, "disabled")
-    assert sso.decide(spec, {"role_override": "user"}, "s", None, False, ["platform"])[1] == "user"
+    spec = {"access": {"mode": "approval"}}
+    assert sso.decide(spec, None, "a@x.io", True, ["admin"]) == ("active", "admin", "ok")
+    assert sso.decide(spec, None, "a@x.io", True, ["eng", "role:admin"])[1] == "admin"
+    assert sso.decide(spec, None, "a@x.io", True, ["other"]) == ("pending", "user", "pending")
+    assert sso.decide(spec, None, "a@x.io", True, ["admins"]) == ("pending", "user", "pending")
+    assert sso.decide(spec, {"status": "active", "role": "user"}, None, False, [])[0] == "active"
+    assert sso.decide(spec, {"status": "disabled"}, None, False, ["admin"]) == ("denied", None, "disabled")
+    assert sso.decide(spec, {"role_override": "user"}, None, False, ["admin"])[1] == "user"
 
 
 def test_durations_and_paths_are_read_strictly():
@@ -243,7 +238,6 @@ def test_durations_and_paths_are_read_strictly():
         28800, 28800, 1800, 86400, 45, 1, 1]
     assert sso.safe_next("/console/spaces/new?x=1") == "/console/spaces/new?x=1"
     assert sso.safe_next("/console") == "/console"
-    assert sso.claim({"realm_access": {"roles": ["a"]}}, "realm_access.roles") == ["a"]
     assert sso.listed("a, b") == ["a", "b"] and sso.listed(None) == [] and sso.listed(["a", 1]) == ["a"]
 
 
@@ -304,18 +298,18 @@ def test_back_channel_logout_is_off_without_sso(cfg, dist):
 
 def test_an_auth0_style_provider_signs_people_in(cfg, dist, spec, provider):
     provider.slash = True  # the issuer ends with a slash
-    auth0 = {**spec, "issuer": provider.issuer, "claims": {"roles": "https://cx.example.com/roles"}}  # a URL, with dots
+    auth0 = {**spec, "issuer": provider.issuer}
     namespaced = {"sub": "auth0|u1", "email": "alice@example.com", "email_verified": True, "name": "Alice",
-                  "https://cx.example.com/roles": ["platform"]}
+                  "https://cx.example.com/roles": ["admin"]}
     with client(cfg, dist, auth0) as c:
         assert sign_in(c, provider, **namespaced).headers["location"] == "/console/audit"
         me = c.get("/cx/v1/console/me").json()
         assert me["admin"] is True and me["sub"] == "alice@example.com"
         [person] = table(replace(cfg, sso=auth0), "users").all().values()
-        assert person["roles"] == ["platform"] and person["sub"] == "auth0|u1"
+        assert person["roles"] == ["admin"] and person["sub"] == "auth0|u1"
 
 
-def test_a_claim_is_found_by_its_exact_name_before_a_dotted_path():
-    assert sso.claim({"https://x.example/roles": ["a"]}, "https://x.example/roles") == ["a"]
-    assert sso.claim({"realm_access": {"roles": ["b"]}}, "realm_access.roles") == ["b"]
-    assert sso.claim({"a": 1}, "a.b") is None
+def test_roles_are_found_in_the_roles_claim_or_a_namespaced_one():
+    assert sso.roles_of({"https://x.example/roles": ["a"]}) == ["a"]
+    assert sso.roles_of({"roles": ["b"], "https://x.example/roles": ["a"]}) == ["b"]
+    assert sso.roles_of({"a": 1}) is None

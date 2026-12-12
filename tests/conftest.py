@@ -98,7 +98,7 @@ def cfg(tmp_path, in_memory):
     """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection, or the in-process store."""
     keys = tmp_path / "keys"
     security.ensure_dev_keys(keys)
-    base = config.load(ROOT / "values.yaml")
+    base = replace(config.load(ROOT / "tests" / "sample_values.yaml"), console_files_root=str(ROOT))
     with (nullcontext(replace(base, dsn=f"memory://{uuid4().hex}")) if in_memory
           else scratch(replace(base, dsn=DSN, qdrant_url=QDRANT))) as isolated:
         yield replace(isolated, jwks=str(keys / "jwks.json"), audit=str(tmp_path / "audit.jsonl"),
@@ -223,7 +223,6 @@ def provider():
 
 @pytest.fixture
 def spec(provider):
-    """`identity.sso` for that provider, with a role mapping and the one-time console link on."""
+    """`identity.sso` for that provider, with the one-time console link on."""
     return {"enabled": True, "issuer": provider.url, "client_id": "console", "client_secret": "s3cret",
-            "redirect_uri": "http://testserver/console/callback", "console_link": True,
-            "roles": {"group:platform": "admin", "group:eng": "user"}}
+            "redirect_uri": "http://testserver/console/callback", "console_link": True}

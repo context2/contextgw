@@ -75,7 +75,7 @@ class Config:
     guardrails: list[Spec] = field(default_factory=lambda: list(GUARDRAILS))
     sync_interval: int = 300  # seconds between background syncs; 0 disables
     golden: str | None = "examples/eval/golden.yaml"  # evaluation set
-    admin: list[str] = field(default_factory=list)  # grants allowed to call admin endpoints
+    admin: list[str] = field(default_factory=lambda: ["group:admins"])  # grants allowed to call admin endpoints
     otlp_endpoint: str | None = field(default_factory=lambda: os.getenv("OTLP_ENDPOINT") or None)  # OpenTelemetry
     llm_upstream: str | None = None  # e.g. https://api.openai.com/v1; enables /v1/chat/completions
     llm_api_key: str | None = None
@@ -102,9 +102,6 @@ class Config:
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     console_enabled: bool = True  # serve the web console at /console
     console_allow_install: bool = True  # let admins install and uninstall modules from the console (runs pip)
-    console_marketplace: str | None = None  # the marketplace modules install from; none: modules cannot be installed
-    console_marketplace_key: str | None = None  # Ed25519 public key (PEM) the marketplace index is signed with
-    console_marketplace_offline: bool = False  # take module dependencies from the marketplace's deps/, not PyPI
     console_path: str = "console/dist"  # the built console (make console)
     console_spaces_file: str = ".contextgw/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
@@ -122,8 +119,7 @@ SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", 
                         "memory_ttl_days memory_capture memory_min_importance memory_half_life_days "
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
-            "console": "enabled allow_install marketplace marketplace_key marketplace_offline path spaces_file "
-                       "files_root uploads_dir",
+            "console": "enabled allow_install",
             "": "policy admin default_org"}
 
 
@@ -230,11 +226,11 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if "provider" in identity:
         raise ConfigError("identity.provider is no longer supported: the gateway accepts only its own tokens. Remove "
                           "it, issue agent tokens with `cx token` or the console, and sign people in with identity.sso")
-    jwks = identity.get("jwks", LOCAL_KEYS)
-    if jwks == "auto" or "://" in str(jwks):
-        raise ConfigError("identity.jwks must be a file: the gateway signs its own tokens (omit it for the default)")
-    cfg = Config(spaces, identity.get("issuer") or identity.get("resource") or ISSUER, identity.get("audience", "cx"),
-                 file(jwks), identity.get("resource"), orgs=orgs,
+    if gone := [k for k in ("issuer", "audience", "jwks") if k in identity]:
+        raise ConfigError(f"identity.{gone[0]} is no longer a setting: the gateway uses its own issuer, audience and "
+                          "keys. Remove it")
+    cfg = Config(spaces, identity.get("resource") or ISSUER, "cx", file(LOCAL_KEYS), identity.get("resource"),
+                 orgs=orgs,
                  token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):

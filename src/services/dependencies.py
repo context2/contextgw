@@ -172,11 +172,6 @@ def register(deps: Dependencies, ctx) -> None:
             _get(f"{cfg.llm_upstream.rstrip('/')}/models", auth, ok=lambda code: code < 500 and code not in (401, 403))
         deps.add(Probe("llm", "LLM", "Language model", target(cfg.llm_upstream), llm, 1500))
 
-    if cfg.console_marketplace and "://" in cfg.console_marketplace:
-        index = f"{cfg.console_marketplace.rstrip('/')}/index.json"
-        deps.add(Probe("marketplace", "Marketplace", "Module index", target(cfg.console_marketplace),
-                       lambda: _get(index), 800))
-
     docling = next((spec.get("url") for spec in cfg.parsers.values()
                     if isinstance(spec, dict) and spec.get("type") == "docling-serve" and spec.get("url")), None)
     if docling:
