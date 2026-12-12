@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
 ### Added
 - `memory_capture: auto` keeps worthwhile user turns in `augment` and the chat passthrough without a `remember` call, in the background after the answer is sent. A worth-keeping check skips chatter, questions, one-off commands and secrets.
 - `memory_min_importance` drops minor memories, and `memory_half_life_days` makes unused memories fade while recalled ones are reinforced. With the `llm` planner, faded memories are folded into one digest memory before they are removed.
@@ -961,7 +963,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/context2/contextgw/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/context2/contextgw/compare/v0.4.9...v0.5.0
 [0.4.9]: https://github.com/context2/contextgw/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/context2/contextgw/compare/v0.4.7...v0.4.8
