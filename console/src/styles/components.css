@@ -15,6 +15,10 @@
 .row-caret[data-open] { transform: rotate(90deg); }
 .row-expanded > td { padding: 4px 16px 16px !important; background: var(--btn-hover); }
 .audit-json .code { max-height: 420px; overflow: auto; margin: 0; }
+.token-detail { display: grid; gap: 14px; padding-top: 4px; }
+.token-detail dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; margin: 0; }
+.token-detail dt { margin: 0 0 2px; font-size: 12px; color: var(--app-muted); }
+.token-detail dd { margin: 0; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .code-wrap .code-copy { position: absolute; top: 8px; right: 8px; }
 
 .id-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 6px; border: 0; border-radius: var(--radius-chip);

@@ -65,11 +65,22 @@ const MEMORIES = [
   { agent: 'support-bot', user: 'bob', content: 'Bob handles refunds for enterprise customers.' },
 ];
 
-const TOKENS = AGENTS.map((a, i) => ({
-  id: `tok-${i + 1}a7f`, subject: a.agent, groups: a.groups, scopes: a.scopes, act: null, issued_at: secs((i + 1) * D),
-  expires_at: a.source ? null : secs(-(i === 1 ? 6 * H : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
-  ...(a.source ? { source: 'idp' } : {}),
-}));
+const TOKENS = [
+  ...AGENTS.map((a, i) => ({
+    id: `tok-${i + 1}a7f`, subject: a.agent, groups: a.groups, scopes: a.scopes, act: i === 1 ? 'alice' : null, issued_at: secs((i + 1) * D),
+    expires_at: a.source ? null : secs(-(i === 1 ? 2 * D : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
+    last_used_at: a.source ? null : secs(i === 3 ? 9 * D : (i + 1) * 3 * 60_000), last_used_from: a.source ? null : `10.0.${i}.${20 + i * 7}`,
+    rate: i === 1 ? 120 : null, org: 'root', ...(a.source ? { source: 'idp' } : {}),
+  })),
+  { id: 'tok-5b21', subject: 'claude', groups: ['engineering'], scopes: ['cx:read', 'cx:write'], act: null, issued_at: secs(40 * D),
+    expires_at: secs(-10 * D), revoked_at: null, renews: 'tok-1a7f', status: 'active', last_used_at: secs(40 * 60_000),
+    last_used_from: '61.245.161.215', rate: null, org: 'root' },
+  { id: 'tok-3c90', subject: 'ci-runner', groups: ['engineering'], scopes: ['cx:search'], act: null, issued_at: secs(60 * D),
+    expires_at: secs(-30 * D), revoked_at: secs(20 * D), renews: null, status: 'revoked', last_used_at: secs(21 * D),
+    last_used_from: '172.16.4.9', rate: 30, org: 'root' },
+  { id: 'tok-7d14', subject: 'demo-notebook', groups: [], scopes: ['cx:read'], act: null, issued_at: secs(2 * D),
+    expires_at: secs(-5 * D), revoked_at: null, renews: null, status: 'active', last_used_at: null, last_used_from: null, rate: null, org: 'root' },
+];
 
 const GUARDRAILS = ['secrets-redaction', 'pii-redaction', 'prompt-injection-scan', 'presidio-pii', 'network-pii', 'invisible-text',
   'markup-sanitizer', 'exfiltration-links', 'denylist', 'injection-classifier', 'safety-classifier', 'remote'];

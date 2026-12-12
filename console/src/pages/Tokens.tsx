@@ -1,12 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Badge, Button, Group, SegmentedControl, Text } from '@mantine/core';
-import { Plus, RefreshCw, Trash } from '../icons';
+import { ChevronRight, Plus, RefreshCw, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import {
   type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Section, TimeAgo, notify, useGo,
   useListing,
 } from '../ui';
+import { IdChip } from '../ui/IdChip';
 import { RowMenu } from '../ui/RowMenu';
 import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
 import { Loading } from '../ui/Loading';
@@ -17,7 +18,7 @@ type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
   id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number | null; scopes?: string[];
   revoked_at: number | null; renews: string | null; status: Status; source?: 'idp';
-  last_used_at?: number | null; last_used_from?: string | null; rate?: number | null;
+  last_used_at?: number | null; last_used_from?: string | null; rate?: number | null; org?: string | null;
 }
 
 const STATUS: Record<Status, { label: string; tone: Tone }> = {
@@ -34,6 +35,12 @@ export function TokensSection() {
   const renewal = useRenewToken(view.reload);
   const [status, setStatus] = useState<'all' | Status>('active');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (t: Issued) => setOpen((now) => {
+    const next = new Set(now);
+    if (!next.delete(t.id)) next.add(t.id);
+    return next;
+  });
 
   const all = view.data?.tokens ?? [];
   const shown = all.filter((t) => status === 'all' || t.status === status);
@@ -56,6 +63,10 @@ export function TokensSection() {
   });
   const columns: Column<Issued>[] = [
     {
+      key: 'open', title: <span className="sr-only">Open</span>, width: 36,
+      render: (t) => <span className="row-caret" data-open={open.has(t.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span>,
+    },
+    {
       key: 'subject', title: 'Agent', sortable: true,
       render: (t) => (
         <div>
@@ -63,33 +74,30 @@ export function TokensSection() {
             <Text size="sm" fw={500}>{t.subject}</Text>
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
-            {expiresSoon(t) && <Badge color="yellow">Expires soon</Badge>}
             {t.source === 'idp' && <IdpBadge name={view.data?.identity_provider} />}
           </Group>
-          <Text size="xs" c="dimmed">{t.source === 'idp' ? `An agent at ${view.data?.identity_provider ?? 'your identity provider'}` : t.act ? `Acts for ${t.act}` : 'Acts on its own'}{t.rate ? `, ${t.rate} requests a minute` : ''}</Text>
+          <Text size="xs" c="dimmed">{t.source === 'idp' ? `An agent at ${view.data?.identity_provider ?? 'your identity provider'}` : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
-    { key: 'groups', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
-    { key: 'scopes', title: 'Permissions', render: (t) => <Permissions value={t.scopes ?? []} /> },
     { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
-    { key: 'issued_at', title: 'Issued', sortable: true, render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.issued_at)} /></Text> },
     {
       key: 'last_used_at', title: 'Last used', sortable: true,
       render: (t) => (t.source === 'idp' ? <Text size="sm" c="dimmed">—</Text> : t.last_used_at
-        ? (
-          <div>
-            <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.last_used_at)} /></Text>
-            {t.last_used_from && <Text size="xs" c="dimmed" className="mono">{t.last_used_from}</Text>}
-          </div>
-        ) : <Text size="sm" c="dimmed">Never used</Text>),
+        ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.last_used_at)} /></Text>
+        : <Text size="sm" c="dimmed">Never used</Text>),
     },
     {
       key: 'expires_at', title: 'Expires', sortable: true,
       render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
         : t.expires_at === null ? <Text size="sm" c="dimmed">Set by your provider</Text>
           : neverExpires(t) ? <Text size="sm" c="dimmed">Never expires</Text>
-          : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>),
+          : (
+            <Group gap={6} wrap="nowrap">
+              <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>
+              {expiresSoon(t) && <Badge color="yellow">Soon</Badge>}
+            </Group>
+          )),
     },
     {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
@@ -102,6 +110,29 @@ export function TokensSection() {
       ),
     },
   ];
+
+  // One token opened in place: everything the row leaves out, and the two things to do with it
+  const details = (t: Issued) => (
+    <div className="token-detail">
+      <dl>
+        <div><dt>Groups</dt><dd><Grants value={t.groups} empty="None" /></dd></div>
+        <div><dt>Permissions</dt><dd><Permissions value={t.scopes ?? []} /></dd></div>
+        <div><dt>Issued</dt><dd>{new Date(t.issued_at * 1000).toLocaleString()}</dd></div>
+        <div><dt>Expires</dt><dd>{t.expires_at === null ? 'Set by your provider' : neverExpires(t) ? 'Never' : new Date(t.expires_at * 1000).toLocaleString()}</dd></div>
+        {t.source !== 'idp' && (
+          <div><dt>Last used</dt><dd>{t.last_used_at ? <>{new Date(t.last_used_at * 1000).toLocaleString()}{t.last_used_from && <> from <span className="mono">{t.last_used_from}</span></>}</> : 'Never'}</dd></div>
+        )}
+        {t.rate ? <div><dt>Rate limit</dt><dd>{t.rate} requests a minute</dd></div> : null}
+        {t.org ? <div><dt>Organization</dt><dd>{t.org}</dd></div> : null}
+        {t.renews && <div><dt>Renews</dt><dd><IdChip value={t.renews} label="the renewed token's ID" /></dd></div>}
+        <div><dt>Token ID</dt><dd><IdChip value={t.id} label="token ID" /></dd></div>
+      </dl>
+      <Group gap="xs">
+        <Button size="xs" variant="default" leftSection={<RefreshCw size={13} />} disabled={t.status === 'revoked'} onClick={() => renewal.open(t)}>Renew</Button>
+        <Button size="xs" variant="default" color="red" leftSection={<Trash size={13} />} disabled={t.status === 'revoked'} onClick={() => revoke(t)}>Revoke</Button>
+      </Group>
+    </div>
+  );
 
   return (
     <Section title="Tokens" description="Tokens issued here, with this gateway's key set or through your identity provider. A revoked token is refused on its next request."
@@ -130,7 +161,8 @@ export function TokensSection() {
                 </Alert>
               )}
               {shown.length === 0 ? <Text size="sm" c="dimmed" ta="center" py="xl">No {status === 'all' ? '' : `${status} `}tokens.</Text>
-                : <DataTable label="Tokens" columns={columns} rows={shown} listing={list} rowKey={(t) => t.id} />}
+                : <DataTable label="Tokens" columns={columns} rows={shown} listing={list} rowKey={(t) => t.id} onRowClick={toggle}
+                  expanded={(t) => (open.has(t.id) ? details(t) : null)} />}
             </ListShell>
           )}
 

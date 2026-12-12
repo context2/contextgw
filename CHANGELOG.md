@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Each token on the Tokens page opens in place, like an audit event: the row keeps the agent, status, last use and expiry, and the opened token shows its groups, permissions, dates, address, limit, organization and IDs, with Renew and Revoke.
+
 ## [0.5.1] - 2026-12-12
 
 ### Added
