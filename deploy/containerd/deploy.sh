@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs as root on the containerd host: replaces the contextgw pod with the given image through crictl, then mints a token.
+# Runs as root on the containerd host: replaces the contextgw pod with the given image through crictl.
 set -euo pipefail
 
 image=$1
@@ -9,7 +9,6 @@ config_file=/etc/contextgw/values.yaml  # the deploy's GATEWAY_VALUES variable; 
 port=$(sed -n 's/^PORT=//p' "$env_file" 2>/dev/null | tail -1 || true)  # the deploy's PORT variable; none means 8080
 port=${port:-8080}
 [[ "$port" =~ ^[0-9]+$ ]] || { echo "PORT must be a number, not '$port'" >&2; exit 1; }
-token_ttl=315360000  # ten years: the gateway requires an expiry, so this is as close to none as it gets
 log_file=/var/log/contextgw.log
 cache=/var/lib/contextgw/cache
 auth=""
@@ -150,5 +149,4 @@ crictl images -o json | jq -r --arg keep "$image" --arg prev "$last_image" '
   while read -r old; do crictl rmi "$old" >/dev/null && echo "removed $old"; done || true
 
 status=updated
-token=$(crictl exec "$cid" cx token me --group admins --ttl "$token_ttl")
-printf 'status=%s\ndigest=%s\ntoken=%s\n' "$status" "$digest" "$token" >&3
+printf 'status=%s\ndigest=%s\n' "$status" "$digest" >&3
