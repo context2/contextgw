@@ -92,3 +92,14 @@ def open_cache(url: str | None, ttl: int) -> LocalCache | ValkeyCache | None:
     if not ttl:
         return None
     return ValkeyCache(url, ttl) if url else LocalCache(ttl)
+
+
+def memoize(cache: LocalCache | ValkeyCache | None, key: str, make) -> dict:
+    """`make()`'s result, kept under `key` unless a write cleared the cache while it ran."""
+    if not cache:
+        return make()
+    generation = cache.generation()
+    if (found := cache.get(key, generation)) is None:
+        found = make()
+        cache.set(key, found, generation)
+    return found

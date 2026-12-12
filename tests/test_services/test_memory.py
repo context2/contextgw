@@ -132,7 +132,7 @@ def test_importance_lifts_a_memory(ctx, monkeypatch):
 
 
 def test_worth_keeping_gate():
-    from contextgw.services.memory import worth
+    from contextgw.providers.memory import worth
     assert worth("I deploy with canary releases") and worth("My team owns the billing service")
     for text in ("hello", "thanks!", "what is my deploy strategy?", "write a poem about my cat",
                  "my password: hunter2hunter2", "ok", "the sky is blue today"):
@@ -140,7 +140,7 @@ def test_worth_keeping_gate():
 
 
 def test_strength_decays_by_half_life_and_recalls_reinforce():
-    from contextgw.services.memory import faded, strength
+    from contextgw.providers.memory import faded, strength
     now = datetime(2026, 6, 1, tzinfo=UTC)
     fresh = {"importance": 0.8, "last_updated": "2026-06-01T00:00:00Z"}
     month = {"importance": 0.8, "last_updated": "2026-05-02T00:00:00Z"}

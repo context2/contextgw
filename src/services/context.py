@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from contextvars import ContextVar
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import lru_cache, wraps
 from pathlib import Path
 from uuid import uuid4
@@ -39,7 +39,8 @@ from contextgw.guardrails.identity import is_admin, permits
 from contextgw.guardrails.output import spotlight
 from contextgw.guardrails.request import RateLimiter, verify_webhook
 from contextgw.models.llm import chat
-from contextgw.providers.cache import open_cache
+from contextgw.providers.cache import memoize, open_cache
+from contextgw.providers.memory import expired, importance, reinforce, weight, worth
 from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
@@ -318,7 +319,7 @@ class Context:
             recalled = self._results(self._memories(p, question, 5), None)
         if options.remember:  # after recall, so the new message is not handed back as a memory
             self.remember(p, {"messages": asked[-1]})
-        elif self.cfg.memory_capture == "auto" and memory.worth(asked[-1]):
+        elif self.cfg.memory_capture == "auto" and worth(asked[-1]):
             with suppress(ContextgwError):  # capturing is a side effect: a failing planner must not fail the answer
                 self.remember(p, {"messages": asked[-1]})
         found, memories = self._trusted(searched["results"]), recalled["results"]
@@ -585,8 +586,7 @@ class Context:
             kind = op.get("op")
             memory_id = str(op.get("id"))
             text = str(op.get("text") or "").strip()
-            minor = self._importance(op.get("importance")) < self.cfg.memory_min_importance
-            if kind in ("add", "update") and text and minor:
+            if kind in ("add", "update") and text and importance(op.get("importance")) < self.cfg.memory_min_importance:
                 continue  # not important enough to keep
             if text and self.cfg.memory_on_flag == "reject" and "possible_prompt_injection" in guard(
                     text, self.guardrails)[1]:
@@ -605,19 +605,13 @@ class Context:
             content = text or known[memory_id]
             flags = guard(content, self.guardrails)[1]  # so an attempt to plant instructions in memory is visible
             done.append({"op": kind, "memory_id": memory_id, "content": content, "flags": flags})
-        if done:
-            self._invalidate()  # cached recalls of this owner are stale
+        self._invalidate()  # cached recalls are stale
         return {"memories": done, **({"rejected": rejected} if rejected else {})}
 
-    @staticmethod
-    def _importance(value) -> float:
-        return min(max(value, 0.0), 1.0) if isinstance(value, int | float) and not isinstance(value, bool) else 0.5
-
-    def _save_memory(self, p: Principal, memory_id: str, text: str, importance) -> None:
+    def _save_memory(self, p: Principal, memory_id: str, text: str, rating) -> None:
         """Store one memory under the caller's single owner grant; importance is clamped to 0..1, default 0.5."""
-        importance = self._importance(importance)
         metadata = {"source": "memory", "title": "memory", "last_updated": datetime.now(UTC).strftime(ISO),
-                    "source_url": f"cx://memory/{memory_id}", "importance": importance}
+                    "source_url": f"cx://memory/{memory_id}", "importance": importance(rating)}
         chunk = Chunk(memory_id, memory_id, memory.SPACE, text, metadata, {"read": [self._owner(p)]})
         self.store.upsert([chunk], [self._embed(text)] if self.embedder else None)
 
@@ -625,14 +619,8 @@ class Context:
     def recall(self, p, req: rq.RecallRequest) -> dict:
         """The caller's memories most relevant to `query`, or all of them, newest first."""
         key = json.dumps(["recall", req.model_dump_json(), self._owner(p)])
-        generation = self.cache.generation() if self.cache else ""
-        if self.cache and (cached := self.cache.get(key, generation)) is not None:
-            return cached
-        hits = self._memories(p, req.query, min(req.top_k, self.cfg.max_top_k))
-        out = self._results(hits, req.token_budget, req.query)
-        if self.cache:
-            self.cache.set(key, out, generation)
-        return out
+        return memoize(self.cache, key, lambda: self._results(
+            self._memories(p, req.query, min(req.top_k, self.cfg.max_top_k)), req.token_budget, req.query))
 
     @operation(rq.ForgetRequest)
     def forget(self, p, req: rq.ForgetRequest) -> dict:
@@ -642,8 +630,7 @@ class Context:
             raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
         for chunk in mine:
             self.store.delete_document(memory.SPACE, chunk.document_id)
-        if mine:
-            self._invalidate()
+        self._invalidate()
         return {"forgotten": [chunk.chunk_id for chunk in mine]}
 
     def health(self) -> dict:
@@ -699,31 +686,19 @@ class Context:
         """Only memories carrying the caller's owner grant are candidates, before any ranking."""
         spaces = [memory.SPACE]
         owner = [[self._owner(p)]]  # the single grant set a memory must carry
-        now, half_life = datetime.now(UTC), self.cfg.memory_half_life_days
-        if ttl := self.cfg.memory_ttl_days or half_life:
-            cutoff = (now - timedelta(days=ttl)).strftime(ISO) if self.cfg.memory_ttl_days else ""
+        now, ttl, half_life = datetime.now(UTC), self.cfg.memory_ttl_days, self.cfg.memory_half_life_days
+        if ttl or half_life:
             for chunk in self.store.chunks(spaces, owner):
-                if (cutoff and chunk.metadata["last_updated"] < cutoff) or memory.faded(chunk.metadata, now, half_life):
+                if expired(chunk.metadata, now, ttl, half_life):
                     self.store.delete_document(memory.SPACE, chunk.document_id)
         if not query:
             newest = sorted(self.store.chunks(spaces, owner), key=lambda c: c.metadata["last_updated"], reverse=True)
             return [(chunk, 1.0) for chunk in newest[:top_k]]
         hits = self._freshen(self.store.search(query, self._embed(query, query=True), spaces, owner, {}, top_k))
-        weighted = [(chunk, score * (0.5 + min(memory.strength(chunk.metadata, now, half_life), 1.0)))
-                    for chunk, score in hits]
-        ranked = _by_score(weighted)
+        ranked = _by_score([(chunk, score * weight(chunk.metadata, now, half_life)) for chunk, score in hits])
         if half_life and touch:  # only a real recall reinforces; remember's duplicate lookup must not
-            self._touch([chunk for chunk, _ in ranked], now)
+            reinforce(self.store, self._embed if self.embedder else None, [chunk for chunk, _ in ranked], now)
         return ranked
-
-    def _touch(self, chunks: list[Chunk], now: datetime) -> None:
-        """Record that these memories were recalled, which reinforces them against decay."""
-        stamp = now.strftime(ISO)
-        touched = [Chunk(c.chunk_id, c.document_id, c.space_id, c.text,
-                         {**c.metadata, "accessed": stamp, "hits": c.metadata.get("hits", 0) + 1}, c.acl, c.seq)
-                   for c in chunks]
-        if touched:
-            self.store.upsert(touched, [self._embed(c.text) for c in touched] if self.embedder else None)
 
     def _embed(self, text: str, query: bool = False) -> list[float] | None:
         if not self.embedder:
