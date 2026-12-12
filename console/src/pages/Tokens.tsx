@@ -94,7 +94,7 @@ export function TokensSection() {
           : (
             <Group gap={6} wrap="nowrap">
               <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text>
-              {expiresSoon(t) && <Badge color="yellow">Soon</Badge>}
+              {expiresSoon(t) && <StatusBadge tone="warning">Soon</StatusBadge>}
             </Group>
           )),
     },
