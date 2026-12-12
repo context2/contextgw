@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cx console-link` prints a single-use link (five minutes, hashed at rest, audited) that signs one admin in, for the first install and for an outage of the provider.
 
 ### Removed
+- Publishing modules to a marketplace: `scripts/modules.py upload` and `mirror`, the signing key, the R2 variables, `make modules-upload` and the `publish` extra. Modules ship in the image.
 - Settings that were always left at their default: `console.marketplace`, `marketplace_key` and `marketplace_offline` (modules install only from the image, and `cx module` lost `--marketplace` and `--key`), `console.path`, `spaces_file`, `files_root` and `uploads_dir`, `identity.issuer`, `audience` and `jwks` (now an error), and in `identity.sso` the `roles` mapping, `admins`, `default_role`, `claims`, `scopes`, `session_ttl`, `logout` and `console_link`. Only a provider role named `admin` makes an admin, the roles claim is `roles` or one ending in `/roles`, and `cx console-link` always works. `admin` defaults to `group:admins` when the file leaves it out.
 - A second trusted issuer: `identity.provider` and a remote `identity.jwks` (a URL, or `auto`) now stop startup with a message that says why. The gateway accepts only its own tokens; agents get new ones from `cx token` or the console, and keep their groups, scopes and organization.
 - Signing in to the console by pasting a token: the token field, `POST /console/session` and the token sign-in docs. Tokens still work at every API endpoint.

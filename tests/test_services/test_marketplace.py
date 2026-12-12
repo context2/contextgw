@@ -37,13 +37,6 @@ def test_nested_extras_expand_to_their_own_requirements(modules):
         modules.requirements("a", {"a": ["contextgw[b]"], "b": ["contextgw[a]"]})
 
 
-def test_the_pep503_index_links_each_wheel_with_its_sha256(modules):
-    index = {"modules": {"vector": {"versions": {"0.1.0": {"file": "files/w.whl", "sha256": "ab" * 32}}}}}
-    pages = modules._simple(index)
-    assert 'href="contextgw-module-vector/"' in pages["simple/index.html"]
-    assert f'href="../../files/w.whl#sha256={"ab" * 32}"' in pages["simple/contextgw-module-vector/index.html"]
-
-
 def test_connector_modules_carry_their_code_and_contextgw_does_not(modules):
     built = {m["name"]: m for m in modules.build()}
     sharepoint = built["sharepoint"]
@@ -111,33 +104,6 @@ def test_a_lock_is_refused_when_the_module_needs_another_version_of_the_gateways
 
 def pinned_first(requires):
     return dict.fromkeys(requires, "1")
-
-
-def test_publishing_locks_new_versions_and_backfills_older_ones(modules, monkeypatch):
-    monkeypatch.setattr(modules, "catalog", lambda: {"defaults": {"platforms": PLATFORMS}})
-    locked, preferred = [], []
-
-    def locker(requires, platforms, prefer=None):
-        locked.append(tuple(requires))
-        preferred.append(dict(prefer or {}))
-        return {"lock": [f"{r}==1 --hash=sha256:x" for r in requires], "platforms": ["L", "M"]}
-
-    old = {"file": "files/a.whl", "sha256": "1" * 64, "requires": ["old-dep"], "requires_contextgw": ">=0"}
-    index = {"modules": {"notion": {"latest": "0.1.0", "versions": {"0.1.0": old}}}}
-    new = {"name": "notion", "version": "0.2.0", "file": "files/b.whl", "sha256": "2" * 64, "size": 3,
-           "requires": ["new-dep"], "requires_contextgw": ">=0", "title": "Notion", "description": "Pages.",
-           "provides": {"connector:notion": "NotionConnector"}}
-    index, added = modules.publish(index, [new], locker)
-    notion = index["modules"]["notion"]
-    assert [m["version"] for m in added] == ["0.2.0"] and notion["latest"] == "0.2.0" and notion["title"] == "Notion"
-    assert notion["versions"]["0.2.0"]["lock"] == ["new-dep==1 --hash=sha256:x"]
-    assert notion["versions"]["0.1.0"]["lock"] == ["old-dep==1 --hash=sha256:x"]  # published before locks
-    assert sorted(locked) == [("new-dep",), ("old-dep",)]
-    assert preferred[0] == {} and preferred[1] == pinned_first(locked[0])  # later locks prefer earlier pins
-    _, again = modules.publish(index, [new], locker)
-    assert again == [] and len(locked) == 2  # a locked version is never locked again
-    with pytest.raises(SystemExit, match="already published with other content: notion 0.2.0"):
-        modules.publish(index, [{**new, "sha256": "9" * 64}], locker)
 
 
 def test_platforms_expand_to_every_tag_they_accept(modules):
