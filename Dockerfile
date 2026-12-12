@@ -30,7 +30,9 @@ COPY --from=otel /otelcol /usr/local/bin/
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY modules ./modules
-RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats]" "setuptools>=78.1.1"
+RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats]"
+# Nothing here builds packages at run time, so setuptools goes: the image scan found a vulnerable 70.3.0, and this lists what is left
+RUN pip uninstall -y setuptools pkg_resources 2>/dev/null; find / -iname 'setuptools*' -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -20; true
 COPY --from=modules /marketplace /usr/local/share/contextgw/marketplace
 # Modules installed at build time: --build-arg CONTEXTGW_MODULES="sharepoint,s3". Those installed from the console go to /data.
 ARG CONTEXTGW_MODULES=""
