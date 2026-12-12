@@ -102,7 +102,7 @@ probe = "jsonschema"
 # Code modules: connectors whose code ships only in the module. json-api also installs jsonpath-ng.
 
 [modules.github]
-version = "0.1.4"
+version = "0.1.5"
 title = "GitHub"
 description = "Files, issues, pull requests and discussions from GitHub repositories."
 provides = { "connector:github" = "GitHubConnector", "connector:github-issues" = "GitHubIssuesConnector" }
@@ -144,37 +144,37 @@ description = "Web pages listed in a sitemap, from the sitemap's own host."
 provides = { "connector:sitemap" = "SitemapConnector" }
 
 [modules.json-api]
-version = "0.1.4"
+version = "0.1.5"
 title = "JSON APIs"
 description = "Records from any JSON API, mapped to documents with JSONPath."
 provides = { "connector:json" = "JsonConnector" }
 
 [modules.sharepoint]
-version = "0.1.4"
+version = "0.1.5"
 title = "SharePoint and OneDrive"
 description = "Files from SharePoint and OneDrive through Microsoft Graph, keeping each file's permissions."
 provides = { "connector:sharepoint" = "SharePointConnector" }
 
 [modules.google-drive]
-version = "0.1.4"
+version = "0.1.5"
 title = "Google Drive"
 description = "Files from Google Drive folders and shared drives, keeping each file's permissions."
 provides = { "connector:google-drive" = "GoogleDriveConnector" }
 
 [modules.s3]
-version = "0.1.4"
+version = "0.1.5"
 title = "S3 and Compatible Storage"
 description = "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with access set per prefix."
 provides = { "connector:s3" = "S3Connector" }
 
 [modules.zendesk]
-version = "0.1.4"
+version = "0.1.5"
 title = "Zendesk"
 description = "Help Center articles, with user segments mapped to groups."
 provides = { "connector:zendesk" = "ZendeskConnector" }
 
 [modules.servicenow]
-version = "0.1.4"
+version = "0.1.5"
 title = "ServiceNow"
 description = "Knowledge articles, with user criteria mapped to groups."
 provides = { "connector:servicenow" = "ServiceNowConnector" }

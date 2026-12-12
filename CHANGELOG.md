@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-12
+
+### Fixed
+- The GitHub, JSON API, SharePoint, Google Drive, S3, Zendesk and ServiceNow modules are 0.1.5, so the image and
+  wheel builds pass after their comments were shortened.
+- Resetting a space that does not exist answers 400 again, not 404.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
@@ -829,7 +836,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/context2/contextgw/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/context2/contextgw/compare/v0.3.30...v0.4.0
 [0.3.30]: https://github.com/context2/contextgw/compare/v0.3.29...v0.3.30
 [0.3.29]: https://github.com/context2/contextgw/compare/v0.3.28...v0.3.29
