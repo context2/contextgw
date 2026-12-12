@@ -311,8 +311,7 @@ def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
         cfg.rate_store = "valkey://:hunter2@cache:6379/0"  # after start: the limiter would connect to it
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
     layers = {layer["id"]: {g["name"]: g for g in layer["guardrails"]} for layer in view["layers"]}
-    assert list(layers) == ["identity", "authorization", "request"]  # request order; content is the chain
-    assert layers["identity"]["token-verification"]["settings"]["audience"] == cfg.audience
+    assert list(layers) == ["authorization", "request"]  # request order; content is the chain
     assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Grants, then Open Policy Agent"
     assert layers["request"]["rate-limit"]["on"] and not layers["request"]["token-quota"]["on"]
     assert layers["request"]["webhook-signatures"]["on"]

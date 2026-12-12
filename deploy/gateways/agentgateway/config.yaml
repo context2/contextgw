@@ -4,7 +4,7 @@ mcp:  # agentgateway 1.7: exposes Context Gateway's MCP tools; it re-validates e
   policies:
     jwtAuth:
       mode: strict
-      issuer: https://dev.local
+      issuer: contextgw
       audiences: [cx]
       jwks:
         file: /config/jwks.json

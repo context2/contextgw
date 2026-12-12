@@ -7,7 +7,7 @@ import { CodeBlock, Dialog, notify } from '../ui';
 import { LifetimeField } from './LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from './lifetimes';
 
-interface Renewable { id: string; subject: string; source?: 'idp' }
+interface Renewable { id: string; subject: string }
 interface Made { token: string; id: string; subject: string; expires_in: number }
 
 // Renewing a token: pick how long the new one lasts, then copy it once; the console's own token signs it in again
@@ -39,17 +39,8 @@ export function useRenewToken(onRenewed: () => void) {
             <Button loading={busy} disabled={Number(hours) > MAX_HOURS} onClick={() => renewing && renew(renewing)}>Renew</Button>
           </>
         )}>
-        {renewing?.source === 'idp' ? (
-          <Text size="sm" c="dimmed">
-            The agent gets a new secret at your identity provider and a new token from it, with the same groups and limits. Earlier tokens stop working.
-            The provider sets the expiry.
-          </Text>
-        ) : (
-          <>
-            <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
-            <LifetimeField label="Expires after" value={hours} onChange={setHours} />
-          </>
-        )}
+        <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
+        <LifetimeField label="Expires after" value={hours} onChange={setHours} />
       </Dialog>
 
       <Dialog opened={!!made} onClose={() => setMade(null)} size="lg" icon={<KeyRound size={22} />} title="Copy the new token"

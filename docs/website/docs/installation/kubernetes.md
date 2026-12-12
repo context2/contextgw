@@ -111,7 +111,7 @@ The image carries `deploy/opa/contextgw.rego` and `deploy/opa/data.json` at `/et
 
 ## Before production
 
-- **Identity.** The image's `values.yaml` uses the local development key set, kept on `/data`. Anyone who can exec into the pod can mint tokens. Point `identity` at your identity provider: put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`.
+- **Identity.** The gateway signs its own tokens with a key set it makes on first start, kept on `/data`. Anyone who can exec into the pod or read the key can mint tokens, so mount one key set from a secret and share it between replicas, and set `identity.token_registry: postgres`. Put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`.
 - **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. You can also bake modules into the image with `CONTEXTGW_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
 - **Network.** Restrict access to PostgreSQL and Qdrant to the gateway.
 

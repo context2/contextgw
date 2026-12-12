@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The gateway's own issuer is the only one that needs no setting: its default name is `contextgw` (or `identity.resource` when set) instead of `https://dev.local`, the audience is `cx` and the keys are made on first use, so `values.yaml` no longer shows an `identity` block. Tokens issued under `https://dev.local` keep working.
+- `IDENTITY.md` and the identity docs describe the gateway as the one issuer.
+
+### Removed
+- Creating agents at an identity provider (the Agents API and app-native sign-in) and everything around it in the console: the provider branch of Connect, provider agents in Tokens and Agents, and the provider badge. Agents are created in the gateway.
+- The "Signed Token Verification" entry on the Guardrails page: signature, issuer, audience and expiry are always checked, and it was not a setting.
+
+### Deprecated
+- `identity.provider`, which still trusts a second issuer's tokens and now logs a warning at startup. The gateway accepts only its own tokens from 0.6.0.
+
 ## [0.5.2] - 2026-12-12
 
 ### Removed

@@ -114,7 +114,7 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 
 ## Before production
 
-- Point `identity` in `values.yaml` at your identity provider. The default is a local development key set, and anyone who can read it can mint tokens. See [Identity provider](../administrator/identity-provider.md).
+- The gateway signs its own tokens, and anyone who can read its key set can mint them. Keep the key in a secret and share it between replicas. See [Identity](../administrator/identity-provider.md).
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 

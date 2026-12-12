@@ -6,7 +6,7 @@ import { api, useApi, useLive } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo, useListing } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge, Permissions } from '../ui/status';
+import { Permissions } from '../ui/status';
 import { Agent, Agents, memories, usedOf } from './agents/types';
 import { useForget } from './agents/forget';
 import { AgentTokens } from './agents/AgentTokens';
@@ -39,7 +39,7 @@ function AgentList() {
 
   const columns: Column<Agent>[] = [
     { key: 'agent', title: 'Agent', sortable: true, render: (a) => (
-      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}{a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}</Group>
+      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}</Group>
     ) },
     { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
     { key: 'permissions', title: 'Permissions', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
@@ -111,7 +111,7 @@ function AgentList() {
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
                           <Orb name={a.agent} size={44} />
                           <Text fw={600} truncate>{a.agent}</Text>
-                          {a.source === 'idp' && <IdpBadge name={data?.identity_provider} />}
+                          
                           {a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}
                         </Group>
                         {!!q && (
@@ -154,7 +154,7 @@ function AgentView({ id }: { id: string }) {
   const total = agent ? memories(agent) : 0;
   return (
     <Page title={id} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
-      description={`${data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}${agent?.source === 'idp' ? ` Created at ${data?.identity_provider ?? 'your identity provider'}.` : ''}`}
+      description={`${data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}`}
       tabs={(
         <Tabs value={tab} onChange={(v) => v && setTab(v)}>
           <Tabs.List>

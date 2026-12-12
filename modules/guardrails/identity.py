@@ -17,7 +17,7 @@ import httpx
 import jwt
 from joserfc.jwk import RSAKey
 
-from contextgw.core.config import Config
+from contextgw.core.config import OLD_ISSUER, Config
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.guardrails import idp
 from contextgw.providers.resilience import CircuitOpen, request
@@ -95,11 +95,12 @@ def _decode(token: str, cfg: Config) -> tuple[dict, bool]:
         issuer, jwks, audience, via = provider["issuer"], provider.get("jwks", "auto"), idp.audiences(cfg), True
     else:
         issuer, jwks, audience, via = cfg.issuer, cfg.jwks, cfg.audience, False
+    accepted = [issuer] if via else [cfg.issuer, OLD_ISSUER]  # tokens issued under the old default name still work
     error: Exception = jwt.InvalidTokenError("no key")
     kid = jwt.get_unverified_header(token).get("kid")
     for key in _keys(jwks, kid, issuer):  # without a kid, any configured key
         try:
-            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=audience, issuer=issuer,
+            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=audience, issuer=accepted,
                               options={"require": ["exp", "sub", "aud", "iss"]}), via
         except jwt.InvalidSignatureError as e:
             error = e
@@ -218,8 +219,6 @@ def authenticate(authorization: str | None, cfg: Config, client: str | None = No
         claims, via_provider = _decode(token, cfg)
         if not via_provider and is_revoked(cfg, claims.get("jti")):
             raise jwt.InvalidTokenError("token revoked")
-        if via_provider and (registered := idp.principal(cfg, claims)):  # an agent registered at the IdP here
-            return registered
         return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims), _org(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
@@ -236,7 +235,7 @@ def _opaque(token: str, cfg: Config, client: str | None = None) -> Principal:
         raise ContextgwError("unauthenticated", "invalid token: token revoked")
     if entry["expires_at"] <= time.time():
         raise ContextgwError("unauthenticated", "invalid token: token expired")
-    if entry.get("aud") != cfg.audience or entry.get("iss") != cfg.issuer:
+    if entry.get("aud") != cfg.audience or entry.get("iss") not in (cfg.issuer, OLD_ISSUER):
         raise ContextgwError("unauthenticated", "invalid token: wrong audience or issuer")
     try:
         org = _org(entry)
@@ -297,7 +296,7 @@ def _source(where):
 
 
 def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
-          aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None,
+          aud: str = "cx", iss: str = "contextgw", ttl: int = 3600, renews: str | None = None,
           scopes: list[str] = (), org: str | None = None, signed: bool = False, rate: int | None = None,
           reg=None) -> tuple[str, str]:
     """A new token and its id: `cx_` and 32 random characters, of which only the hash is kept; `signed` makes a JWT."""

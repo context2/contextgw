@@ -8,13 +8,12 @@ export interface Agent {
   agent: string;
   usage: { requests_today: number | null; tokens_per_day: number | null; tokens_remaining?: number; resets_at?: number };
   owners: { user: string | null; memories: Memory[] }[];
-  source: 'idp' | null;
   token_limit: number | null;
   rate_limit?: number | null;
   idle?: boolean;
   permissions?: string[] | null;
 }
-export interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; identity_provider?: string | null; tokens_per_day: number; rate_per_minute: number }
+export interface Agents { agents: Agent[]; memory_scope: 'agent' | 'user'; memory_ttl_days: number; tokens_per_day: number; rate_per_minute: number }
 export interface Access {
   agent: string; groups: string[]; scopes: string[]; admin: boolean; permissions: string[] | null; tokens: number; editable: boolean;
   spaces: { space_id: string; name: string; write: boolean; via: 'admin' | 'agent' | 'everyone' | 'group'; granted: boolean }[];
