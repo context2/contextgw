@@ -187,6 +187,58 @@ html[data-theme='dark'] .button--primary:hover {
   }
 }
 
+/* ASCII details, as in the console: character fields in the gradient, mono labels */
+.ascii-field {
+  margin: 0;
+  overflow: hidden;
+  white-space: pre;
+  user-select: none;
+  pointer-events: none;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 11px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ascii-rule {
+  margin: 2.5rem 0 0;
+  font-size: 10px;
+  opacity: 0.55;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pi-from);
+}
+
+html[data-theme='dark'] .eyebrow {
+  color: var(--pi-mid);
+}
+
+.eyebrow::after {
+  content: '_';
+  margin-left: 2px;
+  animation: caret 1.1s steps(1) infinite;
+}
+
+@keyframes caret {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyebrow::after { animation: none; }
+}
+
 /* Cards: a hairline edge and a soft lift, as in the console */
 .cx-card {
   position: relative;
@@ -276,4 +328,16 @@ html[data-theme='dark'] .button--primary:hover {
 
 .navbar [class*='dropdownMenu_'] {
   max-width: calc(100vw - 1.5rem);
+}
+
+/* A dotted rule under every page title, in the gradient, like the console's page rule */
+.theme-doc-markdown header h1::after {
+  content: '';
+  display: block;
+  height: 6px;
+  margin-top: 0.9rem;
+  background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to));
+  -webkit-mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 6px 6px;
+  mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 6px 6px;
+  opacity: 0.55;
 }

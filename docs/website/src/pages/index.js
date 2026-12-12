@@ -2,6 +2,7 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import { usePluginData } from '@docusaurus/useGlobalData';
+import { AsciiField } from '@site/src/components/Ascii';
 import PluginIcon from '@site/src/components/PluginIcon';
 import { plugins } from '@site/src/data/plugins';
 import styles from './index.module.css';
@@ -20,6 +21,7 @@ export default function Home() {
     <Layout title="Context Gateway" description="Documentation for CXT2 Context Gateway: permission-aware, cited and guardrailed context for AI agents.">
       <header className={styles.hero}>
         <div className="container">
+          <span className="eyebrow">[ documentation ]</span>
           <h1>Context Gateway</h1>
           <p>Give your agents cited, guardrailed context, and only what the caller may read.</p>
           <div className={styles.actions}>
@@ -27,6 +29,7 @@ export default function Home() {
             <Link className="button button--secondary button--lg" to="/docs/concepts">How it works</Link>
           </div>
         </div>
+        <AsciiField className={styles.field} cols={150} rows={9} variant="wave" fps={12} />
       </header>
 
       <main className={`container ${styles.main}`}>
@@ -43,6 +46,7 @@ export default function Home() {
           ))}
         </ol>
 
+        <AsciiField className="ascii-rule" cols={200} rows={1} variant="scan" fps={14} />
         <h2 className={styles.heading}>Browse by topic</h2>
         <ul className={styles.topics}>
           {sections.map((s) => (
@@ -56,6 +60,7 @@ export default function Home() {
           ))}
         </ul>
 
+        <AsciiField className="ascii-rule" cols={200} rows={1} variant="flow" fps={14} />
         <section className={styles.market}>
           <div>
             <h2>Marketplace</h2>
