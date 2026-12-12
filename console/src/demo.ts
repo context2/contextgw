@@ -35,10 +35,10 @@ const DOCS: Record<string, { document_id: string; title: string; sections: strin
   ],
 };
 const AGENTS = [
-  { agent: 'claude', groups: ['engineering'], scopes: ['cx:read', 'cx:write'], source: null as 'idp' | null },
-  { agent: 'dev-assistant', groups: ['engineering'], scopes: ['cx:search', 'cx:read'], source: null },
-  { agent: 'support-bot', groups: ['support'], scopes: ['cx:*'], source: 'idp' as const },
-  { agent: 'finance-analyst', groups: ['finance'], scopes: ['cx:read'], source: null },
+  { agent: 'claude', groups: ['engineering'], scopes: ['cx:read', 'cx:write'] },
+  { agent: 'dev-assistant', groups: ['engineering'], scopes: ['cx:search', 'cx:read'] },
+  { agent: 'support-bot', groups: ['support'], scopes: ['cx:*'] },
+  { agent: 'finance-analyst', groups: ['finance'], scopes: ['cx:read'] },
 ];
 const OPS = ['search', 'search', 'search', 'fetch_document', 'augment', 'recall', 'remember', 'list_spaces', 'query_table', 'ingest'];
 
@@ -68,9 +68,9 @@ const MEMORIES = [
 const TOKENS = [
   ...AGENTS.map((a, i) => ({
     id: `tok-${i + 1}a7f`, subject: a.agent, groups: a.groups, scopes: a.scopes, act: i === 1 ? 'alice' : null, issued_at: secs((i + 1) * D),
-    expires_at: a.source ? null : secs(-(i === 1 ? 2 * D : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
-    last_used_at: a.source ? null : secs(i === 3 ? 9 * D : (i + 1) * 3 * 60_000), last_used_from: a.source ? null : `10.0.${i}.${20 + i * 7}`,
-    rate: i === 1 ? 120 : null, org: 'root', ...(a.source ? { source: 'idp' } : {}),
+    expires_at: secs(-(i === 1 ? 2 * D : (i + 2) * D)), revoked_at: null, renews: null, status: 'active',
+    last_used_at: secs(i === 3 ? 9 * D : (i + 1) * 3 * 60_000), last_used_from: `10.0.${i}.${20 + i * 7}`,
+    rate: i === 1 ? 120 : null, org: 'root',
   })),
   { id: 'tok-5b21', subject: 'claude', groups: ['engineering'], scopes: ['cx:read', 'cx:write'], act: null, issued_at: secs(40 * D),
     expires_at: secs(-10 * D), revoked_at: null, renews: 'tok-1a7f', status: 'active', last_used_at: secs(40 * 60_000),
@@ -125,14 +125,14 @@ function canRead(agent: string, sid: string) {
 function agentsView() {
   return {
     agents: AGENTS.map((a, i) => ({
-      agent: a.agent, source: a.source, permissions: a.scopes, token_limit: state.limits[a.agent] ?? null, rate_limit: state.rates[a.agent] ?? null,
+      agent: a.agent, permissions: a.scopes, token_limit: state.limits[a.agent] ?? null, rate_limit: state.rates[a.agent] ?? null,
       usage: { requests_today: AUDIT.filter((r) => r.agent === a.agent).length, tokens_per_day: state.limits[a.agent] || null, tokens_remaining: state.limits[a.agent] ? Math.round((state.limits[a.agent] as number) * 0.6) : undefined, resets_at: secs(-6 * H), rate_per_minute: state.rates[a.agent] || null },
       owners: Object.entries(MEMORIES.filter((m) => m.agent === a.agent).reduce<Record<string, typeof MEMORIES>>((acc, m) => {
         (acc[m.user ?? ''] ??= []).push(m); return acc;
       }, {})).map(([user, ms]) => ({ user: user || null, memories: ms.map((m, j) => ({ memory_id: `mem-${i}${j}`, content: m.content, importance: 0.5 + j * 0.2, last_updated: iso((j + 1) * 3 * H) })) })),
     })).concat([{ agent: 'release-bot', source: null, permissions: ['cx:spaces'], token_limit: null, rate_limit: null, idle: true, owners: [],
       usage: { requests_today: 0, tokens_per_day: null, tokens_remaining: undefined, resets_at: 0, rate_per_minute: null } } as never]),
-    memory_scope: 'agent', memory_ttl_days: 0, identity_provider: 'Asgardeo', tokens_per_day: 0, rate_per_minute: 0,
+    memory_scope: 'agent', memory_ttl_days: 0, tokens_per_day: 0, rate_per_minute: 0,
   };
 }
 
@@ -194,7 +194,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     return { day: new Date(now - (6 - i) * D).toISOString().slice(0, 10), requests: n, refused: Math.floor(n / 14) };
   }) })],
   ['POST', /^\/admin\/console\/agents\/access$/, (b) => {
-    const a = AGENTS.find((x) => x.agent === b.agent) ?? { agent: String(b.agent), groups: [], scopes: [], source: null };
+    const a = AGENTS.find((x) => x.agent === b.agent) ?? { agent: String(b.agent), groups: [], scopes: [] };
     const groups = (b.groups as string[] | undefined) ?? a.groups;
     const reads = SPACES.filter((s) => s.read.includes('*') || s.read.includes(`agent:${a.agent}`) || groups.some((g) => s.read.includes(`group:${g}`)));
     return { agent: a.agent, groups, scopes: a.scopes, admin: false, permissions: a.scopes, tokens: 1, editable: true,
@@ -209,19 +209,18 @@ const ROUTES: [string, RegExp, Handler][] = [
   }],
   ['PUT', /^\/admin\/console\/agents\/grant$/, (b) => ({ agent: b.agent, token: 'cx_demo_token', id: 'tok-new', expires_in: 86400, revoked: ['tok-1a7f'], updated: 0 })],
   ['PUT', /^\/admin\/console\/agents\/space$/, (b) => b],
-  ['GET', /^\/admin\/console\/tokens$/, () => ({ managed: true, tokens: TOKENS, identity_provider: 'Asgardeo' })],
+  ['GET', /^\/admin\/console\/tokens$/, () => ({ managed: true, tokens: TOKENS })],
   ['POST', /^\/admin\/console\/tokens$/, (b) => ({ token: 'cx_demo_token', id: 'tok-demo', subject: b.subject, groups: b.groups, act: null, expires_in: 86400 })],
   ['POST', /^\/admin\/console\/tokens\/([^/]+)\/(revoke|renew)$/, (_, m) => ({ id: m[1], status: 'revoked', token: 'cxdemo.renewed', subject: 'claude', expires_in: 86400 })],
-  ['GET', /^\/admin\/console\/connect$/, () => ({ mint: true, through: 'gateway', issuer: 'https://dev.local', audience: 'cx' })],
+  ['GET', /^\/admin\/console\/connect$/, () => ({ mint: true, issuer: 'contextgw', audience: 'cx' })],
   ['GET', /^\/admin\/console\/guardrails$/, () => ({
     active: state.chain, templates: [...TEMPLATES, ...state.custom],
     available: GUARDRAILS.map((name) => ({ name, description: ABOUT[name], extra: name === 'presidio-pii' ? 'presidio' : name === 'injection-classifier' ? 'onnx' : null, installed: name !== 'presidio-pii', requires: name === 'safety-classifier' ? ['url', 'model'] : name === 'remote' ? ['url'] : [] })),
     layers: [
-      { id: 'identity', title: 'Identity', description: 'Who is calling. Every request is authenticated here, even behind a gateway.', guardrails: [{ name: 'token-verification', title: 'Signed Token Verification', description: "Checks the bearer token's signature, issuer, audience and expiry.", on: true, always: true, setting: 'auth', settings: { issuer: 'https://dev.local', audience: 'cx', identity_provider: 'https://api.asgardeo.io/t/acme/oauth2/token' } }] },
       { id: 'authorization', title: 'Authorization', description: 'What the caller may read and change. Decided per space, then per document.', guardrails: [{ name: 'space-policy', title: 'Space Policy', description: 'Allows or denies each space by its read and write grants.', on: true, always: true, setting: 'policy', settings: { policy: 'grants' } }, { name: 'document-acl', title: 'Document Access Lists', description: "Each document's own read list narrows its space.", on: true, always: true, setting: '', settings: {} }] },
       { id: 'request', title: 'Request limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate Limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily Token Quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
     ],
-    settings: { issuer: 'https://dev.local', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, admin: ['group:admins'], rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
+    settings: { issuer: 'contextgw', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, admin: ['group:admins'], rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
   })],
   ['PUT', /^\/admin\/console\/guardrails$/, (b) => { state.chain = b.guardrails as string[]; return { active: state.chain }; }],
   ['POST', /^\/admin\/console\/guardrails\/try$/, (b) => {

@@ -43,7 +43,7 @@ export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: ()
       body: (
         <Stack gap="xs">
           <ul className="change-list">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
-          <Text size="sm" c="dimmed">{base.tokens ? `Its ${base.tokens === 1 ? 'token is' : `${base.tokens} tokens are`} revoked and one new token is issued. An agent at your identity provider changes at once and keeps its token.`
+          <Text size="sm" c="dimmed">{base.tokens ? `Its ${base.tokens === 1 ? 'token is' : `${base.tokens} tokens are`} revoked and one new token is issued.`
             : `A new token is issued for ${agent}.`}</Text>
         </Stack>
       ),
@@ -91,7 +91,6 @@ export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: ()
               <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
             </Stack>
           )}
-          {issued && !issued.token && <Text size="sm" c="dimmed">Changed at your identity provider's agent; its token works as before, with the new permissions.</Text>}
         </Stack>
       </Section>
       <Section title="Spaces it can use" description={preview.admin ? 'An admin: it may read and write every space and every document.' : changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>

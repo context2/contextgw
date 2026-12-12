@@ -21,12 +21,48 @@ console:
   files_root: .                              # folder sources must be inside this folder
 ```
 
-```bash
-cx serve
-cx token me --group admins                   # sign in with a token carrying an admin grant
+## Sign in
+
+People sign in to the console with an OpenID Connect application, not with a token. The console has no sign-in page of its own: an unsigned-in visitor is sent to the provider and returns to the page they asked for. Set the application once in `values.yaml`:
+
+```yaml
+identity:
+  sso:
+    issuer: https://idp.example.com/realms/acme   # discovery finds the endpoints
+    client_id: env:SSO_CLIENT_ID
+    client_secret: env:SSO_CLIENT_SECRET          # leave out for a public client (PKCE only)
+    redirect_uri: https://cx.example.com/console/callback   # register this at the provider
+    scopes: [openid, profile, email]              # plus your provider's groups scope when it needs one
+    session_ttl: 8h
+    claims: {groups: groups}                      # the claim with the person's groups; a path such as realm_access.roles works
+    roles:                                        # provider group to role: admin or user
+      platform-admins: admin
+      engineering: user
+    admins: [alice@example.com]                   # admins from their first sign-in, by subject or verified email
+    access:
+      allowed_domains: [example.com]              # verified emails only; empty allows any
+      require_groups: []                          # sign in only with one of these groups
+      default_role: user                          # for a person no role mapping names
+      mode: auto                                  # auto | approval (new people wait for an admin) | deny (known people only)
+    console_link: false                           # see below
 ```
 
-Open `http://localhost:8080/console` and paste the token. The tab keeps it in session storage. See [Tokens](tokens.md). `make start` installs the core, builds the console, indexes and serves.
+The gateway signs people in with the authorization code flow and PKCE, checks the provider's ID token (signature, issuer, audience, expiry, nonce), and issues the person a session of its own: a revocable token, `session_ttl` long, in an `HttpOnly` cookie. The provider's tokens are not kept and are never accepted by the API. A person is known by the provider and their `sub`, never by email, and is created the first time they sign in. Their groups and role are read again at every sign-in, so removing someone at the provider ends their access when their session does. A role `admin` makes the person an admin as the `admin` list in `values.yaml` defines it, and the console is for admins; `user` is a person with search, read and write permissions.
+
+Signing out ends the session and, when the provider has an `end_session_endpoint`, signs the person out there too (`logout: local` keeps the provider session). The sign-in people see on the way back is the provider's. The gateway shows a short page only when a sign-in fails (access denied, waiting for approval), after sign-out, and when the provider is not set up or cannot be reached.
+
+With several replicas, set `identity.token_registry: postgres`: people and sessions are then shared. The login state travels in a signed cookie, so the callback can reach any replica.
+
+### The first sign-in, and when the provider is down
+
+`cx console-link` prints a single-use URL that signs one admin in: valid for five minutes, one use, stored only as a hash, and audited. Run it on the host (`docker exec contextgw cx console-link`, `kubectl exec ... -- cx console-link`). It works while `identity.sso` is not set, so a new install can reach the console and then set it up. Once `identity.sso` is set it is refused unless `console_link: true`, which is for an outage of the provider. It is not a bearer token for the API.
+
+```bash
+cx serve
+cx console-link                              # a link that signs you in once
+```
+
+Open the link. `make start` installs the core, builds the console, indexes and serves.
 
 :::warning
 Leave `allow_install` off unless you want admins to run `pip` on the host.

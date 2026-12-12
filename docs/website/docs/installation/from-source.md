@@ -84,14 +84,14 @@ make console
 
 This runs `pnpm install --frozen-lockfile` and `pnpm build` in `console/`, writing `console/dist`. The console is on by default and served from `console/dist`, so `values.yaml` needs no change.
 
-Restart the server, then print a sign-in token:
+Restart the server, then print a link that signs you in once:
 
 ```bash
-.venv/bin/cx token me --group admins
-make token ADMIN=me TTL=28800
+.venv/bin/cx console-link
+make console-link NAME=me
 ```
 
-Both print an admin token. Open `http://localhost:8080/console` and paste it.
+Open the link it prints (it works once, for five minutes). The console has no token field: people sign in through [single sign-on](../administrator/console.md), and this link is for the first install and for when the provider is down.
 
 :::caution
 `console.allow_install` is on by default, so console admins can run `pip install` and `pip uninstall` for optional modules on this host. Set it to `false` to turn that off.

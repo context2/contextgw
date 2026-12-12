@@ -2,7 +2,7 @@
 title: Configuration
 ---
 
-One YAML file, `values.yaml`, declares the spaces, the identity provider and each plug point. This page lists every key.
+One YAML file, `values.yaml`, declares the spaces and each plug point. This page lists every key.
 
 ## Which file is used
 
@@ -26,29 +26,29 @@ A configuration that cannot be read stops the gateway with the problem on standa
 
 :::note
 **Default** below means the value used when your file omits the key. The `values.yaml` shipped in the repository sets only
-`identity`, `admin` and `spaces`; everything else takes these defaults.
+`admin` and `spaces`; everything else takes these defaults.
 :::
 
 ## Without a configuration file
 
-The built-in defaults are: issuer `https://dev.local`, audience `cx`, a local key set at `.cx/jwks.json` (created on
+The built-in defaults are: issuer `contextgw`, audience `cx`, a local key set at `.cx/jwks.json` (created on
 first run), `admin: [group:admins]` and no spaces. Everything else takes the defaults below.
 
 ## identity
 
 | Key | Default | Meaning |
 |---|---|---|
-| `issuer` | required in an `identity` block | Expected `iss` claim. The shipped file uses `https://dev.local` |
-| `audience` | required in an `identity` block | Expected `aud` claim. The shipped file uses `cx` |
-| `jwks` | `auto` | A JWKS URL, a local key file, or `auto` to discover it from the issuer (OpenID Connect Discovery, then RFC 8414). The shipped file uses `.cx/jwks.json` |
+| `issuer` | `contextgw`, or `resource` when set | Expected `iss` claim. Leave it out |
+| `audience` | `cx` | Expected `aud` claim. Leave it out |
+| `jwks` | `.cx/jwks.json` | The gateway's key set, made on first use. Leave it out |
 | `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
-| `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `contextgw_tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
+| `sso` | none | People sign in to the console with an OpenID Connect application: `issuer`, `client_id`, `client_secret`, `redirect_uri`, `scopes`, `session_ttl`, `claims`, `roles`, `admins`, `access`, `console_link`, `logout`. See [Web console](../administrator/console.md#sign-in) |
+| `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
 
-If the whole block is omitted, the built-in development identity is used.
+If the whole block is omitted, the gateway's own issuer, audience and key set are used: nothing needs setting.
 
 :::danger
-A local key set is for development. Anyone who can read its private key can mint any token. In production, point
-`identity` at your identity provider.
+Anyone who can read the private key can mint any token. Keep it in a secret and out of images.
 :::
 
 ## storage

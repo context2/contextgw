@@ -4,11 +4,11 @@ import { RefreshCw } from '../../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../../api';
 import { Confirm, type ConfirmState, ErrorBlock, notify, relativeTime } from '../../ui';
-import { IdpBadge, Permissions, StatusBadge } from '../../ui/status';
+import { Permissions, StatusBadge } from '../../ui/status';
 import { neverExpires } from '../../ui/lifetimes';
 import { useRenewToken } from '../../ui/RenewToken';
 
-interface AgentToken { id: string; subject: string; groups: string[]; scopes?: string[]; issued_at: number; expires_at: number | null; status: string; source?: 'idp' }
+interface AgentToken { id: string; subject: string; groups: string[]; scopes?: string[]; issued_at: number; expires_at: number | null; status: string }
 
 // The agent's working tokens, each renewable or revocable here as on the Tokens page
 export function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: () => void }) {
@@ -28,7 +28,7 @@ export function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: ()
   });
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!view.data) return <Skeleton height={80} />;
-  if (!view.data.managed) return <p className="side-quiet">Its tokens come from your identity provider; revoke them there.</p>;
+  if (!view.data.managed) return <p className="side-quiet">This gateway has no key set of its own, so it issues no tokens.</p>;
   if (!mine.length) return <p className="side-quiet">No working token was issued here for {agent}. Issue one on the Connect page.</p>;
   return (
     <>
@@ -37,12 +37,12 @@ export function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: ()
           <li key={t.id} style={{ flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <Group gap={6} mb={4}>
-                <Permissions value={t.scopes ?? []} />{t.source === 'idp' && <IdpBadge />}
+                <Permissions value={t.scopes ?? []} />
                 {t.expires_at && !neverExpires(t) && t.expires_at * 1000 - Date.now() < 86_400_000 && <StatusBadge tone="warning">Expires soon</StatusBadge>}
               </Group>
               <Text size="xs" c="dimmed">
                 {[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
-                  neverExpires(t) ? 'Never expires' : t.expires_at ? `Expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'Expiry set by your provider',
+                  neverExpires(t) ? 'Never expires' : t.expires_at ? `Expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'No expiry',
                   t.groups.length ? `Groups ${t.groups.join(', ')}` : 'No groups'].join(' · ')}
               </Text>
             </div>

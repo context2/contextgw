@@ -15,7 +15,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
@@ -27,13 +27,13 @@ from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as organizations
-from contextgw.extensions import console_playground
+from contextgw.extensions import console_playground, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
 from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
-from contextgw.guardrails import identity, idp
+from contextgw.guardrails import identity
 from contextgw.guardrails.content import guard
 from contextgw.providers.resilience import public_url
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
@@ -229,16 +229,7 @@ def _guard(name: str, title: str, description: str, on: bool, setting: str, alwa
 def _layers(cfg) -> list[dict]:
     """The guardrails before content, one layer per stage in request order."""
     policy = cfg.policy if isinstance(cfg.policy, dict) else {"type": cfg.policy or "grants"}
-    key_source, key_location = security.key_set(cfg.jwks)
     return [
-        {"id": "identity", "title": "Identity", "description": "Who is calling. Every request is authenticated here, "
-         "even behind a gateway.", "guardrails": [
-            _guard("token-verification", "Signed Token Verification", "Checks the bearer token's signature, issuer, "
-                   "audience and expiry against the key set of the issuer it names. Identity comes only from the "
-                   "signed token, never from headers. Set in values.yaml.", True, "auth", always=True,
-                   issuer=cfg.issuer, audience=cfg.audience, key_source=key_source, key_set=key_location,
-                   identity_provider=(idp.trusted(cfg) or {}).get("issuer"),
-                   agents="Agent identities at the identity provider" if idp.enabled(cfg) else None)]},
         {"id": "authorization", "title": "Authorization", "description": "What the caller may read and change. "
          "Decided per space, then per document, before anything is ranked.", "guardrails": [
             _guard("space-policy", "Space Policy", "Allows or denies each space for the caller by its read and "
@@ -412,11 +403,7 @@ def local_keys(cfg: Config) -> bool:
 def console_connect(ctx: Context, p, req) -> dict:
     """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
     ctx.require_admin(p)
-    through = "idp" if idp.enabled(ctx.cfg) else "gateway" if local_keys(ctx.cfg) else None
-    provider = idp.trusted(ctx.cfg)
-    issuer = provider["issuer"] if through == "idp" else ctx.cfg.issuer
-    return {"mint": through is not None, "through": through, "issuer": issuer, "audience": ctx.cfg.audience,
-            "identity_provider": idp.name(ctx.cfg)}
+    return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
 
 
 @operation(rq.Empty)
@@ -441,23 +428,14 @@ def console_grants(ctx: Context, p, req) -> dict:
 
 @operation(TokenRequest)
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
-    """An agent token: from the identity provider, which gets the agent as an agent identity."""
+    """An agent token, issued and signed by this gateway."""
     ctx.require_admin(p)
     org = req.org or ctx.org(p)
     if org and org not in ctx.cfg.orgs:
         raise ContextgwError("not_found", f"organization '{org}' not found")
-    if not idp.enabled(ctx.cfg):  # with an identity provider connected, new agent tokens come from it
-        if local_keys(ctx.cfg):
-            return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org,
-                          rate=req.rate_per_minute)
-        raise ContextgwError("invalid_request", "this gateway verifies tokens from your identity provider; issue them "
-                             "there, or set identity.provider so the console can (IDENTITY.md)")
-    if req.act:
-        raise ContextgwError("invalid_request", "a token from the identity provider cannot act for a user; issue it "
-                             "without one")
-    made = idp.issue(ctx.cfg, req.subject, req.groups, req.scopes, org)
-    return {"token": made["token"], "expires_in": made["expires_in"], "id": made["agent_id"], "subject": req.subject,
-            "groups": req.groups, "act": None, "source": "idp", "org": org}
+    _issued(ctx)
+    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org,
+                  rate=req.rate_per_minute)
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
@@ -478,34 +456,24 @@ def _issued(ctx: Context):
 
 @operation(rq.Empty)
 def console_tokens(ctx: Context, p, req) -> dict:
-    """Every token issued here, with this gateway's key set or for an agent created at the identity provider."""
+    """Every token issued here, with this gateway's key set."""
     ctx.require_admin(p)
-    local, provider = local_keys(ctx.cfg), idp.trusted(ctx.cfg) is not None
-    if not (local or provider):
+    if not local_keys(ctx.cfg):
         return {"managed": False, "tokens": []}
     now = time.time()
     home = ctx.cfg.default_org
     listed = [{"id": jti, **{k: v for k, v in entry.items() if k != "hash"}, "org": entry.get("org") or home,
                "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
-              for jti, entry in identity.tokens(_issued(ctx)).items()] if local else []
-    listed += [{"id": uid, "subject": e["agent"], "groups": e.get("groups", []), "scopes": e.get("scopes", []),
-                "act": None, "issued_at": e["issued_at"], "expires_at": None, "revoked_at": e["revoked_at"],
-                "renews": None, "status": "revoked" if e["revoked_at"] else "active", "source": "idp",
-                "org": e.get("org") or ctx.cfg.default_org}
-               for uid, e in idp.agents(ctx.cfg).items()] if provider else []
+              for jti, entry in identity.tokens(_issued(ctx)).items() if entry.get("kind") != "session"]
     if org := ctx.org(p):
         listed = [t for t in listed if t["org"] == org]
-    return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True),
-            "identity_provider": idp.name(ctx.cfg)}
+    return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
 
 
 @operation(TokenRef)
 def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
     ctx.require_admin(p)
-    if req.id in idp.agents(ctx.cfg):  # an agent created at the IdP: it is deleted there too
-        idp.revoke(ctx.cfg, req.id)
-        return {"id": req.id, "status": "revoked"}
     if identity.revoke(_issued(ctx), req.id) is None:
         raise ContextgwError("not_found", "no token with that id was issued here")
     return {"id": req.id, "status": "revoked"}
@@ -515,10 +483,6 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
 def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     """Issue a new token with the same subject, groups and user, and revoke the old one."""
     ctx.require_admin(p)
-    if (provisioned := idp.agents(ctx.cfg).get(req.id)) is not None:
-        made = idp.renew(ctx.cfg, req.id)
-        return {"token": made["token"], "expires_in": made["expires_in"], "id": req.id,
-                "subject": provisioned["agent"], "groups": provisioned.get("groups", []), "act": None, "source": "idp"}
     entry = identity.tokens(_issued(ctx)).get(req.id)
     if entry is None:
         raise ContextgwError("not_found", "no token with that id was issued here")
@@ -658,23 +622,19 @@ DEFAULT_PERMISSIONS = ["cx:search", "cx:read", "cx:write"]  # what a token with 
 
 
 def _working(ctx: Context, agent: str) -> list[dict]:
-    """The agent's tokens that still work, issued here or at the identity provider: their groups and scopes."""
+    """The agent's tokens that still work: their groups and scopes."""
     now, found = time.time(), []
     if local_keys(ctx.cfg):
         found += [e for e in identity.tokens(_issued(ctx)).values() if e["subject"] == agent
                   and not e["revoked_at"] and e["expires_at"] > now]
-    if idp.trusted(ctx.cfg):
-        found += [e for e in idp.agents(ctx.cfg).values() if e["agent"] == agent and not e["revoked_at"]]
     return found
 
 
 def _all_working(ctx: Context) -> list[dict]:
-    """Every token that still works, issued here or at the identity provider."""
+    """Every token that still works."""
     now, found = time.time(), []
     if local_keys(ctx.cfg):
         found += [e for e in identity.tokens(_issued(ctx)).values() if not e["revoked_at"] and e["expires_at"] > now]
-    if idp.trusted(ctx.cfg):
-        found += [e for e in idp.agents(ctx.cfg).values() if not e["revoked_at"]]
     return found
 
 
@@ -768,17 +728,12 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
 
 @operation(AgentGrant)
 def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
-    """Change what an agent may do. An agent created at the identity provider changes at once."""
+    """Change what an agent may do: its tokens are replaced by one with the new groups and permissions."""
     ctx.require_admin(p)
-    changed = idp.regrant(ctx.cfg, req.agent, req.groups, req.scopes) if idp.trusted(ctx.cfg) else 0
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
              and not e["revoked_at"] and e["expires_at"] > time.time()} if local_keys(ctx.cfg) else {}
-    out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": changed}
-    if not local and changed:
-        return out
-    if not local_keys(ctx.cfg):
-        raise ContextgwError("invalid_request", f"{req.agent} has no token here to change; issue it one from your "
-                             "identity provider")
+    out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": 0}
+    _issued(ctx)
     newest = max(local.values(), key=lambda e: e["issued_at"], default={})
     made = _issue(ctx, req.agent, req.groups, newest.get("act"), req.ttl_hours, renews=next(iter(local), None),
                   scopes=req.scopes, org=newest.get("org"))
@@ -787,7 +742,7 @@ def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     return out | {"token": made["token"], "id": made["id"], "expires_in": made["expires_in"]}
 
 
-# Console sign-in: the token lives in an HttpOnly cookie, out of reach of page scripts
+# Console sign-in: the session token lives in an HttpOnly cookie, out of reach of page scripts
 
 COOKIE = "contextgw_console"
 MARKER = b"x-cx-console"  # a cross-site page cannot send a custom header without a preflight the gateway never grants
@@ -847,10 +802,6 @@ class SecurityHeaders:
             await send(message)
 
         await self.app(scope, receive, add)
-
-
-class SignIn(rq.Request):
-    token: str = Field(min_length=1, max_length=8192)
 
 
 # Live updates
@@ -916,17 +867,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     app.add_middleware(CookieAuth)
     app.add_middleware(SecurityHeaders)
 
-    @app.post("/console/session", include_in_schema=False)
-    def sign_in(req: SignIn, request: Request, response: Response):
-        who = identity.authenticate(f"Bearer {req.token}", ctx.cfg)
-        ctx.require_admin(who)
-        response.set_cookie(COOKIE, req.token, httponly=True, samesite="strict", path="/cx/v1",
-                            secure=request.url.scheme == "https")
-        return identity.claims_of(req.token, ctx.cfg)
-
-    @app.delete("/console/session", include_in_schema=False, status_code=204)
-    def sign_out(response: Response):
-        response.delete_cookie(COOKIE, path="/cx/v1")
+    sso.mount(app, ctx)
 
     @api.post("/explain")
     def explain(p: P, req: ExplainAccess):
@@ -1160,10 +1101,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         org = ctx.org(p)
         issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)
                   if not org or (e.get("org") or ctx.cfg.default_org) == org} - seen - {None}
-        live = {e["agent"] for e in idp.agents(ctx.cfg).values() if not e["revoked_at"]} if idp.trusted(ctx.cfg) \
-            else set()
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
-                           "source": "idp" if name in live else None,
                            "token_limit": ctx.cfg.agent_tokens_per_day.get(name),
                            "rate_limit": ctx.cfg.agent_rate_per_minute.get(name)} for name in sorted(issued)]
         for agent in out["agents"]:

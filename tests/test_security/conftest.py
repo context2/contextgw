@@ -31,7 +31,7 @@ def make_context(cfg, **changes) -> Context:
         store.reset()
     else:
         with store.engine.begin() as conn:
-            conn.exec_driver_sql("TRUNCATE contextgw_content, contextgw_members, contextgw_access")
+            conn.exec_driver_sql("TRUNCATE content, members, access")
         if store.index.ready:
             store.index.drop()
         store = open_store(cfg, HashEmbedder.dimensions)

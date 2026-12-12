@@ -9,7 +9,7 @@ import {
 } from '../ui';
 import { IdChip } from '../ui/IdChip';
 import { RowMenu } from '../ui/RowMenu';
-import { IdpBadge, Permissions, StatusBadge, type Tone } from '../ui/status';
+import { Permissions, StatusBadge, type Tone } from '../ui/status';
 import { Loading } from '../ui/Loading';
 import { EXPIRING_SOON_HOURS, neverExpires } from '../ui/lifetimes';
 import { useRenewToken } from '../ui/RenewToken';
@@ -17,7 +17,7 @@ import { useRenewToken } from '../ui/RenewToken';
 type Status = 'active' | 'expired' | 'revoked';
 interface Issued {
   id: string; subject: string; groups: string[]; act: string | null; issued_at: number; expires_at: number | null; scopes?: string[];
-  revoked_at: number | null; renews: string | null; status: Status; source?: 'idp';
+  revoked_at: number | null; renews: string | null; status: Status;
   last_used_at?: number | null; last_used_from?: string | null; rate?: number | null; org?: string | null;
 }
 
@@ -29,7 +29,7 @@ const expiresSoon = (t: Issued) => t.status === 'active' && t.expires_at !== nul
   && t.expires_at * 1000 - Date.now() < EXPIRING_SOON_HOURS * 3_600_000;
 
 export function TokensSection() {
-  const view = useApi<{ managed: boolean; tokens: Issued[]; identity_provider?: string | null }>('/admin/console/tokens');
+  const view = useApi<{ managed: boolean; tokens: Issued[] }>('/admin/console/tokens');
   const go = useGo();
   const self = session.claims().jti ?? null;
   const renewal = useRenewToken(view.reload);
@@ -73,23 +73,22 @@ export function TokensSection() {
             <Text size="sm" fw={500}>{t.subject}</Text>
             {t.id === self && <Badge variant="outline">You</Badge>}
             {t.renews && <Badge color="gray">Renewed</Badge>}
-            {t.source === 'idp' && <IdpBadge name={view.data?.identity_provider} />}
           </Group>
-          <Text size="xs" c="dimmed">{t.source === 'idp' ? `An agent at ${view.data?.identity_provider ?? 'your identity provider'}` : t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
+          <Text size="xs" c="dimmed">{t.act ? `Acts for ${t.act}` : 'Acts on its own'}</Text>
         </div>
       ),
     },
     { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</StatusBadge> },
     {
       key: 'last_used_at', title: 'Last used', sortable: true,
-      render: (t) => (t.source === 'idp' ? <Text size="sm" c="dimmed">Not tracked here</Text> : t.last_used_at
+      render: (t) => (t.last_used_at
         ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.last_used_at)} /></Text>
         : <Text size="sm" c="dimmed">Never used</Text>),
     },
     {
       key: 'expires_at', title: 'Expires', sortable: true,
       render: (t) => (t.status === 'revoked' ? <Text size="sm" c="dimmed">—</Text>
-        : t.expires_at === null ? <Text size="sm" c="dimmed">Set by {view.data?.identity_provider ?? 'your provider'}</Text>
+        : t.expires_at === null ? <Text size="sm" c="dimmed">—</Text>
           : neverExpires(t) ? <Text size="sm" c="dimmed">Never expires</Text>
           : (
             <Group gap={6} wrap="nowrap">
@@ -117,10 +116,8 @@ export function TokensSection() {
         <div><dt>Groups</dt><dd><Grants value={t.groups} empty="None" /></dd></div>
         <div><dt>Permissions</dt><dd><Permissions value={t.scopes ?? []} /></dd></div>
         <div><dt>Issued</dt><dd>{new Date(t.issued_at * 1000).toLocaleString()}</dd></div>
-        <div><dt>Expires</dt><dd>{t.expires_at === null ? 'Set by your provider' : neverExpires(t) ? 'Never' : new Date(t.expires_at * 1000).toLocaleString()}</dd></div>
-        {t.source !== 'idp' && (
-          <div><dt>Last used</dt><dd>{t.last_used_at ? <>{new Date(t.last_used_at * 1000).toLocaleString()}{t.last_used_from && <> from <span className="mono">{t.last_used_from}</span></>}</> : 'Never'}</dd></div>
-        )}
+        <div><dt>Expires</dt><dd>{t.expires_at === null ? 'Never' : neverExpires(t) ? 'Never' : new Date(t.expires_at * 1000).toLocaleString()}</dd></div>
+        <div><dt>Last used</dt><dd>{t.last_used_at ? <>{new Date(t.last_used_at * 1000).toLocaleString()}{t.last_used_from && <> from <span className="mono">{t.last_used_from}</span></>}</> : 'Never'}</dd></div>
         {t.rate ? <div><dt>Rate limit</dt><dd>{t.rate} requests a minute</dd></div> : null}
         {t.org ? <div><dt>Organization</dt><dd>{t.org}</dd></div> : null}
         {t.renews && <div><dt>Renews</dt><dd><IdChip value={t.renews} label="the renewed token's ID" /></dd></div>}
@@ -134,12 +131,12 @@ export function TokensSection() {
   );
 
   return (
-    <Section title="Tokens" description="Tokens issued here, with this gateway's key set or through your identity provider. A revoked token is refused on its next request."
+    <Section title="Tokens" description="Tokens issued here, signed with this gateway's key set. A revoked token is refused on its next request."
       actions={<Button leftSection={<Plus size={13} />} onClick={() => go('connect')}>Issue token</Button>}>
       {view.error ? <ErrorBlock error={view.error} />
         : !view.data ? <Loading compact />
           : !view.data.managed ? (
-            <Alert color="gray" variant="light">Tokens come from your identity provider. Manage them there.</Alert>
+            <Alert color="gray" variant="light">This gateway has no key set of its own, so it issues no tokens.</Alert>
           ) : (
             <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
               search={list.search} onSearch={list.setSearch} placeholder="Search agents, users or groups"

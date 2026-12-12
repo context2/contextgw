@@ -49,10 +49,10 @@ docker run -d --name contextgw -p 8080:8080 \
 To listen on another port, set `PORT` and publish that port: `-e PORT=80 -p 80:80`. Docker lets the image's unprivileged user bind any port inside the container.
 
 The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
-`http://localhost:8080/console` and sign in with a token:
+`http://localhost:8080/console` and sign in with a single-use link:
 
 ```bash
-docker exec contextgw cx token me --group admins
+docker exec contextgw cx console-link
 ```
 
 Optional variables:
@@ -114,7 +114,7 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 
 ## Before production
 
-- Point `identity` in `values.yaml` at your identity provider. The default is a local development key set, and anyone who can read it can mint tokens. See [Identity provider](../administrator/identity-provider.md).
+- The gateway signs its own tokens, and anyone who can read its key set can mint them. Keep the key in a secret and share it between replicas. See [Identity](../administrator/identity-provider.md).
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 

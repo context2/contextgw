@@ -254,17 +254,16 @@ def test_update_and_uninstall_from_the_console(cfg, dist, admin, monkeypatch, tm
     assert missing.status_code == 404
 
 
-def test_console_cookie_works_only_with_the_marker_header(cfg, dist, token):
+def test_console_cookie_works_only_with_the_marker_header(cfg, dist):
+    from contextgw.extensions import sso
+
     with app_for(cfg, dist) as c:
-        signed = c.post("/console/session", json={"token": token("ops-bot", groups=["admins"])})
-        assert signed.status_code == 200 and signed.json()["sub"] == "ops-bot"
-        assert "httponly" in signed.headers["set-cookie"].lower()
+        signed = c.get(sso.make_link(cfg).removeprefix("http://localhost:8080"), follow_redirects=False)
+        assert signed.status_code == 303 and "httponly" in signed.headers["set-cookie"].lower()
         assert c.get(f"{BASE}/modules").status_code == 401  # the cookie alone is refused, so other sites cannot use it
         assert c.get(f"{BASE}/modules", headers={"X-CX-Console": "1"}).status_code == 200
-        c.delete("/console/session")
+        c.post("/cx/v1/console/logout", headers={"X-CX-Console": "1"})
         assert c.get(f"{BASE}/modules", headers={"X-CX-Console": "1"}).status_code == 401
-        refused = c.post("/console/session", json={"token": token("dev-assistant", groups=["engineering"])})
-    assert refused.status_code == 403
 
 
 def test_admins_can_ask_why_a_caller_cannot_read_a_document(cfg, dist, admin, auth):
@@ -311,8 +310,7 @@ def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
         cfg.rate_store = "valkey://:hunter2@cache:6379/0"  # after start: the limiter would connect to it
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
     layers = {layer["id"]: {g["name"]: g for g in layer["guardrails"]} for layer in view["layers"]}
-    assert list(layers) == ["identity", "authorization", "request"]  # request order; content is the chain
-    assert layers["identity"]["token-verification"]["settings"]["audience"] == cfg.audience
+    assert list(layers) == ["authorization", "request"]  # request order; content is the chain
     assert layers["authorization"]["space-policy"]["settings"]["engine"] == "Grants, then Open Policy Agent"
     assert layers["request"]["rate-limit"]["on"] and not layers["request"]["token-quota"]["on"]
     assert layers["request"]["webhook-signatures"]["on"]
