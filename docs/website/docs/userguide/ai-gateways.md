@@ -71,7 +71,7 @@ Set `WSO2_GATEWAY_DIR` if the bundle is elsewhere. `ADMIN_USERNAME` defaults to 
 
 `rest-api.json` lists capabilities, spaces, search, graph, documents, related chunks, health and the OpenAPI document. Add operations for `augment`, tables, memories or usage if you need them.
 
-To harden, add the `mcp-auth` policy to `mcp-proxy.json` to reject unauthenticated calls at the edge, and point its key manager (in the bundle's `configs/config.toml`) at the same identity provider.
+To harden, add the `mcp-auth` policy to `mcp-proxy.json` to reject unauthenticated calls at the edge, and point its key manager (in the bundle's `configs/config.toml`) at the gateway's key set (`.cx/jwks.json`), with issuer `contextgw` and audience `cx`.
 
 To register a running Context Gateway with an existing WSO2 gateway, without Docker:
 

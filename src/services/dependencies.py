@@ -25,7 +25,7 @@ RECENT = 3  # a service is slow when the median of its last few checks is over i
 
 @dataclass
 class Probe:
-    id: str  # also picks the console's drawing: postgres, qdrant, valkey, nats, blob, idp, llm, marketplace, docling
+    id: str  # also picks the console's drawing: postgres, qdrant, valkey, nats, blob, llm, marketplace, docling
     name: str
     kind: str
     target: str | None  # host:port or a bucket; never credentials
@@ -165,15 +165,6 @@ def register(deps: Dependencies, ctx) -> None:
                         os.environ.get("BLOB_REGION"))
         bucket.http.timeout = httpx.Timeout(TIMEOUT)
         deps.add(Probe("blob", "Blob", "Bucket", bucket.bucket, bucket.ping, 500))
-
-    provider = cfg.identity_provider if cfg.identity_provider and cfg.identity_provider.get("issuer") else None
-    issuer, jwks = (provider["issuer"], provider.get("jwks", "auto")) if provider else (cfg.issuer, cfg.jwks)
-    if jwks in (None, "auto") or "://" in (jwks or ""):  # the remote key set: the IdP's, else the gateway's own
-        def keys() -> None:
-            from contextgw.guardrails.identity import discover
-
-            _get(discover(issuer) if jwks in (None, "auto") else jwks)
-        deps.add(Probe("idp", "Identity", "Key set", target(jwks if jwks not in (None, "auto") else issuer), keys, 800))
 
     if cfg.llm_upstream:
         def llm() -> None:  # any answer but a refused key or a server error means the provider is there

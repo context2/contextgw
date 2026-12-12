@@ -7,7 +7,7 @@ from contextgw.core import config
 from contextgw.main import app
 
 YAML = """
-identity: {issuer: https://idp.example, audience: cx, jwks: auto}
+identity: {issuer: https://idp.example, audience: cx, jwks: keys/jwks.json}
 admin: [group:ops]
 spaces:
   handbook: {name: Handbook, read: ["*"]}
@@ -22,7 +22,7 @@ def test_yaml_text_is_the_configuration(monkeypatch, tmp_path):
 
 def test_a_flow_mapping_on_one_line_is_text_too(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    assert config.load("{identity: {issuer: https://one.example, audience: cx, jwks: auto}}").issuer == "https://one.example"
+    assert config.load("{identity: {issuer: https://one.example, audience: cx, jwks: keys/jwks.json}}").issuer == "https://one.example"
 
 
 def test_a_path_is_still_a_path(tmp_path):
@@ -79,3 +79,13 @@ def test_values_yaml_is_the_default_file_and_cx_yaml_is_not_read(monkeypatch, tm
     assert config.load().issuer == config.ISSUER
     (tmp_path / "values.yaml").write_text("identity: {issuer: https://values, audience: cx}\n")
     assert config.load().issuer == "https://values"
+
+
+@pytest.mark.parametrize("text, words", [
+    ("identity: {provider: {issuer: https://idp.example}}", "identity.provider is no longer supported"),
+    ("identity: {jwks: auto}", "identity.jwks must be a file"),
+    ("identity: {jwks: https://idp.example/jwks.json}", "identity.jwks must be a file"),
+])
+def test_a_second_issuer_or_remote_keys_stop_startup_and_say_why(text, words):
+    with pytest.raises(config.ConfigError, match=words):
+        config.load("{" + text + "}")

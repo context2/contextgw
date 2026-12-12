@@ -19,7 +19,6 @@ from joserfc.jwk import RSAKey
 
 from contextgw.core.config import OLD_ISSUER, Config
 from contextgw.core.model import ContextgwError, Principal
-from contextgw.guardrails import idp
 from contextgw.providers.resilience import CircuitOpen, request
 from contextgw.providers.tokens import FileRegistry, sql_registry
 from contextgw.providers.tokens import revoke as revoke_token
@@ -87,21 +86,14 @@ def _keys(jwks: str | None, kid: str | None, issuer: str = "") -> list:
     return found
 
 
-def _decode(token: str, cfg: Config) -> tuple[dict, bool]:
-    """The verified claims, and whether the identity provider issued them."""
-    provider = idp.trusted(cfg)
-    claimed = jwt.decode(token, options={"verify_signature": False}).get("iss")
-    if provider and claimed == provider["issuer"]:
-        issuer, jwks, audience, via = provider["issuer"], provider.get("jwks", "auto"), idp.audiences(cfg), True
-    else:
-        issuer, jwks, audience, via = cfg.issuer, cfg.jwks, cfg.audience, False
-    accepted = [issuer] if via else [cfg.issuer, OLD_ISSUER]  # tokens issued under the old default name still work
+def _decode(token: str, cfg: Config) -> dict:
+    """The verified claims of a token this gateway signed."""
     error: Exception = jwt.InvalidTokenError("no key")
     kid = jwt.get_unverified_header(token).get("kid")
-    for key in _keys(jwks, kid, issuer):  # without a kid, any configured key
+    for key in _keys(cfg.jwks, kid, cfg.issuer):  # without a kid, any configured key
         try:
-            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=audience, issuer=accepted,
-                              options={"require": ["exp", "sub", "aud", "iss"]}), via
+            return jwt.decode(token, key, algorithms=ALGORITHMS, audience=cfg.audience, issuer=[cfg.issuer, OLD_ISSUER],
+                              options={"require": ["exp", "sub", "aud", "iss"]})
         except jwt.InvalidSignatureError as e:
             error = e
     raise error
@@ -217,8 +209,8 @@ def authenticate(authorization: str | None, cfg: Config, client: str | None = No
     if token.startswith(PREFIX):
         return _opaque(token, cfg, client)
     try:
-        claims, via_provider = _decode(token, cfg)
-        if not via_provider and is_revoked(cfg, claims.get("jti")):
+        claims = _decode(token, cfg)
+        if is_revoked(cfg, claims.get("jti")):
             raise jwt.InvalidTokenError("token revoked")
         return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims), _org(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:

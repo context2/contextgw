@@ -58,11 +58,13 @@ checks the provider's ID token once, at the callback, and issues the person a se
 provider's tokens are never accepted by the API. See the console page of the docs for the settings, the role mapping
 and the first-install link (`cx console-link`).
 
-## 5. An identity provider's tokens (deprecated)
+## 5. No other issuer
 
-`identity.provider` still trusts a second issuer's tokens in this release and logs a warning at startup. It goes in
-0.6.0: the gateway then accepts only its own tokens, and people sign in to the console with an OpenID Connect
-application instead. Creating agents at a provider is already removed; create them here.
+The gateway accepts only its own tokens. `identity.provider` and a remote `identity.jwks` (a URL, or `auto`) stop
+startup with a message that says so. Agents that had tokens at an identity provider are issued new ones here, with
+`cx token` or the console's Connect page: their groups, scopes and organization are in the token, so they carry over.
+An identity provider is for people, through `identity.sso` above, and for MCP clients, which register with the gateway
+and sign people in through it (the gateway is an OAuth authorization server).
 
 ## 6. Behind an AI gateway
 
