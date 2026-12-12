@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-13
+
+### Changed
+- My tokens is a section of the Settings page, for admins and for everyone else, and no longer has a page of its own.
+- The signed-out screen has an icon and clearer words, and the Apps page describes itself in a full sentence.
+
 ## [0.6.1] - 2026-12-13
 
 ### Removed
@@ -1012,7 +1018,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/context2/contextgw/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/context2/contextgw/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/context2/contextgw/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/context2/contextgw/compare/v0.5.1...v0.5.2

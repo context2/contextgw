@@ -7,17 +7,19 @@ import { CopyButton, ErrorBlock, Page, Section } from '../ui';
 import { StatusBadge } from '../ui/status';
 import { TokensSection } from './Tokens';
 import { Loading } from '../ui/Loading';
+import MyTokens from './me/MyTokens';
 
 export default function Settings() {
-  const health = useApi<Health>('/health');
+  const admin = session.claims().admin !== false;
+  const health = useApi<Health>(admin ? '/health' : null);
   const h = health.data;
   const origin = window.location.origin;
 
   return (
-    <Page title="Settings" description="Gateway status, endpoints, tokens and your session.">
+    <Page title="Settings" description={admin ? 'Gateway status, endpoints, tokens and your session.' : 'Your tokens and your session.'}>
       {health.error && <ErrorBlock error={health.error} />}
 
-      <Section title="Gateway">
+      {admin && <Section title="Gateway">
         {!h ? <Loading compact /> : (
           <div className="rows">
             <Row label="Status">
@@ -29,14 +31,16 @@ export default function Settings() {
             <Row label="MCP"><Value value={`${origin}/mcp`} /></Row>
           </div>
         )}
-      </Section>
+      </Section>}
 
-      <TokensSection />
+      {admin && <TokensSection />}
+
+      <MyTokens />
 
       <Section title="Session"
         actions={<Button variant="default" leftSection={<LogOut size={13} />} onClick={session.signOut}>Sign out</Button>}>
         <div className="rows">
-          <Row label="Signed in as">{session.claims().sub ?? 'Administrator'}</Row>
+          <Row label="Signed in as">{session.claims().email ?? session.claims().sub ?? 'Administrator'}</Row>
           <Row label="Token storage" hint="Cleared when this tab closes">Session storage</Row>
         </div>
       </Section>

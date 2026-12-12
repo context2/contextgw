@@ -31,7 +31,6 @@ const Users = lazy(() => import('./pages/Users'));
 const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const MyMemories = lazy(() => import('./pages/me/MyMemories'));
-const MyTokens = lazy(() => import('./pages/me/MyTokens'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 // Who sees a page: admins (the default), people who are not admins, or both
@@ -40,7 +39,6 @@ const PAGES: {
 }[] = [
   { id: 'mine', label: 'My access', page: MyAccess, group: 'home', show: 'person' },
   { id: 'memories', label: 'My memories', page: MyMemories, group: 'knowledge', show: 'person' },
-  { id: 'mytokens', label: 'My tokens', page: MyTokens, group: 'agents', show: 'both' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge' },
@@ -58,7 +56,7 @@ const PAGES: {
   { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'admin', keep: true },
   { id: 'models', label: 'Models', page: ModelsPage, group: 'admin' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'admin' },
-  { id: 'settings', label: 'Settings', page: Settings, group: 'admin' },
+  { id: 'settings', label: 'Settings', page: Settings, group: 'admin', show: 'both' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Agents' },
   { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' }, { id: 'admin', label: 'System' }];

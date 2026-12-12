@@ -3,7 +3,7 @@ import { Button, Checkbox, Group, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { KeyRound, Plus, Trash } from '../../icons';
-import { type Column, CodeBlock, Confirm, type ConfirmState, DataTable, Dialog, ErrorBlock, Grants, Page, Section, TimeAgo, notify } from '../../ui';
+import { type Column, CodeBlock, Confirm, type ConfirmState, DataTable, Dialog, ErrorBlock, Grants, Section, TimeAgo, notify } from '../../ui';
 import { LifetimeField } from '../../ui/LifetimeField';
 import { Loading } from '../../ui/Loading';
 import { StatusBadge, type Tone } from '../../ui/status';
@@ -59,10 +59,10 @@ export default function MyTokens() {
   ];
 
   return (
-    <Page title="My tokens" description="Tokens that are you, for a tool that calls the gateway for you, such as an MCP client. They can see what you can, or less."
-      actions={<Button leftSection={<Plus size={13} />} onClick={() => setCreating(true)}>New token</Button>}>
+    <>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
-        <Section title="Your tokens" description="A token is shown once, when you create it. Revoke one you no longer use.">
+        <Section title="My tokens" description="Tokens that are you, for a tool that calls the gateway for you, such as an MCP client. A token can see what you can, or less. It is shown once, when you create it."
+          actions={<Button leftSection={<Plus size={13} />} onClick={() => setCreating(true)}>New token</Button>}>
           {view.data.tokens.length === 0 ? <Text size="sm" c="dimmed">You have no tokens yet.</Text>
             : <DataTable label="My tokens" columns={columns} rows={view.data.tokens} rowKey={(t) => t.id} />}
         </Section>
@@ -91,6 +91,6 @@ export default function MyTokens() {
         <CodeBlock code={made?.token ?? ''} />
       </Dialog>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </Page>
+    </>
   );
 }

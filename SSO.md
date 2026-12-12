@@ -23,7 +23,7 @@ The provider tells the gateway a person's **roles** in the ID token (or userinfo
   readable by anyone with the role `engineering`.
 - **Their gateway role.** A person whose provider roles include one named `admin` is an admin: they use the admin
   console and the admin API. Every other role, and a person with no roles, is a normal user and gets the smaller
-  console (My access, My memories, My tokens, the Playground). There is nothing to configure for this: create a role
+  console (My access, My memories, the Playground, and My tokens on Settings). There is nothing to configure for this: create a role
   named `admin` at the provider and assign it. An admin can also change a person's gateway role on the **Users** page.
 
 ## Settings
