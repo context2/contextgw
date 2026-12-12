@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""An identity provider whose tokens are still verified beside the gateway's own issuer. Deprecated: the gateway's own
-issuer is the only one, and this goes when the gateway becomes the authorization server for MCP and agent apps."""
+"""An identity provider whose tokens are still verified beside the gateway's own issuer (deprecated, goes in 0.6.0)."""
 
 import logging
 from urllib.parse import urlparse
