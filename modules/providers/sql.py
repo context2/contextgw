@@ -22,10 +22,39 @@ WRITES = 0x6378_7772  # advisory lock: writes hold it shared, `check` exclusivel
 RENAMED = [(f"{kind} IF EXISTS cx_{name}", f"contextgw_{name}") for kind, name in [
     ("TABLE", "content"), ("TABLE", "members"), ("TABLE", "access"), ("INDEX", "content_tsv"), ("INDEX", "members_doc"),
     ("SEQUENCE", "content_rid_seq")]]
+PREFIXED = {  # the contextgw_ names of before 0.5.3: each table's new name, and what belongs to it
+    "contextgw_content": ("content", [("INDEX", "contextgw_content_tsv", "content_tsv"),
+                                      ("INDEX", "contextgw_content_pkey", "content_pkey"),
+                                      ("SEQUENCE", "contextgw_content_rid_seq", "content_rid_seq")]),
+    "contextgw_members": ("members", [("INDEX", "contextgw_members_doc", "members_doc"),
+                                      ("INDEX", "ix_contextgw_members_rid", "ix_members_rid"),
+                                      ("INDEX", "contextgw_members_pkey", "members_pkey")]),
+    "contextgw_access": ("access", [("INDEX", "ix_contextgw_access_rid", "ix_access_rid"),
+                                    ("INDEX", "contextgw_access_pkey", "access_pkey")])}
 EMBED_BATCH = 256
 
 
 ENGINES: dict[str, sa.Engine] = {}  # one connection pool per database in this process
+
+
+def rename(conn, renames: dict[str, tuple[str, list[tuple[str, str, str]]]]) -> None:
+    """Keep the rows of a table made under an older name: rename it and its indexes, unless the new name is taken."""
+    inspector = sa.inspect(conn)
+    for old, (new, parts) in renames.items():
+        if inspector.has_table(old) and not inspector.has_table(new):
+            conn.exec_driver_sql(f'ALTER TABLE "{old}" RENAME TO "{new}"')
+            for kind, name, target in parts:
+                conn.exec_driver_sql(f'ALTER {kind} IF EXISTS "{name}" RENAME TO "{target}"')
+
+
+def foreign(conn, metadata: sa.MetaData) -> None:
+    """Refuse to share a table name with something that is not the gateway's: the names are short and common."""
+    inspector = sa.inspect(conn)
+    for table in metadata.tables.values():
+        if inspector.has_table(table.name) and not {c.name for c in table.columns} <= {
+                c["name"] for c in inspector.get_columns(table.name)}:
+            raise ValueError(f"the database already has a table named {table.name} that is not the gateway's: give "
+                             "the gateway a schema of its own, with ?options=-csearch_path%3Dcontextgw in DB_DSN")
 
 
 def engine(dsn: str) -> sa.Engine:
@@ -63,7 +92,7 @@ def scratch(cfg: Config):
 
 
 class PostgresStore(BaseStore):
-    """Tables: `contextgw_content` (one immutable row per chunk)."""
+    """Tables: `content` (a row per chunk), `members` (which space holds it), `access` (who may read it)."""
 
     def __init__(self, dsn: str, index: QdrantIndex):
         self.index = index
@@ -73,20 +102,22 @@ class PostgresStore(BaseStore):
         columns = [sa.Column(name, kind, nullable=False) for name, kind in (
             ("chunk_id", sa.Text), ("document_id", sa.Text), ("seq", sa.Integer), ("text", sa.Text),
             ("terms", sa.Text), ("length", sa.Integer), ("meta", JSONB), ("acl", JSONB))]
-        self.content = sa.Table("contextgw_content", metadata, sa.Column("rid", sa.Integer, primary_key=True), *columns,
+        self.content = sa.Table("content", metadata, sa.Column("rid", sa.Integer, primary_key=True), *columns,
                                 sa.Column("tsv", TSVECTOR, sa.Computed("to_tsvector('simple', terms)", persisted=True)),
-                                sa.Index("contextgw_content_tsv", "tsv", postgresql_using="gin"))
-        self.members = sa.Table("contextgw_members", metadata, sa.Column("space_id", sa.Text, primary_key=True),
+                                sa.Index("content_tsv", "tsv", postgresql_using="gin"))
+        self.members = sa.Table("members", metadata, sa.Column("space_id", sa.Text, primary_key=True),
                                 sa.Column("rid", sa.Integer, primary_key=True, index=True),
                                 sa.Column("document_id", sa.Text, nullable=False),
-                                sa.Index("contextgw_members_doc", "space_id", "document_id"))
-        self.access = sa.Table("contextgw_access", metadata, sa.Column("principal", sa.Text, primary_key=True),
+                                sa.Index("members_doc", "space_id", "document_id"))
+        self.access = sa.Table("access", metadata, sa.Column("principal", sa.Text, primary_key=True),
                                sa.Column("rid", sa.Integer, primary_key=True, index=True))
         with self.engine.begin() as conn:  # before 0.1.5 the tables were cx_*: keep their rows under the new names
             conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
             if sa.inspect(conn).has_table("cx_content") and not sa.inspect(conn).has_table("contextgw_content"):
                 for old, new in RENAMED:
                     conn.exec_driver_sql(f"ALTER {old} RENAME TO {new}")
+            rename(conn, PREFIXED)  # before 0.5.3 the tables were contextgw_*
+            foreign(conn, metadata)
         metadata.create_all(self.engine)
 
     def _select(self, *columns) -> sa.Select:

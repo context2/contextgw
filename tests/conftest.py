@@ -25,7 +25,7 @@ from contextgw.gateway.main import build_app
 from contextgw.guardrails import identity as security
 from contextgw.providers import resilience
 from contextgw.providers.resilience import Breaker
-from contextgw.providers.sql import scratch
+from contextgw.providers.sql import ENGINES, engine, scratch
 from contextgw.services.context import Context
 from contextgw.services.ingest.pipeline import sync
 
@@ -61,6 +61,23 @@ def services_up():
     if not up and os.environ.get("CI"):
         pytest.fail("PostgreSQL and Qdrant must be running in CI")
     return up
+
+
+@pytest.fixture
+def pg_dsn():
+    """A throwaway schema on the PostgreSQL the tests are pointed at, for what needs PostgreSQL but not Qdrant."""
+    if not reachable(DSN, 5432):
+        pytest.skip("needs PostgreSQL: set DB_DSN")
+    name = f"contextgw_tokens_{uuid4().hex[:12]}"
+    admin = engine(DSN)
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f'CREATE SCHEMA "{name}"')
+    dsn = f"{DSN}{'&' if '?' in DSN else '?'}options=-csearch_path%3D{name}"
+    yield dsn
+    if used := ENGINES.pop(dsn, None):
+        used.dispose()
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f'DROP SCHEMA "{name}" CASCADE')
 
 
 @pytest.fixture(scope="session")

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The PostgreSQL tables are `content`, `members`, `access` and `tokens`, without the `contextgw_` prefix. Existing tables are renamed on the first start with their rows and indexes. Stop old replicas before starting the new version, and give the gateway a schema of its own on a shared database: startup stops with an error if a table of one of these names already exists and is not the gateway's.
+
 ## [0.5.2] - 2026-12-12
 
 ### Removed

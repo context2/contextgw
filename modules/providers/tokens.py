@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
-from contextgw.providers.sql import engine
+from contextgw.providers.sql import engine, foreign, rename
 
 NAME = "tokens.json"
 _writing = threading.Lock()
@@ -73,13 +73,18 @@ def _revoked(path: str, _mtime_ns: int) -> frozenset[str]:
 
 
 class SqlRegistry:
-    """Table `contextgw_tokens`: every replica sees an issue, a revoke or a use the moment it is written."""
+    """Table `tokens`: every replica sees an issue, a revoke or a use the moment it is written."""
 
     def __init__(self, dsn: str, file: FileRegistry | None = None):
         self.engine = engine(dsn)
         metadata = sa.MetaData()
-        self.table = sa.Table("contextgw_tokens", metadata, sa.Column("jti", sa.Text, primary_key=True),
+        self.table = sa.Table("tokens", metadata, sa.Column("jti", sa.Text, primary_key=True),
                               sa.Column("digest", sa.Text, index=True), sa.Column("entry", JSONB, nullable=False))
+        with self.engine.begin() as conn:  # before 0.5.3 the table was contextgw_tokens
+            kept = [("INDEX", "contextgw_tokens_pkey", "tokens_pkey"),
+                    ("INDEX", "ix_contextgw_tokens_digest", "ix_tokens_digest")]
+            rename(conn, {"contextgw_tokens": ("tokens", kept)})
+            foreign(conn, metadata)
         metadata.create_all(self.engine)
         if file and file.path.exists():  # tokens issued before the registry moved here keep working
             with self.engine.begin() as conn:
