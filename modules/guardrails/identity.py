@@ -271,8 +271,7 @@ def ensure_dev_keys(directory: str | Path) -> Path:
 def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
           aud: str = "cx", iss: str = "https://dev.local", ttl: int = 3600, renews: str | None = None,
           scopes: list[str] = (), org: str | None = None, signed: bool = False) -> tuple[str, str]:
-    """A new token and its id. The token is `cx_` and 32 random characters, of which only the hash is kept.
-    `signed` makes it a JWT instead, for AI gateways that check the signature themselves."""
+    """A new token and its id: `cx_` and 32 random characters, of which only the hash is kept; `signed` makes a JWT."""
     ensure_dev_keys(directory)
     now = int(time.time())
     token = PREFIX + secrets.token_urlsafe(24)
