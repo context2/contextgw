@@ -1,0 +1,11 @@
+title = "contextgw"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake secrets the redaction guardrails are tested and demonstrated with"
+paths = [
+  '''examples/knowledge/company/legacy-billing\.md''',
+  '''tests/test_security/.*\.py''',
+]
