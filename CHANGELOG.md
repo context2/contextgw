@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The bundled NATS server is 2.14.10, up from the end-of-life 2.11, which carried 33 fixable Go standard library vulnerabilities that the image scan now reports.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
