@@ -66,7 +66,7 @@ function TraceList() {
     { key: 'duration', title: 'Duration', sortable: true, align: 'right', render: (t) => <span className="mono">{ms(t.duration_ms)}</span> },
   ];
   return (
-    <Page title="Traces" description="Recent requests this gateway handled, span by span. Set OTLP_ENDPOINT to keep them in your tracing backend too.">
+    <Page title="Traces" description="Recent requests this gateway handled, span by span.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search operations, agents, IDs"
         empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear here as agents call the gateway.' }}

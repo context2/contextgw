@@ -1,0 +1,24 @@
+# Nothing reaches a pod in this namespace unless a policy below allows it. Egress stays open: the gateway calls your
+# databases, identity provider and sources, and their addresses are yours to know. Tighten `from` to your gateway's
+# namespace, e.g. namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kong}}.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway-traffic
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: contextgw}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - {protocol: TCP, port: 8080}

@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Badge, Button, Card, type CSSVariablesResolver, Drawer, Input, Menu, Modal, MultiSelect, NumberInput, Paper,
+  ActionIcon, Badge, Button, Card, Checkbox, type CSSVariablesResolver, Drawer, Input, Menu, Modal, MultiSelect, NumberInput, Paper,
   PasswordInput, Popover, SegmentedControl, Select, Switch, Table, Tabs, TagsInput, TextInput, Textarea, Tooltip, createTheme,
 } from '@mantine/core';
 
@@ -50,6 +50,7 @@ export const theme = createTheme({
     Button: Button.extend({ defaultProps: { size: 'sm', fw: 500, radius: 'sm' } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', color: 'gray', size: 'md' } }),
     Badge: Badge.extend({ defaultProps: { variant: 'light', color: 'gray', radius: 'xs', size: 'sm', tt: 'none', fw: 500 } }),
+    Checkbox: Checkbox.extend({ defaultProps: { radius: 4 } }),  // square, so a checklist never reads as a set of radio buttons
     Card: Card.extend({ defaultProps: { withBorder: true, padding: 'lg', radius: 'lg' } }),
     Paper: Paper.extend({ defaultProps: { withBorder: true, radius: 'lg' } }),
     Drawer: Drawer.extend({ defaultProps: { position: 'right', size: 'lg', overlayProps: { backgroundOpacity: 0.55, blur: 6 } } }),

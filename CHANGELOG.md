@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+### Added
+- The release image is signed with cosign (keyless, by digest) and carries an SBOM and build provenance.
+- CodeQL scans the Python and TypeScript code, and Trivy scans the built image for fixable high and critical vulnerabilities.
+- `deploy/k8s/networkpolicy.yaml` denies all ingress to the namespace and allows the gateway's port 8080.
+- Responses over HTTPS carry `Strict-Transport-Security`, and the console's pages `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`.
+
+### Changed
+- The CI and security workflows run with a read-only token, every GitHub Action is pinned to a commit and every base and service image to a digest.
+- Filters and other checklists use square checkboxes, so they no longer read as radio buttons.
+- The Traces description no longer mentions `OTLP_ENDPOINT`.
+
 ## [0.4.9] - 2026-12-12
 
 ### Fixed
@@ -919,7 +932,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.4.9...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/context2/contextgw/compare/v0.4.9...v0.5.0
 [0.4.9]: https://github.com/context2/contextgw/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/context2/contextgw/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/context2/contextgw/compare/v0.4.6...v0.4.7

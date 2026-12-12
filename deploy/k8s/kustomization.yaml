@@ -4,3 +4,4 @@ namespace: contextgw
 resources:
   - namespace.yaml
   - provider.yaml
+  - networkpolicy.yaml

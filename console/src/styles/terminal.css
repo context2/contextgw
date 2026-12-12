@@ -65,13 +65,7 @@
 .rail:not([data-wide]) .rail-item { justify-content: center; padding: 0; }
 .rail:not([data-wide]) .rail-heading { justify-content: center; padding: 0 4px; }
 
-/* Icons drawn as dot matrix: every line icon is shown through a grid of pixels, like characters on a terminal. Strokes are thickened first so each line keeps a full row of dots. */
-svg[stroke='currentColor'] {
-  -webkit-mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
-  mask: radial-gradient(circle, #000 0.8px, transparent 1px) 0 0 / 2px 2px;
-}
-/* Below 16px the dots merge into a crosshair or a smear, so small icons (buttons, badges, row actions) are drawn solid */
-svg[stroke='currentColor']:is([width='10'], [width='11'], [width='12'], [width='13'], [width='14'], [width='15']) { -webkit-mask: none; mask: none; }
+/* Icons are drawn as smooth vector lines: no mask, no dot grid */
 /* One ground for the whole console: the top bar and the sidebar take the page's colour, set apart by hairlines alone */
 .shell, .topbar, .rail { background: var(--app-surface); }
 .main { border-left-color: var(--grid-line); }

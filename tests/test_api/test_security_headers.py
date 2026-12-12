@@ -35,3 +35,16 @@ def test_the_console_pages_carry_a_content_security_policy():
     r = client().get("/console/page")
     assert r.headers["content-security-policy"] == CONSOLE_CSP
     assert "frame-ancestors 'none'" in CONSOLE_CSP and "script-src 'self'" in CONSOLE_CSP
+
+
+def test_the_console_isolates_itself_from_other_origins():
+    r = client().get("/console/page")
+    assert r.headers["cross-origin-opener-policy"] == "same-origin"
+    assert r.headers["cross-origin-resource-policy"] == "same-origin"
+    assert "cross-origin-opener-policy" not in client().get("/cx/v1/data").headers
+
+
+def test_strict_transport_security_only_where_the_request_came_over_https():
+    assert "strict-transport-security" not in client().get("/cx/v1/data").headers
+    secure = client().get("/cx/v1/data", headers={"X-Forwarded-Proto": "https"})
+    assert secure.headers["strict-transport-security"].startswith("max-age=")

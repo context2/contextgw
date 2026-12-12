@@ -317,3 +317,5 @@
   .table-stack tbody td:first-child::before { content: none; }
   .table-stack tbody td:last-child:not([data-label]) { justify-content: flex-end; }
 }
+/* Keyboard hints mean nothing on a touch screen */
+@media (max-width: 600px), (pointer: coarse) { .palette-foot { display: none; } }

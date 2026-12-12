@@ -17,7 +17,8 @@
 
 .gr-card { border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; min-width: 0; }
 .gr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--app-border); }
-.gr-head > div { flex: 1; min-width: 200px; }
+.gr-head > div:first-child { flex: 1; min-width: 200px; }
+.gr-head > .mantine-Group-root { flex-shrink: 0; margin-left: auto; }
 .gr-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; color: var(--app-title); }
 .gr-head h2 span { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--btn-hover); color: var(--app-muted); font-size: 11px; font-weight: 500; line-height: 18px; text-align: center; }
 .gr-head p { margin: 2px 0 0; font-size: 13px; color: var(--app-muted); }
@@ -58,13 +59,13 @@
 .gr-section p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--app-muted); }
 @media (max-width: 760px) { .gr-section { grid-template-columns: minmax(0, 1fr); } }
 form > .gr-savebar { border-top: 1px solid var(--app-border); }
-/* A dot-matrix icon on a filled button breaks into a crosshair; draw it solid there */
-.mantine-Button-root:is(:not([data-variant]), [data-variant='filled']) .mantine-Button-section svg { -webkit-mask: none; mask: none; }
 /* Badges and status labels: the interface font, sentence case */
-.mantine-Badge-label, .status { font-family: var(--mantine-font-family); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.mantine-Badge-label { font-family: var(--mantine-font-family); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+/* Status labels (the dot and a word) are small capitals, like the table headings */
+.status { font-family: var(--mantine-font-family-monospace); font-size: 11.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
 /* Badges: a comfortable height, a solid icon, and text that reads on the tint */
 .mantine-Badge-root { --badge-height: 24px; --badge-padding-x: 10px; }
-.mantine-Badge-section svg { width: 12px; height: 12px; -webkit-mask: none; mask: none; }
+.mantine-Badge-section svg { width: 12px; height: 12px; }
 .mantine-Badge-root:where([data-variant='light'][data-color='gray'], :not([data-variant])[data-color='gray']) { color: var(--app-title); }
 .mantine-Badge-root:where([data-variant='light'][data-color='gray'], :not([data-variant])[data-color='gray']) { box-shadow: inset 0 0 0 1px var(--app-border); }
 @media (max-width: 600px) {
@@ -81,3 +82,9 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
 .gr-label { font-family: var(--mantine-font-family-monospace); letter-spacing: 0.06em; text-transform: uppercase; }
 .tchain li[data-new] { background: color-mix(in srgb, var(--pi-from) 14%, transparent); color: var(--app-title); }
 .gr-preview .tchain { margin-top: 8px; }
+/* A file plugin's tile: its extension in mono type */
+.pi-file { font-family: var(--mantine-font-family-monospace); font-weight: 700; letter-spacing: 0.02em; color: var(--pi-ink); }
+@media (max-width: 600px) { .gr-head > .mantine-Group-root { margin-left: 0; } }
+/* A shortcut hint: the keys as keycaps, then what they do; touch screens have no keyboard to hint at */
+.gr-hint { display: inline-flex; align-items: center; gap: 6px; }
+@media (pointer: coarse) { .gr-hint { display: none; } }

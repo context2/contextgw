@@ -24,7 +24,7 @@ services:
       retries: 60
 
   postgres:
-    image: postgres:17
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     profiles: ["local"]
     environment:
       POSTGRES_USER: contextgw
@@ -37,7 +37,7 @@ services:
       retries: 30
 
   qdrant:
-    image: qdrant/qdrant:v1.20.3
+    image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
     profiles: ["local"]
     volumes: ["qdrant-data:/qdrant/storage"]
 

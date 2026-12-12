@@ -1,4 +1,4 @@
-FROM node:26-slim AS console
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS console
 WORKDIR /console
 RUN npm install -g pnpm@9.12.3
 COPY console/package.json console/pnpm-lock.yaml ./
@@ -7,7 +7,7 @@ COPY console ./
 RUN pnpm build
 
 # Every marketplace module, built and locked once on the build machine, so the image installs modules by itself.
-FROM --platform=$BUILDPLATFORM python:3.14-slim AS modules
+FROM --platform=$BUILDPLATFORM python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS modules
 WORKDIR /src
 RUN pip install --no-cache-dir httpx
 COPY pyproject.toml ./
@@ -15,12 +15,12 @@ COPY modules ./modules
 COPY scripts/modules.py ./scripts/
 RUN python scripts/modules.py bundle /marketplace
 
-FROM valkey/valkey:8.1 AS valkey
-FROM nats:2.11 AS nats
-FROM openpolicyagent/opa:1.23.0-static AS opa
-FROM otel/opentelemetry-collector:0.166.0 AS otel
+FROM valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd AS valkey
+FROM nats:2.11@sha256:c991221cdddd53a24893cd18a90faf7a42396108496aed076bb982a349e76484 AS nats
+FROM openpolicyagent/opa:1.23.0-static@sha256:5eda3af02ff7b2c5f12bbf893a5bdebfde3adb8d6338e7fcf1f37d90b819e88d AS opa
+FROM otel/opentelemetry-collector:0.166.0@sha256:5dfb40297a8da893e4e9b6b98d3ddbdd9082f73611170d6381e355e08b235334 AS otel
 
-FROM python:3.14-slim
+FROM python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
 COPY --from=valkey /usr/local/bin/valkey-server /usr/local/bin/

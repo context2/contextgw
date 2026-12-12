@@ -827,13 +827,19 @@ class SecurityHeaders:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         console = scope["path"] == "/console" or scope["path"].startswith("/console/")
+        forwarded = dict(scope["headers"]).get(b"x-forwarded-proto", b"")
+        https = scope.get("scheme") == "https" or forwarded.split(b",")[0].strip() == b"https"
 
         async def add(message):
             if message["type"] == "http.response.start":
                 have = {name.lower() for name, _ in message["headers"]}
                 extra = dict(SAFE_HEADERS)
+                if https:  # browsers ignore this over plain HTTP; behind a TLS proxy the forwarded protocol says so
+                    extra[b"strict-transport-security"] = b"max-age=31536000; includeSubDomains"
                 if console:
                     extra[b"content-security-policy"] = CONSOLE_CSP.encode()
+                    extra[b"cross-origin-opener-policy"] = b"same-origin"
+                    extra[b"cross-origin-resource-policy"] = b"same-origin"
                 message["headers"] = [*message["headers"], *((k, v) for k, v in extra.items() if k not in have)]
             await send(message)
 

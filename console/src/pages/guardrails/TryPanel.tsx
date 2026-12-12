@@ -4,6 +4,7 @@ import { Play, RotateCcw } from '../../icons';
 import { useState } from 'react';
 import { type GuardrailTemplate, api } from '../../api';
 import { CodeBlock } from '../../ui';
+import { IS_MAC } from '../../ui/context';
 import { StatusBadge } from '../../ui/status';
 import { SAMPLE } from './shared';
 
@@ -41,7 +42,7 @@ export function TryPanel({ chainSaved, dirty, trying, onStopTrying }: {
       </header>
       <Stack gap="md" className="gr-body">
         {dirty && !trying && <Text size="xs" c="dimmed">Save the chain to test your changes.</Text>}
-        <Textarea autosize minRows={4} value={text} aria-label="Sample text" description="Ctrl or Cmd + Enter to run"
+        <Textarea autosize minRows={4} value={text} aria-label="Sample text" description={<span className="gr-hint"><kbd className="kbd">{IS_MAC ? '⌘' : 'Ctrl'}</kbd><kbd className="kbd">Enter</kbd>to run</span>}
           styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 12 } }}
           onChange={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) run(); }} />

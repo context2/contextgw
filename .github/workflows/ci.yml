@@ -4,13 +4,15 @@ on:
   push:
   pull_request:
 
+permissions: { contents: read }
+
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev]"
       - if: github.event_name == 'pull_request'
@@ -28,18 +30,18 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env: { POSTGRES_USER: contextgw, POSTGRES_PASSWORD: contextgw, POSTGRES_DB: contextgw }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U contextgw" --health-interval 2s --health-retries 30
       qdrant:
-        image: qdrant/qdrant:v1.20.3
+        image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
         ports: ["6333:6333"]
       nats:
-        image: nats:2.11
+        image: nats:2.11@sha256:c991221cdddd53a24893cd18a90faf7a42396108496aed076bb982a349e76484
         ports: ["4222:4222"]
       valkey:
-        image: valkey/valkey:8.1
+        image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
         ports: ["6379:6379"]
     env:
       DB_DSN: postgresql://contextgw:contextgw@localhost:5432/contextgw
@@ -47,8 +49,8 @@ jobs:
       NATS_URL: nats://localhost:4222
       VALKEY_URL: valkey://localhost:6379
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev,documents,nats,tiktoken,multilingual]"
       - run: ruff check .
@@ -66,8 +68,8 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.13", cache: pip }
       - name: The contextgw wheel ships no module code, stays in its size budget, and loads modules only once installed
         run: python scripts/check_package.py
@@ -75,14 +77,14 @@ jobs:
   console:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with: { version: 9.12.3 }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: console/pnpm-lock.yaml }
       - run: make console
       - run: make console-lint
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.13", cache: pip }
       - name: Every console page at desktop and phone width, light and dark, with no script error, sideways scroll or serious accessibility violation
         run: make console-smoke PWFLAGS=--with-deps
@@ -90,9 +92,9 @@ jobs:
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with: { context: ., load: true, tags: "contextgw:local" }
       - name: The image starts its bundled services and refuses to run without a database
         run: |
@@ -108,8 +110,8 @@ jobs:
       matrix:
         gateway: [kong, agentgateway]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e .
       - run: CXT=cx scripts/smoke.sh ${{ matrix.gateway }}
