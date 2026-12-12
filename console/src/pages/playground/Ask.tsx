@@ -66,7 +66,7 @@ function Setup({ info }: { info: PlaygroundInfo }) {
 }
 
 // Chat with the language model, given what the chosen agent may read and remember
-export function Ask({ info, persona, spaceNames }: { info?: PlaygroundInfo; persona: Persona; spaceNames: Map<string, string> }) {
+export function Ask({ info, persona, spaceNames, self }: { info?: PlaygroundInfo; persona: Persona; spaceNames: Map<string, string>; self?: boolean }) {
   const go = useGo();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -84,9 +84,9 @@ export function Ask({ info, persona, spaceNames }: { info?: PlaygroundInfo; pers
     setError('');
     setBusy(true);
     try {
-      const reply = await api<AskReply>('/admin/console/playground/ask', 'POST', {
-        messages: next.map(({ role, content }) => ({ role, content })), agent: persona.agent || null, user: persona.user || null,
-      });
+      const messages = next.map(({ role, content }) => ({ role, content }));
+      const reply = self ? await api<AskReply>('/me/ask', 'POST', { messages })
+        : await api<AskReply>('/admin/console/playground/ask', 'POST', { messages, agent: persona.agent || null, user: persona.user || null });
       setTurns([...next, { role: 'assistant', content: reply.answer, reply }]);
     } catch (e) {
       setError((e as Error).message);
@@ -99,10 +99,10 @@ export function Ask({ info, persona, spaceNames }: { info?: PlaygroundInfo; pers
 
   return (
     <Stack gap="sm" mt="md">
-      {info && <Setup info={info} />}
+      {info && !self && <Setup info={info} />}
       {llm && !llm.configured && (
         <Alert color="gray" variant="light">
-          No language model provider is set. <Anchor size="sm" onClick={() => go('models')}>Add one under Models</Anchor> to ask questions here.
+          No language model provider is set. {self ? 'Ask an administrator to set one up.' : <Anchor size="sm" onClick={() => go('models')}>Add one under Models to ask questions here.</Anchor>}
         </Alert>
       )}
       {turns.length === 0 && (

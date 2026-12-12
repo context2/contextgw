@@ -53,6 +53,14 @@ Signing out ends the session and, when the provider has an `end_session_endpoint
 
 With several replicas, set `identity.token_registry: postgres`: people and sessions are then shared. The login state travels in a signed cookie, so the callback can reach any replica.
 
+### Users
+
+The **Users** page lists everyone who has signed in: role, status, groups, last sign-in and live sessions. With `access.mode: approval`, new people wait there until an admin approves them (`POST /cx/v1/admin/console/users/action` with `approve`). An admin can also disable or enable a person, set their role (which beats the provider's mapping until cleared), and sign them out everywhere. Disabling, changing a role and signing out end the person's sessions at once, and nobody can disable or demote themselves.
+
+### People who are not admins
+
+A person whose role is `user` gets a smaller console, not the admin one: **My access** (who they are, their groups, the spaces they may read and write), **My memories** (what agents remember about them, each forgettable, or all at once) and the **Playground** as themselves, to search and to ask the language model. The model is asked as the Models page sets it up, with only what that person may read and remember, and they cannot change how it is asked. The same routes are open to anyone with a session: `GET /cx/v1/me`, `GET /cx/v1/me/playground`, `POST /cx/v1/me/ask`, and the REST `search` and `memories` routes every token already has. Every admin endpoint still answers `403` to them; the console hides pages, the gateway decides.
+
 ### The first sign-in, and when the provider is down
 
 `cx console-link` prints a single-use URL that signs one admin in: valid for five minutes, one use, stored only as a hash, and audited. Run it on the host (`docker exec contextgw cx console-link`, `kubectl exec ... -- cx console-link`). It works while `identity.sso` is not set, so a new install can reach the console and then set it up. Once `identity.sso` is set it is refused unless `console_link: true`, which is for an outage of the provider. It is not a bearer token for the API.

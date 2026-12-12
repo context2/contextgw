@@ -149,7 +149,7 @@ def _grants(claims: dict) -> tuple[str, ...]:
     return tuple(dict.fromkeys(grants))
 
 
-SEARCH = {"capabilities", "list_spaces", "search", "augment"}
+SEARCH = {"capabilities", "list_spaces", "search", "augment", "my_access", "my_playground", "my_ask"}
 SPACE_OPERATIONS = {"console_create_space", "console_connect_source", "console_disconnect_source",
                     "console_test_source", "console_list_sources", "console_sync_space", "console_update_source"}
 SCOPES = {
