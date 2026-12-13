@@ -43,7 +43,7 @@ export function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: ()
               <Text size="xs" c="dimmed">
                 {[`Issued ${relativeTime(new Date(t.issued_at * 1000).toISOString())}`,
                   neverExpires(t) ? 'Never expires' : t.expires_at ? `Expires ${relativeTime(new Date(t.expires_at * 1000).toISOString())}` : 'No expiry',
-                  t.groups.length ? `Groups ${t.groups.join(', ')}` : 'No groups'].join(' · ')}
+                  t.groups.length ? `Groups ${t.groups.join(' ')}` : 'No groups'].join(', ')}
               </Text>
             </div>
             <Group gap={6} wrap="nowrap">

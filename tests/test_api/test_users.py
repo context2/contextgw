@@ -215,3 +215,10 @@ def test_an_admin_gives_a_named_person_access_to_a_space_from_values_yaml(cfg, d
         removed = admin.put(url, json={"space_id": "finance", "person": bob_id, "role": None}, headers=MARK)
         assert removed.status_code == 200, removed.text
         assert admin.get(url, headers=MARK).json()["people"] == []
+
+
+def test_the_connect_page_suggests_the_groups_spaces_grant_and_people_hold(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as admin:
+        sign_in(admin, provider, **ALICE)
+        seen = admin.get(f"{BASE}/connect", headers=MARK).json()["groups"]
+        assert {"engineering", "finance"} <= set(seen)  # granted by spaces in values.yaml

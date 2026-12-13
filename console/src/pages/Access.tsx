@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section } from '../ui';
 import { Orb } from '../ui/Orb';
+import { useGroupChoices } from './groups';
 import { StatusBadge } from '../ui/status';
 import { Loading } from '../ui/Loading';
 
 interface Decision { space_id: string; allowed: boolean; reason: string; space_read: string[]; document_read: string[] }
 
 export default function Access() {
+  const choices = useGroupChoices();
   const [form, setForm] = useState({ document_id: '', subject: '', act: '', groups: [] as string[] });
   const [state, setState] = useState<{ busy?: boolean; error?: string; results?: Decision[] }>({});
   const graph = useApi<{ spaces: { documents: { document_id: string }[] }[] }>('/graph');
@@ -40,7 +42,7 @@ export default function Access() {
                 onChange={(document_id) => set({ document_id })} />
               <Autocomplete label="Agent" required placeholder="support-bot" data={agents.data?.agents.map((a) => a.agent) ?? []} value={form.subject}
                 onChange={(subject) => set({ subject })} />
-              <TagsInput label="Groups" placeholder="engineering" description="Press Enter after each one" value={form.groups}
+              <TagsInput label="Groups" placeholder="engineering" description="Press Enter after each one" value={form.groups} data={choices}
                 onChange={(groups) => set({ groups })} />
               <TextInput label="Acting for" placeholder="alice" description="Optional user" value={form.act}
                 onChange={(e) => set({ act: e.currentTarget.value })} />

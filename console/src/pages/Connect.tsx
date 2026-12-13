@@ -7,6 +7,7 @@ import { TbApi } from 'react-icons/tb';
 import { api, session, useApi } from '../api';
 import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
+import { useGroupChoices } from './groups';
 import { LifetimeField } from '../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 
@@ -75,6 +76,7 @@ const PRESETS: { label: string; scopes: string[] }[] = [
 
 // Issuing a token on one page: who the agent is, what it may do, then the token itself, shown once
 function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued: Issued | null }) {
+  const choices = useGroupChoices();
   const [done, setDone] = useState(false);
   const [subject, setSubject] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
@@ -115,8 +117,8 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
           Copy it now: it is not stored and won't be shown again. Every example below already has it in place, so each one copies ready to run.
         </Alert>
         <TextInput label="Token" readOnly value={issued.token} className="mono" aria-label="Token"
-          description={[lifetime(issued.expires_in), issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(', ')}` : null]
-            .filter(Boolean).join(' · ')}
+          description={[lifetime(issued.expires_in), issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(' ')}` : null]
+            .filter(Boolean).join(', ')}
           rightSection={<CopyButton value={issued.token} />} />
         {issued.groups.length === 0 && (
           <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
@@ -135,7 +137,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
               description="Grant it on a space as agent:<name>" error={tried && problems.subject}
               onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-            <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups}
+            <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups} data={choices}
               description={admin ? 'Spaces that grant group:<name> become readable' : 'Only groups you are in. Spaces that grant them become readable.'}
               error={tried && problems.groups} onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
             {admin && (

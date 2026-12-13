@@ -7,8 +7,10 @@ import { PERMISSIONS, StatusBadge } from '../../ui/status';
 import { LifetimeField } from '../../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../../ui/lifetimes';
 import { Access, Granted } from './types';
+import { useGroupChoices } from '../groups';
 
 export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => void }) {
+  const choices = useGroupChoices();
   const [base, setBase] = useState<Access | null>(null);  // as it is now
   const [preview, setPreview] = useState<Access | null>(null);  // with the groups being edited
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: ()
               ))}
             </Group>
           </Checkbox.Group>
-          <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
+          <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={choices} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
             description="Spaces that grant group:<name> become readable" />
           <LifetimeField label="New token expires after" value={hours} onChange={setHours} maw={300} description="For a token issued by this gateway" />
           <Group><Button loading={busy} disabled={!changed || !base.editable || Number(hours) > MAX_HOURS} onClick={save}>Save and reissue token</Button></Group>

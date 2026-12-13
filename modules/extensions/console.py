@@ -35,6 +35,7 @@ from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity
 from contextgw.providers.resilience import public_url
+from contextgw.providers.users import table
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
 log = logging.getLogger("contextgw")
@@ -429,7 +430,19 @@ def local_keys(cfg: Config) -> bool:
 def console_connect(ctx: Context, p, req) -> dict:
     """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
     ctx.require(p, "tokens:issue")
-    return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
+    return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience,
+            "groups": _known_groups(ctx, p)}
+
+
+def _known_groups(ctx: Context, p) -> list[str]:
+    """Groups to suggest: your own, and for an admin every group a space grants or a person holds."""
+    found = {g.removeprefix("group:") for g in p.groups}
+    if identity.has(p, "access:view"):
+        for space in ctx.spaces_of(p).values():
+            found |= {g.removeprefix("group:") for g in (*space.read, *space.write) if g.startswith("group:")}
+        for person in table(ctx.cfg, "users").all().values():
+            found |= {g.removeprefix("group:") for g in person.get("roles", [])}
+    return sorted(g for g in found if g and re.fullmatch(NAME, g))
 
 
 @operation(rq.Empty)
