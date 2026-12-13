@@ -257,10 +257,10 @@ class PinMemory(rq.Request):
 @operation(PinMemory)
 def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
     """Pin a memory so it never fades or expires, or let it age again."""
-    ctx.require(p, "memories:manage")
     chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id)
     if not chunks:
         raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
+    require_agent(ctx, p, _owner(chunks[0])[0], "memories:manage")
     ctx.memories.pin(chunks, req.pinned)
     return {"memory_id": req.memory_id, "pinned": req.pinned}
 
@@ -268,12 +268,13 @@ def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
 @operation(ForgetMemories)
 def console_forget(ctx: Context, p, req: ForgetMemories) -> dict:
     """Forget one memory, or everything an agent holds, optionally only for one user."""
-    ctx.require(p, "memories:manage")
     chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id) if req.memory_id else [
         c for c in ctx.store.chunks([memory.SPACE], []) if _owner(c)[0] == req.agent
         and (req.user is None or (_owner(c)[1:] or [None])[0] == req.user)]
     if req.memory_id and not chunks:
         raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
+    for agent in {_owner(c)[0] for c in chunks} | ({req.agent} if req.agent else set()):
+        require_agent(ctx, p, agent, "memories:manage")
     for chunk in chunks:
         ctx.store.delete_document(memory.SPACE, chunk.document_id)
     ctx.pipeline.changed()

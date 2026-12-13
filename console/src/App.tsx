@@ -29,7 +29,6 @@ const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
 const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
-const MyMemories = lazy(() => import('./pages/me/MyMemories'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 // Who sees a page: whoever holds its permission, and for the personal pages only people without the admin overview
@@ -37,7 +36,6 @@ const PAGES: {
   id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; needs: string; unless?: string;
 }[] = [
   { id: 'mine', label: 'Profile', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
-  { id: 'memories', label: 'Memories', page: MyMemories, group: 'knowledge', needs: 'me:view', unless: 'overview:view' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge', needs: 'spaces:view' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge', needs: 'spaces:view' },

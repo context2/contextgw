@@ -455,12 +455,8 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token, issued and signed by this gateway."""
     ctx.require(p, "tokens:issue")
     _issued(ctx)
-    if not identity.has(p, "tokens:manage"):  # a developer issues tokens for agents, never wider than their own access
-        own = {g.removeprefix("group:") for g in p.groups}
-        if not set(req.groups) <= own:
-            raise ContextgwError("forbidden", "a token cannot carry a group you do not have")
-        if {"cx:admin", "cx:*"} & set(req.scopes):
-            raise ContextgwError("forbidden", "a token cannot be given the admin or all-permissions scope")
+    if not identity.has(p, "tokens:manage"):  # anyone else issues tokens for agents, never wider than their own access
+        _within_own_access(p, req.groups, req.scopes)
         if req.act:
             raise ContextgwError("forbidden", "a token cannot act for a user unless you are an admin")
         named = {f"agent:{req.subject}", f"user:{req.subject}"}
@@ -468,6 +464,15 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
             raise ContextgwError("forbidden", "that name already has access you do not have: pick another name")
     return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes,
                   rate=req.rate_per_minute, owner=runtime.who(p))
+
+
+def _within_own_access(p, groups: list[str], scopes: list[str], already: set[str] = frozenset()) -> None:
+    """Refuse a token wider than its issuer: groups they lack (unless the agent has them already), the admin scope."""
+    own = {g.removeprefix("group:") for g in p.groups} | set(already)
+    if not set(groups) <= own:
+        raise ContextgwError("forbidden", "a token cannot carry a group you do not have")
+    if {"cx:admin", "cx:*"} & set(scopes):
+        raise ContextgwError("forbidden", "a token cannot be given the admin or all-permissions scope")
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
@@ -746,6 +751,8 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
 def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     """Change what an agent may do: its tokens are replaced by one with the new groups and permissions."""
     runtime.require_agent(ctx, p, req.agent, "agents:manage")
+    if not identity.has(p, "tokens:manage"):
+        _within_own_access(p, req.groups, req.scopes, set(_agent_groups(ctx, req.agent)))
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
              and not e["revoked_at"] and e["expires_at"] > time.time()} if local_keys(ctx.cfg) else {}
     out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": 0}

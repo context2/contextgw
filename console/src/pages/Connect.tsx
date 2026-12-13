@@ -86,6 +86,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
   const [tokenRate, setTokenRate] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
+  const admin = session.can('tokens:manage');  // acting for a person is an admin's; the gateway refuses it to anyone else
 
   const problems = {
     subject: !NAME.test(subject) ? 'Letters, numbers, . _ - or @, up to 128' : '',
@@ -134,13 +135,15 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
               description="Grant it on a space as agent:<name>" error={tried && problems.subject}
               onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-            <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type and press Enter" value={groups} data={['engineering', 'support', 'finance']}
-              description="Spaces that grant group:<name> become readable" error={tried && problems.groups}
-              onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
-            <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
-              description="It then sees only what both may read" error={tried && problems.act}
-              onChange={(e) => setAct(e.currentTarget.value.trim())} />
-            <LifetimeField label="Expires after" value={hours} onChange={setHours} description="Renew it before it expires" />
+            <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups}
+              description={admin ? 'Spaces that grant group:<name> become readable' : 'Only groups you are in. Spaces that grant them become readable.'}
+              error={tried && problems.groups} onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
+            {admin && (
+              <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
+                description="Optional. The token then reaches only what both the agent and this person may read." error={tried && problems.act}
+                onChange={(e) => setAct(e.currentTarget.value.trim())} />
+            )}
+            <LifetimeField label="Expires after" value={hours} onChange={setHours} description="The token stops working then. Issue a new one before it does." />
             <NumberInput label="This token's requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's token limit"
               min={1} value={tokenRate} description="Throttles this token alone, not the agent"
               onChange={(v) => setTokenRate(v === '' ? '' : Number(v))} />
