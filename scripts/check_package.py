@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Measured at 143.8 MB and 90 packages on macOS arm64 with Python 3.13 (December 2026); Linux wheels differ in size.
 SIZE_MB = 180  # installed size of `pip install contextgw` and its dependencies, in MB, psycopg included
-PACKAGES = 93  # distributions `pip install contextgw` installs, contextgw included; jsonpath-ng for the built-in json connector
+PACKAGES = 93  # distributions `pip install contextgw` installs, contextgw included, and jsonpath-ng
 
 PROBE = """
 import json
