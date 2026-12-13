@@ -195,3 +195,23 @@ def test_signing_out_everywhere_else_keeps_the_session_in_use(cfg, dist, spec, p
         assert laptop.delete("/cx/v1/me/sessions", headers=MARK).json()["ended"] == 2
         assert laptop.get("/cx/v1/console/me").status_code == 200
         assert phone.get("/cx/v1/console/me").status_code == 401 and tablet.get("/cx/v1/console/me").status_code == 401
+
+
+def test_an_admin_gives_a_named_person_access_to_a_space_from_values_yaml(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
+        sign_in(bob, provider, **BOB)
+        sign_in(admin, provider, **ALICE)
+        bob_id = listed(admin)["bob@example.com"]["id"]
+        url = f"{BASE}/spaces/finance/people"
+        before = admin.get(url, headers=MARK).json()
+        assert before["people"] == [] and bob_id in [k["id"] for k in before["known"]]
+        given = admin.put(url, json={"space_id": "finance", "person": bob_id, "role": "reader"}, headers=MARK)
+        assert given.status_code == 200, given.text
+        after = admin.get(url, headers=MARK).json()
+        assert [(p["id"], p["role"]) for p in after["people"]] == [(bob_id, "reader")]
+        edited = admin.put(url, json={"space_id": "finance", "person": bob_id, "role": "editor"}, headers=MARK)
+        assert edited.status_code == 200, edited.text
+        assert admin.get(url, headers=MARK).json()["people"][0]["role"] == "editor"
+        removed = admin.put(url, json={"space_id": "finance", "person": bob_id, "role": None}, headers=MARK)
+        assert removed.status_code == 200, removed.text
+        assert admin.get(url, headers=MARK).json()["people"] == []

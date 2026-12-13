@@ -3,12 +3,14 @@ import { Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { session } from '../api';
 import { Page, Section } from '../ui';
+import MyApps from './me/MyApps';
 import MyTokens from './me/MyTokens';
 
 export default function Settings() {
   return (
     <Page title="Settings" description="Your tokens and your session.">
       <MyTokens />
+      <MyApps />
 
       <Section title="Session">
         <div className="rows">

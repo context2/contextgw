@@ -200,6 +200,7 @@ def my_token_revoke(ctx: Context, p, req: MyTokenRef) -> dict:
 def mount(app, ctx: Context, P) -> None:
     """Routes for the people who are not admins: their own access and questions, behind the console's cookie."""
     from contextgw.extensions import console_playground as playground
+    from contextgw.extensions import oauth
 
     @app.get("/cx/v1/me", include_in_schema=False)
     def me(p: P):
@@ -232,6 +233,14 @@ def mount(app, ctx: Context, P) -> None:
     @app.delete("/cx/v1/me/tokens/{token_id}", include_in_schema=False)
     def token_revoke(p: P, token_id: str):
         return my_token_revoke(ctx, p, {"id": token_id})
+
+    @app.get("/cx/v1/me/apps", include_in_schema=False)
+    def apps(p: P):
+        return oauth.console_my_apps(ctx, p, {})
+
+    @app.delete("/cx/v1/me/apps/{app_id}", include_in_schema=False)
+    def app_revoke(p: P, app_id: str):
+        return oauth.console_my_app_revoke(ctx, p, {"id": app_id})
 
     @app.post("/cx/v1/me/ask", include_in_schema=False)
     def my_question(p: P, req: playground.MyAsk):

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Settings has My apps: the apps you allowed to use the gateway as you, with Remove, which ends their tokens at once.
+- The consent screen has a checkbox for each scope, so a person may allow fewer than the app asked for. A refresh can ask for fewer scopes, never more.
+- Consent is recorded: who, which app, which scopes, when, and a 90-day expiry.
+- The authorization response carries `iss` (RFC 9207), and the metadata advertises it and a `jwks_uri`.
+- Audit records for register, consent, device approval, refresh and revoke, each with the app, scopes and consent id.
+
+### Changed
+- An app that names no scope gets `cx:search` only, not every scope.
+- The consent screen marks an app that registered itself as unverified and shows when it was first seen.
+- A refresh token used twice within 20 seconds is a retry, and gets new tokens. Later reuse still ends the whole family.
+- The Graph has no side drawer: a document or section opens the document page.
+- The My tokens description is shorter.
+
+### Fixed
+- Apps that never asked for a token are dropped after 7 days, and a gateway takes at most 100 new apps a day, so open registration cannot fill it.
+- Expired refresh tokens and used markers are purged.
+- A malformed JSON body on the consent and device answers gives a 400, not a 500, and the device code check is limited to 10 tries a minute.
+
 ## [0.7.5] - 2026-12-13
 
 ### Changed

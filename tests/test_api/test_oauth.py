@@ -6,6 +6,7 @@ import json
 import time
 import urllib.parse
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -181,7 +182,8 @@ def test_a_code_works_once_for_its_client_verifier_and_redirect(cfg, dist, spec,
         assert exchange(c, first, late).json()["error"] == "invalid_grant"
 
 
-def test_refreshing_rotates_the_token_and_a_reused_one_ends_the_whole_family(cfg, dist, spec, provider):
+def test_refreshing_rotates_the_token_and_a_reused_one_ends_the_whole_family(cfg, dist, spec, provider, monkeypatch):
+    monkeypatch.setattr("contextgw.extensions.oauth.GRACE_SECONDS", 0)
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **ALICE)
         client_id = register(c).json()["client_id"]
@@ -190,6 +192,7 @@ def test_refreshing_rotates_the_token_and_a_reused_one_ends_the_whole_family(cfg
         second = c.post("/oauth/token", data={**form, "refresh_token": first["refresh_token"]}).json()
         assert second["access_token"] != first["access_token"] and second["refresh_token"] != first["refresh_token"]
         assert search(c, second["access_token"]).status_code == 200
+        time.sleep(0.01)
         again = c.post("/oauth/token", data={**form, "refresh_token": first["refresh_token"]})  # the old one, reused
         assert again.json()["error"] == "invalid_grant"
         assert search(c, second["access_token"]).status_code == 401
@@ -358,3 +361,103 @@ def test_cx_login_whoami_and_logout_against_a_gateway(cfg, dist, spec, provider,
         assert search(cli, tokens["access_token"]).status_code == 200  # the earlier access token lives until it expires
         with pytest.raises(SystemExit, match="cx login"):
             login_commands.fresh(cli, "http://elsewhere")
+
+
+def test_a_refresh_retried_at_once_is_not_a_leak_but_a_later_reuse_is(cfg, dist, spec, provider, monkeypatch):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        client_id = register(c).json()["client_id"]
+        first = get_tokens(c, client_id)
+        form = {"grant_type": "refresh_token", "client_id": client_id, "refresh_token": first["refresh_token"]}
+        assert c.post("/oauth/token", data=form).status_code == 200
+        retry = c.post("/oauth/token", data=form)  # the answer was lost on the way, so the app asks again
+        assert retry.status_code == 200 and "access_token" in retry.json()
+        used = table(cfg, "oauth_refresh")
+        key = "used:" + hashlib.sha256(first["refresh_token"].encode()).hexdigest()
+        used.update(key, at=time.time() - 3600)
+        assert c.post("/oauth/token", data=form).json()["error"] == "invalid_grant"  # long after: a leak
+
+
+def test_an_app_that_names_no_scope_gets_search_only_and_a_person_may_allow_fewer(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        client_id = register(c).json()["client_id"]
+        query = authorize_query(client_id, scope="")
+        token, answer = consent(c, query)
+        details = c.get(f"/cx/v1/console/authorize?request={urllib.parse.quote(token)}").json()
+        assert details["scopes"] == ["cx:search"] and details["verified"] is False
+        assert details["registered_at"] > 0
+        first = exchange(c, client_id, code_of(answer)).json()
+        assert first["scope"] == "cx:search"
+        token, _ = consent(c, authorize_query(client_id), decision="deny")
+        wide = authorize_query(client_id, scope="cx:search cx:read cx:write")
+        token, _ = consent(c, wide, decision="deny")
+        more = c.post("/cx/v1/console/authorize", json={"request": token, "decision": "allow", "scopes": ["cx:admin"]},
+                      headers=MARK)
+        assert more.status_code == 400
+        narrow = c.post("/cx/v1/console/authorize", json={"request": token, "decision": "allow", "scopes": ["cx:read"]},
+                        headers=MARK)
+        got = exchange(c, client_id, code_of(narrow)).json()
+        assert got["scope"] == "cx:read"
+        form = {"grant_type": "refresh_token", "client_id": client_id, "refresh_token": got["refresh_token"]}
+        assert c.post("/oauth/token", data={**form, "scope": "cx:read cx:write"}).json()["error"] == "invalid_scope"
+
+
+def test_the_authorization_response_names_the_issuer(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        client_id = register(c).json()["client_id"]
+        _, answer = consent(c, authorize_query(client_id))
+        back = urllib.parse.parse_qs(urllib.parse.urlsplit(answer.json()["redirect"]).query)
+        assert back["iss"] and back["state"] == ["st8"]
+        assert c.get("/.well-known/oauth-authorization-server").json()["authorization_response_iss_parameter_supported"]
+
+
+def test_unused_apps_expire_and_registrations_per_day_are_capped(cfg, dist, spec, provider, monkeypatch):
+    monkeypatch.setattr("contextgw.extensions.oauth.REGISTER_PER_DAY", 3)
+    with client(cfg, dist, spec) as c:
+        ids = [register(c).json()["client_id"] for _ in range(3)]
+        assert register(c).status_code == 503
+        apps = table(cfg, "oauth_clients")
+        apps.update(ids[0], created_at=int(time.time()) - 8 * 86400)  # never used, and a week old
+        assert register(c).status_code == 201
+        assert apps.get(ids[0]) is None
+
+
+def test_a_person_sees_and_revokes_the_apps_they_allowed(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        client_id = register(c).json()["client_id"]
+        tokens = get_tokens(c, client_id)
+        mine = c.get("/cx/v1/me/apps", headers=MARK).json()["apps"]
+        assert [(a["id"], a["scopes"]) for a in mine] == [(client_id, ["cx:search", "cx:read"])]
+        assert search(c, tokens["access_token"]).status_code == 200
+        assert c.delete(f"/cx/v1/me/apps/{client_id}", headers=MARK).status_code == 200
+        assert search(c, tokens["access_token"]).status_code == 401
+        assert c.get("/cx/v1/me/apps", headers=MARK).json()["apps"] == []
+        assert c.delete(f"/cx/v1/me/apps/{client_id}", headers=MARK).status_code == 404
+
+
+def test_a_malformed_consent_answer_is_an_error_not_a_crash(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        for path in ("/cx/v1/console/authorize", "/cx/v1/console/device"):
+            r = c.post(path, content=b"{not json", headers=MARK)
+            assert r.status_code == 400, (path, r.status_code)
+
+
+def test_oauth_steps_are_audited_with_the_app_and_scopes(cfg, dist, spec, provider):
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **ALICE)
+        client_id = register(c).json()["client_id"]
+        tokens = get_tokens(c, client_id)
+        c.post("/oauth/revoke", data={"token": tokens["refresh_token"], "client_id": client_id})
+        c.post("/oauth/revoke", data={"token": "nothing", "client_id": client_id})
+        lines = [json.loads(line) for line in Path(cfg.audit).read_text().splitlines()]
+        by_op = {}
+        for line in lines:
+            by_op.setdefault(line["op"], []).append(line)
+        assert by_op["oauth_register"][0]["client_id"] == client_id
+        assert by_op["oauth_consent"][0]["scopes"] == ["cx:search", "cx:read"] and by_op["oauth_consent"][0]["consent"]
+        assert by_op["oauth_token"][0]["client_id"] == client_id
+        assert [line.get("error") for line in by_op["oauth_revoke"]] == [None, "no_match"]

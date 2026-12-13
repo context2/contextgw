@@ -730,7 +730,7 @@ class Context:
         return content, flags, self.tokens.count(content)
 
     def _audit(self, rid: str, p: Principal, op: str, items: list[dict], error: str | None = None,
-               decisions: list | None = None) -> None:
+               decisions: list | None = None, extra: dict | None = None) -> None:
         """One JSON line per request: who, what, which spaces and documents, and each policy decision."""
         spaces, documents = set(), set()
         for item in items:
@@ -751,6 +751,8 @@ class Context:
             line["flags"] = dict(sorted(flagged.items()))
         if error:
             line["error"] = error
+        if extra:
+            line |= extra
         line |= telemetry.ids()  # the OTel trace this request ran in, when there is one
         with self._lock:
             audit.append(self.cfg.audit, line)
