@@ -61,7 +61,7 @@ export default function MyTokens() {
   return (
     <>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
-        <Section title="My tokens" description="Tokens that are you, for a tool that calls the gateway for you, such as an MCP client. A token can see what you can, or less. It is shown once, when you create it."
+        <Section title="My tokens" description="For tools that call the gateway as you, such as an MCP client. Sees what you see, or less. Shown once."
           actions={<Button leftSection={<Plus size={13} />} onClick={() => setCreating(true)}>New token</Button>}>
           {view.data.tokens.length === 0 ? <Text size="sm" c="dimmed">You have no tokens yet.</Text>
             : <DataTable label="My tokens" columns={columns} rows={view.data.tokens} rowKey={(t) => t.id} />}

@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Anchor, Badge, Button, Chip, Drawer, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
-import { ExternalLink, FileText, Search } from '../icons';
-import { type ReactNode, useMemo, useState } from 'react';
+import { Anchor, Chip, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { Search } from '../icons';
+import { useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
 import { type GraphEdge, type GraphNode, NetworkGraph } from '../ui/NetworkGraph';
 import { EmptyBlock, ErrorBlock, Meta, Page, Section, Summary, matches, useGo } from '../ui';
@@ -22,7 +22,6 @@ export default function GraphPage() {
   useLive(view.refresh);
   const go = useGo();
   const [search, setSearch] = useState('');
-  const [focus, setFocus] = useState<string | null>(null);
   const [mode, setMode] = useState('graph');
   const [shown, setShown] = useState<string[]>(['section', 'entity']);
   const g = view.data;
@@ -39,8 +38,7 @@ export default function GraphPage() {
     const space = spaceOf.get(id);
     if (space) go('spaces', `doc:${space}/${id}`);
   };
-  const DocLink = ({ id }: { id: string }) => <Anchor size="sm" component="button" type="button" onClick={() => setFocus(id)}>{titles.get(id) ?? id}</Anchor>;
-  const focused = focus ? docs.find((d) => d.document_id === focus) : undefined;
+  const DocLink = ({ id }: { id: string }) => <Anchor size="sm" component="button" type="button" onClick={() => open(id)}>{titles.get(id) ?? id}</Anchor>;
   const entities = g?.entities.filter((e) => matches(search, e.entity, ...e.documents.map((d) => titles.get(d)))) ?? [];
 
   const nodes: GraphNode[] = [];
@@ -65,10 +63,10 @@ export default function GraphPage() {
   const matched = search.trim() ? new Set(nodes.filter((n) => matches(search, n.label, n.id.slice(n.kind.length + 1))).map((n) => n.id)) : null;
   const select = (node: GraphNode) => {
     const key = node.id.slice(node.kind.length + 1);
-    if (node.kind === 'document') setFocus(key);
+    if (node.kind === 'document') open(key);
     else if (node.kind === 'space') go('spaces', key);
     else if (node.kind === 'entity') setSearch(key);
-    else setFocus(docs.find((d) => d.sections.some((c) => c.chunk_id === key))?.document_id ?? null);
+    else open(docs.find((d) => d.sections.some((c) => c.chunk_id === key))?.document_id ?? '');
   };
 
   return (
@@ -101,7 +99,7 @@ export default function GraphPage() {
           </Group>
           {mode === 'graph' && (
             <div>
-              <NetworkGraph nodes={nodes} edges={edges} matched={matched} selected={focus ? `document:${focus}` : null} onSelect={select} />
+              <NetworkGraph nodes={nodes} edges={edges} matched={matched} selected={null} onSelect={select} />
               <div className="legend net-legend">
                 {(['space', 'document', 'section', 'entity'] as const).map((k) => (
                   <span key={k}><i className="net-key" data-kind={k} />{k.charAt(0).toUpperCase() + k.slice(1)}</span>
@@ -136,61 +134,6 @@ export default function GraphPage() {
           ))}
         </>
       )}
-      <Drawer opened={!!focused} onClose={() => setFocus(null)} size="md" classNames={{ body: 'side-body', header: 'side-header' }}
-        title={focused && (
-          <span className="dialog-head">
-            <span className="side-mark" aria-hidden="true"><FileText size={18} /></span>
-            <span style={{ minWidth: 0 }}><b>{focused.title || focused.document_id}</b><small className="mono">{focused.document_id}</small></span>
-          </span>
-        )}>
-        {focused && (() => {
-          const links = out(focused.document_id), backlinks = into(focused.document_id), names = entitiesOf(focused.document_id);
-          return (
-            <Stack gap="lg">
-              <Button fullWidth variant="default" rightSection={<ExternalLink size={14} />} onClick={() => open(focused.document_id)}>
-                Open document
-              </Button>
-              <dl className="side-stats">
-                {([['Sections', focused.sections.length], ['Links to', links.length], ['Linked from', backlinks.length], ['Entities', names.length]] as const)
-                  .map(([label, n]) => <div key={label}><dt>{label}</dt><dd className="tabular">{n}</dd></div>)}
-              </dl>
-              <Facet title="Links to" count={links.length} empty="This document links to no other.">
-                {links.map((id) => <li key={id}><DocLink id={id} /></li>)}
-              </Facet>
-              <Facet title="Linked from" count={backlinks.length} empty="No other document links here.">
-                {backlinks.map((id) => <li key={id}><DocLink id={id} /></li>)}
-              </Facet>
-              <Facet title="Entities" count={names.length} empty="No names were found in it." chips>
-                {names.map((e) => (
-                  <Badge key={e} component="button" type="button" color="gray" className="side-entity" onClick={() => { setSearch(e); setFocus(null); }}>{e}</Badge>
-                ))}
-              </Facet>
-              <Facet title="Sections" count={focused.sections.length} empty="No sections.">
-                {focused.sections.map((sec) => (
-                  <li key={sec.chunk_id} className="side-section">
-                    <span className="side-path">
-                      {sec.heading_path.length ? sec.heading_path.map((h, j) => (
-                        <span key={j}>{j > 0 && <i aria-hidden="true">›</i>}{h}</span>
-                      )) : <span className="side-quiet">Untitled</span>}
-                    </span>
-                    <span className="side-tokens tabular">{sec.tokens.toLocaleString()} tokens</span>
-                  </li>
-                ))}
-              </Facet>
-            </Stack>
-          );
-        })()}
-      </Drawer>
     </Page>
-  );
-}
-
-function Facet({ title, count, empty, chips, children }: { title: string; count: number; empty: string; chips?: boolean; children: ReactNode[] }) {
-  return (
-    <section className="side-facet">
-      <h3>{title}<span className="tabular">{count}</span></h3>
-      {children.length === 0 ? <p className="side-quiet">{empty}</p>
-        : chips ? <div className="side-chips">{children}</div> : <ul className="side-list">{children}</ul>}
-    </section>
   );
 }

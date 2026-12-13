@@ -29,6 +29,12 @@ REFRESH_SECONDS = 30 * 86400
 REQUEST_SECONDS = 600
 MAX_CLIENTS = 500
 SCOPES = list(sso.USER_SCOPES)
+DEFAULT_SCOPES = ["cx:search"]  # what an app gets when it names no scope: the least
+UNUSED_DAYS = 7  # an app that never asked for a token is dropped after this
+REGISTER_PER_DAY = 100  # new apps a gateway takes in a day
+GRACE_SECONDS = 20  # a refresh token used twice this close together is a retry, not a leak
+CONSENT_DAYS = 90
+SWEEP_SECONDS = 300
 CHALLENGE = re.compile(r"[A-Za-z0-9_\-]{43,128}")
 CORS = {"Access-Control-Allow-Origin": "*"}  # browser-based MCP clients read the metadata and use these endpoints
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
@@ -75,11 +81,38 @@ def pkce(verifier: str, challenge: str) -> bool:
     return hmac.compare_digest(computed, challenge)
 
 
+_swept = [0.0]
+
+
 def mount(app: FastAPI, ctx: Context, P) -> None:
     """The authorization server's endpoints. They sit beside the console's, which signs the person in."""
     cfg = ctx.cfg
     clients, codes, refresh = table(cfg, "oauth_clients"), table(cfg, "oauth_codes"), table(cfg, "oauth_refresh")
     users, devices = table(cfg, "users"), table(cfg, "oauth_devices")
+    consents = table(cfg, "oauth_consents")
+
+    def record(op: str, who: str | None, client: str = "", scope: list[str] | None = None, error: str | None = None,
+               consent: str | None = None) -> None:
+        """One audit line for an OAuth step the operations do not cover, with the app, scopes and consent."""
+        extra = {k: v for k, v in {"client_id": client, "scopes": scope, "consent": consent}.items() if v}
+        ctx._audit("req_oauth", Principal(who or "unknown"), op, [], error=error, extra=extra)
+
+    async def json_body(r: Request) -> dict:
+        try:
+            body = json.loads(await r.body() or b"{}")
+        except ValueError:
+            return {}
+        return body if isinstance(body, dict) else {}
+
+    def sweep() -> None:
+        """Expired refresh tokens and used markers are dropped, at most every few minutes."""
+        now = time.time()
+        if now - _swept[0] < SWEEP_SECONDS:
+            return
+        _swept[0] = now
+        for key, entry in list(refresh.all().items()):
+            if entry.get("expires_at", 0) < now:
+                refresh.take(key)
 
     def client_of(client_id: str) -> dict | None:
         return BUILTIN.get(client_id) or (clients.get(client_id) if client_id else None)
@@ -107,6 +140,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             "token_endpoint": f"{root}/oauth/token",
             "registration_endpoint": f"{root}/oauth/register", "revocation_endpoint": f"{root}/oauth/revoke",
             "device_authorization_endpoint": f"{root}/oauth/device_authorization",
+            "jwks_uri": f"{root}/.well-known/jwks.json", "authorization_response_iss_parameter_supported": True,
             "response_types_supported": ["code"],
             "grant_types_supported": ["authorization_code", "refresh_token", DEVICE],
             "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"],
@@ -135,11 +169,17 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             return error("invalid_redirect_uri", "give up to five https or loopback http redirect_uris, no fragments")
         if body.get("token_endpoint_auth_method", "none") != "none":
             return error("invalid_client_metadata", "only public clients (token_endpoint_auth_method none) with PKCE")
-        if len(clients.all()) >= MAX_CLIENTS:
+        now = int(time.time())
+        for known_id, known in list(clients.all().items()):  # apps nobody ever signed in through make room
+            if known.get("last_used_at") is None and known["created_at"] < now - UNUSED_DAYS * 86400:
+                clients.take(known_id)
+        kept = clients.all().values()
+        if len(kept) >= MAX_CLIENTS or sum(1 for c in kept if c["created_at"] > now - 86400) >= REGISTER_PER_DAY:
             return error("temporarily_unavailable", "this gateway has registered as many apps as it takes", 503)
         client_id = "client_" + secrets.token_urlsafe(16)
-        clients.put(client_id, {"name": name or "An app", "redirect_uris": uris, "created_at": int(time.time()),
+        clients.put(client_id, {"name": name or "An app", "redirect_uris": uris, "created_at": now,
                                 "last_used_at": None})
+        record("oauth_register", f"client:{client_id}", client_id)
         return JSONResponse({"client_id": client_id, "client_id_issued_at": int(time.time()), "client_name": name,
                              "redirect_uris": uris, "grant_types": ["authorization_code", "refresh_token"],
                              "response_types": ["code"], "token_endpoint_auth_method": "none"},
@@ -162,14 +202,17 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         known = client_of(client_id)
         if not known or not redirect_matches(known["redirect_uris"], redirect_uri):
             return stop("oauth-client")  # never sent on to a redirect URI that was not registered
+        issuer = base(r)
         if response_type != "code":
-            return RedirectResponse(back(redirect_uri, error="unsupported_response_type", state=state), status_code=303)
+            return RedirectResponse(back(redirect_uri, error="unsupported_response_type", state=state, iss=issuer),
+                                    status_code=303)
         if code_challenge_method != "S256" or not CHALLENGE.fullmatch(code_challenge):
-            return RedirectResponse(back(redirect_uri, error="invalid_request", state=state,
+            return RedirectResponse(back(redirect_uri, error="invalid_request", state=state, iss=issuer,
                                          error_description="PKCE with S256 is required"), status_code=303)
-        wanted = scope.split() or SCOPES
+        wanted = scope.split() or DEFAULT_SCOPES
         if not set(wanted) <= set(SCOPES):
-            return RedirectResponse(back(redirect_uri, error="invalid_scope", state=state), status_code=303)
+            return RedirectResponse(back(redirect_uri, error="invalid_scope", state=state, iss=issuer),
+                                    status_code=303)
         found = sso.signed_in(cfg, r)
         if not found:
             query = urllib.parse.urlencode({"response_type": response_type, "client_id": client_id,
@@ -195,24 +238,36 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         if not found or not known:
             return JSONResponse({"detail": "this request has expired; start again from the app"}, status_code=400)
         return {"client_name": known["name"], "redirect_host": urllib.parse.urlsplit(asked["redirect"]).netloc,
-                "scopes": asked["scope"], "person": found[1].get("email") or found[0].agent}
+                "scopes": asked["scope"], "person": found[1].get("email") or found[0].agent,
+                "verified": asked["client"] in BUILTIN, "registered_at": known.get("created_at")}
 
     @app.post("/cx/v1/console/authorize", include_in_schema=False)
     async def consent(r: Request):
         if "x-cx-console" not in r.headers:
             return JSONResponse({"detail": "not from the console"}, status_code=403)
-        body = json.loads(await r.body() or b"{}")
+        body = await json_body(r)
         found, asked = pending_for(r, str(body.get("request", "")))
         known = client_of(asked["client"]) if asked else None
         if not found or not known:
             return JSONResponse({"detail": "this request has expired; start again from the app"}, status_code=400)
+        who, issuer = found[1].get("email") or found[0].agent, base(r)
         if body.get("decision") != "allow":
-            return {"redirect": back(asked["redirect"], error="access_denied", state=asked["state"])}
+            record("oauth_consent", who, asked["client"], asked["scope"], error="denied")
+            return {"redirect": back(asked["redirect"], error="access_denied", state=asked["state"], iss=issuer)}
+        chosen = body.get("scopes", asked["scope"])  # the person may allow fewer scopes than the app asked for
+        if not isinstance(chosen, list) or not chosen or not set(chosen) <= set(asked["scope"]):
+            return JSONResponse({"detail": "choose at least one of the scopes the app asked for"}, status_code=400)
+        chosen = [s for s in asked["scope"] if s in chosen]
+        now = int(time.time())
+        grant = f"{asked['user']}:{asked['client']}"
+        consents.put(grant, {"user": asked["user"], "client": asked["client"], "scope": chosen, "granted_at": now,
+                             "expires_at": now + CONSENT_DAYS * 86400})
+        record("oauth_consent", who, asked["client"], chosen, consent=grant)
         code = secrets.token_urlsafe(32)
         codes.put(digest(code), {"client": asked["client"], "redirect": asked["redirect"],
-                                 "challenge": asked["challenge"], "scope": asked["scope"], "user": asked["user"],
+                                 "challenge": asked["challenge"], "scope": chosen, "user": asked["user"],
                                  "expires_at": time.time() + CODE_SECONDS})
-        return {"redirect": back(asked["redirect"], code=code, state=asked["state"])}
+        return {"redirect": back(asked["redirect"], code=code, state=asked["state"], iss=issuer)}
 
     # Tokens
 
@@ -255,7 +310,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         known = client_of(form.get("client_id", ""))
         if not known or not known.get("device"):
             return error("invalid_client", "this client cannot use a device code", 401)
-        wanted = form.get("scope", "").split() or SCOPES
+        wanted = form.get("scope", "").split() or DEFAULT_SCOPES
         if not set(wanted) <= set(SCOPES):
             return error("invalid_scope", "ask for cx:search, cx:read or cx:write")
         for key, entry in list(devices.all().items()):  # codes nobody answered are dropped as new ones are made
@@ -279,6 +334,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
 
     @app.get("/cx/v1/console/device", include_in_schema=False)
     def device_details(r: Request, user_code: str = ""):
+        if limited(r, "device-verify", 10):
+            return JSONResponse({"detail": "too many codes tried; wait a minute"}, status_code=429)
         found, (_, entry) = sso.signed_in(cfg, r), device_of(user_code)
         if not found or not entry:
             return JSONResponse({"detail": "that code is wrong or has expired; run the command again"}, status_code=400)
@@ -289,12 +346,16 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     async def device_answer(r: Request):
         if "x-cx-console" not in r.headers:
             return JSONResponse({"detail": "not from the console"}, status_code=403)
-        body = json.loads(await r.body() or b"{}")
+        if limited(r, "device-verify", 10):
+            return JSONResponse({"detail": "too many codes tried; wait a minute"}, status_code=429)
+        body = await json_body(r)
         found, (key, entry) = sso.signed_in(cfg, r), device_of(str(body.get("user_code", "")))
         if not found or not entry:
             return JSONResponse({"detail": "that code is wrong or has expired; run the command again"}, status_code=400)
         allowed = body.get("decision") == "allow"
         devices.update(key, status="approved" if allowed else "denied", user=found[1]["user"])
+        record("oauth_device", found[1].get("email") or found[0].agent, entry["client"], entry["scope"],
+               error=None if allowed else "denied")
         return {"status": "approved" if allowed else "denied"}
 
     def device_token(client_id: str, device: str):
@@ -341,24 +402,34 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             person = person_of(made["user"])
             if not person:
                 return error("invalid_grant", "this person cannot sign in")
-            ctx._audit("req_oauth", Principal(person.get("email") or person["sub"]), "oauth_token", [])
+            record("oauth_token", person.get("email") or person["sub"], client_id, made["scope"])
             return JSONResponse(tokens_for(made["user"], person, client_id, made["scope"], secrets.token_hex(8)),
                                 headers={**CORS, "Cache-Control": "no-store"})
         if kind == "refresh_token":
-            key = digest(form.get("refresh_token", ""))
+            sweep()
+            key, now = digest(form.get("refresh_token", "")), time.time()
             used = refresh.get("used:" + key)
-            if used:  # a refresh token seen twice means it leaked: nothing from its family works any more
+            if used and used.get("client") == client_id and now - used.get("at", 0) <= GRACE_SECONDS:
+                held = {k: used[k] for k in ("client", "user", "scope", "family", "expires_at")}  # a retry
+            elif used:  # a refresh token seen twice means it leaked: nothing from its family works any more
                 end_family(used["family"])
+                record("oauth_refresh", None, client_id, error="reuse")
                 return error("invalid_grant", "this refresh token was already used; sign in again")
-            held = refresh.take(key)
-            if not held or held["expires_at"] < time.time() or held["client"] != client_id:
-                return error("invalid_grant", "the refresh token is wrong, expired, or not for this client")
-            refresh.put("used:" + key, {"family": held["family"], "expires_at": held["expires_at"]})
+            else:
+                held = refresh.take(key)
+                if not held or held["expires_at"] < now or held["client"] != client_id:
+                    record("oauth_refresh", None, client_id, error="invalid")
+                    return error("invalid_grant", "the refresh token is wrong, expired, or not for this client")
+                refresh.put("used:" + key, {**held, "at": now})
             person = person_of(held["user"])
             if not person:
                 end_family(held["family"])
                 return error("invalid_grant", "this person cannot sign in")
-            return JSONResponse(tokens_for(held["user"], person, client_id, held["scope"], held["family"]),
+            narrower = form.get("scope", "").split() or held["scope"]  # a refresh may ask for fewer scopes, never more
+            if not set(narrower) <= set(held["scope"]):
+                return error("invalid_scope", "a refresh cannot widen what the person allowed")
+            record("oauth_refresh", person.get("email") or person["sub"], client_id, narrower)
+            return JSONResponse(tokens_for(held["user"], person, client_id, narrower, held["family"]),
                                 headers={**CORS, "Cache-Control": "no-store"})
         if kind == DEVICE:
             return device_token(client_id, form.get("device_code", ""))
@@ -369,13 +440,17 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         form = {k: v[0] for k, v in urllib.parse.parse_qs((await r.body()).decode(errors="replace")).items()}
         secret = form.get("token", "")
         held = refresh.get(digest(secret)) if secret else None
-        if held and held["client"] == form.get("client_id"):
+        client_id, done = form.get("client_id", ""), False
+        if held and held["client"] == client_id:
             end_family(held["family"])
+            done = True
         elif secret.startswith(identity.PREFIX):
             registry = identity.registry(cfg)
             found = registry.by_hash(digest(secret))
-            if found and found[1].get("client") == form.get("client_id"):
+            if found and found[1].get("client") == client_id:
                 identity.revoke(registry, found[0])
+                done = True
+        record("oauth_revoke", f"client:{client_id}", client_id, error=None if done else "no_match")
         return Response(status_code=200, headers=CORS)
 
     # Administration: the apps registered here
@@ -416,3 +491,45 @@ def console_oauth_app_remove(ctx: Context, p, req: AppRef) -> dict:
             renewals.take(key)
     return {"id": req.id, "tokens_ended": ended}
 
+
+
+def _person(ctx: Context, p) -> str | None:
+    """The person this caller is, by their session."""
+    entry = identity.registry(ctx.cfg).get(p.token) if p.token else None
+    return entry.get("user") if entry else None
+
+
+@operation(rq.Empty)
+def console_my_apps(ctx: Context, p, req) -> dict:
+    """The apps the signed-in person has allowed, with the scopes each was given."""
+    ctx.require(p, "me:view")
+    uid, clients = _person(ctx, p), table(ctx.cfg, "oauth_clients")
+    mine = []
+    for entry in table(ctx.cfg, "oauth_consents").all().values():
+        if entry["user"] != uid or entry["expires_at"] < time.time():
+            continue
+        app = clients.get(entry["client"]) or BUILTIN.get(entry["client"])
+        if app:
+            mine.append({"id": entry["client"], "name": app["name"], "scopes": entry["scope"],
+                         "granted_at": entry["granted_at"], "expires_at": entry["expires_at"],
+                         "last_used_at": app.get("last_used_at")})
+    return {"apps": sorted(mine, key=lambda a: a["granted_at"], reverse=True)}
+
+
+@operation(AppRef)
+def console_my_app_revoke(ctx: Context, p, req: AppRef) -> dict:
+    """Take back what an app was allowed: its tokens for this person stop working at once."""
+    ctx.require(p, "me:view")
+    uid = _person(ctx, p)
+    if not uid or table(ctx.cfg, "oauth_consents").take(f"{uid}:{req.id}") is None:
+        raise ContextgwError("not_found", "you have not allowed that app")
+    registry, ended = identity.registry(ctx.cfg), 0
+    for jti, entry in registry.all().items():
+        if entry.get("client") == req.id and entry.get("user") == uid and not entry["revoked_at"]:
+            identity.revoke(registry, jti)
+            ended += 1
+    renewals = table(ctx.cfg, "oauth_refresh")
+    for key, entry in renewals.all().items():
+        if entry.get("client") == req.id and entry.get("user") == uid:
+            renewals.take(key)
+    return {"id": req.id, "tokens_ended": ended}
