@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The phone menu is the desktop rail's own list: the same sections that open and close, the same icons, and a Documentation link, in a drawer that fills the screen height and respects the device's safe area.
+- Creating a space no longer shows Connectors. Add them from the space after it exists.
+- The console fills the visible screen height on phones, below the browser's address bar.
+
 ## [0.7.6] - 2026-12-13
 
 ### Added

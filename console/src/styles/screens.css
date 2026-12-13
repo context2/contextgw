@@ -1,17 +1,16 @@
 /* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
 /* The phone menu, small screens, modules, the Marketplace, side panels and dependencies */
-/* Hamburger menu */
+/* Hamburger menu: the desktop rail's own list in a drawer */
 .menu-button { flex-shrink: 0; border-color: var(--nav-border); background: var(--nav-raised); color: var(--nav-text); }
-.menu-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--nav-border); }
+.menu-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; height: var(--app-topbar); box-sizing: border-box; border-bottom: 1px solid var(--nav-border); }
 .menu-head .logo { color: var(--nav-strong); }
-.menu-drawer { background: var(--nav-bg); color: var(--nav-text); }
-.menu-group { padding: 10px 12px 4px; }
-.menu-group h3 { margin: 6px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nav-heading); }
-.menu-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: var(--radius-card); font-size: 14px; font-weight: 500;
-  color: var(--nav-text); text-decoration: none; }
-.menu-item:hover { background: var(--nav-raised); color: var(--nav-text-hover); text-decoration: none; }
-.menu-item[aria-current='page'] { background: var(--nav-active-bg); color: var(--nav-strong); font-weight: 600; }
-.menu-item[aria-current='page'] svg { color: var(--nav-active-text); }
+.menu-drawer { background: var(--nav-bg) !important; color: var(--nav-text); }
+.menu-body { display: flex; flex-direction: column; height: 100%; }
+.rail-mobile { width: 100%; flex: 1; min-height: 0; padding: 10px 12px; transition: none; }
+.rail-mobile .rail-item { height: 44px; font-size: 14px; }
+.rail-mobile .rail-child { padding-left: 20px; }
+.menu-foot { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--nav-border); }
+.menu-foot .rail-item { height: 44px; font-size: 14px; }
 
 /* Small screens */
 @media (max-width: 900px) {

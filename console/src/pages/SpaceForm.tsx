@@ -202,49 +202,51 @@ export default function SpaceForm({ id }: { id?: string }) {
             </SimpleGrid>
           </Section>
 
-          <Section split title="Connectors" description="External systems this space syncs from. Upload files from the space's Files tab."
-            actions={<Button variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
-            <Stack gap="md">
-              {(inherited.length > 0 || connectors.length > 0) && (
-                <div className="table-wrap">
-                  {inherited.map((s) => {
-                    const keep = (form.inherited ?? []).includes(s.index);
-                    return (
-                      <SourceLine key={`i${s.index}`} type={s.type} target={s.target ?? '—'} note="values.yaml" dim={!keep}
-                        action={keep ? (
-                          <Tooltip label="Disconnect">
-                            <ActionIcon aria-label={`Disconnect ${sourceInfo(s.type).label}`}
-                              onClick={() => set('inherited', (form.inherited ?? []).filter((i) => i !== s.index))}>
+          {id && (
+            <Section split title="Connectors" description="External systems this space syncs from. Upload files from the space's Files tab."
+              actions={<Button variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
+              <Stack gap="md">
+                {(inherited.length > 0 || connectors.length > 0) && (
+                  <div className="table-wrap">
+                    {inherited.map((s) => {
+                      const keep = (form.inherited ?? []).includes(s.index);
+                      return (
+                        <SourceLine key={`i${s.index}`} type={s.type} target={s.target ?? '—'} note="values.yaml" dim={!keep}
+                          action={keep ? (
+                            <Tooltip label="Disconnect">
+                              <ActionIcon aria-label={`Disconnect ${sourceInfo(s.type).label}`}
+                                onClick={() => set('inherited', (form.inherited ?? []).filter((i) => i !== s.index))}>
+                                <Trash size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          ) : (
+                            <Button variant="default" onClick={() => set('inherited', [...(form.inherited ?? []), s.index])}>
+                              Reconnect
+                            </Button>
+                          )} />
+                      );
+                    })}
+                    {connectors.map(({ s, i }) => (
+                      <SourceLine key={`c${i}`} type={s.type} target={sourceSummary(s)}
+                        action={(
+                          <Tooltip label="Remove">
+                            <ActionIcon aria-label={`Remove ${sourceInfo(s.type).label}`}
+                              onClick={() => set('sources', form.sources.filter((_, j) => j !== i))}>
                               <Trash size={14} />
                             </ActionIcon>
                           </Tooltip>
-                        ) : (
-                          <Button variant="default" onClick={() => set('inherited', [...(form.inherited ?? []), s.index])}>
-                            Reconnect
-                          </Button>
                         )} />
-                    );
-                  })}
-                  {connectors.map(({ s, i }) => (
-                    <SourceLine key={`c${i}`} type={s.type} target={sourceSummary(s)}
-                      action={(
-                        <Tooltip label="Remove">
-                          <ActionIcon aria-label={`Remove ${sourceInfo(s.type).label}`}
-                            onClick={() => set('sources', form.sources.filter((_, j) => j !== i))}>
-                            <Trash size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                      )} />
-                  ))}
-                </div>
-              )}
-              {!adding && inherited.length === 0 && connectors.length === 0 && (
-                <Text size="sm" c="dimmed">None. Documents can still arrive from uploads or from agents and events that push them.</Text>
-              )}
-              <AddSource open={adding} onClose={() => setAdding(false)}
-                onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
-            </Stack>
-          </Section>
+                    ))}
+                  </div>
+                )}
+                {!adding && inherited.length === 0 && connectors.length === 0 && (
+                  <Text size="sm" c="dimmed">None. Documents can still arrive from uploads or from agents and events that push them.</Text>
+                )}
+                <AddSource open={adding} onClose={() => setAdding(false)}
+                  onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
+              </Stack>
+            </Section>
+          )}
           </div>
 
           <Group gap={8}>

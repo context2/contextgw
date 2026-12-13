@@ -35,25 +35,12 @@
 .main { border-left-color: var(--grid-line); }
 
 
-/* The phone menu, in the console's own look: the page's colour, bracketed group names in mono, rows a thumb tall with the page you are on marked by the accent bar, and a hairline between groups */
-.menu-drawer { background: var(--app-surface) !important; }
-.menu-head { height: var(--app-topbar); box-sizing: border-box; padding: 0 12px 0 16px; border-bottom: 1px solid var(--grid-line); }
-.menu-group { padding: 10px 8px 8px; }
-.menu-group + .menu-group { border-top: 1px solid var(--grid-line); }
-.menu-group h3 { margin: 4px 10px 6px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; font-weight: 500; letter-spacing: 0.12em; }
-.menu-item { position: relative; height: 44px; padding: 0 12px; border-radius: 8px; }
-.menu-item svg { width: 19px; height: 19px; flex-shrink: 0; }
-.menu-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); }
-.menu-item[aria-current='page']::before {
-  content: ''; position: absolute; left: -8px; top: 11px; bottom: 11px; width: 2px; border-radius: 0 2px 2px 0;
-  background: linear-gradient(var(--pi-from), var(--pi-to)); }
 .menu-button { border-radius: 8px !important; border: 1px solid var(--grid-line) !important; background: transparent !important; }
 
 /* Touch screens: the top bar's buttons and menu rows reach 40px */
 @media (max-width: 900px) {
   .topbar .mantine-ActionIcon-root, .search-trigger, .account, .menu-button { width: 40px; height: 40px; min-width: 40px; }
   .account { width: auto; }
-  .menu-item { min-height: 44px; }
   .mantine-SegmentedControl-label { padding-block: 7px; }
 }
 

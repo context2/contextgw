@@ -35,7 +35,10 @@ export function RailToggle({ wide, onToggle }: { wide: boolean; onToggle: () => 
   );
 }
 
-export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; wide: boolean; onGo: (page: string) => void }) {
+interface NavProps { groups: NavGroup[]; pages: NavPage[]; active: string; wide: boolean; onGo: (page: string) => void }
+
+// The sections and pages, one list for the desktop rail and the phone menu, so the two never drift apart
+function NavItems(props: NavProps) {
   const [closed, setClosed] = useState<string[]>(() => JSON.parse(localStorage.getItem(OPEN) ?? '[]'));
   const toggle = (id: string) => setClosed((now) => {
     const next = now.includes(id) ? now.filter((g) => g !== id) : [...now, id];
@@ -56,28 +59,34 @@ export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: s
   );
   const shown = props.groups.map((g) => ({ g, pages: props.pages.filter((p) => p.group === g.id) })).filter((x) => x.pages.length > 0);
   return (
+    <div className="rail-list">
+      {shown.map(({ g, pages }) => {
+        if (!g.label || !props.wide) return <div key={g.id} className={g.label ? 'rail-flat' : 'rail-top'}>{pages.map((p) => item(p))}</div>;
+        const open = !closed.includes(g.id) || pages.some((p) => p.id === props.active);
+        return (
+          <div key={g.id} className="rail-section" role="group" aria-label={g.label}>
+            <button type="button" className="rail-item rail-parent" aria-expanded={open} onClick={() => toggle(g.id)}>
+              <RailIcon name={SECTION_ICON[g.id] ?? 'overview'} /><span>{g.label}</span>
+              <ChevronDown size={14} className="rail-caret" />
+            </button>
+            {open && <div className="rail-children">{pages.map((p) => item(p, true))}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Sidebar(props: NavProps) {
+  return (
     <nav className="rail" data-wide={props.wide || undefined} aria-label="Console">
-      <div className="rail-list">
-        {shown.map(({ g, pages }) => {
-          if (!g.label || !props.wide) return <div key={g.id} className={g.label ? 'rail-flat' : 'rail-top'}>{pages.map((p) => item(p))}</div>;
-          const open = !closed.includes(g.id) || pages.some((p) => p.id === props.active);
-          return (
-            <div key={g.id} className="rail-section" role="group" aria-label={g.label}>
-              <button type="button" className="rail-item rail-parent" aria-expanded={open} onClick={() => toggle(g.id)}>
-                <RailIcon name={SECTION_ICON[g.id] ?? 'overview'} /><span>{g.label}</span>
-                <ChevronDown size={14} className="rail-caret" />
-              </button>
-              {open && <div className="rail-children">{pages.map((p) => item(p, true))}</div>}
-            </div>
-          );
-        })}
-      </div>
+      <NavItems {...props} />
     </nav>
   );
 }
 
-// On a small screen the rail is a hamburger menu: one drawer with every section and its pages.
-export function MobileMenu(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
+// On a small screen the rail is a hamburger menu: the same sections and pages as the desktop rail, in a drawer.
+export function MobileMenu(props: Omit<NavProps, 'wide'>) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -85,21 +94,14 @@ export function MobileMenu(props: { groups: NavGroup[]; pages: NavPage[]; active
         <Menu2 size={20} />
       </ActionIcon>
       <Drawer opened={open} onClose={() => setOpen(false)} position="left" size="min(320px, 88vw)" padding={0} withCloseButton={false}
-        classNames={{ content: 'menu-drawer' }}>
-        <nav aria-label="Console">
-          <div className="menu-head"><Logo size={24} /><ActionIcon variant="subtle" aria-label="Close the menu" onClick={() => setOpen(false)}><X size={18} /></ActionIcon></div>
-          {props.groups.map((g) => (
-            <div key={g.id} role="group" aria-label={g.label || 'Home'} className="menu-group">
-              {g.label && <h3>{g.label}</h3>}
-              {props.pages.filter((p) => p.group === g.id).map((p) => (
-                <a key={p.id} href={routeHref(p.id)} className="menu-item" aria-current={props.active === p.id ? 'page' : undefined}
-                  onClick={(e) => { e.preventDefault(); setOpen(false); props.onGo(p.id); }}>
-                  {p.icon}{p.label}
-                </a>
-              ))}
-            </div>
-          ))}
+        classNames={{ content: 'menu-drawer', body: 'menu-body' }}>
+        <div className="menu-head"><Logo size={24} /><ActionIcon variant="subtle" aria-label="Close the menu" onClick={() => setOpen(false)}><X size={18} /></ActionIcon></div>
+        <nav className="rail rail-mobile" data-wide aria-label="Console">
+          <NavItems {...props} wide onGo={(page) => { setOpen(false); props.onGo(page); }} />
         </nav>
+        <div className="menu-foot">
+          <a className="rail-item" href={DOCS_URL} target="_blank" rel="noreferrer"><RailIcon name="docs" size={18} /><span>Documentation</span></a>
+        </div>
       </Drawer>
     </>
   );
