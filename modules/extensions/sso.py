@@ -91,9 +91,9 @@ def listed(value) -> list[str]:
     return [v for v in (value or []) if isinstance(v, str) and v]
 
 
-GATEWAY_ROLES = {f"{prefix}{name}": name for prefix in ("group:", "role:")
-                 for name in roles_.ROLES if name != roles_.MEMBER}
-# a provider role named like a gateway role gives that role, and is not a group of its own
+GATEWAY_ROLES = {f"{prefix}{name}": roles_.normal(name) for prefix in ("group:", "role:")
+                 for name in (*roles_.ROLES, *roles_.ALIASES) if roles_.normal(name) != roles_.MEMBER}
+# a provider role named admin or developer (or owner, an admin) gives that role, and is not a group of its own
 
 
 def group(name: str) -> str:
@@ -406,7 +406,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             audit("console_link", "unknown", "unauthenticated")
             return stop("denied", "link")
         ttl = SESSION
-        session_token = session(ctx, entry["subject"], [], roles_.OWNER, ttl, {"via": "console-link"})
+        session_token = session(ctx, entry["subject"], [], roles_.ADMIN, ttl, {"via": "console-link"})
         audit("console_link", entry["subject"])
         out = RedirectResponse("/console/", status_code=303)
         cookie(out, r, session_token, ttl)

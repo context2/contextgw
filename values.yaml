@@ -91,9 +91,6 @@ llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table a
 console:
   enabled: true
 
-orgs:  # optional: organizations beside root; a space or token without one is in root
-  acme: {name: Acme}
-
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; group:<name> matches a person's SSO role
   engineering:
     name: Engineering
@@ -101,7 +98,6 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; 
     read: [group:engineering, agent:dev-assistant]
     write: [group:engineering]
     path: examples/knowledge/engineering  # folder synced by the files connector
-    # org: acme  # without it the space is in root
     # chunker: headings  # headings | whole | code | {type: headings, max_chars: 1600, overlap: 200}
     # trust: internal  # internal | external | public
     # guardrails: []  # added for this space, after the gateway's chain
@@ -120,9 +116,3 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; 
     description: Budgets and forecasts
     read: [group:finance]
     write: [group:finance]
-  acme-handbook:
-    name: Acme handbook
-    description: Acme's own policies and runbooks
-    org: acme
-    read: [group:acme]
-    write: [group:acme]

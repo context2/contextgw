@@ -4,25 +4,25 @@ title: Connectors
 
 A connector pulls documents from a source system into a space, each with an access list: the source's own permissions where it has them, otherwise the connector's `acl` option, otherwise everyone who can read the space.
 
-| Type | Source | Module |
-|---|---|---|
-| `files` | A local folder (the `path:` shorthand) | built in |
-| `upload` | Files uploaded in the console | built in |
-| `github`, `github-issues` | Files, and issues, pull requests and discussions, from a GitHub repository | `github` |
-| `confluence` | Pages from a Confluence space | `confluence` |
-| `gitlab` | Files from a GitLab project | `gitlab` |
-| `jira` | Jira Cloud issues | `jira` |
-| `notion` | Pages shared with a Notion integration | `notion` |
-| `slack` | Public Slack channels | `slack` |
-| `sitemap` | Pages listed in a sitemap | `sitemap` |
-| `json` | Any JSON API, mapped with JSONPath | `json-api` |
-| `sharepoint` | Files in SharePoint or OneDrive, with their permissions | `sharepoint` |
-| `google-drive` | Files in Google Drive, with their permissions | `google-drive` |
-| `s3` | Objects in S3, R2, MinIO or Cloud Storage | `s3` |
-| `zendesk` | Help Center articles, with their user segments | `zendesk` |
-| `servicenow` | Knowledge articles, with their user criteria | `servicenow` |
+| Type | Source |
+|---|---|
+| `files` | A local folder (the `path:` shorthand) |
+| `upload` | Files uploaded in the console |
+| `github`, `github-issues` | Files, and issues, pull requests and discussions, from a GitHub repository |
+| `confluence` | Pages from a Confluence space |
+| `gitlab` | Files from a GitLab project |
+| `jira` | Jira Cloud issues |
+| `notion` | Pages shared with a Notion integration |
+| `slack` | Public Slack channels |
+| `sitemap` | Pages listed in a sitemap |
+| `json` | Any JSON API, mapped with JSONPath |
+| `sharepoint` | Files in SharePoint or OneDrive, with their permissions |
+| `google-drive` | Files in Google Drive, with their permissions |
+| `s3` | Objects in S3, R2, MinIO or Cloud Storage |
+| `zendesk` | Help Center articles, with their user segments |
+| the connectors under [More connectors](#more-connectors) | Wikis, forums, tickets, chat, mail, meetings, CRMs and file storage |
 
-Only local folders and console uploads are part of cx. Every other connector is a marketplace module: install it from the console's **Marketplace** page, or with pip from your marketplace's index (see [Optional modules](../installation/optional-modules.md#install-update-and-uninstall)), then restart. A space that names a connector whose module is not installed logs which module to install and treats that source as failed, so nothing it indexed before is removed and the space's other sources still sync.
+Every connector is built in: there is nothing to install.
 
 Any importable `package.module:Class` also works. See [Plugins](../developers/plugins.md).
 
@@ -133,7 +133,7 @@ Use `acl: {read: [group:name]}` on a connector to narrow it.
 
 ## Source permissions
 
-`confluence`, `sharepoint`, `google-drive`, `zendesk` and `servicenow` copy who may read each document from the source. A grant is kept only if it can be expressed as a cx grant (`group:<name>`, `user:<id>` or `*`). When none of a document's permissions can be mapped, the document is skipped and a warning is logged. It is never indexed as readable by everyone in the space. Copied permissions are as fresh as the last sync, so use a short `sync_interval` or a [webhook](#re-sync-on-a-webhook) for sources whose sharing changes often.
+`confluence`, `sharepoint`, `google-drive` and `zendesk` copy who may read each document from the source. A grant is kept only if it can be expressed as a cx grant (`group:<name>`, `user:<id>` or `*`). When none of a document's permissions can be mapped, the document is skipped and a warning is logged. It is never indexed as readable by everyone in the space. Copied permissions are as fresh as the last sync, so use a short `sync_interval` or a [webhook](#re-sync-on-a-webhook) for sources whose sharing changes often.
 
 The space's own grants still apply on top: a caller needs the space grant and one of the document's grants.
 
@@ -227,20 +227,6 @@ connectors:
 
 Published articles are read; drafts are skipped. An article visible to everyone gets the space's readers. An article limited to user segments gets the grants that `segments` maps them to, by segment id or name, and an article none of whose segments are mapped is skipped. `locale` limits the articles to one language.
 
-## ServiceNow Knowledge
-
-```yaml
-connectors:
-  - type: servicenow
-    base_url: https://acme.service-now.com
-    user: docs-bot
-    password: env:SERVICENOW_PASSWORD   # or token: for OAuth
-    knowledge_base: a7e8f3c2db...       # optional sys_id; every knowledge base by default
-    criteria: {"IT staff": group:it, "HR": [group:hr]}
-```
-
-Published articles are read. Their "can read" user criteria, or the knowledge base's when the article has none, become grants through `criteria`, by user criteria sys_id or name. An article with no criteria at either level gets the space's readers. An article whose criteria are not mapped, or that has any "cannot read" criteria, is skipped, because cx cannot express a denial. The account needs read access to `kb_knowledge`, `kb_uc_can_read_mtom`, `kb_uc_cannot_read_mtom` and `user_criteria`.
-
 ## GitHub issues, pull requests and discussions
 
 ```yaml
@@ -328,3 +314,60 @@ NATS messages carry no caller token. Anyone allowed to publish to `cx.ingest` ca
 :::
 
 The connection retries in the background. Search keeps working while NATS is down, and events resume when it returns.
+
+## More connectors
+
+These connectors read from one service each. They are built in and take the same `acl` option as the others, and
+none copies the source's own permissions: every document is readable by the space's readers, or by the grants in
+`acl`. They were tested against recorded answers, not against the live services, so try one against a small source
+before you rely on it. Write secrets as `env:NAME` references.
+
+```yaml
+connectors:
+  - type: linear
+    token: env:LINEAR_TOKEN
+    team: 5f0c...                # optional
+    acl: {read: [group:engineering]}
+```
+
+| Type | Reads | Settings |
+|---|---|---|
+| `bookstack` | Pages | `base_url`, `token_id`, `token_secret` |
+| `outline` | Documents | `token`, `base_url` (`https://app.getoutline.com`) |
+| `mediawiki` | Pages, all or by category | `base_url`, `categories`, `pages`, `namespace` (`0`) |
+| `wikipedia` | Articles | `language` (`en`), `categories` or `pages` |
+| `discourse` | Topics and their posts | `base_url`, `api_key`, `api_username` (`system`) |
+| `canvas` | Course pages | `base_url`, `token`, `courses` |
+| `guru` | Cards | `user`, `token` |
+| `linear` | Issues | `token`, `team` |
+| `asana` | Tasks | `token`, `projects` or `workspace` |
+| `clickup` | Tasks | `token`, `lists` |
+| `freshdesk` | Published articles, and tickets with `tickets: true` | `domain`, `api_key` |
+| `testrail` | Test cases | `base_url`, `user`, `token`, `projects` |
+| `youtrack` | Issues | `base_url`, `token`, `query` |
+| `productboard` | Features | `token` |
+| `airtable` | Records | `token`, `base`, `tables`, `title_field` (`Name`) |
+| `xenforo` | Threads and posts | `base_url`, `api_key`, `api_user` |
+| `zulip` | Stream messages, one document per topic | `base_url`, `email`, `api_key`, `streams` |
+| `discord` | Channel messages, one document per day | `token` (a bot), `channels`, `max_messages` (`2000`) |
+| `teams` | Channel messages, one document per day | `team`, `channels`, and `tenant`, `client_id`, `client_secret` or `token` |
+| `outlook` | A mailbox folder | `user`, `folder` (`inbox`), `since`, `max_messages`, and the Microsoft sign-in settings |
+| `gmail` | A mailbox, narrowed by a Gmail search | `user` (`me`), `query`, `credentials` (a service account with delegation) or `token`, `max_messages` |
+| `email` | An IMAP folder | `host`, `user`, `password`, `folder` (`INBOX`), `port` (`993`), `ssl`, `max_messages` (`500`) |
+| `zoom` | Cloud recording transcripts | `account_id`, `client_id`, `client_secret`, `user` (`me`), `from_date` |
+| `fireflies` | Meeting transcripts | `token` |
+| `gong` | Call transcripts | `access_key`, `access_secret`, `from_date` |
+| `hubspot` | Tickets and notes, or companies, deals, contacts | `token`, `objects` (`[tickets, notes]`) |
+| `salesforce` | Cases and Knowledge articles, or the objects you map | `instance_url`, `token` or `client_id` and `client_secret`, `objects` |
+| `bitbucket` | Files of a Bitbucket Cloud repository | `repo`, `token` (and `user` for an app password), `path`, `ref` (`main`) |
+| `braintrust` | Dataset records | `token`, `project`, `datasets` |
+| `web` | Pages reached by following links from a start page, on its own host and path | `url`, `max_pages` (`200`), `include` |
+| `dropbox` | Files | `token`, `path` |
+| `box` | Files | `token`, `folder` (`0`, the whole account) |
+| `egnyte` | Files | `domain`, `token`, `path` (`/Shared`) |
+| `onedrive` | Files in one person's OneDrive or a drive, with their permissions | `user` or `drive`, and the SharePoint sign-in settings |
+| `google-storage` | Objects in a Cloud Storage bucket, with an HMAC key | `bucket`, `access_key`, `secret_key`, `prefix` |
+| `r2` | Objects in a Cloudflare R2 bucket | `account_id`, `bucket`, `access_key`, `secret_key`, `prefix` |
+| `oracle-storage` | Objects in an Oracle Cloud Storage bucket | `namespace`, `region`, `bucket`, `access_key`, `secret_key`, `prefix` |
+
+ServiceNow has no connector of its own. Point a `json` connector at its Table API.

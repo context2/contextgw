@@ -6,7 +6,7 @@ from fastapi import Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from contextgw.core.config import Config
-from contextgw.guardrails.identity import authenticate, select_org
+from contextgw.guardrails.identity import authenticate
 
 
 def caller(cfg: Config) -> Any:
@@ -14,7 +14,6 @@ def caller(cfg: Config) -> Any:
     bearer = HTTPBearer(auto_error=False)
 
     def who(request: Request, cred: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]):
-        p = authenticate(f"Bearer {cred.credentials}" if cred else None, cfg, request.client and request.client.host)
-        return select_org(p, cfg, request.headers.get("x-cx-org"))
+        return authenticate(f"Bearer {cred.credentials}" if cred else None, cfg, request.client and request.client.host)
 
     return Annotated[Any, Security(who)]

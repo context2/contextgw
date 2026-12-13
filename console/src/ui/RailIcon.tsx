@@ -1,23 +1,26 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The rail's and header's icons, from Phosphor, in the text color; the CSS gives the current item <RailGradient />.
-import type { Icon } from '@phosphor-icons/react';
-import {
-  AppWindow, Books, Brain, Buildings, ClipboardText, Cube, Gauge, GearSix, Graph, Key, Moon, PlugsConnected, Robot, ShieldCheck, SlidersHorizontal,
-  SquaresFour, Storefront, Sun, TerminalWindow, TreeStructure, UserCircle, UsersThree, BookOpenText,
-} from '@phosphor-icons/react';
+// The rail's and header's icons: Auth0's identicons (identicons.dev) for pages and sections, Phosphor for the theme toggle.
+import { Moon, Sun } from '@phosphor-icons/react';
+import { Identicon } from './Identicon';
 
-const ART: Record<string, Icon> = {
-  overview: SquaresFour, spaces: Books, graph: Graph, connect: PlugsConnected, agents: Robot, search: TerminalWindow, guardrails: ShieldCheck,
-  access: Key, audit: ClipboardText, traces: TreeStructure, quality: Gauge, marketplace: Storefront, models: Cube, settings: GearSix,
-  docs: BookOpenText, moon: Moon, sun: Sun, organizations: Buildings, users: UsersThree, apps: AppWindow, mine: UserCircle, memories: Brain,
-  runtime: SlidersHorizontal,
+// A page or section id to the identicon that stands for it
+const ART: Record<string, string> = {
+  overview: 'dashboard', spaces: 'database', graph: 'pipeline-a', connect: 'api', agents: 'bot-detection', search: 'cli-script',
+  guardrails: 'security', access: 'credential-user', audit: 'logs', traces: 'activity', quality: 'efficiency',
+  marketplace: 'integrations-marketplace', models: 'extensions', settings: 'settings', docs: 'getting-started',
+  users: 'users', apps: 'applications', mine: 'user', memories: 'attributes', runtime: 'advanced-options',
+  'section-knowledge': 'enterprise-directory', 'section-agents': 'api-related', 'section-security': 'multifactor', 'section-observe': 'monitoring', 'section-system': 'server',
 };
 
 export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
-  const Glyph = ART[name] ?? SquaresFour;
-  return <Glyph className="rail-icon" size={size} weight="regular" aria-hidden="true" />;
+  if (name === 'moon' || name === 'sun') {
+    const Glyph = name === 'moon' ? Moon : Sun;
+    return <Glyph className="rail-icon" size={size} weight="regular" aria-hidden="true" />;
+  }
+  return <Identicon className="rail-icon" name={ART[name] ?? 'dashboard'} size={size} />;
 }
 
+// The gradient other drawings in the console (the dependency map) paint their lines with
 export function RailGradient() {
   return (
     <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>

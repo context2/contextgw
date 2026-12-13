@@ -91,7 +91,7 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 | Plug point | Default | Built-in options | Extra |
 |---|---|---|---|
 | Storage | PostgreSQL and Qdrant, always | none | none |
-| Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow`, `json`, `upload` (console) | none |
+| Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `json`, `upload` (console), and about 35 more (see [Connectors](../userguide/connectors.md)) | none |
 | Parsers | by content type | `markdown`, `text`, `html`, `csv`, `pdf`, `docx`, `docling-serve`, `docling` | `documents` (`pdf`, `docx`), `docling` |
 | Chunker (per space) | `headings` | `whole`, `code` | none |
 | Embedder | `auto` | `onnx`, any sentence-transformers model | `onnx`, `vector` |

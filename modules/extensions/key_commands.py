@@ -26,7 +26,7 @@ def build(state: dict) -> typer.Typer:
         """A key change goes in the audit log, beside the requests the gateway serves."""
         audit.append(state["cfg"].audit, {
             "ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "request_id": request_id(), "agent": "cx",
-            "user": os.environ.get("USER"), "op": op, "org": None, "spaces": [], "document_ids": [], "kid": kid})
+            "user": os.environ.get("USER"), "op": op, "spaces": [], "document_ids": [], "kid": kid})
 
     @group.command("list")
     def show():

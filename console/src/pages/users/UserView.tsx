@@ -74,7 +74,7 @@ export default function UserView({ id }: { id: string }) {
       )}
       {p && tab === 'role' && (
         <Section title="Role" description="Roles come from your identity provider. Change them there; they apply the next time this person signs in.">
-          <Row label="Gateway role" hint="From the provider role named owner, admin or developer; everyone else is a member">
+          <Row label="Gateway role" hint="From the provider role named admin or developer; everyone else is a member">
             <Badge color="gray" variant="light">{roleLabel(p)}</Badge>
           </Row>
           <Row label="Provider roles"><Grants value={p.roles} empty="None" /></Row>

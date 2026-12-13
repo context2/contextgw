@@ -1,8 +1,5 @@
 # contextgw configuration: keys left out take their defaults, see https://contextgw.cxt2.xyz/docs/reference/configuration
 
-orgs:  # optional: organizations beside root; a space or token without one is in root
-  # acme: {name: Acme}
-
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | "*"
   engineering:
     name: Engineering

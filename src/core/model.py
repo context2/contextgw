@@ -9,7 +9,6 @@ from uuid import uuid4
 
 VERSION = "0.7.0"  # this product
 ISO = "%Y-%m-%dT%H:%M:%SZ"  # timestamp format of stored metadata, always UTC
-ROOT = "root"  # the organization every space and token belongs to unless it names another
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503}
@@ -45,10 +44,9 @@ class Principal:
     user: str | None = None
     groups: tuple[str, ...] = ()
     scopes: tuple[str, ...] = ()  # cx:* token scopes; none means no operation limit
-    org: str | None = None  # the organization the token names; an admin may pick one per request, else sees them all
     token: str | None = None  # the id of the token issued here that this request carries
     rate: int | None = None  # that token's own requests per minute; none uses the gateway's token limit
-    role: str | None = None  # the gateway role the token carries: admin or user; none is neither
+    role: str | None = None  # the gateway role the token carries: admin, developer or member
 
     def sets(self) -> list[list[str]]:
         """Grant sets that must all match; with a user, access is agent ∩ user."""

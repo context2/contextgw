@@ -14,7 +14,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import Config
-from contextgw.core.model import ROOT, ContextgwError
+from contextgw.core.model import ContextgwError
 from contextgw.db.models import configure
 from contextgw.extensions import telemetry
 from contextgw.extensions.console_spaces import read_file, save_setting
@@ -129,7 +129,7 @@ def console_sync(ctx: Context, p, req: SyncNow) -> dict:
     ctx.require(p, "spaces:manage")
     if req.space_id:
         ctx.space(p, req.space_id)
-    spaces = [req.space_id] if req.space_id else list(ctx.spaces_of(p)) if ctx.org(p) else None
+    spaces = [req.space_id] if req.space_id else None
     threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": spaces}, daemon=True).start()
     return {"accepted": True, "force": req.force,  # the audit record lists the spaces from `spaces`
             "spaces": [{"space_id": sid} for sid in spaces or ctx.cfg.spaces]}
@@ -171,12 +171,12 @@ def _owner(chunk) -> list:
     return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user]
 
 
-def _seen_agents(ctx: Context, org: str | None = None, limit: int = 5000) -> set[str]:
-    """Agents in the newest audit records, only those of one organization when given."""
+def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
+    """Agents in the newest audit records."""
     agents = set()
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
         agent = record.get("agent")
-        if agent and (not org or record.get("org", ROOT) == org):
+        if agent:
             agents.add(agent)
     return agents
 
@@ -185,13 +185,11 @@ def _seen_agents(ctx: Context, org: str | None = None, limit: int = 5000) -> set
 def console_agents(ctx: Context, p, req) -> dict:
     """Every agent seen calling or holding memories, with its daily token usage and its memories by user."""
     ctx.require(p, "agents:view")
-    org = ctx.org(p)
-    seen = _seen_agents(ctx, org)
+    seen = _seen_agents(ctx)
     held: dict[tuple, list] = {}
     for chunk in ctx.store.chunks([memory.SPACE], []):
         owner = _owner(chunk)
-        if not org or owner[0] in seen:  # memories carry no organization: they follow the agent that holds them
-            held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
+        held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
     agents = seen | {agent for agent, _ in held}
     out = []
     for agent in sorted(agents):

@@ -116,16 +116,16 @@ def test_modules_install_only_from_the_image(cfg, dist, admin, monkeypatch, tmp_
     with app_for(cfg, dist, console_allow_install=True) as c:
         view = c.get(f"{BASE}/modules", headers=admin).json()
         presidio = c.post(f"{BASE}/modules/install", json={"extra": "presidio"}, headers=admin)
-        sharepoint = c.post(f"{BASE}/modules/install", json={"extra": "sharepoint"}, headers=admin)
+        onnx = c.post(f"{BASE}/modules/install", json={"extra": "onnx"}, headers=admin)
         unknown = c.post(f"{BASE}/modules/install", json={"extra": "evil; rm -rf /"}, headers=admin)
         bundle = c.post(f"{BASE}/modules/install", json={"extra": "all"}, headers=admin)
     assert presidio.status_code == 400 and "holds no modules" in presidio.json()["detail"]
-    assert sharepoint.status_code == 400 and calls == []
+    assert onnx.status_code == 400 and calls == []
     assert unknown.status_code == 404 and bundle.status_code == 404
-    row = next(x for x in view["extras"] if x["name"] == "sharepoint")
-    assert row["title"] == "SharePoint and OneDrive" and row["enables"] == ["connector: sharepoint"] and row["code"]
+    row = next(x for x in view["extras"] if x["name"] == "onnx")
+    assert row["title"] == "Small Models" and row["enables"]
     parts = {(m["kind"], m["name"]): m for m in view["modules"]}
-    assert parts[("connector", "sharepoint")]["extra"] == "sharepoint"
+    assert parts[("connector", "sharepoint")]["extra"] is None  # every connector ships with the gateway
     assert parts[("connector", "files")]["extra"] is None  # local folders stay in contextgw
 
 

@@ -68,7 +68,6 @@
 .menu-item[aria-current='page']::before {
   content: ''; position: absolute; left: -8px; top: 11px; bottom: 11px; width: 2px; border-radius: 0 2px 2px 0;
   background: linear-gradient(var(--pi-from), var(--pi-to)); }
-.menu-item[aria-current='page'] .rail-icon { fill: url(#rail-gradient); }
 .menu-button { border-radius: 8px !important; border: 1px solid var(--grid-line) !important; background: transparent !important; }
 
 /* Touch screens: the top bar's buttons and menu rows reach 40px */

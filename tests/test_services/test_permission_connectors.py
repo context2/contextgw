@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""SharePoint, Google Drive, S3, Zendesk, ServiceNow and GitHub issues connectors against stand-in APIs."""
+"""SharePoint, Google Drive, S3, Zendesk and GitHub issues connectors against stand-in APIs."""
 import time
 import urllib.parse
 from datetime import UTC, datetime
@@ -9,15 +9,14 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from contextgw.connectors.github import GitHubIssuesConnector
+from contextgw.connectors.google_drive import GoogleDriveConnector
+from contextgw.connectors.s3 import S3Connector, sign
+from contextgw.connectors.sharepoint import SharePointConnector
+from contextgw.connectors.zendesk import ZendeskConnector
 from contextgw.core import plugins
 from contextgw.core.model import Principal
 from contextgw.providers.base import PUBLIC, source_acl
-from modules.github import GitHubIssuesConnector
-from modules.google_drive import GoogleDriveConnector
-from modules.s3 import S3Connector, sign
-from modules.servicenow import ServiceNowConnector
-from modules.sharepoint import SharePointConnector
-from modules.zendesk import ZendeskConnector
 
 from ..test_security.conftest import make_context
 
@@ -46,7 +45,7 @@ def routes(connector, monkeypatch, table: dict, posts: dict | None = None):
 
 
 def test_every_connector_is_built_in():
-    for name in ("sharepoint", "google-drive", "s3", "zendesk", "servicenow", "github-issues"):
+    for name in ("sharepoint", "google-drive", "s3", "zendesk", "github-issues"):
         assert name in plugins.BUILTIN["connector"]
 
 
@@ -258,7 +257,7 @@ def test_s3_encodes_a_prefix_as_it_signs_it(monkeypatch):
 def test_s3_signs_every_request(monkeypatch):
     s3 = S3Connector("docs", *AWS, region="eu-west-1", session_token="st")
     sent = {}
-    monkeypatch.setattr("modules.s3.request", lambda method, url, **kw: sent.update(url=url, **kw)
+    monkeypatch.setattr("contextgw.connectors.s3.request", lambda method, url, **kw: sent.update(url=url, **kw)
                         or SimpleNamespace(content=b""))
     s3.fetch("https://docs.s3.eu-west-1.amazonaws.com/?list-type=2&prefix=")
     auth = sent["headers"]["Authorization"]
@@ -285,42 +284,6 @@ def test_zendesk_maps_segments_and_skips_drafts_and_unmapped(monkeypatch):
     assert docs["zendesk-1"].acl == PUBLIC and docs["zendesk-2"].acl == {"read": ["group:support"]}
     assert set(docs) == {"zendesk-1", "zendesk-2"}
     assert zd.headers["Authorization"].startswith("Basic ")
-
-
-# ServiceNow Knowledge
-
-def test_servicenow_uses_article_then_base_criteria_and_refuses_denials(monkeypatch):
-    sn = ServiceNowConnector("https://acme.service-now.com", "bot", "pw", criteria={"c-it": "group:it",
-                                                                                     "HR staff": ["group:hr"]})
-    articles = [
-        {"number": "KB1", "short_description": "VPN", "text": "<p>v</p>", "kb_knowledge_base": "kb1",
-         "can_read_user_criteria": "c-it", "sys_updated_on": "2026-10-02 09:14:00"},
-        {"number": "KB2", "short_description": "Leave", "text": "<p>l</p>", "kb_knowledge_base": "kb2"},
-        {"number": "KB3", "short_description": "Open", "kb_knowledge_base": "kb3"},
-        {"number": "KB4", "short_description": "Denied", "kb_knowledge_base": "kb3", "can_read_user_criteria": "c-it",
-         "cannot_read_user_criteria": "c-contractors"},
-        {"number": "KB5", "short_description": "Unknown", "kb_knowledge_base": "kb3", "can_read_user_criteria": "c-x"},
-    ]
-
-    def fetch_json(url):
-        parts = urllib.parse.urlsplit(url)
-        query = urllib.parse.parse_qs(parts.query).get("sysparm_query", [""])[0]
-        if parts.path.endswith("/kb_knowledge"):
-            return {"result": articles}
-        if parts.path.endswith("/kb_uc_can_read_mtom"):
-            return {"result": [{"user_criteria": "c-hr"}] if query.endswith("kb2") else []}
-        if parts.path.endswith("/kb_uc_cannot_read_mtom"):
-            return {"result": []}
-        names = {"c-hr": "HR staff", "c-x": "Somebody"}
-        return {"result": {"name": names[parts.path.rsplit("/", 1)[-1]]}}
-
-    monkeypatch.setattr(sn, "fetch_json", fetch_json)
-    docs = {d.document_id: d for d in sn.list_changes()}
-    assert docs["servicenow-KB1"].acl == {"read": ["group:it"]}
-    assert docs["servicenow-KB1"].metadata["last_updated"] == "2026-10-02T09:14:00Z"
-    assert docs["servicenow-KB2"].acl == {"read": ["group:hr"]}
-    assert docs["servicenow-KB3"].acl == PUBLIC
-    assert set(docs) == {"servicenow-KB1", "servicenow-KB2", "servicenow-KB3"}
 
 
 # GitHub issues, pull requests and discussions

@@ -4,10 +4,7 @@ title: Optional modules
 
 The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `values.yaml`. Anything not configured is not loaded.
 
-There are two kinds of module:
-
-- **Connector modules** carry their own code, which is not part of cx at all. Without the module, the connector does not exist on that gateway.
-- **Feature modules** add the third-party packages that code in cx needs, such as ONNX Runtime for the small models.
+Modules are **feature modules**: they add the third-party packages that code in cx needs, such as ONNX Runtime for the small models. Every connector is built in and needs no module.
 
 ## Available modules
 
@@ -24,7 +21,6 @@ There are two kinds of module:
 | `presidio` | PII detection with Microsoft Presidio | `presidio-pii` in `pipeline.guardrails` |
 | `quality` | Metrics for `cx eval` and `cx train` | Run `cx eval` |
 | `conformance` | `cx conformance` against any context provider | Run `cx conformance` |
-| `github`, `confluence`, `gitlab`, `jira`, `notion`, `slack`, `sitemap`, `json-api`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `servicenow` | One connector each (`github` has two, `json-api` is the `json` connector) | A space's `connectors`. See [Connectors](../userguide/connectors.md) |
 
 Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` turns reranking off.
 
@@ -53,10 +49,9 @@ cx module uninstall sharepoint
 ```
 
 - **Install** downloads the module's wheel, checks it against the sha256 in the image's index, and installs it with its dependencies.
-- **Update** installs the newest version whose `requires_contextgw` range fits this gateway. A connector module's new code is used from the next sync; a feature module whose packages were already loaded asks for a restart, and the console offers one.
+- **Update** installs the newest version whose `requires_contextgw` range fits this gateway. A feature module whose packages were already loaded asks for a restart, and the console offers one.
 - **Uninstall** is refused while anything uses the module, and says what: "in use: space finance" or "embedder onnx". Otherwise it removes the module and the packages only it installed. Packages another module or cx itself needs stay.
 
-A space whose connector module is missing keeps serving what it already indexed. Its sync status names the module (`not_installed`), and the console shows the space as needing a module, with a button to install it.
 
 ## Pinned dependencies
 

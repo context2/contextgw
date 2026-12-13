@@ -56,7 +56,7 @@ An example payload for an agent acting for a user:
 
 ## No other issuer
 
-The gateway accepts only its own tokens. `identity.provider`, and `identity.jwks` as a URL or `auto`, stop startup with a message that says so. Agents that had tokens at an identity provider are issued new ones here (`cx token`, or the console's Connect page); their groups, scopes and organization are in the token, so they carry over. People sign in through [single sign-on](console.md#sign-in), and MCP clients sign people in through the gateway, which is an OAuth authorization server.
+The gateway accepts only its own tokens. `identity.provider`, and `identity.jwks` as a URL or `auto`, stop startup with a message that says so. Agents that had tokens at an identity provider are issued new ones here (`cx token`, or the console's Connect page); their groups and scopes are in the token, so they carry over. People sign in through [single sign-on](console.md#sign-in), and MCP clients sign people in through the gateway, which is an OAuth authorization server.
 
 ## Admins
 

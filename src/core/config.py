@@ -9,8 +9,6 @@ from typing import Any
 
 import yaml
 
-from contextgw.core.model import ROOT
-
 Spec = str | dict | None  # plugin name, or {"type": name, **options}
 UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
 GUARDRAILS = ("secrets-redaction", *UNTRUSTED)  # the gateway's chain when the file sets none
@@ -29,13 +27,6 @@ class Space:
     guardrails: list[Spec] = field(default_factory=list)  # turned on for this space, after the gateway's chain
     guardrails_off: list[str] = field(default_factory=list)  # gateway guardrails skipped here; not secrets-redaction
     trust: str = "internal"  # internal | external | public: other than internal is guarded harder
-    org: str = ROOT  # the organization that owns the space
-
-
-@dataclass
-class Org:
-    org_id: str
-    name: str
 
 
 @dataclass
@@ -45,8 +36,6 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
-    orgs: dict[str, Org] = field(default_factory=lambda: {ROOT: Org(ROOT, ROOT)})  # organizations; root always exists
-    default_org: str = ROOT  # where a token without an org claim, and a new space, belong
     audit: str = ".contextgw/audit.jsonl"
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors
@@ -119,7 +108,7 @@ SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", 
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
-            "": "policy default_org"}
+            "": "policy"}
 
 
 TRUST = ("internal", "external", "public")
@@ -203,14 +192,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
                       for c in s.get("connectors", [])]
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
-                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"),
-                            s.get("org") or ROOT)
-    orgs = {ROOT: Org(ROOT, ROOT)}
-    for oid, o in (raw.get("orgs") or {}).items():
-        orgs[oid] = Org(oid, (o or {}).get("name", oid))
-    for space in spaces.values():
-        orgs.setdefault(space.org, Org(space.org, space.org))
-    orgs.setdefault(raw.get("default_org") or ROOT, Org(raw.get("default_org") or ROOT, raw.get("default_org") or ROOT))
+                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
@@ -221,6 +203,10 @@ def load(path: str | os.PathLike | None = None) -> Config:
                 given[prefix + key] = values[key]
     given |= {key: os.environ[name] for key, name in ENV.items() if os.environ.get(name)}
 
+    if gone := [k for k in ("orgs", "default_org") if k in raw]:
+        raise ConfigError(f"{gone[0]} is no longer a setting: organizations were removed. Remove it")
+    if any("org" in (s or {}) for s in (raw.get("spaces") or {}).values()):
+        raise ConfigError("a space's org is no longer a setting: organizations were removed. Remove it")
     if "admin" in raw:
         raise ConfigError("admin is no longer a setting: a person is an admin by the provider role `admin` (or the "
                           "Users page), and a token by `cx token --role admin`. Remove it")
@@ -232,7 +218,6 @@ def load(path: str | os.PathLike | None = None) -> Config:
         raise ConfigError(f"identity.{gone[0]} is no longer a setting: the gateway uses its own issuer, audience and "
                           "keys. Remove it")
     cfg = Config(spaces, identity.get("resource") or ISSUER, "cx", file(LOCAL_KEYS), identity.get("resource"),
-                 orgs=orgs,
                  token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):

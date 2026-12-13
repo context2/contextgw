@@ -47,9 +47,37 @@ def _code(kind: str) -> dict[str, str]:
             for plugin, cls in m["provides"].items() if plugin.startswith(kind + ":")}
 
 
+# Connectors that read from a service: name -> (module in contextgw.connectors, class). All ship with the gateway.
+CONNECTORS: dict[str, tuple[str, str]] = {
+    "github": ("github", "GitHubConnector"), "github-issues": ("github", "GitHubIssuesConnector"),
+    "confluence": ("confluence", "ConfluenceConnector"), "gitlab": ("gitlab", "GitLabConnector"),
+    "jira": ("jira", "JiraConnector"), "notion": ("notion", "NotionConnector"), "slack": ("slack", "SlackConnector"),
+    "sitemap": ("sitemap", "SitemapConnector"), "json": ("json_api", "JsonConnector"),
+    "sharepoint": ("sharepoint", "SharePointConnector"), "google-drive": ("google_drive", "GoogleDriveConnector"),
+    "s3": ("s3", "S3Connector"), "zendesk": ("zendesk", "ZendeskConnector"),
+    "bookstack": ("bookstack", "BookStackConnector"), "outline": ("outline", "OutlineConnector"),
+    "mediawiki": ("mediawiki", "MediaWikiConnector"), "wikipedia": ("mediawiki", "WikipediaConnector"),
+    "discourse": ("discourse", "DiscourseConnector"), "canvas": ("canvas", "CanvasConnector"),
+    "guru": ("guru", "GuruConnector"), "linear": ("linear", "LinearConnector"), "asana": ("asana", "AsanaConnector"),
+    "clickup": ("clickup", "ClickUpConnector"), "freshdesk": ("freshdesk", "FreshdeskConnector"),
+    "testrail": ("testrail", "TestRailConnector"), "youtrack": ("youtrack", "YouTrackConnector"),
+    "productboard": ("productboard", "ProductboardConnector"), "airtable": ("airtable", "AirtableConnector"),
+    "xenforo": ("xenforo", "XenForoConnector"), "zulip": ("zulip", "ZulipConnector"),
+    "discord": ("discord", "DiscordConnector"), "fireflies": ("fireflies", "FirefliesConnector"),
+    "gong": ("gong", "GongConnector"), "hubspot": ("hubspot", "HubSpotConnector"),
+    "salesforce": ("salesforce", "SalesforceConnector"), "bitbucket": ("bitbucket", "BitbucketConnector"),
+    "braintrust": ("braintrust", "BraintrustConnector"), "web": ("web", "WebConnector"),
+    "dropbox": ("dropbox", "DropboxConnector"), "box": ("box", "BoxConnector"), "egnyte": ("egnyte", "EgnyteConnector"),
+    "onedrive": ("onedrive", "OneDriveConnector"), "google-storage": ("object_stores", "GoogleStorageConnector"),
+    "r2": ("object_stores", "R2Connector"), "oracle-storage": ("object_stores", "OracleStorageConnector"),
+    "teams": ("msgraph", "TeamsConnector"), "outlook": ("msgraph", "OutlookConnector"),
+    "gmail": ("gmail", "GmailConnector"), "email": ("email_imap", "ImapConnector"), "zoom": ("zoom", "ZoomConnector"),
+}
 PARSERS, ENRICH, LLM = "services.ingest.parsers", "services.ingest.enrich", "models.enrich"
 BUILTIN: dict[str, dict[str, str]] = {
-    "connector": {**_names("providers.files", files="FilesConnector", upload="UploadsConnector"), **_code("connector")},
+    "connector": {**_names("providers.files", files="FilesConnector", upload="UploadsConnector"),
+                  **{name: f"contextgw.connectors.{module}:{cls}" for name, (module, cls) in CONNECTORS.items()},
+                  **_code("connector")},
     "parser": {**_names(PARSERS, markdown="MarkdownParser", text="TextParser", html="HtmlParser", csv="CsvParser"),
                **_names("models.docling", docling="DoclingParser"),
                **_names("models.documents", pdf="PdfParser", docx="DocxParser", docling_serve="DoclingServeParser")},

@@ -52,8 +52,8 @@ To use an image you built, push it to your registry and add an `images:` entry t
 
 ```bash
 docker build -t contextgw:local .
-# with connector modules baked in, for example:
-# docker build -t contextgw:local --build-arg CONTEXTGW_MODULES=sharepoint,s3 .
+# with feature modules baked in, for example:
+# docker build -t contextgw:local --build-arg CONTEXTGW_MODULES=presidio,nats .
 ```
 
 ## 3. Check it

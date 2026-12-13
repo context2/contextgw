@@ -37,16 +37,35 @@ def test_nested_extras_expand_to_their_own_requirements(modules):
         modules.requirements("a", {"a": ["contextgw[b]"], "b": ["contextgw[a]"]})
 
 
-def test_connector_modules_carry_their_code_and_contextgw_does_not(modules):
-    built = {m["name"]: m for m in modules.build()}
-    sharepoint = built["sharepoint"]
-    assert sharepoint["code"] == ["modules/sharepoint.py"] and sharepoint["requires"] == []
-    with zipfile.ZipFile(modules.OUT / sharepoint["file"]) as zf:
-        assert "class SharePointConnector" in zf.read("modules/sharepoint.py").decode()
-        metadata = zf.read(f"contextgw_module_sharepoint-{sharepoint['version']}.dist-info/METADATA").decode()
+@pytest.fixture
+def acme(modules, tmp_path, monkeypatch):
+    """A module that carries connector code, added to a copy of the catalogue (the gateway's own are built in)."""
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "acme.py").write_text("class AcmeConnector:\n    name = 'acme'\n")
+    catalog = tmp_path / "marketplace.toml"
+    catalog.write_text(modules.CATALOG.read_text() + '''
+[modules.acme]
+version = "0.1.0"
+title = "Acme"
+description = "Acme records."
+provides = { "connector:acme" = "AcmeConnector", "connector:acme-more" = "AcmeMore" }
+''')
+    monkeypatch.setattr(modules, "CATALOG", catalog)
+    monkeypatch.setattr(modules, "CODE", code)
+    monkeypatch.setattr(modules, "BUILDS", tmp_path / "builds.json")
+    return modules
+
+
+def test_a_module_can_carry_code_and_contextgw_does_not(acme):
+    built = {m["name"]: m for m in acme.build()}
+    assert built["acme"]["code"] == ["modules/acme.py"] and built["acme"]["requires"] == []
+    with zipfile.ZipFile(acme.OUT / built["acme"]["file"]) as zf:
+        assert "class AcmeConnector" in zf.read("modules/acme.py").decode()
+        metadata = zf.read(f"contextgw_module_acme-{built['acme']['version']}.dist-info/METADATA").decode()
     assert "Requires-Dist" not in metadata  # never `contextgw` itself, which pip could fetch from PyPI
-    assert built["json-api"]["requires"] == ["jsonpath-ng>=1.6"] and built["vector"]["code"] == []
-    assert not (ROOT / "modules" / "providers" / "saas.py").exists()  # the contextgw wheel ships no connector code
+    assert built["vector"]["code"] == []
+    assert not [name for name, m in built.items() if name != "acme" and m["code"]]  # every connector is built in
 
 
 def test_every_built_version_is_recorded_so_a_forgotten_bump_fails(modules):
@@ -58,16 +77,16 @@ def test_every_built_version_is_recorded_so_a_forgotten_bump_fails(modules):
     assert modules.check(changed) == [f"{built[0]['name']} {built[0]['version']}"]
 
 
-def test_code_modules_describe_themselves_and_register_entry_points(modules):
-    built = {m["name"]: m for m in modules.build()}
-    with zipfile.ZipFile(modules.OUT / built["github"]["file"]) as zf:
-        info = f"contextgw_module_github-{built['github']['version']}.dist-info"
+def test_code_modules_describe_themselves_and_register_entry_points(acme):
+    built = {m["name"]: m for m in acme.build()}
+    with zipfile.ZipFile(acme.OUT / built["acme"]["file"]) as zf:
+        info = f"contextgw_module_acme-{built['acme']['version']}.dist-info"
         manifest = json.loads(zf.read(f"{info}/contextgw-module.json"))
         points = zf.read(f"{info}/entry_points.txt").decode()
-    assert manifest["title"] == "GitHub" and manifest["provides"]["connector:github-issues"] == "GitHubIssuesConnector"
-    assert points.splitlines() == ["[contextgw.plugins]", "connector.github = modules.github:GitHubConnector",
-                                   "connector.github-issues = modules.github:GitHubIssuesConnector"]
-    with zipfile.ZipFile(modules.OUT / built["onnx"]["file"]) as zf:
+    assert manifest["title"] == "Acme" and manifest["provides"]["connector:acme-more"] == "AcmeMore"
+    assert points.splitlines() == ["[contextgw.plugins]", "connector.acme = modules.acme:AcmeConnector",
+                                   "connector.acme-more = modules.acme:AcmeMore"]
+    with zipfile.ZipFile(acme.OUT / built["onnx"]["file"]) as zf:
         assert not any(n.endswith("entry_points.txt") for n in zf.namelist())  # its plugins' code is in contextgw
 
 

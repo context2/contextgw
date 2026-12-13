@@ -11,8 +11,10 @@ from pathlib import Path
 from contextgw.core.model import SourceDocument
 from contextgw.providers.resilience import public_url, request
 
-__all__ = ["PUBLIC", "TYPES", "HttpConnector", "TokenConnector", "basic_auth", "document", "iso", "mapped_grants",
-           "sha256", "source_acl", "title"]
+__all__ = ["MAX_PAGES", "PUBLIC", "TYPES", "HttpConnector", "TokenConnector", "basic_auth", "document", "iso",
+           "mapped_grants", "sha256", "source_acl", "title"]
+
+MAX_PAGES = 2000  # pages one listing may walk: a service that never says it is done cannot loop a sync forever
 
 PUBLIC = {"read": ["*"]}
 TYPES = {".csv": "text/csv", ".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain",
@@ -45,6 +47,25 @@ class HttpConnector:
 
     def fetch_json(self, url: str) -> dict:
         return json.loads(self.fetch(url))
+
+    def get_json(self, url: str, params: dict | None = None, headers: dict | None = None):
+        """A GET that returns the parsed JSON, with query `params` encoded."""
+        merged = {**(getattr(self, "headers", None) or {}), **(headers or {})}
+        return request("GET", url, params=params, headers=merged, timeout=self.timeout, attempts=self.attempts,
+                       follow_redirects=True).json()
+
+    def send_json(self, method: str, url: str, body=None, data=None, headers: dict | None = None):
+        """A POST, PUT or PATCH with a JSON `body` or form `data`, returning the parsed JSON."""
+        merged = {**(getattr(self, "headers", None) or {}), **(headers or {})}
+        return request(method, url, json=body, data=data, headers=merged, timeout=self.timeout,
+                       attempts=self.attempts).json()
+
+    def graphql(self, url: str, query: str, variables: dict | None = None, headers: dict | None = None) -> dict:
+        """A GraphQL call: the `data` of the answer, or an error naming what the service refused."""
+        found = self.send_json("POST", url, {"query": query, "variables": variables or {}}, headers=headers)
+        if found.get("errors"):
+            raise ValueError(f"{self.name}: {found['errors'][0].get('message', 'the query was refused')}")
+        return found.get("data") or {}
 
     def post(self, url: str, **kwargs):
         """A POST with the same timeout, retries and breaker; `headers` default to the instance's own."""

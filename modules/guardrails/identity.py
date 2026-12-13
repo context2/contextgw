@@ -3,13 +3,11 @@
 
 import hashlib
 import json
-import re
 import secrets
 import time
 import urllib.parse
 import uuid
 from contextlib import suppress
-from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -169,35 +167,13 @@ def has(p: Principal, permission: str) -> bool:
 
 
 def is_admin(p: Principal) -> bool:
-    """Whether the caller is an admin or an owner, on a token not limited away from it."""
-    return roles.normal(p.role) in (roles.ADMIN, roles.OWNER) and permits(p, "admin")
+    """Whether the caller is an admin, on a token not limited away from it."""
+    return roles.normal(p.role) == roles.ADMIN and permits(p, "admin")
 
 
 def manages_spaces(p: Principal) -> bool:
     """Whether the caller may create spaces and connect sources: a developer or above, or a token with cx:spaces."""
     return ALL in p.scopes or "cx:spaces" in p.scopes or has(p, "spaces:create")
-
-
-ORG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-
-
-def _org(claims: dict) -> str | None:
-    """`org`: the one organization the token belongs to. Optional; absent means the root organization."""
-    value = claims.get("org")
-    if value is None:
-        return None
-    if not isinstance(value, str) or not ORG.match(value):
-        raise jwt.InvalidTokenError("malformed org claim")
-    return value
-
-
-def select_org(p: Principal, cfg: Config, wanted: str | None) -> Principal:
-    """An admin may name the organization a request is for; everyone else stays in the one their token names."""
-    if wanted and is_admin(p):
-        if not ORG.match(wanted) or wanted not in cfg.orgs:
-            raise ContextgwError("not_found", f"organization '{wanted}' not found")
-        return replace(p, org=wanted)
-    return p
 
 
 def _role(claims: dict) -> str | None:
@@ -229,7 +205,7 @@ def authenticate(authorization: str | None, cfg: Config, client: str | None = No
         claims = _decode(token, cfg)
         if is_revoked(cfg, claims.get("jti")):
             raise jwt.InvalidTokenError("token revoked")
-        return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims), _org(claims),
+        return Principal(_agent(claims), _user(claims), _grants(claims), _scopes(claims),
                          role=_role(claims))
     except (jwt.PyJWTError, OSError, ValueError) as e:
         raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
@@ -249,13 +225,12 @@ def _opaque(token: str, cfg: Config, client: str | None = None) -> Principal:
     if entry.get("aud") != cfg.audience or entry.get("iss") not in (cfg.issuer, OLD_ISSUER):
         raise ContextgwError("unauthenticated", "invalid token: wrong audience or issuer")
     try:
-        org, role = _org(entry), _role(entry)
+        role = _role(entry)
     except jwt.InvalidTokenError as e:
         raise ContextgwError("unauthenticated", f"invalid token: {e}") from None
     _used(reg, jti, entry, client)
     return Principal(entry["subject"], entry["act"], _grants({"groups": entry["groups"]}),
-                     tuple(scope for scope in entry["scopes"] if scope.startswith("cx:")), org, jti, entry.get("rate"),
-                     role)
+                     tuple(scope for scope in entry["scopes"] if scope.startswith("cx:")), jti, entry.get("rate"), role)
 
 
 def _used(reg, jti: str, entry: dict, client: str | None) -> None:
@@ -312,7 +287,7 @@ def _source(where):
 
 def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str | None = None,
           aud: str = "cx", iss: str = "contextgw", ttl: int = 3600, renews: str | None = None,
-          scopes: list[str] = (), org: str | None = None, signed: bool = False, rate: int | None = None,
+          scopes: list[str] = (), signed: bool = False, rate: int | None = None,
           role: str | None = None, reg=None, extra: dict | None = None) -> tuple[str, str]:
     """A new token and its id: `cx_` and 32 random characters, of which only the hash is kept; `signed` makes a JWT."""
     ensure_dev_keys(directory)
@@ -324,8 +299,6 @@ def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str |
         claims["act"] = {"sub": act}
     if scopes:
         claims["scope"] = " ".join(scopes)
-    if org:
-        claims["org"] = org
     if role:
         claims["role"] = role
     if signed:
@@ -352,7 +325,7 @@ def record(where, claims: dict, renews: str | None = None, secret: str | None = 
     _source(where).put(claims["jti"], {
         "subject": claims["sub"], "groups": claims.get("groups", []), "scopes": claims.get("scope", "").split(),
         "act": act.get("sub") if isinstance(act, dict) else None, "issued_at": claims["iat"],
-        "expires_at": claims["exp"], "revoked_at": None, "renews": renews, "org": claims.get("org"),
+        "expires_at": claims["exp"], "revoked_at": None, "renews": renews,
         "role": claims.get("role"),
         "aud": claims.get("aud"), "iss": claims.get("iss"), "rate": rate, "last_used_at": None,
         "last_used_from": None, **({"hash": hashlib.sha256(secret.encode()).hexdigest()} if secret else {}),

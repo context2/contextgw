@@ -11,7 +11,7 @@ interface Mine {
 }
 
 // A signed-in person's view of what they may read and write, and who the gateway thinks they are
-const ROLE: Record<string, string> = { owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', user: 'Member' };
+const ROLE: Record<string, string> = { admin: 'Admin', developer: 'Developer', member: 'Member', user: 'Member', owner: 'Admin' };
 
 export default function MyAccess() {
   const view = useApi<Mine>('/me');

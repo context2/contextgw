@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
-import { orgChoice, session, useApi } from '../api';
-import { Buildings, Check, ChevronDown, LogOut, Menu2, Plus, X } from '../icons';
+import { type MouseEvent, type ReactNode, useState } from 'react';
+import { session } from '../api';
+import { ChevronDown, LogOut, Menu2, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -15,7 +15,7 @@ interface NavGroup { id: string; label: string }
 // Top-level pages stand alone; each section opens and closes. Collapsed, the rail is one column of icons.
 const OPEN = 'contextgw-menu-sections';
 const WIDE = 'contextgw-menu-open';
-const SECTION_ICON: Record<string, string> = { knowledge: 'spaces', agents: 'agents', people: 'users', security: 'guardrails', observe: 'traces', system: 'runtime' };
+const SECTION_ICON: Record<string, string> = { knowledge: 'section-knowledge', agents: 'section-agents', security: 'section-security', observe: 'section-observe', system: 'section-system' };
 
 export function useRail() {
   const [wide, setWide] = useState(() => localStorage.getItem(WIDE) !== '0');
@@ -105,45 +105,6 @@ export function MobileMenu(props: { groups: NavGroup[]; pages: NavPage[]; active
   );
 }
 
-interface OrgRow { org_id: string; name: string; spaces: number; default: boolean }
-
-export function OrgSwitcher({ onManage }: { onManage: (id?: string) => void }) {
-  const view = useApi<{ orgs: OrgRow[]; default_org: string }>('/admin/console/orgs');
-  const current = orgChoice.get();
-  const orgs = view.data?.orgs ?? [];
-  const home = view.data?.default_org;
-  useEffect(() => {
-    if (!home || localStorage.getItem('contextgw.console.org') !== null) return;
-    if (home === current) localStorage.setItem('contextgw.console.org', home);
-    else orgChoice.set(home);
-  }, [home, current]);
-  const name = current ? orgs.find((o) => o.org_id === current)?.name ?? current : 'All organizations';
-  return (
-    <Menu width={260} position="bottom-start">
-      <Menu.Target>
-        <UnstyledButton className="org-switch" aria-label="Switch organization">
-          <span className="org-label">Organization</span>
-          <span className="org-name"><Buildings size={16} />{name}<ChevronDown size={14} /></span>
-        </UnstyledButton>
-      </Menu.Target>
-      <Menu.Dropdown>
-        {orgs.map((o) => (
-          <Menu.Item key={o.org_id} rightSection={current === o.org_id ? <Check size={14} /> : null}
-            onClick={() => current !== o.org_id && orgChoice.set(o.org_id)}>
-            {o.name}
-          </Menu.Item>
-        ))}
-        <Menu.Item rightSection={current === '' ? <Check size={14} /> : null} onClick={() => current !== '' && orgChoice.set('')}>
-          All organizations
-        </Menu.Item>
-        <Menu.Divider />
-        <Menu.Item leftSection={<Plus size={14} />} onClick={() => onManage('new')}>New organization</Menu.Item>
-        <Menu.Item leftSection={<Buildings size={14} />} onClick={() => onManage()}>Organizations</Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-  );
-}
-
 export function Brand() {
   return (
     <a className="brand" href={routeHref('overview')} aria-label="Context Gateway home">
@@ -176,7 +137,7 @@ export function DocsLink() {
   );
 }
 
-const ROLES: Record<string, string> = { owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', user: 'Member' };
+const ROLES: Record<string, string> = { admin: 'Admin', developer: 'Developer', member: 'Member', user: 'Member', owner: 'Admin' };
 
 export function AccountMenu({ compact }: { compact: boolean }) {
   const claims = session.claims();

@@ -222,8 +222,8 @@ access further inside its space.
 | `google-drive` | one of `folder`, `drive`, `credentials` (or `token`), `subject`, `groups`, `domains`, `links` (`false`), `extensions` |
 | `s3` | `bucket`, `access_key`, `secret_key` (required), `prefix`, `region` (`us-east-1`), `endpoint`, `session_token`, `prefixes`, `acl`, `extensions` |
 | `zendesk` | `base_url`, `email`, `token` (required), `segments`, `locale` |
-| `servicenow` | `base_url` (required), `user` and `password`, or `token`, `knowledge_base`, `criteria`, `page_size` (`100`) |
 | `github-issues` | `repo` (required), `token`, `include` (`[issues, pulls]`), `days` (`365`), `comments` (`true`), `acl`, `api` |
+| `bookstack`, `outline`, `mediawiki`, `wikipedia`, `discourse`, `canvas`, `guru`, `linear`, `asana`, `clickup`, `freshdesk`, `testrail`, `youtrack`, `productboard`, `airtable`, `xenforo`, `zulip`, `discord`, `teams`, `outlook`, `gmail`, `email`, `zoom`, `fireflies`, `gong`, `hubspot`, `salesforce`, `bitbucket`, `braintrust`, `web`, `dropbox`, `box`, `egnyte`, `onedrive`, `google-storage`, `r2`, `oracle-storage` | Each with its own settings and `acl`: see [More connectors](../userguide/connectors.md#more-connectors) |
 
 `acl` has the form `{read: [grant, ...]}`. Without one, and without permissions from the source, documents are readable
 by everyone who may read the space. A space's `path` is the short form of a `files` connector.

@@ -18,16 +18,17 @@ def person(role):
 
 
 def test_each_role_holds_what_the_one_below_holds():
-    order = [roles.MEMBER, roles.DEVELOPER, roles.ADMIN, roles.OWNER]
+    order = [roles.MEMBER, roles.DEVELOPER, roles.ADMIN]
     for lower, higher in zip(order, order[1:], strict=False):
         assert roles.permissions(lower) < roles.permissions(higher)
-    assert roles.normal("user") == roles.MEMBER and roles.normal("root") is None
+    assert roles.normal("user") == roles.MEMBER and roles.normal("owner") == roles.ADMIN
+    assert roles.normal("root") is None
+    assert roles.ROLES == ("admin", "developer", "member")
 
 
-def test_only_admins_and_owners_are_admins_and_only_owners_delete_organizations():
+def test_only_admins_are_admins():
     assert not identity.is_admin(person("developer")) and not identity.is_admin(person("member"))
-    assert identity.is_admin(person("admin")) and identity.is_admin(person("owner"))
-    assert identity.has(person("owner"), "orgs:delete") and not identity.has(person("admin"), "orgs:delete")
+    assert identity.is_admin(person("admin")) and identity.is_admin(person("owner"))  # `owner` is an admin
     assert identity.has(person("developer"), "spaces:create") and not identity.has(person("developer"), "users:manage")
 
 
@@ -39,7 +40,7 @@ def test_a_token_limited_away_from_admin_holds_no_admin_permission():
 def test_a_provider_role_named_like_a_gateway_role_gives_the_highest_one():
     spec = {"access": {"mode": "auto"}}
     assert sso.decide(spec, None, "a@x.io", True, ["developer", "admin"])[1] == "admin"
-    assert sso.decide(spec, None, "a@x.io", True, ["owner", "admin"])[1] == "owner"
+    assert sso.decide(spec, None, "a@x.io", True, ["owner"])[1] == "admin"  # `owner` was an admin with nothing more
     assert sso.decide(spec, None, "a@x.io", True, ["engineering"])[1] == "member"
     assert sso.decide(spec, {"role": "admin"}, "a@x.io", True, ["engineering"])[1] == "member"  # at each sign-in
 
@@ -61,7 +62,7 @@ def test_a_developer_issues_tokens_only_within_their_own_access(cfg, dist, auth)
 def test_a_member_reaches_no_admin_endpoint(cfg, dist, auth):
     member = auth("m-1", role="member")
     with app_for(cfg, dist) as c:
-        for path in ("users", "tokens", "guardrails", "agents", "orgs"):
+        for path in ("users", "tokens", "guardrails", "agents"):
             assert c.get(f"{BASE}/{path}", headers=member).status_code == 403, path
 
 
