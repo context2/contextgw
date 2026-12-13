@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-13
+
 ### Changed
 - The Graph shows only what your own grants reach, an admin's included. It used to show every space to an admin.
 - A developer sees the Apps page and manages what every agent remembers. The Memories page is gone: memories are on the Agents page, for your own agents or, for a developer, every agent.
@@ -1111,7 +1113,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/context2/contextgw/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/context2/contextgw/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/context2/contextgw/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/context2/contextgw/compare/v0.7.1...v0.7.2
