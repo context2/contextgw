@@ -109,3 +109,14 @@ def test_a_developer_cannot_mint_a_token_that_borrows_a_name_with_access_they_la
         assert acting.status_code == 403
         assert c.post(f"{BASE}/tokens", json={"subject": "fresh-bot", "groups": [], "ttl_hours": 1},
                       headers=dev).status_code == 201
+
+
+def test_the_connector_forms_are_offered_to_those_who_may_create_spaces_only(cfg, dist, auth):
+    with app_for(cfg, dist) as c:
+        answers = {role: c.get(f"{BASE}/connector-types", headers=auth(f"{role}-1", role=role))
+                   for role in ("admin", "developer", "member")}
+    assert [answers[r].status_code for r in ("admin", "developer", "member")] == [200, 200, 403]
+    found = answers["admin"].json()["types"]
+    assert {t["type"] for t in found} >= {"linear", "salesforce", "r2", "email"}
+    assert next(t for t in found if t["type"] == "linear")["fields"][0] == {
+        "key": "token", "label": "API key", "kind": "secret", "placeholder": "env:NAME", "optional": False}

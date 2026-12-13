@@ -1,14 +1,17 @@
 import React from 'react';
-import { FaSlack } from 'react-icons/fa6';
+import { BsMicrosoftTeams } from 'react-icons/bs';
+import { FaMicrosoft, FaSalesforce, FaSlack } from 'react-icons/fa6';
 import {
   PiBrain, PiChatCircle, PiCloud, PiCode, PiCpu, PiEyeSlash, PiFileText, PiFolderSimple, PiGauge, PiGlobe, PiGraph, PiHash, PiKey,
   PiLink, PiMagnifyingGlass, PiProhibit, PiRobot, PiRows, PiShieldCheck, PiSortAscending, PiUploadSimple, PiUserCircle, PiWarning,
 } from 'react-icons/pi';
 import {
-  SiConfluence, SiGithub, SiGitlab, SiGoogledrive, SiHuggingface, SiJira, SiModelcontextprotocol, SiNatsdotio, SiNotion, SiOnnx,
-  SiOpentelemetry, SiPostgresql, SiQdrant, SiZendesk,
+  SiAirtable, SiAsana, SiBitbucket, SiBookstack, SiBox, SiBraintrust, SiCanvas, SiClickup, SiCloudflare, SiConfluence, SiDiscord,
+  SiDiscourse, SiDropbox, SiEgnyte, SiGithub, SiGitlab, SiGmail, SiGooglecloud, SiGoogledrive, SiHubspot, SiHuggingface, SiJira,
+  SiLinear, SiModelcontextprotocol, SiNatsdotio, SiNotion, SiOnnx, SiOpentelemetry, SiOutline, SiPostgresql, SiQdrant, SiTestrail,
+  SiWikipedia, SiZendesk, SiZoom, SiZulip,
 } from 'react-icons/si';
-import { TbBrandAws, TbBrandOpenai } from 'react-icons/tb';
+import { TbBrandAws, TbBrandOnedrive, TbBrandOpenai } from 'react-icons/tb';
 import styles from './styles.module.css';
 
 // The console's plugin pictures (console/src/ui/PluginIcon.tsx): the vendor's own mark when it has one, otherwise a smooth line icon of what the plugin does.
@@ -19,6 +22,14 @@ const BRANDS = {
   s3: [TbBrandAws, '#ff9900'], zendesk: [SiZendesk], postgres: [SiPostgresql, '#4169e1'], qdrant: [SiQdrant, '#dc244c'],
   nats: [SiNatsdotio, '#27aae1'], otel: [SiOpentelemetry, '#f5a800'], openai: [TbBrandOpenai], tiktoken: [TbBrandOpenai], onnx: [SiOnnx],
   'sentence-transformers': [SiHuggingface, '#ff9d00'],
+  linear: [SiLinear, '#5e6ad2'], asana: [SiAsana, '#f06a6a'], clickup: [SiClickup, '#7b68ee'], hubspot: [SiHubspot, '#ff7a59'],
+  bitbucket: [SiBitbucket, '#0052cc'], dropbox: [SiDropbox, '#0061ff'], box: [SiBox, '#0061d5'], gmail: [SiGmail, '#ea4335'],
+  discord: [SiDiscord, '#5865f2'], zoom: [SiZoom, '#0b5cff'], airtable: [SiAirtable, '#18bfff'], discourse: [SiDiscourse],
+  outline: [SiOutline], bookstack: [SiBookstack, '#0288d1'], wikipedia: [SiWikipedia], canvas: [SiCanvas, '#e72429'],
+  zulip: [SiZulip, '#52c2af'], r2: [SiCloudflare, '#f38020'], 'google-storage': [SiGooglecloud, '#4285f4'],
+  egnyte: [SiEgnyte, '#00968f'], testrail: [SiTestrail, '#65c179'], braintrust: [SiBraintrust], salesforce: [FaSalesforce, '#00a1e0'],
+  teams: [BsMicrosoftTeams, '#6264a7'], onedrive: [TbBrandOnedrive, '#0078d4'], sharepoint: [FaMicrosoft, '#0078d4'],
+  outlook: [FaMicrosoft, '#0078d4'],
 };
 
 const ICONS = {
@@ -37,14 +48,18 @@ const BY_NAME = {
   'prompt-injection-scan': 'alert', 'injection-classifier': 'alert', 'safety-classifier': 'guard', 'invisible-text': 'hidden',
   'markup-sanitizer': 'code', 'exfiltration-links': 'link', links: 'link', denylist: 'ban', remote: 'cloud', 'docling-serve': 'cloud',
   grants: 'key', 'shared-rate-limits': 'gauge', files: 'folder', upload: 'upload', sitemap: 'globe',
-  sharepoint: 'folder', headings: 'chunks', whole: 'chunks', conversation: 'chat', 'cross-encoder': 'sort',
+  web: 'globe', headings: 'chunks', whole: 'chunks', conversation: 'chat', 'cross-encoder': 'sort',
   'eval-and-train': 'gauge', 'links-graph': 'nodes', 'verbatim-memory': 'memory', 'conformance-kit': 'guard',
 };
 const BY_KIND = {
   guardrail: 'guard', policy: 'guard', embedder: 'chip', reranker: 'sort', chunker: 'chunks', tokenizer: 'chunks',
   rewriter: 'chat', memory: 'memory', summarizer: 'chip', contextualizer: 'chip', extractor: 'nodes', connector: 'cloud', limits: 'gauge',
 };
-const FILES = { log: 'LOG', markdown: 'MD', text: 'TXT', html: 'HTML', csv: 'CSV', pdf: 'PDF', docx: 'DOC', docling: 'DOC', json: 'JSON', code: 'CODE' };
+const FILES = {
+  log: 'LOG', markdown: 'MD', text: 'TXT', html: 'HTML', csv: 'CSV', pdf: 'PDF', docx: 'DOC', docling: 'DOC', json: 'JSON', code: 'CODE',
+  mediawiki: 'MW', freshdesk: 'FD', youtrack: 'YT', productboard: 'PB', xenforo: 'XF', fireflies: 'FF', gong: 'GONG', guru: 'GURU',
+  'oracle-storage': 'OCI', email: 'MAIL',
+};
 
 const mark = (key, size, label) => {
   if (label) {

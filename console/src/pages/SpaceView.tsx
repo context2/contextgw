@@ -16,7 +16,7 @@ import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
-import { AddSource, CHUNKERS, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
+import { AddSource, CHUNKERS, sourceInfo, sourceSummary, spaceConfig, useConnectorTypes } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
 import People from './spaces/People';
 import { PluginIcon } from '../ui/PluginIcon';
@@ -244,6 +244,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
 function Sources({ space, onChange, onReset }: {
   space: SpaceDetail; onChange: () => void; onReset: () => void;
 }) {
+  useConnectorTypes();
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const failed = space.last_sync?.failed_connectors ?? [];
