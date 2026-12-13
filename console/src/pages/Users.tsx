@@ -36,7 +36,7 @@ function UserList() {
           <div>
             <Group gap={6}>
               <Text size="sm" fw={500}>{p.email ?? p.sub}</Text>
-              {p.you && <Badge variant="outline">You</Badge>}
+              {p.you && <Badge color="gray" variant="light">You</Badge>}
               <PersonStatus status={p.status} />
             </Group>
             {p.name && <Text size="xs" c="dimmed">{who(p)}</Text>}

@@ -58,7 +58,7 @@ export default function UserView({ id }: { id: string }) {
             <div>
               <Group gap={6}>
                 <Text fw={500}>{who(p)}</Text>
-                {p.you && <Badge variant="outline">You</Badge>}
+                {p.you && <Badge color="gray" variant="light">You</Badge>}
                 <Badge color="gray" variant="light">{roleLabel(p)}</Badge>
                 <PersonStatus status={p.status} />
               </Group>

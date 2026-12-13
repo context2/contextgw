@@ -64,8 +64,8 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
 .mantine-Badge-root { --badge-height: 22px; --badge-padding-x: 9px; border-radius: 999px; }
 .mantine-Badge-section svg { width: 12px; height: 12px; }
 .mantine-Badge-root:where([data-variant='light'][data-color='gray'], :not([data-variant])[data-color='gray']) {
-  color: var(--app-muted); background: color-mix(in srgb, var(--app-title) 6%, transparent); box-shadow: inset 0 0 0 1px var(--app-border); }
-.mantine-Badge-root:where([data-variant='outline']) { background: transparent; color: var(--app-muted); }
+  color: color-mix(in srgb, var(--app-title) 78%, var(--app-muted)); background: color-mix(in srgb, var(--app-title) 6%, transparent); box-shadow: inset 0 0 0 1px var(--app-border); }
+.mantine-Badge-root:where([data-variant='outline']) { background: transparent; color: color-mix(in srgb, var(--app-title) 78%, var(--app-muted)); }
 @media (max-width: 600px) {
   .gr-step { gap: 10px; padding: 12px; align-items: flex-start; }
   .gr-step .grip, .gr-step .pi { display: none; }
@@ -83,3 +83,6 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
 .pi-file { font-family: var(--mantine-font-family-monospace); font-weight: 700; letter-spacing: 0.02em; color: var(--pi-ink); }
 @media (max-width: 600px) { .gr-head > .mantine-Group-root { margin-left: 0; } }
 /* A shortcut hint: the keys as keycaps, then what they do; touch screens have no keyboard to hint at */
+/* Coloured status badges keep a dark label on their tint, so they read at the contrast the checks need */
+:root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='yellow-light'] { color: #6b4a00; }
+:root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='red-light'] { color: #9a1c1c; }
