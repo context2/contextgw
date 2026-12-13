@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-13
+
 ### Added
 - The console's Add connector form offers every built-in connector, not only eight: it asks the gateway for each connector's settings (`GET /cx/v1/admin/console/connector-types`), and the gateway checks what is saved against the same list (unknown settings, missing ones, and secrets that are not `env:NAME` are refused).
 
@@ -1066,7 +1068,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/context2/contextgw/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/context2/contextgw/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/context2/contextgw/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/context2/contextgw/compare/v0.6.2...v0.6.3
