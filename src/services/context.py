@@ -35,6 +35,7 @@ from contextgw.guardrails.content import guard
 from contextgw.guardrails.identity import has, is_admin, permits
 from contextgw.guardrails.output import spotlight
 from contextgw.guardrails.request import RateLimiter, verify_webhook
+from contextgw.guardrails.roles import normal
 from contextgw.models.llm import chat
 from contextgw.providers.agent_memory import Memories
 from contextgw.providers.cache import open_cache
@@ -725,7 +726,7 @@ class Context:
                 if "document_id" in record:
                     documents.add(record["document_id"])
         line = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "request_id": rid,
-                "agent": p.agent, "user": p.user, "op": op,
+                "agent": p.agent, "user": p.user, "role": normal(p.role), "op": op,
                 "spaces": sorted(spaces), "document_ids": sorted(documents)}
         if decisions:
             allowed = [decision for decision, ok in decisions if ok]

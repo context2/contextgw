@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, Button, Group, Text, Tooltip } from '@mantine/core';
-import { ChevronDown, ChevronUp, GripVertical, Plus, RotateCcw, Trash } from '../../icons';
+import { ChevronDown, ChevronUp, GripVertical, RotateCcw, Trash } from '../../icons';
 import { type DragEvent, type ReactNode, useState } from 'react';
 import { api } from '../../api';
 import { Confirm, type ConfirmState, EmptyBlock, notify } from '../../ui';
@@ -8,9 +8,9 @@ import { displayName } from '../../ui/names';
 import { PluginIcon } from '../../ui/PluginIcon';
 import { LOCKED, CONTENT_DESCRIPTION } from './shared';
 
-export function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSaved, templates }: {
+export function ContentChain({ chain, setChain, saved, dirty, about, onSaved, templates }: {
   chain: string[]; setChain: (chain: string[]) => void; saved: string[]; dirty: boolean; about: (name: string) => string;
-  onAdd: () => void; onSaved: () => void; templates: ReactNode;
+  onSaved: () => void; templates: ReactNode;
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -36,22 +36,18 @@ export function ContentChain({ chain, setChain, saved, dirty, about, onAdd, onSa
   };
 
   return (
-    <section className="gr-card beam" aria-label="Content chain">
+    <section className="gr-card beam" aria-label="Content Chain">
       <header className="gr-head">
         <div>
-          <h2>Content chain<span>{chain.length}</span></h2>
+          <h2>Content Chain<span>{chain.length}</span></h2>
           <p>{CONTENT_DESCRIPTION}</p>
         </div>
-        <Group gap={8}>
-          {templates}
-          <Button leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>
-        </Group>
+        <Group gap={8}>{templates}</Group>
       </header>
       {chain.length === 0 ? (
         <div className="gr-body">
           <EmptyBlock art="guardrails" title="No content guardrails"
-            description="Responses leave the gateway unchecked. Add secrets redaction at least."
-            action={<Button variant="default" leftSection={<Plus size={13} />} onClick={onAdd}>Add guardrail</Button>} />
+            description="Responses leave the gateway unchecked. Switch on secrets redaction at least, below." />
         </div>
       ) : (
         <ol className="gr-steps">

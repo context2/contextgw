@@ -6,7 +6,6 @@ export interface Person {
 }
 export type Role = 'admin' | 'developer' | 'member';
 export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', developer: 'Developer', member: 'Member' };
-export interface RoleInfo { role: Role; about: string }
 export type Action = 'approve' | 'disable' | 'enable' | 'sign_out';
 
 export const iso = (seconds: number) => new Date(seconds * 1000).toISOString();

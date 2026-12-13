@@ -52,7 +52,7 @@ def test_an_admin_signs_in_and_reaches_the_console_with_a_session(cfg, dist, spe
         assert r.status_code == 303 and r.headers["location"] == "/console/audit"
         me = c.get("/cx/v1/console/me").json()
         assert me["email"] == "alice@example.com" and me["admin"] is True and me["role"] == "admin"
-        assert not {"group:admin", "group:admins"} & set(me["groups"])
+        assert "groups" not in me  # a role is not a group
         assert c.get("/cx/v1/admin/status", headers=MARK).status_code == 200  # the cookie is the bearer token
         listed = c.get("/cx/v1/admin/console/tokens", headers=MARK).json()["tokens"]
         assert all(t.get("kind") != "session" for t in listed)  # sessions are not agent tokens
@@ -65,7 +65,7 @@ def test_a_person_without_an_admin_role_gets_a_user_session(cfg, dist, spec, pro
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **BOB)
         me = c.get("/cx/v1/console/me").json()
-        assert me["admin"] is False and me["role"] == "member" and "group:eng" in me["groups"]
+        assert me["admin"] is False and me["role"] == "member"
         assert c.get("/cx/v1/admin/status", headers=MARK).status_code == 403
 
 

@@ -56,6 +56,6 @@ class BitbucketConnector(HttpConnector):
                 content,
                 TYPES[ext],
                 f"https://bitbucket.org/{self.repo}/src/{self.ref}/{item['path']}",
-                (item.get("commit") or {}).get("hash"),
+                None,  # the listing carries no date; the commit hash below changes with the file
                 version=(item.get("commit") or {}).get("hash"),
             )

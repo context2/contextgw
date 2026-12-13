@@ -59,8 +59,7 @@ def console_users(ctx: Context, p, req) -> dict:
                "sessions": live.get(uid, 0), "you": uid == _own(ctx, p)} for uid, u in people.items()]
     spec = sso.settings(ctx.cfg) or {}
     return {"people": sorted(listed, key=lambda u: u["last_login_at"] or 0, reverse=True), "sso": bool(spec),
-            "mode": (spec.get("access") or {}).get("mode", "auto"),
-            "catalog": [{"role": r, "about": roles.DESCRIPTIONS[r]} for r in roles.ROLES]}
+            "mode": (spec.get("access") or {}).get("mode", "auto")}
 
 
 class UserAction(rq.Request):
@@ -97,7 +96,6 @@ def my_access(ctx: Context, p, req) -> dict:
               for sid, s in ctx.spaces_of(p).items() if ctx._allows(p, sid, "read")]
     return {"sub": p.agent, "email": (entry or {}).get("email"), "name": (entry or {}).get("name"),
             "role": (entry or {}).get("role"), "admin": identity.is_admin(p),
-            "groups": list(p.groups),
             "spaces": spaces, "memory_scope": ctx.cfg.memory_scope, "memories": len(ctx.memories.hits(p, None, 1000))}
 
 

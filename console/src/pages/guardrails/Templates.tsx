@@ -64,7 +64,7 @@ export function Preview({ template: t, saved, onApplied, onClose }: {
     title: `Apply ${t.title}?`, label: 'Apply',
     body: (
       <Stack gap="xs">
-        <Text size="sm">The content chain becomes these {t.guardrails.length} guardrails, in this order, from the next response on:</Text>
+        <Text size="sm">The Content Chain becomes these {t.guardrails.length} guardrails, in this order, from the next response on:</Text>
         <ol className="template-steps">{t.guardrails.map((g) => <li key={g}>{displayName(g)}</li>)}</ol>
       </Stack>
     ),

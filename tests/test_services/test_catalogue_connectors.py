@@ -331,6 +331,7 @@ def test_freshdesk_publishes_only_published_articles(serve):
 
 def test_testrail_youtrack_productboard_airtable(serve):
     serve(
+        ("GET", "get_suites%2F1", [{"id": 9}]),
         (
             "GET",
             "get_cases%2F1",
@@ -718,3 +719,25 @@ def test_the_add_connector_form_covers_every_built_in_connector_and_checks_what_
             continue  # it passes the rest on to the class it builds on
         unknown = {f["key"] for f in form["fields"]} - set(signature.parameters)
         assert not unknown, f"{name}: {unknown}"
+
+
+def test_gmail_encodes_the_search_it_sends(serve):
+    calls = serve(("GET", "messages?", {"messages": []}))
+    assert docs(load("gmail", token="t", query="label:docs a&b+c")) == {}
+    assert "q=label%3Adocs+a%26b%2Bc" in calls[0]["url"]
+
+
+def test_salesforce_reads_only_published_knowledge_articles(serve):
+    calls = serve(("GET", "query?q=", {"records": [], "done": True}))
+    docs(load("salesforce", instance_url="https://sf.x", token="t"))
+    asked = [urllib.parse.unquote(c["url"]) for c in calls]
+    assert any("FROM Knowledge__kav WHERE PublishStatus = 'Online'" in q for q in asked)
+    assert not any("FROM Case WHERE" in q for q in asked)  # cases have no publish status
+
+
+def test_testrail_reads_every_suite_of_a_project(serve):
+    calls = serve(("GET", "get_suites%2F1", {"suites": [{"id": 9}, {"id": 10}]}),
+                  ("GET", "suite_id=9", {"cases": [{"id": 1, "title": "A"}]}),
+                  ("GET", "suite_id=10", {"cases": [{"id": 2, "title": "B"}]}))
+    found = docs(load("testrail", base_url="https://t.x", user="u", token="t", projects=["1"]))
+    assert sorted(found) == ["testrail-C1", "testrail-C2"] and len(calls) == 3

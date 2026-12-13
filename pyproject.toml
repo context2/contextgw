@@ -46,7 +46,6 @@ documents = ["pypdfium2>=5.15.2", "python-docx>=1.1"]  # PDF and Word text, no m
 presidio = ["presidio-analyzer>=2.2"]
 quality = ["ranx>=0.3.21"]
 conformance = ["jsonschema>=4.26.0"]
-json-api = []  # the json connector is built in now; kept so `contextgw[json-api]` still resolves
 all = ["contextgw[onnx,documents,train,nats,tiktoken,multilingual,quality,conformance]"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "numpy>=2.4.6", "ranx>=0.3.21",
        "jsonschema>=4.26.0", "jsonpath-ng>=1.6", "playwright>=1.50"]

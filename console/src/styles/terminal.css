@@ -1,29 +1,11 @@
 /* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
 /* The terminal look: it restyles shell and component rules above on purpose, so it loads after them */
-/* ASCII and terminal details: animated character fields in the accent gradient, mono labels, bracketed cards, a dot grid */
-.ascii-field {
-  margin: 0; overflow: hidden; white-space: pre; user-select: none; pointer-events: none;
-  font-family: var(--mantine-font-family-monospace); font-size: 11px; line-height: 1.15; letter-spacing: 0.02em;
-  background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.eyebrow::after { content: '_'; margin-left: 2px; animation: caret 1.1s steps(1) infinite; }
-@keyframes caret { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .eyebrow::after { animation: none; } }
-.eyebrow { display: inline-block; margin-bottom: 10px; font-family: var(--mantine-font-family-monospace); font-size: 11px; font-weight: 500;
-  letter-spacing: 0.12em; text-transform: uppercase; color: var(--pi-from); }
+/* Terminal details: mono labels and a dot grid */
 .page-head { margin-bottom: 14px; }
 .page-head h1 { font-variant-ligatures: none; }
-.page-rule { margin: 0 0 28px; font-size: 10px; opacity: 0.55; }
-.hero-ascii { position: relative; overflow: hidden; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
-.hero-ascii .ascii-field { order: 2; padding: 14px 18px; font-size: 12px; opacity: 0.85; }
-.hero-ascii { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; align-items: center; }
-.hero-ascii > * { min-width: 0; }
-.hero-ascii-text { padding: 20px 24px; }
-.hero-ascii-text p { margin: 0; max-width: 560px; font-size: 15px; color: var(--app-title); }
-.hero-ascii-text .eyebrow { margin-bottom: 4px; }
-.empty .empty-ascii { margin-bottom: 10px; font-size: 10px; opacity: 0.8; }
+.page-rule { margin: 0 0 28px; border-top: 1px solid var(--app-border); }
+.empty .empty-art { margin-bottom: 10px; }
 .signin { position: relative; overflow: hidden; }
-.signin-ascii { position: absolute; inset: 0; font-size: 12px; opacity: 0.22; }
 .signin-top, .signin-main { position: relative; }
 .signin-form { padding: 28px; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
 /* Mono labels where the console names things */
@@ -31,17 +13,14 @@
 .mantine-Table-th { font-size: 11px !important; font-weight: 500 !important; letter-spacing: 0.06em; text-transform: uppercase; }
 .summary-label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--app-muted); }
 .summary-value { font-family: var(--mantine-font-family-monospace); letter-spacing: -0.02em; }
-.status { font-family: var(--mantine-font-family-monospace); font-size: 12px; }
-@media (max-width: 720px) { .page-rule { display: none; } .hero-ascii { grid-template-columns: minmax(0, 1fr); } .hero-ascii .ascii-field { order: 0; font-size: 9px; } }
-
+@media (max-width: 720px) { .page-rule { display: none; } }
 :root { --grid-line: #e4e4e7; }
 [data-mantine-color-scheme='dark'] { --grid-line: #1f1f23; }
 
 /* A compact top bar: the same shapes, a size down */
-.search-trigger, .cta, .account { height: 32px; }
+.search-trigger, .account { height: 32px; }
 .search-trigger { font-size: 12.5px; }
 .search-trigger .kbd { height: 22px; padding: 0 7px; }
-.cta { padding: 0 14px 0 11px; font-size: 13px; }
 .topbar .mantine-ActionIcon-root { width: 32px; height: 32px; }
 .account .mantine-Avatar-root, .account > :first-child { width: 24px; height: 24px; min-width: 24px; }
 

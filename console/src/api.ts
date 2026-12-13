@@ -241,7 +241,7 @@ export interface AuditRecord {
   [field: string]: unknown;
 }
 export interface ConnectorField { key: string; label: string; kind: 'text' | 'secret' | 'list' | 'number' | 'flag'; placeholder: string; optional: boolean }
-export interface ConnectorType { type: string; label: string; description: string; fields: ConnectorField[] }
+export interface ConnectorType { type: string; label: string; description: string; category: string; fields: ConnectorField[] }
 
 export type SourceConfig =
   | { type: 'upload' }

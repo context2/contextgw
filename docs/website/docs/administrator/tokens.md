@@ -71,11 +71,11 @@ The agent then sees only what both it and `alice` may read. With `--act`, `--gro
 | `cx:read` | The above, plus reading documents, graph, tables and memories |
 | `cx:write` | Ingest, delete, remember and forget |
 | `cx:spaces` | Create spaces, and connect, disconnect and try sources on spaces it may write to, over MCP, REST, an AI Gateway or A2A |
-| `cx:admin` | Everything the token's grants allow, including admin operations |
-| `cx:*` | Every permission above |
+| `cx:admin` | Lets a token that has the role `admin` use admin operations. It does not give the role |
+| `cx:*` | Every permission above, except the `admin` role, which a token has only when it is made with `--role admin` |
 
 Repeat `--scope` to combine them. A token with no `cx:` scope may search, read and write, and creates spaces only
-when its grants make it an admin. The console's Connect page sets these as the token's permissions, and the Agents page
+when it has the role `admin` or `developer`. The console's Connect page sets these as the token's permissions, and the Agents page
 shows each agent's. Scopes only narrow: space grants and document access lists still apply.
 
 ## Limits per token

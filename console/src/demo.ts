@@ -217,16 +217,11 @@ const ROUTES: [string, RegExp, Handler][] = [
     available: GUARDRAILS.map((name) => ({ name, description: ABOUT[name], extra: name === 'presidio-pii' ? 'presidio' : name === 'injection-classifier' ? 'onnx' : null, installed: name !== 'presidio-pii', requires: name === 'safety-classifier' ? ['url', 'model'] : name === 'remote' ? ['url'] : [] })),
     layers: [
       { id: 'authorization', title: 'Authorization', description: 'What the caller may read and change. Decided per space, then per document.', guardrails: [{ name: 'space-policy', title: 'Space Policy', description: 'Allows or denies each space by its read and write grants.', on: true, always: true, setting: 'policy', settings: { policy: 'grants' } }, { name: 'document-acl', title: 'Document Access Lists', description: "Each document's own read list narrows its space.", on: true, always: true, setting: '', settings: {} }] },
-      { id: 'request', title: 'Request limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate Limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily Token Quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
+      { id: 'request', title: 'Request Limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate Limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily Token Quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
     ],
     settings: { issuer: 'contextgw', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
   })],
   ['PUT', /^\/admin\/console\/guardrails$/, (b) => { state.chain = b.guardrails as string[]; return { active: state.chain }; }],
-  ['POST', /^\/admin\/console\/guardrails\/try$/, (b) => {
-    const text = String(b.text);
-    const out = text.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/AKIA[0-9A-Z]{16}/g, '[secret]');
-    return { text: out, flags: /ignore (all )?previous instructions/i.test(text) ? ['possible_prompt_injection'] : [] };
-  }],
   ['POST', /^\/admin\/console\/guardrails\/templates$/, (b) => { const id = `custom-${String(b.title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`; state.custom.push({ id, title: String(b.title), best_for: String(b.best_for ?? ''), description: 'Saved from the gateway chain.', guardrails: b.guardrails as string[], missing: [], custom: true } as never); return { id, saved: true }; }],
   ['DELETE', /^\/admin\/console\/guardrails\/templates\/(.+)$/, (_, m) => { state.custom = state.custom.filter((t) => t.id !== decodeURIComponent(m[1])); return { deleted: true }; }],
   ['GET', /^\/admin\/console\/spaces-removed$/, () => ({ spaces: [] })],
@@ -239,12 +234,12 @@ const ROUTES: [string, RegExp, Handler][] = [
       chunks: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, heading_path: [d.title, h], characters: 640 + i * 90, text: `What to know about ${h.toLowerCase()}.` })) };
   }],
   ['GET', /^\/admin\/console\/connector-types$/, () => ({ types: [
-    { type: 'linear', label: 'Linear', description: 'Issues of a workspace or team.', fields: [{ key: 'token', label: 'API key', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'team', label: 'Team ID', kind: 'text', placeholder: '', optional: true }] },
-    { type: 'asana', label: 'Asana', description: 'Tasks of projects.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'projects', label: 'Project IDs, comma separated', kind: 'list', placeholder: '1201, 1202', optional: true }] },
-    { type: 'dropbox', label: 'Dropbox', description: 'Files in a folder.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }] },
-    { type: 'discord', label: 'Discord', description: 'Channel messages, one document per day.', fields: [{ key: 'token', label: 'Bot token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'channels', label: 'Channel IDs, comma separated', kind: 'list', placeholder: '1100', optional: false }] },
-    { type: 'salesforce', label: 'Salesforce', description: 'Cases and Knowledge articles.', fields: [{ key: 'instance_url', label: 'Instance URL', kind: 'text', placeholder: 'https://acme.my.salesforce.com', optional: false }] },
-    { type: 'freshdesk', label: 'Freshdesk', description: 'Knowledge base articles and tickets.', fields: [{ key: 'domain', label: 'Domain', kind: 'text', placeholder: 'acme', optional: false }, { key: 'tickets', label: 'Include tickets', kind: 'flag', placeholder: '', optional: true }] },
+    { type: 'linear', category: 'Tickets and tasks', label: 'Linear', description: 'Issues of a workspace or team.', fields: [{ key: 'token', label: 'API key', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'team', label: 'Team ID', kind: 'text', placeholder: '', optional: true }] },
+    { type: 'asana', category: 'Tickets and tasks', label: 'Asana', description: 'Tasks of projects.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'projects', label: 'Project IDs, comma separated', kind: 'list', placeholder: '1201, 1202', optional: true }] },
+    { type: 'dropbox', category: 'Files and storage', label: 'Dropbox', description: 'Files in a folder.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }] },
+    { type: 'discord', category: 'Chat, forums and mail', label: 'Discord', description: 'Channel messages, one document per day.', fields: [{ key: 'token', label: 'Bot token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'channels', label: 'Channel IDs, comma separated', kind: 'list', placeholder: '1100', optional: false }] },
+    { type: 'salesforce', category: 'Meetings and sales', label: 'Salesforce', description: 'Cases and Knowledge articles.', fields: [{ key: 'instance_url', label: 'Instance URL', kind: 'text', placeholder: 'https://acme.my.salesforce.com', optional: false }] },
+    { type: 'freshdesk', category: 'Tickets and tasks', label: 'Freshdesk', description: 'Knowledge base articles and tickets.', fields: [{ key: 'domain', label: 'Domain', kind: 'text', placeholder: 'acme', optional: false }, { key: 'tickets', label: 'Include tickets', kind: 'flag', placeholder: '', optional: true }] },
   ] })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (_, m) => ({ space_id: m[1],
     people: [{ id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva', role: 'editor', status: 'active' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', role: 'reader', status: 'active' }],
@@ -294,10 +289,6 @@ const ROUTES: [string, RegExp, Handler][] = [
     { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', sub: 'carol', role: 'member', status: 'pending', roles: ['sales'], created_at: secs(30 * 60_000), last_login_at: secs(30 * 60_000), sessions: 0, you: false },
     { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka', sub: 'dan', role: 'admin', status: 'active', roles: ['support'], created_at: secs(60 * D), last_login_at: secs(2 * D), sessions: 0, you: false },
     { id: 'u_e5', email: 'erin@example.com', name: null, sub: 'erin', role: 'member', status: 'disabled', roles: [], created_at: secs(90 * D), last_login_at: secs(30 * D), sessions: 0, you: false },
-  ], catalog: [
-    { role: 'admin', about: 'Manages people, spaces, agents, guardrails, models, modules and the audit log.' },
-    { role: 'developer', about: 'Creates spaces, connects sources and issues tokens for agents, within their own access.' },
-    { role: 'member', about: 'Searches and asks, keeps their own memories and tokens, and reads the spaces they are given.' },
   ] })],
   ['POST', /^\/admin\/console\/users\/action$/, (b) => ({ id: b.id, status: 'active', sessions_ended: 0 })],
   ['GET', /^\/admin\/console\/playground$/, () => ({

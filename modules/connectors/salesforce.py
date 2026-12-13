@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextgw.core.model import SourceDocument
 from contextgw.providers.base import MAX_PAGES, TokenConnector, document
 
+PUBLISHED = "PublishStatus = 'Online'"
 DEFAULT = {
     "Case": ["Id", "Subject", "Description", "LastModifiedDate"],
     "Knowledge__kav": ["Id", "Title", "Summary", "LastModifiedDate"],
@@ -43,9 +44,10 @@ class SalesforceConnector(TokenConnector):
 
     def list_changes(self) -> Iterator[SourceDocument]:
         for kind, fields in self.objects.items():
-            url = f"{self.base}/services/data/{self.version}/query?q=" + _quote(
-                f"SELECT {', '.join(fields)} FROM {kind}"
-            )
+            query = f"SELECT {', '.join(fields)} FROM {kind}"
+            if kind.endswith("__kav"):  # a Knowledge article counts once published: no drafts, no archived ones
+                query += f" WHERE {PUBLISHED}"
+            url = f"{self.base}/services/data/{self.version}/query?q=" + _quote(query)
             for _ in range(MAX_PAGES):
                 found = self.fetch_json(url)
                 for row in found.get("records", []):

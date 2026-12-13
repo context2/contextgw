@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Button, Group, Text } from '@mantine/core';
-import { LogOut } from '../icons';
+import { Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { session } from '../api';
 import { Page, Section } from '../ui';
@@ -11,11 +10,9 @@ export default function Settings() {
     <Page title="Settings" description="Your tokens and your session.">
       <MyTokens />
 
-      <Section title="Session"
-        actions={<Button variant="default" leftSection={<LogOut size={13} />} onClick={session.signOut}>Sign out</Button>}>
+      <Section title="Session">
         <div className="rows">
           <Row label="Signed in as">{session.claims().email ?? session.claims().sub ?? 'Administrator'}</Row>
-          <Row label="Token storage" hint="Cleared when this tab closes">Session storage</Row>
         </div>
       </Section>
     </Page>

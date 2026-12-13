@@ -4,6 +4,7 @@
 import base64
 import json
 import time
+import urllib.parse
 from collections.abc import Iterator
 
 import jwt
@@ -70,8 +71,8 @@ class GmailConnector(TokenConnector):
     def list_changes(self) -> Iterator[SourceDocument]:
         listed, token = 0, None
         for _ in range(MAX_PAGES):
-            params = f"maxResults=100&q={self.query}" + (f"&pageToken={token}" if token else "")
-            found = self.fetch_json(f"{self.API}/{self.user}/messages?{params}")
+            params = {"maxResults": 100, "q": self.query, **({"pageToken": token} if token else {})}
+            found = self.fetch_json(f"{self.API}/{self.user}/messages?{urllib.parse.urlencode(params)}")
             for item in found.get("messages", []):
                 if listed >= self.max_messages:
                     return

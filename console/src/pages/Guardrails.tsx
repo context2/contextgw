@@ -1,33 +1,31 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Badge, Button, Grid, Stack } from '@mantine/core';
+import { Badge, Button } from '@mantine/core';
 import { Lock, Pencil } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type GuardrailLayer, type GuardrailTemplate, type Guardrails as View, useApi } from '../api';
-import { ErrorBlock, Page, Summary } from '../ui';
+import { type GuardrailLayer, type Guardrails as View, useApi } from '../api';
+import { EmptyBlock, ErrorBlock, Page, Summary, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
-import { LAYER_ICONS, settingLabel } from './guardrails/shared';
-import { Catalogue } from './guardrails/Catalogue';
-import { ContentChain } from './guardrails/ContentChain';
+import { CONTENT_DESCRIPTION, LAYER_ICONS, settingLabel } from './guardrails/shared';
+import { displayName } from '../ui/names';
+import ManageGuardrails from './guardrails/Manage';
 import { LayerForm } from './guardrails/LayerForm';
-import { TemplateMenu, Preview } from './guardrails/Templates';
-import { TryPanel } from './guardrails/TryPanel';
 
 export default function Guardrails({ id }: { id?: string }) {
+  return id === 'manage' || id === 'add' ? <ManageGuardrails /> : <Overview id={id} />;
+}
+
+function Overview({ id }: { id?: string }) {
   const view = useApi<View>('/admin/console/guardrails');
+  const go = useGo();
   const [editing, setEditing] = useState<string | null>(id?.startsWith('edit:') ? id.slice(5) : null);
-  const [adding, setAdding] = useState(id === 'add');
-  const [trying, setTrying] = useState<GuardrailTemplate | null>(null);
 
   const saved = view.data?.active ?? [];
-  const [chain, setChain] = useState<string[]>([]);
-  useEffect(() => setChain(view.data?.active ?? []), [view.data]);
-  const dirty = JSON.stringify(chain) !== JSON.stringify(saved);
   const about = (name: string) => view.data?.available.find((g) => g.name === name)?.description || 'A custom content guardrail.';
   const layers = view.data?.layers ?? [];
   const checksOn = layers.reduce((n, l) => n + l.guardrails.filter((g) => g.on).length, 0) + saved.length;
 
-  const target = id?.startsWith('edit:') ? id.slice(5) : id === 'add' ? 'content' : id;
+  const target = id?.startsWith('edit:') ? id.slice(5) : id;
   useEffect(() => {
     if (view.data && target) document.getElementById(`stage-${target}`)?.scrollIntoView();
   // Scrolls once, when the data first arrives; later reloads must not move the page
@@ -40,8 +38,8 @@ export default function Guardrails({ id }: { id?: string }) {
       {!view.data ? (!view.error && <Loading />) : (
         <>
           <Summary items={[
-            { label: 'Checks on', info: 'Guardrails running now, across every layer and the content chain.', value: checksOn },
-            { label: 'In the chain', info: 'Content guardrails that run on every response.', value: saved.length },
+            { label: 'Checks on', info: 'Guardrails running now, across every layer and the Content Chain.', value: checksOn },
+            { label: 'In the Chain', info: 'Content guardrails that run on every response.', value: saved.length },
             { label: 'Layers', info: 'Stages a request passes before content is checked.', value: layers.length + 1 },
           ]} />
           <ol className="stages">
@@ -55,26 +53,12 @@ export default function Guardrails({ id }: { id?: string }) {
               </Stage>
             ))}
             <Stage id="content" n={layers.length + 1} last>
-              <Stack gap="md">
-                {trying && <Preview template={trying} saved={saved} onApplied={() => { setTrying(null); view.reload(); }} onClose={() => setTrying(null)} />}
-                <Grid gap="xl" align="flex-start">
-                  <Grid.Col span={{ base: 12, lg: 7 }}>
-                    <ContentChain chain={chain} setChain={setChain} saved={saved} dirty={dirty} about={about}
-                      onAdd={() => setAdding(true)} onSaved={view.reload}
-                      templates={<TemplateMenu templates={view.data.templates ?? []} saved={saved} onTry={setTrying} onChanged={view.reload} />} />
-                  </Grid.Col>
-                  <Grid.Col span={{ base: 12, lg: 5 }} style={{ position: 'sticky', top: 16 }}>
-                    <TryPanel chainSaved={saved.length} dirty={dirty} trying={trying} onStopTrying={() => setTrying(null)} />
-                  </Grid.Col>
-                </Grid>
-              </Stack>
+              <ChainView chain={saved} about={about} onManage={() => go('guardrails', 'manage')} />
             </Stage>
           </ol>
         </>
       )}
 
-      <Catalogue open={adding} onClose={() => setAdding(false)} available={view.data?.available ?? []} chain={chain}
-        onAdd={(name) => setChain([...chain, name])} />
     </Page>
   );
 }
@@ -122,6 +106,40 @@ function LayerView({ layer, onEdit }: { layer: GuardrailLayer; onEdit?: () => vo
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// The Content Chain as it runs now. It is changed on its own page.
+function ChainView({ chain, about, onManage }: { chain: string[]; about: (name: string) => string; onManage: () => void }) {
+  return (
+    <section className="gr-card beam" aria-label="Content Chain">
+      <header className="gr-head">
+        <div>
+          <h2>Content Chain<span>{chain.length}</span></h2>
+          <p>{CONTENT_DESCRIPTION}</p>
+        </div>
+        <Button leftSection={<Pencil size={13} />} onClick={onManage}>Manage Guardrails</Button>
+      </header>
+      {chain.length === 0 ? (
+        <div className="gr-body">
+          <EmptyBlock art="guardrails" title="No content guardrails"
+            description="Responses leave the gateway unchecked. Manage Guardrails to switch on secrets redaction at least." />
+        </div>
+      ) : (
+        <ol className="gr-steps">
+          {chain.map((name, index) => (
+            <li key={name} className="gr-step">
+              <span className="gr-n" aria-label={`Step ${index + 1}`}>{index + 1}</span>
+              <PluginIcon name={name} size={40} />
+              <div className="gr-step-text">
+                <b>{displayName(name)}</b>
+                <p>{about(name)}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

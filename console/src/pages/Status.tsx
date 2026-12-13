@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Button, Code, Stack, Text, Title } from '@mantine/core';
 import { AlertCircle, CircleX, Lock } from '../icons';
-import { AsciiField } from '../ui/Ascii';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { session } from '../api';
@@ -34,7 +33,7 @@ export default function Status({ kind, name }: { kind: Kind; name?: string }) {
   useTitle('Sign in');
   const text: Record<Kind, [string, string]> = {
     denied: ['You cannot sign in', DENIED[reason] ?? 'Your sign-in was refused.'],
-    pending: ['Waiting for approval', 'Your account is created. An administrator has to approve it before you can use the console. Sign in again after that.'],
+    pending: ['Waiting for approval', 'Your account is created. An administrator has to approve it before you can use the console. You do not need to do anything else: sign in again once you have been approved.'],
     unavailable: ['Sign in is unavailable', UNAVAILABLE[reason] ?? 'Sign in is not available right now.'],
     noaccess: ['This console is for administrators', `${name ?? 'You'} signed in, but the account has no admin access. Ask an administrator for it.`],
   };
@@ -46,13 +45,17 @@ export default function Status({ kind, name }: { kind: Kind; name?: string }) {
         <Logo size={24} />
         <ThemeToggle />
       </div>
-      <AsciiField className="signin-ascii" cols={180} rows={48} variant="rain" fps={12} />
       <main className="signin-main">
         <Stack gap="lg" className="signin-form">
           <div>
             <Icon size={32} aria-hidden style={{ marginBottom: 14 }} />
             <Title order={1} fz={24} fw={600} lts={-0.3}>{title}</Title>
             <Text size="sm" c="dimmed" mt={6}>{body}</Text>
+            {(kind === 'denied' || kind === 'pending') && (
+              <Text size="xs" c="dimmed" mt={10}>
+                Not what you expected? Ask the person who runs this gateway, and tell them the email address you signed in with.
+              </Text>
+            )}
           </div>
           {reason === 'not-set-up' && (
             <Text size="sm">On the gateway host, run <Code>cx console-link</Code> to sign in once, then set <Code>identity.sso</Code> in values.yaml.</Text>

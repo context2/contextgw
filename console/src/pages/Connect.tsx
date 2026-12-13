@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
-import { Braces, ExternalLink, Globe, KeyRound, Network } from '../icons';
+import { Braces, ExternalLink, Globe, Network } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
 import { TbApi } from 'react-icons/tb';
 import { api, useApi } from '../api';
-import { CodeBlock, ErrorBlock, Page, Section, notify } from '../ui';
+import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
 import { LifetimeField } from '../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
@@ -13,6 +13,15 @@ import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null };
 const BELOW = ['label', 'input', 'description', 'error'] as const;
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
+
+// How long a token lasts, in the words a person would use
+function lifetime(seconds: number | null): string {
+  if (!seconds || seconds > 5 * 365 * 86400) return 'does not expire';
+  const hours = Math.round(seconds / 3600);
+  if (hours < 48) return `expires in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  const days = Math.round(hours / 24);
+  return days < 60 ? `expires in ${days} days` : `expires in ${Math.round(days / 30)} months`;
+}
 
 const WAYS = [
   { id: 'mcp', icon: SiModelcontextprotocol, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: TbApi, title: 'REST', text: 'Services and scripts' },
@@ -33,7 +42,7 @@ export default function Connect() {
           <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" leftSection={<Globe size={14} />}>Discovery</Button>
         </>
       }>
-      <Section title="Issue a token" description="Who the agent is, and what it may do. Its name and groups decide which spaces it may read.">
+      <Section title="Issue a Token" description="Who the agent is, and what it may do. Its name and groups decide which spaces it may read.">
         {info.error ? <ErrorBlock error={info.error} /> : !info.data ? null : info.data.mint ? (
           <TokenForm onIssued={setIssued} issued={issued} />
         ) : (
@@ -44,7 +53,7 @@ export default function Connect() {
         )}
       </Section>
 
-      <Section title="3. Connect" description="Every way returns the same permission-filtered, cited results.">
+      <Section title="Connect an Agent" description={issued ? 'Every example has your token in it. They all return the same permission-filtered, cited results.' : 'Issue a token above and every example fills it in. They all return the same permission-filtered, cited results.'}>
         <Ways origin={origin} token={issued?.token} />
       </Section>
     </Page>
@@ -57,7 +66,7 @@ const GRANTS: { value: string; label: string; text: string }[] = [
   { value: 'cx:read', label: 'Read', text: 'Everything Search does, plus whole documents, the graph, tables and its memories.' },
   { value: 'cx:write', label: 'Write', text: 'Push and delete documents in spaces it may write to, and keep memories.' },
   { value: 'cx:spaces', label: 'Create spaces', text: 'Create spaces, and connect, change, sync and remove their sources.' },
-  { value: 'cx:*', label: 'All (*)', text: 'Every permission above, and admin operations when its groups make it an admin.' },
+  { value: 'cx:*', label: 'All (*)', text: 'Every permission above. It never makes the agent an admin: that is a role, set when the token is made.' },
 ];
 const PRESETS: { label: string; scopes: string[] }[] = [
   { label: 'Read only', scopes: ['cx:search', 'cx:read'] }, { label: 'Read and write', scopes: ['cx:search', 'cx:read', 'cx:write'] },
@@ -102,12 +111,15 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
     return (
       <Stack gap="sm">
         <Alert color="blue" variant="light" title={`Token for ${issued.subject}`}>
-          Copy it now. It is not stored and won't be shown again. The examples below already use it.
+          Copy it now: it is not stored and won't be shown again. Every example below already has it in place, so each one copies ready to run.
         </Alert>
+        <TextInput label="Token" readOnly value={issued.token} className="mono" aria-label="Token"
+          description={[lifetime(issued.expires_in), issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(', ')}` : null]
+            .filter(Boolean).join(' · ')}
+          rightSection={<CopyButton value={issued.token} />} />
         {issued.groups.length === 0 && (
           <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
         )}
-        <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
         <Group><Button variant="default" onClick={restart}>Issue another</Button></Group>
       </Stack>
     );
@@ -116,7 +128,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
   return (
     <form className="token-form" onSubmit={(e) => { e.preventDefault(); void issue(); }}>
       <section className="form-block">
-        <h3 className="form-block-title">1. Token</h3>
+        <h3 className="form-block-title">Token</h3>
         <Stack gap="md">
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
             <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
@@ -136,7 +148,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
         </Stack>
       </section>
       <section className="form-block">
-        <h3 className="form-block-title">2. Permissions</h3>
+        <h3 className="form-block-title">Permissions</h3>
           <Stack gap="lg">
         <Group gap="xs">
           <Text size="sm" c="dimmed" mr={4}>Start from</Text>
@@ -171,17 +183,17 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
       </section>
       <div className="step-foot">
         <span />
-        <Button type="submit" loading={busy} disabled={Number(hours) > MAX_HOURS} leftSection={<KeyRound size={14} />}>Issue token</Button>
+        <Button type="submit" loading={busy} disabled={Number(hours) > MAX_HOURS}>Issue token</Button>
       </div>
     </form>
   );
 }
 
-const SPACE_REST = (base: string) => `curl -s ${base}/cx/v1/spaces -H "Authorization: Bearer $GATEWAY_TOKEN" \\
+const SPACE_REST = (base: string, token: string) => `curl -s ${base}/cx/v1/spaces -H "Authorization: Bearer ${token}" \\
   -H "Content-Type: application/json" \\
   -d '{"space_id": "docs", "name": "Docs", "read": ["group:engineering"]}'
 
-curl -s ${base}/cx/v1/spaces/docs/sources -H "Authorization: Bearer $GATEWAY_TOKEN" \\
+curl -s ${base}/cx/v1/spaces/docs/sources -H "Authorization: Bearer ${token}" \\
   -H "Content-Type: application/json" \\
   -d '{"source": {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}'`;
 
@@ -206,42 +218,42 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
         {say(<>For Claude, Cursor, VS Code and other MCP clients. Add this server to the client's configuration.</>)}
         <CodeBlock code={mcpConfig} />
         {say('Or from the command line, for example in Claude Code:')}
-        <CodeBlock code={`claude mcp add --transport http context-gateway ${origin}/mcp \\\n  --header "Authorization: Bearer ${token ? '$GATEWAY_TOKEN' : '<your token>'}"`} />
+        <CodeBlock code={`claude mcp add --transport http context-gateway ${origin}/mcp \\\n  --header "Authorization: Bearer ${literal}"`} />
       </>)}
       {pane('rest', <>
         {say('For services and scripts. Errors are RFC 9457 problem details with a request ID you can find in the audit log.')}
         <CodeBlock code={`curl -s ${origin}/cx/v1/search \\
-  -H "Authorization: Bearer $GATEWAY_TOKEN" \\
+  -H "Authorization: Bearer ${literal}" \\
   -H "Content-Type: application/json" \\
   -d '{"query": "how do I roll back a deployment?", "top_k": 5}'`} />
         {say('Remember something, and recall it later:')}
-        <CodeBlock code={`curl -s ${origin}/cx/v1/memories -H "Authorization: Bearer $GATEWAY_TOKEN" \\
+        <CodeBlock code={`curl -s ${origin}/cx/v1/memories -H "Authorization: Bearer ${literal}" \\
   -H "Content-Type: application/json" -d '{"messages": "I deploy with canary releases"}'
 
-curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer $GATEWAY_TOKEN"`} />
+curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer ${literal}"`} />
         {say(<>With the Create spaces permission, create a space and connect a source to it. Secrets are only <Code>env:</Code> references.</>)}
-        <CodeBlock code={SPACE_REST(origin)} />
+        <CodeBlock code={SPACE_REST(origin, literal)} />
       </>)}
       {pane('gateway', <>
         {say(<>Behind WSO2 AI Gateway, Kong or agentgateway, point a request callout at <Code>augment</Code>. It returns the chat request with cited context added.</>)}
         <CodeBlock code={`curl -s ${origin}/cx/v1/augment \\
-  -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${literal}" -H "Content-Type: application/json" \\
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
         {say('Or, with an upstream LLM set, use Context Gateway as an OpenAI base URL:')}
-        <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=$GATEWAY_TOKEN`} />
+        <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=${literal}`} />
         {say(<>Route <Code>/cx/v1/spaces</Code> through the AI Gateway too, forwarding the caller's token, and agents with the Create spaces permission create spaces and connect sources behind it:</>)}
-        <CodeBlock code={SPACE_REST('https://<your AI Gateway>')} />
+        <CodeBlock code={SPACE_REST('https://<your AI Gateway>', literal)} />
       </>)}
       {pane('a2a', <>
         {say(<>For agents that delegate over Agent2Agent. Context Gateway publishes an agent card and answers <Code>message/send</Code>.</>)}
         <CodeBlock code={`curl -s ${origin}/.well-known/agent-card.json
 
-curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{
+curl -s ${origin}/a2a -H "Authorization: Bearer ${literal}" -H "Content-Type: application/json" -d '{
   "jsonrpc": "2.0", "id": 1, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "1", "parts": [{"kind": "text", "text": "How do we roll back?"}]}}
 }'`} />
         {say(<>With the Create spaces permission, send a data part with an <Code>action</Code>: <Code>create_space</Code>, <Code>connect_source</Code>, <Code>disconnect_source</Code>, <Code>test_source</Code>, <Code>list_sources</Code> or <Code>sync_space</Code>.</>)}
-        <CodeBlock code={`curl -s ${origin}/a2a -H "Authorization: Bearer $GATEWAY_TOKEN" -H "Content-Type: application/json" -d '{
+        <CodeBlock code={`curl -s ${origin}/a2a -H "Authorization: Bearer ${literal}" -H "Content-Type: application/json" -d '{
   "jsonrpc": "2.0", "id": 2, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "2", "parts": [{"kind": "data", "data": {
     "action": "connect_source", "space_id": "docs",

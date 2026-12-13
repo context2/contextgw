@@ -11,8 +11,8 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
-PAGES = ["overview", "spaces", "graph", "connect", "agents", "search", "guardrails", "access", "audit", "traces",
-         "quality", "organizations", "marketplace", "models", "runtime", "settings"]
+PAGES = ["overview", "spaces", "graph", "connect", "agents", "apps", "search", "guardrails", "guardrails/manage",
+         "access", "users", "audit", "traces", "quality", "marketplace", "models", "runtime", "settings"]
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}
 
 # An element past the right edge that no scrolling ancestor contains makes the page scroll sideways
