@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-13
+
 ### Changed
 - The phone menu is the desktop rail's own list: the same sections that open and close, the same icons, and a Documentation link, in a drawer that fills the screen height and respects the device's safe area.
 - Creating a space no longer shows Connectors. Add them from the space after it exists.
@@ -1139,7 +1141,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.7...HEAD
+[0.7.7]: https://github.com/context2/contextgw/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/context2/contextgw/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/context2/contextgw/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/context2/contextgw/compare/v0.7.3...v0.7.4
