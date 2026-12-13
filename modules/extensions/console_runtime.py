@@ -126,9 +126,11 @@ class SyncNow(rq.Request):
 @operation(SyncNow)
 def console_sync(ctx: Context, p, req: SyncNow) -> dict:
     """Sync one space, or all of them, in the background; the console hears when it finishes."""
-    ctx.require(p, "spaces:manage")
     if req.space_id:
+        ctx.require_space(p, "spaces:manage", req.space_id)
         ctx.space(p, req.space_id)
+    else:
+        ctx.require_admin(p)
     spaces = [req.space_id] if req.space_id else None
     threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": spaces}, daemon=True).start()
     return {"accepted": True, "force": req.force,  # the audit record lists the spaces from `spaces`
@@ -157,7 +159,7 @@ def _set(limits: dict, agent: str, value: int | None) -> dict:
 @operation(AgentLimit)
 def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
     """Set the tokens an agent may receive per day and the requests it may make per minute."""
-    ctx.require(p, "agents:manage")
+    ctx.require(p, "agents:manage")  # a quota is the gateway's to set, not the agent's owner
     tokens = _set(ctx.cfg.agent_tokens_per_day, req.agent, req.tokens_per_day)
     rates = _set(ctx.cfg.agent_rate_per_minute, req.agent, req.rate_per_minute)
     ctx.cfg.agent_tokens_per_day = ctx.limiter.per_agent = tokens
@@ -169,6 +171,26 @@ def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
 
 def _owner(chunk) -> list:
     return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user]
+
+
+def who(p) -> str:
+    """How the registry names a person who issues tokens."""
+    return p.user or p.agent
+
+
+def owned_agents(ctx: Context, p) -> set[str]:
+    """The agents whose tokens this caller issued."""
+    mine = who(p)
+    return {e["subject"] for e in identity.tokens(identity.registry(ctx.cfg)).values() if e.get("owner") == mine}
+
+
+def require_agent(ctx: Context, p, agent: str, permission: str) -> None:
+    """A role with the permission reaches every agent; one with only `agents:own` reaches the agents it issued."""
+    if identity.has(p, permission):
+        return
+    ctx.require(p, "agents:own")
+    if agent not in owned_agents(ctx, p):
+        raise ContextgwError("forbidden", f"{agent} is not an agent you issued a token for")
 
 
 def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
@@ -184,13 +206,15 @@ def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
 @operation(rq.Empty)
 def console_agents(ctx: Context, p, req) -> dict:
     """Every agent seen calling or holding memories, with its daily token usage and its memories by user."""
-    ctx.require(p, "agents:view")
+    ctx.require(p, "agents:own")
     seen = _seen_agents(ctx)
     held: dict[tuple, list] = {}
     for chunk in ctx.store.chunks([memory.SPACE], []):
         owner = _owner(chunk)
         held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
     agents = seen | {agent for agent, _ in held}
+    if not identity.has(p, "agents:view"):
+        agents &= owned_agents(ctx, p)
     out = []
     for agent in sorted(agents):
         owners = []

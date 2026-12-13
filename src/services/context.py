@@ -271,6 +271,13 @@ class Context:
             self._record(("admin", False))
             raise ContextgwError("forbidden", f"the role of this caller lacks the permission {permission}")
 
+    def require_space(self, p: Principal, permission: str, space_id: str) -> None:
+        """The permission, and for anyone but an admin, write access to that space: a role never opens a space."""
+        self.require(p, permission)
+        if not is_admin(p) and not self.policy.allows(p, space_id, "write"):
+            self._record((f"write:{space_id}", False))
+            raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
+
     # Operations
 
     @operation(rq.Empty, audit=False)
@@ -520,23 +527,27 @@ class Context:
 
     @operation(rq.Empty)
     def admin_status(self, p, req) -> dict:
-        """Admin: each space's documents and last sync, and how many memories each owner holds."""
-        self.require(p, "overview:view")
+        """Each space's documents and last sync, and how many memories each owner holds. A developer sees only
+        the spaces they may write, and no memories."""
+        self.require(p, "spaces:view")
+        everything = has(p, "overview:view")
         spaces = []
         for sid, space in self.spaces_of(p).items():
+            if not everything and not self.policy.allows(p, sid, "write"):
+                continue
             count, updated = self.store.stats(sid, [])
             registry = self.store.versions(sid)
             spaces.append({"space_id": sid, "name": space.name, "description": space.description,
                            "document_count": count, "last_updated": updated, "version": registry["active"],
                            "pinned": registry["pinned"], "last_sync": self.pipeline.status.get(sid)})
-        owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], []))  # one owner grant each
+        owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], [])) if everything else {}
         memories = [{"owner": json.loads(grant.split(":", 1)[1]), "count": count} for grant, count in owners.items()]
         return {"spaces": spaces, "memories": memories}
 
     @operation(rq.VersionRequest)
     def admin_versions(self, p, req: rq.VersionRequest) -> dict:
         """Admin: list a space's versions, snapshot it, roll it back (pinning it), or let syncs resume."""
-        self.require(p, "spaces:view")
+        self.require_space(p, "spaces:view", req.space_id)
         if req.space_id not in self.spaces_of(p):
             raise ContextgwError("not_found", f"space '{req.space_id}' not found")
         if req.action == "rollback" and not req.version:

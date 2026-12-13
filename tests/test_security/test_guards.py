@@ -4,7 +4,8 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-GUARDS = {"require", "require_admin", "_require_spaces", "_require_write", "_session_person", "_allowed"}
+GUARDS = {"require", "require_admin", "require_space", "require_agent", "_require_spaces", "_require_write",
+          "_session_person", "_allowed"}
 OPEN: set[str] = set()  # an operation that is open on purpose is named here, with the reason beside it
 
 

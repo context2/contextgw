@@ -100,7 +100,7 @@ def _stamp(path: Path) -> str:
 @operation(Listing)
 def console_files(ctx: Context, p, req: Listing) -> dict:
     """One folder of a space's uploads: its folders and files, and which files are indexed."""
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     if not _has_uploads(ctx, req.space_id):
         return {"space_id": req.space_id, "connected": False, "folder": "", "folders": [], "files": []}
@@ -128,7 +128,7 @@ def console_files(ctx: Context, p, req: Listing) -> dict:
 
 @operation(NewFolder)
 def console_new_folder(ctx: Context, p, req: NewFolder) -> dict:
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
     parent = _within(root, req.folder)
@@ -144,7 +144,7 @@ def console_new_folder(ctx: Context, p, req: NewFolder) -> dict:
 @operation(Upload)
 def console_upload(ctx: Context, p, req: Upload) -> dict:
     """Save files into a folder of the space's uploads, then index them."""
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
     folder = _within(root, req.folder)
@@ -176,7 +176,7 @@ def console_upload(ctx: Context, p, req: Upload) -> dict:
 @operation(Removal)
 def console_delete_file(ctx: Context, p, req: Removal) -> dict:
     """Delete an uploaded file, or a folder with everything in it. Its documents go on the resync that follows."""
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
     target = _within(root, req.path)
@@ -201,7 +201,7 @@ def upload_file(ctx: Context, space_id: str, path: str) -> Path:
 @operation(Removal)
 def console_download_file(ctx: Context, p, req: Removal) -> dict:
     """Check an admin may download an uploaded file, and audit it; the route then sends the file itself."""
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     file = upload_file(ctx, req.space_id, req.path)
     return {"space_id": req.space_id, "path": req.path, "name": file.name, "size": file.stat().st_size}
@@ -210,7 +210,7 @@ def console_download_file(ctx: Context, p, req: Removal) -> dict:
 @operation(DocumentAt)
 def console_document(ctx: Context, p, req: DocumentAt) -> dict:
     """One document for admins: its content (through the guardrails), metadata, access list and chunks."""
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)  # admins see every document
     if not chunks:
@@ -230,7 +230,7 @@ def console_document(ctx: Context, p, req: DocumentAt) -> dict:
 @operation(DocumentAt)
 def console_remove_document(ctx: Context, p, req: DocumentAt) -> dict:
     """Remove an uploaded document (its file too) or a pushed one."""
-    ctx.require(p, "spaces:content")
+    ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)
     if not chunks:

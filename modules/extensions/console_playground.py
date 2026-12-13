@@ -76,7 +76,7 @@ def _allowed(who: Principal, operation_name: str) -> None:
 @operation(rq.Empty)
 def console_playground(ctx: Context, p, req) -> dict:
     """What the playground can run as, and on: the agents with working tokens, and the language model provider."""
-    ctx.require(p, "agents:view")
+    ctx.require(p, "agents:impersonate")
     console = _console()
     agents: dict[str, set[str]] = {}
     for entry in console._all_working(ctx):
@@ -103,7 +103,7 @@ def console_playground(ctx: Context, p, req) -> dict:
 @operation(PlaygroundSearch)
 def console_playground_search(ctx: Context, p, req: PlaygroundSearch) -> dict:
     """Search as an agent, exactly as it would: its groups, its scopes, the guardrails of each space."""
-    ctx.require(p, "agents:view")
+    ctx.require(p, "agents:impersonate")
     who, persona = _persona(ctx, p, req)
     _allowed(who, "search")
     started = time.perf_counter()
@@ -114,7 +114,7 @@ def console_playground_search(ctx: Context, p, req: PlaygroundSearch) -> dict:
 @operation(PlaygroundAsk)
 def console_playground_ask(ctx: Context, p, req: PlaygroundAsk) -> dict:
     """Ask the language model with an agent's context: what it may read and remember is what the model is given."""
-    ctx.require(p, "agents:view")
+    ctx.require(p, "agents:impersonate")
     who, persona = _persona(ctx, p, req)
     return ask(ctx, who, persona, req)
 

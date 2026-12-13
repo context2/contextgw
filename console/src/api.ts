@@ -10,7 +10,7 @@ const marked = () => MARKER;
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
 
 // What a signed-in person's role allows; the gateway checks every call again, so this only decides what to show
-const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:create', 'spaces:manage', 'spaces:delete', 'spaces:content', 'spaces:people', 'agents:view', 'agents:manage',
+const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:create', 'spaces:manage', 'spaces:delete', 'spaces:content', 'spaces:people', 'agents:own', 'agents:view', 'agents:manage', 'agents:impersonate',
   'tokens:issue', 'tokens:manage', 'guardrails:view', 'guardrails:edit', 'access:view', 'users:view', 'users:manage', 'audit:read', 'traces:view', 'quality:view',
   'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'settings:view', 'memories:manage', 'events:view'];
 

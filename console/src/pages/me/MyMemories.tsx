@@ -22,7 +22,7 @@ export default function MyMemories() {
   });
   const all = view.data?.results ?? [];
   return (
-    <Page title="My memories" description="What agents have remembered about you, so they can help you across conversations."
+    <Page title="Memories" description="What agents have remembered about you, so they can help you across conversations."
       actions={all.length > 0 && <Button variant="default" color="red" leftSection={<Trash size={13} />} onClick={() => forget()}>Forget everything</Button>}>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact />
         : all.length === 0 ? <EmptyBlock art="search" title="Nothing remembered yet" description="Memories appear when an agent saves something you told it." />

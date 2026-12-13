@@ -394,6 +394,10 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
         if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
             raise ContextgwError("invalid_request", f"a space '{req.space_id}' already exists")
         config = req.model_dump()
+        if not identity.is_admin(p):  # whoever makes a space may use and change it
+            mine = [f"agent:{p.agent}", *([f"user:{p.user}"] if p.user else [])]
+            config["read"] = [*config["read"], *[g for g in mine if g not in config["read"]]]
+            config["write"] = [*config["write"], *[g for g in mine if g not in config["write"]]]
         _apply(ctx, config)
         _write(ctx, {**_read(ctx), req.space_id: config})
     return {"space_id": req.space_id, "created": True}
@@ -402,7 +406,7 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
 @operation(SpaceConfig)
 def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
-    ctx.require(p, "spaces:manage")
+    ctx.require_space(p, "spaces:manage", req.space_id)
     ctx.space(p, req.space_id)
     _update(ctx, req)
     return {"space_id": req.space_id, "updated": True}
@@ -426,7 +430,7 @@ def _person_grants(person: dict) -> tuple[str, str]:
 @operation(SpaceRef)
 def console_space_people(ctx: Context, p, req: SpaceRef) -> dict:
     """Who is given a space by name, with the role each has, and every grant that is not a known person."""
-    ctx.require(p, "spaces:people")
+    ctx.require_space(p, "spaces:people", req.space_id)
     space = ctx.space(p, req.space_id)
     named, matched = [], set()
     for uid, person in table(ctx.cfg, "users").all().items():
@@ -447,7 +451,7 @@ def console_space_people(ctx: Context, p, req: SpaceRef) -> dict:
 @operation(SpacePerson)
 def console_space_person(ctx: Context, p, req: SpacePerson) -> dict:
     """Give a named person reader or editor access to a space, or take it away, as grants."""
-    ctx.require(p, "spaces:people")
+    ctx.require_space(p, "spaces:people", req.space_id)
     ctx.space(p, req.space_id)
     person = table(ctx.cfg, "users").get(req.person)
     if person is None:
@@ -612,7 +616,7 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
 @operation(SpaceRef)
 def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
     """Undo the console's changes to a values.yaml space: it goes back to exactly what values.yaml says, and syncs."""
-    ctx.require(p, "spaces:manage")
+    ctx.require_space(p, "spaces:manage", req.space_id)
     if req.space_id in ctx.cfg.spaces:
         ctx.space(p, req.space_id)
     with _lock:

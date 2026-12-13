@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- A member issues tokens and runs the agents they issued. A developer manages every agent and, on spaces they may write, the connectors, files, people and settings; whoever creates a space may write it. Deleting a space, running the Playground as another agent and listing every token stay with admins.
+- The Connect page opens for anyone who may issue a token, and shows the limits fields only to those who may set them.
+- "My access" and "My memories" are Profile and Memories.
+
 ## [0.7.3] - 2026-12-13
 
 ### Added

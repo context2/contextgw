@@ -55,6 +55,7 @@ def test_a_developer_issues_tokens_only_within_their_own_access(cfg, dist, auth)
         admin_scope = c.post(f"{BASE}/tokens", json={"subject": "bot", "groups": [], "ttl_hours": 1,
                                                       "scopes": ["cx:admin"]}, headers=dev)
         assert admin_scope.status_code == 403
+        assert c.get(f"{BASE}/connect", headers=dev).status_code == 200  # the Connect page opens for who may issue
         assert c.get(f"{BASE}/tokens", headers=dev).status_code == 403  # listing every token is an admin's
         assert c.get(f"{BASE}/users", headers=dev).status_code == 403
 
@@ -62,7 +63,7 @@ def test_a_developer_issues_tokens_only_within_their_own_access(cfg, dist, auth)
 def test_a_member_reaches_no_admin_endpoint(cfg, dist, auth):
     member = auth("m-1", role="member")
     with app_for(cfg, dist) as c:
-        for path in ("users", "tokens", "guardrails", "agents"):
+        for path in ("users", "tokens", "guardrails"):
             assert c.get(f"{BASE}/{path}", headers=member).status_code == 403, path
 
 
@@ -120,3 +121,34 @@ def test_the_connector_forms_are_offered_to_those_who_may_create_spaces_only(cfg
     assert {t["type"] for t in found} >= {"linear", "salesforce", "r2", "email"}
     assert next(t for t in found if t["type"] == "linear")["fields"][0] == {
         "key": "token", "label": "API key", "kind": "secret", "placeholder": "env:NAME", "optional": False}
+
+
+def _token(c, who, subject):
+    return c.post(f"{BASE}/tokens", json={"subject": subject, "groups": [], "ttl_hours": 1}, headers=who).status_code
+
+
+def test_a_member_runs_only_the_agents_they_issued(cfg, dist, auth):
+    alice = auth("alice", role="member", groups=["engineering"])
+    bob = auth("bob", role="member", groups=["engineering"])
+    with app_for(cfg, dist) as c:
+        assert _token(c, alice, "alice-bot") == 201 and _token(c, bob, "bob-bot") == 201
+        mine = {a["agent"] for a in c.get(f"{BASE}/agents", headers=alice).json()["agents"]}
+        assert "bob-bot" not in mine
+        assert c.get(f"{BASE}/agents/bob-bot/history", headers=alice).status_code == 403
+        assert c.get(f"{BASE}/agents/alice-bot/history", headers=alice).status_code == 200
+        assert c.get(f"{BASE}/tokens", headers=alice).status_code == 403
+
+
+def test_a_developer_manages_every_agent_but_only_the_spaces_they_may_write(cfg, dist, auth):
+    admin = auth("ops", role="admin")
+    dev = auth("dev-1", role="developer", groups=["engineering"])
+    with app_for(cfg, dist) as c:
+        assert _token(c, admin, "someone-bot") == 201
+        assert c.get(f"{BASE}/agents/someone-bot/history", headers=dev).status_code == 200
+        assert c.get(f"{BASE}/spaces/finance", headers=dev).status_code == 403  # no write access there
+        space = {"space_id": "mine", "name": "Mine", "read": ["group:engineering"]}
+        assert c.post(f"{BASE}/spaces", json=space, headers=dev).status_code == 201
+        assert c.get(f"{BASE}/spaces/mine", headers=dev).status_code == 200  # the maker may write it
+        assert c.delete(f"{BASE}/spaces/mine", headers=dev).status_code == 403  # deleting is an admin's
+        persona = {"query": "x", "agent": "someone-bot"}
+        assert c.post(f"{BASE}/playground/search", json=persona, headers=dev).status_code == 403

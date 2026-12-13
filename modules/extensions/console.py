@@ -428,7 +428,7 @@ def local_keys(cfg: Config) -> bool:
 @operation(rq.Empty)
 def console_connect(ctx: Context, p, req) -> dict:
     """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
-    ctx.require(p, "agents:view")
+    ctx.require(p, "tokens:issue")
     return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
 
 
@@ -467,15 +467,15 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
         if any(named & {*s.read, *s.write} and not ctx._allows(p, s.space_id, "read") for s in ctx.cfg.spaces.values()):
             raise ContextgwError("forbidden", "that name already has access you do not have: pick another name")
     return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes,
-                  rate=req.rate_per_minute)
+                  rate=req.rate_per_minute, owner=runtime.who(p))
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
-           scopes: list[str] = (), rate: int | None = None):
+           scopes: list[str] = (), rate: int | None = None, owner: str | None = None):
     ttl = (ttl_hours or INDEFINITE) * 3600
     token, jti = identity.issue(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
                                 iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, rate=rate,
-                                reg=identity.registry(ctx.cfg))
+                                reg=identity.registry(ctx.cfg), extra={"owner": owner} if owner else None)
     return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl}
 
 
@@ -563,7 +563,7 @@ _source = spaces.describe_source
 @operation(SpaceRef)
 def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     """One space for admins: its access rules and sources, versions, last sync and every document."""
-    ctx.require(p, "spaces:view")
+    ctx.require_space(p, "spaces:view", req.space_id)
     space = ctx.space(p, req.space_id)
     listed: dict[str, dict] = {}
     for chunk in ctx.store.chunks([space.space_id], []):  # no grant filter: admins see every document
@@ -674,7 +674,7 @@ def permissions(ctx: Context, agent: str) -> list[str] | None:
 @operation(AgentAccess)
 def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
     """What an agent may do: its permissions and groups, as its newest working token carries them."""
-    ctx.require(p, "agents:view")
+    runtime.require_agent(ctx, p, req.agent, "agents:view")
     tokens = sorted(_working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
     groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
     scopes = tokens[0].get("scopes", []) if tokens else []
@@ -708,7 +708,8 @@ class AgentSpace(rq.Request):
 @operation(AgentSpace)
 def console_agent_space(ctx: Context, p, req: AgentSpace) -> dict:
     """Grant an agent one space by name, `agent:<name>` in its read and write lists, or take that grant away."""
-    ctx.require(p, "agents:view")
+    runtime.require_agent(ctx, p, req.agent, "agents:manage")
+    ctx.require_space(p, "spaces:people", req.space_id)
     ctx.space(p, req.space_id)
     config = spaces._current(ctx, req.space_id)
     own = f"agent:{req.agent}"
@@ -727,7 +728,7 @@ class AgentRef(rq.Request):
 @operation(AgentRef)
 def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
     """The agent's requests per day for the last 7 days, and how many were refused, from the audit log."""
-    ctx.require(p, "agents:view")
+    runtime.require_agent(ctx, p, req.agent, "agents:view")
     today = datetime.now(UTC).date()
     days = {(today - timedelta(days=n)).isoformat(): {"requests": 0, "refused": 0} for n in range(6, -1, -1)}
     first = min(days)
@@ -744,14 +745,14 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
 @operation(AgentGrant)
 def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     """Change what an agent may do: its tokens are replaced by one with the new groups and permissions."""
-    ctx.require(p, "agents:manage")
+    runtime.require_agent(ctx, p, req.agent, "agents:manage")
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
              and not e["revoked_at"] and e["expires_at"] > time.time()} if local_keys(ctx.cfg) else {}
     out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": 0}
     _issued(ctx)
     newest = max(local.values(), key=lambda e: e["issued_at"], default={})
     made = _issue(ctx, req.agent, req.groups, newest.get("act"), req.ttl_hours, renews=next(iter(local), None),
-                  scopes=req.scopes)
+                  scopes=req.scopes, owner=newest.get("owner"))
     for jti in local:
         identity.revoke(_issued(ctx), jti)
     return out | {"token": made["token"], "id": made["id"], "expires_in": made["expires_in"]}
@@ -1103,6 +1104,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         out = runtime.console_agents(ctx, p, {})
         seen = {a["agent"] for a in out["agents"]}
         issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)} - seen - {None}
+        if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
+            issued &= runtime.owned_agents(ctx, p)
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
                            "token_limit": ctx.cfg.agent_tokens_per_day.get(name),
                            "rate_limit": ctx.cfg.agent_rate_per_minute.get(name)} for name in sorted(issued)]
