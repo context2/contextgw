@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-13
+
 ### Changed
 - A member issues tokens and runs the agents they issued. A developer manages every agent and, on spaces they may write, the connectors, files, people and settings; whoever creates a space may write it. Deleting a space, running the Playground as another agent and listing every token stay with admins.
 - The Connect page opens for anyone who may issue a token, and shows the limits fields only to those who may set them.
@@ -1100,7 +1102,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/context2/contextgw/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/context2/contextgw/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/context2/contextgw/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/context2/contextgw/compare/v0.7.0...v0.7.1
