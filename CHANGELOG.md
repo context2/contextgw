@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-13
+
 ### Added
 - 37 built-in connectors: `bookstack`, `outline`, `mediawiki`, `wikipedia`, `discourse`, `canvas`, `guru`, `linear`, `asana`, `clickup`, `freshdesk`, `testrail`, `youtrack`, `productboard`, `airtable`, `xenforo`, `zulip`, `discord`, `teams`, `outlook`, `gmail`, `email` (IMAP), `zoom`, `fireflies`, `gong`, `hubspot`, `salesforce`, `bitbucket`, `braintrust`, `web` (a crawler), `dropbox`, `box`, `egnyte`, `onedrive`, `google-storage`, `r2` and `oracle-storage`. They read from the source and share each document with the space's readers (or an `acl` you set); they do not copy the source's own permissions, and they were tested against stand-in answers, not the live services. Settings are in the Connectors guide.
 - `HttpConnector` gains `get_json`, `send_json` and `graphql`, and `MAX_PAGES` bounds every listing.
@@ -1055,7 +1057,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/context2/contextgw/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/context2/contextgw/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/context2/contextgw/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/context2/contextgw/compare/v0.6.1...v0.6.2
