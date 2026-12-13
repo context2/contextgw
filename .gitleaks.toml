@@ -10,3 +10,9 @@ paths = [
   '''tests/test_security/.*\.py''',
   '''tests/test_services/test_memory_golden\.py''',
 ]
+
+[[allowlists]]
+description = "The connector registry names the airtable connector, which the airtable key rule takes for a key"
+paths = [
+  '''src/core/plugins\.py''',
+]
