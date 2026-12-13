@@ -5,11 +5,14 @@ ADMIN, DEVELOPER, MEMBER = "admin", "developer", "member"
 ROLES = (ADMIN, DEVELOPER, MEMBER)  # most to least powerful
 ALIASES = {"user": MEMBER, "owner": ADMIN}  # names stored before: `user`, and `owner`, which is an admin
 
-MEMBER_CAN = frozenset({"me:view"})
-DEVELOPER_CAN = MEMBER_CAN | {"spaces:create", "tokens:issue"}
+MEMBER_CAN = frozenset({"me:view", "tokens:issue", "agents:own"})  # a member issues tokens and runs their own agents
+DEVELOPER_CAN = MEMBER_CAN | {
+    "spaces:create", "spaces:view", "spaces:manage", "spaces:content", "spaces:people",  # only where they may write
+    "agents:view", "agents:manage",  # every agent, not only their own
+}
 ADMIN_CAN = DEVELOPER_CAN | {
     "overview:view", "spaces:view", "spaces:manage", "spaces:delete", "spaces:content", "spaces:people",
-    "agents:view", "agents:manage", "tokens:manage", "guardrails:view", "guardrails:edit", "access:view",
+    "agents:impersonate", "tokens:manage", "guardrails:view", "guardrails:edit", "access:view",
     "users:view", "users:manage", "audit:read", "traces:view", "quality:view", "models:edit", "runtime:edit",
     "modules:manage", "apps:manage", "settings:view", "memories:manage", "events:view",
 }

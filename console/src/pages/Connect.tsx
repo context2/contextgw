@@ -4,7 +4,7 @@ import { Braces, ExternalLink, Globe, Network } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
 import { TbApi } from 'react-icons/tb';
-import { api, useApi } from '../api';
+import { api, session, useApi } from '../api';
 import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
 import { LifetimeField } from '../ui/LifetimeField';
@@ -170,7 +170,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
           </div>
         </Checkbox.Group>
         {scopes.length === 0 && <Text size="xs" c="dimmed">None chosen: it may search, read and write, as tokens without permissions always have.</Text>}
-        <div className="limits">
+        {session.can('agents:manage') && <div className="limits">
           <Text size="sm" fw={500}>Limits</Text>
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
             <NumberInput label="Tokens per day" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} thousandSeparator value={tokens}
@@ -178,7 +178,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <NumberInput label="Requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} value={rate}
               description="Most it may call in a minute" onChange={(v) => setRate(v === '' ? '' : Number(v))} />
           </SimpleGrid>
-        </div>
+        </div>}
           </Stack>
       </section>
       <div className="step-foot">

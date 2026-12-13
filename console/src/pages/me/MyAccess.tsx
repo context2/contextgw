@@ -21,7 +21,7 @@ export default function MyAccess() {
     { key: 'access', title: 'You can', render: (s) => <Group gap={6}><Badge color="gray" variant="light">Read</Badge>{s.write && <Badge color="gray" variant="light">Write</Badge>}</Group> },
   ];
   return (
-    <Page title="My access" description="What you may read and write here. It comes from your role at the identity provider.">
+    <Page title="Profile" description="What you may read and write here. It comes from your role at the identity provider.">
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <>
           <Section title="You">

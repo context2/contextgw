@@ -30,8 +30,8 @@ The provider tells the gateway a person's **roles** in the ID token (or userinfo
   | Role | May |
   |---|---|
   | `admin` | Manage people, spaces, agents, guardrails, models, modules and read the audit log |
-  | `developer` | Create spaces, connect sources and issue tokens for agents within their own access |
-  | `member` | Search and ask, their own memories and tokens, and the spaces they are given |
+  | `developer` | Everything a member may, plus create spaces and manage the sources, files, people and settings of spaces they may write, and manage every agent |
+  | `member` | Search and ask, their own memories and tokens, issue tokens for agents within their own access, and manage those agents |
 
   A role decides what a person may manage, never what they may read: reading is given per space, by name, on the
   space's **People** tab.

@@ -36,12 +36,12 @@ const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ d
 const PAGES: {
   id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; needs: string; unless?: string;
 }[] = [
-  { id: 'mine', label: 'My access', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
-  { id: 'memories', label: 'My memories', page: MyMemories, group: 'knowledge', needs: 'me:view', unless: 'overview:view' },
+  { id: 'mine', label: 'Profile', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
+  { id: 'memories', label: 'Memories', page: MyMemories, group: 'knowledge', needs: 'me:view', unless: 'overview:view' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge', needs: 'spaces:view' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge', needs: 'spaces:view' },
-  { id: 'agents', label: 'Agents', page: Agents, group: 'agents', needs: 'agents:view' },
+  { id: 'agents', label: 'Agents', page: Agents, group: 'agents', needs: 'agents:own' },
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
