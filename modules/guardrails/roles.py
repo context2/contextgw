@@ -8,13 +8,14 @@ ALIASES = {"user": MEMBER, "owner": ADMIN}  # names stored before: `user`, and `
 MEMBER_CAN = frozenset({"me:view", "tokens:issue", "agents:own"})  # a member issues tokens and runs their own agents
 DEVELOPER_CAN = MEMBER_CAN | {
     "spaces:create", "spaces:view", "spaces:manage", "spaces:content", "spaces:people",  # only where they may write
-    "agents:view", "agents:manage",  # every agent, not only their own
+    "agents:view", "agents:manage", "memories:manage",  # every agent and what it remembers, not only their own
+    "apps:manage",
 }
 ADMIN_CAN = DEVELOPER_CAN | {
     "overview:view", "spaces:view", "spaces:manage", "spaces:delete", "spaces:content", "spaces:people",
     "agents:impersonate", "tokens:manage", "guardrails:view", "guardrails:edit", "access:view",
     "users:view", "users:manage", "audit:read", "traces:view", "quality:view", "models:edit", "runtime:edit",
-    "modules:manage", "apps:manage", "settings:view", "memories:manage", "events:view",
+    "modules:manage", "settings:view", "events:view",
 }
 PERMISSIONS: dict[str, frozenset[str]] = {ADMIN: ADMIN_CAN, DEVELOPER: DEVELOPER_CAN, MEMBER: MEMBER_CAN}
 

@@ -423,12 +423,16 @@ class Context:
 
     @operation(rq.GraphRequest)
     def graph(self, p, req: rq.GraphRequest) -> dict:
-        """Knowledge map: spaces partition documents, and documents partition into sections."""
-        spaces = self._scope(p, req.spaces)
+        """Knowledge map of what the caller's own grants reach, an admin's included: spaces, documents, sections."""
+        allowed = [sid for sid in self.spaces_of(p) if self.policy.allows(p, sid, "read")]
+        asked = req.spaces if req.spaces is not None else allowed
+        if any(s not in allowed for s in asked):
+            raise ContextgwError("forbidden", "a space in the request is not accessible")
+        spaces = list(dict.fromkeys(asked))
         tree: dict[str, dict[str, dict]] = {sid: {} for sid in spaces}
         entities: dict[str, set[str]] = {}
         links: set[tuple[str, str]] = set()
-        for c in self.store.chunks(spaces, self.grants(p)):
+        for c in self.store.chunks(spaces, p.sets()):
             for entity in c.metadata.get("entities", []):
                 entities.setdefault(entity, set()).add(c.document_id)
             for target in c.metadata.get("links", []):

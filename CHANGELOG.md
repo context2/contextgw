@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The Graph shows only what your own grants reach, an admin's included. It used to show every space to an admin.
+- A developer sees the Apps page and manages what every agent remembers. The Memories page is gone: memories are on the Agents page, for your own agents or, for a developer, every agent.
+- On the Connect page, Acts for user is an admin's field and is hidden from everyone else. Groups suggests nothing made up, and the hints say what each field does.
+
+### Fixed
+- A member or developer could widen an agent's groups or permissions by changing its access after issuing it. Changing an agent's access now follows the same limits as issuing a token: no group you lack (one the agent already has may stay), and not `cx:*` or `cx:admin`.
+- Forgetting or pinning a memory is limited to the agents you may manage.
+
 ## [0.7.4] - 2026-12-13
 
 ### Changed
