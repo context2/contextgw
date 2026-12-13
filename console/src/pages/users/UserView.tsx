@@ -1,12 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Badge, Button, Group, Radio, Tabs, Text } from '@mantine/core';
+import { Badge, Button, Group, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../../api';
 import { Confirm, type ConfirmState, ErrorBlock, Facts, Grants, Page, Section, TimeAgo, notify } from '../../ui';
 import { Orb } from '../../ui/Orb';
 import { PersonStatus } from './PersonStatus';
 import { Loading } from '../../ui/Loading';
-import { type Action, type Person, ROLE_LABEL, type Role, type RoleInfo, iso, roleLabel, who } from './types';
+import { type Action, type Person, ROLE_LABEL, type RoleInfo, iso, roleLabel, who } from './types';
 
 const when = (seconds: number | null) => (seconds ? <TimeAgo iso={iso(seconds)} /> : 'Never');
 
@@ -17,15 +17,13 @@ export default function UserView({ id }: { id: string }) {
   const p = view.data?.people.find((x) => x.id === id);
   const name = p ? who(p) : view.error ? id : '';
 
-  const run = async (action: Action, done: string, role?: Role | null) => {
-    await notify(api('/admin/console/users/action', 'POST', { id, action, role: role ?? null }), done);
+  const run = async (action: Action, done: string) => {
+    await notify(api('/admin/console/users/action', 'POST', { id, action }), done);
     view.reload();
   };
-  const ask = (action: Action, title: string, label: string, body: string, done: string, danger = false, role?: Role | null) => setConfirm({
-    title, label, danger, body, run: () => run(action, done, role),
+  const ask = (action: Action, title: string, label: string, body: string, done: string, danger = false) => setConfirm({
+    title, label, danger, body, run: () => run(action, done),
   });
-  const [pick, setPick] = useState<Role | null>(null);
-  const chosen = pick ?? p?.role ?? 'member';
 
   return (
     <Page title={name} crumbs={[{ label: 'Users', to: ['users'] }, { label: name }]}
@@ -75,29 +73,17 @@ export default function UserView({ id }: { id: string }) {
         </Section>
       )}
       {p && tab === 'role' && (
-        <Section title="Role" description="What this person may manage. A role never opens a space: who may read what is set on each space.">
-          <Row label="Provider roles" hint={p.override ? 'The role below was set here and wins over the provider' : 'A provider role named owner, admin or developer gives that role'}>
-            <Grants value={p.roles} empty="None" />
+        <Section title="Role" description="Roles come from your identity provider. Change them there; they apply the next time this person signs in.">
+          <Row label="Gateway role" hint="From the provider role named admin or developer; everyone else is a member">
+            <Badge color="gray" variant="light">{roleLabel(p)}</Badge>
           </Row>
-          <Radio.Group value={chosen} onChange={(v) => setPick(v as Role)} mt="md">
-            <div className="rows">
-              {(view.data?.catalog ?? []).map((r) => (
-                <Radio key={r.role} value={r.role} label={ROLE_LABEL[r.role]} description={r.about} py={6}
-                  disabled={p.you || !r.assignable} />
-              ))}
-            </div>
-          </Radio.Group>
-          <Group mt="md">
-            <Button disabled={p.you || chosen === p.role}
-              onClick={() => ask('set_role', `Make ${who(p)} ${ROLE_LABEL[chosen].toLowerCase()}?`, 'Change role',
-                `${who(p)} is signed out and gets the new role at their next sign-in. It stays until you clear it, whatever the provider says.`, 'Role changed', false, chosen)}>
-              Change role
-            </Button>
-            {p.override && !p.you && (
-              <Button variant="default" onClick={() => void run('set_role', 'Role follows the provider again', null)}>Follow the provider</Button>
-            )}
-          </Group>
-          {p.you && <Text size="xs" c="dimmed" mt="xs">You cannot change your own role.</Text>}
+          <Row label="Provider roles"><Grants value={p.roles} empty="None" /></Row>
+          <div className="rows" style={{ marginTop: 16 }}>
+            {(view.data?.catalog ?? []).map((r) => (
+              <Row key={r.role} label={ROLE_LABEL[r.role]} hint={r.about}>{r.role === p.role ? <Badge color="green" variant="light">Current</Badge> : null}</Row>
+            ))}
+          </div>
+          <Text size="xs" c="dimmed" mt="md">To change a role now, change it at the provider, then sign this person out so the new role applies.</Text>
         </Section>
       )}
       {p && tab === 'sessions' && (

@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from contextgw.connectors.confluence import ConfluenceConnector
+from contextgw.connectors.github import GitHubConnector
 from contextgw.core import plugins
 from contextgw.core.model import ContextgwError, Principal, SourceDocument
 from contextgw.db.crud import open_store
@@ -16,8 +18,6 @@ from contextgw.services.context import Context
 from contextgw.services.ingest.chunkers import CodeChunker, WholeChunker
 from contextgw.services.ingest.parsers import HtmlParser, TextParser
 from contextgw.services.ingest.pipeline import Pipeline, sync
-from modules.confluence import ConfluenceConnector
-from modules.github import GitHubConnector
 
 from ..conftest import DEV, OUTSIDER
 
@@ -260,24 +260,19 @@ def test_operations_emit_spans(ctx):
 
 # Marketplace modules
 
-def test_every_connector_but_folders_and_uploads_is_a_marketplace_module():
-    connectors = set(plugins.BUILTIN["connector"])
-    in_modules = {name for kind, name in plugins.MARKETPLACE if kind == "connector"}
-    assert in_modules == connectors - {"files", "upload"}
-    assert all(plugins.BUILTIN["connector"][name].startswith("modules.") for name in in_modules)
+def test_every_connector_ships_with_the_gateway_and_none_needs_a_module():
+    connectors = plugins.BUILTIN["connector"]
+    assert set(connectors) == {"files", "upload", *plugins.CONNECTORS}
+    assert all(target.startswith("contextgw.connectors.") for name, target in connectors.items()
+               if name in plugins.CONNECTORS)
+    assert not [name for kind, name in plugins.MARKETPLACE if kind == "connector"]
 
 
 def test_an_uninstalled_module_says_what_to_install(monkeypatch):
-    real = plugins.importlib.import_module
-
-    def without_modules(name, *args):
-        if name.startswith("modules."):
-            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
-        return real(name, *args)
-
-    monkeypatch.setattr(plugins.importlib, "import_module", without_modules)
-    with pytest.raises(plugins.NotInstalled, match="'google-drive' module; install it from the marketplace"):
-        plugins.load("connector", {"type": "google-drive", "folder": "f", "token": "t"})
+    monkeypatch.setitem(plugins.BUILTIN["connector"], "acme", "modules.acme:AcmeConnector")
+    monkeypatch.setitem(plugins.MARKETPLACE, ("connector", "acme"), "acme")
+    with pytest.raises(plugins.NotInstalled, match="'acme' module; install it from the marketplace"):
+        plugins.load("connector", {"type": "acme"})
 
 
 def test_a_missing_module_fails_its_source_without_deleting_or_blocking_others(cfg, monkeypatch):

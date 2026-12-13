@@ -56,11 +56,11 @@ An example payload for an agent acting for a user:
 
 ## No other issuer
 
-The gateway accepts only its own tokens. `identity.provider`, and `identity.jwks` as a URL or `auto`, stop startup with a message that says so. Agents that had tokens at an identity provider are issued new ones here (`cx token`, or the console's Connect page); their groups, scopes and organization are in the token, so they carry over. People sign in through [single sign-on](console.md#sign-in), and MCP clients sign people in through the gateway, which is an OAuth authorization server.
+The gateway accepts only its own tokens. `identity.provider`, and `identity.jwks` as a URL or `auto`, stop startup with a message that says so. Agents that had tokens at an identity provider are issued new ones here (`cx token`, or the console's Connect page); their groups and scopes are in the token, so they carry over. People sign in through [single sign-on](console.md#sign-in), and MCP clients sign people in through the gateway, which is an OAuth authorization server.
 
 ## Admins
 
-A person is an admin when the provider gives them the role `admin`, or an admin sets it on the Users page. A token is an
+A person is an admin when the provider gives them the role `admin`; roles are managed only at the provider. A token is an
 admin when it was made with `cx token <name> --role admin`. There is no `admin` setting in `values.yaml`, and the file
 is refused at startup if it has one.
 

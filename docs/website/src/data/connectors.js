@@ -15,7 +15,7 @@ export default [
   - {type: upload}`,
   },
   {
-    name: 'SharePoint and OneDrive', icon: 'sharepoint', module: 'sharepoint', permissions: 'Copies file permissions',
+    name: 'SharePoint and OneDrive', icon: 'sharepoint', permissions: 'Copies file permissions',
     reads: 'Files in a SharePoint library, a folder of it, or a OneDrive, through Microsoft Graph.',
     yaml: `connectors:
   - type: sharepoint
@@ -26,7 +26,7 @@ export default [
     groups: {"Finance Team": finance}`,
   },
   {
-    name: 'Google Drive', icon: 'google-drive', module: 'google-drive', permissions: 'Copies file permissions',
+    name: 'Google Drive', icon: 'google-drive', permissions: 'Copies file permissions',
     reads: 'Files in a folder tree or a shared drive. Docs, Sheets and Slides are exported as text.',
     yaml: `connectors:
   - type: google-drive
@@ -35,7 +35,7 @@ export default [
     groups: {"eng@acme.com": engineering}`,
   },
   {
-    name: 'S3 and compatible storage', icon: 's3', module: 's3', permissions: 'Access set per prefix',
+    name: 'S3 and compatible storage', icon: 's3', permissions: 'Access set per prefix',
     reads: 'Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage.',
     yaml: `connectors:
   - type: s3
@@ -46,25 +46,25 @@ export default [
     prefixes: {"handbook/finance/": {read: [group:finance]}}`,
   },
   {
-    name: 'GitHub', icon: 'github', module: 'github',
+    name: 'GitHub', icon: 'github',
     reads: 'Files from a repository at a branch or tag.',
     yaml: `connectors:
   - {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}`,
   },
   {
-    name: 'GitHub issues', icon: 'github-issues', module: 'github',
+    name: 'GitHub issues', icon: 'github-issues',
     reads: 'Issues, pull requests and discussions with their comments. Private repositories need an access list.',
     yaml: `connectors:
   - {type: github-issues, repo: acme/platform, token: env:GITHUB_TOKEN, include: [issues, pulls, discussions]}`,
   },
   {
-    name: 'GitLab', icon: 'gitlab', module: 'gitlab',
+    name: 'GitLab', icon: 'gitlab',
     reads: 'Files from a project on gitlab.com or your own server.',
     yaml: `connectors:
   - {type: gitlab, project: acme/platform, token: env:GITLAB_TOKEN}`,
   },
   {
-    name: 'Confluence', icon: 'confluence', module: 'confluence', permissions: 'Copies read restrictions',
+    name: 'Confluence', icon: 'confluence', permissions: 'Copies read restrictions',
     reads: 'Pages from a Confluence space.',
     yaml: `connectors:
   - type: confluence
@@ -74,7 +74,7 @@ export default [
     token: env:CONFLUENCE_TOKEN`,
   },
   {
-    name: 'Jira Cloud', icon: 'jira', module: 'jira',
+    name: 'Jira Cloud', icon: 'jira',
     reads: 'Issue summary, status and description. Issues with a security level are skipped.',
     yaml: `connectors:
   - type: jira
@@ -84,19 +84,19 @@ export default [
     token: env:JIRA_TOKEN`,
   },
   {
-    name: 'Notion', icon: 'notion', module: 'notion',
+    name: 'Notion', icon: 'notion',
     reads: 'Every page shared with your integration.',
     yaml: `connectors:
   - {type: notion, token: env:NOTION_TOKEN}`,
   },
   {
-    name: 'Slack', icon: 'slack', module: 'slack',
+    name: 'Slack', icon: 'slack',
     reads: 'Public channels, one document per channel and day. Private channels are refused.',
     yaml: `connectors:
   - {type: slack, channels: [C0123ABCD], token: env:SLACK_TOKEN}`,
   },
   {
-    name: 'Zendesk', icon: 'zendesk', module: 'zendesk', permissions: 'Maps user segments',
+    name: 'Zendesk', icon: 'zendesk', permissions: 'Maps user segments',
     reads: 'Published Help Center articles. Articles for segments you have not mapped are skipped.',
     yaml: `connectors:
   - type: zendesk
@@ -106,23 +106,13 @@ export default [
     segments: {"Agents and admins": [group:support]}`,
   },
   {
-    name: 'ServiceNow', icon: 'servicenow', module: 'servicenow', permissions: 'Maps user criteria',
-    reads: 'Published Knowledge articles. Articles with criteria you have not mapped are skipped.',
-    yaml: `connectors:
-  - type: servicenow
-    base_url: https://acme.service-now.com
-    user: docs-bot
-    password: env:SERVICENOW_PASSWORD
-    criteria: {"IT staff": group:it}`,
-  },
-  {
-    name: 'Websites', icon: 'sitemap', module: 'sitemap',
+    name: 'Websites', icon: 'sitemap',
     reads: 'Pages listed in a sitemap, from the same host.',
     yaml: `connectors:
   - {type: sitemap, url: https://docs.acme.com/sitemap.xml}`,
   },
   {
-    name: 'JSON APIs', icon: 'json', module: 'json-api',
+    name: 'JSON APIs', icon: 'json',
     reads: 'Records from any JSON API, mapped to documents.',
     yaml: `connectors:
   - {type: json, name: tickets, url: https://api.acme.com/tickets, items: "$.data[*]"}`,

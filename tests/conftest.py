@@ -1,11 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import hashlib
-import importlib.machinery
-import importlib.util
 import json
 import os
 import socket
-import sys
 import threading
 import time
 from contextlib import nullcontext
@@ -30,11 +27,6 @@ from contextgw.services.context import Context
 from contextgw.services.ingest.pipeline import sync
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# Module wheels install these files as the `modules` package, so tests import them under that name.
-_modules = importlib.machinery.ModuleSpec("modules", None, is_package=True)
-_modules.submodule_search_locations = [str(ROOT / "modules" / "connectors")]
-sys.modules["modules"] = importlib.util.module_from_spec(_modules)
 
 DEV = Principal("dev-assistant", None, ("group:engineering",))
 SECURITY = Principal("sec-assistant", None, ("group:engineering", "group:security"))

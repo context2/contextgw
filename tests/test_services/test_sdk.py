@@ -18,7 +18,8 @@ SIGNATURES = {
 
 
 def test_the_sdk_exports_what_modules_use():
-    assert sorted(base.__all__) == sorted([*SIGNATURES, "PUBLIC", "TYPES", "HttpConnector", "TokenConnector"])
+    names = [*SIGNATURES, "MAX_PAGES", "PUBLIC", "TYPES", "HttpConnector", "TokenConnector"]
+    assert sorted(base.__all__) == sorted(names)
     assert base.PUBLIC == {"read": ["*"]} and base.TYPES[".md"] == "text/markdown"
 
 
@@ -27,6 +28,7 @@ def test_the_sdk_functions_keep_their_signatures():
 
 
 def test_the_sdk_classes_keep_their_contract():
-    assert {"fetch", "fetch_json", "post", "timeout", "attempts"} <= set(dir(base.HttpConnector))
+    names = {"fetch", "fetch_json", "get_json", "send_json", "graphql", "post", "timeout", "attempts"}
+    assert names <= set(dir(base.HttpConnector))
     assert issubclass(base.TokenConnector, base.HttpConnector) and hasattr(base.TokenConnector, "_token")
     assert str(inspect.signature(base.HttpConnector.post)) == "(self, url: str, **kwargs)"

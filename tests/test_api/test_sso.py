@@ -232,7 +232,6 @@ def test_the_rules_decide_roles_and_status():
     assert sso.decide(spec, None, "a@x.io", True, ["admins"]) == ("pending", "member", "pending")
     assert sso.decide(spec, {"status": "active", "role": "user"}, None, False, [])[0] == "active"
     assert sso.decide(spec, {"status": "disabled"}, None, False, ["admin"]) == ("denied", None, "disabled")
-    assert sso.decide(spec, {"role_override": "member"}, None, False, ["admin"])[1] == "member"
 
 
 def test_paths_and_lists_are_read_strictly():

@@ -21,14 +21,14 @@ The provider tells the gateway a person's **roles** in the ID token (or userinfo
 
 - **What they may read and write.** Each role is a `group:<role>` grant, so a space that lists `group:engineering` is
   readable by anyone with the role `engineering`.
-- **Their gateway role.** A provider role named `owner`, `admin` or `developer` gives that gateway role (the highest one
-  if there are several). Every other role, and a person with no roles, is a `member`. There is nothing to configure for
-  this: create the role at the provider and assign it. An admin can also change a person's gateway role on the **Users**
-  page, and that wins over the provider until cleared.
+- **Their gateway role.** A provider role named `admin` or `developer` gives that gateway role (the highest one
+  if there are several; a role named `owner` counts as `admin`). Every other role, and a person with no roles, is a `member`. There is nothing to configure for
+  this: create the role at the provider and assign it. Roles are managed only at the provider; the **Users** page shows
+  a person's role but cannot change it, and a change at the provider applies the next time they sign in (sign them out
+  on the Users page to apply it at once).
 
   | Role | May |
   |---|---|
-  | `owner` | Everything an admin may, and delete organizations and change who is an owner |
   | `admin` | Manage people, spaces, agents, guardrails, models, modules and read the audit log |
   | `developer` | Create spaces, connect sources and issue tokens for agents within their own access |
   | `member` | Search and ask, their own memories and tokens, and the spaces they are given |

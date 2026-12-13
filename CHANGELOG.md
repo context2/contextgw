@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 37 built-in connectors: `bookstack`, `outline`, `mediawiki`, `wikipedia`, `discourse`, `canvas`, `guru`, `linear`, `asana`, `clickup`, `freshdesk`, `testrail`, `youtrack`, `productboard`, `airtable`, `xenforo`, `zulip`, `discord`, `teams`, `outlook`, `gmail`, `email` (IMAP), `zoom`, `fireflies`, `gong`, `hubspot`, `salesforce`, `bitbucket`, `braintrust`, `web` (a crawler), `dropbox`, `box`, `egnyte`, `onedrive`, `google-storage`, `r2` and `oracle-storage`. They read from the source and share each document with the space's readers (or an `acl` you set); they do not copy the source's own permissions, and they were tested against stand-in answers, not the live services. Settings are in the Connectors guide.
+- `HttpConnector` gains `get_json`, `send_json` and `graphql`, and `MAX_PAGES` bounds every listing.
+
+### Changed
+- Every connector is built in. The connector marketplace modules are gone from `marketplace.toml`: nothing to install, `jsonpath-ng` is a core dependency, and `contextgw.connectors` ships in the wheel. A connector module you installed before stays on disk and is ignored. Feature modules (`onnx`, `nats`, `presidio` and the rest) work as before.
+- The sidebar has top-level pages, sections that open and close, and a menu button in the top bar that collapses it to icons, with grayscale identicons from identicons.dev for pages and sections. Badges and buttons are rounder, and Settings drops the Gateway card.
+- Sign-out returns to `/console/`, and the console sends a signed-out visitor to the provider's sign-in page. There is no signed-out page. Register `https://<host>/console/` as the allowed logout URL at your provider.
+
+### Removed
+- Organizations, and everything that hung on them: the Organizations page and the organization switcher, the `orgs` and `default_org` settings and a space's `org` in `values.yaml` (each now stops startup with a message that says to remove it), `cx token --org` and the `org` on tokens, the `X-CX-Org` header and the organization filter on the audit log and agents. Spaces, tokens and agents all belong to the one gateway. An `org` claim on an older token is ignored, and an `org` saved on a console space is dropped.
+- The `owner` role. Its only extra power was deleting organizations, so it was an admin with a longer name. A provider role named `owner`, and an `owner` role already stored on a person, a session or a token, count as `admin`.
+- ServiceNow, which can now be reached through the generic JSON connector.
+
+### Changed
+- Roles for people come only from the identity provider. The Users page shows a person's role and what it allows, but no longer sets one: the `set_role` action and the role override are removed, and a role the provider drops or changes applies at the person's next sign-in. A person can still be approved, disabled or signed out there.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

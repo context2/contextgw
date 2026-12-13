@@ -91,9 +91,9 @@ def listed(value) -> list[str]:
     return [v for v in (value or []) if isinstance(v, str) and v]
 
 
-GATEWAY_ROLES = {f"{prefix}{name}": name for prefix in ("group:", "role:")
-                 for name in roles_.ROLES if name != roles_.MEMBER}
-# a provider role named like a gateway role gives that role, and is not a group of its own
+GATEWAY_ROLES = {f"{prefix}{name}": roles_.normal(name) for prefix in ("group:", "role:")
+                 for name in (*roles_.ROLES, *roles_.ALIASES) if roles_.normal(name) != roles_.MEMBER}
+# a provider role named admin or developer (or owner, an admin) gives that role, and is not a group of its own
 
 
 def group(name: str) -> str:
@@ -112,7 +112,7 @@ def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
     if existing and existing.get("status") == "disabled":
         return "denied", None, "disabled"
     given = [GATEWAY_ROLES[g] for g in map(group, roles) if g in GATEWAY_ROLES]
-    role = roles_.normal((existing or {}).get("role_override")) or min(given, key=roles_.ROLES.index, default=None)
+    role = min(given, key=roles_.ROLES.index, default=None)
     explicit = role is not None
     if role is None:
         if mode == "deny" and not existing:
@@ -141,7 +141,7 @@ def named(email: str | None, subject: str) -> str:
 def person(existing: dict | None, issuer: str, claims: dict, roles: list[str], role: str | None,
            status: str) -> dict:
     """What the gateway keeps of a person: what the provider said at their last sign-in, and its own decisions."""
-    kept = {k: existing[k] for k in ("created_at", "role_override") if existing and existing.get(k)}
+    kept = {k: existing[k] for k in ("created_at",) if existing and existing.get(k)}
     return {"iss": issuer, "sub": claims["sub"], "email": claims.get("email"),
             "name": claims.get("name"), "roles": roles, "role": role, "status": status,
             "subject": named(claims.get("email") if claims.get("email_verified", True) is not False else None,
@@ -406,7 +406,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             audit("console_link", "unknown", "unauthenticated")
             return stop("denied", "link")
         ttl = SESSION
-        session_token = session(ctx, entry["subject"], [], roles_.OWNER, ttl, {"via": "console-link"})
+        session_token = session(ctx, entry["subject"], [], roles_.ADMIN, ttl, {"via": "console-link"})
         audit("console_link", entry["subject"])
         out = RedirectResponse("/console/", status_code=303)
         cookie(out, r, session_token, ttl)

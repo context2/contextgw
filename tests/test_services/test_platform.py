@@ -7,11 +7,11 @@ from dataclasses import replace
 
 import pytest
 
+from contextgw.connectors.json_api import JsonConnector
 from contextgw.core.model import Chunk, ContextgwError, Principal
 from contextgw.db.crud import open_store
 from contextgw.db.models import mmr
 from contextgw.services.context import Context
-from modules.json_api import JsonConnector
 
 from ..conftest import DEV, OUTSIDER
 

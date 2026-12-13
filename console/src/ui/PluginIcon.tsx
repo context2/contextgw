@@ -1,16 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 // A plugin's tile: the vendor's mark (owned by the vendor) when it has one, otherwise characters drawn as what it does.
 import type { ReactNode } from 'react';
-import type { IconType } from 'react-icons';
+import { identicon } from './Identicon';
 import { FaSlack } from 'react-icons/fa6';
 import {
   SiConfluence, SiGithub, SiGitlab, SiGoogledrive, SiHuggingface, SiJira, SiNatsdotio, SiNotion, SiOnnx,
   SiOpentelemetry, SiPostgresql, SiQdrant, SiZendesk,
 } from 'react-icons/si';
-import {
-  PiBrain, PiChatCircle, PiCloud, PiCode, PiCpu, PiEyeSlash, PiFileText, PiFolderSimple, PiGauge, PiGlobe, PiGraph, PiKey, PiLink, PiProhibit,
-  PiRows, PiShieldCheck, PiSortAscending, PiUploadSimple, PiUserCircle, PiWarning,
-} from 'react-icons/pi';
 import { TbBrandAws, TbBrandOpenai } from 'react-icons/tb';
 import opa from '../assets/opa.svg';
 
@@ -23,11 +19,14 @@ const BRANDS: Record<string, [typeof SiGithub, string?]> = {
   openai: [TbBrandOpenai], tiktoken: [TbBrandOpenai], onnx: [SiOnnx], 'sentence-transformers': [SiHuggingface, '#ff9d00'],
 };
 
-// What a plugin does, drawn as a smooth line icon
-const ICONS: Record<string, IconType> = {
-  key: PiKey, person: PiUserCircle, guard: PiShieldCheck, alert: PiWarning, hidden: PiEyeSlash, code: PiCode, link: PiLink,
-  ban: PiProhibit, cloud: PiCloud, chip: PiCpu, sort: PiSortAscending, chunks: PiRows, chat: PiChatCircle, memory: PiBrain,
-  gauge: PiGauge, folder: PiFolderSimple, upload: PiUploadSimple, globe: PiGlobe, nodes: PiGraph, file: PiFileText,
+// What a plugin does, drawn as an identicon
+const ICONS: Record<string, ReturnType<typeof identicon>> = {
+  key: identicon('access-token'), person: identicon('user'), guard: identicon('security'), alert: identicon('brute-force'),
+  hidden: identicon('breached-password'), code: identicon('sdk'), link: identicon('api-related'), ban: identicon('ip-throttling'),
+  cloud: identicon('cloud'), chip: identicon('server'), sort: identicon('attributes'), chunks: identicon('user-database'),
+  chat: identicon('mail-message-a'), memory: identicon('database'), gauge: identicon('monitoring'),
+  folder: identicon('enterprise-directory'), upload: identicon('integrations-marketplace'), globe: identicon('browser'),
+  nodes: identicon('pipeline-a'), file: identicon('logs'),
 };
 
 const mark = (key: string, size: number, label?: string): ReactNode => {
@@ -42,7 +41,7 @@ const BY_NAME: Record<string, string> = {
   'secrets-redaction': 'key', 'pii-redaction': 'person', 'presidio-pii': 'person', 'network-pii': 'person',
   'prompt-injection-scan': 'alert', 'injection-classifier': 'alert', 'safety-classifier': 'guard', 'invisible-text': 'hidden',
   'markup-sanitizer': 'code', 'exfiltration-links': 'link', links: 'link', denylist: 'ban', remote: 'cloud', 'docling-serve': 'cloud',
-  grants: 'key', 'shared-rate-limits': 'gauge', files: 'folder', upload: 'upload', sitemap: 'globe', servicenow: 'cloud',
+  grants: 'key', 'shared-rate-limits': 'gauge', files: 'folder', upload: 'upload', sitemap: 'globe',
   sharepoint: 'folder', headings: 'chunks', whole: 'chunks', conversation: 'chat', 'cross-encoder': 'sort',
   'eval-and-train': 'gauge', 'links-graph': 'nodes', 'conformance-kit': 'guard',
 };

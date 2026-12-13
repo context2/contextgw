@@ -19,7 +19,6 @@ from contextgw.core import plugins
 from contextgw.core.config import UNTRUSTED, Config
 from contextgw.core.model import (
     ISO,
-    ROOT,
     VERSION,
     Chunk,
     ContextgwError,
@@ -216,26 +215,18 @@ class Context:
         if decisions is not None and decision not in decisions:
             decisions.append(decision)
 
-    def org(self, p: Principal) -> str | None:
-        """The organization a caller works in: an admin's pick or token claim (none."""
-        return p.org if is_admin(p) else p.org or self.cfg.default_org
-
     def spaces_of(self, p: Principal) -> dict:
-        """The spaces in the caller's organization, which for an admin without one is every space."""
-        org = self.org(p)
-        return {sid: s for sid, s in self.cfg.spaces.items() if org is None or s.org == org}
+        """Every space of this gateway; what a caller may read is decided by the space's grants."""
+        return self.cfg.spaces
 
     def space(self, p: Principal, space_id: str):
-        """A space in the caller's organization; another organization's space is as good as missing."""
-        space = self.spaces_of(p).get(space_id)
+        """A space of this gateway, or not found."""
+        space = self.cfg.spaces.get(space_id)
         if space is None:
             raise ContextgwError("not_found", f"space '{space_id}' not found")
         return space
 
     def _allows(self, p: Principal, space_id: str, action: str) -> bool:
-        if space_id in self.cfg.spaces and space_id not in self.spaces_of(p):  # another organization's space
-            self._record((f"{action}:{space_id}", False))
-            return False
         allowed = self.policy.allows(p, space_id, action)
         if not allowed and space_id in self.cfg.spaces and is_admin(p):  # admins use every space
             allowed = True
@@ -302,7 +293,7 @@ class Context:
         for sid in self.readable(p):
             count, synced = self.store.stats(sid, self.grants(p))
             space = self.cfg.spaces[sid]
-            spaces.append({"space_id": sid, "name": space.name, "description": space.description, "org": space.org,
+            spaces.append({"space_id": sid, "name": space.name, "description": space.description,
                            "document_count": count, "last_synced": synced})
         return {"spaces": spaces}
 
@@ -348,7 +339,7 @@ class Context:
 
     def _search(self, p: Principal, req: rq.SearchRequest) -> dict:
         spaces = self._scope(p, req.spaces)  # resolved first, so a revoked grant is never served from the cache
-        key = json.dumps([req.model_dump_json(), self.grants(p), spaces, self.org(p)])  # same request, caller and org
+        key = json.dumps([req.model_dump_json(), self.grants(p), spaces])  # same request, caller and spaces
         generation = self.cache.generation() if self.cache else ""
         if self.cache and (cached := self.cache.get(key, generation)) is not None:
             return cached
@@ -514,11 +505,9 @@ class Context:
             when = datetime.fromisoformat(record["ts"])
             if (req.since and when < req.since) or (req.until and when > req.until):
                 return False
-            if org and record.get("org", ROOT) != org:
-                return False
             return all(record.get(key) == value for key, value in wanted.items())
 
-        org, found = self.org(p), []
+        found = []
         for record in audit.newest(self.cfg.audit):  # newest first, so the scan stops at the limit or the range's start
             if req.since and datetime.fromisoformat(record["ts"]) < req.since:
                 break
@@ -536,7 +525,7 @@ class Context:
         for sid, space in self.spaces_of(p).items():
             count, updated = self.store.stats(sid, [])
             registry = self.store.versions(sid)
-            spaces.append({"space_id": sid, "name": space.name, "description": space.description, "org": space.org,
+            spaces.append({"space_id": sid, "name": space.name, "description": space.description,
                            "document_count": count, "last_updated": updated, "version": registry["active"],
                            "pinned": registry["pinned"], "last_sync": self.pipeline.status.get(sid)})
         owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], []))  # one owner grant each
@@ -736,7 +725,7 @@ class Context:
                 if "document_id" in record:
                     documents.add(record["document_id"])
         line = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "request_id": rid,
-                "agent": p.agent, "user": p.user, "op": op, "org": self.org(p),
+                "agent": p.agent, "user": p.user, "op": op,
                 "spaces": sorted(spaces), "document_ids": sorted(documents)}
         if decisions:
             allowed = [decision for decision, ok in decisions if ok]

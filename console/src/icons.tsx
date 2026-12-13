@@ -9,7 +9,6 @@ import {
   PiArrowsClockwise,
   PiArrowsLeftRight,
   PiBracketsCurly,
-  PiBuildings,
   PiCamera,
   PiCaretDown,
   PiCaretRight,
@@ -25,14 +24,10 @@ import {
   PiFileText,
   PiFolderSimple,
   PiFolderSimplePlus,
-  PiGlobe,
-  PiGraphDuotone,
   PiInfoFill,
   PiWarningCircle,
   PiLink,
   PiList,
-  PiKeyDuotone,
-  PiLockSimple,
   PiMagnifyingGlass,
   PiPencilSimple,
   PiPlay,
@@ -40,12 +35,13 @@ import {
   PiPushPin,
   PiPushPinSlash,
   PiSignOut,
-  PiStackDuotone,
   PiTrash,
   PiUploadSimple,
   PiX,
   PiXCircleDuotone,
 } from 'react-icons/pi';
+
+import { identicon } from './ui/Identicon';
 
 const icon = (Phosphor: IconType) => {
   const Icon = ({ size = 18, ...rest }: IconBaseProps) => <Phosphor aria-hidden="true" focusable="false" size={size} {...rest} />;
@@ -65,7 +61,7 @@ export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);
 export const CircleX = icon(PiXCircleDuotone);
 export const Copy = icon(PiCopy);
-export const Database = icon(PiStackDuotone);
+export const Database = identicon('database');
 export const Download = icon(PiDownloadSimple);
 export const Eye = icon(PiEye);
 export const Fit = icon(PiCornersOut);
@@ -74,16 +70,16 @@ export const ExternalLink = icon(PiArrowSquareOut);
 export const FileText = icon(PiFileText);
 export const Folder = icon(PiFolderSimple);
 export const FolderPlus = icon(PiFolderSimplePlus);
-export const Globe = icon(PiGlobe);
+export const Globe = identicon('browser');
 export const GripVertical = icon(PiDotsSixVertical);
 export const Info = icon(PiInfoFill);
 export const AlertCircle = icon(PiWarningCircle);
 export const Menu2 = icon(PiList);
-export const KeyRound = icon(PiKeyDuotone);
+export const KeyRound = identicon('access-token');
 export const Link = icon(PiLink);
-export const Lock = icon(PiLockSimple);
+export const Lock = identicon('identifier-password');
 export const LogOut = icon(PiSignOut);
-export const Network = icon(PiGraphDuotone);
+export const Network = identicon('pipeline-a');
 export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
 export const Plus = icon(PiPlus);
@@ -92,6 +88,5 @@ export const Switch = icon(PiArrowsLeftRight);
 export const RotateCcw = icon(PiArrowCounterClockwise);
 export const Search = icon(PiMagnifyingGlass);
 export const Trash = icon(PiTrash);
-export const Buildings = icon(PiBuildings);
 export const Upload = icon(PiUploadSimple);
 export const X = icon(PiX);

@@ -142,14 +142,11 @@ cd console && pnpm install && pnpm dev   # live reload on :3000, proxies /cx to 
 `make modules` builds one wheel per module listed in `modules/marketplace.toml` into `dist/modules`, then asks before
 uploading them to Cloudflare R2. `UPLOAD=yes` or `UPLOAD=no` answers the question in advance. A module's dependencies
 are its extra's requirements from `pyproject.toml`, if it has an extra, and its code is
-`modules/connectors/<name>.py`, if that file exists. Connector modules carry code; feature modules carry only
+`modules/connectors/<name>.py`, if that file exists. Third-party code modules carry code; feature modules carry only
 requirements. Builds are reproducible, so an unchanged module gives the same sha256.
 
-Module code lives under `modules/connectors`, from which each module wheel installs one file into the `modules` namespace package. That code is
-never part of the `cx` wheel. Register a new module's plugins with `_modules(...)` and `MARKETPLACE` in
-`src/core/plugins.py`, so configuration and the console know their names and loading one that is not installed names
-the module. Tests map `modules` to that folder in `tests/conftest.py`. To try a connector from a checkout,
-install its wheel from `dist/modules`.
+The gateway's own connectors live under `modules/connectors` and ship in the `cx` wheel as `contextgw.connectors`. Register a new connector in `CONNECTORS` in
+`src/core/plugins.py`.
 
 ```bash
 make modules    # build every module into dist/modules

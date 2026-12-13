@@ -16,85 +16,301 @@
       "kind": "connector",
       "name": "github",
       "description": "Files from a GitHub repository.",
-      "module": "github"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "github-issues",
       "description": "Issues, pull requests and discussions of a GitHub repository.",
-      "module": "github"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "confluence",
       "description": "Pages from a Confluence space, keeping their read restrictions.",
-      "module": "confluence"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "gitlab",
       "description": "Files from a GitLab project.",
-      "module": "gitlab"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "jira",
       "description": "Issues of a Jira Cloud project, except those with a security level.",
-      "module": "jira"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "notion",
       "description": "Pages shared with a Notion integration.",
-      "module": "notion"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "slack",
       "description": "Messages of public Slack channels, grouped by day.",
-      "module": "slack"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "sitemap",
       "description": "Web pages listed in a sitemap.",
-      "module": "sitemap"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "json",
       "description": "Records from any JSON API, mapped to documents with JSONPath.",
-      "module": "json-api"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "sharepoint",
       "description": "Files in SharePoint or OneDrive, keeping each file's permissions.",
-      "module": "sharepoint"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "google-drive",
       "description": "Files in a Google Drive folder or shared drive, keeping each file's permissions.",
-      "module": "google-drive"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "s3",
       "description": "Objects in S3, R2, MinIO or Cloud Storage, with access set per prefix.",
-      "module": "s3"
+      "module": null
     },
     {
       "kind": "connector",
       "name": "zendesk",
       "description": "Help Center articles, with user segments mapped to groups.",
-      "module": "zendesk"
+      "module": null
     },
     {
       "kind": "connector",
-      "name": "servicenow",
-      "description": "Knowledge articles, with user criteria mapped to groups.",
-      "module": "servicenow"
+      "name": "bookstack",
+      "description": "Pages of a BookStack wiki.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "outline",
+      "description": "Documents of an Outline workspace.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "mediawiki",
+      "description": "Pages of a MediaWiki site, all or by category.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "wikipedia",
+      "description": "Wikipedia articles, named or by category.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "discourse",
+      "description": "Topics and posts of a Discourse forum.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "canvas",
+      "description": "Wiki pages of Canvas courses.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "guru",
+      "description": "Cards of a Guru team.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "linear",
+      "description": "Issues of a Linear workspace or team.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "asana",
+      "description": "Tasks of Asana projects.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "clickup",
+      "description": "Tasks of ClickUp lists.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "freshdesk",
+      "description": "Knowledge base articles and tickets of a Freshdesk account.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "testrail",
+      "description": "Test cases of TestRail projects.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "youtrack",
+      "description": "Issues of a YouTrack instance.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "productboard",
+      "description": "Features of a Productboard workspace.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "airtable",
+      "description": "Records of Airtable tables.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "xenforo",
+      "description": "Threads and posts of a XenForo forum.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "zulip",
+      "description": "Messages of Zulip streams, one document per topic.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "discord",
+      "description": "Messages of Discord channels, one document per day.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "fireflies",
+      "description": "Meeting transcripts from Fireflies.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "gong",
+      "description": "Call transcripts from Gong.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "hubspot",
+      "description": "Tickets, notes, companies, deals or contacts of HubSpot.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "salesforce",
+      "description": "Cases, Knowledge articles and other Salesforce records.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "bitbucket",
+      "description": "Files from a Bitbucket Cloud repository.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "braintrust",
+      "description": "Records of Braintrust datasets.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "web",
+      "description": "Pages reached by following links from a start page.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "dropbox",
+      "description": "Files in a Dropbox folder.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "box",
+      "description": "Files in a Box folder.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "egnyte",
+      "description": "Files in an Egnyte folder.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "onedrive",
+      "description": "Files in a OneDrive, keeping each file's permissions.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "google-storage",
+      "description": "Objects in a Google Cloud Storage bucket.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "r2",
+      "description": "Objects in a Cloudflare R2 bucket.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "oracle-storage",
+      "description": "Objects in an Oracle Cloud Storage bucket.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "teams",
+      "description": "Channel messages of a Microsoft Teams team, one document per day.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "outlook",
+      "description": "Messages of an Outlook mailbox folder.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "gmail",
+      "description": "Messages of a Gmail mailbox.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "email",
+      "description": "Messages of any IMAP mailbox.",
+      "module": null
+    },
+    {
+      "kind": "connector",
+      "name": "zoom",
+      "description": "Transcripts of Zoom cloud recordings.",
+      "module": null
     },
     {
       "kind": "parser",
@@ -462,84 +678,6 @@
       "name": "conformance",
       "title": "Conformance Kit",
       "description": "Check any context provider for discovery, schemas, errors, auth and isolation.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "github",
-      "title": "GitHub",
-      "description": "Files, issues, pull requests and discussions from GitHub repositories.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "confluence",
-      "title": "Confluence",
-      "description": "Pages from Confluence spaces, keeping their read restrictions.",
-      "version": "0.1.4"
-    },
-    {
-      "name": "gitlab",
-      "title": "GitLab",
-      "description": "Files from GitLab projects, on gitlab.com or your own server.",
-      "version": "0.1.4"
-    },
-    {
-      "name": "jira",
-      "title": "Jira Cloud",
-      "description": "Issues of Jira Cloud projects, except those with a security level.",
-      "version": "0.1.4"
-    },
-    {
-      "name": "notion",
-      "title": "Notion",
-      "description": "Pages shared with a Notion integration.",
-      "version": "0.1.4"
-    },
-    {
-      "name": "slack",
-      "title": "Slack",
-      "description": "Messages of public Slack channels, grouped by day.",
-      "version": "0.1.4"
-    },
-    {
-      "name": "sitemap",
-      "title": "Websites",
-      "description": "Web pages listed in a sitemap, from the sitemap's own host.",
-      "version": "0.1.4"
-    },
-    {
-      "name": "json-api",
-      "title": "JSON APIs",
-      "description": "Records from any JSON API, mapped to documents with JSONPath.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "sharepoint",
-      "title": "SharePoint and OneDrive",
-      "description": "Files from SharePoint and OneDrive through Microsoft Graph, keeping each file's permissions.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "google-drive",
-      "title": "Google Drive",
-      "description": "Files from Google Drive folders and shared drives, keeping each file's permissions.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "s3",
-      "title": "S3 and Compatible Storage",
-      "description": "Objects in Amazon S3, Cloudflare R2, MinIO or Google Cloud Storage, with access set per prefix.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "zendesk",
-      "title": "Zendesk",
-      "description": "Help Center articles, with user segments mapped to groups.",
-      "version": "0.1.5"
-    },
-    {
-      "name": "servicenow",
-      "title": "ServiceNow",
-      "description": "Knowledge articles, with user criteria mapped to groups.",
       "version": "0.1.5"
     }
   ]

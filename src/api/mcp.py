@@ -13,7 +13,7 @@ from starlette.requests import Request
 
 from contextgw.api.openapi import problem
 from contextgw.core.model import VERSION, ContextgwError
-from contextgw.guardrails.identity import authenticate, select_org
+from contextgw.guardrails.identity import authenticate
 from contextgw.services.context import PREAMBLE, Context, cite
 
 INSTRUCTIONS = (
@@ -48,7 +48,6 @@ def build_mcp(ctx: Context) -> FastMCP:
             request = get_http_request()
             headers, client = request.headers, request.client and request.client.host
             p = authenticate(headers.get("authorization"), ctx.cfg, client)
-            p = select_org(p, ctx.cfg, headers.get("x-cx-org"))
             return op(ctx, p, req) if callable(op) else getattr(ctx, op)(p, req)
         except ContextgwError as e:
             raise error(json.dumps(e.body())) from None

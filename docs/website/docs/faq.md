@@ -44,7 +44,7 @@ Yes. The store does not limit you to one. Valkey and NATS run inside each contai
 
 ### Which sources can it index?
 
-Local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, ServiceNow, websites listed in a sitemap, and any JSON API. See [Connectors](userguide/connectors.md). You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
+Local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, websites listed in a sitemap, any JSON API, and about 35 more: wikis, forums, tickets, chat, mail, meetings, CRMs and file storage. See [Connectors](userguide/connectors.md). You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
 
 ### Can it run without internet access?
 
@@ -62,7 +62,7 @@ A token with `act.sub` (or `on_behalf_of`) gets the intersection of what the age
 
 ### Who is an administrator?
 
-A person with the role `admin` (from the provider, or set on the Users page), or a token made with `--role admin`.
+A person whose identity provider gives them the role `admin`, or a token made with `--role admin`.
 
 ### Do guardrails stop prompt injection?
 

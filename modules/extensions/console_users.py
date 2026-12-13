@@ -55,51 +55,29 @@ def console_users(ctx: Context, p, req) -> dict:
     listed = [{"id": uid, "email": u.get("email"), "name": u.get("name"), "sub": u["sub"],
                "role": roles.normal(u.get("role")),
                "status": u["status"], "roles": u.get("roles", []), "created_at": u.get("created_at"),
-               "last_login_at": u.get("last_login_at"), "override": bool(u.get("role_override")),
+               "last_login_at": u.get("last_login_at"),
                "sessions": live.get(uid, 0), "you": uid == _own(ctx, p)} for uid, u in people.items()]
     spec = sso.settings(ctx.cfg) or {}
     return {"people": sorted(listed, key=lambda u: u["last_login_at"] or 0, reverse=True), "sso": bool(spec),
             "mode": (spec.get("access") or {}).get("mode", "auto"),
-            "catalog": [{"role": r, "about": roles.DESCRIPTIONS[r],
-                         "assignable": r != roles.OWNER and not roles.outranks(r, p.role) or has_owner(p)}
-                        for r in roles.ROLES]}
+            "catalog": [{"role": r, "about": roles.DESCRIPTIONS[r]} for r in roles.ROLES]}
 
 
 class UserAction(rq.Request):
     id: str = Field(pattern=ID)
-    action: Literal["approve", "disable", "enable", "set_role", "sign_out"]
-    role: Literal["owner", "admin", "developer", "member"] | None = None  # for set_role; none clears the override
-
-
-def has_owner(p) -> bool:
-    return identity.has(p, "users:owners")
-
-
-def _may_set(ctx: Context, p, people, uid: str, person: dict, role: str | None) -> None:
-    """Owners are made and changed only by owners, nobody grants a role above their own, the last owner stays."""
-    current = roles.normal(person.get("role"))
-    if (role == roles.OWNER or current == roles.OWNER) and not has_owner(p):
-        raise ContextgwError("forbidden", "only an owner may make or change an owner")
-    if role and roles.outranks(role, p.role):
-        raise ContextgwError("forbidden", f"you cannot give a role above yours: {role}")
-    if current == roles.OWNER and (role or current) != roles.OWNER:
-        others = [i for i, u in people.all().items()
-                  if i != uid and roles.normal(u.get("role")) == roles.OWNER and u.get("status") == "active"]
-        if not others:
-            raise ContextgwError("invalid_request",
-                                 "the last owner cannot be demoted: make another person an owner first")
+    action: Literal["approve", "disable", "enable", "sign_out"]
 
 
 @operation(UserAction)
 def console_user_action(ctx: Context, p, req: UserAction) -> dict:
-    """Approve, disable or enable a person, set their role, or end their sessions."""
+    """Approve, disable or enable a person, or end their sessions. Roles come only from the provider."""
     ctx.require(p, "users:manage")
     people = table(ctx.cfg, "users")
     person = people.get(req.id)
     if person is None:
         raise ContextgwError("not_found", "no such person")
-    if req.id == _own(ctx, p) and req.action in ("disable", "set_role"):
-        raise ContextgwError("invalid_request", "you cannot change your own role or disable yourself")
+    if req.id == _own(ctx, p) and req.action == "disable":
+        raise ContextgwError("invalid_request", "you cannot disable yourself")
     if req.action == "approve" and person["status"] != "pending":
         raise ContextgwError("invalid_request", "only a person waiting for approval can be approved")
     if req.action == "approve" or req.action == "enable":
@@ -107,11 +85,6 @@ def console_user_action(ctx: Context, p, req: UserAction) -> dict:
     elif req.action == "disable":
         people.update(req.id, status="disabled")
         _end(ctx, req.id)
-    elif req.action == "set_role":
-        _may_set(ctx, p, people, req.id, person, req.role)
-        fields = {"role_override": req.role, "role": req.role or person.get("role")}
-        people.update(req.id, **fields)
-        _end(ctx, req.id)  # the session carries the role, so the new one applies at the next sign-in
     ended = _end(ctx, req.id, ("session",)) if req.action == "sign_out" else 0
     return {"id": req.id, "status": (people.get(req.id) or {}).get("status"), "sessions_ended": ended}
 
@@ -175,7 +148,7 @@ def my_token_create(ctx: Context, p, req: MyToken) -> dict:
     scopes = list(req.scopes or sso.USER_SCOPES)
     token, jti = identity.issue(
         Path(ctx.cfg.jwks).parent, p.agent, groups=sorted(wanted), aud=ctx.cfg.audience, iss=ctx.cfg.issuer,
-        ttl=req.ttl_hours * 3600, scopes=scopes, reg=identity.registry(ctx.cfg), org=p.org,
+        ttl=req.ttl_hours * 3600, scopes=scopes, reg=identity.registry(ctx.cfg),
         extra={"kind": "personal", "user": uid, "label": req.label})
     return {"token": token, "id": jti, "label": req.label, "groups": sorted(wanted), "scopes": scopes,
             "expires_in": req.ttl_hours * 3600}

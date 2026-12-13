@@ -23,20 +23,20 @@ provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]
 probe = "onnxruntime"
 ```
 
-- A **code module** gives `provides` as a table of `"kind:name" = "Class"`. Its code is `modules/connectors/<module>.py`, with hyphens in the module name read as underscores, and ships only in its wheel.
+- A **code module** gives `provides` as a table of `"kind:name" = "Class"`. Its code is `modules/connectors/<module>.py`, with hyphens in the module name read as underscores, and ships in its wheel.
 - A **feature module** gives `provides` as a list of plugins whose code is in cx, and `probe`, the import that shows its packages are installed. Its requirements are the optional extra of the same name in `pyproject.toml`.
 
-## Write a connector module
+## Write a connector
 
-1. Write `modules/connectors/<module>.py` with a class that has a `name` and a `list_changes()` that yields `SourceDocument`s. Build on the SDK below.
-2. Add the module to `modules/marketplace.toml` with `version = "0.1.0"`.
-3. If it needs third-party packages, add an extra with the module's name to `pyproject.toml`.
-4. Write tests. They import `modules.<module>`, because `tests/conftest.py` maps that package name to `modules/connectors`.
-5. Run `python scripts/modules.py build` to record the build, and `python scripts/catalog.py` to update the website catalogue.
+Connectors are built in, so a new one is part of cx and needs no module.
 
-The registry picks the connector up from `marketplace.toml`: `values.yaml` and the console accept its name, and a gateway without the module installed says which module to install. Each code module's wheel also registers its plugins as `contextgw.plugins` entry points (`connector.sharepoint = modules.sharepoint:SharePointConnector`), so a gateway whose own `marketplace.toml` predates the module can still load it.
+1. Write `modules/connectors/<name>.py` with a class that has a `name` and a `list_changes()` that yields `SourceDocument`s. Build on the SDK below.
+2. Register it in `CONNECTORS` in `src/core/plugins.py`: its type name, the file, and the class.
+3. Describe it in `PLUGIN_INFO` in `modules/extensions/console.py`, and run `python scripts/catalog.py` to update the website catalogue.
+4. Write tests. They import `contextgw.connectors.<name>`.
+5. Document its settings in `docs/website/docs/userguide/connectors.md`.
 
-To try a connector from a checkout, install its wheel from `dist/modules`.
+`values.yaml` and the console accept its type name. A third-party connector can still ship as its own module: give `provides` as a table in `modules/marketplace.toml` and put its code in a wheel.
 
 ## The connector SDK
 
@@ -44,7 +44,7 @@ Modules build on `contextgw.providers.base`. What its `__all__` lists is a stabl
 
 | Name | What it is |
 |---|---|
-| `HttpConnector` | Base class with `fetch(url)`, `fetch_json(url)` and `post(url, **kwargs)`. Each request has a timeout, bounded retries, the per-host circuit breaker and the egress guard. Credentials in `self.headers` go only to the connector's own hosts |
+| `HttpConnector` | Base class with `fetch(url)`, `fetch_json(url)`, `get_json(url, params)`, `send_json(method, url, body)`, `graphql(url, query, variables)` and `post(url, **kwargs)`. Each request has a timeout, bounded retries, the per-host circuit breaker and the egress guard. Credentials in `self.headers` go only to the connector's own hosts |
 | `TokenConnector` | An `HttpConnector` whose bearer token comes from `_token()`, returning `(token, lifetime)`, fetched on first use and renewed a minute before it expires |
 | `document(connector, document_id, name, body, content_type, url, updated=None, version=None, acl=None)` | A `SourceDocument`. `acl` defaults to the connector's `acl` option, then the space's readers. The hash covers `version` (or the content) and the access list, so a permission change re-indexes |
 | `source_acl(grants, everyone=False)` | The access list copied from a source. Returns `None` when no grant could be mapped: skip that document, never make it public |

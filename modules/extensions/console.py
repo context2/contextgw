@@ -26,7 +26,6 @@ from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
-from contextgw.extensions import console_orgs as organizations
 from contextgw.extensions import console_playground, oauth, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
@@ -65,7 +64,43 @@ PLUGIN_INFO = {
     ("connector", "google-drive"): "Files in a Google Drive folder or shared drive, keeping each file's permissions.",
     ("connector", "s3"): "Objects in S3, R2, MinIO or Cloud Storage, with access set per prefix.",
     ("connector", "zendesk"): "Help Center articles, with user segments mapped to groups.",
-    ("connector", "servicenow"): "Knowledge articles, with user criteria mapped to groups.",
+    ("connector", "bookstack"): "Pages of a BookStack wiki.",
+    ("connector", "outline"): "Documents of an Outline workspace.",
+    ("connector", "mediawiki"): "Pages of a MediaWiki site, all or by category.",
+    ("connector", "wikipedia"): "Wikipedia articles, named or by category.",
+    ("connector", "discourse"): "Topics and posts of a Discourse forum.",
+    ("connector", "canvas"): "Wiki pages of Canvas courses.",
+    ("connector", "guru"): "Cards of a Guru team.",
+    ("connector", "linear"): "Issues of a Linear workspace or team.",
+    ("connector", "asana"): "Tasks of Asana projects.",
+    ("connector", "clickup"): "Tasks of ClickUp lists.",
+    ("connector", "freshdesk"): "Knowledge base articles and tickets of a Freshdesk account.",
+    ("connector", "testrail"): "Test cases of TestRail projects.",
+    ("connector", "youtrack"): "Issues of a YouTrack instance.",
+    ("connector", "productboard"): "Features of a Productboard workspace.",
+    ("connector", "airtable"): "Records of Airtable tables.",
+    ("connector", "xenforo"): "Threads and posts of a XenForo forum.",
+    ("connector", "zulip"): "Messages of Zulip streams, one document per topic.",
+    ("connector", "discord"): "Messages of Discord channels, one document per day.",
+    ("connector", "fireflies"): "Meeting transcripts from Fireflies.",
+    ("connector", "gong"): "Call transcripts from Gong.",
+    ("connector", "hubspot"): "Tickets, notes, companies, deals or contacts of HubSpot.",
+    ("connector", "salesforce"): "Cases, Knowledge articles and other Salesforce records.",
+    ("connector", "bitbucket"): "Files from a Bitbucket Cloud repository.",
+    ("connector", "braintrust"): "Records of Braintrust datasets.",
+    ("connector", "web"): "Pages reached by following links from a start page.",
+    ("connector", "dropbox"): "Files in a Dropbox folder.",
+    ("connector", "box"): "Files in a Box folder.",
+    ("connector", "egnyte"): "Files in an Egnyte folder.",
+    ("connector", "onedrive"): "Files in a OneDrive, keeping each file's permissions.",
+    ("connector", "google-storage"): "Objects in a Google Cloud Storage bucket.",
+    ("connector", "r2"): "Objects in a Cloudflare R2 bucket.",
+    ("connector", "oracle-storage"): "Objects in an Oracle Cloud Storage bucket.",
+    ("connector", "teams"): "Channel messages of a Microsoft Teams team, one document per day.",
+    ("connector", "outlook"): "Messages of an Outlook mailbox folder.",
+    ("connector", "gmail"): "Messages of a Gmail mailbox.",
+    ("connector", "email"): "Messages of any IMAP mailbox.",
+    ("connector", "zoom"): "Transcripts of Zoom cloud recordings.",
     ("parser", "markdown"): "Markdown, split into sections by heading.",
     ("parser", "text"): "Plain text, as one section.",
     ("parser", "html"): "HTML converted to Markdown, then split by heading.",
@@ -167,7 +202,6 @@ class TokenRequest(rq.Request):
     rate_per_minute: int | None = Field(None, ge=1, le=100_000)  # this token's own requests per minute
     scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:spaces", "cx:admin", "cx:*"]] = Field(
         default_factory=list, max_length=6)
-    org: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")  # the one organization the token belongs to
 
 
 class TokenRef(rq.Request):
@@ -313,7 +347,7 @@ def console_modules(ctx: Context, p, req) -> dict:
     found = []
     for kind, names in plugins.BUILTIN.items():
         for name, target in names.items():
-            module = "providers" if target.startswith("modules.") else target.split(".")[1]  # contextgw.<module>.<file>
+            module = "providers" if target.startswith(("modules.", "contextgw.connectors.")) else target.split(".")[1]
             found.append(("core" if module == "services" else module, kind, name))
     modules = [{"module": module, "kind": kind, "name": name, "description": PLUGIN_INFO.get((kind, name), ""),
                 "extra": needs(kind, name), "installed": market.installed(needs(kind, name)),
@@ -426,9 +460,6 @@ def console_grants(ctx: Context, p, req) -> dict:
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token, issued and signed by this gateway."""
     ctx.require(p, "tokens:issue")
-    org = req.org or ctx.org(p)
-    if org and org not in ctx.cfg.orgs:
-        raise ContextgwError("not_found", f"organization '{org}' not found")
     _issued(ctx)
     if not identity.has(p, "tokens:manage"):  # a developer issues tokens for agents, never wider than their own access
         own = {g.removeprefix("group:") for g in p.groups}
@@ -436,24 +467,22 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
             raise ContextgwError("forbidden", "a token cannot carry a group you do not have")
         if {"cx:admin", "cx:*"} & set(req.scopes):
             raise ContextgwError("forbidden", "a token cannot be given the admin or all-permissions scope")
-        if org != ctx.org(p):
-            raise ContextgwError("forbidden", "a token can only be for your own organization")
         if req.act:
             raise ContextgwError("forbidden", "a token cannot act for a user unless you are an admin")
         named = {f"agent:{req.subject}", f"user:{req.subject}"}
         if any(named & {*s.read, *s.write} and not ctx._allows(p, s.space_id, "read") for s in ctx.cfg.spaces.values()):
             raise ContextgwError("forbidden", "that name already has access you do not have: pick another name")
-    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org,
+    return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes,
                   rate=req.rate_per_minute)
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
-           scopes: list[str] = (), org: str | None = None, rate: int | None = None):
+           scopes: list[str] = (), rate: int | None = None):
     ttl = (ttl_hours or INDEFINITE) * 3600
     token, jti = identity.issue(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
-                                iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, org=org, rate=rate,
+                                iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, rate=rate,
                                 reg=identity.registry(ctx.cfg))
-    return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl, "org": org}
+    return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl}
 
 
 def _issued(ctx: Context):
@@ -470,12 +499,9 @@ def console_tokens(ctx: Context, p, req) -> dict:
     if not local_keys(ctx.cfg):
         return {"managed": False, "tokens": []}
     now = time.time()
-    home = ctx.cfg.default_org
-    listed = [{"id": jti, **{k: v for k, v in entry.items() if k != "hash"}, "org": entry.get("org") or home,
+    listed = [{"id": jti, **{k: v for k, v in entry.items() if k not in ("hash", "org")},
                "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
               for jti, entry in identity.tokens(_issued(ctx)).items() if entry.get("kind") != "session"]
-    if org := ctx.org(p):
-        listed = [t for t in listed if t["org"] == org]
     return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
 
 
@@ -498,7 +524,7 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     if entry["revoked_at"]:
         raise ContextgwError("invalid_request", "a revoked token cannot be renewed; issue a new one")
     made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id,
-                  scopes=entry.get("scopes", []), org=entry.get("org"), rate=entry.get("rate"))  # never widens a token
+                  scopes=entry.get("scopes", []), rate=entry.get("rate"))  # never widens a token
     identity.revoke(_issued(ctx), req.id)
     return made
 
@@ -571,7 +597,7 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     sources = [{"type": "files", "target": space.path}] if space.path else []
     sources += [_source(c) for c in space.connectors]
     own, kept, overridden = spaces.inherited(ctx, space.space_id)
-    return {"space_id": space.space_id, "name": space.name, "description": space.description, "org": space.org,
+    return {"space_id": space.space_id, "name": space.name, "description": space.description,
             "read": space.read, "write": space.write, "chunker": _name(space.chunker), **_chunking(ctx, space),
             "guardrails": [_name(g) for g in space.guardrails], "guardrails_off": list(space.guardrails_off),
             "sources": sources,
@@ -746,7 +772,7 @@ def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     _issued(ctx)
     newest = max(local.values(), key=lambda e: e["issued_at"], default={})
     made = _issue(ctx, req.agent, req.groups, newest.get("act"), req.ttl_hours, renews=next(iter(local), None),
-                  scopes=req.scopes, org=newest.get("org"))
+                  scopes=req.scopes)
     for jti in local:
         identity.revoke(_issued(ctx), jti)
     return out | {"token": made["token"], "id": made["id"], "expires_in": made["expires_in"]}
@@ -951,28 +977,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def set_guardrails(p: P, req: GuardrailUpdate):
         return console_set_guardrails(ctx, p, req)
 
-    @api.get("/orgs")
-    def orgs(p: P):
-        return organizations.console_orgs(ctx, p, {})
-
-    @api.post("/orgs", status_code=201)
-    def create_org(p: P, req: organizations.OrgCreate):
-        return organizations.console_create_org(ctx, p, req)
-
-    @api.put("/orgs/{org_id}")
-    def rename_org(p: P, org_id: str, req: organizations.OrgRename):
-        if req.org_id != org_id:
-            raise ContextgwError("invalid_request", "the organization id in the path and the body differ")
-        return organizations.console_rename_org(ctx, p, req)
-
-    @api.put("/orgs/{org_id}/default")
-    def default_org(p: P, org_id: str):
-        return organizations.console_default_org(ctx, p, {"org_id": org_id})
-
-    @api.delete("/orgs/{org_id}")
-    def delete_org(p: P, org_id: str):
-        return organizations.console_delete_org(ctx, p, {"org_id": org_id})
-
     @api.get("/spaces/{space_id}")
     def space(p: P, space_id: str):
         return console_space(ctx, p, {"space_id": space_id})
@@ -1119,9 +1123,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def agents(p: P):
         out = runtime.console_agents(ctx, p, {})
         seen = {a["agent"] for a in out["agents"]}
-        org = ctx.org(p)
-        issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)
-                  if not org or (e.get("org") or ctx.cfg.default_org) == org} - seen - {None}
+        issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx)} - seen - {None}
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
                            "token_limit": ctx.cfg.agent_tokens_per_day.get(name),
                            "rate_limit": ctx.cfg.agent_rate_per_minute.get(name)} for name in sorted(issued)]
@@ -1204,7 +1206,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return runtime.conformance(ctx, str(request.base_url), token)
 
     app.include_router(api)
-    organizations.load(ctx)  # before the spaces, which may belong to them
     spaces.load(ctx)  # the spaces created in the console, kept apart from values.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model

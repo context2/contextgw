@@ -8,7 +8,7 @@ title: Features and use cases
 
 - **Isolation before ranking.** Every store query is limited to what the caller may read before anything is scored.
 - **Knowledge spaces** with their own read and write grants: `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `*`.
-- **Document access lists** narrow access further, from front matter or the source system. Confluence, SharePoint, Google Drive, Zendesk and ServiceNow permissions become the document's access list, and a document whose permissions cannot be mapped is skipped.
+- **Document access lists** narrow access further, from front matter or the source system. Confluence, SharePoint, Google Drive and Zendesk permissions become the document's access list, and a document whose permissions cannot be mapped is skipped.
 - **Delegated identity.** An agent acting for a user (RFC 8693 `act`) sees only what both may read.
 - **Token validation by the gateway:** signature, issuer, audience and expiry, even behind another gateway.
 - **Pluggable policy:** grants in YAML, optionally narrowed by Open Policy Agent, which fails closed.
@@ -56,7 +56,7 @@ More in [Guardrails](../core-concepts/guardrails.md).
 
 ### Ingestion
 
-- Connectors: local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub files, issues and discussions, GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, ServiceNow, websites listed in a sitemap, and any JSON API (mapped with JSONPath).
+- Connectors: local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub files, issues and discussions, GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, websites listed in a sitemap, any JSON API (mapped with JSONPath), and about 35 more built-in connectors for wikis, forums, tickets, chat, mail, meetings, CRMs and file storage.
 - Parsers: Markdown, plain text, HTML, CSV, PDF and Word text, and Docling for layout, tables and OCR.
 - Chunkers per space: by heading, whole document, or by code definition.
 - Incremental sync, push ingestion, and signed webhooks for immediate re-sync.

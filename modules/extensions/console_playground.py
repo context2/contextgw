@@ -57,12 +57,12 @@ def _console():
 def _persona(ctx: Context, p: Principal, req: Persona) -> tuple[Principal, dict]:
     """Who the run is for: the signed-in admin, or an agent with the groups and permissions its newest token carries."""
     if not req.agent:
-        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, p.org, role=p.role)
+        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, role=p.role)
     else:
         console = _console()
         tokens = sorted(console._working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
         grants = tuple(dict.fromkeys(identity._grant(g) for g in console._agent_groups(ctx, req.agent)))
-        who = Principal(req.agent, req.user, grants, tuple(tokens[0].get("scopes", ())) if tokens else (), p.org,
+        who = Principal(req.agent, req.user, grants, tuple(tokens[0].get("scopes", ())) if tokens else (),
                         role=tokens[0].get("role") if tokens else None)
     return who, {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
                  "admin": identity.is_admin(who), "self": not req.agent}
@@ -133,7 +133,7 @@ def my_playground(ctx: Context, p, req) -> dict:
 @operation(MyAsk)
 def my_ask(ctx: Context, p, req: MyAsk) -> dict:
     """A person asks the model, given what they may read and remember. They cannot change how it is asked."""
-    who = Principal(p.agent, p.user, p.groups, p.scopes, p.org, role=p.role)
+    who = Principal(p.agent, p.user, p.groups, p.scopes, role=p.role)
     persona = {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
                "admin": identity.is_admin(who), "self": True}
     return ask(ctx, who, persona, PlaygroundAsk(messages=req.messages))

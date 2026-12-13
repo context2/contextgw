@@ -8,7 +8,7 @@ import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
-import { AccountMenu, Brand, DocsLink, MobileMenu, OrgSwitcher, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
 
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
 const Access = lazy(() => import('./pages/Access'));
@@ -19,7 +19,6 @@ const GraphPage = lazy(() => import('./pages/Graph'));
 const Guardrails = lazy(() => import('./pages/Guardrails'));
 const ModelsPage = lazy(() => import('./pages/Models'));
 const Marketplace = lazy(() => import('./pages/Marketplace'));
-const Organizations = lazy(() => import('./pages/Organizations'));
 const Overview = lazy(() => import('./pages/Overview'));
 const Quality = lazy(() => import('./pages/Quality'));
 const RuntimePage = lazy(() => import('./pages/Runtime'));
@@ -47,19 +46,18 @@ const PAGES: {
   { id: 'search', label: 'Playground', page: SearchPage, group: 'agents', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
-  { id: 'users', label: 'Users', page: Users, group: 'people', needs: 'users:view' },
+  { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
   { id: 'apps', label: 'Apps', page: Apps, group: 'agents', needs: 'apps:manage' },
   { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe', needs: 'audit:read' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
-  { id: 'organizations', label: 'Organizations', page: Organizations, group: 'people', needs: 'orgs:manage' },
   { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
   { id: 'models', label: 'Models', page: ModelsPage, group: 'system', needs: 'models:edit' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'system', needs: 'runtime:edit' },
   { id: 'settings', label: 'Settings', page: Settings, group: 'settings', needs: 'me:view' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Connections' },
-  { id: 'people', label: 'User Management' }, { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' },
+  { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' },
   { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
 export default function App() {
@@ -198,7 +196,6 @@ function Console() {
           {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           {!small && <RailToggle wide={rail.wide} onToggle={rail.toggle} />}
           <Brand />
-          {!small && session.can('orgs:manage') && <OrgSwitcher onManage={(id) => go('organizations', id)} />}
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
             <Search size={16} />

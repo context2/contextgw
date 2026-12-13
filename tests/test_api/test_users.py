@@ -58,17 +58,16 @@ def test_disabling_a_person_ends_their_sessions_and_enabling_lets_them_back(cfg,
         assert sign_in(bob, provider, **ENGINEER).headers["location"] == "/console/audit"
 
 
-def test_a_role_set_by_an_administrator_beats_the_provider_and_can_be_cleared(cfg, dist, spec, provider):
+def test_a_role_follows_the_provider_and_the_gateway_cannot_set_it(cfg, dist, spec, provider):
     with client(cfg, dist, spec) as admin, client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         sign_in(admin, provider, **ALICE)
         uid = listed(admin)["bob@example.com"]["id"]
-        assert act(admin, uid, "set_role", role="admin").status_code == 200
-        assert bob.get("/cx/v1/console/me").status_code == 401  # the session carried the old role
-        sign_in(bob, provider, **ENGINEER)
+        assert act(admin, uid, "set_role", role="admin").status_code == 400  # not an action: roles are the provider's
+        assert bob.get("/cx/v1/console/me").json()["admin"] is False
+        sign_in(bob, provider, **{**ENGINEER, "roles": ["eng", "admin"]})  # the provider now says admin
         assert bob.get("/cx/v1/console/me").json()["admin"] is True
-        act(admin, uid, "set_role")  # cleared: the provider's mapping applies again
-        sign_in(bob, provider, **ENGINEER)
+        sign_in(bob, provider, **ENGINEER)  # and now it does not
         assert bob.get("/cx/v1/console/me").json()["admin"] is False
 
 
@@ -83,7 +82,6 @@ def test_signing_a_person_out_ends_every_session_and_nobody_locks_themselves_out
         assert bob.get("/cx/v1/console/me").status_code == 401 and phone.get("/cx/v1/console/me").status_code == 401
         mine = people["alice@example.com"]["id"]
         assert act(admin, mine, "disable").status_code == 400
-        assert act(admin, mine, "set_role", role="member").status_code == 400
         assert admin.get("/cx/v1/console/me").status_code == 200
 
 

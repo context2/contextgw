@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Space, resolve_env
-from contextgw.core.model import ROOT, ContextgwError
+from contextgw.core.model import ContextgwError
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
 from contextgw.providers.resilience import public_url
@@ -133,7 +133,6 @@ class SpaceConfig(rq.Request):
     inherited: list[int] = []  # for a values.yaml space: which of its own sources to keep, by position
     guardrails: list[rq.Text] = Field([], max_length=20)  # content guardrails turned on for this space
     guardrails_off: list[rq.Text] = Field([], max_length=20)  # gateway guardrails this space skips
-    org: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")] | None = None  # none: the caller's
 
 
 class SourceTest(rq.Request):
@@ -187,7 +186,9 @@ def _save(ctx: Context, data: dict) -> None:
 
 
 def _read(ctx: Context) -> dict[str, dict]:
-    return _file(ctx).get("spaces", {})
+    """The spaces the console saved, without the `org` they carried before organizations were removed."""
+    saved = _file(ctx).get("spaces", {})
+    return {sid: {k: v for k, v in config.items() if k != "org"} for sid, config in saved.items()}
 
 
 def _write(ctx: Context, spaces: dict[str, dict]) -> None:
@@ -244,7 +245,6 @@ def describe_source(connector: dict) -> dict:
               "google-drive": lambda c: c.get("folder") or c.get("drive"),
               "s3": lambda c: f"s3://{c.get('bucket')}/{c.get('prefix', '')}",
               "zendesk": lambda c: c.get("base_url"),
-              "servicenow": lambda c: c.get("base_url"),
               "upload": lambda c: "Uploaded in the console"}
     where = target.get(_name(connector), lambda c: None)(connector)
     return {"type": _name(connector), "target": public_url(str(where)) if where else None}
@@ -321,10 +321,9 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     trust = before.trust if before else "internal"  # set in values.yaml only
-    org = config.get("org") or (before.org if before else ROOT)
     space = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                   list(config.get("write", [])), path, connectors, chunker_spec(config),
-                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust, org)
+                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
     ctx.cfg.spaces = {**ctx.cfg.spaces, sid: space}  # a new dict: requests iterating the old one are never disturbed
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
@@ -368,13 +367,7 @@ def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
 @operation(SpaceConfig)
 def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     _require_spaces(ctx, p)
-    mine = ctx.org(p) or ctx.cfg.default_org
-    if req.org and req.org != mine and ctx.org(p) is not None:
-        raise ContextgwError("forbidden", f"this token may only create spaces in '{mine}'")
-    org = req.org or mine
-    if org not in ctx.cfg.orgs:
-        raise ContextgwError("not_found", f"organization '{org}' not found")
-    req = req.model_copy(update={"inherited": [], "org": org})  # a new space has no values.yaml sources to keep
+    req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
     with _lock:
         if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
@@ -390,8 +383,6 @@ def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
     ctx.require(p, "spaces:manage")
     ctx.space(p, req.space_id)
-    if req.org and req.org not in ctx.cfg.orgs:
-        raise ContextgwError("not_found", f"organization '{req.org}' not found")
     _update(ctx, req)
     return {"space_id": req.space_id, "updated": True}
 
@@ -474,7 +465,7 @@ def _current(ctx: Context, space_id: str) -> dict:
     if space is None:
         raise ContextgwError("not_found", f"space '{space_id}' not found")
     chunker = space.chunker if isinstance(space.chunker, dict) else {"type": space.chunker or "headings"}
-    return {"space_id": space_id, "name": space.name, "description": space.description, "org": space.org,
+    return {"space_id": space_id, "name": space.name, "description": space.description,
             "read": list(space.read),
             "write": list(space.write), "chunker": chunker["type"], "chunk_size": chunker.get("max_chars"),
             "chunk_overlap": chunker.get("overlap"), "sources": [],

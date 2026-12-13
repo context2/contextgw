@@ -81,7 +81,6 @@ references them.
 | `GOOGLE_CREDENTIALS` | A `google-drive` connector's service account key, as JSON |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | An `s3` connector's `access_key` and `secret_key` |
 | `ZENDESK_TOKEN` | A `zendesk` connector's `token` |
-| `SERVICENOW_PASSWORD` | A `servicenow` connector's `password` |
 
 ## Model downloads and caches
 

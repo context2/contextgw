@@ -9,15 +9,15 @@ from pathlib import Path
 import httpx
 import pytest
 
+from contextgw.connectors.confluence import ConfluenceConnector
+from contextgw.connectors.github import GitHubConnector
+from contextgw.connectors.json_api import JsonConnector
 from contextgw.core.config import Space
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.guardrails.authorization import OpaPolicy
 from contextgw.models.llm import chat
 from contextgw.providers import resilience
 from contextgw.providers.resilience import Breaker, CircuitOpen, public_url, request
-from modules.confluence import ConfluenceConnector
-from modules.github import GitHubConnector
-from modules.json_api import JsonConnector
 
 from ..conftest import OUTSIDER, Stub
 from .conftest import make_context

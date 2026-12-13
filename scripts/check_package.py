@@ -1,7 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 """Check the contextgw package as users get it."""
 
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -14,18 +13,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Measured at 143.8 MB and 90 packages on macOS arm64 with Python 3.13 (December 2026); Linux wheels differ in size.
 SIZE_MB = 180  # installed size of `pip install contextgw` and its dependencies, in MB, psycopg included
-PACKAGES = 92  # distributions `pip install contextgw` installs, contextgw included
+PACKAGES = 93  # distributions `pip install contextgw` installs, contextgw included, and jsonpath-ng
 
 PROBE = """
 import json
 from contextgw.core import plugins
 found = {}
 for name, spec in [("sharepoint", {"token": "t", "drive": "d"}), ("s3", {"bucket": "b", "access_key": "a",
-                                                                         "secret_key": "s"})]:
-    try:
-        found[name] = type(plugins.load("connector", {"type": name, **spec})).__module__
-    except plugins.NotInstalled as e:
-        found[name] = f"not installed: {e}"
+                                                                         "secret_key": "s"}),
+                   ("json", {"url": "https://example.com/x"})]:
+    found[name] = type(plugins.load("connector", {"type": name, **spec})).__module__
 print(json.dumps(found))
 """
 
@@ -47,11 +44,10 @@ def main() -> None:
         run(sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", "-w", str(work / "wheels"), str(ROOT))
         wheel = next((work / "wheels").glob("contextgw-*.whl"))
         names = zipfile.ZipFile(wheel).namelist()
-        code = sorted(p.name for p in (ROOT / "modules" / "connectors").glob("*.py"))
-        leaked = [n for n in names if n.startswith("modules/") or n.rsplit("/", 1)[-1] in code]
-        if leaked:
-            raise SystemExit(f"the contextgw wheel ships marketplace module code: {leaked}")
-        print(f"contextgw wheel: {wheel.name}, {len(names)} files, no module code")
+        connectors = [n for n in names if n.startswith("contextgw/connectors/") and n.endswith(".py")]
+        if len(connectors) < 13:
+            raise SystemExit(f"the contextgw wheel is missing connector code: {connectors}")
+        print(f"contextgw wheel: {wheel.name}, {len(names)} files, {len(connectors)} connector files")
 
         venv.create(work / "env", with_pip=True)
         python = str(work / "env" / ("Scripts" if sys.platform == "win32" else "bin") / "python")
@@ -66,20 +62,10 @@ def main() -> None:
         if over:
             raise SystemExit(f"the core install is over budget: {', '.join(over)}")
 
-        before = json.loads(run(python, "-c", PROBE, cwd=work))
-        if not all(v.startswith("not installed") for v in before.values()):
-            raise SystemExit(f"connectors load without their modules: {before}")
-
-        spec = importlib.util.spec_from_file_location("contextgw_modules_script", ROOT / "scripts" / "modules.py")
-        modules = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(modules)
-        modules.OUT = work / "modules"
-        built = {m["name"]: m for m in modules.build()}
-        run(python, "-m", "pip", "install", "--quiet", "--no-deps", str(work / "modules" / built["sharepoint"]["file"]))
-        after = json.loads(run(python, "-c", PROBE, cwd=work))
-        if after["sharepoint"] != "modules.sharepoint" or not after["s3"].startswith("not installed"):
-            raise SystemExit(f"installing the sharepoint module did not load just it: {after}")
-        print("modules: a connector loads only after its module is installed, and only that one")
+        loaded = json.loads(run(python, "-c", PROBE, cwd=work))
+        if not all(v.startswith("contextgw.connectors.") for v in loaded.values()):
+            raise SystemExit(f"connectors did not load from the core install: {loaded}")
+        print("connectors: built in, and load without installing a module")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
