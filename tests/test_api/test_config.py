@@ -17,7 +17,7 @@ from ..conftest import DSN, QDRANT
 def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     cfg = config.load()
-    assert cfg.spaces == {} and cfg.admin == ["group:admins"] and cfg.console_enabled
+    assert cfg.spaces == {} and cfg.console_enabled
     jwks = tmp_path / ".contextgw" / "jwks.json"
     assert (cfg.issuer, cfg.audience, Path(cfg.jwks)) == ("contextgw", "cx", jwks)
 
@@ -39,7 +39,7 @@ def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch, nee
     cfg = config.load()
     identity.ensure_dev_keys(Path(cfg.jwks).parent)
     keys = Path(cfg.jwks).parent
-    admin = identity.mint(keys, "ops", groups=["admins"], aud=cfg.audience, iss=cfg.issuer)
+    admin = identity.mint(keys, "ops", role="admin", aud=cfg.audience, iss=cfg.issuer)
     agent = identity.mint(keys, "bot", aud=cfg.audience, iss=cfg.issuer)
     with scratch(replace(cfg, dsn=DSN, qdrant_url=QDRANT)) as cfg, TestClient(build_app(cfg)) as c:
         assert c.get("/cx/v1/admin/status", headers={"Authorization": f"Bearer {admin}"}).status_code == 200
@@ -75,7 +75,7 @@ def test_the_image_services_come_from_the_environment(tmp_path, monkeypatch):
 def test_without_the_image_services_their_features_stay_off(tmp_path, monkeypatch):
     for name in ("VALKEY_URL", "NATS_URL", "OTLP_ENDPOINT", "OPA_URL"):
         monkeypatch.delenv(name, raising=False)
-    (tmp_path / "values.yaml").write_text("admin: [group:ops]\n")
+    (tmp_path / "values.yaml").write_text("policy: grants\n")
     cfg = config.load(tmp_path / "values.yaml")
     assert (cfg.rate_store, cfg.cache_store, cfg.nats, cfg.otlp_endpoint) == (None, None, None, None)
     assert cfg.policy == "grants"
@@ -93,3 +93,9 @@ def test_relative_paths_fall_back_to_the_working_directory(tmp_path, monkeypatch
     assert Path(cfg.console_path) == app / "console" / "dist"
     assert Path(cfg.spaces["docs"].path) == mounted / "knowledge"
     assert Path(cfg.golden) == mounted / "examples" / "eval" / "golden.yaml"
+
+
+def test_the_admin_setting_is_refused_with_what_replaces_it(tmp_path):
+    (tmp_path / "values.yaml").write_text("admin: [group:admins]\n")
+    with pytest.raises(config.ConfigError, match="no longer a setting"):
+        config.load(tmp_path / "values.yaml")

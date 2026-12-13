@@ -8,7 +8,7 @@ import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
-import { AccountMenu, Brand, DocsLink, MobileMenu, OrgSwitcher, Sidebar, ThemeToggle } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, MobileMenu, OrgSwitcher, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
 
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
 const Access = lazy(() => import('./pages/Access'));
@@ -33,33 +33,34 @@ const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const MyMemories = lazy(() => import('./pages/me/MyMemories'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
-// Who sees a page: admins (the default), people who are not admins, or both
+// Who sees a page: whoever holds its permission, and for the personal pages only people without the admin overview
 const PAGES: {
-  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; show?: 'admin' | 'person' | 'both';
+  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; needs: string; unless?: string;
 }[] = [
-  { id: 'mine', label: 'My access', page: MyAccess, group: 'home', show: 'person' },
-  { id: 'memories', label: 'My memories', page: MyMemories, group: 'knowledge', show: 'person' },
-  { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
-  { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge' },
-  { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge' },
-  { id: 'connect', label: 'Connect', page: Connect, group: 'agents' },
-  { id: 'agents', label: 'Agents', page: Agents, group: 'agents' },
-  { id: 'search', label: 'Playground', page: SearchPage, group: 'agents', show: 'both' },
-  { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security' },
-  { id: 'access', label: 'Access', page: Access, group: 'security' },
-  { id: 'users', label: 'Users', page: Users, group: 'security' },
-  { id: 'apps', label: 'Apps', page: Apps, group: 'agents' },
-  { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe' },
-  { id: 'traces', label: 'Traces', page: Traces, group: 'observe' },
-  { id: 'quality', label: 'Quality', page: Quality, group: 'observe' },
-  { id: 'organizations', label: 'Organizations', page: Organizations, group: 'admin' },
-  { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'admin', keep: true },
-  { id: 'models', label: 'Models', page: ModelsPage, group: 'admin' },
-  { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'admin' },
-  { id: 'settings', label: 'Settings', page: Settings, group: 'admin', show: 'both' },
+  { id: 'mine', label: 'My access', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
+  { id: 'memories', label: 'My memories', page: MyMemories, group: 'knowledge', needs: 'me:view', unless: 'overview:view' },
+  { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
+  { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge', needs: 'spaces:view' },
+  { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge', needs: 'spaces:view' },
+  { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
+  { id: 'agents', label: 'Agents', page: Agents, group: 'agents', needs: 'agents:view' },
+  { id: 'search', label: 'Playground', page: SearchPage, group: 'agents', needs: 'me:view' },
+  { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
+  { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
+  { id: 'users', label: 'Users', page: Users, group: 'people', needs: 'users:view' },
+  { id: 'apps', label: 'Apps', page: Apps, group: 'agents', needs: 'apps:manage' },
+  { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe', needs: 'audit:read' },
+  { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
+  { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
+  { id: 'organizations', label: 'Organizations', page: Organizations, group: 'people', needs: 'orgs:manage' },
+  { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
+  { id: 'models', label: 'Models', page: ModelsPage, group: 'system', needs: 'models:edit' },
+  { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'system', needs: 'runtime:edit' },
+  { id: 'settings', label: 'Settings', page: Settings, group: 'settings', needs: 'me:view' },
 ];
-const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Agents' },
-  { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' }, { id: 'admin', label: 'System' }];
+const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Connections' },
+  { id: 'people', label: 'User Management' }, { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' },
+  { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
 export default function App() {
   const screen = statusKind(window.location.pathname);
@@ -79,8 +80,7 @@ export default function App() {
   if (screen) return <Status kind={screen} />;
   if (consent) return device ? <Device /> : <Authorize />;
   if (state !== 'in') return null;
-  const me = session.claims();
-  return <Console admin={me.admin !== false} />;
+  return <Console />;
 }
 
 type Route = { page: string; id?: string };
@@ -107,9 +107,9 @@ function useMediaQuery(query: string) {
   return match;
 }
 
-function Console({ admin }: { admin: boolean }) {
+function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const pages = useMemo(() => PAGES.filter((p) => (p.show ?? 'admin') === 'both' || (p.show ?? 'admin') === (admin ? 'admin' : 'person')), [admin]);
+  const pages = useMemo(() => PAGES.filter((p) => session.can(p.needs) && !(p.unless && session.can(p.unless))), []);
   const [route, setRoute] = useState<Route>(() => readRoute(pages));
   const byLink = useRef(false);
   useEffect(() => {
@@ -188,6 +188,7 @@ function Console({ admin }: { admin: boolean }) {
 
   const entry = pages.find((p) => p.id === route.page)!;
   const Current = entry.page;
+  const rail = useRail();
   const nav = pages.map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> }));
   return (
     <Navigation.Provider value={go}>
@@ -195,21 +196,22 @@ function Console({ admin }: { admin: boolean }) {
         <RailGradient />
         <header className="topbar">
           {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
+          {!small && <RailToggle wide={rail.wide} onToggle={rail.toggle} />}
           <Brand />
-          {!small && admin && <OrgSwitcher onManage={(id) => go('organizations', id)} />}
+          {!small && session.can('orgs:manage') && <OrgSwitcher onManage={(id) => go('organizations', id)} />}
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
             <Search size={16} />
             <span>Search pages and spaces</span>
             <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
           </button>
-          {admin && <button type="button" className="cta" onClick={() => go('connect')}><Plus size={16} /><span>Connect agent</span></button>}
+          {session.can('tokens:issue') && <button type="button" className="cta" onClick={() => go('connect')}><Plus size={16} /><span>Connect agent</span></button>}
           <DocsLink />
           <ThemeToggle />
           <AccountMenu compact={small} />
         </header>
         <div className="body">
-          {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
+          {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} wide={rail.wide} onGo={go} />}
           <main ref={anchor} className="main">
             <SectionContext.Provider value={entry.label}>
               <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>

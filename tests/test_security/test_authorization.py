@@ -319,7 +319,7 @@ def test_cross_space_attempts(sctx):
 
 
 def test_reserved_spaces_cannot_be_written(sctx):
-    admin = Principal("root", None, ("group:engineering", "group:admins", "group:finance"))
+    admin = Principal("root", None, ("group:engineering", "group:finance"), role="admin")
     for space in (MEMORY, "_versions", "engineering@v9", "nope"):
         denied(lambda s=space: push(sctx, admin, s, "x", "planted"))
 
@@ -372,7 +372,7 @@ def test_cross_tenant_memories(sctx):
 
 
 def test_an_admin_reads_and_writes_every_space_and_document(sctx):
-    admin = Principal("ops", None, ("group:admins",))
+    admin = Principal("ops", None, role="admin")
     assert {"engineering", "finance", "company"} <= {s["space_id"] for s in sctx.list_spaces(admin)["spaces"]}
     push(sctx, DEV, "engineering", "staff-only", "Zebraquokka rota for the on-call staff", read=["group:security"])
     assert "staff-only" in docs(sctx.search(admin, {"query": "zebraquokka rota", "mode": "keyword"}))
@@ -382,5 +382,5 @@ def test_an_admin_reads_and_writes_every_space_and_document(sctx):
     records = [json.loads(line) for line in Path(sctx.cfg.audit).read_text().splitlines()]
     assert any(r["agent"] == "ops" and r.get("flags", {}).get("admin_override") for r in records)
     push(sctx, admin, "finance", "budget-note", "Quarterly budget note")
-    limited = Principal("ops", None, ("group:admins",), ("cx:read",))  # a token limited away from admin is not one
+    limited = Principal("ops", None, scopes=("cx:read",), role="admin")  # a token limited away from admin is not one
     denied(lambda: sctx.search(limited, {"query": "budget", "spaces": ["finance"]}))

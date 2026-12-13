@@ -75,7 +75,6 @@ class Config:
     guardrails: list[Spec] = field(default_factory=lambda: list(GUARDRAILS))
     sync_interval: int = 300  # seconds between background syncs; 0 disables
     golden: str | None = "examples/eval/golden.yaml"  # evaluation set
-    admin: list[str] = field(default_factory=lambda: ["group:admins"])  # grants allowed to call admin endpoints
     otlp_endpoint: str | None = field(default_factory=lambda: os.getenv("OTLP_ENDPOINT") or None)  # OpenTelemetry
     llm_upstream: str | None = None  # e.g. https://api.openai.com/v1; enables /v1/chat/completions
     llm_api_key: str | None = None
@@ -120,7 +119,7 @@ SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", 
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
-            "": "policy admin default_org"}
+            "": "policy default_org"}
 
 
 TRUST = ("internal", "external", "public")
@@ -146,8 +145,8 @@ def resolve_env(value: Any) -> Any:
 ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_API_KEY",
        "qdrant_collection": "QDRANT_COLLECTION"}
 
-# No configuration file: development sign-in (keys made on first run), no spaces, admins in group admins.
-DEFAULTS = {"admin": ["group:admins"]}
+# No configuration file: development sign-in (keys made on first run) and no spaces.
+DEFAULTS = {}
 ISSUER = "contextgw"  # the gateway's own issuer, unless identity.resource names its public URL
 OLD_ISSUER = "https://dev.local"  # what it was called before 0.6.0: tokens issued under it are still accepted
 LOCAL_KEYS = ".contextgw/jwks.json"  # created on first use, next to private.pem
@@ -222,6 +221,9 @@ def load(path: str | os.PathLike | None = None) -> Config:
                 given[prefix + key] = values[key]
     given |= {key: os.environ[name] for key, name in ENV.items() if os.environ.get(name)}
 
+    if "admin" in raw:
+        raise ConfigError("admin is no longer a setting: a person is an admin by the provider role `admin` (or the "
+                          "Users page), and a token by `cx token --role admin`. Remove it")
     identity = raw.get("identity") or {}  # the gateway's own issuer, audience and keys need no setting
     if "provider" in identity:
         raise ConfigError("identity.provider is no longer supported: the gateway accepts only its own tokens. Remove "

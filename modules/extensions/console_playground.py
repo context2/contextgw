@@ -57,14 +57,15 @@ def _console():
 def _persona(ctx: Context, p: Principal, req: Persona) -> tuple[Principal, dict]:
     """Who the run is for: the signed-in admin, or an agent with the groups and permissions its newest token carries."""
     if not req.agent:
-        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, p.org)
+        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, p.org, role=p.role)
     else:
         console = _console()
         tokens = sorted(console._working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
         grants = tuple(dict.fromkeys(identity._grant(g) for g in console._agent_groups(ctx, req.agent)))
-        who = Principal(req.agent, req.user, grants, tuple(tokens[0].get("scopes", ())) if tokens else (), p.org)
+        who = Principal(req.agent, req.user, grants, tuple(tokens[0].get("scopes", ())) if tokens else (), p.org,
+                        role=tokens[0].get("role") if tokens else None)
     return who, {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
-                 "admin": identity.is_admin(who, ctx.cfg.admin), "self": not req.agent}
+                 "admin": identity.is_admin(who), "self": not req.agent}
 
 
 def _allowed(who: Principal, operation_name: str) -> None:
@@ -75,7 +76,7 @@ def _allowed(who: Principal, operation_name: str) -> None:
 @operation(rq.Empty)
 def console_playground(ctx: Context, p, req) -> dict:
     """What the playground can run as, and on: the agents with working tokens, and the language model provider."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     console = _console()
     agents: dict[str, set[str]] = {}
     for entry in console._all_working(ctx):
@@ -102,7 +103,7 @@ def console_playground(ctx: Context, p, req) -> dict:
 @operation(PlaygroundSearch)
 def console_playground_search(ctx: Context, p, req: PlaygroundSearch) -> dict:
     """Search as an agent, exactly as it would: its groups, its scopes, the guardrails of each space."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     who, persona = _persona(ctx, p, req)
     _allowed(who, "search")
     started = time.perf_counter()
@@ -113,7 +114,7 @@ def console_playground_search(ctx: Context, p, req: PlaygroundSearch) -> dict:
 @operation(PlaygroundAsk)
 def console_playground_ask(ctx: Context, p, req: PlaygroundAsk) -> dict:
     """Ask the language model with an agent's context: what it may read and remember is what the model is given."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     who, persona = _persona(ctx, p, req)
     return ask(ctx, who, persona, req)
 
@@ -132,9 +133,9 @@ def my_playground(ctx: Context, p, req) -> dict:
 @operation(MyAsk)
 def my_ask(ctx: Context, p, req: MyAsk) -> dict:
     """A person asks the model, given what they may read and remember. They cannot change how it is asked."""
-    who = Principal(p.agent, p.user, p.groups, p.scopes, p.org)
+    who = Principal(p.agent, p.user, p.groups, p.scopes, p.org, role=p.role)
     persona = {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
-               "admin": identity.is_admin(who, ctx.cfg.admin), "self": True}
+               "admin": identity.is_admin(who), "self": True}
     return ask(ctx, who, persona, PlaygroundAsk(messages=req.messages))
 
 

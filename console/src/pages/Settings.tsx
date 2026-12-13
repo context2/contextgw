@@ -2,39 +2,13 @@
 import { Button, Group, Text } from '@mantine/core';
 import { LogOut } from '../icons';
 import type { ReactNode } from 'react';
-import { type Health, session, useApi } from '../api';
-import { CopyButton, ErrorBlock, Page, Section } from '../ui';
-import { StatusBadge } from '../ui/status';
-import { TokensSection } from './Tokens';
-import { Loading } from '../ui/Loading';
+import { session } from '../api';
+import { Page, Section } from '../ui';
 import MyTokens from './me/MyTokens';
 
 export default function Settings() {
-  const admin = session.claims().admin !== false;
-  const health = useApi<Health>(admin ? '/health' : null);
-  const h = health.data;
-  const origin = window.location.origin;
-
   return (
-    <Page title="Settings" description={admin ? 'Gateway status, endpoints, tokens and your session.' : 'Your tokens and your session.'}>
-      {health.error && <ErrorBlock error={health.error} />}
-
-      {admin && <Section title="Gateway">
-        {!h ? <Loading compact /> : (
-          <div className="rows">
-            <Row label="Status">
-              <StatusBadge tone={h.status === 'ok' ? 'success' : 'warning'}>{h.status === 'ok' ? 'Healthy' : h.status}</StatusBadge>
-            </Row>
-            <Row label="Version"><span className="mono">{h.version}</span></Row>
-            <Row label="Console"><Value value={`${origin}/console`} /></Row>
-            <Row label="REST API"><Value value={`${origin}/cx/v1`} /></Row>
-            <Row label="MCP"><Value value={`${origin}/mcp`} /></Row>
-          </div>
-        )}
-      </Section>}
-
-      {admin && <TokensSection />}
-
+    <Page title="Settings" description="Your tokens and your session.">
       <MyTokens />
 
       <Section title="Session"
@@ -58,8 +32,4 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       <Text size="sm" component="div">{children}</Text>
     </Group>
   );
-}
-
-function Value({ value }: { value: string }) {
-  return <Group gap={4} wrap="nowrap"><span className="mono" style={{ wordBreak: 'break-all' }}>{value}</span><CopyButton value={value} /></Group>;
 }

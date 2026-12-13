@@ -21,7 +21,7 @@ const remembered = (): string[] => {
 
 export default function SearchPage() {
   const caps = useApi<{ search: { modes: string[] } }>('/capabilities');
-  const self = session.claims().admin === false;  // a person who is not an admin searches and asks as themselves
+  const self = !session.can('agents:view');  // a person who is not an admin searches and asks as themselves
   const status = useApi<Status>(self ? null : '/admin/status');
   const mine = useApi<{ spaces: { space_id: string; name: string }[] }>(self ? '/me' : null);
   const info = useApi<PlaygroundInfo>(self ? '/me/playground' : '/admin/console/playground');

@@ -21,10 +21,20 @@ The provider tells the gateway a person's **roles** in the ID token (or userinfo
 
 - **What they may read and write.** Each role is a `group:<role>` grant, so a space that lists `group:engineering` is
   readable by anyone with the role `engineering`.
-- **Their gateway role.** A person whose provider roles include one named `admin` is an admin: they use the admin
-  console and the admin API. Every other role, and a person with no roles, is a normal user and gets the smaller
-  console (My access, My memories, the Playground, and My tokens on Settings). There is nothing to configure for this: create a role
-  named `admin` at the provider and assign it. An admin can also change a person's gateway role on the **Users** page.
+- **Their gateway role.** A provider role named `owner`, `admin` or `developer` gives that gateway role (the highest one
+  if there are several). Every other role, and a person with no roles, is a `member`. There is nothing to configure for
+  this: create the role at the provider and assign it. An admin can also change a person's gateway role on the **Users**
+  page, and that wins over the provider until cleared.
+
+  | Role | May |
+  |---|---|
+  | `owner` | Everything an admin may, and delete organizations and change who is an owner |
+  | `admin` | Manage people, spaces, agents, guardrails, models, modules and read the audit log |
+  | `developer` | Create spaces, connect sources and issue tokens for agents within their own access |
+  | `member` | Search and ask, their own memories and tokens, and the spaces they are given |
+
+  A role decides what a person may manage, never what they may read: reading is given per space, by name, on the
+  space's **People** tab.
 
 ## Settings
 
@@ -63,7 +73,7 @@ can also change a person's role on the **Users** page, which beats the provider'
    the Domain, Client ID and Client Secret.
 2. **Register the URLs.**
    - Allowed Callback URLs: `https://cx.example.com/console/callback`
-   - Allowed Logout URLs: `https://cx.example.com/console/signed-out`
+   - Allowed Logout URLs: `https://cx.example.com/console/`
    - If your plan has OpenID Connect Back-Channel Logout, set its URI to `https://cx.example.com/console/backchannel-logout`.
 3. **Create the roles** under User Management, Roles: one named `admin`, and one for each team (for example `engineering`), and assign them
    to people.

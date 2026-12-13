@@ -45,26 +45,28 @@
 @media (max-width: 900px) { .topbar .logo-word { display: none; } }
 @media (max-width: 600px) { .topbar { padding: 0 8px; gap: 6px; } .cta { display: none; } .account { padding: 0 4px; } }
 
-/* Sidebar: icons, or icons with names. Rows keep their height and place in both, so nothing jumps on toggle. */
-.rail { width: var(--app-sidebar); flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; padding: 8px 11px 12px; box-sizing: border-box; }
-.rail[data-wide] { width: 232px; }
-.rail-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
-/* A little air between rows, and more between groups, so the icons read as a list rather than a stack */
-.rail-group { display: flex; flex-direction: column; gap: 4px; }
-.rail-group + .rail-group { margin-top: 4px; }
-.rail-heading { display: flex; align-items: center; height: 24px; flex-shrink: 0; margin: 0; padding: 0 9px; font-size: 11px; font-weight: 500;
-  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; color: var(--nav-heading); }
-.rail:not([data-wide]) .rail-heading::after { content: ''; width: 100%; border-top: 1px solid var(--nav-border); }
-.rail:not([data-wide]) :is(.rail-heading, .rail-item) > span { display: none; }
-.rail-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 34px; flex-shrink: 0; padding: 0 9px; border: 0; border-radius: var(--radius-control);
-  background: transparent; color: var(--nav-text); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none; cursor: pointer;
+/* Sidebar: top-level pages, a rule under the first, and sections that open to indented pages; or one column of icons */
+.rail { width: var(--app-sidebar); flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 12px; box-sizing: border-box; }
+.rail[data-wide] { width: 212px; }
+.rail-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; }
+.rail-top, .rail-flat, .rail-section { display: flex; flex-direction: column; gap: 2px; }
+.rail-list > * + * { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--nav-border); }
+.rail-children { display: flex; flex-direction: column; gap: 2px; }
+.rail:not([data-wide]) .rail-item > span { display: none; }
+.rail-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; flex-shrink: 0; padding: 0 9px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--nav-text); font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0; text-align: left; white-space: nowrap; text-decoration: none; cursor: pointer;
   transition: background 120ms, color 120ms; }
-.rail-item svg { flex-shrink: 0; width: 20px; height: 20px; }
+.rail:not([data-wide]) .rail-item { justify-content: center; padding: 0; }
+.rail-item svg { flex-shrink: 0; width: 17px; height: 17px; }
 .rail-item:hover { background: var(--nav-raised); color: var(--nav-text-hover); text-decoration: none; }
 .rail-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); color: var(--nav-strong); font-weight: 600; }
-.rail-item[aria-current='page'] .rail-icon { stroke: url(#rail-gradient); }
+.rail-item[aria-current='page'] .rail-icon { fill: url(#rail-gradient); }
 .rail-item:focus-visible { outline: 2px solid var(--nav-active-text); outline-offset: -2px; }
-.rail-toggle { margin-top: 8px; }
+.rail-parent { color: var(--nav-strong); }
+.rail-parent .rail-caret { margin-left: auto; width: 12px; height: 12px; color: var(--nav-text); transition: transform 150ms; }
+.rail-parent[aria-expanded='true'] .rail-caret { transform: rotate(180deg); }
+.rail-child { padding-left: 20px; color: var(--nav-text); }
+.topbar .rail-toggle { margin-right: 2px; }
 
 /* Page */
 .page { max-width: var(--app-content); margin: 0 auto; padding: 44px 56px 80px; }

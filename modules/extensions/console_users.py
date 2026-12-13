@@ -10,7 +10,7 @@ from pydantic import Field, StringConstraints
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError
 from contextgw.extensions import sso
-from contextgw.guardrails import identity
+from contextgw.guardrails import identity, roles
 from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
 
@@ -46,31 +46,54 @@ def _own(ctx: Context, p) -> str | None:
 @operation(rq.Empty)
 def console_users(ctx: Context, p, req) -> dict:
     """Everyone who has signed in, with their role and status, newest sign-in first."""
-    ctx.require_admin(p)
+    ctx.require(p, "users:view")
     people = table(ctx.cfg, "users").all()
     live = {}
     for e in identity.registry(ctx.cfg).all().values():
         if e.get("kind") == "session" and not e["revoked_at"] and e["expires_at"] > time.time():
             live[e.get("user")] = live.get(e.get("user"), 0) + 1
-    listed = [{"id": uid, "email": u.get("email"), "name": u.get("name"), "sub": u["sub"], "role": u.get("role"),
+    listed = [{"id": uid, "email": u.get("email"), "name": u.get("name"), "sub": u["sub"],
+               "role": roles.normal(u.get("role")),
                "status": u["status"], "roles": u.get("roles", []), "created_at": u.get("created_at"),
                "last_login_at": u.get("last_login_at"), "override": bool(u.get("role_override")),
                "sessions": live.get(uid, 0), "you": uid == _own(ctx, p)} for uid, u in people.items()]
     spec = sso.settings(ctx.cfg) or {}
     return {"people": sorted(listed, key=lambda u: u["last_login_at"] or 0, reverse=True), "sso": bool(spec),
-            "mode": (spec.get("access") or {}).get("mode", "auto")}
+            "mode": (spec.get("access") or {}).get("mode", "auto"),
+            "catalog": [{"role": r, "about": roles.DESCRIPTIONS[r],
+                         "assignable": r != roles.OWNER and not roles.outranks(r, p.role) or has_owner(p)}
+                        for r in roles.ROLES]}
 
 
 class UserAction(rq.Request):
     id: str = Field(pattern=ID)
     action: Literal["approve", "disable", "enable", "set_role", "sign_out"]
-    role: Literal["admin", "user"] | None = None  # for set_role; none clears the override
+    role: Literal["owner", "admin", "developer", "member"] | None = None  # for set_role; none clears the override
+
+
+def has_owner(p) -> bool:
+    return identity.has(p, "users:owners")
+
+
+def _may_set(ctx: Context, p, people, uid: str, person: dict, role: str | None) -> None:
+    """Owners are made and changed only by owners, nobody grants a role above their own, the last owner stays."""
+    current = roles.normal(person.get("role"))
+    if (role == roles.OWNER or current == roles.OWNER) and not has_owner(p):
+        raise ContextgwError("forbidden", "only an owner may make or change an owner")
+    if role and roles.outranks(role, p.role):
+        raise ContextgwError("forbidden", f"you cannot give a role above yours: {role}")
+    if current == roles.OWNER and (role or current) != roles.OWNER:
+        others = [i for i, u in people.all().items()
+                  if i != uid and roles.normal(u.get("role")) == roles.OWNER and u.get("status") == "active"]
+        if not others:
+            raise ContextgwError("invalid_request",
+                                 "the last owner cannot be demoted: make another person an owner first")
 
 
 @operation(UserAction)
 def console_user_action(ctx: Context, p, req: UserAction) -> dict:
     """Approve, disable or enable a person, set their role, or end their sessions."""
-    ctx.require_admin(p)
+    ctx.require(p, "users:manage")
     people = table(ctx.cfg, "users")
     person = people.get(req.id)
     if person is None:
@@ -85,6 +108,7 @@ def console_user_action(ctx: Context, p, req: UserAction) -> dict:
         people.update(req.id, status="disabled")
         _end(ctx, req.id)
     elif req.action == "set_role":
+        _may_set(ctx, p, people, req.id, person, req.role)
         fields = {"role_override": req.role, "role": req.role or person.get("role")}
         people.update(req.id, **fields)
         _end(ctx, req.id)  # the session carries the role, so the new one applies at the next sign-in
@@ -99,7 +123,8 @@ def my_access(ctx: Context, p, req) -> dict:
     spaces = [{"space_id": sid, "name": s.name, "description": s.description, "write": ctx._allows(p, sid, "write")}
               for sid, s in ctx.spaces_of(p).items() if ctx._allows(p, sid, "read")]
     return {"sub": p.agent, "email": (entry or {}).get("email"), "name": (entry or {}).get("name"),
-            "role": (entry or {}).get("role"), "admin": identity.is_admin(p, ctx.cfg.admin), "groups": list(p.groups),
+            "role": (entry or {}).get("role"), "admin": identity.is_admin(p),
+            "groups": list(p.groups),
             "spaces": spaces, "memory_scope": ctx.cfg.memory_scope, "memories": len(ctx.memories.hits(p, None, 1000))}
 
 

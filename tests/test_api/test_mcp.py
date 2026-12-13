@@ -114,7 +114,7 @@ async def test_sources_are_connected_over_mcp_by_admins_only(server_url, auth):
         with pytest.raises(ToolError) as e:
             await c.call_tool("connect_source", {"space_id": "engineering", "source": folder})
     assert json.loads(str(e.value))["error"]["code"] == "forbidden"
-    async with mcp(server_url, auth("ops-bot", groups=["admins"])) as c:
+    async with mcp(server_url, auth("ops-bot", role="admin")) as c:
         made = await c.call_tool("create_space", {"space_id": "notes", "name": "Notes", "read": ["*"],
                                                   "sources": [folder]})
         assert made.structured_content["created"] is True

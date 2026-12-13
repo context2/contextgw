@@ -18,6 +18,7 @@ import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
 import { AddSource, CHUNKERS, sourceInfo, sourceSummary, spaceConfig } from './SpaceForm';
 import SpaceFiles from './SpaceFiles';
+import People from './spaces/People';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
 
@@ -65,6 +66,7 @@ export default function SpaceView({ id }: { id: string }) {
             </Tabs.Tab>
             <Tabs.Tab value="guardrails">Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? ` ${space.guardrails.length}` : '' : count()}</Text></Tabs.Tab>
             <Tabs.Tab value="versions">Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></Tabs.Tab>
+            <Tabs.Tab value="people">People</Tabs.Tab>
             <Tabs.Tab value="access">Access</Tabs.Tab>
           </Tabs.List>
         </Tabs>
@@ -128,6 +130,7 @@ export default function SpaceView({ id }: { id: string }) {
           {tab === 'sources' && <Sources space={space} onChange={view.refresh} onReset={reset} />}
           {tab === 'guardrails' && <SpaceGuardrails space={space} onSaved={view.refresh} />}
           {tab === 'versions' && <Versions space={space} onChange={view.reload} />}
+          {tab === 'people' && <People spaceId={id} />}
           {tab === 'access' && (
             <Access space={space} onEdit={() => go('spaces', `edit:${id}`)} onReset={reset}
               onDelete={async () => {

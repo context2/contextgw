@@ -15,7 +15,7 @@ def test_a_search_only_token_cannot_fetch_write_or_administer(ctx):
         with pytest.raises(ContextgwError) as e:
             call(SEARCHER, request)
         assert e.value.code == "forbidden"
-    admin = Principal("ops", None, ("group:admins",), ("cx:read",))
+    admin = Principal("ops", None, scopes=("cx:read",), role="admin")
     with pytest.raises(ContextgwError):
         ctx.require_admin(admin)
 
@@ -28,15 +28,14 @@ def test_scopes_come_from_the_token_and_other_scopes_do_not_limit(cfg, token):
 
 def test_creating_spaces_needs_an_admin_or_the_spaces_permission():
     from contextgw.guardrails.identity import manages_spaces, permits
-    admin = ["group:admins"]
     builder = Principal("builder", None, (), ("cx:spaces",))
-    assert manages_spaces(builder, admin) and permits(builder, "console_connect_source")
+    assert manages_spaces(builder) and permits(builder, "console_connect_source")
     assert not permits(builder, "ingest") and not permits(builder, "search")
     everything = Principal("root-bot", None, (), ("cx:*",))
-    assert manages_spaces(everything, admin) and permits(everything, "ingest") and permits(everything, "search")
-    assert not manages_spaces(Principal("dev-assistant", None, ("group:engineering",)), admin)
-    assert not manages_spaces(Principal("ops", None, ("group:admins",), ("cx:read",)), admin)
-    assert manages_spaces(Principal("ops", None, ("group:admins",)), admin)
+    assert manages_spaces(everything) and permits(everything, "ingest") and permits(everything, "search")
+    assert not manages_spaces(Principal("dev-assistant", None, ("group:engineering",)))
+    assert not manages_spaces(Principal("ops", None, scopes=("cx:read",), role="admin"))
+    assert manages_spaces(Principal("ops", None, role="admin"))
 
 
 def test_an_agent_with_the_spaces_permission_changes_only_spaces_it_may_write(cfg, tmp_path):

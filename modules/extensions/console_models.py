@@ -242,14 +242,14 @@ def _apply(ctx: Context, s: dict) -> bool:
 @operation(rq.Empty)
 def console_models(ctx: Context, p, req) -> dict:
     """The models in use, as the console edits them."""
-    ctx.require_admin(p)
+    ctx.require(p, "models:edit")
     return current(ctx)
 
 
 @operation(ModelSettings)
 def console_set_models(ctx: Context, p, req: ModelSettings) -> dict:
     """Choose the models. They apply at once (the embedding model at the next restart) and are saved."""
-    ctx.require_admin(p)
+    ctx.require(p, "models:edit")
     s = req.model_dump()
     previous = setting(ctx, KEY) or {}
     if s["llm_api_key"] == KEEP:  # keep what there is: a reference saved earlier, or the starting key
@@ -266,7 +266,7 @@ def console_set_models(ctx: Context, p, req: ModelSettings) -> dict:
 @operation(rq.Empty)
 def console_restart(ctx: Context, p, req) -> dict:
     """Restart this gateway process, so a new embedding model takes effect. The console waits for it to return."""
-    ctx.require_admin(p)
+    ctx.require(p, "models:edit")
 
     def again() -> None:
         time.sleep(0.5)  # let the response reach the console first

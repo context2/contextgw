@@ -39,7 +39,7 @@ def app_for(cfg, dist, **console_options):
 
 @pytest.fixture
 def admin(auth):
-    return auth("ops-bot", groups=["admins"])
+    return auth("ops-bot", role="admin")
 
 
 def test_console_is_off_by_default(cfg, admin):
@@ -73,12 +73,12 @@ def test_admins_issue_agent_tokens_that_work(cfg, dist, admin, auth):
         assert c.post(f"{BASE}/tokens", json={"subject": "bad name!"}, headers=admin).status_code == 400
 
 
-def test_grants_suggest_what_spaces_admins_and_callers_use(cfg, dist, admin, auth):
+def test_grants_suggest_what_spaces_and_callers_use(cfg, dist, admin, auth):
     with app_for(cfg, dist) as c:
         c.get("/cx/v1/spaces", headers=auth("helper-bot", act="alice"))  # an agent acting for a user calls
         grants = {g["grant"]: g["from"] for g in c.get(f"{BASE}/grants", headers=admin).json()["grants"]}
         assert c.get(f"{BASE}/grants", headers=auth("helper-bot")).status_code == 403
-    assert grants["group:engineering"] == "space" and grants["group:admins"] == "admin"
+    assert grants["group:engineering"] == "space" and "group:admins" not in grants
     assert grants["agent:helper-bot"] == "activity" and grants["user:alice"] == "activity" and "*" not in grants
 
 
@@ -346,7 +346,7 @@ def wait_for(check, seconds=5.0):
 
 
 HANDBOOK = {"space_id": "handbook", "name": "Handbook", "description": "People policies", "read": ["*"],
-            "write": ["group:admins"], "chunker": "headings", "sources": [{"type": "files", "path": "handbook"}]}
+            "write": ["group:ops"], "chunker": "headings", "sources": [{"type": "files", "path": "handbook"}]}
 
 
 def test_create_a_space_with_a_folder_source(cfg, dist, docs_root, admin, auth):
@@ -423,7 +423,7 @@ def test_trying_a_source(cfg, dist, docs_root, admin):
 
 
 def test_a_source_is_connected_and_disconnected_without_the_space_form(cfg, docs_root):
-    boss = Principal("ops-bot", None, ("group:admins",))
+    boss = Principal("ops-bot", None, role="admin")
     live = Context(replace(cfg, console_files_root=str(docs_root), console_spaces_file=str(docs_root.parent / "s.yaml"),
                            console_uploads_dir=str(docs_root.parent / "uploads")), open_store(cfg))
     spaces.console_create_space(live, boss, {**HANDBOOK, "sources": []})
@@ -503,7 +503,7 @@ def test_an_agent_is_managed_from_its_page(cfg, dist, admin, auth):
 
 
 def test_a_source_changes_without_sending_it_whole(cfg, docs_root):
-    boss = Principal("ops-bot", None, ("group:admins",))
+    boss = Principal("ops-bot", None, role="admin")
     (docs_root / "other").mkdir()
     live = Context(replace(cfg, console_files_root=str(docs_root), console_spaces_file=str(docs_root.parent / "s.yaml"),
                            console_uploads_dir=str(docs_root.parent / "uploads")), open_store(cfg))
@@ -630,7 +630,7 @@ def test_inherited_sources_must_exist():
         spaces._check(ctx, clash)  # its values.yaml folder and a console folder would both be "files"
 
 
-EDITABLE = ("issuer", "audience", "jwks", "policy", "admin")
+EDITABLE = ("issuer", "audience", "jwks", "policy")
 
 
 def security_of(c, headers) -> dict:
@@ -642,9 +642,8 @@ def test_identity_authorization_and_limits_change_live_and_persist(cfg, dist, ad
     engineer = auth("dev-assistant", groups=["engineering"])
     with app_for(cfg, dist) as c:
         start = security_of(c, admin)
-        assert start["admin"] == cfg.admin and start["webhook_secret"] is None
-        change = {**{k: start[k] for k in EDITABLE}, "rate_per_minute": 2, "webhook_secret": "env:TEST_HOOK",
-                  "admin": [*start["admin"], "group:security"]}
+        assert "admin" not in start and start["webhook_secret"] is None
+        change = {**{k: start[k] for k in EDITABLE}, "rate_per_minute": 2, "webhook_secret": "env:TEST_HOOK"}
         out = c.put(f"{BASE}/guardrails/settings", json=change, headers=admin)
         assert out.status_code == 200, out.text
         assert out.json()["rate_per_minute"] == 2 and out.json()["webhook_secret"] == "env:TEST_HOOK"
@@ -655,19 +654,17 @@ def test_identity_authorization_and_limits_change_live_and_persist(cfg, dist, ad
     assert "env:TEST_HOOK" in saved and "whsec_live_value" not in saved  # a reference, never the secret
     with app_for(cfg, dist) as c:  # a restart keeps them
         after = security_of(c, admin)
-        assert after["rate_per_minute"] == 2 and "group:security" in after["admin"] and after["webhook_secret_set"]
+        assert after["rate_per_minute"] == 2 and after["webhook_secret_set"]
         layers = {g["name"]: g for layer in c.get(f"{BASE}/guardrails", headers=admin).json()["layers"]
                   for g in layer["guardrails"]}
         assert layers["rate-limit"]["on"] and layers["webhook-signatures"]["on"]
 
 
-def test_settings_that_would_lock_out_or_leak_are_refused(cfg, dist, admin):
+def test_settings_that_would_leak_are_refused(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         start = security_of(c, admin)
         base = {k: start[k] for k in EDITABLE}
-        refused = c.put(f"{BASE}/guardrails/settings", json={**base, "admin": ["group:nobody"]}, headers=admin)
-        assert refused.status_code == 400  # it would remove the caller's own admin access
-        for change in ({"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}, {"admin": []}):
+        for change in ({"rate_store": "valkey://:pw@cache:6379/0"}, {"webhook_secret": "whsec_raw"}):
             refused = c.put(f"{BASE}/guardrails/settings", json={**base, **change}, headers=admin)
             assert refused.status_code in (400, 422), change
         assert security_of(c, admin) == start  # nothing changed

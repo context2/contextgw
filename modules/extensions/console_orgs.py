@@ -48,13 +48,13 @@ def _listed(ctx: Context) -> list[dict]:
 
 @operation(rq.Empty)
 def console_orgs(ctx: Context, p, req) -> dict:
-    ctx.require_admin(p)
+    ctx.require(p, "orgs:manage")
     return {"orgs": _listed(ctx), "current": ctx.org(p), "default_org": ctx.cfg.default_org}
 
 
 @operation(OrgCreate)
 def console_create_org(ctx: Context, p, req: OrgCreate) -> dict:
-    ctx.require_admin(p)
+    ctx.require(p, "orgs:manage")
     with _lock:
         if req.org_id in ctx.cfg.orgs:
             raise ContextgwError("invalid_request", f"an organization '{req.org_id}' already exists")
@@ -65,7 +65,7 @@ def console_create_org(ctx: Context, p, req: OrgCreate) -> dict:
 
 @operation(OrgRename)
 def console_rename_org(ctx: Context, p, req: OrgRename) -> dict:
-    ctx.require_admin(p)
+    ctx.require(p, "orgs:manage")
     with _lock:
         if req.org_id not in ctx.cfg.orgs:
             raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
@@ -76,7 +76,7 @@ def console_rename_org(ctx: Context, p, req: OrgRename) -> dict:
 
 @operation(OrgRef)
 def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
-    ctx.require_admin(p)
+    ctx.require(p, "orgs:delete")
     if req.org_id in (ROOT, ctx.cfg.default_org):
         raise ContextgwError("invalid_request", "the root and the default organization cannot be deleted")
     with _lock:
@@ -91,7 +91,7 @@ def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
 
 @operation(OrgRef)
 def console_default_org(ctx: Context, p, req: OrgRef) -> dict:
-    ctx.require_admin(p)
+    ctx.require(p, "orgs:manage")
     with _lock:
         if req.org_id not in ctx.cfg.orgs:
             raise ContextgwError("not_found", f"organization '{req.org_id}' not found")

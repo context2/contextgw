@@ -15,7 +15,7 @@ from ..conftest import DEV, OUTSIDER, SECURITY
 from .conftest import audit_lines
 
 ALICE = Principal("dev-assistant", "alice", ("group:engineering",))
-ADMIN = Principal("ops-bot", None, ("group:admins",))
+ADMIN = Principal("ops-bot", None, role="admin")
 
 
 def last(ctx, op: str | None = None) -> dict:

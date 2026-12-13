@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLAIMS = 'contextgw.console.claims';
 
-interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; act?: { sub?: string }; jti?: string }
+interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[]; act?: { sub?: string }; jti?: string }
 
 const MARKER = { 'X-CX-Console': '1' };
 const ORG = 'contextgw.console.org';
@@ -18,9 +18,15 @@ export const orgChoice = {
 const marked = () => ({ ...MARKER, ...(orgChoice.get() ? { 'X-CX-Org': orgChoice.get() } : {}) });
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
 
+// What a signed-in person's role allows; the gateway checks every call again, so this only decides what to show
+const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:create', 'spaces:manage', 'spaces:delete', 'spaces:content', 'spaces:people', 'agents:view', 'agents:manage',
+  'tokens:issue', 'tokens:manage', 'guardrails:view', 'guardrails:edit', 'access:view', 'users:view', 'users:manage', 'audit:read', 'traces:view', 'quality:view',
+  'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'orgs:manage', 'orgs:delete', 'settings:view', 'memories:manage', 'events:view', 'users:owners'];
+
 export const session = {
+  can: (permission: string) => (session.claims().permissions ?? []).includes(permission),
   active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,
-  claims: (): Claims => (DEMO ? { sub: 'admin', groups: ['admins'], jti: 'demo-session', admin: true } : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
+  claims: (): Claims => (DEMO ? { sub: 'admin', role: 'owner', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS } : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
   // Asks the gateway who the session cookie belongs to; the cookie itself is out of reach of scripts
   load: async (): Promise<boolean> => {
     if (DEMO) return true;
@@ -37,7 +43,7 @@ export const session = {
     sessionStorage.removeItem(CLAIMS);
     const res = await fetch('/cx/v1/console/logout', { method: 'POST', headers: MARKER }).catch(() => null);
     const out = res?.ok ? await res.json().catch(() => ({})) : {};
-    window.location.assign(out.redirect ?? '/console/signed-out');
+    window.location.assign(out.redirect ?? '/console/');
   },
   // The gateway answered 401: the session ended, so the person signs in again
   expired: () => {
@@ -168,11 +174,6 @@ export interface Status {
   spaces: SpaceStatus[];
   memories: { owner: [string, string | null]; count: number }[];
 }
-export interface Health {
-  status: string;
-  version: string;
-  components: Record<string, string>;
-}
 interface Versions {
   active: string | null;
   pinned: boolean;
@@ -210,7 +211,6 @@ export interface SecuritySettings {
   jwks: string;
   policy: 'grants' | 'opa';
   opa_url: string | null;
-  admin: string[];
   rate_per_minute: number;
   tokens_per_day: number;
   rate_store: string | null;

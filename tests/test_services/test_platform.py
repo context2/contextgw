@@ -15,7 +15,7 @@ from modules.json_api import JsonConnector
 
 from ..conftest import DEV, OUTSIDER
 
-ADMIN = Principal("ops-bot", None, ("group:admins",))
+ADMIN = Principal("ops-bot", None, role="admin")
 ALICE = Principal("dev-assistant", "alice", ("group:engineering",))
 
 

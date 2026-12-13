@@ -21,7 +21,7 @@ from modules.github import GitHubConnector
 
 from ..conftest import DEV, OUTSIDER
 
-ADMIN = Principal("ops-bot", None, ("group:admins",))
+ADMIN = Principal("ops-bot", None, role="admin")
 
 
 def doc(content: bytes, content_type="text/plain", title="T", **meta):
@@ -170,7 +170,7 @@ def test_rate_limit_per_agent(cfg):
 
 
 def test_admin_sync_requires_admin(cfg):
-    ctx = Context(replace(cfg, admin=["group:admins"]), open_store(cfg))
+    ctx = Context(cfg, open_store(cfg))
     with pytest.raises(ContextgwError):
         ctx.sync(DEV)
     assert ctx.sync(ADMIN)["chunks"] > 0

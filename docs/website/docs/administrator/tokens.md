@@ -35,17 +35,11 @@ The registry also records when and from which address each token was last used (
 ## Admin token for the console
 
 ```bash
-.venv/bin/cx token me --group admins
+.venv/bin/cx token me --role admin
 make token ADMIN=me TTL=28800        # the same, for 8 hours
 ```
 
-Open `http://localhost:8080/console` and paste the token. It works because `values.yaml` names the admins:
-
-```yaml
-admin: [group:admins]   # may call the admin API and use the console
-```
-
-Any token carrying a grant on that list is an admin. If you change the list, mint with a matching `--group`. `me` is only the token's subject; any name works. The console must be [built and enabled](console.md).
+`--role admin` makes the token an admin: it may call the admin API. People who use the console are admins by the provider role `admin` (see [SSO](../administrator/identity-provider.md)). `me` is only the token's subject; any name works. The console must be [built and enabled](console.md).
 
 ## Agent token
 
@@ -103,7 +97,7 @@ shows each agent's. Scopes only narrow: space grants and document access lists s
 When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
 
 ```bash
-.venv/bin/cx token me --group admins --ttl 86400              # one day
+.venv/bin/cx token me --role admin --ttl 86400              # one day
 ```
 
 `cx token` is for a local key set only. Do not use it when `identity.jwks` is a URL or `auto`.
@@ -111,8 +105,8 @@ When the console signs you out or calls start failing as unauthorized, mint a ne
 ## In containers
 
 ```bash
-docker compose -f deploy/compose.yaml exec provider cx token me --group admins
-kubectl -n contextgw exec deploy/contextgw -- cx token me --group admins --ttl 3600
+docker compose -f deploy/compose.yaml exec provider cx token me --role admin
+kubectl -n contextgw exec deploy/contextgw -- cx token me --role admin --ttl 3600
 ```
 
 ## Issue and revoke in the console

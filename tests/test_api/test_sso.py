@@ -52,7 +52,7 @@ def test_an_admin_signs_in_and_reaches_the_console_with_a_session(cfg, dist, spe
         assert r.status_code == 303 and r.headers["location"] == "/console/audit"
         me = c.get("/cx/v1/console/me").json()
         assert me["email"] == "alice@example.com" and me["admin"] is True and me["role"] == "admin"
-        assert "group:admin" not in me["groups"] and "group:admins" in me["groups"]
+        assert not {"group:admin", "group:admins"} & set(me["groups"])
         assert c.get("/cx/v1/admin/status", headers=MARK).status_code == 200  # the cookie is the bearer token
         listed = c.get("/cx/v1/admin/console/tokens", headers=MARK).json()["tokens"]
         assert all(t.get("kind") != "session" for t in listed)  # sessions are not agent tokens
@@ -65,7 +65,7 @@ def test_a_person_without_an_admin_role_gets_a_user_session(cfg, dist, spec, pro
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **BOB)
         me = c.get("/cx/v1/console/me").json()
-        assert me["admin"] is False and me["role"] == "user" and "group:eng" in me["groups"]
+        assert me["admin"] is False and me["role"] == "member" and "group:eng" in me["groups"]
         assert c.get("/cx/v1/admin/status", headers=MARK).status_code == 403
 
 
@@ -75,6 +75,8 @@ def test_a_session_ends_when_it_is_signed_out_and_the_provider_is_told(cfg, dist
         assert c.post("/cx/v1/console/logout").status_code == 403  # the console's header is required
         out = c.post("/cx/v1/console/logout", headers=MARK).json()
         assert out["redirect"].startswith(f"{provider.url}/logout?") and "client_id=console" in out["redirect"]
+        back = "post_logout_redirect_uri=http%3A%2F%2Ftestserver%2Fconsole%2F"  # the console sends them on to sign in
+        assert back in out["redirect"]
         assert c.get("/cx/v1/console/me").status_code == 401
 
 
@@ -131,7 +133,7 @@ def test_a_disabled_person_is_refused_at_the_next_sign_in(cfg, dist, spec, provi
 def test_only_the_admin_role_makes_an_admin(cfg, dist, spec, provider):
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **{**ALICE, "roles": ["platform-admins", "admins"]})  # other names are normal roles
-        assert c.get("/cx/v1/console/me").json()["role"] == "user"
+        assert c.get("/cx/v1/console/me").json()["role"] == "member"
 
 
 def test_groups_missing_from_the_id_token_are_read_from_userinfo(cfg, dist, spec, provider):
@@ -226,11 +228,11 @@ def test_the_rules_decide_roles_and_status():
     spec = {"access": {"mode": "approval"}}
     assert sso.decide(spec, None, "a@x.io", True, ["admin"]) == ("active", "admin", "ok")
     assert sso.decide(spec, None, "a@x.io", True, ["eng", "role:admin"])[1] == "admin"
-    assert sso.decide(spec, None, "a@x.io", True, ["other"]) == ("pending", "user", "pending")
-    assert sso.decide(spec, None, "a@x.io", True, ["admins"]) == ("pending", "user", "pending")
+    assert sso.decide(spec, None, "a@x.io", True, ["other"]) == ("pending", "member", "pending")
+    assert sso.decide(spec, None, "a@x.io", True, ["admins"]) == ("pending", "member", "pending")
     assert sso.decide(spec, {"status": "active", "role": "user"}, None, False, [])[0] == "active"
     assert sso.decide(spec, {"status": "disabled"}, None, False, ["admin"]) == ("denied", None, "disabled")
-    assert sso.decide(spec, {"role_override": "user"}, None, False, ["admin"])[1] == "user"
+    assert sso.decide(spec, {"role_override": "member"}, None, False, ["admin"])[1] == "member"
 
 
 def test_paths_and_lists_are_read_strictly():

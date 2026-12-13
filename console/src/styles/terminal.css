@@ -45,23 +45,10 @@
 .topbar .mantine-ActionIcon-root { width: 32px; height: 32px; }
 .account .mantine-Avatar-root, .account > :first-child { width: 24px; height: 24px; min-width: 24px; }
 
-/* Sidebar: rows a touch taller, the page you are on marked by an accent bar on the rail's edge and a tint of the gateway's blue, group names in brackets in mono, and a quiet mono toggle at the foot */
-.rail { padding: 10px 8px 12px; }
-.rail-group { gap: 2px; }
-.rail-group + .rail-group { margin-top: 10px; }
-.rail-item { position: relative; height: 36px; padding: 0 10px; border-radius: 8px; font-weight: 500; letter-spacing: -0.005em; }
-.rail-item svg { width: 19px; height: 19px; }
-.rail-item[aria-current='page'] { background: color-mix(in srgb, var(--pi-from) 11%, transparent); color: var(--nav-strong); font-weight: 600; }
+/* Sidebar: the page you are on is marked by an accent bar on the rail's edge */
 .rail-item[aria-current='page']::before {
   content: ''; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 2px; border-radius: 0 2px 2px 0;
   background: linear-gradient(var(--pi-from), var(--pi-to)); }
-.rail-heading { height: 26px; padding: 0 10px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; letter-spacing: 0.12em; }
-.rail:not([data-wide]) .rail-heading { padding: 0 6px; }
-.rail:not([data-wide]) .rail-heading::after { border-top-style: dashed; }
-.rail-toggle { margin-top: 10px; color: var(--nav-heading); font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; }
-.rail-toggle > span { text-transform: uppercase; }
-.rail:not([data-wide]) .rail-item { justify-content: center; padding: 0; }
-.rail:not([data-wide]) .rail-heading { justify-content: center; padding: 0 4px; }
 
 /* Icons are drawn as smooth vector lines: no mask, no dot grid */
 /* One ground for the whole console: the top bar and the sidebar take the page's colour, set apart by hairlines alone */
@@ -81,7 +68,7 @@
 .menu-item[aria-current='page']::before {
   content: ''; position: absolute; left: -8px; top: 11px; bottom: 11px; width: 2px; border-radius: 0 2px 2px 0;
   background: linear-gradient(var(--pi-from), var(--pi-to)); }
-.menu-item[aria-current='page'] .rail-icon { stroke: url(#rail-gradient); }
+.menu-item[aria-current='page'] .rail-icon { fill: url(#rail-gradient); }
 .menu-button { border-radius: 8px !important; border: 1px solid var(--grid-line) !important; background: transparent !important; }
 
 /* Touch screens: the top bar's buttons and menu rows reach 40px */

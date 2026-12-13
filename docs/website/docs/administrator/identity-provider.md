@@ -60,11 +60,9 @@ The gateway accepts only its own tokens. `identity.provider`, and `identity.jwks
 
 ## Admins
 
-```yaml
-admin: [group:admins]   # may call the admin API and use the console
-```
-
-An empty list closes the admin API.
+A person is an admin when the provider gives them the role `admin`, or an admin sets it on the Users page. A token is an
+admin when it was made with `cx token <name> --role admin`. There is no `admin` setting in `values.yaml`, and the file
+is refused at startup if it has one.
 
 ## Client discovery
 

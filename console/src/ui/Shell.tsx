@@ -3,7 +3,7 @@ import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
 import { orgChoice, session, useApi } from '../api';
-import { Buildings, Check, ChevronDown, LogOut, Menu2, ChevronLeft, ChevronRight, Plus, X } from '../icons';
+import { Buildings, Check, ChevronDown, LogOut, Menu2, Plus, X } from '../icons';
 import { DOCS_URL, routeHref } from './context';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -12,42 +12,66 @@ import { RailIcon } from './RailIcon';
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
 interface NavGroup { id: string; label: string }
 
-// One list, collapsed to icons or opened with names. Both keep every row in the same place; only the width changes.
+// Top-level pages stand alone; each section opens and closes. Collapsed, the rail is one column of icons.
+const OPEN = 'contextgw-menu-sections';
 const WIDE = 'contextgw-menu-open';
+const SECTION_ICON: Record<string, string> = { knowledge: 'spaces', agents: 'agents', people: 'users', security: 'guardrails', observe: 'traces', system: 'runtime' };
 
-export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void }) {
-  const [wide, setWide] = useState(() => localStorage.getItem(WIDE) === '1');
+export function useRail() {
+  const [wide, setWide] = useState(() => localStorage.getItem(WIDE) !== '0');
   const toggle = () => setWide((now) => {
     localStorage.setItem(WIDE, now ? '0' : '1');
     return !now;
+  });
+  return { wide, toggle };
+}
+
+export function RailToggle({ wide, onToggle }: { wide: boolean; onToggle: () => void }) {
+  const action = wide ? 'Collapse the menu' : 'Expand the menu';
+  return (
+    <ActionIcon className="rail-toggle" variant="subtle" aria-label={action} aria-expanded={wide} onClick={onToggle}>
+      <Menu2 size={20} />
+    </ActionIcon>
+  );
+}
+
+export function Sidebar(props: { groups: NavGroup[]; pages: NavPage[]; active: string; wide: boolean; onGo: (page: string) => void }) {
+  const [closed, setClosed] = useState<string[]>(() => JSON.parse(localStorage.getItem(OPEN) ?? '[]'));
+  const toggle = (id: string) => setClosed((now) => {
+    const next = now.includes(id) ? now.filter((g) => g !== id) : [...now, id];
+    localStorage.setItem(OPEN, JSON.stringify(next));
+    return next;
   });
   const link = (p: NavPage) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey) return;  // open in a new tab as usual
     e.preventDefault();
     props.onGo(p.id);
   };
-  const action = wide ? 'Collapse the menu' : 'Expand the menu';
+  const item = (p: NavPage, child = false) => (
+    <Tooltip key={p.id} label={p.label} position="right" offset={10} openDelay={80} disabled={props.wide}>
+      <a href={routeHref(p.id)} className={child ? 'rail-item rail-child' : 'rail-item'} aria-label={p.label} aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
+        {p.icon}<span>{p.label}</span>
+      </a>
+    </Tooltip>
+  );
+  const shown = props.groups.map((g) => ({ g, pages: props.pages.filter((p) => p.group === g.id) })).filter((x) => x.pages.length > 0);
   return (
-    <nav className="rail" data-wide={wide || undefined} aria-label="Console">
+    <nav className="rail" data-wide={props.wide || undefined} aria-label="Console">
       <div className="rail-list">
-        {props.groups.map((g) => (
-          <div key={g.id} className="rail-group" role="group" aria-label={g.label || 'Home'}>
-            {g.label && <h3 className="rail-heading"><span>{g.label}</span></h3>}
-            {props.pages.filter((p) => p.group === g.id).map((p) => (
-              <Tooltip key={p.id} label={p.label} position="right" offset={10} openDelay={80} disabled={wide}>
-                <a href={routeHref(p.id)} className="rail-item" aria-label={p.label} aria-current={props.active === p.id ? 'page' : undefined} onClick={link(p)}>
-                  {p.icon}<span>{p.label}</span>
-                </a>
-              </Tooltip>
-            ))}
-          </div>
-        ))}
+        {shown.map(({ g, pages }) => {
+          if (!g.label || !props.wide) return <div key={g.id} className={g.label ? 'rail-flat' : 'rail-top'}>{pages.map((p) => item(p))}</div>;
+          const open = !closed.includes(g.id) || pages.some((p) => p.id === props.active);
+          return (
+            <div key={g.id} className="rail-section" role="group" aria-label={g.label}>
+              <button type="button" className="rail-item rail-parent" aria-expanded={open} onClick={() => toggle(g.id)}>
+                <RailIcon name={SECTION_ICON[g.id] ?? 'overview'} /><span>{g.label}</span>
+                <ChevronDown size={14} className="rail-caret" />
+              </button>
+              {open && <div className="rail-children">{pages.map((p) => item(p, true))}</div>}
+            </div>
+          );
+        })}
       </div>
-      <Tooltip label={action} position="right" offset={10} openDelay={80} disabled={wide}>
-        <button type="button" className="rail-item rail-toggle" aria-label={action} aria-expanded={wide} onClick={toggle}>
-          {wide ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}<span>Collapse</span>
-        </button>
-      </Tooltip>
     </nav>
   );
 }
@@ -152,10 +176,12 @@ export function DocsLink() {
   );
 }
 
+const ROLES: Record<string, string> = { owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', user: 'Member' };
+
 export function AccountMenu({ compact }: { compact: boolean }) {
   const claims = session.claims();
   const subject = claims.sub ?? 'Administrator';
-  const groups = [...(claims.groups ?? []), ...(claims.roles ?? [])];
+  const role = ROLES[claims.role ?? 'member'] ?? 'Member';
   return (
     <Menu width={240}>
       <Menu.Target>
@@ -168,9 +194,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
         <div style={{ padding: '8px 12px' }}>
           <Text size="sm" fw={500} style={{ wordBreak: 'break-all' }}>{subject}</Text>
           {claims.act?.sub && <Text size="xs" c="dimmed">Acting for {claims.act.sub}</Text>}
-          <Group gap={4} mt={8}>
-            {groups.length ? groups.map((g) => <Badge key={g} color="gray">{g}</Badge>) : <Text size="xs" c="dimmed">No groups</Text>}
-          </Group>
+          <Group gap={4} mt={8}><Badge color="gray">{role}</Badge></Group>
         </div>
         <Menu.Divider />
         <Menu.Item leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Menu.Item>

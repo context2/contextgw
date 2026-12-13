@@ -55,8 +55,8 @@ function Setup({ info }: { info: PlaygroundInfo }) {
     <Group gap={8} className="run-as" justify="space-between">
       <Group gap="md">
         <Badge color="gray" variant="light">{info.llm.model}</Badge>
-        <StatusBadge tone={d.playground_knowledge ? 'success' : 'neutral'}>{d.playground_knowledge ? `Knowledge, ${d.playground_top_k} sources` : 'Knowledge off'}</StatusBadge>
-        <StatusBadge tone={d.playground_memory ? 'success' : 'neutral'}>{d.playground_memory ? 'Memories on' : 'Memories off'}</StatusBadge>
+        <Badge color={d.playground_knowledge ? 'green' : 'gray'} variant="light">{d.playground_knowledge ? `Knowledge, ${d.playground_top_k} sources` : 'Knowledge off'}</Badge>
+        <Badge color={d.playground_memory ? 'green' : 'gray'} variant="light">{d.playground_memory ? 'Memories on' : 'Memories off'}</Badge>
         {d.playground_system && <Badge color="gray" variant="light">Instructions set</Badge>}
         {d.playground_temperature !== null && <Badge color="gray" variant="light">Temperature {d.playground_temperature}</Badge>}
       </Group>

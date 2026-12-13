@@ -13,7 +13,7 @@ from contextgw.guardrails import identity
 from ..conftest import DEV, OUTSIDER
 from .conftest import make_context
 
-ADMIN = Principal("root-admin", None, ("group:admins",))
+ADMIN = Principal("root-admin", None, role="owner")
 
 
 def denied(call, code: str):

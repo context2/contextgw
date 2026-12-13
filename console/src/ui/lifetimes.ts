@@ -7,7 +7,6 @@ export const LIFETIMES = [
   { value: '0', label: 'Never expires' },
 ];
 export const DEFAULT_LIFETIME = '168';  // a week: a leaked token ages out, and Renew keeps the ones in use going
-export const EXPIRING_SOON_HOURS = 72;  // the Tokens page warns about a token this close to its end
 export const MAX_HOURS = 8760;  // the longest the gateway issues for, a year; a longer ask is refused
 
 // A token issued to never expire still carries an expiry, a century out

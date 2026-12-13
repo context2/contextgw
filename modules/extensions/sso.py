@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from contextgw.core.config import Config, resolve_env
 from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.guardrails import identity
+from contextgw.guardrails import roles as roles_
 from contextgw.providers.resilience import CircuitOpen, request
 from contextgw.providers.users import table, user_id
 from contextgw.services.context import Context
@@ -90,7 +91,9 @@ def listed(value) -> list[str]:
     return [v for v in (value or []) if isinstance(v, str) and v]
 
 
-ADMIN_ROLE = {"group:admin", "role:admin"}  # the provider role that makes an admin: it is not a group of its own
+GATEWAY_ROLES = {f"{prefix}{name}": name for prefix in ("group:", "role:")
+                 for name in roles_.ROLES if name != roles_.MEMBER}
+# a provider role named like a gateway role gives that role, and is not a group of its own
 
 
 def group(name: str) -> str:
@@ -99,7 +102,7 @@ def group(name: str) -> str:
 
 def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
            roles: list[str]) -> tuple[str, str | None, str]:
-    """What a sign-in gets, as (status, role, reason): the provider role `admin` is an admin, everyone else a user."""
+    """What a sign-in gets, as (status, role, reason): the top provider role named like a gateway role, else member."""
     access, mode = spec.get("access") or {}, (spec.get("access") or {}).get("mode", "auto")
     domains = [d.lower() for d in access.get("allowed_domains") or []]
     if domains and not (email and verified and email.rsplit("@", 1)[-1].lower() in domains):
@@ -108,13 +111,13 @@ def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
         return "denied", None, "group"
     if existing and existing.get("status") == "disabled":
         return "denied", None, "disabled"
-    admin = ADMIN_ROLE & set(map(group, roles))
-    role = (existing or {}).get("role_override") or ("admin" if admin else None)
+    given = [GATEWAY_ROLES[g] for g in map(group, roles) if g in GATEWAY_ROLES]
+    role = roles_.normal((existing or {}).get("role_override")) or min(given, key=roles_.ROLES.index, default=None)
     explicit = role is not None
     if role is None:
         if mode == "deny" and not existing:
             return "denied", None, "not-allowed"
-        role = "user"
+        role = roles_.MEMBER
     if existing and existing.get("status") == "active" or mode != "approval" or explicit:
         return "active", role, "ok"
     return "pending", role, "pending"
@@ -123,11 +126,16 @@ def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
 def session(ctx: Context, subject: str, groups: list[str], role: str, ttl: int, extra: dict) -> str:
     """The person's session: a token issued here, revocable and short-lived, with what their role allows."""
     cfg = ctx.cfg
-    scopes = [] if role == "admin" else list(USER_SCOPES)
+    scopes = list(USER_SCOPES) if role == roles_.MEMBER else []  # the other roles are limited by their permissions
     token, _ = identity.issue(Path(cfg.jwks).parent, subject, groups=groups, aud=cfg.audience, iss=cfg.issuer, ttl=ttl,
                               scopes=scopes, reg=identity.registry(cfg),
                               extra={"kind": "session", "role": role, **extra})
     return token
+
+
+def named(email: str | None, subject: str) -> str:
+    """How a person is named in grants, audit records and tokens: their verified email, else the provider's subject."""
+    return email or subject
 
 
 def person(existing: dict | None, issuer: str, claims: dict, roles: list[str], role: str | None,
@@ -136,6 +144,8 @@ def person(existing: dict | None, issuer: str, claims: dict, roles: list[str], r
     kept = {k: existing[k] for k in ("created_at", "role_override") if existing and existing.get(k)}
     return {"iss": issuer, "sub": claims["sub"], "email": claims.get("email"),
             "name": claims.get("name"), "roles": roles, "role": role, "status": status,
+            "subject": named(claims.get("email") if claims.get("email_verified", True) is not False else None,
+                             claims["sub"]),
             "created_at": int(time.time()), "last_login_at": int(time.time())} | kept
 
 
@@ -149,15 +159,11 @@ def end_sessions(ctx: Context, uid: str) -> int:
     return ended
 
 
-def admin_groups(cfg: Config) -> list[str]:
-    return [g.removeprefix("group:") for g in cfg.admin if g.startswith("group:")]
-
-
 def make_link(cfg: Config, name: str = "admin", ttl: int = LINK_SECONDS) -> str:
     """A single-use URL that signs one admin in: for the first install, and when the provider is down."""
     secret = secrets.token_urlsafe(32)
     table(cfg, "console_links").put(hashlib.sha256(secret.encode()).hexdigest(), {
-        "subject": name, "groups": admin_groups(cfg), "expires_at": int(time.time()) + ttl})
+        "subject": name, "expires_at": int(time.time()) + ttl})
     base = (cfg.resource or "http://localhost:8080").rstrip("/")
     return f"{base}/console/link?token={secret}"
 
@@ -304,8 +310,9 @@ def mount(app: FastAPI, ctx: Context) -> None:
         email, uid = merged.get("email"), user_id(issuer, claims["sub"])
         roles = listed(roles_of(merged))
         existing = users.get(uid)
-        status, role, reason = decide(spec, existing, email, merged.get("email_verified", True) is not False, roles)
-        who = email or subject
+        trusted = merged.get("email_verified", True) is not False
+        status, role, reason = decide(spec, existing, email, trusted, roles)
+        who = named(email if trusted else None, subject)  # an email the provider says is unverified names nobody
         if status == "denied":
             audit("sso_denied", who, reason)
             return stop("denied", reason)
@@ -315,8 +322,8 @@ def mount(app: FastAPI, ctx: Context) -> None:
             audit("sso_pending", who)
             return stop("pending", reason)
         ttl = SESSION
-        shown = [g.removeprefix("group:") for g in map(group, roles) if g not in ADMIN_ROLE]
-        token = session(ctx, who, shown + (admin_groups(cfg) if role == "admin" else []), role, ttl,
+        shown = [g.removeprefix("group:") for g in map(group, roles) if g not in GATEWAY_ROLES]
+        token = session(ctx, who, shown, role, ttl,
                         {"user": uid, "email": email, "name": record["name"]})
         audit("sso_login", who)
         out = RedirectResponse(began["next"], status_code=303)
@@ -345,7 +352,8 @@ def mount(app: FastAPI, ctx: Context) -> None:
             return JSONResponse({"detail": "not signed in"}, status_code=401)
         p, entry = found
         return {"sub": p.agent, "email": entry.get("email"), "name": entry.get("name"), "groups": list(p.groups),
-                "role": entry.get("role"), "admin": identity.is_admin(p, cfg.admin), "jti": p.token,
+                "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token,
+                "permissions": sorted(x for x in roles_.permissions(p.role) if identity.has(p, x)),
                 "expires_at": entry["expires_at"], "sso": bool(spec)}
 
     @app.post("/console/backchannel-logout", include_in_schema=False)
@@ -378,7 +386,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if found:
             identity.revoke(identity.registry(cfg), found[0].token)
             audit("sso_logout", found[0].agent)
-        target = "/console/signed-out"
+        target = "/console/"  # the console sends a signed-out visitor on to the provider's sign-in page
         if spec:
             try:
                 ended = identity.metadata(spec["issuer"]).get("end_session_endpoint")
@@ -386,7 +394,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 ended = None
             if ended:
                 target = f"{ended}{'&' if '?' in ended else '?'}" + urllib.parse.urlencode({
-                    "client_id": spec["client_id"], "post_logout_redirect_uri": f"{base(r)}/console/signed-out"})
+                    "client_id": spec["client_id"], "post_logout_redirect_uri": f"{base(r)}/console/"})
         out = JSONResponse({"redirect": target})
         out.delete_cookie(COOKIE, path="/cx/v1")
         return out
@@ -398,7 +406,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             audit("console_link", "unknown", "unauthenticated")
             return stop("denied", "link")
         ttl = SESSION
-        session_token = session(ctx, entry["subject"], entry["groups"], "admin", ttl, {"via": "console-link"})
+        session_token = session(ctx, entry["subject"], [], roles_.OWNER, ttl, {"via": "console-link"})
         audit("console_link", entry["subject"])
         out = RedirectResponse("/console/", status_code=303)
         cookie(out, r, session_token, ttl)

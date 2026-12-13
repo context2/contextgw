@@ -18,6 +18,7 @@ from contextgw.core.model import ROOT, ContextgwError
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
 from contextgw.providers.resilience import public_url
+from contextgw.providers.users import table
 from contextgw.services import memory
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
@@ -355,9 +356,9 @@ def load(ctx: Context) -> None:
 
 def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
     """Creating spaces and connecting sources: admins, and agents whose token has cx:spaces or cx:*."""
-    if not identity.manages_spaces(p, ctx.cfg.admin):
+    if not identity.manages_spaces(p):
         raise ContextgwError("forbidden", "creating spaces needs an admin, or a token with the cx:spaces permission")
-    is_admin = bool(ctx.cfg.admin) and p.can(ctx.cfg.admin) and identity.permits(p, "admin")
+    is_admin = identity.is_admin(p)
     if space_id and space_id in ctx.cfg.spaces:
         ctx.space(p, space_id)
     if space_id and not is_admin and space_id in ctx.cfg.spaces and not ctx.policy.allows(p, space_id, "write"):
@@ -387,12 +388,70 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
 @operation(SpaceConfig)
 def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
-    ctx.require_admin(p)
+    ctx.require(p, "spaces:manage")
     ctx.space(p, req.space_id)
     if req.org and req.org not in ctx.cfg.orgs:
         raise ContextgwError("not_found", f"organization '{req.org}' not found")
     _update(ctx, req)
     return {"space_id": req.space_id, "updated": True}
+
+
+class SpacePerson(rq.Request):
+    space_id: rq.Text
+    person: Annotated[str, StringConstraints(pattern=r"^[\w.-]{1,128}$")]  # the id the Users page lists
+    role: Literal["reader", "editor"] | None = None  # none takes the person's access to the space away
+
+
+def _subject(person: dict) -> str:
+    """How a person is named in a grant: by what their sessions and tokens are issued to."""
+    return person.get("subject") or person.get("email") or person["sub"]
+
+
+def _person_grants(person: dict) -> tuple[str, str]:
+    return f"agent:{_subject(person)}", f"user:{_subject(person)}"
+
+
+@operation(SpaceRef)
+def console_space_people(ctx: Context, p, req: SpaceRef) -> dict:
+    """Who is given a space by name, with the role each has, and every grant that is not a known person."""
+    ctx.require(p, "spaces:people")
+    space = ctx.space(p, req.space_id)
+    named, matched = [], set()
+    for uid, person in table(ctx.cfg, "users").all().items():
+        direct, _ = _person_grants(person)
+        role = "editor" if direct in space.write else "reader" if direct in space.read else None
+        if role:
+            matched |= set(_person_grants(person))
+            named.append({"id": uid, "email": person.get("email"), "name": person.get("name"), "role": role,
+                          "status": person.get("status")})
+    known = [{"id": uid, "email": u.get("email"), "name": u.get("name"), "status": u.get("status")}
+             for uid, u in table(ctx.cfg, "users").all().items() if u.get("status") == "active"]
+    by_name = lambda x: (x["email"] or x["name"] or x["id"]).lower()  # noqa: E731
+    return {"space_id": req.space_id, "people": sorted(named, key=by_name),
+            "others": sorted({g for g in (*space.read, *space.write) if g not in matched}),
+            "known": sorted(known, key=by_name)}
+
+
+@operation(SpacePerson)
+def console_space_person(ctx: Context, p, req: SpacePerson) -> dict:
+    """Give a named person reader or editor access to a space, or take it away, as grants."""
+    ctx.require(p, "spaces:people")
+    ctx.space(p, req.space_id)
+    person = table(ctx.cfg, "users").get(req.person)
+    if person is None:
+        raise ContextgwError("not_found", "no such person")
+    direct, delegated = _person_grants(person)
+    config = _current(ctx, req.space_id)
+    read = [g for g in config["read"] if g not in (direct, delegated)]
+    write = [g for g in config.get("write", []) if g not in (direct, delegated)]
+    if req.role:
+        read += [direct, delegated]
+        if req.role == "editor":
+            write += [direct, delegated]
+    if not read:
+        raise ContextgwError("invalid_request", "a space needs at least one reader: add someone else first")
+    _update(ctx, SpaceConfig.model_validate({**config, "read": read, "write": write}))
+    return {"space_id": req.space_id, "person": req.person, "role": req.role}
 
 
 def _update(ctx: Context, req: SpaceConfig) -> None:
@@ -511,7 +570,7 @@ def console_disconnect_source(ctx: Context, p, req: SourceRef) -> dict:
 @operation(SpaceRef)
 def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
     """Remove a console space and every document in it."""
-    ctx.require_admin(p)
+    ctx.require(p, "spaces:delete")
     ctx.space(p, req.space_id)
     with _lock:
         stored = _read(ctx)
@@ -533,7 +592,7 @@ def console_delete_space(ctx: Context, p, req: SpaceRef) -> dict:
 @operation(SpaceRef)
 def console_reset_space(ctx: Context, p, req: SpaceRef) -> dict:
     """Undo the console's changes to a values.yaml space: it goes back to exactly what values.yaml says, and syncs."""
-    ctx.require_admin(p)
+    ctx.require(p, "spaces:manage")
     if req.space_id in ctx.cfg.spaces:
         ctx.space(p, req.space_id)
     with _lock:

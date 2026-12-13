@@ -57,7 +57,7 @@ The results include the `service-deployment` document.
 docker compose -f deploy/compose.yaml exec provider cx console-link
 ```
 
-Open the link it prints to sign in to the console. For the admin API, `cx token me --group admins` prints a token.
+Open the link it prints to sign in to the console. For the admin API, `cx token me --role admin` prints a token.
 
 ## Configuration and data
 

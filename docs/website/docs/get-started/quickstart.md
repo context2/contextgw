@@ -113,13 +113,13 @@ make console
 In another terminal, print an admin token:
 
 ```bash
-.venv/bin/cx token me --group admins
+.venv/bin/cx token me --role admin
 ```
 
-Open `http://localhost:8080/console` and paste the token. The group must match a grant in `admin:` in `values.yaml`, which is `group:admins`.
+The token is an admin because of `--role admin`. Sign in to the console with the link `cx console-link` prints, or with single sign-on.
 
 :::note
-An admin grant opens the console and the admin API. It does not grant access to spaces. With the sample configuration, a token in group `admins` alone can read only the `company` space.
+The role `admin` opens the console and the admin API. It does not grant access to spaces in search.
 :::
 
 ## Next steps
