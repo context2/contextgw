@@ -995,6 +995,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def delete_space(p: P, space_id: str):
         return spaces.console_delete_space(ctx, p, {"space_id": space_id})
 
+    @api.get("/connector-types")
+    def connector_types(p: P):
+        return spaces.console_connector_types(ctx, p, {})
+
     @api.get("/spaces/{space_id}/people")
     def space_people(p: P, space_id: str):
         return spaces.console_space_people(ctx, p, {"space_id": space_id})

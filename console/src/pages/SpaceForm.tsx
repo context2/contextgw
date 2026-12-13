@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
 import {
-  ActionIcon, Alert, Button, Card, Group, NumberInput, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput,
+  ActionIcon, Alert, Button, Card, Checkbox, Group, NumberInput, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput,
   Textarea, Tooltip, UnstyledButton,
 } from '@mantine/core';
 import { FileText, Plus, Trash, X } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
-import { api, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
+import { api, type ConnectorField, type ConnectorType, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
 import { Page, Section, notify, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
@@ -32,8 +32,38 @@ const EMPTY: SpaceConfig = { space_id: '', name: '', description: '', read: [], 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const ENV = /^env:[A-Za-z_]\w*$/;
 
-export const sourceInfo = (type: string) => SOURCES.find((s) => s.type === type) ?? SOURCES[0];
+// The other built-in connectors come from the gateway, which also says what each takes
+const catalog: { list: ConnectorType[] } = { list: [] };
+
+let loading: Promise<void> | null = null;
+
+function loadConnectorTypes(): Promise<void> {
+  loading ??= api<{ types: ConnectorType[] }>('/admin/console/connector-types')
+    .then((found) => { catalog.list = found.types; })
+    .catch(() => { loading = null; });
+  return loading;
+}
+
+export function useConnectorTypes(): ConnectorType[] {
+  const [types, setTypes] = useState(catalog.list);
+  useEffect(() => { void loadConnectorTypes().then(() => setTypes(catalog.list)); }, []);
+  return types;
+}
+
+export const sourceInfo = (type: string) => SOURCES.find((s) => s.type === type)
+  ?? fromCatalog(type) ?? SOURCES[0];
+
+function fromCatalog(type: string) {
+  const found = catalog.list.find((c) => c.type === type);
+  return found && { type: found.type, label: found.label, description: found.description };
+}
 export function sourceSummary(s: SourceConfig): string {
+  const form = catalog.list.find((c) => c.type === s.type);
+  if (form) {
+    const given = s as unknown as Record<string, unknown>;
+    const shown = form.fields.find((f) => f.kind === 'text' && given[f.key]);
+    return shown ? String(given[shown.key]) : form.label;
+  }
   if (s.type === 'upload') return 'Files uploaded in the console';
   if (s.type === 'files') return s.path;
   if (s.type === 'github') return `${s.repo}${s.path ? `/${s.path}` : ''} @ ${s.ref ?? 'main'}`;
@@ -315,21 +345,50 @@ function toSource(type: SourceConfig['type'], d: Draft): SourceConfig {
     headers: keep(d.authorization) ? { Authorization: d.authorization.trim() } : {} };
 }
 
+
+// What the form asks for: written here for the connectors the console always had, and from the gateway for the rest
+function fieldsOf(type: SourceConfig['type'] | string, types: ConnectorType[]): ConnectorField[] {
+  const known = FIELDS[type as SourceConfig['type']];
+  if (known) return known.map((f) => ({ key: f.key, label: f.label, placeholder: f.placeholder, optional: !!f.optional, kind: f.secret ? 'secret' : f.key === 'channels' ? 'list' : 'text' }));
+  return types.find((c) => c.type === type)?.fields ?? [];
+}
+
+function catalogSource(type: string, fields: ConnectorField[], d: Draft): SourceConfig {
+  const out: Record<string, unknown> = { type };
+  for (const f of fields) {
+    const v = d[f.key]?.trim();
+    if (!v) continue;
+    if (f.kind === 'list') out[f.key] = v.split(',').map((x) => x.trim()).filter(Boolean);
+    else if (f.kind === 'number') out[f.key] = Number(v);
+    else if (f.kind === 'flag') out[f.key] = v === 'true';
+    else out[f.key] = v;
+  }
+  return out as unknown as SourceConfig;
+}
+
 export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s: SourceConfig) => void }) {
-  const [type, setType] = useState<SourceConfig['type'] | null>(null);
+  const types = useConnectorTypes();
+  const [type, setType] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [test, setTest] = useState<{ ok: boolean; error?: string; documents: { document_id: string; title: string }[] } | null>(null);
   const [testing, setTesting] = useState(false);
   const close = () => { setType(null); setDraft({}); setTest(null); props.onClose(); };
-  const fields = type ? FIELDS[type] : [];
-  const secretOk = fields.filter((f) => f.secret).every((f) => !draft[f.key]?.trim() || ENV.test(draft[f.key].trim()));
-  const complete = fields.filter((f) => !f.optional).every((f) => draft[f.key]?.trim()) && secretOk;
+  const fields = type ? fieldsOf(type, types) : [];
+  const isSecret = (f: ConnectorField) => f.kind === 'secret';
+  const secretOk = fields.filter(isSecret).every((f) => !draft[f.key]?.trim() || ENV.test(draft[f.key].trim()));
+  const numberOk = fields.filter((f) => f.kind === 'number').every((f) => !draft[f.key]?.trim() || !Number.isNaN(Number(draft[f.key])));
+  const complete = fields.filter((f) => !f.optional).every((f) => draft[f.key]?.trim()) && secretOk && numberOk;
+  const source = () => (type && FIELDS[type as SourceConfig['type']] ? toSource(type as SourceConfig['type'], draft) : catalogSource(type ?? '', fields, draft));
+  const choices = [
+    ...SOURCES.filter((x) => x.type !== 'upload' && x.type !== 'files').map((x) => ({ type: x.type as string, label: x.label, description: x.description })),
+    ...types.map((c) => ({ type: c.type, label: c.label, description: c.description })),
+  ].sort((a, b) => a.label.localeCompare(b.label));
 
   const runTest = async () => {
     if (!type) return;
     setTesting(true);
     setTest(null);
-    const result = await notify(api<NonNullable<typeof test>>('/admin/console/sources/test', 'POST', { source: toSource(type, draft) }),
+    const result = await notify(api<NonNullable<typeof test>>('/admin/console/sources/test', 'POST', { source: source() }),
       'Connection tested');
     setTest(result ?? null);
     setTesting(false);
@@ -347,7 +406,7 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
       </Group>
       {!type ? (
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-          {SOURCES.filter((s) => s.type !== 'upload' && s.type !== 'files').map((s) => (
+          {choices.map((s) => (
             <UnstyledButton key={s.type} className="choice" onClick={() => setType(s.type)}>
               <PluginIcon name={s.type} kind="connector" size={40} />
               <Text size="sm" fw={500} mt={8}>{s.label}</Text>
@@ -358,11 +417,16 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
       ) : (
         <Stack gap="md">
           {fields.map((f) => {
-            const bad = !!f.secret && !!draft[f.key]?.trim() && !ENV.test(draft[f.key].trim());
+            if (f.kind === 'flag') {
+              return <Checkbox key={f.key} label={f.label} checked={draft[f.key] === 'true'}
+                onChange={(e) => setDraft({ ...draft, [f.key]: e.currentTarget.checked ? 'true' : '' })} />;
+            }
+            const bad = isSecret(f) && !!draft[f.key]?.trim() && !ENV.test(draft[f.key].trim());
+            const badNumber = f.kind === 'number' && !!draft[f.key]?.trim() && Number.isNaN(Number(draft[f.key]));
             return (
               <TextInput key={f.key} label={f.label} required={!f.optional} placeholder={f.placeholder} value={draft[f.key] ?? ''}
-                description={f.secret ? 'An environment variable, as env:NAME. Secrets are never stored.' : undefined}
-                error={bad && 'Use env:NAME'} onChange={(e) => setDraft({ ...draft, [f.key]: e.currentTarget.value })} />
+                description={isSecret(f) ? 'An environment variable, as env:NAME. Secrets are never stored.' : undefined}
+                error={(bad && 'Use env:NAME') || (badNumber && 'A number')} onChange={(e) => setDraft({ ...draft, [f.key]: e.currentTarget.value })} />
             );
           })}
           {testing && <Skeleton height={40} />}
@@ -378,7 +442,7 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
             <Alert color="red" variant="light" title="Could not connect">{test.error}</Alert>
           ))}
           <Group gap={8}>
-            <Button disabled={!complete} onClick={() => { props.onAdd(toSource(type, draft)); close(); }}>Add connector</Button>
+            <Button disabled={!complete} onClick={() => { props.onAdd(source()); close(); }}>Add connector</Button>
             <Button variant="default" disabled={!complete} loading={testing} onClick={runTest}>Test connection</Button>
             <Button variant="subtle" color="gray" onClick={() => { setType(null); setTest(null); }}>Back</Button>
           </Group>

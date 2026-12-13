@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Space, resolve_env
 from contextgw.core.model import ContextgwError
+from contextgw.extensions.connector_forms import FORMS, problems
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
 from contextgw.providers.resilience import public_url
@@ -116,8 +117,21 @@ class SitemapSource(Source):
     include: str = ""
 
 
+class CatalogSource(BaseModel):
+    """Any other built-in connector: its settings are checked against its form in `connector_forms`."""
+    model_config = ConfigDict(extra="allow")
+    type: Literal[tuple(FORMS)]
+
+    @model_validator(mode="after")
+    def _settings(self):
+        if found := problems({"type": self.type, **(self.model_extra or {})}):
+            raise ValueError("; ".join(found))
+        return self
+
+
 AnySource = Annotated[UploadSource | FilesSource | GitHubSource | ConfluenceSource | JsonSource | GitLabSource
-                      | JiraSource | NotionSource | SlackSource | SitemapSource, Field(discriminator="type")]
+                      | JiraSource | NotionSource | SlackSource | SitemapSource | CatalogSource,
+                      Field(discriminator="type")]
 
 
 class SpaceConfig(rq.Request):
@@ -233,6 +247,13 @@ def _source_name(spec: dict) -> str:
     return spec.get("name") if spec.get("type") == "json" else spec.get("type")
 
 
+def _first_setting(connector: dict) -> str | None:
+    """Where a built-in connector reads from: its first plain setting that is filled in."""
+    form = FORMS.get(connector.get("type"), {"fields": []})
+    filled = (f["key"] for f in form["fields"] if f["kind"] == "text" and connector.get(f["key"]))
+    return next((str(connector[key]) for key in filled), None)
+
+
 def describe_source(connector: dict) -> dict:
     """A connector as the console shows it: its type and where it reads from, never its credentials."""
     target = {"github": lambda c: c.get("repo"), "confluence": lambda c: f"{c.get('base_url')} ({c.get('space_key')})",
@@ -246,7 +267,7 @@ def describe_source(connector: dict) -> dict:
               "s3": lambda c: f"s3://{c.get('bucket')}/{c.get('prefix', '')}",
               "zendesk": lambda c: c.get("base_url"),
               "upload": lambda c: "Uploaded in the console"}
-    where = target.get(_name(connector), lambda c: None)(connector)
+    where = target.get(_name(connector), lambda c: _first_setting(c))(connector)
     return {"type": _name(connector), "target": public_url(str(where)) if where else None}
 
 
@@ -475,6 +496,14 @@ def _current(ctx: Context, space_id: str) -> dict:
 
 def _name(spec) -> str:
     return spec if isinstance(spec, str) else spec.get("type", "")
+
+
+@operation(rq.Empty)
+def console_connector_types(ctx: Context, p, req) -> dict:
+    """The built-in connectors the Add connector form offers, with the settings each takes."""
+    _require_spaces(ctx, p)
+    ordered = sorted(FORMS.items(), key=lambda item: item[1]["label"].lower())
+    return {"types": [{"type": name, **form} for name, form in ordered]}
 
 
 @operation(SourceConnect)

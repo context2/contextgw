@@ -3,6 +3,8 @@
 
 import base64
 import email.message
+import importlib
+import inspect
 import json
 import urllib.parse
 
@@ -689,3 +691,30 @@ def test_imap_mail_is_read_newest_first(monkeypatch):
     monkeypatch.setattr("imaplib.IMAP4_SSL", Imap)
     found = list(load("email", host="imap.x", user="u", password="p").list_changes())
     assert [d.title for d in found] == ["second", "first"] and b"body of second" in found[0].content
+
+
+def test_the_add_connector_form_covers_every_built_in_connector_and_checks_what_it_is_given():
+    from pydantic import TypeAdapter, ValidationError
+
+    from contextgw.extensions.connector_forms import FORMS
+    from contextgw.extensions.console_spaces import AnySource, describe_source
+
+    core = {"files", "upload", "github", "confluence", "gitlab", "jira", "notion", "slack", "sitemap", "json"}
+    assert set(FORMS) == set(plugins.CONNECTORS) - core
+    adapter = TypeAdapter(AnySource)
+    assert adapter.validate_python({"type": "linear", "token": "env:LINEAR"}).type == "linear"
+    bad_sources = (
+        {"type": "linear"}, {"type": "linear", "token": "raw-secret"}, {"type": "linear", "token": "env:X", "x": 1},
+        {"type": "discord", "token": "env:X", "channels": "1"},
+    )
+    for bad in bad_sources:
+        with pytest.raises(ValidationError):
+            adapter.validate_python(bad)
+    assert describe_source({"type": "bookstack", "base_url": "https://w.x", "token_id": "env:A"})["target"] == "https://w.x"
+    for name, form in FORMS.items():  # every form names settings the connector's own signature takes
+        module, cls = plugins.CONNECTORS[name]
+        signature = inspect.signature(getattr(importlib.import_module(f"contextgw.connectors.{module}"), cls))
+        if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in signature.parameters.values()):
+            continue  # it passes the rest on to the class it builds on
+        unknown = {f["key"] for f in form["fields"]} - set(signature.parameters)
+        assert not unknown, f"{name}: {unknown}"

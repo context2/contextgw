@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The console's Add connector form offers every built-in connector, not only eight: it asks the gateway for each connector's settings (`GET /cx/v1/admin/console/connector-types`), and the gateway checks what is saved against the same list (unknown settings, missing ones, and secrets that are not `env:NAME` are refused).
+
+### Changed
+- Every connector has its vendor's mark in the Marketplace and the Add connector form, in the console and on the docs site. Where the vendor has no mark in the icon sets (MediaWiki, Freshdesk, YouTrack, Productboard, XenForo, Fireflies, Gong, Guru, Oracle Cloud Storage), the tile shows its letters.
+
+### Removed
+- The "set URL and Model in values.yaml first" note under a guardrail in the guardrail catalogue. Such a guardrail's Add button stays off until it is configured.
+
 ## [0.7.1] - 2026-12-13
 
 ### Added

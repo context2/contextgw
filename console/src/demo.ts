@@ -238,6 +238,14 @@ const ROUTES: [string, RegExp, Handler][] = [
       content: d.sections.map((h) => `## ${h}\n\nWhat to know about ${h.toLowerCase()}, with the owners and the checks to run.`).join('\n\n'),
       chunks: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, heading_path: [d.title, h], characters: 640 + i * 90, text: `What to know about ${h.toLowerCase()}.` })) };
   }],
+  ['GET', /^\/admin\/console\/connector-types$/, () => ({ types: [
+    { type: 'linear', label: 'Linear', description: 'Issues of a workspace or team.', fields: [{ key: 'token', label: 'API key', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'team', label: 'Team ID', kind: 'text', placeholder: '', optional: true }] },
+    { type: 'asana', label: 'Asana', description: 'Tasks of projects.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'projects', label: 'Project IDs, comma separated', kind: 'list', placeholder: '1201, 1202', optional: true }] },
+    { type: 'dropbox', label: 'Dropbox', description: 'Files in a folder.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }] },
+    { type: 'discord', label: 'Discord', description: 'Channel messages, one document per day.', fields: [{ key: 'token', label: 'Bot token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'channels', label: 'Channel IDs, comma separated', kind: 'list', placeholder: '1100', optional: false }] },
+    { type: 'salesforce', label: 'Salesforce', description: 'Cases and Knowledge articles.', fields: [{ key: 'instance_url', label: 'Instance URL', kind: 'text', placeholder: 'https://acme.my.salesforce.com', optional: false }] },
+    { type: 'freshdesk', label: 'Freshdesk', description: 'Knowledge base articles and tickets.', fields: [{ key: 'domain', label: 'Domain', kind: 'text', placeholder: 'acme', optional: false }, { key: 'tickets', label: 'Include tickets', kind: 'flag', placeholder: '', optional: true }] },
+  ] })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (_, m) => ({ space_id: m[1],
     people: [{ id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva', role: 'editor', status: 'active' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', role: 'reader', status: 'active' }],
     others: ['group:engineering'],

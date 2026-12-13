@@ -6,7 +6,6 @@ import { type Guardrails as View } from '../../api';
 import { matches } from '../../ui';
 import { displayName } from '../../ui/names';
 import { PluginIcon } from '../../ui/PluginIcon';
-import { settingLabel } from './shared';
 
 export function Catalogue({ open, onClose, available, chain, onAdd }: {
   open: boolean; onClose: () => void; available: View['available']; chain: string[]; onAdd: (name: string) => void;
@@ -32,9 +31,6 @@ export function Catalogue({ open, onClose, available, chain, onAdd }: {
                     <b>{displayName(g.name)}</b>
                     <span>{g.description}</span>
                     {!g.installed && <code className="cat-note">needs the {g.extra} module, from the Marketplace</code>}
-                    {g.installed && !!g.requires?.length && (
-                      <code className="cat-note">set {g.requires.map(settingLabel).join(' and ')} in values.yaml first</code>
-                    )}
                   </div>
                   {added ? <span className="gr-lock"><Check size={12} />Added</span> : (
                     <Button variant="default" size="xs" disabled={blocked} onClick={() => onAdd(g.name)}
