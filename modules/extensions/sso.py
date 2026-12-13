@@ -112,7 +112,7 @@ def decide(spec: dict, existing: dict | None, email: str | None, verified: bool,
     if existing and existing.get("status") == "disabled":
         return "denied", None, "disabled"
     given = [GATEWAY_ROLES[g] for g in map(group, roles) if g in GATEWAY_ROLES]
-    role = roles_.normal((existing or {}).get("role_override")) or min(given, key=roles_.ROLES.index, default=None)
+    role = min(given, key=roles_.ROLES.index, default=None)
     explicit = role is not None
     if role is None:
         if mode == "deny" and not existing:
@@ -141,7 +141,7 @@ def named(email: str | None, subject: str) -> str:
 def person(existing: dict | None, issuer: str, claims: dict, roles: list[str], role: str | None,
            status: str) -> dict:
     """What the gateway keeps of a person: what the provider said at their last sign-in, and its own decisions."""
-    kept = {k: existing[k] for k in ("created_at", "role_override") if existing and existing.get(k)}
+    kept = {k: existing[k] for k in ("created_at",) if existing and existing.get(k)}
     return {"iss": issuer, "sub": claims["sub"], "email": claims.get("email"),
             "name": claims.get("name"), "roles": roles, "role": role, "status": status,
             "subject": named(claims.get("email") if claims.get("email_verified", True) is not False else None,

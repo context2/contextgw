@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Roles for people come only from the identity provider. The Users page shows a person's role and what it allows, but no longer sets one: the `set_role` action and the role override are removed, and a role the provider drops or changes applies at the person's next sign-in. A person can still be approved, disabled or signed out there.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

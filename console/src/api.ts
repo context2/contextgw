@@ -21,7 +21,7 @@ const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and n
 // What a signed-in person's role allows; the gateway checks every call again, so this only decides what to show
 const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:create', 'spaces:manage', 'spaces:delete', 'spaces:content', 'spaces:people', 'agents:view', 'agents:manage',
   'tokens:issue', 'tokens:manage', 'guardrails:view', 'guardrails:edit', 'access:view', 'users:view', 'users:manage', 'audit:read', 'traces:view', 'quality:view',
-  'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'orgs:manage', 'orgs:delete', 'settings:view', 'memories:manage', 'events:view', 'users:owners'];
+  'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'orgs:manage', 'orgs:delete', 'settings:view', 'memories:manage', 'events:view'];
 
 export const session = {
   can: (permission: string) => (session.claims().permissions ?? []).includes(permission),

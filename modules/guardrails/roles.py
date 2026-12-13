@@ -13,7 +13,7 @@ ADMIN_CAN = DEVELOPER_CAN | {
     "users:view", "users:manage", "audit:read", "traces:view", "quality:view", "models:edit", "runtime:edit",
     "modules:manage", "apps:manage", "orgs:manage", "settings:view", "memories:manage", "events:view",
 }
-OWNER_CAN = ADMIN_CAN | {"orgs:delete", "users:owners"}
+OWNER_CAN = ADMIN_CAN | {"orgs:delete"}
 
 PERMISSIONS: dict[str, frozenset[str]] = {
     OWNER: OWNER_CAN, ADMIN: ADMIN_CAN, DEVELOPER: DEVELOPER_CAN, MEMBER: MEMBER_CAN}

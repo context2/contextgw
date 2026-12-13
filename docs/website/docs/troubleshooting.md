@@ -39,7 +39,7 @@ The space is unknown, or you may not read it; both give the same answer. Compare
 
 ### `forbidden`: admin access required
 
-The token must carry the role `admin` (a person's role under single sign-on comes from the provider role `admin`, or the Users page):
+The token must carry the role `admin` (a person's role under single sign-on comes only from the provider role `admin`):
 
 ```bash
 .venv/bin/cx token me --role admin

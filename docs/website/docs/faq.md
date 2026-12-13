@@ -62,7 +62,7 @@ A token with `act.sub` (or `on_behalf_of`) gets the intersection of what the age
 
 ### Who is an administrator?
 
-A person with the role `admin` (from the provider, or set on the Users page), or a token made with `--role admin`.
+A person whose identity provider gives them the role `admin` (or `owner`), or a token made with `--role admin`.
 
 ### Do guardrails stop prompt injection?
 

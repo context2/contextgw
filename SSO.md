@@ -23,8 +23,9 @@ The provider tells the gateway a person's **roles** in the ID token (or userinfo
   readable by anyone with the role `engineering`.
 - **Their gateway role.** A provider role named `owner`, `admin` or `developer` gives that gateway role (the highest one
   if there are several). Every other role, and a person with no roles, is a `member`. There is nothing to configure for
-  this: create the role at the provider and assign it. An admin can also change a person's gateway role on the **Users**
-  page, and that wins over the provider until cleared.
+  this: create the role at the provider and assign it. Roles are managed only at the provider; the **Users** page shows
+  a person's role but cannot change it, and a change at the provider applies the next time they sign in (sign them out
+  on the Users page to apply it at once).
 
   | Role | May |
   |---|---|
