@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-13
+
 ### Added
 - Guardrails are managed on their own page, Manage Guardrails: the Content Chain (order, remove, save, templates) and a searchable list of every guardrail with a switch. The Guardrails page shows the chain as it runs, read-only.
 - The Connect page writes the issued token into every example, so each one copies ready to run, and the token has its own copy field with when it expires.
@@ -1093,7 +1095,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/context2/contextgw/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/context2/contextgw/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/context2/contextgw/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/context2/contextgw/compare/v0.6.3...v0.7.0
