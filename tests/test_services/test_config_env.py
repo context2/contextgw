@@ -8,7 +8,6 @@ from contextgw.main import app
 
 YAML = """
 identity: {resource: https://idp.example}
-admin: [group:ops]
 spaces:
   handbook: {name: Handbook, read: ["*"]}
 """

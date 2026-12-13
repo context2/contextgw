@@ -240,9 +240,7 @@ def _layers(cfg) -> list[dict]:
                    else "Grants",
                    policy_url=public_url(policy["url"]) if policy.get("url") else None),
             _guard("document-acls", "Document Access Lists", "Documents that carry their own readers are filtered "
-                   "by the store, so a search never ranks what the caller cannot see.", True, "spaces", always=True),
-            _guard("admin-grants", "Admin Grants", "Only these grants may call the admin API and use this console.",
-                   bool(cfg.admin), "admin", grants=", ".join(cfg.admin) or "none: admin is closed")]},
+                   "by the store, so a search never ranks what the caller cannot see.", True, "spaces", always=True)]},
         {"id": "request", "title": "Request Limits", "description": "How much each agent may ask for, and which "
          "incoming webhooks are trusted.", "guardrails": [
             _guard("rate-limit", "Rate Limit", "Caps the requests each agent makes per minute.",
@@ -310,7 +308,7 @@ def _guardrails(ctx: Context) -> dict:
 @operation(rq.Empty)
 def console_modules(ctx: Context, p, req) -> dict:
     """Every plugin and every marketplace module."""
-    ctx.require_admin(p)
+    ctx.require(p, "modules:manage")
     used = in_use(ctx.cfg)
     found = []
     for kind, names in plugins.BUILTIN.items():
@@ -329,7 +327,7 @@ def console_modules(ctx: Context, p, req) -> dict:
 
 
 def _allowed(ctx: Context, p, name: str) -> None:
-    ctx.require_admin(p)
+    ctx.require(p, "modules:manage")
     if not ctx.cfg.console_allow_install:
         raise ContextgwError("forbidden", "installing modules from the console is turned off on this gateway")
     if name not in plugins.MODULES and name not in market.published():
@@ -359,14 +357,14 @@ def console_uninstall(ctx: Context, p, req: ModuleRef) -> dict:
 
 @operation(rq.Empty)
 def console_guardrails(ctx: Context, p, req) -> dict:
-    ctx.require_admin(p)
+    ctx.require(p, "guardrails:view")
     return _guardrails(ctx)
 
 
 @operation(GuardrailUpdate)
 def console_set_guardrails(ctx: Context, p, req: GuardrailUpdate) -> dict:
     """Replace the guardrail chain, in order. It applies at once and is saved, so it outlasts a restart."""
-    ctx.require_admin(p)
+    ctx.require(p, "guardrails:edit")
     try:
         chain = [plugins.load("guardrail", name) for name in req.guardrails]
     except plugins.MissingSettings as e:
@@ -402,20 +400,18 @@ def local_keys(cfg: Config) -> bool:
 @operation(rq.Empty)
 def console_connect(ctx: Context, p, req) -> dict:
     """What the Connect page needs: whether tokens can be issued here, and what they must carry."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     return {"mint": local_keys(ctx.cfg), "issuer": ctx.cfg.issuer, "audience": ctx.cfg.audience}
 
 
 @operation(rq.Empty)
 def console_grants(ctx: Context, p, req) -> dict:
     """Grants to suggest when editing access: those spaces and admins already use."""
-    ctx.require_admin(p)
+    ctx.require(p, "access:view")
     found: dict[str, str] = {}
     for space in ctx.spaces_of(p).values():
         for grant in (*space.read, *space.write):
             found.setdefault(grant, "space")
-    for grant in ctx.cfg.admin:
-        found.setdefault(grant, "admin")
     for record in islice(audit_log.newest(ctx.cfg.audit), 2000):
         if record["op"].startswith(("admin_", "console_")):  # the console's own calls are not agents at work
             continue
@@ -429,11 +425,24 @@ def console_grants(ctx: Context, p, req) -> dict:
 @operation(TokenRequest)
 def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token, issued and signed by this gateway."""
-    ctx.require_admin(p)
+    ctx.require(p, "tokens:issue")
     org = req.org or ctx.org(p)
     if org and org not in ctx.cfg.orgs:
         raise ContextgwError("not_found", f"organization '{org}' not found")
     _issued(ctx)
+    if not identity.has(p, "tokens:manage"):  # a developer issues tokens for agents, never wider than their own access
+        own = {g.removeprefix("group:") for g in p.groups}
+        if not set(req.groups) <= own:
+            raise ContextgwError("forbidden", "a token cannot carry a group you do not have")
+        if {"cx:admin", "cx:*"} & set(req.scopes):
+            raise ContextgwError("forbidden", "a token cannot be given the admin or all-permissions scope")
+        if org != ctx.org(p):
+            raise ContextgwError("forbidden", "a token can only be for your own organization")
+        if req.act:
+            raise ContextgwError("forbidden", "a token cannot act for a user unless you are an admin")
+        named = {f"agent:{req.subject}", f"user:{req.subject}"}
+        if any(named & {*s.read, *s.write} and not ctx._allows(p, s.space_id, "read") for s in ctx.cfg.spaces.values()):
+            raise ContextgwError("forbidden", "that name already has access you do not have: pick another name")
     return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes, org=org,
                   rate=req.rate_per_minute)
 
@@ -457,7 +466,7 @@ def _issued(ctx: Context):
 @operation(rq.Empty)
 def console_tokens(ctx: Context, p, req) -> dict:
     """Every token issued here, with this gateway's key set."""
-    ctx.require_admin(p)
+    ctx.require(p, "tokens:manage")
     if not local_keys(ctx.cfg):
         return {"managed": False, "tokens": []}
     now = time.time()
@@ -473,7 +482,7 @@ def console_tokens(ctx: Context, p, req) -> dict:
 @operation(TokenRef)
 def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
-    ctx.require_admin(p)
+    ctx.require(p, "tokens:manage")
     if identity.revoke(_issued(ctx), req.id) is None:
         raise ContextgwError("not_found", "no token with that id was issued here")
     return {"id": req.id, "status": "revoked"}
@@ -482,7 +491,7 @@ def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
 @operation(TokenRenewal)
 def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     """Issue a new token with the same subject, groups and user, and revoke the old one."""
-    ctx.require_admin(p)
+    ctx.require(p, "tokens:manage")
     entry = identity.tokens(_issued(ctx)).get(req.id)
     if entry is None:
         raise ContextgwError("not_found", "no token with that id was issued here")
@@ -497,7 +506,7 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
 @operation(GuardrailTry)
 def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
     """Run text through the active chain, as retrieved content would be."""
-    ctx.require_admin(p)
+    ctx.require(p, "guardrails:edit")
     chain = ctx.guardrails
     if req.guardrails is not None:
         try:
@@ -515,7 +524,7 @@ CUSTOM = "guardrail_templates"
 @operation(GuardrailTemplate)
 def console_save_template(ctx: Context, p, req: GuardrailTemplate) -> dict:
     """Save a chain as a template of your own, beside the ready-made ones. One with the same title is replaced."""
-    ctx.require_admin(p)
+    ctx.require(p, "guardrails:edit")
     if unknown := [g for g in req.guardrails if g not in plugins.BUILTIN["guardrail"]]:
         raise ContextgwError("invalid_request", f"no guardrail named {', '.join(unknown)}")
     if "secrets-redaction" not in req.guardrails:
@@ -535,7 +544,7 @@ class TemplateRef(rq.Request):
 @operation(TemplateRef)
 def console_delete_template(ctx: Context, p, req: TemplateRef) -> dict:
     """Delete a template of your own; the ready-made ones stay."""
-    ctx.require_admin(p)
+    ctx.require(p, "guardrails:edit")
     saved = spaces.setting(ctx, CUSTOM, [])
     if not any(t["id"] == req.id for t in saved):
         raise ContextgwError("not_found", f"no template '{req.id}' of your own")
@@ -549,7 +558,7 @@ _source = spaces.describe_source
 @operation(SpaceRef)
 def console_space(ctx: Context, p, req: SpaceRef) -> dict:
     """One space for admins: its access rules and sources, versions, last sync and every document."""
-    ctx.require_admin(p)
+    ctx.require(p, "spaces:view")
     space = ctx.space(p, req.space_id)
     listed: dict[str, dict] = {}
     for chunk in ctx.store.chunks([space.space_id], []):  # no grant filter: admins see every document
@@ -583,14 +592,14 @@ class ExplainAccess(rq.Request):
 @operation(ExplainAccess)
 def console_explain(ctx: Context, p, req: ExplainAccess) -> dict:
     """Why a caller can or cannot read a document: the space grant, then the document's own access list."""
-    ctx.require_admin(p)
+    ctx.require(p, "access:view")
     who = Principal(req.subject, req.act, tuple(f"group:{g}" for g in req.groups))
     found = []
     for space_id in ctx.spaces_of(p):
         chunks = ctx.store.chunks([space_id], [], document_id=req.document_id)
         if not chunks:
             continue
-        admin = identity.is_admin(who, ctx.cfg.admin)
+        admin = identity.is_admin(who)
         space = admin or ctx.policy.allows(who, space_id, "read")
         listed = chunks[0].acl.get("read", [])
         document = admin or who.can(listed)
@@ -651,8 +660,8 @@ def permissions(ctx: Context, agent: str) -> list[str] | None:
     for e in tokens:
         found += e.get("scopes") or DEFAULT_PERMISSIONS
         grants = tuple(identity._grant(g) for g in e.get("groups", []))
-        who = Principal(agent, None, grants, tuple(e.get("scopes") or ()))
-        if ctx.cfg.admin and who.can(ctx.cfg.admin) and identity.permits(who, "admin"):
+        who = Principal(agent, None, grants, tuple(e.get("scopes") or ()), role=e.get("role"))
+        if identity.is_admin(who):
             found.append("cx:admin")
     return ["cx:*"] if "cx:*" in found else list(dict.fromkeys(found))
 
@@ -660,12 +669,13 @@ def permissions(ctx: Context, agent: str) -> list[str] | None:
 @operation(AgentAccess)
 def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
     """What an agent may do: its permissions and groups, as its newest working token carries them."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     tokens = sorted(_working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
     groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
     scopes = tokens[0].get("scopes", []) if tokens else []
-    who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)), tuple(scopes))
-    admin = identity.is_admin(who, ctx.cfg.admin)  # an admin reads and writes every space
+    who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)), tuple(scopes),
+                    role=tokens[0].get("role") if tokens else None)
+    admin = identity.is_admin(who)  # an admin reads and writes every space
     own = f"agent:{req.agent}"
     listed, others = [], []
     for space_id, space in ctx.spaces_of(p).items():
@@ -693,7 +703,7 @@ class AgentSpace(rq.Request):
 @operation(AgentSpace)
 def console_agent_space(ctx: Context, p, req: AgentSpace) -> dict:
     """Grant an agent one space by name, `agent:<name>` in its read and write lists, or take that grant away."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     ctx.space(p, req.space_id)
     config = spaces._current(ctx, req.space_id)
     own = f"agent:{req.agent}"
@@ -712,7 +722,7 @@ class AgentRef(rq.Request):
 @operation(AgentRef)
 def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
     """The agent's requests per day for the last 7 days, and how many were refused, from the audit log."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     today = datetime.now(UTC).date()
     days = {(today - timedelta(days=n)).isoformat(): {"requests": 0, "refused": 0} for n in range(6, -1, -1)}
     first = min(days)
@@ -729,7 +739,7 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
 @operation(AgentGrant)
 def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     """Change what an agent may do: its tokens are replaced by one with the new groups and permissions."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:manage")
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
              and not e["revoked_at"] and e["expires_at"] > time.time()} if local_keys(ctx.cfg) else {}
     out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": 0}
@@ -877,7 +887,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
 
     @api.get("/events")
     def events(p: P, request: Request):
-        ctx.require_admin(p)
+        ctx.require(p, "events:view")
         return StreamingResponse(stream(changes, request), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
@@ -981,9 +991,19 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def delete_space(p: P, space_id: str):
         return spaces.console_delete_space(ctx, p, {"space_id": space_id})
 
+    @api.get("/spaces/{space_id}/people")
+    def space_people(p: P, space_id: str):
+        return spaces.console_space_people(ctx, p, {"space_id": space_id})
+
+    @api.put("/spaces/{space_id}/people")
+    def space_person(p: P, space_id: str, req: spaces.SpacePerson):
+        if req.space_id != space_id:
+            raise ContextgwError("invalid_request", "the space id in the path and the body differ")
+        return spaces.console_space_person(ctx, p, req)
+
     @api.get("/spaces-removed")
     def removed_spaces(p: P):
-        ctx.require_admin(p)
+        ctx.require(p, "spaces:manage")
         return {"spaces": spaces.removed(ctx)}
 
     @api.post("/spaces/{space_id}/reset")
@@ -993,7 +1013,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/dependencies")
     def dependencies(p: P):
         """Each service the gateway relies on: its state, latest and p95 round trip, and recent checks."""
-        ctx.require_admin(p)
+        ctx.require(p, "settings:view")
         if not ctx.dependencies:
             return {"interval": 0, "checked_at": None, "dependencies": []}
         return ctx.dependencies.snapshot()
@@ -1067,9 +1087,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     app.include_router(agents)
 
     @api.put("/guardrails/settings")
-    def set_security(p: P, req: security.SecuritySettings, request: Request):
-        ctx.require_admin(p)
-        security.check_lockout(ctx, req, request.headers.get("authorization"))
+    def set_security(p: P, req: security.SecuritySettings):
+        ctx.require(p, "guardrails:edit")
         return security.console_set_security(ctx, p, req)
 
     @api.post("/guardrails/templates", status_code=201)

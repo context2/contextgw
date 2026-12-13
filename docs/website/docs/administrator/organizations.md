@@ -9,7 +9,7 @@ gateway has the `root` organization, and spaces and tokens belong to it unless t
 
 - A token belongs to one organization, named by its `org` claim. Without the claim it is in `root`. It sees only that
   organization's spaces, in search, graph, tables, fetch and ingest, whatever its groups grant.
-- Admins (the grants in `admin:`, by default `group:admins`) have access to every organization. An admin picks one
+- Admins (the role `admin`) have access to every organization. An admin picks one
   with the `X-CX-Org` header, which the console sets from its organization switcher, and sees all of them without it.
 - The header is ignored for every other token, so a token cannot leave its organization.
 - Space grants and document access lists work as before, inside the organization.

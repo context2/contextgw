@@ -11,7 +11,7 @@ from contextgw.services.context import Context
 
 from ..conftest import DEV, ROOT
 
-ADMIN = Principal("ops-bot", None, ("group:admins",))
+ADMIN = Principal("ops-bot", None, role="admin")
 
 
 @pytest.fixture

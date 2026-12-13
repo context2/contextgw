@@ -27,7 +27,7 @@ def app_for(cfg, dist, **options):
 
 @pytest.fixture
 def admin(auth):
-    return auth("ops-bot", groups=["admins"])
+    return auth("ops-bot", role="admin")
 
 
 def settings(c, admin, **changes):

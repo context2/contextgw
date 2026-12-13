@@ -31,7 +31,7 @@ A configuration that cannot be read stops the gateway with the problem on standa
 ## Without a configuration file
 
 The built-in defaults are: issuer `contextgw`, audience `cx`, a local key set at `.cx/jwks.json` (created on
-first run), `admin: [group:admins]` and no spaces. Everything else takes the defaults below.
+first run) and no spaces. Everything else takes the defaults below.
 
 ## identity
 
@@ -161,12 +161,6 @@ restrict them in NATS.
 | `model` | `gpt-4o-mini` | Model for the `llm` plugins, text-to-SQL and the grounding judge |
 | `guard_output` | `true` | Run guardrails on chat passthrough replies. Streams are held until complete |
 | `grounding` | `false` | Ask the model whether each reply is supported by the context |
-
-## admin
-
-A top-level list of grants that may call the admin API and use the console. Default: `[group:admins]`. An empty list
-closes the admin API. An admin reads and writes every space and every
-document, whatever their grants and access lists, unless its token's `cx:` scopes leave out `cx:admin`.
 
 ## console
 
@@ -328,8 +322,6 @@ identity:
     client_id: env:SSO_CLIENT_ID
     client_secret: env:SSO_CLIENT_SECRET
     redirect_uri: https://cx.example.com/console/callback
-
-admin: [group:admins]
 
 spaces:
   engineering:

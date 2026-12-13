@@ -100,14 +100,14 @@ def _apply(ctx: Context, s: dict) -> bool:
 @operation(rq.Empty)
 def console_runtime(ctx: Context, p, req) -> dict:
     """The runtime settings, as the console edits them."""
-    ctx.require_admin(p)
+    ctx.require(p, "runtime:edit")
     return current(ctx)
 
 
 @operation(RuntimeSettings)
 def console_set_runtime(ctx: Context, p, req: RuntimeSettings) -> dict:
     """Change the runtime settings. They apply at once (telemetry at the next restart) and are saved."""
-    ctx.require_admin(p)
+    ctx.require(p, "runtime:edit")
     s = req.model_dump()
     reindex = _apply(ctx, s)
     save_setting(ctx, KEY, s)
@@ -126,7 +126,7 @@ class SyncNow(rq.Request):
 @operation(SyncNow)
 def console_sync(ctx: Context, p, req: SyncNow) -> dict:
     """Sync one space, or all of them, in the background; the console hears when it finishes."""
-    ctx.require_admin(p)
+    ctx.require(p, "spaces:manage")
     if req.space_id:
         ctx.space(p, req.space_id)
     spaces = [req.space_id] if req.space_id else list(ctx.spaces_of(p)) if ctx.org(p) else None
@@ -157,7 +157,7 @@ def _set(limits: dict, agent: str, value: int | None) -> dict:
 @operation(AgentLimit)
 def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
     """Set the tokens an agent may receive per day and the requests it may make per minute."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:manage")
     tokens = _set(ctx.cfg.agent_tokens_per_day, req.agent, req.tokens_per_day)
     rates = _set(ctx.cfg.agent_rate_per_minute, req.agent, req.rate_per_minute)
     ctx.cfg.agent_tokens_per_day = ctx.limiter.per_agent = tokens
@@ -184,7 +184,7 @@ def _seen_agents(ctx: Context, org: str | None = None, limit: int = 5000) -> set
 @operation(rq.Empty)
 def console_agents(ctx: Context, p, req) -> dict:
     """Every agent seen calling or holding memories, with its daily token usage and its memories by user."""
-    ctx.require_admin(p)
+    ctx.require(p, "agents:view")
     org = ctx.org(p)
     seen = _seen_agents(ctx, org)
     held: dict[tuple, list] = {}
@@ -235,7 +235,7 @@ class PinMemory(rq.Request):
 @operation(PinMemory)
 def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
     """Pin a memory so it never fades or expires, or let it age again."""
-    ctx.require_admin(p)
+    ctx.require(p, "memories:manage")
     chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id)
     if not chunks:
         raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
@@ -246,7 +246,7 @@ def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
 @operation(ForgetMemories)
 def console_forget(ctx: Context, p, req: ForgetMemories) -> dict:
     """Forget one memory, or everything an agent holds, optionally only for one user."""
-    ctx.require_admin(p)
+    ctx.require(p, "memories:manage")
     chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id) if req.memory_id else [
         c for c in ctx.store.chunks([memory.SPACE], []) if _owner(c)[0] == req.agent
         and (req.user is None or (_owner(c)[1:] or [None])[0] == req.user)]
@@ -271,14 +271,14 @@ class TraceRef(rq.Request):
 @operation(TraceList)
 def console_traces(ctx: Context, p, req: TraceList) -> dict:
     """Recent traces this gateway handled, newest first; the console's own calls are left out."""
-    ctx.require_admin(p)
+    ctx.require(p, "traces:view")
     return {"traces": telemetry.traces(req.limit, hidden=("contextgw.console_", "contextgw.admin_"))}
 
 
 @operation(TraceRef)
 def console_trace(ctx: Context, p, req: TraceRef) -> dict:
     """One trace's spans, timed from its start."""
-    ctx.require_admin(p)
+    ctx.require(p, "traces:view")
     found = telemetry.trace_spans(req.trace_id)
     if not found:
         raise ContextgwError("not_found", f"trace '{req.trace_id}' is not held by this gateway")
@@ -293,7 +293,7 @@ class EvaluateRequest(rq.Request):
 @operation(EvaluateRequest)
 def console_evaluate(ctx: Context, p, req: EvaluateRequest) -> dict:
     """Score retrieval on the golden set against the live spaces, as each case's own principal."""
-    ctx.require_admin(p)
+    ctx.require(p, "quality:view")
     if not importlib.util.find_spec("ranx"):
         raise ContextgwError("invalid_request", "evaluation needs the quality module; install it first")
     if not ctx.cfg.golden or not Path(ctx.cfg.golden).is_file():
@@ -330,7 +330,7 @@ def conformance(ctx: Context, base_url: str, token: str) -> dict:
 @operation(rq.Empty)
 def console_conformance_access(ctx: Context, p, req) -> dict:
     """Admin check, audited, before the kit runs."""
-    ctx.require_admin(p)
+    ctx.require(p, "runtime:edit")
     return {}
 
 

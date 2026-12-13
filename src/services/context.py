@@ -33,7 +33,7 @@ from contextgw.db.crud import BaseStore
 from contextgw.db.models import diversify, highlights, mmr
 from contextgw.guardrails import audit
 from contextgw.guardrails.content import guard
-from contextgw.guardrails.identity import is_admin, permits
+from contextgw.guardrails.identity import has, is_admin, permits
 from contextgw.guardrails.output import spotlight
 from contextgw.guardrails.request import RateLimiter, verify_webhook
 from contextgw.models.llm import chat
@@ -218,7 +218,7 @@ class Context:
 
     def org(self, p: Principal) -> str | None:
         """The organization a caller works in: an admin's pick or token claim (none."""
-        return p.org if is_admin(p, self.cfg.admin) else p.org or self.cfg.default_org
+        return p.org if is_admin(p) else p.org or self.cfg.default_org
 
     def spaces_of(self, p: Principal) -> dict:
         """The spaces in the caller's organization, which for an admin without one is every space."""
@@ -237,7 +237,7 @@ class Context:
             self._record((f"{action}:{space_id}", False))
             return False
         allowed = self.policy.allows(p, space_id, action)
-        if not allowed and space_id in self.cfg.spaces and is_admin(p, self.cfg.admin):  # admins use every space
+        if not allowed and space_id in self.cfg.spaces and is_admin(p):  # admins use every space
             allowed = True
             self._record((f"admin_override:{action}:{space_id}", True))
         self._record((f"{action}:{space_id}", allowed))
@@ -245,7 +245,7 @@ class Context:
 
     def grants(self, p: Principal) -> list[list[str]]:
         """The grant sets a document's access list must match: none for an admin, who may read every document."""
-        if not is_admin(p, self.cfg.admin):
+        if not is_admin(p):
             OVERRIDE.set(None)
             return p.sets()
         OVERRIDE.set(p.sets())  # results its own grants would not reach are flagged admin_override
@@ -269,9 +269,15 @@ class Context:
             raise ContextgwError("forbidden", f"space '{space_id}' is not writable")
 
     def require_admin(self, p: Principal) -> None:
-        if not is_admin(p, self.cfg.admin):
+        if not is_admin(p):
             self._record(("admin", False))
             raise ContextgwError("forbidden", "admin access required")
+
+    def require(self, p: Principal, permission: str) -> None:
+        """Refuse unless the caller's role holds the permission; the error names it."""
+        if not has(p, permission):
+            self._record(("admin", False))
+            raise ContextgwError("forbidden", f"the role of this caller lacks the permission {permission}")
 
     # Operations
 
@@ -495,13 +501,13 @@ class Context:
     @operation(rq.SyncRequest)
     def sync(self, p, req: rq.SyncRequest) -> dict:
         """Admin: sync every space now; `force` re-indexes unchanged documents too."""
-        self.require_admin(p)
+        self.require(p, "spaces:manage")
         return {"chunks": self.pipeline.sync(force=req.force)}
 
     @operation(rq.AuditQuery)
     def admin_audit(self, p, req: rq.AuditQuery) -> dict:
         """Admin: the newest audit records, optionally only one agent's, user's or operation's, or a time range's."""
-        self.require_admin(p)
+        self.require(p, "audit:read")
         wanted = {key: getattr(req, key) for key in ("agent", "user", "op") if getattr(req, key)}
 
         def matches(record: dict) -> bool:
@@ -525,7 +531,7 @@ class Context:
     @operation(rq.Empty)
     def admin_status(self, p, req) -> dict:
         """Admin: each space's documents and last sync, and how many memories each owner holds."""
-        self.require_admin(p)
+        self.require(p, "overview:view")
         spaces = []
         for sid, space in self.spaces_of(p).items():
             count, updated = self.store.stats(sid, [])
@@ -540,7 +546,7 @@ class Context:
     @operation(rq.VersionRequest)
     def admin_versions(self, p, req: rq.VersionRequest) -> dict:
         """Admin: list a space's versions, snapshot it, roll it back (pinning it), or let syncs resume."""
-        self.require_admin(p)
+        self.require(p, "spaces:view")
         if req.space_id not in self.spaces_of(p):
             raise ContextgwError("not_found", f"space '{req.space_id}' not found")
         if req.action == "rollback" and not req.version:

@@ -48,6 +48,7 @@ class Principal:
     org: str | None = None  # the organization the token names; an admin may pick one per request, else sees them all
     token: str | None = None  # the id of the token issued here that this request carries
     rate: int | None = None  # that token's own requests per minute; none uses the gateway's token limit
+    role: str | None = None  # the gateway role the token carries: admin or user; none is neither
 
     def sets(self) -> list[list[str]]:
         """Grant sets that must all match; with a user, access is agent ∩ user."""

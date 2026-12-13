@@ -106,20 +106,14 @@ OPA fails closed. Only a literal `true` allows. An error, timeout or other answe
 
 ## Administrators
 
-The `admin` grants in `values.yaml` decide who may call the admin API (`/cx/v1/admin/*`) and use the console. The default is:
-
-```yaml
-admin: [group:admins]
-```
-
-With an empty list, admin access is closed. Admin rights are separate from space grants: an admin token does not by itself make `search` return a space's content. The console's administration views, however, let admins list and read documents in any space, and those reads are audited. Admin and console operations are exempt from agent rate limits and quotas.
+The role `admin` decides who may call the admin API (`/cx/v1/admin/*`) and use the console. A person has it through the provider role `admin` or the Users page, and a token through `cx token --role admin`. Admin rights are separate from space grants: an admin token does not by itself make `search` return a space's content. The console's administration views, however, let admins list and read documents in any space, and those reads are audited. Admin and console operations are exempt from agent rate limits and quotas.
 
 ## Development tokens
 
 With a local key set, `cx token` mints tokens:
 
 ```bash
-.venv/bin/cx token me --group admins                   # console and admin API
+.venv/bin/cx token me --role admin                   # console and admin API
 .venv/bin/cx token dev-assistant --group engineering     # an agent in a group
 .venv/bin/cx token dev-assistant --act alice             # an agent acting for a user
 ```

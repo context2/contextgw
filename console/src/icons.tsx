@@ -12,7 +12,6 @@ import {
   PiBuildings,
   PiCamera,
   PiCaretDown,
-  PiCaretLeft,
   PiCaretRight,
   PiCaretUp,
   PiCheck,
@@ -61,7 +60,6 @@ export const Check = icon(PiCheck);
 export const Pin = icon(PiPushPin);
 export const PinOff = icon(PiPushPinSlash);
 export const ChevronDown = icon(PiCaretDown);
-export const ChevronLeft = icon(PiCaretLeft);
 export const ChevronRight = icon(PiCaretRight);
 export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);

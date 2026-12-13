@@ -221,7 +221,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return person if person and person.get("status") == "active" else None
 
     def tokens_for(uid: str, person: dict, client: str, scopes: list[str], family: str) -> dict:
-        subject = person.get("email") or person["sub"]
+        subject = person.get("subject") or person.get("email") or person["sub"]
         access, _ = identity.issue(
             Path(cfg.jwks).parent, subject, groups=[g.removeprefix("group:") for g in person.get("roles", [])],
             aud=cfg.audience, iss=cfg.issuer, ttl=ACCESS_SECONDS, scopes=scopes, reg=identity.registry(cfg),
@@ -388,7 +388,7 @@ class AppRef(rq.Request):
 @operation(rq.Empty)
 def console_oauth_apps(ctx: Context, p, req) -> dict:
     """Every app registered here, with how many tokens of it are live."""
-    ctx.require_admin(p)
+    ctx.require(p, "apps:manage")
     live: dict[str, int] = {}
     for entry in identity.registry(ctx.cfg).all().values():
         if entry.get("kind") == "oauth" and not entry["revoked_at"] and entry["expires_at"] > time.time():
@@ -402,7 +402,7 @@ def console_oauth_apps(ctx: Context, p, req) -> dict:
 @operation(AppRef)
 def console_oauth_app_remove(ctx: Context, p, req: AppRef) -> dict:
     """Remove an app: it cannot sign anyone in again, and every token it holds stops working."""
-    ctx.require_admin(p)
+    ctx.require(p, "apps:manage")
     if table(ctx.cfg, "oauth_clients").take(req.id) is None:
         raise ContextgwError("not_found", "no such app")
     registry, ended = identity.registry(ctx.cfg), 0

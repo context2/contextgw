@@ -3,7 +3,6 @@ import { Badge, Button, Group, NumberInput, Stack, Switch, Text, TextInput } fro
 import { type ReactNode, useState } from 'react';
 import { type GuardrailLayer, type SecuritySettings, api } from '../../api';
 import { notify } from '../../ui';
-import { Grants } from '../SpaceForm';
 
 type Draft = Omit<SecuritySettings, 'webhook_secret_set' | 'webhook_secret'> & { webhook_on: boolean; webhook_ref: string };
 const SECRET_REF = /^env:[A-Za-z_][A-Za-z0-9_]*$/;
@@ -31,7 +30,6 @@ export function LayerForm({ layer, settings, onDone }: {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });
 
   const problems: Record<string, string> = {};
-  if (d.admin.length === 0) problems.admin = 'Keep at least one admin grant';
   if (d.rate_store && !ENV_OR_URL.test(d.rate_store)) problems.rate_store = 'A valkey:// or redis:// URL, or env:NAME';
   if (d.rate_store && hasPassword(d.rate_store)) problems.rate_store = 'A URL with a password must be env:NAME';
   if (d.webhook_on && d.webhook_ref && !SECRET_REF.test(d.webhook_ref)) problems.webhook_ref = 'An env:NAME reference, never the secret';
@@ -75,10 +73,6 @@ export function LayerForm({ layer, settings, onDone }: {
                   <Badge color="gray" variant="light">{d.policy === 'opa' && d.opa_url ? 'Grants, then Open Policy Agent' : 'Grants'}</Badge>
                   <Text size="xs" c="dimmed">Set before startup in values.yaml and deploy/opa</Text>
                 </Group>
-              </FormSection>
-              <FormSection title="Admin access" description="The gateway refuses a change that removes your own admin access.">
-                <Grants label="Admin grants" value={d.admin} onChange={(v) => set('admin', v)} placeholder="group:admins"
-                  required error={!!shown('admin')} />
               </FormSection>
             </>
           )}

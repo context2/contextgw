@@ -3,7 +3,6 @@
 
 import logging
 import urllib.parse
-from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -12,8 +11,7 @@ from pydantic import Field, StringConstraints, model_validator
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import resolve_env
 from contextgw.core.model import ContextgwError
-from contextgw.extensions.console_spaces import Grant, Secret, save_setting, setting
-from contextgw.guardrails.identity import authenticate
+from contextgw.extensions.console_spaces import Secret, save_setting, setting
 from contextgw.guardrails.request import RateLimiter
 from contextgw.providers.resilience import public_url
 from contextgw.services.context import Context, operation
@@ -29,7 +27,6 @@ def _no_password(url: str | None) -> None:
 
 
 class SecuritySettings(rq.Request):
-    admin: list[Grant] = Field(min_length=1)
     rate_per_minute: int = Field(0, ge=0)
     tokens_per_day: int = Field(0, ge=0)
     rate_store: EnvOrUrl | None = None
@@ -59,7 +56,7 @@ def current(ctx: Context) -> dict:
     policy = cfg.policy if isinstance(cfg.policy, dict) else {"type": cfg.policy or "grants"}
     shown = lambda key, value: saved.get(key) or (public_url(value) if value else None)  # noqa: E731
     return {"issuer": cfg.issuer, "audience": cfg.audience, "jwks": key_set(cfg.jwks)[1] or "auto",
-            "policy": policy["type"], "opa_url": shown("opa_url", policy.get("url")), "admin": list(cfg.admin),
+            "policy": policy["type"], "opa_url": shown("opa_url", policy.get("url")),
             "rate_per_minute": cfg.rate_per_minute, "tokens_per_day": cfg.tokens_per_day,
             "rate_store": shown("rate_store", cfg.rate_store), "webhook_secret": saved.get("webhook_secret"),
             "webhook_secret_set": bool(cfg.webhook_secret)}
@@ -74,7 +71,6 @@ def _apply(ctx: Context, s: dict) -> None:
                               cfg.agent_tokens_per_day, cfg.agent_rate_per_minute)
     except Exception as e:  # a missing extra, or a store it cannot reach
         raise ContextgwError("invalid_request", f"cannot apply these settings: {type(e).__name__}") from None
-    cfg.admin = list(s["admin"])  # who issues tokens is set in values.yaml only, never from the console
     cfg.rate_per_minute, cfg.tokens_per_day, cfg.rate_store = s["rate_per_minute"], s["tokens_per_day"], rate_store
     ctx.limiter = limiter
     if s.get("webhook_secret", KEEP) != KEEP:
@@ -82,19 +78,10 @@ def _apply(ctx: Context, s: dict) -> None:
     ctx.pipeline.changed()  # cached results were allowed under the old policy
 
 
-def check_lockout(ctx: Context, s: SecuritySettings, authorization: str | None) -> None:
-    """Refuse settings under which the admin making the change could no longer sign in or reach the console."""
-    trial = replace(ctx.cfg, admin=list(s.admin))
-    p = authenticate(authorization, trial)
-    if not p.can(trial.admin):
-        raise ContextgwError("invalid_request",
-                             "you would lose admin access; keep a grant you hold in the admin grants")
-
-
 @operation(SecuritySettings)
 def console_set_security(ctx: Context, p, req: SecuritySettings) -> dict:
     """Change the identity, authorization and request-limit guardrails. They apply at once and are saved."""
-    ctx.require_admin(p)
+    ctx.require(p, "guardrails:edit")
     s = req.model_dump()
     previous = setting(ctx, KEY) or {}
     if s["webhook_secret"] == KEEP:  # keep what there is: a reference saved earlier, or the starting secret

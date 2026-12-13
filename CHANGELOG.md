@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Four roles for people: `owner`, `admin`, `developer` and `member`. Every admin endpoint is guarded by a named permission, the console shows only the pages a role may use, and the Users page changes a person's role (nobody gives a role above their own, owners are changed only by owners, and the last owner stays). A provider role named `owner`, `admin` or `developer` gives that role; everyone else is a member. Developers create spaces, connect sources and issue tokens within their own access.
+- A People tab on each space gives a named person reader or editor access, and takes it away, without typing grants.
+
+### Changed
+- The sidebar has top-level pages, sections that open and close, and a menu button in the top bar that collapses it to icons.
+- An admin is a role, not a group. A person is an admin by the provider role `admin` or the Users page, and a token by `cx token <name> --role admin`. Sessions, console links and tokens carry `role`, and the group `admins` is no longer added to anyone.
+- The Users page lists people with their role and last login, and a person opens to a page with Profile, Role and Active sessions, where an admin approves, disables, changes the role or signs them out.
+- My access no longer lists groups.
+
+### Removed
+- The `admin` setting in `values.yaml` and the Admin grants form on the Guardrails page. A `values.yaml` that still has `admin:` stops startup with a message that says to remove it. Tokens made with `--group admins` are no longer admins: issue them again with `--role admin`.
+
 ## [0.6.3] - 2026-12-13
 
 ### Fixed

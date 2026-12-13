@@ -166,7 +166,7 @@ const RESULTS = (q: string) => SPACES.slice(0, 2).flatMap((s) => DOCS[s.space_id
 const PLAYGROUND = { playground_system: 'You answer from the context only, and say when it is not enough', playground_temperature: null, playground_max_tokens: null, playground_knowledge: true, playground_memory: true, playground_top_k: 5 };
 const persona = (b: Record<string, unknown>) => {
   const agent = AGENTS.find((a) => a.agent === b.agent);
-  return { agent: (b.agent as string) || 'admin', user: (b.user as string) || null, groups: agent ? agent.groups.map((g) => `group:${g}`) : ['group:admins'],
+  return { agent: (b.agent as string) || 'admin', user: (b.user as string) || null, groups: agent ? agent.groups.map((g) => `group:${g}`) : [],
     scopes: agent?.scopes ?? [], admin: !agent, self: !agent };
 };
 // What an agent may read: a space it is in a group of, or one open to everyone; the signed-in admin reads them all
@@ -219,7 +219,7 @@ const ROUTES: [string, RegExp, Handler][] = [
       { id: 'authorization', title: 'Authorization', description: 'What the caller may read and change. Decided per space, then per document.', guardrails: [{ name: 'space-policy', title: 'Space Policy', description: 'Allows or denies each space by its read and write grants.', on: true, always: true, setting: 'policy', settings: { policy: 'grants' } }, { name: 'document-acl', title: 'Document Access Lists', description: "Each document's own read list narrows its space.", on: true, always: true, setting: '', settings: {} }] },
       { id: 'request', title: 'Request limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate Limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily Token Quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
     ],
-    settings: { issuer: 'contextgw', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, admin: ['group:admins'], rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
+    settings: { issuer: 'contextgw', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
   })],
   ['PUT', /^\/admin\/console\/guardrails$/, (b) => { state.chain = b.guardrails as string[]; return { active: state.chain }; }],
   ['POST', /^\/admin\/console\/guardrails\/try$/, (b) => {
@@ -238,6 +238,11 @@ const ROUTES: [string, RegExp, Handler][] = [
       content: d.sections.map((h) => `## ${h}\n\nWhat to know about ${h.toLowerCase()}, with the owners and the checks to run.`).join('\n\n'),
       chunks: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, heading_path: [d.title, h], characters: 640 + i * 90, text: `What to know about ${h.toLowerCase()}.` })) };
   }],
+  ['GET', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (_, m) => ({ space_id: m[1],
+    people: [{ id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva', role: 'editor', status: 'active' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', role: 'reader', status: 'active' }],
+    others: ['group:engineering'],
+    known: [{ id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera' }, { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair' }, { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka' }] })],
+  ['PUT', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (b) => ({ space_id: b.space_id, person: b.person, role: b.role })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)$/, (_, m) => spaceDetail(decodeURIComponent(m[1]))],
   ['GET', /^\/admin\/console\/grants$/, () => ({ grants: ['group:engineering', 'group:finance', 'group:support', 'agent:claude', 'agent:dev-assistant', 'user:alice'].map((grant) => ({ grant, from: 'space' })) })],
   ['POST', /^\/admin\/console\/explain$/, (b) => ({ document_id: b.document_id, results: SPACES.filter((s) => DOCS[s.space_id].some((d) => d.document_id === b.document_id)).map((s) => {
@@ -277,11 +282,16 @@ const ROUTES: [string, RegExp, Handler][] = [
     links: [{ from: 'service-deployment', to: 'architecture' }, { from: 'incident-review-2026-11', to: 'service-deployment' }, { from: 'onboarding', to: 'travel-policy' }, { from: 'escalation', to: 'refund-policy' }] })],
   ['POST', /^\/search$/, (b) => ({ results: RESULTS(String(b.query ?? '')) })],
   ['GET', /^\/admin\/console\/users$/, () => ({ sso: true, mode: 'approval', people: [
-    { id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera', sub: 'alice', role: 'admin', status: 'active', roles: ['platform-admins', 'engineering'], created_at: secs(40 * D), last_login_at: secs(5 * 60_000), override: false, sessions: 2, you: true },
-    { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva', sub: 'bob', role: 'user', status: 'active', roles: ['engineering'], created_at: secs(20 * D), last_login_at: secs(3 * H), override: false, sessions: 1, you: false },
-    { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', sub: 'carol', role: 'user', status: 'pending', roles: ['sales'], created_at: secs(30 * 60_000), last_login_at: secs(30 * 60_000), override: false, sessions: 0, you: false },
+    { id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera', sub: 'alice', role: 'owner', status: 'active', roles: ['owner', 'engineering'], created_at: secs(40 * D), last_login_at: secs(5 * 60_000), override: false, sessions: 2, you: true },
+    { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva', sub: 'bob', role: 'developer', status: 'active', roles: ['engineering'], created_at: secs(20 * D), last_login_at: secs(3 * H), override: false, sessions: 1, you: false },
+    { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair', sub: 'carol', role: 'member', status: 'pending', roles: ['sales'], created_at: secs(30 * 60_000), last_login_at: secs(30 * 60_000), override: false, sessions: 0, you: false },
     { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka', sub: 'dan', role: 'admin', status: 'active', roles: ['support'], created_at: secs(60 * D), last_login_at: secs(2 * D), override: true, sessions: 0, you: false },
-    { id: 'u_e5', email: 'erin@example.com', name: null, sub: 'erin', role: 'user', status: 'disabled', roles: [], created_at: secs(90 * D), last_login_at: secs(30 * D), override: false, sessions: 0, you: false },
+    { id: 'u_e5', email: 'erin@example.com', name: null, sub: 'erin', role: 'member', status: 'disabled', roles: [], created_at: secs(90 * D), last_login_at: secs(30 * D), override: false, sessions: 0, you: false },
+  ], catalog: [
+    { role: 'owner', about: 'Everything an admin can, and may delete organizations and change who owns the gateway.', assignable: true },
+    { role: 'admin', about: 'Manages people, spaces, agents, guardrails, models, modules and the audit log.', assignable: true },
+    { role: 'developer', about: 'Creates spaces, connects sources and issues tokens for agents, within their own access.', assignable: true },
+    { role: 'member', about: 'Searches and asks, keeps their own memories and tokens, and reads the spaces they are given.', assignable: true },
   ] })],
   ['POST', /^\/admin\/console\/users\/action$/, (b) => ({ id: b.id, status: 'active', sessions_ended: 0 })],
   ['GET', /^\/admin\/console\/playground$/, () => ({

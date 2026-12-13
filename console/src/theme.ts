@@ -47,7 +47,7 @@ export const theme = createTheme({
   cursorType: 'pointer',
   focusRing: 'auto',
   components: {
-    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500, radius: 'sm' } }),
+    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500, radius: 'xl' } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle', color: 'gray', size: 'md' } }),
     Badge: Badge.extend({ defaultProps: { variant: 'light', color: 'gray', radius: 'xs', size: 'sm', tt: 'none', fw: 500 } }),
     Checkbox: Checkbox.extend({ defaultProps: { radius: 4 } }),  // square, so a checklist never reads as a set of radio buttons

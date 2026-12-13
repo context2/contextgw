@@ -27,7 +27,7 @@ def test_administrators_see_who_signed_in_with_role_status_and_sessions(cfg, dis
         sign_in(admin, provider, **ALICE)
         people = listed(admin)
         assert people["alice@example.com"]["role"] == "admin" and people["alice@example.com"]["you"] is True
-        assert people["bob@example.com"]["role"] == "user" and people["bob@example.com"]["sessions"] == 1
+        assert people["bob@example.com"]["role"] == "member" and people["bob@example.com"]["sessions"] == 1
         assert people["bob@example.com"]["status"] == "active" and "engineering" in people["bob@example.com"]["roles"]
         assert bob.get(f"{BASE}/users", headers=MARK).status_code == 403  # a person who is not an admin
 
@@ -83,7 +83,7 @@ def test_signing_a_person_out_ends_every_session_and_nobody_locks_themselves_out
         assert bob.get("/cx/v1/console/me").status_code == 401 and phone.get("/cx/v1/console/me").status_code == 401
         mine = people["alice@example.com"]["id"]
         assert act(admin, mine, "disable").status_code == 400
-        assert act(admin, mine, "set_role", role="user").status_code == 400
+        assert act(admin, mine, "set_role", role="member").status_code == 400
         assert admin.get("/cx/v1/console/me").status_code == 200
 
 
@@ -91,7 +91,7 @@ def test_a_person_sees_their_own_access_and_not_the_admin_api(cfg, dist, spec, p
     with client(cfg, dist, spec) as bob:
         sign_in(bob, provider, **ENGINEER)
         mine = bob.get("/cx/v1/me", headers=MARK).json()
-        assert mine["email"] == "bob@example.com" and mine["admin"] is False and mine["role"] == "user"
+        assert mine["email"] == "bob@example.com" and mine["admin"] is False and mine["role"] == "member"
         spaces = {s["space_id"]: s for s in mine["spaces"]}
         assert spaces["engineering"]["write"] is True and spaces["company"]["write"] is False
         assert bob.get(f"{BASE}/models", headers=MARK).status_code == 403
