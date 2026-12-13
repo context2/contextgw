@@ -527,8 +527,7 @@ class Context:
 
     @operation(rq.Empty)
     def admin_status(self, p, req) -> dict:
-        """Each space's documents and last sync, and how many memories each owner holds. A developer sees only
-        the spaces they may write, and no memories."""
+        """Each space's documents and last sync, and each owner's memories; a developer sees writable spaces only."""
         self.require(p, "spaces:view")
         everything = has(p, "overview:view")
         spaces = []
