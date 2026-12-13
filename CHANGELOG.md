@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 - Four roles for people: `owner`, `admin`, `developer` and `member`. Every admin endpoint is guarded by a named permission, the console shows only the pages a role may use, and the Users page changes a person's role (nobody gives a role above their own, owners are changed only by owners, and the last owner stays). A provider role named `owner`, `admin` or `developer` gives that role; everyone else is a member. Developers create spaces, connect sources and issue tokens within their own access.
 - A People tab on each space gives a named person reader or editor access, and takes it away, without typing grants.
@@ -1036,7 +1038,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/context2/contextgw/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/context2/contextgw/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/context2/contextgw/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/context2/contextgw/compare/v0.6.0...v0.6.1

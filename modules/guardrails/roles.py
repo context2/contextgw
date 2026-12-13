@@ -1,6 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Roles for people and what each may manage. A role is a named bundle of permissions; space grants still alone decide
-what a person may read, so no role here opens a space."""
+"""Roles for people and what each may manage; a role never opens a space, grants alone decide what is read."""
 
 OWNER, ADMIN, DEVELOPER, MEMBER = "owner", "admin", "developer", "member"
 ROLES = (OWNER, ADMIN, DEVELOPER, MEMBER)  # most to least powerful
