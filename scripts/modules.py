@@ -138,7 +138,8 @@ def build(record: bool = False) -> list[dict]:
         for m in built:
             builds.setdefault(m["name"], {}).setdefault(m["version"], m["sha256"])
         BUILDS.write_text(json.dumps(builds, indent=2, sort_keys=True) + "\n")
-    unlisted = sorted(set(extras) - set(market["modules"]) - {"all", "dev", "otel", "valkey"})
+    skipped = {"all", "dev", *market["modules"]}
+    unlisted = sorted(e for e, needs in extras.items() if needs and e not in skipped)
     print(f"Built {len(built)} modules into {OUT}:")
     for m in built:
         print(f"  {project(m['name']):28} {m['version']:8} sha256:{m['sha256'][:12]}")

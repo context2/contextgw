@@ -122,14 +122,12 @@ The Guardrails page orders the chain, turns guardrails on or off (saved and appl
 |---|---|
 | `GET /cx/v1/admin/console/guardrails` | Active chain, available guardrails, layers and templates |
 | `PUT /cx/v1/admin/console/guardrails` | Replace the chain (names only, so default options) |
-| `POST /cx/v1/admin/console/guardrails/try` | Run `text` through the chain |
 
 ### Templates
 
 Not sure what to turn on? The Content tab starts with ready-made chains, redaction first and flags after. Apply one,
 then change it as you like. A template that needs a module says which, and links to the Marketplace. Each card says
-what applying it adds and removes, and Try runs it on the test panel's sample text before anything is saved
-(`POST /cx/v1/admin/console/guardrails/try` takes `guardrails`, a chain to try). Save the chain in use as a template
+what applying it adds and removes, and Try shows that before anything is saved. Save the chain in use as a template
 of your own, and delete it later (`POST` and `DELETE /cx/v1/admin/console/guardrails/templates`). A space's Guardrails
 tab applies a template to that space alone.
 

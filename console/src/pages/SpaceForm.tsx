@@ -3,10 +3,10 @@ import {
   ActionIcon, Alert, Button, Card, Checkbox, Group, NumberInput, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput,
   Textarea, Tooltip, UnstyledButton,
 } from '@mantine/core';
-import { FileText, Plus, Trash, X } from '../icons';
+import { FileText, Plus, Search, Trash, X } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, type ConnectorField, type ConnectorType, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
-import { Page, Section, notify, useGo } from '../ui';
+import { Page, Section, matches, notify, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
 
@@ -34,6 +34,11 @@ const ENV = /^env:[A-Za-z_]\w*$/;
 
 // The other built-in connectors come from the gateway, which also says what each takes
 const catalog: { list: ConnectorType[] } = { list: [] };
+const CATEGORY: Record<string, string> = {
+  github: 'Code', gitlab: 'Code', confluence: 'Docs and wikis', notion: 'Docs and wikis', jira: 'Tickets and tasks',
+  slack: 'Chat, forums and mail', sitemap: 'Web and APIs', json: 'Web and APIs',
+};
+const CATEGORY_ORDER = ['Docs and wikis', 'Tickets and tasks', 'Chat, forums and mail', 'Meetings and sales', 'Code', 'Files and storage', 'Web and APIs'];
 
 let loading: Promise<void> | null = null;
 
@@ -379,10 +384,12 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
   const numberOk = fields.filter((f) => f.kind === 'number').every((f) => !draft[f.key]?.trim() || !Number.isNaN(Number(draft[f.key])));
   const complete = fields.filter((f) => !f.optional).every((f) => draft[f.key]?.trim()) && secretOk && numberOk;
   const source = () => (type && FIELDS[type as SourceConfig['type']] ? toSource(type as SourceConfig['type'], draft) : catalogSource(type ?? '', fields, draft));
+  const [search, setSearch] = useState('');
   const choices = [
-    ...SOURCES.filter((x) => x.type !== 'upload' && x.type !== 'files').map((x) => ({ type: x.type as string, label: x.label, description: x.description })),
-    ...types.map((c) => ({ type: c.type, label: c.label, description: c.description })),
-  ].sort((a, b) => a.label.localeCompare(b.label));
+    ...SOURCES.filter((x) => x.type !== 'upload' && x.type !== 'files').map((x) => ({ type: x.type as string, label: x.label, description: x.description, category: CATEGORY[x.type] ?? 'Web and APIs' })),
+    ...types.map((c) => ({ type: c.type, label: c.label, description: c.description, category: c.category })),
+  ].filter((c) => matches(search, c.type, c.label, c.description, c.category)).sort((a, b) => a.label.localeCompare(b.label));
+  const groups = CATEGORY_ORDER.map((name) => ({ name, items: choices.filter((c) => c.category === name) })).filter((g) => g.items.length > 0);
 
   const runTest = async () => {
     if (!type) return;
@@ -405,15 +412,25 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
         <ActionIcon aria-label="Close" onClick={close}><X size={16} /></ActionIcon>
       </Group>
       {!type ? (
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-          {choices.map((s) => (
-            <UnstyledButton key={s.type} className="choice" onClick={() => setType(s.type)}>
-              <PluginIcon name={s.type} kind="connector" size={40} />
-              <Text size="sm" fw={500} mt={8}>{s.label}</Text>
-              <Text size="xs" c="dimmed">{s.description}</Text>
-            </UnstyledButton>
+        <Stack gap="lg">
+          <TextInput leftSection={<Search size={14} />} placeholder="Search connectors" aria-label="Search connectors" value={search}
+            onChange={(e) => setSearch(e.currentTarget.value)} />
+          {groups.length === 0 && <Text size="sm" c="dimmed" ta="center" py="md">No connector matches.</Text>}
+          {groups.map((g) => (
+            <div key={g.name}>
+              <Text size="xs" c="dimmed" fw={600} mb={8} className="group-label">{g.name}</Text>
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+                {g.items.map((s) => (
+                  <UnstyledButton key={s.type} className="choice" onClick={() => setType(s.type)}>
+                    <PluginIcon name={s.type} kind="connector" size={40} />
+                    <Text size="sm" fw={500} mt={8}>{s.label}</Text>
+                    <Text size="xs" c="dimmed">{s.description}</Text>
+                  </UnstyledButton>
+                ))}
+              </SimpleGrid>
+            </div>
           ))}
-        </SimpleGrid>
+        </Stack>
       ) : (
         <Stack gap="md">
           {fields.map((f) => {

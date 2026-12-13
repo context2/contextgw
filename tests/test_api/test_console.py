@@ -242,18 +242,13 @@ def test_admins_can_ask_why_a_caller_cannot_read_a_document(cfg, dist, admin, au
 
 
 def test_guardrails_change_live_and_can_be_tried(cfg, dist, admin, auth):
-    sample = "mail jane.doe@example.com, key AKIAIOSFODNN7EXAMPLE"
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/guardrails", headers=admin).json()
         assert view["active"] == cfg.guardrails and "exfiltration-links" in view["active"]
         assert {"secrets-redaction", "pii-redaction", "presidio-pii"} <= {g["name"] for g in view["available"]}
         assert all(g["description"] for g in view["available"])  # every guardrail explains itself in the console
-        tried = c.post(f"{BASE}/guardrails/try", json={"text": sample}, headers=admin).json()
-        assert "jane.doe@example.com" in tried["text"] and tried["flags"] == ["secret_redacted"]
         chain = ["secrets-redaction", "pii-redaction"]
         assert c.put(f"{BASE}/guardrails", json={"guardrails": chain}, headers=admin).json()["active"] == chain
-        tried = c.post(f"{BASE}/guardrails/try", json={"text": sample}, headers=admin).json()
-        assert "jane.doe@example.com" not in tried["text"] and "pii_redacted" in tried["flags"]
         bad = c.put(f"{BASE}/guardrails", json={"guardrails": ["no-such-guardrail"]}, headers=admin)
         assert bad.status_code == 400
         needs = c.put(f"{BASE}/guardrails", json={"guardrails": ["safety-classifier"]}, headers=admin)
@@ -283,12 +278,12 @@ def test_guardrails_show_every_layer_without_secrets(cfg, dist, admin):
 
 def test_console_actions_are_audited_without_content(cfg, dist, admin):
     with app_for(cfg, dist) as c:
-        c.post(f"{BASE}/guardrails/try", json={"text": "my secret merger plan"}, headers=admin)
+        c.put(f"{BASE}/guardrails", json={"guardrails": ["secrets-redaction"]}, headers=admin)
         c.get(f"{BASE}/modules", headers={"Authorization": admin["Authorization"]})
     log = Path(cfg.audit).read_text()
     ops = [json.loads(line)["op"] for line in log.splitlines()]
-    assert "console_try_guardrails" in ops and "console_modules" in ops
-    assert "merger plan" not in log
+    assert "console_set_guardrails" in ops and "console_modules" in ops
+    assert "secrets-redaction" not in log
 
 
 def test_a_missing_build_does_not_stop_the_server(cfg, tmp_path, admin):
@@ -524,9 +519,6 @@ def test_own_guardrail_templates_are_saved_tried_and_deleted(cfg, dist, admin):
         assert templates[made["id"]]["custom"] is True
         bad = {"title": "No secrets", "guardrails": ["pii-redaction"]}
         assert c.post(f"{BASE}/guardrails/templates", json=bad, headers=admin).status_code == 400
-        sample = {"text": "mail jane@example.com", "guardrails": mine["guardrails"]}
-        tried = c.post(f"{BASE}/guardrails/try", json=sample, headers=admin).json()
-        assert "jane@example.com" not in tried["text"]
         assert c.delete(f"{BASE}/guardrails/templates/{made['id']}", headers=admin).json()["deleted"] is True
 
 

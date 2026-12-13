@@ -2,7 +2,6 @@
 import { Alert, Badge, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { session } from '../api';
-import { AsciiField } from '../ui/Ascii';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { useTitle } from '../ui';
@@ -47,7 +46,6 @@ export default function Device() {
   return (
     <div className="signin">
       <div className="signin-top"><Logo size={24} /><ThemeToggle /></div>
-      <AsciiField className="signin-ascii" cols={180} rows={48} variant="rain" fps={12} />
       <main className="signin-main">
         <Stack gap="lg" className="signin-form">
           {error && <Alert color="red" variant="light" role="alert">{error}</Alert>}

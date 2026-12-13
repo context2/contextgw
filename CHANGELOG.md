@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Guardrails are managed on their own page, Manage Guardrails: the Content Chain (order, remove, save, templates) and a searchable list of every guardrail with a switch. The Guardrails page shows the chain as it runs, read-only.
+- The Connect page writes the issued token into every example, so each one copies ready to run, and the token has its own copy field with when it expires.
+- The Add connector form has search and category headings, and the docs site's connector pages show each connector's settings.
+- Audit records carry the caller's `role`.
+
+### Changed
+- Console structure: Playground sits at the top, the section holding Agents, Connect and Apps is Clients, Marketplace is Plugins, and Content Chain, Manage Guardrails and Available Guardrails are in Title Case.
+- The sidebar rows are the same size expanded and collapsed, and the Connect agent button is gone from the top bar.
+- Status labels are sentence case, segmented controls and pagination are no longer pills, motion respects `prefers-reduced-motion`, and empty states show identicons, not ASCII art. The scrambling titles and ASCII animations are gone.
+- The pending-approval and denied screens say who to ask.
+- A user's page has Profile and Active sessions only: the Role tab is gone.
+- TestRail reads every suite of a project. Bitbucket no longer stores a commit hash as a date.
+
+### Fixed
+- Gmail encodes its search, so `&`, `+` and `#` in it no longer break the request.
+- Salesforce reads only published Knowledge articles, not drafts or archived versions.
+- The Settings page no longer says the token is kept in session storage.
+- `scripts/console_smoke.py` checks the pages the console has now.
+- `/cx/v1/console/me` and `my_access` no longer return `groups`.
+
+### Removed
+- The Test panel on the Guardrails page, and `POST /cx/v1/admin/console/guardrails/try` behind it.
+- Unused styles, the `json-api` extra, `marketplace-builds.json` records of connector modules that no longer exist, and the unused `SAMPLE` text.
+
 ## [0.7.2] - 2026-12-13
 
 ### Added

@@ -2,16 +2,16 @@
 import { Badge, Button, Group, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../../api';
-import { Confirm, type ConfirmState, ErrorBlock, Facts, Grants, Page, Section, TimeAgo, notify } from '../../ui';
+import { Confirm, type ConfirmState, ErrorBlock, Facts, Page, Section, TimeAgo, notify } from '../../ui';
 import { Orb } from '../../ui/Orb';
 import { PersonStatus } from './PersonStatus';
 import { Loading } from '../../ui/Loading';
-import { type Action, type Person, ROLE_LABEL, type RoleInfo, iso, roleLabel, who } from './types';
+import { type Action, type Person, iso, roleLabel, who } from './types';
 
 const when = (seconds: number | null) => (seconds ? <TimeAgo iso={iso(seconds)} /> : 'Never');
 
 export default function UserView({ id }: { id: string }) {
-  const view = useApi<{ people: Person[]; catalog: RoleInfo[] }>('/admin/console/users');
+  const view = useApi<{ people: Person[] }>('/admin/console/users');
   const [tab, setTab] = useState('profile');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const p = view.data?.people.find((x) => x.id === id);
@@ -32,7 +32,6 @@ export default function UserView({ id }: { id: string }) {
         <Tabs value={tab} onChange={(v) => v && setTab(v)}>
           <Tabs.List>
             <Tabs.Tab value="profile">Profile</Tabs.Tab>
-            <Tabs.Tab value="role">Role</Tabs.Tab>
             <Tabs.Tab value="sessions">Active sessions</Tabs.Tab>
           </Tabs.List>
         </Tabs>
@@ -70,20 +69,6 @@ export default function UserView({ id }: { id: string }) {
             ['Name', p.name ?? '-'], ['Email', p.email ?? '-'], ['Subject', <span className="mono" key="s">{p.sub}</span>],
             ['First sign-in', when(p.created_at)], ['Last sign-in', when(p.last_login_at)],
           ]} />
-        </Section>
-      )}
-      {p && tab === 'role' && (
-        <Section title="Role" description="Roles come from your identity provider. Change them there; they apply the next time this person signs in.">
-          <Row label="Gateway role" hint="From the provider role named admin or developer; everyone else is a member">
-            <Badge color="gray" variant="light">{roleLabel(p)}</Badge>
-          </Row>
-          <Row label="Provider roles"><Grants value={p.roles} empty="None" /></Row>
-          <div className="rows" style={{ marginTop: 16 }}>
-            {(view.data?.catalog ?? []).map((r) => (
-              <Row key={r.role} label={ROLE_LABEL[r.role]} hint={r.about}>{r.role === p.role ? <Badge color="green" variant="light">Current</Badge> : null}</Row>
-            ))}
-          </div>
-          <Text size="xs" c="dimmed" mt="md">To change a role now, change it at the provider, then sign this person out so the new role applies.</Text>
         </Section>
       )}
       {p && tab === 'sessions' && (

@@ -22,7 +22,35 @@
       "kind": "connector",
       "name": "github-issues",
       "description": "Issues, pull requests and discussions of a GitHub repository.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "GitHub issues",
+        "description": "Issues, pull requests and discussions.",
+        "fields": [
+          {
+            "key": "repo",
+            "label": "Repository",
+            "kind": "text",
+            "placeholder": "acme/platform",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "Token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "days",
+            "label": "Days back",
+            "kind": "number",
+            "placeholder": "365",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
@@ -70,247 +98,1605 @@
       "kind": "connector",
       "name": "sharepoint",
       "description": "Files in SharePoint or OneDrive, keeping each file's permissions.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "SharePoint",
+        "description": "Files in a document library, with their permissions.",
+        "fields": [
+          {
+            "key": "site",
+            "label": "Site",
+            "kind": "text",
+            "placeholder": "contoso.sharepoint.com:/sites/docs",
+            "optional": true
+          },
+          {
+            "key": "drive",
+            "label": "Or a drive ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "user",
+            "label": "Or a user's OneDrive",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "path",
+            "label": "Folder",
+            "kind": "text",
+            "placeholder": "Shared Documents",
+            "optional": true
+          },
+          {
+            "key": "tenant",
+            "label": "Tenant ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "client_id",
+            "label": "Client ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "token",
+            "label": "Or an access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "google-drive",
       "description": "Files in a Google Drive folder or shared drive, keeping each file's permissions.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Google Drive",
+        "description": "Files in a folder or shared drive, with their permissions.",
+        "fields": [
+          {
+            "key": "folder",
+            "label": "Folder ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "drive",
+            "label": "Or a shared drive ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "credentials",
+            "label": "Service account JSON",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "subject",
+            "label": "Impersonate",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "token",
+            "label": "Or an access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "s3",
       "description": "Objects in S3, R2, MinIO or Cloud Storage, with access set per prefix.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Amazon S3",
+        "description": "Objects in S3 or compatible storage.",
+        "fields": [
+          {
+            "key": "bucket",
+            "label": "Bucket",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "access_key",
+            "label": "Access key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "secret_key",
+            "label": "Secret key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "prefix",
+            "label": "Prefix",
+            "kind": "text",
+            "placeholder": "docs/",
+            "optional": true
+          },
+          {
+            "key": "region",
+            "label": "Region",
+            "kind": "text",
+            "placeholder": "us-east-1",
+            "optional": true
+          },
+          {
+            "key": "endpoint",
+            "label": "Endpoint",
+            "kind": "text",
+            "placeholder": "https://minio.example.com",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "zendesk",
       "description": "Help Center articles, with user segments mapped to groups.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Zendesk",
+        "description": "Help Center articles.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Zendesk URL",
+            "kind": "text",
+            "placeholder": "https://acme.zendesk.com",
+            "optional": false
+          },
+          {
+            "key": "email",
+            "label": "User",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "API token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "locale",
+            "label": "Locale",
+            "kind": "text",
+            "placeholder": "en-us",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "bookstack",
       "description": "Pages of a BookStack wiki.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "BookStack",
+        "description": "Pages of a BookStack wiki.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "BookStack URL",
+            "kind": "text",
+            "placeholder": "https://wiki.example.com",
+            "optional": false
+          },
+          {
+            "key": "token_id",
+            "label": "Token ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "token_secret",
+            "label": "Token secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          }
+        ],
+        "category": "Docs and wikis"
+      }
     },
     {
       "kind": "connector",
       "name": "outline",
       "description": "Documents of an Outline workspace.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Outline",
+        "description": "Documents of an Outline workspace.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "API token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "base_url",
+            "label": "Outline URL",
+            "kind": "text",
+            "placeholder": "https://app.getoutline.com",
+            "optional": true
+          }
+        ],
+        "category": "Docs and wikis"
+      }
     },
     {
       "kind": "connector",
       "name": "mediawiki",
       "description": "Pages of a MediaWiki site, all or by category.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "MediaWiki",
+        "description": "Pages of a MediaWiki site, all or by category.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Wiki URL",
+            "kind": "text",
+            "placeholder": "https://wiki.example.com/w",
+            "optional": false
+          },
+          {
+            "key": "categories",
+            "label": "Categories, comma separated",
+            "kind": "list",
+            "placeholder": "Docs",
+            "optional": true
+          },
+          {
+            "key": "pages",
+            "label": "Pages, comma separated",
+            "kind": "list",
+            "placeholder": "Main Page",
+            "optional": true
+          }
+        ],
+        "category": "Docs and wikis"
+      }
     },
     {
       "kind": "connector",
       "name": "wikipedia",
       "description": "Wikipedia articles, named or by category.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Wikipedia",
+        "description": "Articles, named or by category.",
+        "fields": [
+          {
+            "key": "language",
+            "label": "Language",
+            "kind": "text",
+            "placeholder": "en",
+            "optional": true
+          },
+          {
+            "key": "categories",
+            "label": "Categories, comma separated",
+            "kind": "list",
+            "placeholder": "Cats",
+            "optional": true
+          },
+          {
+            "key": "pages",
+            "label": "Pages, comma separated",
+            "kind": "list",
+            "placeholder": "Cat",
+            "optional": true
+          }
+        ],
+        "category": "Docs and wikis"
+      }
     },
     {
       "kind": "connector",
       "name": "discourse",
       "description": "Topics and posts of a Discourse forum.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Discourse",
+        "description": "Topics and posts of a forum.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Forum URL",
+            "kind": "text",
+            "placeholder": "https://forum.example.com",
+            "optional": false
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "api_username",
+            "label": "API username",
+            "kind": "text",
+            "placeholder": "system",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "canvas",
       "description": "Wiki pages of Canvas courses.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Canvas",
+        "description": "Wiki pages of Canvas courses.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Canvas URL",
+            "kind": "text",
+            "placeholder": "https://school.instructure.com",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "courses",
+            "label": "Course IDs, comma separated",
+            "kind": "list",
+            "placeholder": "101, 102",
+            "optional": true
+          }
+        ],
+        "category": "Docs and wikis"
+      }
     },
     {
       "kind": "connector",
       "name": "guru",
       "description": "Cards of a Guru team.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Guru",
+        "description": "Cards of a Guru team.",
+        "fields": [
+          {
+            "key": "user",
+            "label": "User",
+            "kind": "text",
+            "placeholder": "docs-bot@acme.com",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "User token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          }
+        ],
+        "category": "Docs and wikis"
+      }
     },
     {
       "kind": "connector",
       "name": "linear",
       "description": "Issues of a Linear workspace or team.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Linear",
+        "description": "Issues of a workspace or team.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "team",
+            "label": "Team ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "asana",
       "description": "Tasks of Asana projects.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Asana",
+        "description": "Tasks of projects.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "projects",
+            "label": "Project IDs, comma separated",
+            "kind": "list",
+            "placeholder": "1201, 1202",
+            "optional": true
+          },
+          {
+            "key": "workspace",
+            "label": "Or a workspace ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "clickup",
       "description": "Tasks of ClickUp lists.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "ClickUp",
+        "description": "Tasks of lists.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "API token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "lists",
+            "label": "List IDs, comma separated",
+            "kind": "list",
+            "placeholder": "901, 902",
+            "optional": false
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "freshdesk",
       "description": "Knowledge base articles and tickets of a Freshdesk account.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Freshdesk",
+        "description": "Knowledge base articles and tickets.",
+        "fields": [
+          {
+            "key": "domain",
+            "label": "Domain",
+            "kind": "text",
+            "placeholder": "acme",
+            "optional": false
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "tickets",
+            "label": "Include tickets",
+            "kind": "flag",
+            "placeholder": "",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "testrail",
       "description": "Test cases of TestRail projects.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "TestRail",
+        "description": "Test cases of projects.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "TestRail URL",
+            "kind": "text",
+            "placeholder": "https://acme.testrail.io",
+            "optional": false
+          },
+          {
+            "key": "user",
+            "label": "User",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "projects",
+            "label": "Project IDs, comma separated",
+            "kind": "list",
+            "placeholder": "1, 2",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "youtrack",
       "description": "Issues of a YouTrack instance.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "YouTrack",
+        "description": "Issues of a YouTrack instance.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "YouTrack URL",
+            "kind": "text",
+            "placeholder": "https://acme.youtrack.cloud",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "Permanent token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "query",
+            "label": "Query",
+            "kind": "text",
+            "placeholder": "project: OPS",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "productboard",
       "description": "Features of a Productboard workspace.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Productboard",
+        "description": "Features of a workspace.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "airtable",
       "description": "Records of Airtable tables.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Airtable",
+        "description": "Records of tables.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "base",
+            "label": "Base ID",
+            "kind": "text",
+            "placeholder": "appXXXXXXXX",
+            "optional": false
+          },
+          {
+            "key": "tables",
+            "label": "Tables, comma separated",
+            "kind": "list",
+            "placeholder": "Tasks",
+            "optional": false
+          },
+          {
+            "key": "title_field",
+            "label": "Title field",
+            "kind": "text",
+            "placeholder": "Name",
+            "optional": true
+          }
+        ],
+        "category": "Tickets and tasks"
+      }
     },
     {
       "kind": "connector",
       "name": "xenforo",
       "description": "Threads and posts of a XenForo forum.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "XenForo",
+        "description": "Threads and posts of a forum.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Forum URL",
+            "kind": "text",
+            "placeholder": "https://forum.example.com",
+            "optional": false
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "api_user",
+            "label": "API user ID",
+            "kind": "number",
+            "placeholder": "",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "zulip",
       "description": "Messages of Zulip streams, one document per topic.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Zulip",
+        "description": "Stream messages, one document per topic.",
+        "fields": [
+          {
+            "key": "base_url",
+            "label": "Zulip URL",
+            "kind": "text",
+            "placeholder": "https://acme.zulipchat.com",
+            "optional": false
+          },
+          {
+            "key": "email",
+            "label": "Bot email",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "streams",
+            "label": "Streams, comma separated",
+            "kind": "list",
+            "placeholder": "engineering",
+            "optional": false
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "discord",
       "description": "Messages of Discord channels, one document per day.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Discord",
+        "description": "Channel messages, one document per day.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Bot token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "channels",
+            "label": "Channel IDs, comma separated",
+            "kind": "list",
+            "placeholder": "1100000000000000000",
+            "optional": false
+          },
+          {
+            "key": "max_messages",
+            "label": "Messages per channel",
+            "kind": "number",
+            "placeholder": "2000",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "fireflies",
       "description": "Meeting transcripts from Fireflies.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Fireflies",
+        "description": "Meeting transcripts.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          }
+        ],
+        "category": "Meetings and sales"
+      }
     },
     {
       "kind": "connector",
       "name": "gong",
       "description": "Call transcripts from Gong.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Gong",
+        "description": "Call transcripts.",
+        "fields": [
+          {
+            "key": "access_key",
+            "label": "Access key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "access_secret",
+            "label": "Access key secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "from_date",
+            "label": "From",
+            "kind": "text",
+            "placeholder": "2026-01-01T00:00:00Z",
+            "optional": true
+          }
+        ],
+        "category": "Meetings and sales"
+      }
     },
     {
       "kind": "connector",
       "name": "hubspot",
       "description": "Tickets, notes, companies, deals or contacts of HubSpot.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "HubSpot",
+        "description": "Tickets, notes, companies, deals or contacts.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Private app token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "objects",
+            "label": "Objects, comma separated",
+            "kind": "list",
+            "placeholder": "tickets, notes",
+            "optional": true
+          }
+        ],
+        "category": "Meetings and sales"
+      }
     },
     {
       "kind": "connector",
       "name": "salesforce",
       "description": "Cases, Knowledge articles and other Salesforce records.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Salesforce",
+        "description": "Cases and Knowledge articles.",
+        "fields": [
+          {
+            "key": "instance_url",
+            "label": "Instance URL",
+            "kind": "text",
+            "placeholder": "https://acme.my.salesforce.com",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "client_id",
+            "label": "Client ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          }
+        ],
+        "category": "Meetings and sales"
+      }
     },
     {
       "kind": "connector",
       "name": "bitbucket",
       "description": "Files from a Bitbucket Cloud repository.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Bitbucket",
+        "description": "Files of a Bitbucket Cloud repository.",
+        "fields": [
+          {
+            "key": "repo",
+            "label": "Repository",
+            "kind": "text",
+            "placeholder": "acme/docs",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "Access token or app password",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "user",
+            "label": "User, for an app password",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "path",
+            "label": "Folder",
+            "kind": "text",
+            "placeholder": "docs",
+            "optional": true
+          },
+          {
+            "key": "ref",
+            "label": "Branch",
+            "kind": "text",
+            "placeholder": "main",
+            "optional": true
+          }
+        ],
+        "category": "Code"
+      }
     },
     {
       "kind": "connector",
       "name": "braintrust",
       "description": "Records of Braintrust datasets.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Braintrust",
+        "description": "Records of datasets.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "API key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "project",
+            "label": "Project",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "datasets",
+            "label": "Datasets, comma separated",
+            "kind": "list",
+            "placeholder": "",
+            "optional": true
+          }
+        ],
+        "category": "Meetings and sales"
+      }
     },
     {
       "kind": "connector",
       "name": "web",
       "description": "Pages reached by following links from a start page.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Web crawl",
+        "description": "Pages reached by following links from a start page.",
+        "fields": [
+          {
+            "key": "url",
+            "label": "Start page",
+            "kind": "text",
+            "placeholder": "https://example.com/docs/",
+            "optional": false
+          },
+          {
+            "key": "max_pages",
+            "label": "Most pages",
+            "kind": "number",
+            "placeholder": "200",
+            "optional": true
+          },
+          {
+            "key": "include",
+            "label": "Only URLs containing",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          }
+        ],
+        "category": "Web and APIs"
+      }
     },
     {
       "kind": "connector",
       "name": "dropbox",
       "description": "Files in a Dropbox folder.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Dropbox",
+        "description": "Files in a folder.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "path",
+            "label": "Folder",
+            "kind": "text",
+            "placeholder": "/Team docs",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "box",
       "description": "Files in a Box folder.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Box",
+        "description": "Files in a folder.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "folder",
+            "label": "Folder ID",
+            "kind": "text",
+            "placeholder": "0",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "egnyte",
       "description": "Files in an Egnyte folder.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Egnyte",
+        "description": "Files in a folder.",
+        "fields": [
+          {
+            "key": "domain",
+            "label": "Domain",
+            "kind": "text",
+            "placeholder": "acme",
+            "optional": false
+          },
+          {
+            "key": "token",
+            "label": "Access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "path",
+            "label": "Folder",
+            "kind": "text",
+            "placeholder": "/Shared",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "onedrive",
       "description": "Files in a OneDrive, keeping each file's permissions.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "OneDrive",
+        "description": "Files in a OneDrive, with their permissions.",
+        "fields": [
+          {
+            "key": "user",
+            "label": "User",
+            "kind": "text",
+            "placeholder": "docs@acme.com",
+            "optional": true
+          },
+          {
+            "key": "drive",
+            "label": "Or a drive ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "tenant",
+            "label": "Tenant ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "client_id",
+            "label": "Client ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "token",
+            "label": "Or an access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "google-storage",
       "description": "Objects in a Google Cloud Storage bucket.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Google Cloud Storage",
+        "description": "Objects in a bucket, with an HMAC key.",
+        "fields": [
+          {
+            "key": "bucket",
+            "label": "Bucket",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "access_key",
+            "label": "HMAC access key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "secret_key",
+            "label": "HMAC secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "prefix",
+            "label": "Prefix",
+            "kind": "text",
+            "placeholder": "docs/",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "r2",
       "description": "Objects in a Cloudflare R2 bucket.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Cloudflare R2",
+        "description": "Objects in a bucket.",
+        "fields": [
+          {
+            "key": "account_id",
+            "label": "Account ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "bucket",
+            "label": "Bucket",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "access_key",
+            "label": "Access key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "secret_key",
+            "label": "Secret key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "prefix",
+            "label": "Prefix",
+            "kind": "text",
+            "placeholder": "docs/",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "oracle-storage",
       "description": "Objects in an Oracle Cloud Storage bucket.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Oracle Cloud Storage",
+        "description": "Objects in a bucket.",
+        "fields": [
+          {
+            "key": "namespace",
+            "label": "Namespace",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "region",
+            "label": "Region",
+            "kind": "text",
+            "placeholder": "eu-frankfurt-1",
+            "optional": false
+          },
+          {
+            "key": "bucket",
+            "label": "Bucket",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "access_key",
+            "label": "Access key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "secret_key",
+            "label": "Secret key",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "prefix",
+            "label": "Prefix",
+            "kind": "text",
+            "placeholder": "docs/",
+            "optional": true
+          }
+        ],
+        "category": "Files and storage"
+      }
     },
     {
       "kind": "connector",
       "name": "teams",
       "description": "Channel messages of a Microsoft Teams team, one document per day.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Microsoft Teams",
+        "description": "Channel messages, one document per day.",
+        "fields": [
+          {
+            "key": "team",
+            "label": "Team ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "channels",
+            "label": "Channels, comma separated",
+            "kind": "list",
+            "placeholder": "General",
+            "optional": true
+          },
+          {
+            "key": "tenant",
+            "label": "Tenant ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "client_id",
+            "label": "Client ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "token",
+            "label": "Or an access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "outlook",
       "description": "Messages of an Outlook mailbox folder.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Outlook",
+        "description": "Messages of a mailbox folder.",
+        "fields": [
+          {
+            "key": "user",
+            "label": "Mailbox",
+            "kind": "text",
+            "placeholder": "docs@acme.com",
+            "optional": false
+          },
+          {
+            "key": "folder",
+            "label": "Folder",
+            "kind": "text",
+            "placeholder": "inbox",
+            "optional": true
+          },
+          {
+            "key": "since",
+            "label": "Since",
+            "kind": "text",
+            "placeholder": "2026-01-01T00:00:00Z",
+            "optional": true
+          },
+          {
+            "key": "max_messages",
+            "label": "Most messages",
+            "kind": "number",
+            "placeholder": "2000",
+            "optional": true
+          },
+          {
+            "key": "tenant",
+            "label": "Tenant ID",
+            "kind": "text",
+            "placeholder": "",
+            "optional": true
+          },
+          {
+            "key": "client_id",
+            "label": "Client ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "token",
+            "label": "Or an access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "gmail",
       "description": "Messages of a Gmail mailbox.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Gmail",
+        "description": "Messages of a mailbox.",
+        "fields": [
+          {
+            "key": "user",
+            "label": "Mailbox",
+            "kind": "text",
+            "placeholder": "docs@acme.com",
+            "optional": true
+          },
+          {
+            "key": "query",
+            "label": "Gmail search",
+            "kind": "text",
+            "placeholder": "label:docs",
+            "optional": true
+          },
+          {
+            "key": "credentials",
+            "label": "Service account JSON",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "token",
+            "label": "Or an access token",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": true
+          },
+          {
+            "key": "max_messages",
+            "label": "Most messages",
+            "kind": "number",
+            "placeholder": "2000",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "email",
       "description": "Messages of any IMAP mailbox.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Email (IMAP)",
+        "description": "Messages of any IMAP folder.",
+        "fields": [
+          {
+            "key": "host",
+            "label": "IMAP host",
+            "kind": "text",
+            "placeholder": "imap.example.com",
+            "optional": false
+          },
+          {
+            "key": "user",
+            "label": "User",
+            "kind": "text",
+            "placeholder": "",
+            "optional": false
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "folder",
+            "label": "Folder",
+            "kind": "text",
+            "placeholder": "INBOX",
+            "optional": true
+          },
+          {
+            "key": "port",
+            "label": "Port",
+            "kind": "number",
+            "placeholder": "993",
+            "optional": true
+          },
+          {
+            "key": "max_messages",
+            "label": "Most messages",
+            "kind": "number",
+            "placeholder": "500",
+            "optional": true
+          }
+        ],
+        "category": "Chat, forums and mail"
+      }
     },
     {
       "kind": "connector",
       "name": "zoom",
       "description": "Transcripts of Zoom cloud recordings.",
-      "module": null
+      "module": null,
+      "form": {
+        "label": "Zoom",
+        "description": "Transcripts of cloud recordings.",
+        "fields": [
+          {
+            "key": "account_id",
+            "label": "Account ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "client_id",
+            "label": "Client ID",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "client_secret",
+            "label": "Client secret",
+            "kind": "secret",
+            "placeholder": "env:NAME",
+            "optional": false
+          },
+          {
+            "key": "user",
+            "label": "User",
+            "kind": "text",
+            "placeholder": "me",
+            "optional": true
+          },
+          {
+            "key": "from_date",
+            "label": "From date",
+            "kind": "text",
+            "placeholder": "2026-01-01",
+            "optional": true
+          }
+        ],
+        "category": "Meetings and sales"
+      }
     },
     {
       "kind": "parser",

@@ -6,9 +6,17 @@ import PluginIcon from '@site/src/components/PluginIcon';
 import connectors from '@site/src/data/connectors';
 import styles from './styles.module.css';
 
+// A connector's settings as the Add connector form asks for them: required ones first, then the optional ones, commented out
+function formYaml({ name, form }) {
+  const line = (f) => `    ${f.key}: ${f.kind === 'secret' ? `env:${f.key.toUpperCase()}` : f.placeholder || (f.kind === 'flag' ? 'true' : f.kind === 'list' ? '[]' : '...')}`;
+  const required = form.fields.filter((f) => !f.optional).map(line);
+  const optional = form.fields.filter((f) => f.optional).map((f) => `#${line(f).slice(1)}`);
+  return ['connectors:', `  - type: ${name}`, ...required, ...optional].join('\n');
+}
+
 export default function PluginPage({ plugin }) {
   const connector = plugin.kind === 'connector' ? connectors.find((c) => c.icon === plugin.name) : null;
-  const setup = connector ? connector.yaml : plugin.setup;
+  const setup = connector ? connector.yaml : plugin.form ? formYaml(plugin) : plugin.setup;
   const tabs = ['Overview', ...(setup ? ['Configuration'] : []), ...(plugin.module ? ['Install'] : [])];
   const [tab, setTab] = useState('Overview');
   const facts = [
@@ -29,6 +37,7 @@ export default function PluginPage({ plugin }) {
               <p className={styles.lead}>{plugin.summary || plugin.description}</p>
               {plugin.about && <><h2>What it does</h2><p>{plugin.about}</p></>}
               {connector && <><h2>What it reads</h2><p>{connector.reads}</p></>}
+              {!connector && plugin.form && <><h2>What it reads</h2><p>{plugin.form.description}</p></>}
               {plugin.bestFor && <><h2>Best for</h2><p>{plugin.bestFor}</p></>}
             </>
           )}

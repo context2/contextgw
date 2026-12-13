@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-import { Plus, Search } from './icons';
+import { Search } from './icons';
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
 import Authorize from './pages/Authorize';
@@ -41,9 +41,9 @@ const PAGES: {
   { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge', needs: 'spaces:view' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge', needs: 'spaces:view' },
-  { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'agents', label: 'Agents', page: Agents, group: 'agents', needs: 'agents:view' },
-  { id: 'search', label: 'Playground', page: SearchPage, group: 'agents', needs: 'me:view' },
+  { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
+  { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
@@ -51,12 +51,12 @@ const PAGES: {
   { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe', needs: 'audit:read' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
-  { id: 'marketplace', label: 'Marketplace', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
+  { id: 'marketplace', label: 'Plugins', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
   { id: 'models', label: 'Models', page: ModelsPage, group: 'system', needs: 'models:edit' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'system', needs: 'runtime:edit' },
   { id: 'settings', label: 'Settings', page: Settings, group: 'settings', needs: 'me:view' },
 ];
-const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Connections' },
+const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Clients' },
   { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' },
   { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
@@ -202,7 +202,6 @@ function Console() {
             <span>Search pages and spaces</span>
             <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
           </button>
-          {session.can('tokens:issue') && <button type="button" className="cta" onClick={() => go('connect')}><Plus size={16} /><span>Connect agent</span></button>}
           <DocsLink />
           <ThemeToggle />
           <AccountMenu compact={small} />

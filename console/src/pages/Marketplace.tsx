@@ -117,7 +117,7 @@ export default function Marketplace({ id }: { id?: string }) {
     const plugin = plugins.find((m) => `${m.kind}/${m.name}` === id);
     if (!plugin) {
       return (
-        <Page title="Marketplace" crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: view.data || view.error ? id : '' }]}>
+        <Page title="Plugins" crumbs={[{ label: 'Plugins', to: ['marketplace'] }, { label: view.data || view.error ? id : '' }]}>
           {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading />
             : <ErrorBlock error={`There is no plugin called ${id}.`} />}
         </Page>
@@ -130,11 +130,11 @@ export default function Marketplace({ id }: { id?: string }) {
   }
 
   if (showing === 'modules') {
-    return <Page title="Marketplace" description={description} tabs={tabs}><ModulesPanel /></Page>;
+    return <Page title="Plugins" description={description} tabs={tabs}><ModulesPanel /></Page>;
   }
 
   return (
-    <Page title="Marketplace" description={description} tabs={tabs}>
+    <Page title="Plugins" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search plugins"
         empty={{ art: 'marketplace', title: 'No plugins', description: 'The gateway reports no plugins.' }}
@@ -201,7 +201,7 @@ function PluginPage(props: {
 
   return (
     <Page title={displayName(m.name)} description={about.summary}
-      crumbs={[{ label: 'Marketplace', to: ['marketplace'] }, { label: categoryLabel(m.kind) }, { label: displayName(m.name) }]}
+      crumbs={[{ label: 'Plugins', to: ['marketplace'] }, { label: categoryLabel(m.kind) }, { label: displayName(m.name) }]}
       actions={actions.length ? <>{actions}</> : undefined}>
       {m.active && !m.installed && (
         <Alert color="yellow" variant="light">

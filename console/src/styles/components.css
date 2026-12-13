@@ -15,10 +15,6 @@
 .row-caret[data-open] { transform: rotate(90deg); }
 .row-expanded > td { padding: 4px 16px 16px !important; background: var(--btn-hover); }
 .audit-json .code { max-height: 420px; overflow: auto; margin: 0; }
-.token-detail { display: grid; gap: 14px; padding-top: 4px; }
-.token-detail dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; margin: 0; }
-.token-detail dt { margin: 0 0 2px; font-size: 12px; color: var(--app-muted); }
-.token-detail dd { margin: 0; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .code-wrap .code-copy { position: absolute; top: 8px; right: 8px; }
 
 .id-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 6px; border: 0; border-radius: var(--radius-chip);
@@ -79,11 +75,10 @@
 
 /* Sign in */
 .signin { min-height: 100vh; display: flex; flex-direction: column; background: var(--app-bg); }
-.signin-top, .signin-foot { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; }
+.signin-top { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; }
 
 .signin-main { flex: 1; display: grid; place-items: center; padding: 24px; }
 .signin-form { width: 100%; max-width: 380px; }
-.signin-foot { justify-content: flex-end; font-size: 12px; color: var(--app-muted); }
 
 /* Cards: one surface, one edge, and the title in a bar across the top */
 .boxed, .split-form, .table-wrap, .list-box:has(> .table-wrap), .mlist, .card {

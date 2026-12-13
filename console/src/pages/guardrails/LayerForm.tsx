@@ -68,7 +68,7 @@ export function LayerForm({ layer, settings, onDone }: {
         </header>
           {layer.id === 'authorization' && (
             <>
-              <FormSection title="Space policy">
+              <FormSection title="Space Policy">
                 <Group gap={8}>
                   <Badge color="gray" variant="light">{d.policy === 'opa' && d.opa_url ? 'Grants, then Open Policy Agent' : 'Grants'}</Badge>
                   <Text size="xs" c="dimmed">Set before startup in values.yaml and deploy/opa</Text>
@@ -78,7 +78,7 @@ export function LayerForm({ layer, settings, onDone }: {
           )}
           {layer.id === 'request' && (
             <>
-              <FormSection title="Limits per agent">
+              <FormSection title="Limits per Agent">
                 <Group grow align="flex-start">
                   <NumberInput label="Requests per minute" min={0} description="0 turns it off" value={d.rate_per_minute}
                     onChange={(v) => set('rate_per_minute', Number(v) || 0)} />
@@ -87,7 +87,7 @@ export function LayerForm({ layer, settings, onDone }: {
                 </Group>
                 {text('rate_store', 'Shared counter store', 'valkey://cache:6379/0', 'Optional. Valkey or Redis, so replicas share one count')}
               </FormSection>
-              <FormSection title="Webhook signatures" description="Accept pushes to /cx/v1/hooks only with a valid signature.">
+              <FormSection title="Webhook Signatures" description="Accept pushes to /cx/v1/hooks only with a valid signature.">
                 <Switch label="Require signatures" checked={d.webhook_on} onChange={(e) => set('webhook_on', e.currentTarget.checked)} />
                 {d.webhook_on && text('webhook_ref', 'Signing secret', 'env:WEBHOOK_SECRET',
                   settings.webhook_secret_set && !settings.webhook_secret

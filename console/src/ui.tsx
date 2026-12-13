@@ -6,7 +6,7 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContex
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { AsciiField, Scramble } from './ui/Ascii';
+import { Identicon } from './ui/Identicon';
 import { FlashBar, flash } from './ui/flash';
 import { Loading } from './ui/Loading';
 
@@ -51,12 +51,12 @@ export function Page(props: {
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
       <header className="page-head">
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1>{props.title ? <Scramble text={props.title} /> : loading(props.title, 26, 220)}</h1>
+          <h1>{props.title || loading(props.title, 26, 220)}</h1>
           {props.description && <p>{props.description}</p>}
         </div>
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
-      <AsciiField className="page-rule" cols={220} rows={1} variant="scan" fps={14} />
+      <div className="page-rule" aria-hidden="true" />
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       <FlashBar />
       <SectionNav root={root} />
@@ -200,11 +200,19 @@ export function CodeBlock({ code, style }: { code: string; style?: CSSProperties
 
 interface EmptyState { icon?: ReactNode; art?: string; title: string; description?: ReactNode; action?: ReactNode }
 
+// The picture an empty state shows, by what is empty
+const ART_ICON: Record<string, string> = {
+  agents: 'bot-detection', audit: 'logs', documents: 'logs', marketplace: 'integrations-marketplace', modules: 'extensions',
+  spaces: 'database', tokens: 'access-token', traces: 'activity', connectors: 'api', files: 'database', graph: 'pipeline-a',
+  guardrails: 'security', search: 'cli-script', versions: 'attributes',
+};
+
 export function EmptyBlock({ icon, art, title, description, action }: EmptyState) {
   return (
     <Card padding={0}>
       <div className="empty">
-        {art ? <AsciiField className="empty-ascii" cols={34} rows={9} variant="ripple" fps={12} /> : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+        {art ? <Identicon className="empty-art" name={ART_ICON[art] ?? 'dashboard'} size={56} />
+          : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
         <h3>{title}</h3>
         {description && <p>{description}</p>}
         {action && <div style={{ marginTop: 10 }}>{action}</div>}

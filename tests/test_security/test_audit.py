@@ -174,3 +174,10 @@ def test_audit_records_filter_by_time_range(sctx):
     assert sctx.admin_audit(ADMIN, {"until": (now - timedelta(days=1)).isoformat()})["records"] == []
     with pytest.raises(ContextgwError):  # a time without a zone is ambiguous
         sctx.admin_audit(ADMIN, {"since": "2026-01-01T00:00:00"})
+
+
+def test_an_audit_record_names_the_callers_role(sctx):
+    sctx.search(ADMIN, {"query": "deploy"})
+    assert audit_lines(sctx)[-1]["role"] == "admin"
+    sctx.search(DEV, {"query": "deploy"})
+    assert audit_lines(sctx)[-1]["role"] is None

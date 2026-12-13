@@ -7,7 +7,8 @@
   --btn-line-hover: #b9b9c0;
   --btn-hover: #f2f2f4;
   --btn-text: #18181b;
-  --btn-radius: 999px;
+  --btn-radius: 999px;  /* buttons are pills; the controls that group choices are not, so a button still stands out */
+  --control-radius: 10px;
   --input-radius-app: 8px;
   --btn-ring: rgb(10 10 11 / 16%);
   --btn-off-bg: #f2f2f4;
@@ -92,11 +93,11 @@
 .mantine-Input-input::placeholder { color: var(--app-muted); opacity: .8; }
 
 /* Segmented controls, pagination, switches, menu rows */
-.mantine-SegmentedControl-root { --sc-radius: var(--btn-radius); border-radius: var(--btn-radius); background: var(--btn-hover); padding: 3px; }
-.mantine-SegmentedControl-indicator { border-radius: var(--btn-radius); box-shadow: 0 1px 2px rgb(0 0 0 / 14%); }
+.mantine-SegmentedControl-root { --sc-radius: var(--control-radius); border-radius: var(--control-radius); background: var(--btn-hover); padding: 3px; }
+.mantine-SegmentedControl-indicator { border-radius: calc(var(--control-radius) - 3px); box-shadow: 0 1px 2px rgb(0 0 0 / 14%); }
 [data-mantine-color-scheme='dark'] .mantine-SegmentedControl-indicator { background: #26262b; }
 .mantine-SegmentedControl-label { font-weight: 500; }
-.mantine-Pagination-control { border-radius: var(--btn-radius); border-color: var(--btn-line); }
+.mantine-Pagination-control { border-radius: var(--control-radius); border-color: var(--btn-line); }
 .mantine-Menu-item { border-radius: 6px; min-height: 36px; }
 .mantine-Menu-item:hover { background: var(--btn-hover); }
 
@@ -122,3 +123,11 @@
 .mantine-Button-root:is([data-variant='filled'], :not([data-variant])):not(.btn-danger):not([style*='red']):is(:not(:disabled):not([data-disabled]), [data-loading]) {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 1px 2px rgb(0 0 0 / 18%); }
 .mantine-Button-root[data-variant='default']:not(.btn-danger):is(:not(:disabled):not([data-disabled]), [data-loading]) { background: var(--card-bg); }
+
+/* Motion only when the person has not asked for less of it */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
+}
+
+/* The identicons are fixed grays: lift them on the dark ground */
+[data-mantine-color-scheme='dark'] :is(.rail-icon, .empty-art, .pi img) { filter: brightness(1.45); }

@@ -34,7 +34,6 @@ from contextgw.extensions import console_users as people
 from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity
-from contextgw.guardrails.content import guard
 from contextgw.providers.resilience import public_url
 from contextgw.services.context import LOCKED_GUARDRAILS, Context, operation
 
@@ -165,11 +164,6 @@ class UploadBody(rq.Request):
 class FolderBody(rq.Request):
     folder: documents.Folder = ""
     name: str
-
-
-class GuardrailTry(rq.Request):
-    text: rq.Text
-    guardrails: list[rq.Text] | None = Field(None, max_length=30)  # a chain to try instead of the active one
 
 
 class GuardrailTemplate(rq.Request):
@@ -527,21 +521,6 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
                   scopes=entry.get("scopes", []), rate=entry.get("rate"))  # never widens a token
     identity.revoke(_issued(ctx), req.id)
     return made
-
-
-@operation(GuardrailTry)
-def console_try_guardrails(ctx: Context, p, req: GuardrailTry) -> dict:
-    """Run text through the active chain, as retrieved content would be."""
-    ctx.require(p, "guardrails:edit")
-    chain = ctx.guardrails
-    if req.guardrails is not None:
-        try:
-            chain = [plugins.load("guardrail", name) for name in req.guardrails]
-        except Exception:  # a template that needs a module or settings this gateway lacks
-            raise ContextgwError("invalid_request", "this chain cannot run here; a guardrail in it needs a module "
-                                 "or settings") from None
-    text, flags = guard(req.text, chain)
-    return {"text": text, "flags": flags}
 
 
 CUSTOM = "guardrail_templates"
@@ -1106,10 +1085,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.delete("/guardrails/templates/{template_id}")
     def delete_template(p: P, template_id: str):
         return console_delete_template(ctx, p, {"id": template_id})
-
-    @api.post("/guardrails/try")
-    def try_guardrails(p: P, req: GuardrailTry):
-        return console_try_guardrails(ctx, p, req)
 
     @api.get("/runtime")
     def get_runtime(p: P):

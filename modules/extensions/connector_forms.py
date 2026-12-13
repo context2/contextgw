@@ -404,6 +404,23 @@ FORMS: dict[str, dict] = {
 }
 
 
+CATEGORIES = {
+    "Docs and wikis": ["bookstack", "outline", "mediawiki", "wikipedia", "canvas", "guru"],
+    "Tickets and tasks": ["linear", "asana", "clickup", "freshdesk", "testrail", "youtrack", "productboard", "airtable",
+                          "zendesk", "github-issues"],
+    "Chat, forums and mail": ["discourse", "xenforo", "zulip", "discord", "teams", "outlook", "gmail", "email"],
+    "Meetings and sales": ["zoom", "fireflies", "gong", "hubspot", "salesforce", "braintrust"],
+    "Code": ["bitbucket"],
+    "Files and storage": ["dropbox", "box", "egnyte", "onedrive", "sharepoint", "google-drive", "google-storage", "r2",
+                          "oracle-storage", "s3"],
+    "Web and APIs": ["web"],
+}
+for category, names in CATEGORIES.items():
+    for name in names:
+        FORMS[name]["category"] = category
+assert all("category" in form for form in FORMS.values())
+
+
 def problems(source: dict) -> list[str]:
     """What is wrong with a source's settings: unknown or missing ones, or a secret that is not env:NAME."""
     form = FORMS.get(source.get("type"))
