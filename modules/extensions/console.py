@@ -1125,11 +1125,13 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/agents")
     def agents(p: P):
         out = runtime.console_agents(ctx, p, {})
-        entries = identity.tokens(identity.registry(ctx.cfg)).values()
-        people = {e["subject"] for e in entries if e.get("kind") in PERSON_KINDS} - {e["subject"] for e in entries if e.get("kind") not in PERSON_KINDS}
+        entries = list(identity.tokens(identity.registry(ctx.cfg)).values())
+        agent_tokens = {e["subject"] for e in entries if e.get("kind") not in PERSON_KINDS}
+        people = {e["subject"] for e in entries if e.get("kind") in PERSON_KINDS} - agent_tokens
         out["agents"] = [a for a in out["agents"] if a["agent"] not in people]
         seen = {a["agent"] for a in out["agents"]}
-        issued = {e.get("subject") or e.get("agent") for e in _all_working(ctx) if e.get("kind") not in PERSON_KINDS} - seen - {None}
+        working = [e for e in _all_working(ctx) if e.get("kind") not in PERSON_KINDS]
+        issued = {e.get("subject") or e.get("agent") for e in working} - seen - {None}
         if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
             issued &= runtime.owned_agents(ctx, p)
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
