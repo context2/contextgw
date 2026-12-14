@@ -31,7 +31,7 @@ export default function Apps() {
       render: (a) => <RowMenu label={a.name} actions={[{ key: 'remove', label: 'Remove', icon: <Trash size={14} />, danger: true, onClick: () => remove(a) }]} /> },
   ];
   return (
-    <Page title="Apps" description="MCP clients and other apps that registered with this gateway so people can sign in through them. Each person approves an app on a consent screen.">
+    <Page title="Apps" description="Apps people sign in through.">
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search apps" empty={{ art: 'marketplace', title: 'No apps yet', description: 'An MCP client registers itself the first time someone connects it.' }}>

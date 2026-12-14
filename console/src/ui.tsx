@@ -6,6 +6,7 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContex
 import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
+import { AsciiArt, hasAscii } from './ui/AsciiArt';
 import { Identicon } from './ui/Identicon';
 import { FlashBar, flash } from './ui/flash';
 import { Loading } from './ui/Loading';
@@ -211,7 +212,8 @@ export function EmptyBlock({ icon, art, title, description, action }: EmptyState
   return (
     <Card padding={0}>
       <div className="empty">
-        {art ? <Identicon className="empty-art" name={ART_ICON[art] ?? 'dashboard'} size={56} />
+        {hasAscii(art) ? <AsciiArt art={art} className="empty-ascii" />
+          : art ? <Identicon className="empty-art" name={ART_ICON[art] ?? 'dashboard'} size={56} />
           : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
         <h3>{title}</h3>
         {description && <p>{description}</p>}

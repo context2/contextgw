@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-14
+
+### Changed
+- Empty states show a small animated picture drawn in shaded characters, one for each kind of list, instead of a static icon. It stays still when the device asks for reduced motion.
+- The Apps description is one short line.
+
+### Fixed
+- The Agents page lists only agents. People signed in through single sign-on, their personal tokens and the apps they allowed no longer appear as agents.
+
 ## [0.7.7] - 2026-12-13
 
 ### Changed
