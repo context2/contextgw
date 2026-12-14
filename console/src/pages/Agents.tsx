@@ -34,7 +34,6 @@ function AgentList() {
     sort: ['agent', 'asc'],
   });
   const users = new Set(agents.flatMap((a) => a.owners.map((o) => o.user ?? `${a.agent}:self`)));
-  const quota = agents.find((a) => a.usage.tokens_per_day)?.usage.tokens_per_day ?? null;
   const figure = (n: number | string) => (data ? n : view.error ? '—' : <Skeleton height={26} width={56} />);
 
   const columns: Column<Agent>[] = [
@@ -83,7 +82,6 @@ function AgentList() {
         { label: 'Agents', info: 'Agents that have called this gateway.', value: figure(agents.length) },
         { label: 'Memories', info: 'Memories held across all agents.', value: figure(agents.reduce((n, a) => n + memories(a), 0)) },
         { label: 'Users remembered', info: 'Users that agents hold memories for.', value: figure(users.size) },
-        { label: 'Daily quota', info: 'Tokens each agent may receive per day.', value: figure(quota ? quota.toLocaleString() : 'None') },
       ]} />
       <div>
         {data && (

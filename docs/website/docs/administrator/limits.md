@@ -14,6 +14,7 @@ limits:
   tokens_per_day: 0          # per agent, counting returned tokens; 0 disables
   token_rate_per_minute: 0   # per token issued here; a token's own limit wins; 0 disables
   cache_ttl: 0               # seconds to cache search results per caller; 0 disables
+  mcp_tool_timeout: 25       # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
   cache_store: env:VALKEY_URL  # shared cache; unset: this process
 ```
 
@@ -39,6 +40,10 @@ curl -s localhost:8080/cx/v1/usage -H "Authorization: Bearer $TOKEN"
 `requests_today` is `null` if the counter store is unreachable, and `rate_per_minute` is `null` when the agent has no
 request limit. An agent's own limits, set on its page in the console or under `limits.agent_tokens_per_day` and
 `limits.agent_rate_per_minute`, replace the gateway's for that agent; `0` is no limit. Without a quota, `tokens_per_day` is `null` and the last two fields are absent. This call is never refused for a used-up quota. The console's Agents page shows usage per agent.
+
+## MCP tool deadline
+
+`mcp_tool_timeout` bounds every MCP tool call. A call that runs longer returns an error that says to retry with a smaller `top_k` or `token_budget`, so a slow upstream never leaves the agent hanging.
 
 ## Result cache
 

@@ -42,7 +42,18 @@ def build_app(cfg: Config) -> FastAPI:
         dependencies.register(ctx.dependencies, ctx)
     mcp_app = build_mcp(ctx).http_app(path="/mcp", stateless_http=True, json_response=True)
 
+    async def warm() -> None:
+        if embedder:  # the first search should not pay for loading the model
+            with suppress(Exception):
+                await asyncio.to_thread(ctx._embed, "warm up", query=True)
+
     async def resync_forever() -> None:
+        if cfg.startup_sync == "background":
+            try:
+                if written := await asyncio.to_thread(ctx.pipeline.sync):
+                    log.info("startup sync indexed %d chunks", written)
+            except Exception:
+                log.exception("startup sync failed")
         while True:  # the interval is read each time, so a change in the console applies without a restart
             await asyncio.sleep(cfg.sync_interval or 5)
             if not cfg.sync_interval:
@@ -66,6 +77,7 @@ def build_app(cfg: Config) -> FastAPI:
     async def lifespan(app: FastAPI):
         async with mcp_app.lifespan(app):
             worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 or cfg.console_enabled else None
+            warming = asyncio.create_task(warm())
             events = None  # NATS, when configured; connecting runs in the background so startup never waits
             connecting = None
             if cfg.nats:
@@ -80,6 +92,7 @@ def build_app(cfg: Config) -> FastAPI:
                 connecting.cancel()
             elif events:
                 await events.stop()
+            warming.cancel()
             if worker:
                 worker.cancel()
                 with suppress(asyncio.CancelledError):
@@ -95,5 +108,6 @@ def build_app(cfg: Config) -> FastAPI:
     # Mounted last so REST routes match first; the MCP app serves /mcp.
     app.mount("/", protect(mcp_app, cfg))
     telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace
-    ctx.pipeline.sync()  # after the console has applied its spaces, so removed ones are not indexed again
+    if cfg.startup_sync == "wait" or not (cfg.sync_interval > 0 or cfg.console_enabled):
+        ctx.pipeline.sync()  # after the console has applied its spaces, so removed ones are not indexed again
     return app

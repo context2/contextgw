@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-14
+
+### Added
+- MCP: an `ask` tool returns ready-to-cite context and its sources in one call, so a model that picks one tool still gets an answer.
+- AGENTS.md describes the repository, its conventions and the release steps for AI coding agents.
+- `limits.mcp_tool_timeout` (default 25 seconds) bounds every MCP tool call. A slow call returns an error that says what to retry with, and never hangs the agent.
+- `pipeline.startup_sync` chooses whether the gateway indexes behind a running server (`background`, the default) or before serving (`wait`).
+
+### Changed
+- MCP: `tools/list` offers each caller only the tools they can use. Writing tools need a writable space, and the space and source tools need a role or token that manages spaces.
+- MCP: the server instructions lay out the workflow (ask, or search then fetch_document), and every tool description says when to use it and what to call next.
+- The gateway answers at once on start. The first sync and the model warm-up run in the background, so MCP clients no longer time out while it starts.
+- A request to `/mcp` is verified once. The tools reuse the caller found at the door instead of checking the token again.
+
+### Removed
+- The Daily quota figure from the top of the Agents page. Each agent's own limit stays on its row and page.
+
 ## [0.7.9] - 2026-12-14
 
 ### Changed

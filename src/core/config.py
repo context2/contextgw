@@ -51,6 +51,7 @@ class Config:
     agent_tokens_per_day: dict = field(default_factory=dict)  # agent -> its own tokens_per_day; 0 is no limit
     agent_rate_per_minute: dict = field(default_factory=dict)  # agent -> its own rate_per_minute; 0 is no limit
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
+    mcp_tool_timeout: int = 25  # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
     token_rate_per_minute: int = 0  # requests per minute per token issued here; its own limit wins; 0 is none
     token_registry: str = "file"  # file: tokens.json beside the key set | postgres: a table every replica shares
     sso: dict = field(default_factory=dict)  # identity.sso: people sign in to the console with an OpenID Connect app
@@ -63,6 +64,7 @@ class Config:
     parsers: dict[str, Spec] = field(default_factory=dict)  # content type -> parser
     guardrails: list[Spec] = field(default_factory=lambda: list(GUARDRAILS))
     sync_interval: int = 300  # seconds between background syncs; 0 disables
+    startup_sync: str = "background"  # background: serve at once and index behind | wait: index before serving
     golden: str | None = "examples/eval/golden.yaml"  # evaluation set
     otlp_endpoint: str | None = field(default_factory=lambda: os.getenv("OTLP_ENDPOINT") or None)  # OpenTelemetry
     llm_upstream: str | None = None  # e.g. https://api.openai.com/v1; enables /v1/chat/completions
@@ -100,11 +102,12 @@ class Config:
 SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", "events": "nats",
             "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
-                      "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store token_rate_per_minute",
+                      "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store token_rate_per_minute "
+                      "mcp_tool_timeout",
             "llm": "upstream api_key model guard_output grounding",
-            "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval golden analyzer contextualizer "
-                        "extractor rewriter freshness_half_life_days freshness_weight memory memory_scope "
-                        "memory_ttl_days memory_capture memory_min_importance memory_half_life_days "
+            "pipeline": "embedder reranker tokenizer parsers guardrails sync_interval startup_sync golden analyzer "
+                        "contextualizer extractor rewriter freshness_half_life_days freshness_weight memory "
+                        "memory_scope memory_ttl_days memory_capture memory_min_importance memory_half_life_days "
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
@@ -232,6 +235,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
         if f.type is bool and isinstance(getattr(cfg, f.name), str):  # from env:NAME
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
+    cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
+    _one_of(cfg.startup_sync, ("background", "wait"), "startup_sync")
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
     _one_of(cfg.memory_capture, ("explicit", "auto"), "memory_capture")
     _one_of(cfg.token_registry, ("file", "postgres"), "token_registry")
