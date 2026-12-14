@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 
 type Scene = (x: number, y: number, t: number) => number;
 
-const COLS = 32, ROWS = 11, CELL_W = 3.6, CELL_H = 5.6, RAMP = " .'`,:;-~=+*x#%@";
+const COLS = 32, ROWS = 11, CELL_W = 3.6, CELL_H = 5.6, RAMP = " .'`,:;-~=+*x#%@", HOT = 0.6;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -181,20 +181,26 @@ export function AsciiArt({ art, className }: { art: string; className?: string }
     if (!el || !scene || !ctx) return;
     const scale = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
     el.width = COLS * CELL_W * scale; el.height = ROWS * CELL_H * scale;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.font = '6px ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top';
+    ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.font = '700 6px ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top';
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0, last = 0, visible = true;
     const draw = (t: number) => {
-      const dark = document.documentElement.getAttribute('data-mantine-color-scheme') === 'dark';
+      const css = getComputedStyle(el), pick = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+      const gradient = ctx.createLinearGradient(0, 0, COLS * CELL_W, 0);
+      gradient.addColorStop(0, pick('--pi-from', '#2f55ff')); gradient.addColorStop(0.55, pick('--pi-mid', '#2fb7e8')); gradient.addColorStop(1, pick('--pi-to', '#5ff2b0'));
+      const grey = pick('--app-muted', '#8a93a3');
       ctx.clearRect(0, 0, COLS * CELL_W, ROWS * CELL_H);
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
         const ux = ((i - COLS / 2 + 0.5) / (ROWS / 2)) * 0.5, uy = (j - ROWS / 2 + 0.5) / (ROWS / 2);
         const glow = clamp((fbm(ux * 2.6 + t * 0.25, uy * 2.6 - t * 0.55) - 0.32) * 1.6) * 0.42 * (1 - sm(0.55, 1.5, Math.hypot(ux * 0.75, uy)));
         const v = clamp(Math.max(clamp(scene(ux * 0.78, uy * 0.9, t)), glow));
         if (v < 0.05) continue;
-        ctx.fillStyle = `hsl(${14 + 34 * v * v} 95% ${dark ? 32 + 46 * v : 58 - 26 * v}%)`;
+        const hot = v >= HOT;
+        ctx.globalAlpha = hot ? 1 : 0.55;
+        ctx.fillStyle = hot ? gradient : grey;
         ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(v * (RAMP.length - 1) + 0.5))], i * CELL_W, j * CELL_H);
       }
+      ctx.globalAlpha = 1;
     };
     const tick = (ms: number) => {
       if (visible && ms - last > 60) { last = ms; draw(ms / 1000); }
