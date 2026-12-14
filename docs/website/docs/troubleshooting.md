@@ -64,6 +64,7 @@ If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL
 
 | Symptom | Cause and fix |
 |---|---|
+| An MCP call times out | The tool deadline is `limits.mcp_tool_timeout`; retry with a smaller `top_k` or `token_budget`. Raise the client's own timeout too, such as `MCP_TIMEOUT` and `MCP_TOOL_TIMEOUT` in Claude Code |
 | A change does not appear | Wait for `pipeline.sync_interval`, run `POST /cx/v1/admin/sync`, or run `cx reindex` |
 | Space never updates | It may be pinned after a rollback. Run `cx resume <space>` |
 | `connector ... failed for space ...` in the log | Fix the source credentials or path. No new version is activated and nothing is deleted from that source |

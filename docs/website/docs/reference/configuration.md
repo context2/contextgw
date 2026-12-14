@@ -72,6 +72,7 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | `token_rate_per_minute` | `0` | Requests per minute for each token issued here, sliding window; a token's own limit (`cx token --rate`) wins; `0` disables |
 | `tokens_per_day` | `0` | Returned tokens per agent per day; `0` disables |
 | `agent_tokens_per_day` | `{}` | Agent name to its own `tokens_per_day`, over the one above; `0` is no limit. The console's Agents page sets these |
+| `mcp_tool_timeout` | `25` | Seconds an MCP tool may run before the caller gets an error naming the timeout; `0` disables |
 | `cache_ttl` | `0` | Seconds to cache search results, keyed by request and caller grants; any sync or ingest change clears it |
 | `cache_store` | `$VALKEY_URL` | `valkey://` URL that shares the result cache across replicas; unset keeps it in the process. An outage counts as a miss |
 
@@ -80,6 +81,7 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | Key | Default | Meaning |
 |---|---|---|
 | `sync_interval` | `300` | Seconds between background syncs; `0` disables them |
+| `startup_sync` | `background` | `background` serves at once and indexes behind it; `wait` indexes before serving |
 | `embedder` | `auto` | `auto`, a sentence-transformers model id or local folder, or a mapping such as `{type: onnx, model: ...}` or `{type: openai}`. `null` means keyword search only |
 | `reranker` | `auto` | `auto`, `onnx`, `cross-encoder` or a mapping. `null` turns it off |
 | `tokenizer` | `auto` | `auto` (`tiktoken` when installed, else `chars`), `chars` or `tiktoken` |

@@ -95,6 +95,7 @@ def cfg(tmp_path, in_memory):
           else scratch(replace(base, dsn=DSN, qdrant_url=QDRANT))) as isolated:
         yield replace(isolated, jwks=str(keys / "jwks.json"), audit=str(tmp_path / "audit.jsonl"),
                       embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
+                      startup_sync="wait",
                       rate_store=None, cache_store=None,  # in process unless a test opts into Valkey
                       memory_on_flag="store",  # tests opt into rejection
                       console_spaces_file=str(tmp_path / "console.yaml"),  # never the repository's .contextgw

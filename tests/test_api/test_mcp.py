@@ -4,6 +4,8 @@ import json
 import socket
 import threading
 import time
+from contextlib import contextmanager
+from dataclasses import replace
 
 import pytest
 import uvicorn
@@ -13,14 +15,15 @@ from fastmcp.exceptions import ToolError
 
 from contextgw.gateway.main import build_app
 
-TOOLS = {"capabilities", "list_spaces", "search", "fetch_document", "get_related",
-         "graph", "ingest", "delete_document", "remember", "recall", "forget",
-         "test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space",
+READ = {"ask", "capabilities", "list_spaces", "search", "fetch_document", "get_related", "graph", "remember",
+        "recall", "forget"}
+WRITE = {"ingest", "delete_document"}
+ADMIN = {"test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space",
          "update_source"}
 
 
-@pytest.fixture
-def server_url(cfg):
+@contextmanager
+def serving(cfg):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -34,15 +37,36 @@ def server_url(cfg):
     thread.join(5)
 
 
+@pytest.fixture
+def server_url(cfg):
+    with serving(cfg) as url:
+        yield url
+
+
 def mcp(url, headers):
     return Client(StreamableHttpTransport(url, headers=headers))
 
 
 async def test_tools_are_listed_with_read_only_hints(server_url, auth):
-    async with mcp(server_url, auth("dev-assistant")) as c:
+    async with mcp(server_url, auth("ops-bot", role="admin")) as c:
         tools = {t.name: t for t in await c.list_tools()}
-    assert set(tools) >= TOOLS
+    assert set(tools) >= READ | WRITE | ADMIN
     assert tools["search"].annotations.read_only_hint is True
+
+
+async def test_each_caller_is_offered_only_the_tools_they_can_use(server_url, auth):
+    async with mcp(server_url, auth("random-bot")) as c:
+        reader = {t.name for t in await c.list_tools()}
+    async with mcp(server_url, auth("dev-assistant", groups=["engineering"])) as c:
+        writer = {t.name for t in await c.list_tools()}
+    assert reader >= READ and not reader & (WRITE | ADMIN)
+    assert writer >= READ | WRITE and not writer & ADMIN
+
+
+async def test_ask_returns_cited_context_and_sources(server_url, auth):
+    async with mcp(server_url, auth("dev-assistant", groups=["engineering"])) as c:
+        body = (await c.call_tool("ask", {"question": "roll back a deployment"})).structured_content
+    assert "service-deployment" in {s["document_id"] for s in body["sources"]} and body["context"]
 
 
 async def test_search_over_mcp_matches_rest_semantics(server_url, auth):
@@ -123,3 +147,14 @@ async def test_sources_are_connected_over_mcp_by_admins_only(server_url, auth):
         assert (await c.call_tool("sync_space", {"space_id": "notes"})).structured_content["accepted"] is True
         gone = await c.call_tool("disconnect_source", {"space_id": "notes", "name": "files"})
         assert gone.structured_content["connected"] is False
+
+
+async def test_a_slow_tool_gives_a_timeout_error_instead_of_hanging(cfg, auth, monkeypatch):
+    from contextgw.services.context import Context
+    monkeypatch.setattr(Context, "_search", lambda *a, **k: time.sleep(3))
+    with serving(replace(cfg, mcp_tool_timeout=1)) as url:
+        async with mcp(url, auth("dev-assistant", groups=["engineering"])) as c:
+            started = time.monotonic()
+            with pytest.raises(ToolError, match="took longer"):
+                await c.call_tool("search", {"query": "roll back a deployment"})
+            assert time.monotonic() - started < 2.5

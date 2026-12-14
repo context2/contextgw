@@ -29,10 +29,12 @@ limits:
   tokens_per_day: 0  # returned tokens per agent per day; 0 disables
   agent_tokens_per_day: {}  # agent name to its own tokens_per_day; the console's Agents page sets these
   cache_ttl: 0  # seconds to cache search results; 0 disables
+  mcp_tool_timeout: 25  # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
   cache_store: env:VALKEY_URL  # valkey:// shares the result cache across replicas
 
 pipeline:
   sync_interval: 300  # seconds between background syncs; 0 disables
+  startup_sync: background  # background: serve at once and index behind it | wait: index before serving
   embedder: auto  # auto | a model id or folder | {type: onnx, model: ...} | {type: openai} | null for keyword search only
   reranker: auto  # auto | onnx | cross-encoder | a mapping | null to turn it off
   tokenizer: auto  # auto | chars | tiktoken
