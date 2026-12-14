@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.11] - 2026-12-14
+
+### Fixed
+- The image no longer carries pip's bundled SBOM, which image scanners read as an installed setuptools 70.3.0 with a known vulnerability. setuptools itself was already removed.
+- The CodeQL workflow has the `actions: read` access its analysis step needs.
+
 ## [0.7.10] - 2026-12-14
 
 ### Added
