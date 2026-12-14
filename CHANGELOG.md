@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The empty-state pictures are drawn in grey characters with the hot ones in the gateway's gradient, like the loading flame.
+- The documentation site is brought up to date with the gateway: sign-in and tokens, roles, the console, the CLI, configuration, the REST API and the connectors, with removed features and duplicated text taken out.
+
 ## [0.7.8] - 2026-12-14
 
 ### Changed

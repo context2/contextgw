@@ -8,7 +8,7 @@ The REST binding is served under `/cx/v1`. The running gateway describes it with
 
 ## Conventions
 
-- **Authentication:** `Authorization: Bearer <JWT>` on every call, except `health`, the OpenAPI document and the
+- **Authentication:** `Authorization: Bearer <token>` (an opaque `cx_...` token or a JWT) on every call, except `health`, the OpenAPI document and the
   signed webhook.
 - **Content type:** JSON. Errors are `application/problem+json`; see [Flags and errors](./flags-and-errors.md).
 - **Request id:** most responses carry `request_id` in the body (`health` and `usage` do not). `augment` and the chat
@@ -154,8 +154,8 @@ Queries are limited to tables from CSV documents the caller may read, and are ab
 
 ## Spaces and sources
 
-With the console on, admins and tokens with the `cx:spaces` or `cx:*` permission create spaces and connect sources.
-A token that is not an admin's changes only spaces it may write to.
+With the console on, admins, developers and tokens with the `cx:spaces` or `cx:*` scope create spaces and connect sources.
+Anyone but an admin changes only spaces they may write to, and whoever creates a space may write it.
 
 | Method | Path | Body |
 |---|---|---|
@@ -169,7 +169,7 @@ A token that is not an admin's changes only spaces it may write to.
 
 ## Admin
 
-These need a grant listed in [`admin`](./configuration.md#admin).
+These need the caller's role to hold the permission: `admin` for the audit log, and a developer for the spaces they may write (status, sync and versions). A token limited away from `cx:admin` is refused.
 
 | Method | Path | Parameters |
 |---|---|---|
@@ -192,38 +192,53 @@ replaces the token and must be one of:
 
 ## Console API
 
-Served under `/cx/v1/admin/console` unless `console.enabled` is `false`. Every endpoint needs an admin grant. These
+Served under `/cx/v1/admin/console` unless `console.enabled` is `false`. Each endpoint needs a role that holds its permission: `admin`, `developer` or `member`, most to least powerful (see the [web console](../administrator/console.md)). These
 endpoints support the web console and are not part of CXI. The OpenAPI document of a running gateway lists their
 request bodies.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/events` | Server-sent events; `changed` follows writes and syncs |
-| GET | `/modules` | Plugins and optional modules |
-| POST | `/modules/install` | Install a module (`extra`, `version`); needs `console.allow_install` |
+| GET | `/modules` | Plugins and marketplace modules |
+| POST | `/modules/install`, `/modules/update`, `/modules/uninstall` | Manage a module (`extra`, and for install `version`); needs `console.allow_install` |
 | POST | `/explain` | Why a caller can read a document or not (`document_id`, `subject`, `groups`, `act`) |
 | GET, PUT | `/models` | Model and language model settings |
 | POST | `/restart` | Restart the server |
-| GET | `/connect` | Whether tokens can be issued here, issuer and audience |
+| GET | `/connect` | Whether tokens can be issued here, issuer, audience and groups to suggest |
 | GET | `/grants` | Grants to suggest when editing access |
-| GET, POST | `/tokens` | List issued tokens, or issue one (`subject`, `groups`, `act`, `ttl_hours`: 168, up to 8760, 0 never expires; `rate_per_minute` limits the token) |
+| GET, POST | `/tokens` | List issued tokens, or issue one (`subject`, `groups`, `act`, `scopes`, `ttl_hours`: 168, up to 8760, 0 never expires; `rate_per_minute` limits the token) |
 | POST | `/tokens/{token_id}/revoke` | Revoke a token |
 | POST | `/tokens/{token_id}/renew` | Issue a replacement and revoke the old one |
 | GET, PUT | `/guardrails` | Read or replace the guardrail chain |
 | PUT | `/guardrails/settings` | Identity, authorization and request limits |
-| POST | `/guardrails/try` | Run sample text through the chain |
+| POST | `/guardrails/templates` | Save a chain as a template |
+| DELETE | `/guardrails/templates/{template_id}` | Delete a template |
+| GET | `/connector-types` | Connector types and their settings |
 | POST | `/spaces` | Create a space |
 | GET, PUT, DELETE | `/spaces/{space_id}` | Read, change or delete a space |
+| GET, PUT | `/spaces/{space_id}/people` | Who may read and write a space |
 | GET | `/spaces-removed` | Spaces from `values.yaml` that were deleted |
 | POST | `/spaces/{space_id}/reset` | Return a space to what `values.yaml` says |
 | GET, POST, DELETE | `/spaces/{space_id}/files` | List, upload or delete (`path`) uploaded files |
+| GET | `/spaces/{space_id}/files/download` | Download an uploaded file |
 | POST | `/spaces/{space_id}/folders` | Create an upload folder |
 | GET, DELETE | `/spaces/{space_id}/documents/{document_id}` | Read a document, or remove an uploaded or pushed one |
+| GET | `/dependencies` | What the gateway depends on and its state |
 | POST | `/sources/test` | Try a source without saving it |
 | GET, PUT | `/runtime` | Runtime settings |
 | POST | `/sync` | Sync one space or all (`space_id`, `force`) |
 | GET | `/agents` | Agents seen, their usage and memories |
-| POST | `/memories/forget` | Forget by `memory_id`, or by `agent` and optionally `user` |
+| POST | `/agents/access` | Change an agent's groups and permissions |
+| PUT | `/agents/space`, `/agents/grant`, `/agents/limit` | Change an agent's spaces, grants and limits |
+| GET | `/agents/{agent}/history` | An agent's recent activity |
+| POST | `/memories/pin`, `/memories/forget` | Pin a memory, or forget by `memory_id`, or by `agent` and optionally `user` |
+| GET | `/traces`, `/traces/{trace_id}` | Recent request traces |
+| GET | `/oauth/apps` | Apps registered through OAuth |
+| DELETE | `/oauth/apps/{app_id}` | Remove an app and end its tokens |
+| GET | `/users` | People who signed in |
+| POST | `/users/action` | Change a person's role or status |
+| GET | `/playground` | What the Playground can run |
+| POST | `/playground/search`, `/playground/ask` | Search or ask as an agent |
 | POST | `/evaluate` | Run the golden set (`k`, `mode`) |
 | POST | `/conformance` | Run the conformance kit against this gateway |
 
@@ -232,6 +247,22 @@ Tokens can be issued, revoked and renewed only when `identity.jwks` is a local f
 :::danger
 Deleting a space removes every document in it. Deleting uploaded files removes them from disk.
 :::
+
+### Your own access
+
+These serve every signed-in person, whatever their role, with the console's session cookie.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/cx/v1/me` | Who you are, your role, groups and the spaces you read |
+| GET | `/cx/v1/me/playground` | What your Playground can use |
+| POST | `/cx/v1/me/ask` | Ask a question as yourself |
+| GET, POST | `/cx/v1/me/tokens` | List or issue your personal tokens |
+| DELETE | `/cx/v1/me/tokens/{token_id}` | Revoke a personal token |
+| GET, DELETE | `/cx/v1/me/sessions` | List your sessions, or end the others |
+| DELETE | `/cx/v1/me/sessions/{session_id}` | End one session |
+| GET | `/cx/v1/me/apps` | Apps you allowed |
+| DELETE | `/cx/v1/me/apps/{app_id}` | Remove an app, ending its tokens |
 
 ## Outside /cx/v1
 
@@ -242,7 +273,16 @@ Deleting a space removes every document in it. Deleting uploaded files removes t
 | POST | `/v1/chat/completions` | bearer | Chat passthrough; needs `llm.upstream` |
 | GET | `/.well-known/context-provider` | public | Discovery |
 | GET | `/.well-known/agent-card.json` | public | A2A agent card |
+| GET | `/.well-known/jwks.json` | public | The gateway's public signing keys |
 | GET | `/.well-known/oauth-protected-resource` | public | RFC 9728 metadata, also at `/.well-known/oauth-protected-resource/mcp` |
-| GET | `/console/` | public files | The web console; its API calls need an admin token |
+| GET | `/.well-known/oauth-authorization-server` | public | RFC 8414 metadata, with the console on |
+| POST | `/oauth/register` | public | Dynamic client registration (RFC 7591) |
+| POST | `/oauth/device_authorization` | public | Device authorization (RFC 8628), used by `cx login` |
+| POST | `/oauth/token` | client id | Authorization code with PKCE, refresh token and device code grants |
+| POST | `/oauth/revoke` | client id | Revoke a token |
+| GET | `/console/` | public files | The web console; its API calls need a signed-in person or a token |
+| GET | `/console/login`, `/console/callback` | public | Single sign-on, when `identity.sso` is set |
+
+The OAuth server is for MCP clients and apps; it is served while the console is enabled. People sign in through single sign-on and allow each app on a consent screen. Access tokens last one hour and refresh tokens 30 days. Without a `scope` an app gets `cx:search` only.
 
 See [MCP](../userguide/mcp.md), [A2A](../userguide/a2a.md) and [AI gateways](../userguide/ai-gateways.md).

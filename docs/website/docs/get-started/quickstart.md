@@ -51,7 +51,7 @@ The repository's `values.yaml` defines three spaces: `engineering`, `company` an
 
 `reindex` prints `indexed N chunks` and exits. `serve` listens on port 8080 on all interfaces. To listen only locally, run `.venv/bin/cx serve --host 127.0.0.1`.
 
-The first run also creates a development signing key and key set in `.cx/`.
+The first run also creates the gateway's signing keys in `.contextgw/`.
 
 ## 4. Check health
 
@@ -64,7 +64,7 @@ curl -s localhost:8080/cx/v1/health
 Expected result:
 
 ```json
-{"status":"ok","version":"0.1.0","components":{"store":"postgres+qdrant","postgres":"ok","qdrant":"ok"}}
+{"status":"ok","version":"0.7.8","components":{"store":"postgres+qdrant","postgres":"ok","qdrant":"ok", ...}}
 ```
 
 ## 5. Get a token and search
@@ -110,16 +110,18 @@ make console
 .venv/bin/cx serve
 ```
 
-In another terminal, print an admin token:
+In another terminal, print a link that signs you in once (it works for five minutes):
 
 ```bash
-.venv/bin/cx token me --role admin
+.venv/bin/cx console-link
 ```
 
-The token is an admin because of `--role admin`. Sign in to the console with the link `cx console-link` prints, or with single sign-on.
+For the admin API, `cx token me --role admin` prints an admin token.
+
+People normally sign in with [single sign-on](../administrator/console.md#sign-in). The link is for the first install.
 
 :::note
-The role `admin` opens the console and the admin API. It does not grant access to spaces in search.
+The role `admin` opens every console page and the admin API. It does not grant access to spaces in search.
 :::
 
 ## Next steps

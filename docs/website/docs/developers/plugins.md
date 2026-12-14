@@ -19,7 +19,7 @@ Your class needs no registration. It only has to be importable by the Python env
 The registry in `src/core/plugins.py`:
 
 1. Takes `type` from the spec. The other keys become constructor keyword arguments.
-2. Looks the name up among the built-ins for that kind. Otherwise the name must be `module:Class`.
+2. Looks the name up among the built-ins for that kind, then among the entry points of the `contextgw.plugins` group (named `<kind>.<name>`). Otherwise the name must be `module:Class`.
 3. Imports the class and creates it. For `policy`, `memory`, `contextualizer`, `extractor`, `summarizer` and
    `rewriter` plugins, a constructor that declares a `cfg` parameter also receives the loaded configuration.
 
@@ -37,7 +37,7 @@ The registry in `src/core/plugins.py`:
 | `summarizer` | `pipeline.summarizer` | `llm` |
 | `rewriter` | `pipeline.rewriter` | `conversation`, `llm` |
 | `guardrail` | `pipeline.guardrails`, `spaces.<id>.guardrails` | `secrets-redaction`, `pii-redaction`, `prompt-injection-scan`, `presidio-pii`, `network-pii`, `invisible-text`, `markup-sanitizer`, `exfiltration-links`, `denylist`, `injection-classifier`, `safety-classifier`, `remote` |
-| `embedder` | `pipeline.embedder` | `onnx`, `sentence-transformers` |
+| `embedder` | `pipeline.embedder` | `onnx`, `sentence-transformers`, `openai` |
 | `reranker` | `pipeline.reranker` | `onnx`, `cross-encoder` |
 | `tokenizer` | `pipeline.tokenizer` | `chars`, `tiktoken` |
 | `policy` | `policy` | `grants`, `opa` |

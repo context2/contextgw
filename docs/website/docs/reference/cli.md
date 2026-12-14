@@ -34,10 +34,23 @@ outbound TLS.
 | [`snapshot`](#versions-snapshot-rollback-resume) | Keep a space's current content as a labelled version |
 | [`rollback`](#versions-snapshot-rollback-resume) | Serve an earlier version again |
 | [`resume`](#versions-snapshot-rollback-resume) | Let syncs update a rolled-back space again |
+| [`check`](#check) | Validate the configuration and exit |
 | [`token`](#token) | Mint a development token |
+| [`console-link`](#console-link) | Print a single-use link that signs an admin in to the console |
+| [`keys`](#keys) | List, rotate and retire the signing keys |
+| [`login`](#login-logout-whoami), `logout`, `whoami` | Sign in to a gateway from the command line |
+| [`audit-verify`](#audit-verify) | Check the audit log's hash chain |
 | [`store check`](#store-check) | Compare Qdrant with PostgreSQL, and repair them |
 | [`module`](#module) | List, install, update and uninstall marketplace modules |
 | [`conformance`](#conformance) | Check a context provider over HTTP |
+
+## check
+
+```bash
+cx check
+```
+
+Loads the configuration and prints `configuration ok`, or the error with exit status 1. Deploys run it before replacing a running gateway.
 
 ## serve
 
@@ -104,7 +117,7 @@ cx train [--base MODEL] [--out DIR] [--epochs N] [--batch-size N] [--golden FILE
 | Option | Default | Meaning |
 |---|---|---|
 | `--base` | `sentence-transformers/all-MiniLM-L6-v2` | Model to start from |
-| `--out` | `models/cx-embedder` | Folder for the fine-tuned model |
+| `--out` | `models/contextgw-embedder` | Folder for the fine-tuned model |
 | `--epochs` | `1` | Training epochs |
 | `--batch-size` | `16` | Batch size |
 | `--golden` | `pipeline.golden` | Golden set used for the comparison |
@@ -121,8 +134,8 @@ embeds the documents again.
 
 ```bash
 pip install -e ".[train,quality]"
-cx train --out models/cx-embedder --epochs 3
-# set pipeline.embedder: ./models/cx-embedder, then gate the change:
+cx train --out models/contextgw-embedder --epochs 3
+# set pipeline.embedder: ./models/contextgw-embedder, then gate the change:
 cx eval --min-recall 0.9 --min-mrr 0.8
 ```
 
@@ -153,7 +166,7 @@ cx resume engineering
 ## token
 
 ```bash
-cx token SUB [--group NAME]... [--act USER] [--scope SCOPE]... [--ttl SECONDS]
+cx token SUB [--group NAME]... [--act USER] [--scope SCOPE]... [--ttl SECONDS] [--rate N] [--role admin] [--jwt]
 ```
 
 | Argument or option | Default | Meaning |
@@ -161,16 +174,55 @@ cx token SUB [--group NAME]... [--act USER] [--scope SCOPE]... [--ttl SECONDS]
 | `SUB` | required | Who the token is for, for example `dev-assistant` |
 | `--group` | none | A group the token belongs to; repeat for more |
 | `--act` | none | The end user the agent acts for |
+| `--scope` | none | `cx:search`, `cx:read`, `cx:write`, `cx:spaces`, `cx:admin` or `cx:*`; repeat for more |
 | `--ttl` | `3600` | Lifetime in seconds |
+| `--rate` | none | This token's requests per minute |
+| `--role` | none | `admin`: may use the admin API and the console |
+| `--jwt` | off | Print a signed JWT instead of a short opaque `cx_...` token |
 
-Prints a token signed with the local key set. It works only when `identity.jwks` is a local file. With an identity
-provider, issue tokens there.
+Works only when `identity.jwks` is a local file. With an identity provider, issue tokens there.
 
 ```bash
 cx token me --role admin                      # sign in to the console
 cx token dev-assistant --group engineering      # an agent in a group
 cx token dev-assistant --act alice              # an agent acting for a user
 ```
+
+## console-link
+
+```bash
+cx console-link [--name NAME] [--ttl SECONDS]
+```
+
+Prints a single-use URL that signs one admin in to the console, for the first install or when single sign-on is down. `--name` (default `admin`) is who it signs in, as shown in the audit log. `--ttl` (default `300`) is how many seconds the link can be used.
+
+## keys
+
+```bash
+cx keys list
+cx keys rotate
+cx keys retire KID [--force]
+```
+
+Manage the local signing key set (`identity.jwks`). `list` shows the keys, newest first, with their age and which one signs. `rotate` adds a key and signs with it from now on; earlier tokens verify until their key is retired. `retire` removes a key and refuses while live tokens were signed with it, unless `--force`. Rotations and retirements go in the audit log.
+
+## login, logout, whoami
+
+```bash
+cx login [--server URL]
+cx logout [--server URL]
+cx whoami [--server URL]
+```
+
+`login` signs in with a device code: it shows a code to approve in the browser and keeps the tokens in `~/.config/contextgw/credentials.json` (under `$XDG_CONFIG_HOME` when set). `logout` forgets the sign-in and revokes it at the gateway. `whoami` prints who the gateway says you are, your groups and spaces. `--server` defaults to `CX_SERVER`, else `identity.resource`, else `http://localhost:8080`.
+
+## audit-verify
+
+```bash
+cx audit-verify
+```
+
+Checks the audit log's hash chain. Prints the number of lines verified, or the line where the chain breaks, and exits with status 1 when a line was changed, removed or reordered.
 
 ## store check
 
@@ -192,9 +244,9 @@ cx module update NAME
 cx module uninstall NAME
 ```
 
-| Option | Environment | Default |
-|---|---|---|
-| `--version` | | The newest version whose `requires_contextgw` fits this gateway |
+| Option | Default |
+|---|---|
+| `--version` | The newest version whose `requires_contextgw` fits this gateway |
 
 `list` shows each module's installed version, the newest that fits, and where the configuration uses it. `install`, `update` and `uninstall` print the result as JSON and exit with status 1 and the reason when refused: no marketplace, a bad signature or sha256, a lock for other platforms, a shared dependency at another version that breaks it (checked with `pip check` and undone), or, for `uninstall`, a module still in use. See [Optional modules](../installation/optional-modules.md).
 

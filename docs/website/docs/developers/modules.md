@@ -6,7 +6,7 @@ Everything optional in Context Gateway is a marketplace module. This page covers
 
 ## How a module is described
 
-`modules/marketplace.toml` is the one description of every module. cx reads it to know each plugin's module, the console and the website catalogue read it for titles, and `make modules` builds from it.
+`modules/marketplace.toml` is the one description of every module. the gateway reads it to know each plugin's module, the console and the website catalogue read it for titles, and `make modules` builds from it.
 
 ```toml
 [modules.sharepoint]
@@ -24,11 +24,11 @@ probe = "onnxruntime"
 ```
 
 - A **code module** gives `provides` as a table of `"kind:name" = "Class"`. Its code is `modules/connectors/<module>.py`, with hyphens in the module name read as underscores, and ships in its wheel.
-- A **feature module** gives `provides` as a list of plugins whose code is in cx, and `probe`, the import that shows its packages are installed. Its requirements are the optional extra of the same name in `pyproject.toml`.
+- A **feature module** gives `provides` as a list of plugins whose code is in the core, and `probe`, the import that shows its packages are installed. Its requirements are the optional extra of the same name in `pyproject.toml`.
 
 ## Write a connector
 
-Connectors are built in, so a new one is part of cx and needs no module.
+Connectors are built in, so a new one is part of the gateway and needs no module.
 
 1. Write `modules/connectors/<name>.py` with a class that has a `name` and a `list_changes()` that yields `SourceDocument`s. Build on the SDK below.
 2. Register it in `CONNECTORS` in `src/core/plugins.py`: its type name, the file, and the class.
@@ -64,8 +64,8 @@ python scripts/modules.py check    # build without recording: fails when content
 
 Builds are reproducible. Every module version's sha256 is recorded in `modules/marketplace-builds.json`, and the tests build every module and compare: changing a module's code, requirements, title or description without bumping its version fails the tests. This catches a forgotten bump, so a module changed in an image always has a new version.
 
-`make package-check`, also run in CI, builds the `cx` wheel and fails if it ships any module code, if the core install grows past its size or package budget, or if a connector loads without its module.
+`make package-check`, also run in CI, builds the `contextgw` wheel and fails if it ships any module code, if the core install grows past its size or package budget, or if a connector loads without its module.
 
 ## Bundle
 
-The image's build runs `python scripts/modules.py bundle /marketplace`: every module is built, its dependencies are resolved together with cx's own for each platform in `marketplace.toml` and pinned at exact versions with the sha256 of every file PyPI has for them, and the result is written with an `index.json` into the image. Lock platforms are `[[defaults.platforms]]` entries: a wheel platform tag, a Python version, and the environment marker that selects it. Resolving uses binary wheels only, so a module with no wheel for a listed platform is left out of the image rather than shipped without a lock.
+The image's build runs `python scripts/modules.py bundle /marketplace`: every module is built, its dependencies are resolved together with the gateway's own for each platform in `marketplace.toml` and pinned at exact versions with the sha256 of every file PyPI has for them, and the result is written with an `index.json` into the image. Lock platforms are `[[defaults.platforms]]` entries: a wheel platform tag, a Python version, and the environment marker that selects it. Resolving uses binary wheels only, so a module with no wheel for a listed platform is left out of the image rather than shipped without a lock.

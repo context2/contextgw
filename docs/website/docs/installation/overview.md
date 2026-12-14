@@ -25,7 +25,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 
 ## The image
 
-`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged `0.1.0`, `0.0` and `latest`, for `linux/amd64` and `linux/arm64`.
+`ghcr.io/context2/contextgw:<version>` is one self-contained image, tagged with the version (for example `0.7.8`), the minor (`0.7`) and `latest`, for `linux/amd64` and `linux/arm64`.
 
 - It runs the gateway plus Valkey, NATS, Open Policy Agent and, when `OTLP_ENDPOINT` is set, the OpenTelemetry Collector. Those listen on `127.0.0.1` only and are started by an entrypoint under `tini`. If any process exits, the container exits with its code, so the orchestrator restarts it.
 - It runs as non-root uid 10001 and works with a read-only root filesystem. It writes only to `/data` and `/tmp`.
@@ -33,7 +33,7 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 - `VALKEY_URL=valkey://127.0.0.1:6379`, `NATS_URL=nats://127.0.0.1:4222` and `OPA_URL=http://127.0.0.1:8181/v1/data/contextgw/allow` are set. Override each to use an external service.
 - The policies from `deploy/opa` are at `/etc/contextgw/opa`. Mount your own over it to change them.
 - The configuration is `/app/values.yaml`. Mount your own over it, or mount it elsewhere and set `GATEWAY_VALUES` to it, or set `GATEWAY_VALUES` to the text of the file itself. See [Your own values.yaml](#your-own-valuesyaml).
-- `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, development keys, installed modules (`/data/python`) and model caches.
+- `DATA_DIR=/data`. It holds files only: uploads, the audit log, console settings, signing keys, installed modules (`/data/python`) and model caches.
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
@@ -43,7 +43,7 @@ docker run -d --name contextgw -p 8080:8080 \
   -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
   -e BLOB_ACCESS_KEY=*** \
   -e BLOB_SECRET_KEY=*** \
-  ghcr.io/context2/contextgw:0.1.0
+  ghcr.io/context2/contextgw:latest
 ```
 
 To listen on another port, set `PORT` and publish that port: `-e PORT=80 -p 80:80`. Docker lets the image's unprivileged user bind any port inside the container.
@@ -67,13 +67,13 @@ Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answ
 
 ## Your own values.yaml
 
-The image's `values.yaml` sets only the development identity, `admin` and the sample spaces. To use your own, mount it over it:
+The image's `values.yaml` sets only the sample spaces. To use your own, mount it over it:
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN=... -e QDRANT_URL=... -e QDRANT_API_KEY=... \
   -v "$PWD/values.yaml:/app/values.yaml:ro" \
-  ghcr.io/context2/contextgw:0.1.0
+  ghcr.io/context2/contextgw:latest
 ```
 
 Or mount it elsewhere and set `GATEWAY_VALUES`: `-v "$PWD/values.yaml:/config/values.yaml:ro" -e GATEWAY_VALUES=/config/values.yaml`.
@@ -96,13 +96,13 @@ In the bucket:
 
 ```text
 contextgw/
-  data/      uploads, the audit log, console settings and development keys
+  data/      uploads, the audit log, console settings and signing keys
   modules/   modules installed from the console
 ```
 
 At start, the container copies `contextgw/` into `/data`, then copies each change back within five seconds and once
 more when it stops. Model caches stay local and download again on a new container. Keep the bucket private: it
-holds your documents and, with the default identity, the keys that sign tokens.
+holds your documents and the keys that sign tokens.
 
 Run one replica per bucket. Replicas sharing a bucket overwrite each other's files, such as the audit log.
 
@@ -114,8 +114,8 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 
 ## Before production
 
-- The gateway signs its own tokens, and anyone who can read its key set can mint them. Keep the key in a secret and share it between replicas. See [Identity](../administrator/identity-provider.md).
+- The gateway signs its own tokens, and anyone who can read its key set can mint them. Keep the key in a secret and share it between replicas. Set up [single sign-on](../administrator/console.md#sign-in) for people. See [Identity](../administrator/identity-provider.md).
 - Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
-Context Gateway is at version 0.1.0. APIs and configuration may change before 1.0.
+Context Gateway is before 1.0, so APIs and configuration may change.

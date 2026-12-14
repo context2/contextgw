@@ -13,18 +13,9 @@ spaces:
     write: [group:engineering]                       # who may ingest or delete
 ```
 
-A grant is `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `"*"`. See [claim mapping](identity-provider.md#token-requirements). Write access also requires read access.
+A grant is `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `"*"`. See [claim mapping](../core-concepts/identity-and-access.md#claims-and-grants). Write access also requires read access.
 
-### Delegation
-
-An agent acting for a user must pass two checks:
-
-| Check | Satisfied by |
-|---|---|
-| The agent's | `agent:<name>` or `"*"` |
-| The user's | `user:<name>`, the token's groups and roles, or `"*"` |
-
-An agent acting alone is matched by its own name, the token's groups and roles, or `"*"`.
+An agent acting for a user must pass both its own check and the user's; see [Delegation](../core-concepts/identity-and-access.md#delegation-is-an-intersection).
 
 ## Document access lists
 
@@ -32,7 +23,7 @@ Front-matter `acl.read`, a pushed `acl`, Confluence page restrictions or a conne
 
 Unknown and forbidden spaces get the same answer. Unreadable documents are `not_found`. Grant changes in `values.yaml` take effect on restart, console changes at once, and document ACL changes on the next sync.
 
-The console suggests grants already used by spaces and admins, plus agents and users seen calling (`GET /cx/v1/admin/console/grants`). Admins using the console's space and document views see every document.
+The console suggests grants already used by spaces and admins, plus agents and users seen calling (`GET /cx/v1/admin/console/grants`). Admins see every space and document; what they reach only as admins is flagged `admin_override` and audited.
 
 ## Open Policy Agent
 
@@ -73,11 +64,11 @@ default allow := false
 
 allow if not denied
 
-denied if input.agent in object.get(data, ["cx", "blocked_agents"], [])
+denied if input.agent in data.contextgw.blocked_agents
 
 denied if {
 	input.action == "write"
-	input.space in object.get(data, ["cx", "read_only_spaces"], [])
+	input.space in data.contextgw.read_only_spaces
 }
 ```
 

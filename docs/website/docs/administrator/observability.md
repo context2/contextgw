@@ -9,7 +9,7 @@ curl -s localhost:8080/cx/v1/health
 ```
 
 ```json
-{"status": "ok", "version": "0.1.0", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
+{"status": "ok", "version": "0.7.8", "components": {"store": "postgres+qdrant", "postgres": "ok", "qdrant": "ok", "events": "connected"}}
 ```
 
 No token is needed. `postgres` and `qdrant` report each database. `events` appears when NATS is configured. Optional components report their state (for example `events: connecting` or `connected`).
@@ -44,11 +44,11 @@ PostgreSQL is the source of truth. `stray` points belong to no row and are delet
 curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-Per space: `document_count`, `last_updated`, active `version`, `pinned` and `last_sync` (`synced_at`, `chunks_written`, `failed_connectors`, `unparsed`, `version`, and `quarantined` if any). Also memory counts per owner. Admins are those holding an [`admin` grant](identity-provider.md#admins).
+Per space: `document_count`, `last_updated`, active `version`, `pinned` and `last_sync` (`synced_at`, `chunks_written`, `failed_connectors`, `unparsed`, `version`, and `quarantined` if any). Also memory counts per owner. Admin only.
 
 ## Audit log
 
-Every operation, including denials, appends one JSON line to `storage.audit` (default `.cx/audit.jsonl`, in the data directory):
+Every operation, including denials, appends one JSON line to `storage.audit` (default `.contextgw/audit.jsonl`, in the data directory):
 
 ```json
 {"ts": "2026-11-18T06:00:00.123+00:00", "request_id": "req_0123456789ab", "agent": "dev-assistant",
@@ -77,9 +77,9 @@ telemetry:
   otlp_endpoint: env:OTLP_ENDPOINT    # for example http://localhost:4318
 ```
 
-- Spans are named `cx.<operation>`, with `agent`, `user` and `request_id`, and join the caller's W3C `traceparent`.
-- Each audit record carries `trace_id` and `span_id`, and is also exported as an OTel log event, `cx.audit`.
-- Traces go to `/v1/traces` and logs to `/v1/logs`. The service name is `cx`.
+- Spans are named `contextgw.<operation>`, with `agent`, `user` and `request_id`, and join the caller's W3C `traceparent`.
+- Each audit record carries `trace_id` and `span_id`, and is also exported as an OTel log event, `contextgw.audit`.
+- Traces go to `/v1/traces` and logs to `/v1/logs`. The service name is `contextgw`.
 - OpenTelemetry is part of the base install.
 
 ## Traces in the console
@@ -94,7 +94,7 @@ The console's **Traces** page (Observability) lists the requests this gateway ha
 
 The image carries the OpenTelemetry Collector. When `OTLP_ENDPOINT` is set, the entrypoint starts it on `127.0.0.1:4318`, points the gateway at it, and the collector batches and forwards traces and audit events to `OTLP_ENDPOINT`. Unset, the collector does not run and traces stay in the console. Its configuration is `/etc/contextgw/otel/collector.yaml`; mount your own over it to add backends, headers or sampling.
 
-To send the audit trail to your own system, point `OTLP_ENDPOINT` at your collector and route the `cx.audit` log events there.
+To send the audit trail to your own system, point `OTLP_ENDPOINT` at your collector and route the `contextgw.audit` log events there.
 
 On Kubernetes:
 

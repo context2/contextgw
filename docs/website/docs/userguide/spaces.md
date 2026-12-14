@@ -64,15 +64,15 @@ Repeat `space` for several spaces, or omit it for all. Links to documents you ca
 
 ## Manage spaces in the console
 
-With the [console](../administrator/console.md) enabled, admins can create and edit spaces and their data sources (upload, folder, GitHub, Confluence or any JSON API), each with a connection test.
+With the [console](../administrator/console.md) enabled, a developer or admin can create and edit spaces and connect any built-in [connector](connectors.md) (or upload files), each with a connection test. Whoever creates a space may write it; deleting a space stays with admins. Add connectors from the space once it exists. A People tab gives a named person reader or editor access without typing grants.
 
 - A new space id is 1 to 40 characters: lowercase letters, digits and `-`, starting with a letter or digit. `_memory` and `_versions` are reserved.
-- Changes are saved to `console.spaces_file`, loaded at startup, applied at once and synced in the background. `values.yaml` is never rewritten.
+- Changes are saved by the gateway, applied at once and synced in the background. `values.yaml` is never rewritten.
 - A space from `values.yaml` can be edited too. The change is saved as an override. Its own sources are kept or disconnected by position, so their credentials never pass through the console.
 - `POST /cx/v1/admin/console/spaces/{id}/reset` returns such a space to exactly what `values.yaml` says.
 - Disconnecting a source removes the documents it brought in.
 - Deleting a space removes its documents. A deleted `values.yaml` space stays deleted across restarts. The Spaces page offers to restore it (`GET /cx/v1/admin/console/spaces-removed` lists them).
-- Tokens and auth headers are accepted only as `env:NAME` references. Folders must be inside `console.files_root`.
+- Tokens and auth headers are accepted only as `env:NAME` references. Folders must be inside the folder the gateway runs from.
 - Chunk size (`chunk_size`, 200 to 20000 characters) and overlap (`chunk_overlap`, 0 to 5000) are set with the space's chunking.
 - `trust` can be set only in `values.yaml`.
 

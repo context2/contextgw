@@ -12,6 +12,7 @@ limits:
   user_rate_per_minute: 0    # per user across agents; 0 disables
   rate_store: env:VALKEY_URL   # shared counters; unset: this process
   tokens_per_day: 0          # per agent, counting returned tokens; 0 disables
+  token_rate_per_minute: 0   # per token issued here; a token's own limit wins; 0 disables
   cache_ttl: 0               # seconds to cache search results per caller; 0 disables
   cache_store: env:VALKEY_URL  # shared cache; unset: this process
 ```
@@ -59,6 +60,6 @@ With `cache_store` set (`values.yaml` uses `env:VALKEY_URL`), results are cached
 
 ## Change at runtime
 
-In the console, the Guardrails page edits `rate_per_minute`, `tokens_per_day` and `rate_store`; the Runtime page edits result limits and `cache_ttl`. `user_rate_per_minute` is set in `values.yaml` only. Saved settings replace the starting ones at startup. See [Console](console.md).
+In the console, the Request Limits layer of the Guardrails page edits `rate_per_minute`, `tokens_per_day` and `rate_store`; the Runtime page edits result limits and `cache_ttl`; an agent's page sets its own limits. `user_rate_per_minute` and `token_rate_per_minute` are set in `values.yaml` only. Saved settings replace the starting ones at startup. See [Console](console.md).
 
 A gateway in front can add coarse rate limits; the bundled [Kong](../userguide/ai-gateways.md) configuration allows 120 requests a minute.

@@ -67,7 +67,8 @@ See [Flags and errors](../reference/flags-and-errors.md).
 | Concern | Standard |
 |---|---|
 | Errors | RFC 9457 problem details |
-| Authentication | JWT and JWKS (RFC 7519, 7517), OpenID Connect Discovery or RFC 8414; delegation uses RFC 8693 `act` |
+| Authentication | Tokens the gateway issues: opaque `cx_` tokens or signed JWTs (RFC 7519), keys at `/.well-known/jwks.json` (RFC 7517); delegation uses RFC 8693 `act` |
+| OAuth for apps | OAuth 2.1 authorization server: metadata (RFC 8414), dynamic registration (RFC 7591), PKCE, revocation (RFC 7009), device authorization (RFC 8628) |
 | Auth challenges | RFC 6750 Bearer challenge; RFC 9728 metadata at `/.well-known/oauth-protected-resource` |
 | Rate limits | `Retry-After` (RFC 9110) |
 | Tracing | W3C Trace Context: spans join the caller's `traceparent` |

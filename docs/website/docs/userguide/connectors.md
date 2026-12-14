@@ -133,7 +133,7 @@ Use `acl: {read: [group:name]}` on a connector to narrow it.
 
 ## Source permissions
 
-`confluence`, `sharepoint`, `google-drive` and `zendesk` copy who may read each document from the source. A grant is kept only if it can be expressed as a cx grant (`group:<name>`, `user:<id>` or `*`). When none of a document's permissions can be mapped, the document is skipped and a warning is logged. It is never indexed as readable by everyone in the space. Copied permissions are as fresh as the last sync, so use a short `sync_interval` or a [webhook](#re-sync-on-a-webhook) for sources whose sharing changes often.
+`confluence`, `sharepoint`, `onedrive`, `google-drive` and `zendesk` copy who may read each document from the source. A grant is kept only if it can be expressed as a cx grant (`group:<name>`, `user:<id>` or `*`). When none of a document's permissions can be mapped, the document is skipped and a warning is logged. It is never indexed as readable by everyone in the space. Copied permissions are as fresh as the last sync, so use a short `sync_interval` or a [webhook](#re-sync-on-a-webhook) for sources whose sharing changes often.
 
 The space's own grants still apply on top: a caller needs the space grant and one of the document's grants.
 
@@ -247,7 +247,7 @@ Each issue, pull request and discussion is one Markdown document with its commen
 
 ## Uploads
 
-Connect an Upload source (`{type: upload}`) to a space in the console. Each such space gets a folder under `console.uploads_dir`, indexed under the source name `upload`.
+Connect an Upload source (`{type: upload}`) to a space in the console. Each such space gets its own folder on the gateway, indexed under the source name `upload`.
 
 - Accepted: `.md`, `.markdown`, `.txt`, `.csv`, `.html`, `.htm`, `.pdf`, `.docx`. PDF and Word need the `documents` or `docling` module.
 - Up to 20 files per request, 10 MB each. A file with the same name is replaced.
@@ -318,7 +318,7 @@ The connection retries in the background. Search keeps working while NATS is dow
 ## More connectors
 
 These connectors read from one service each. They are built in and take the same `acl` option as the others, and
-none copies the source's own permissions: every document is readable by the space's readers, or by the grants in
+none but `onedrive` copies the source's own permissions: every document is readable by the space's readers, or by the grants in
 `acl`. They were tested against recorded answers, not against the live services, so try one against a small source
 before you rely on it. Write secrets as `env:NAME` references.
 

@@ -8,7 +8,7 @@ import { plugins } from '@site/src/data/plugins';
 import styles from './index.module.css';
 
 const STEPS = [
-  ['Install', 'Run the gateway with Docker or from source.', '/docs/installation/overview', 'files'],
+  ['Install', 'Run the gateway with Docker, Kubernetes or from source.', '/docs/installation/overview', 'files'],
   ['Create a space', 'Point it at documents and say who may read them.', '/docs/get-started/first-space', 'upload'],
   ['Connect an agent', 'Over MCP, REST, A2A or your AI gateway.', '/docs/get-started/connect-an-agent', 'mcp'],
 ];

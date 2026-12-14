@@ -10,9 +10,12 @@ Context Gateway reads the variables below itself. Anything else comes in through
 | Variable | Default | Meaning |
 |---|---|---|
 | `GATEWAY_VALUES` | `./values.yaml` if present | Configuration file, same as `-c`, or the text of `values.yaml` itself. In the image, `/app/values.yaml`. The containerd deploy sets it from the repository variable of the same name |
-| `DATA_DIR` | `./.cx` beside the config file | Where paths under `.cx/` in `values.yaml` resolve. `/data` in the image |
+| `DATA_DIR` | `./.contextgw` beside the config file | Where paths under `.contextgw/` in `values.yaml` resolve. `/data` in the image |
 | `HOST` | `0.0.0.0` | Listen address of `cx serve` |
 | `PORT` | `8080` | Listen port of `cx serve`. With the image, set it and publish the same port: `-e PORT=80 -p 80:80` |
+| `CX_SERVER` | `identity.resource`, else `http://localhost:8080` | Gateway URL for `cx login`, `cx logout` and `cx whoami` |
+| `XDG_CONFIG_HOME` | `~/.config` | Where `cx login` keeps its credentials, under `contextgw/credentials.json` |
+| `AUDIT_KEY` | none | Keys the audit log's hash chain, so someone who can write the file cannot recompute it. See [Observability](../administrator/observability.md) |
 | `GATEWAY_TOKEN` | none | Token for `cx conformance` |
 | `GATEWAY_RESTRICTED_TOKEN` | none | Narrower token for the isolation checks of `cx conformance` |
 
@@ -110,16 +113,17 @@ The image sets `HF_HOME=/data/cache/huggingface` and `TIKTOKEN_CACHE_DIR=/data/c
 | Variable | Default | Meaning |
 |---|---|---|
 | `VENV` | `.venv` | Virtualenv used by `make` |
-| `ADMIN` | `me` | Token subject for `make token` |
-| `TTL` | `28800` | Token lifetime for `make token` |
+| `NAME` | `admin` | Who `make console-link` signs in |
+| `VERSION` | none | Version for `make release` |
+| `PWFLAGS` | none | Extra flags for `playwright install` in `make console-smoke` |
 | `GATEWAY` | `kong` | Stack for `make smoke` |
-| `UPLOAD` | ask | `yes` or `no` for `make modules` |
 | `CXT` | `.venv/bin/cx` | The `cx` command used by `scripts/smoke.sh` |
 
 ## Tests
 
 | Variable | Enables |
 |---|---|
+| `CX_TEST_STORE` | `memory` runs the tests on an in-process store even when PostgreSQL and Qdrant are up |
 | `DB_DSN` | PostgreSQL for the tests (default `postgresql://contextgw:contextgw@localhost:5432/contextgw`) |
 | `QDRANT_URL` | Qdrant for the tests (default `http://localhost:6333`) |
 | `NATS_URL` | NATS round trip and audit stream |

@@ -135,8 +135,8 @@ Fine-tune the embedding model on your own sections (heading as query, body as pa
 
 ```bash
 pip install -e ".[train,quality]"
-cx train --epochs 3 --out models/cx-embedder   # compares keyword-only, base and tuned on the golden set
-# then set pipeline.embedder: ./models/cx-embedder
+cx train --epochs 3 --out models/contextgw-embedder   # compares keyword-only, base and tuned on the golden set
+# then set pipeline.embedder: ./models/contextgw-embedder
 cx eval --min-recall 0.9 --min-mrr 0.8
 ```
 

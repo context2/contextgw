@@ -96,11 +96,10 @@ The response has status 201 and reports `space_id`, `document_id` and the number
 1. Build and open the console, as in the [Quickstart](quickstart.md).
 2. Go to **Spaces** and select **New space**.
 3. Enter a name and an ID. The ID uses lowercase letters, digits and hyphens, up to 40 characters.
-4. Add at least one **Read** grant.
-5. Optionally add a connector, then select **Create space**.
-6. To upload files, use the space's **Files** tab.
+4. Add at least one **Read** grant, then select **Create space**.
+5. From the space, add connectors, upload files on the **Files** tab, or give named people access on the **People** tab.
 
-Console spaces are saved to `.cx/spaces.yaml` and apply at once. `values.yaml` is not rewritten. A folder source must be inside `console.files_root`.
+Console spaces are saved to `.contextgw/spaces.yaml` and apply at once. `values.yaml` is not rewritten. A folder source must be inside the folder that holds `values.yaml`.
 
 :::note
 The CLI commands `cx reindex`, `cx versions`, `cx snapshot`, `cx rollback` and `cx resume` read only the config file. For a space created in the console, use the console or the running server's admin API.

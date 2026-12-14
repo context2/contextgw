@@ -2,11 +2,11 @@
 title: Tokens
 ---
 
-Every call to Context Gateway, and every console sign-in, needs a bearer token. For local development, the gateway signs tokens with its own key set. See [Identity](identity-provider.md) for the issuer and its keys.
+Every call to Context Gateway needs a bearer token. People get one by signing in through the console, MCP clients through OAuth, and agents from `cx token` or the console's Connect page. See [Identity](identity-provider.md) for the issuer and its keys.
 
 ## Local key set
 
-When `identity.jwks` names a local file that does not exist, any `cx` command creates the key pair beside it (`.cx/private.pem` and `.cx/jwks.json`).
+The first `cx` command or start creates the key pair in the data directory (`.contextgw/private.pem` and `.contextgw/jwks.json`).
 
 :::warning
 Anyone who can read `private.pem`, or run commands where it lives, can mint a token with any identity, including an admin.
@@ -26,20 +26,19 @@ Tokens issued here are short and opaque, like an API key:
 cx_QZz1h9tIJltHmzDFzwuf96tN5NR9zFxy
 ```
 
-They are `cx_` and 32 random characters. The gateway keeps only the token's SHA-256 hash in `tokens.json` beside the key set, together with its subject, groups, scopes, user and expiry, so a revoked or expired token is refused on its next request. JWTs this gateway issued earlier keep working until they expire.
+They are `cx_` and 32 random characters. The gateway keeps only the token's SHA-256 hash in `tokens.json` in the data directory, together with its subject, groups, scopes, user, role and expiry, so a revoked or expired token is refused on its next request. JWTs this gateway issued earlier keep working until they expire.
 
-With more than one replica, the registry must be shared. Set `identity.token_registry: postgres` and the registry is a `tokens` table in your PostgreSQL instead of `tokens.json`: an issue, a revoke or a use is then seen by every replica at once. Tokens already in `tokens.json` are imported the first time it is used. With the default `file` registry, a change reaches another replica when `tokens.json` does (a few seconds with `BLOB_URL`). Use an identity provider for production.
+With more than one replica, the registry must be shared. Set `identity.token_registry: postgres` and the registry is a `tokens` table in your PostgreSQL instead of `tokens.json`: an issue, a revoke or a use is then seen by every replica at once. Tokens already in `tokens.json` are imported the first time it is used. With the default `file` registry, a change reaches another replica when `tokens.json` does (a few seconds with `BLOB_URL`).
 
-The registry also records when and from which address each token was last used (at most once a minute per token), and the console's Tokens page shows it, so idle tokens are easy to find and revoke.
+The registry also records when and from which address each token was last used (at most once a minute per token), and the console shows it, so idle tokens are easy to find and revoke.
 
-## Admin token for the console
+## Admin token
 
 ```bash
 .venv/bin/cx token me --role admin
-make token ADMIN=me TTL=28800        # the same, for 8 hours
 ```
 
-`--role admin` makes the token an admin: it may call the admin API. People who use the console are admins by the provider role `admin` (see [SSO](../administrator/identity-provider.md)). `me` is only the token's subject; any name works. The console must be [built and enabled](console.md).
+`--role admin` makes the token an admin: it may call the admin API. `--role` accepts only `admin`. People who use the console are admins by the provider role `admin` (see [Console](console.md#sign-in)), and are signed in, not given a token. `me` is only the token's subject; any name works.
 
 ## Agent token
 
@@ -75,8 +74,8 @@ The agent then sees only what both it and `alice` may read. With `--act`, `--gro
 | `cx:*` | Every permission above, except the `admin` role, which a token has only when it is made with `--role admin` |
 
 Repeat `--scope` to combine them. A token with no `cx:` scope may search, read and write, and creates spaces only
-when it has the role `admin` or `developer`. The console's Connect page sets these as the token's permissions, and the Agents page
-shows each agent's. Scopes only narrow: space grants and document access lists still apply.
+when it has the role `admin` or `developer`. The console's Connect page sets these as the token's permissions, and an agent's page
+shows them. Scopes only narrow: space grants and document access lists still apply.
 
 ## Limits per token
 
@@ -94,13 +93,11 @@ shows each agent's. Scopes only narrow: space grants and document access lists s
 | `--rate <n>` | This token's requests per minute, over the gateway's `token_rate_per_minute` |
 | `--jwt` | A signed JWT instead of a short token, for [AI gateways](../userguide/ai-gateways.md) that verify the signature |
 
-When the console signs you out or calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
+When calls start failing as unauthorized, mint a new token, or pass a longer `--ttl`:
 
 ```bash
 .venv/bin/cx token me --role admin --ttl 86400              # one day
 ```
-
-`cx token` is for a local key set only. Do not use it when `identity.jwks` is a URL or `auto`.
 
 ## In containers
 
@@ -111,14 +108,14 @@ kubectl -n contextgw exec deploy/contextgw -- cx token me --role admin --ttl 360
 
 ## Issue and revoke in the console
 
-With a local `identity.jwks`, admins can issue agent tokens on the Connect page, and list, renew and revoke them on the Settings page. A token is shown once and never stored. New tokens last a week by default, and the Tokens page marks one that is within three days of expiring with a Soon badge, so a renewal is never a surprise.
+On the Connect page, a member, developer or admin issues an agent token. Only an admin may set `act`, and anyone else may give it only groups they hold, and not `cx:*` or `cx:admin`. A token is shown once and never stored. An agent's tokens are listed on its page under Agents, where an admin renews and revokes them. New tokens last a week by default.
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /cx/v1/admin/console/connect` | Whether tokens can be issued here, plus issuer and audience |
-| `POST /cx/v1/admin/console/tokens` | Issue: `subject`, `groups` (up to 20), `act`, `ttl_hours` (1 to 8760, default 168, a week; 0 never expires), `rate_per_minute` |
-| `GET /cx/v1/admin/console/tokens` | List issued tokens: `active`, `expired` or `revoked` |
+| `POST /cx/v1/admin/console/tokens` | Issue: `subject`, `groups` (up to 20), `act`, `scopes`, `ttl_hours` (1 to 8760, default 168, a week; 0 never expires), `rate_per_minute` |
+| `GET /cx/v1/admin/console/tokens` | List every issued token (admin): `active`, `expired` or `revoked` |
 | `POST /cx/v1/admin/console/tokens/{id}/revoke` | Refuse the token from its next request |
 | `POST /cx/v1/admin/console/tokens/{id}/renew` | Issue a replacement (`ttl_hours`, as on issue) and revoke the old one |
 
-These calls are admin-only and audited. Tokens issued locally (CLI or console) are recorded in `tokens.json` beside the key set by id and hash, never the token itself. Agents the console created at your identity provider are recorded in `idp-agents.json` beside the audit log, and renew and revoke the same way. Revoke any other identity provider token at the provider.
+Issuing is audited. Tokens issued locally (CLI or console) are recorded in `tokens.json` by id and hash, never the token itself. People's tokens are in [the console](console.md#personal-tokens).

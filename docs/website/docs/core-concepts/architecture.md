@@ -31,7 +31,7 @@ The [CXI specification](../reference/specification.md) defines two boundaries:
 | MCP resources and prompts | `cx://{space}/{document}`, prompt `cited_answer` | MCP clients that attach documents or use prompts |
 | REST | `/cx/v1/*`, OpenAPI 3.1 at `/cx/v1/openapi.json`, docs at `/cx/v1/docs` | Services and SDKs |
 | LLM context injection | `POST /cx/v1/augment` | Gateways with a request callout: send a chat request, get it back with a cited context message added |
-| Chat passthrough | `POST /v1/chat/completions` (needs `llm.upstream`) | Pointing a gateway's LLM route at `cx`: it adds context, then forwards the request |
+| Chat passthrough | `POST /v1/chat/completions` (needs `llm.upstream`) | Pointing a gateway's LLM route at Context Gateway: it adds context, then forwards the request |
 | A2A | `/.well-known/agent-card.json`, JSON-RPC `message/send` at `/a2a` | Agents delegating questions; answers with search results |
 | Discovery | `/.well-known/context-provider` (public) | Consumers finding every binding from the origin |
 | Webhooks | `POST /cx/v1/hooks/{space_id}` (needs `pipeline.webhook_secret`) | Source systems asking for an immediate re-sync |
@@ -66,7 +66,8 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 | Concern | Standard |
 |---|---|
 | Errors | RFC 9457 problem details (`application/problem+json`) with a stable `code` and the `request_id` |
-| Authentication | JWT and JWKS (RFC 7519, 7517); keys from a file, a URL, or discovery (OpenID Connect Discovery or RFC 8414); delegation through the RFC 8693 `act` claim |
+| Authentication | Opaque tokens the gateway issues, and JWTs it signs (RFC 7519, 7517) with its own key set at `/.well-known/jwks.json`; delegation through the RFC 8693 `act` claim |
+| Sign-in | OpenID Connect with PKCE for people; the gateway is an OAuth 2.1 authorization server for MCP clients (RFC 8414, 7591, 7009, 9207) and signs in the command line with a device code (RFC 8628) |
 | Auth challenges | HTTP 401 with `WWW-Authenticate: Bearer resource_metadata=...` (RFC 6750), and protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource` |
 | Rate limits | `Retry-After` on 429 (RFC 9110) |
 | Tracing | W3C Trace Context: spans join the caller's `traceparent`, and audit records carry `trace_id` and `span_id` |
@@ -86,12 +87,12 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 
 ## Plug points
 
-`cx` needs PostgreSQL and Qdrant. Other components are opt-in through `values.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
+The gateway needs PostgreSQL and Qdrant. Other components are opt-in through `values.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
 
 | Plug point | Default | Built-in options | Extra |
 |---|---|---|---|
 | Storage | PostgreSQL and Qdrant, always | none | none |
-| Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `json`, `upload` (console), and about 35 more (see [Connectors](../userguide/connectors.md)) | none |
+| Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `json`, `upload` (console), and dozens more, all built in (see [Connectors](../userguide/connectors.md)) | none |
 | Parsers | by content type | `markdown`, `text`, `html`, `csv`, `pdf`, `docx`, `docling-serve`, `docling` | `documents` (`pdf`, `docx`), `docling` |
 | Chunker (per space) | `headings` | `whole`, `code` | none |
 | Embedder | `auto` | `onnx`, any sentence-transformers model | `onnx`, `vector` |
@@ -128,14 +129,14 @@ The store only returns candidates that the caller may see. BM25 and rank fusion 
 | Kubernetes, namespace `contextgw` | [Kubernetes](../installation/kubernetes.md) |
 | Behind agentgateway, Kong or WSO2 AI Gateway | [AI gateways](../userguide/ai-gateways.md) |
 
-A gateway in front decides only whether an agent may reach `cx`. Forward (or exchange) the caller's token, because `cx` validates it again and makes every access decision itself.
+A gateway in front decides only whether an agent may reach the gateway. Forward the caller's token, because the gateway validates it again and makes every access decision itself.
 
 ## Source layout
 
 | Path | Contents |
 |---|---|
-| `src/` | The core `cx` package: contracts, operations and bindings |
-| `modules/` | Plug-ins, installed as `cx.<module>`: `providers`, `guardrails`, `models`, `extensions` |
+| `src/` | The core `contextgw` package: contracts, operations and bindings |
+| `modules/` | Plug-ins, installed as `contextgw.<module>`: `providers`, `guardrails`, `models`, `extensions` |
 | `console/` | The web console |
 | `spec/` | The CXI OpenAPI document |
 | `deploy/` | Compose file, gateway stacks and Kubernetes manifests |

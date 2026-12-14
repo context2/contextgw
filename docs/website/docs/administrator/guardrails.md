@@ -2,33 +2,7 @@
 title: Guardrails
 ---
 
-Context Gateway applies fixed code rules first and model checks second.
-
-:::warning
-Detectors only flag. Published adaptive attacks evade every one of them, so never treat a flag, or its absence, as a security boundary.
-:::
-
-## What runs
-
-| Guardrail | Setting | Default |
-|---|---|---|
-| Secrets redaction | `pipeline.guardrails` | on |
-| Injection pattern scan, with look-alike character normalisation | `pipeline.guardrails` | on |
-| Hidden text, hidden markup, exfiltration links | `invisible-text`, `markup-sanitizer`, `exfiltration-links` | on |
-| PII | `pii-redaction`, `network-pii`, `presidio-pii` | off |
-| Injection classifier (ONNX) | `injection-classifier` | off |
-| Harmful content | `safety-classifier` | off |
-| Your own or a managed service | `remote` | off |
-| Chat reply checks | `llm.guard_output` | on |
-| Grounding judge | `llm.grounding` | off |
-| Quarantine at ingest | `pipeline.ingest_on_flag: quarantine` | `index` |
-| Memory write gate | `pipeline.memory_on_flag: reject` | `reject` |
-| Source trust | `spaces.<id>.trust` | `internal` |
-| Spotlighting | `retrieval.spotlight` on augment | `none` |
-| Rate limits | [Limits](limits.md) | off |
-| Outbound calls | `EGRESS_BLOCK_PRIVATE`, `EGRESS_ALLOW` | metadata and link-local blocked |
-
-If `pipeline.guardrails` is omitted, the chain is `secrets-redaction`, `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`.
+How to configure the guardrails that [Guardrails](../core-concepts/guardrails.md) describes, with each one's default and flag. Detectors only flag or redact what they recognise, so never treat a flag, or its absence, as a security boundary. If `pipeline.guardrails` is omitted, the chain is `secrets-redaction`, `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`.
 
 ## Content guardrails
 
@@ -95,28 +69,24 @@ spaces:
     guardrails_off: [network-pii]
 ```
 
-A space that is not `internal` also gets the injection scan, hidden text, markup and exfiltration link guardrails. Flagged content from it never enters an augmented prompt. The trust level is passed to [OPA](policy.md) as `input.trust`.
+`trust` is set in `values.yaml` only. A space's Guardrails tab in the console edits its `guardrails` and `guardrails_off`.
 
 ## Ingest and memory gates
 
 - `pipeline.ingest_on_flag: quarantine` keeps chunks flagged as injection out of the index. Quarantined documents are listed in admin status.
 - `pipeline.memory_on_flag: reject` refuses flagged [memories](../userguide/memory.md).
 
-## Chat replies
+## Chat replies and spotlighting
 
-With `llm.guard_output` on, a streamed reply is held until the upstream finishes, then sent in the same events. This delays the first token. Flags are returned in the `X-CX-Flags` header and audited. `llm.grounding` adds `ungrounded_claim` or `grounding_unchecked`. See [Augment](../userguide/augment.md#chat-passthrough).
-
-## Spotlighting
-
-`retrieval.spotlight: delimit` wraps retrieved text between random markers. `datamark` joins its words with a random character. A document cannot forge either.
+`llm.guard_output` (on) guards the model's reply on the [chat passthrough](../userguide/augment.md#chat-passthrough), and `llm.grounding` (off) adds a grounding judge. `retrieval.spotlight` (`none`, `delimit` or `datamark`) marks retrieved text in an augmented prompt.
 
 ## Outbound calls
 
 Connectors, discovery, parsers and LLM plugins never call cloud metadata or link-local addresses. Set `EGRESS_BLOCK_PRIVATE=1` to refuse all non-public addresses, and list exceptions as CIDRs in `EGRESS_ALLOW`. The chat passthrough, OPA, Valkey and databases are operator settings and are not filtered. The guard resolves names before the call, so it does not stop DNS rebinding; use an egress proxy where that matters.
 
-## Try and change in the console
+## Change in the console
 
-The Guardrails page orders the chain, turns guardrails on or off (saved and applied at once; the saved chain replaces `pipeline.guardrails` at startup) and tries it on sample text.
+The Guardrails page shows the layers every request passes and the Content Chain as it runs, read-only. Manage Guardrails (from that page) orders the chain, removes guardrails and has a searchable list of every available guardrail with a switch. Saving applies at once, and the saved chain replaces `pipeline.guardrails` at startup. A guardrail that needs a module or a setting stays off until it is available. The Request Limits layer has an Edit settings button, described in [Console](console.md#guardrails-and-security).
 
 | Endpoint | Purpose |
 |---|---|
@@ -125,11 +95,7 @@ The Guardrails page orders the chain, turns guardrails on or off (saved and appl
 
 ### Templates
 
-Not sure what to turn on? The Content tab starts with ready-made chains, redaction first and flags after. Apply one,
-then change it as you like. A template that needs a module says which, and links to the Marketplace. Each card says
-what applying it adds and removes, and Try shows that before anything is saved. Save the chain in use as a template
-of your own, and delete it later (`POST` and `DELETE /cx/v1/admin/console/guardrails/templates`). A space's Guardrails
-tab applies a template to that space alone.
+Not sure what to turn on? The Templates menu on Manage Guardrails starts with ready-made chains, redaction first and flags after. Preview one, apply it, then change it as you like. A template that needs a module says which. Save the chain in use as a template of your own, and delete it later (`POST` and `DELETE /cx/v1/admin/console/guardrails/templates`). A space's Guardrails tab applies a template to that space alone.
 
 | Template | For | Chain |
 |---|---|---|
@@ -139,12 +105,4 @@ tab applies a template to that space alone.
 | Outside content | Web pages, email, public tickets | secrets, personal data, hidden text, markup, payload links, injection patterns and the injection model (Small Models module) |
 | Regulated | Finance, health, legal | Presidio PII (its module) on top of every pattern, and both injection checks |
 
-## Building agents on retrieved content
-
-Retrieved text is untrusted. For guarantees that hold against adaptive attacks, control data flow in the agent:
-
-- Plan tool calls before reading retrieved content, and do not let that content change the plan.
-- Read untrusted content with a model that has no tools, and pass on only structured values.
-- Never combine private data, untrusted content and a way to send data out in one step without approval.
-
-See CaMeL (arXiv 2503.18813) and "Design Patterns for Securing LLM Agents against Prompt Injections" (arXiv 2506.08837). All flags are listed in [Flags and errors](../reference/flags-and-errors.md).
+All flags are listed in [Flags and errors](../reference/flags-and-errors.md).

@@ -7,10 +7,12 @@ title: Features and use cases
 ### Access control and identity
 
 - **Isolation before ranking.** Every store query is limited to what the caller may read before anything is scored.
-- **Knowledge spaces** with their own read and write grants: `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `*`.
+- **Knowledge spaces** with their own read and write grants, given by name or per person on the space's People tab: `agent:<name>`, `user:<name>`, `group:<name>`, `role:<name>` or `*`.
 - **Document access lists** narrow access further, from front matter or the source system. Confluence, SharePoint, Google Drive and Zendesk permissions become the document's access list, and a document whose permissions cannot be mapped is skipped.
 - **Delegated identity.** An agent acting for a user (RFC 8693 `act`) sees only what both may read.
-- **Token validation by the gateway:** signature, issuer, audience and expiry, even behind another gateway.
+- **The gateway is the one issuer.** Agent tokens are short opaque tokens (or signed JWTs with `--jwt`) from `cx token` or the console, and every token is checked by the gateway, even behind another gateway.
+- **Single sign-on for people** with OpenID Connect. Roles (`admin`, `developer`, `member`) come from the provider, new people can be approved first, and sessions end at once when someone is disabled or signed out at the provider.
+- **Personal tokens and apps.** A signed-in person creates tokens that are them, and MCP clients and agent apps sign in through the gateway's OAuth server with a consent screen. `cx login` signs in from a terminal.
 - **Pluggable policy:** grants in YAML, optionally narrowed by Open Policy Agent, which fails closed.
 - **Indistinguishable denials:** unknown and forbidden spaces get the same answer; unreadable documents are `not_found`.
 
@@ -56,8 +58,9 @@ More in [Guardrails](../core-concepts/guardrails.md).
 
 ### Ingestion
 
-- Connectors: local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub files, issues and discussions, GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, websites listed in a sitemap, any JSON API (mapped with JSONPath), and about 35 more built-in connectors for wikis, forums, tickets, chat, mail, meetings, CRMs and file storage.
+- Connectors: local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub files, issues and discussions, GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, websites listed in a sitemap, any JSON API (mapped with JSONPath), and about 35 more connectors for wikis, forums, tickets, chat, mail, meetings, CRMs and file storage.
 - Parsers: Markdown, plain text, HTML, CSV, PDF and Word text, and Docling for layout, tables and OCR.
+- Every connector is built in; nothing to install.
 - Chunkers per space: by heading, whole document, or by code definition.
 - Incremental sync, push ingestion, and signed webhooks for immediate re-sync.
 
@@ -78,7 +81,7 @@ More in [Guardrails](../core-concepts/guardrails.md).
 
 ### Web console
 
-An optional admin interface at `/console` manages spaces and sources, tries searches, queries tables, shows the knowledge graph, runs evaluation and the conformance kit, manages agents, memories and tokens, edits guardrails, models and runtime settings, installs modules and browses the audit log. It must be built before it can be served. See [Console](../administrator/console.md).
+An optional interface at `/console`. Admins and developers manage spaces and sources, try searches in the Playground, see the knowledge graph, run evaluation and the conformance kit, manage agents, their memories and tokens, apps and people, edit guardrails, models and runtime settings, install modules and browse the audit log. Everyone else sees their own profile, tokens and the Playground as themselves. It must be built before it can be served. See [Console](../administrator/console.md).
 
 ### Quality and standards
 
@@ -109,7 +112,6 @@ An optional admin interface at `/console` manages spaces and sources, tries sear
 
 - **Public, single-audience content** with no permissions to enforce. A plain vector database or hosted search API is simpler.
 - **Very large corpora with many writers.** Load-test PostgreSQL and Qdrant first.
-- **Teams that need dozens of ready-made connectors today.** Local folders and uploads are built in, and 14 more, including generic JSON, are marketplace modules. See [Connectors](../userguide/connectors.md).
 - **A finished end-user chat product.** The console is an administration interface, not an assistant for end users.
 
-Context Gateway is at an early version (0.0.x). APIs and configuration may change before 1.0.
+Context Gateway is before 1.0, so APIs and configuration may change.

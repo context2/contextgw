@@ -14,7 +14,7 @@ The [Context Interface Specification](reference/specification.md): a vendor-neut
 
 ### Is it production ready?
 
-It is at version 0.0.x. APIs and configuration may change before 1.0. Test it against your own requirements, and read the [Kubernetes notes](installation/kubernetes.md) before deploying.
+It is before 1.0, so APIs and configuration may change. Test it against your own requirements, and read the [Kubernetes notes](installation/kubernetes.md) before deploying.
 
 ### What license is it under?
 
@@ -40,11 +40,11 @@ PostgreSQL and Qdrant together: PostgreSQL holds content, grants, versions and k
 
 ### Can I run more than one replica?
 
-Yes. The store does not limit you to one. Valkey and NATS run inside each container, so point `VALKEY_URL` and `NATS_URL` at external instances to share the result cache, limit counters and events.
+Yes. Valkey and NATS run inside each container, so point `VALKEY_URL` and `NATS_URL` at external instances to share the result cache, limit counters and events. Also set `identity.token_registry: postgres` so every replica knows the tokens issued.
 
 ### Which sources can it index?
 
-Local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, websites listed in a sitemap, any JSON API, and about 35 more: wikis, forums, tickets, chat, mail, meetings, CRMs and file storage. See [Connectors](userguide/connectors.md). You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
+Local folders, console uploads, SharePoint and OneDrive, Google Drive, S3 and compatible storage, GitHub (files, issues, pull requests and discussions), GitLab, Confluence, Jira Cloud, Notion, public Slack channels, Zendesk, websites listed in a sitemap, any JSON API, and about 35 more: wikis, forums, tickets, chat, mail, meetings, CRMs and file storage. All are built in. See [Connectors](userguide/connectors.md). You can also push documents with `ingest` or NATS, or write a [connector plug-in](developers/plugins.md).
 
 ### Can it run without internet access?
 
@@ -54,7 +54,7 @@ Yes, if the models and Python packages are available locally. Download the model
 
 ### If a gateway already authenticates callers, why does `cx` check tokens again?
 
-Access decisions must not depend on the component in front. `cx` validates the signature, issuer, audience and expiry itself and never trusts identity headers.
+Access decisions must not depend on the component in front. `cx` validates every token itself and never trusts identity headers. It accepts only tokens it issued.
 
 ### How does delegation work?
 
@@ -62,7 +62,7 @@ A token with `act.sub` (or `on_behalf_of`) gets the intersection of what the age
 
 ### Who is an administrator?
 
-A person whose identity provider gives them the role `admin`, or a token made with `--role admin`.
+A person whose single sign-on provider gives them the role `admin`, or a token made with `--role admin`. Other roles are `developer` and `member`; roles come only from the provider.
 
 ### Do guardrails stop prompt injection?
 

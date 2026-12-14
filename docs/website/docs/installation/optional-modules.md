@@ -2,7 +2,7 @@
 title: Optional modules
 ---
 
-The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install from a marketplace when a gateway needs it, then turn on in `values.yaml`. Anything not configured is not loaded.
+The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install when a gateway needs it, then turn on in `values.yaml`. Anything not configured is not loaded.
 
 Modules are **feature modules**: they add the third-party packages that code in cx needs, such as ONNX Runtime for the small models. Every connector is built in and needs no module.
 
@@ -35,7 +35,7 @@ Outside the image, modules cannot be installed from the console or `cx module`; 
 
 ## Install, update and uninstall
 
-In the console, the **Marketplace** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there is on by default; `console.allow_install: false` turns it off.
+In the console, the **Modules** tab of the **Plugins** page lists every module with the version installed, the newest one that fits this gateway, and where it is in use. Installing, updating and uninstalling there is on by default; `console.allow_install: false` turns it off.
 
 In the image, modules installed from the console go to `/data/python` (`PYTHONUSERBASE`, `pip --user`), so they survive restarts and work with a read-only root filesystem. Modules baked in at build time stay in the image and cannot be uninstalled from the console.
 
@@ -43,9 +43,9 @@ From the command line, `cx module` does the same with the same checks:
 
 ```bash
 cx module list                      # version installed, newest that fits, and where each is used
-cx module install sharepoint        # the newest version that fits; --version 0.1.0 for another
-cx module update sharepoint
-cx module uninstall sharepoint
+cx module install presidio          # the newest version that fits; --version <x.y.z> for another
+cx module update presidio
+cx module uninstall presidio
 ```
 
 - **Install** downloads the module's wheel, checks it against the sha256 in the image's index, and installs it with its dependencies.
@@ -62,8 +62,6 @@ A module is refused when:
 - its lock does not cover this gateway's platform;
 - it pins a package at a different version than an installed module does (the error names both).
 
-Versions published before locks existed get one at the next upload. Until then they install their requirements as ranges from PyPI, and the result says `"pinned": false`.
-
 ## Compatibility at startup
 
 Each module declares the Context Gateway versions it works with (`requires_contextgw`). The check runs at install, and again every time the gateway starts. After a cx upgrade, a module the new version does not fit is blocked: its code is not loaded. The gateway then updates it at startup to the newest version that fits, from the modules the image ships. If it still cannot be updated (no fitting version, no network, a read-only disk), the gateway starts anyway: a blocked embedder means keyword search only, a blocked reranker means no reranking, exact token counts fall back to approximate ones, and files a blocked parser reads keep their last indexed copy. The log and the console say which module is blocked and why; updating it restores everything. A blocked guardrail still stops the start, so protection is never dropped silently.
@@ -73,7 +71,7 @@ Each module declares the Context Gateway versions it works with (`requires_conte
 To ship modules with the image, or where nothing can be installed at runtime, install them when the image is built:
 
 ```bash
-docker build -t contextgw:local --build-arg CONTEXTGW_MODULES="sharepoint,s3" .
+docker build -t contextgw:local --build-arg CONTEXTGW_MODULES="presidio,docling" .
 ```
 
 Each one is installed with `cx module install` from the modules built into the image, so the same sha256, version and

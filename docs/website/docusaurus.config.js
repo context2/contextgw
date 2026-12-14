@@ -11,7 +11,7 @@ module.exports = {
   url: 'https://contextgw.cxt2.xyz',
   baseUrl: '/',
   organizationName: 'context2',
-  projectName: 'cx',
+  projectName: 'contextgw',
   trailingSlash: false,
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'warn',

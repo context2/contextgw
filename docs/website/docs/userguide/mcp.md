@@ -20,11 +20,11 @@ Add the server to your MCP client's configuration:
 }
 ```
 
-The exact file format depends on the client. Get a token as described in [Tokens](../administrator/tokens.md).
+The exact file format depends on the client. Get a token on the console's Connect page or as described in [Tokens](../administrator/tokens.md). A person signed in through single sign-on can also create a personal token under My tokens in Settings.
 
 ## Authorization
 
-A request to `/mcp` without a valid bearer token gets HTTP `401` with a `WWW-Authenticate: Bearer resource_metadata=...` challenge. The metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp` names your issuer, so MCP clients can discover how to sign in. Behind a proxy, set `identity.resource` to the public URL. Every tool call authenticates again.
+A request to `/mcp` without a valid bearer token gets HTTP `401` with a `WWW-Authenticate: Bearer resource_metadata=...` challenge. The metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp` names the gateway as the authorization server, so an MCP client can register itself, send the person to a consent screen and receive tokens without a pasted header. An app that asks for no scope gets `cx:search` only. Behind a proxy, set `identity.resource` to the public URL. Every tool call authenticates again.
 
 ## Tools
 
@@ -51,7 +51,7 @@ A request to `/mcp` without a valid bearer token gets HTTP `401` with a `WWW-Aut
 | `list_sources` | `space_id` | admin, read |
 | `sync_space` | `space_id`, `force` | admin, write |
 
-The last seven are listed when the console is on, and need an admin, or a token with the `cx:spaces` or `cx:*`
+The last seven are listed when the console is on, and need a developer or admin, or a token with the `cx:spaces` or `cx:*`
 permission, which changes only spaces it may write to. A `source` is what the console's
 space form saves, such as `{"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}`; secrets are only ever
 `env:` references. Connecting a source that cannot start (a missing setting) fails at once, and a connected space

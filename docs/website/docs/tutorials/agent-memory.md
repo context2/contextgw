@@ -85,17 +85,7 @@ The tools are `remember`, `recall` and `forget`. The token decides whose memorie
 
 ## Configure memory
 
-```yaml
-pipeline:
-  memory: verbatim          # or llm: an LLM extracts facts and adds, updates or deletes memories
-  memory_scope: agent       # or user: every agent acting for the same user shares memories
-  memory_ttl_days: 0        # forget memories not updated for this many days; 0 keeps them
-  memory_on_flag: reject    # or store
-```
-
-`memory: llm` needs `llm.upstream`. See [Guard LLM traffic](guard-llm-traffic.md) for that setting. Restart the server after editing `values.yaml`.
-
-An agent acting alone always keeps its own memories, whatever the scope.
+The `pipeline.memory*` settings in `values.yaml` choose how statements are kept, shared and expired. `memory: llm` needs `llm.upstream`. Restart the server after editing. See [Memory](../userguide/memory.md#configure).
 
 ## Administer
 

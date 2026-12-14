@@ -68,7 +68,10 @@ Branch on `code`. The `error` member repeats the older CXI 0.3 shape and is depr
 | `invalid token: ...` | `unauthenticated` | Signature, `iss`, `aud`, expiry, required claims, or the token was revoked |
 | `space '...' is not accessible` | `forbidden` | The space is unknown or you may not read it. Both give the same answer |
 | `space '...' is not writable` | `forbidden` | The space's `write` grants |
-| `admin access required` | `forbidden` | The [`admin`](./configuration.md#admin) grants |
+| `admin access required` | `forbidden` | The caller must be an admin: a person with the provider role `admin`, or a token minted with `cx token --role admin`, and not limited away from `cx:admin` |
+| `the role of this caller lacks the permission ...` | `forbidden` | The caller's role (`admin`, `developer` or `member`) does not hold the named permission |
+| `no write access to space '...'` | `forbidden` | A developer changes only spaces they may write |
+| `invalid token: token revoked` | `unauthenticated` | The token was revoked or has been replaced |
 | `document '...' not found` | `not_found` | The id, and your read access |
 | `mode '...' is not supported; available: [...]` | `invalid_request` | `vector` and `hybrid` need an embedding model |
 | `query failed: ...` | `invalid_request` | The SQL must be a single read-only `SELECT` |

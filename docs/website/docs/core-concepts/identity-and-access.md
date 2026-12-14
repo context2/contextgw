@@ -6,7 +6,7 @@ title: Identity and access
 
 import Diagram from '@site/src/components/Diagram';
 
-Every call needs a bearer token (`Authorization: Bearer <JWT>`), even behind a gateway. `cx` validates it itself and takes identity only from the signed token, never from headers.
+Every call needs a bearer token (`Authorization: Bearer <token>`), even behind a gateway. The gateway validates it itself and takes identity only from the token, never from headers.
 
 ## Public endpoints
 
@@ -16,16 +16,16 @@ These need no bearer token: `GET /cx/v1/health`, the discovery document, the A2A
 
 | Check | Rule |
 |---|---|
-| Algorithms | `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `PS256` (asymmetric only) |
-| Required claims | `exp`, `sub`, `aud`, `iss` |
-| Issuer and audience | Must match `identity.issuer` and `identity.audience` |
-| Keys | `identity.jwks`: a local JWKS file, a JWKS URL, or `auto` (OpenID Connect Discovery, then RFC 8414 metadata; the metadata must name the issuer exactly) |
-| Key rotation | A key set from a URL is cached for 5 minutes and refetched for an unknown `kid`; a key file is reread when it changes |
+| Token kinds | A short opaque token (`cx_` and 32 characters), looked up by its hash, or a JWT the gateway signed |
+| JWT algorithms | `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `PS256` (asymmetric only) |
+| JWT required claims | `exp`, `sub`, `aud`, `iss` |
+| Issuer and audience | The gateway's own: `contextgw` (or `identity.resource`) and `cx`; set by the gateway, not in `values.yaml` |
+| Keys | The gateway's own key set, rotated with `cx keys`; a key file is reread when it changes |
 | Revocation | Tokens can be revoked from the console, and are refused on their next request |
 
 An unauthenticated request gets HTTP 401 with a `WWW-Authenticate: Bearer` challenge that points to the RFC 9728 resource metadata, so MCP clients can discover how to sign in. Set `identity.resource` to the public URL when behind a proxy.
 
-`cx` keeps no directory of agents, users or groups. Tokens are issued by the gateway itself, with `cx token` and the console. See [Identity](../administrator/identity-provider.md) and [Tokens](../administrator/tokens.md).
+The gateway keeps no directory of agents or groups. It accepts only its own tokens, issued with `cx token`, the console, sign-in for people, and OAuth for MCP clients. See [Identity](../administrator/identity-provider.md) and [Tokens](../administrator/tokens.md).
 
 ## Claims and grants
 
@@ -89,12 +89,12 @@ The Confluence connector reads the restrictions listed on each page itself. Veri
 
 The bundled policy is in `deploy/opa/contextgw.rego`. It allows everything the grants allow, except:
 
-- agents listed in `data.cx.blocked_agents`
-- writes to spaces listed in `data.cx.read_only_spaces`
+- agents listed in `data.contextgw.blocked_agents`
+- writes to spaces listed in `data.contextgw.read_only_spaces`
 
 The input is `agent`, `user`, `groups`, `space` and `action`, plus `trust` for spaces not marked `internal`.
 
-OPA fails closed. Only a literal `true` allows. An error, timeout or other answer denies. Answers are cached for 30 seconds per principal and space, and after three failures in a row `cx` denies without waiting for 10 seconds. If `OPA_URL` is not set, space grants decide alone. See [Policy](../administrator/policy.md).
+OPA fails closed. Only a literal `true` allows. An error, timeout or other answer denies. Answers are cached for 30 seconds per principal and space, and after three failures in a row the gateway denies without waiting for 10 seconds. If `OPA_URL` is not set, space grants decide alone. See [Policy](../administrator/policy.md).
 
 ## Hiding what you cannot see
 
@@ -103,18 +103,28 @@ OPA fails closed. Only a literal `true` allows. An error, timeout or other answe
 - `list_spaces` returns only readable spaces, and document counts include only readable documents.
 - Hidden documents never affect results, order, scores or corpus statistics.
 
-## Administrators
+## Roles
 
-The role `admin` decides who may call the admin API (`/cx/v1/admin/*`) and use the console. A person has it through the provider role `admin` or the Users page, and a token through `cx token --role admin`. Admin rights are separate from space grants: an admin token does not by itself make `search` return a space's content. The console's administration views, however, let admins list and read documents in any space, and those reads are audited. Admin and console operations are exempt from agent rate limits and quotas.
+A role decides what a person or token may manage in the console and the admin API. Apart from the admin exception below, a role never opens a space: grants decide what is read.
+
+| Role | May |
+|---|---|
+| `member` | Issue tokens (never wider than their own groups) and run the agents they issued, and see their own profile and Playground |
+| `developer` | Everything a member may, plus every agent and its memories, the Apps page, and, on spaces they may write: create spaces, connect sources, upload files and manage people |
+| `admin` | Everything: every space and its settings, Users, Guardrails, Access, Audit Log, Traces, Quality, Models, Runtime, Plugins, and listing and revoking every token |
+
+People get a role at sign-in from their provider roles: `admin` or `developer` (and the older `owner`, counted as `admin`) gives that role, anyone else is a `member`. Roles are managed only at the provider and read again at every sign-in. A token is an admin when it is made with `cx token --role admin`. A token with no role has no console permissions.
+
+An admin may use every space, even one that grants them nothing. Results reached only through the admin role carry the `admin_override` flag, and the audit record lists the spaces used that way. Admin and console operations are exempt from agent rate limits and quotas.
 
 ## Development tokens
 
-With a local key set, `cx token` mints tokens:
+With the gateway's local key set, `cx token` mints tokens:
 
 ```bash
-.venv/bin/cx token me --role admin                   # console and admin API
-.venv/bin/cx token dev-assistant --group engineering     # an agent in a group
-.venv/bin/cx token dev-assistant --act alice             # an agent acting for a user
+cx token me --role admin                        # console and admin API
+cx token dev-assistant --group engineering      # an agent in a group
+cx token dev-assistant --act alice              # an agent acting for a user
 ```
 
 Tokens last one hour unless you pass `--ttl <seconds>`.

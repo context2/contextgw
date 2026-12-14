@@ -40,7 +40,7 @@ The web console at `http://localhost:8080/console` also needs a build (`make con
 
 ## Project status
 
-Context Gateway is at an early version (0.0.x). APIs and configuration may change before 1.0. The code and the specification are licensed under Apache License 2.0.
+Context Gateway is before 1.0, so APIs and configuration may change. The code and the specification are licensed under Apache License 2.0.
 
 ## Where to go next
 

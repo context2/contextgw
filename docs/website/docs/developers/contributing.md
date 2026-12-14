@@ -23,24 +23,26 @@ Issues and pull requests are welcome.
 
    ```bash
    make install     # create .venv with the development extras
-   make test lint   # pytest and ruff
+   make hooks       # git hooks that run the checks on commit and push
+   make check test  # ruff, comments, versions, modules, then pytest
    ```
 
-4. Describe user-visible changes under `Unreleased` in `CHANGELOG.md`.
+4. Describe user-visible changes under `Unreleased` in `CHANGELOG.md`. If you changed a module's code or requirements, bump its version in `modules/marketplace.toml`.
 5. Open the pull request. CI runs the full matrix, described in [Development](./development.md#continuous-integration).
 
 ## Conventions
 
 - Python 3.11 or newer. Ruff checks the code, with a line length of 120.
-- The core under `src/` has a line budget that CI enforces. Anything optional, swappable or backed by a third-party
+- The core under `src/` has a line budget (3,500 lines until 1.0) that CI enforces. Anything optional, swappable or backed by a third-party
   service belongs in `modules/`.
 - Source files start with the copyright and `SPDX-License-Identifier: Apache-2.0` header.
-- Commit subjects in the history follow Conventional Commits, for example `feat(deploy): ...` or `docs(spec): ...`.
+- Commit subjects follow Conventional Commits, for example `feat(console): ...` or `docs(spec): ...`. A hook and CI check them.
+- Comments and docstrings are one line. `scripts/check_comments.py` fails on a wrapped one.
 - Secrets never go into configuration files, tests or logs. Use `env:NAME` references.
 
 ## Change the specification
 
-The [Context Interface Specification](../reference/specification.md) (CXI) evolves separately from `cx`, which is one
+The [Context Interface Specification](../reference/specification.md) (CXI) evolves separately from Context Gateway, which is one
 implementation of it. To propose a change:
 
 1. Change `CXI.md`.

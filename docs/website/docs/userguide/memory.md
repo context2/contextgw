@@ -73,7 +73,7 @@ When the `llm` planner is in use, the faded memories of an owner are folded into
 
 ### Pinning and provenance
 
-Every memory records its `origin` (`remember`, `auto` or `digest`) and, when the planner changed what was said, the user's turn it came from (`source_turn`). Admins can pin a memory on the console's Agent page, or with `POST /cx/v1/admin/console/memories/pin` (`memory_id`, `pinned`): a pinned memory never fades and never expires. The page also shows each memory's importance, last recall and number of recalls.
+Every memory records its `origin` (`remember`, `auto` or `digest`) and, when the planner changed what was said, the user's turn it came from (`source_turn`). Pin a memory on the console's Agents page, or with `POST /cx/v1/admin/console/memories/pin` (`memory_id`, `pinned`): a pinned memory never fades and never expires. The page also shows each memory's importance, last recall and number of recalls.
 
 ### Recall budget
 
@@ -81,12 +81,12 @@ By default `augment` adds the five most relevant memories. With `memory_token_bu
 
 ### Caching
 
-Recalls go through the [result cache](../administrator/limits.md) (`cache_ttl`), kept per owner. A memory add, update, forget or prune clears only that owner's cached recalls, so one busy agent does not flush everyone else's, and a forgotten memory is never served from the cache. An admin forgetting or pinning from the console clears the whole cache.
+Recalls go through the [result cache](../administrator/limits.md) (`cache_ttl`), kept per owner. A memory add, update, forget or prune clears only that owner's cached recalls, so one busy agent does not flush everyone else's, and a forgotten memory is never served from the cache. Forgetting or pinning from the console clears the whole cache.
 
 Memories are one-chunk documents in a reserved space with a single owner grant, so every search mode and guardrail applies to them. They are not [versioned](versions.md).
 
 ## Administration
 
-Admins see memory counts per owner in `GET /cx/v1/admin/status`. The console's Agents page lists memories by agent and user and forgets them singly or all at once (`POST /cx/v1/admin/console/memories/forget` with `memory_id`, or `agent` and optionally `user`).
+Admins see memory counts per owner in `GET /cx/v1/admin/status`. The console's Agents page lists memories by agent and user (your own agents, or every agent for a developer or admin) and forgets them singly or all at once (`POST /cx/v1/admin/console/memories/forget` with `memory_id`, or `agent` and optionally `user`).
 
 See the [agent memory tutorial](../tutorials/agent-memory.md).

@@ -11,7 +11,7 @@ import Diagram from '@site/src/components/Diagram';
 | Term | Meaning |
 |---|---|
 | Consumer | Any client of the provider: an agent, an AI gateway or an API gateway. |
-| Provider | A service that implements CXI. `cx` is one. |
+| Provider | A service that implements CXI. Context Gateway is one. |
 | Knowledge space | An isolated, named collection of indexed knowledge. The unit of isolation. |
 | Document | One item from a source: a page, file, ticket, thread, record or table. |
 | Chunk | A retrievable fragment of a document, with metadata. |

@@ -17,7 +17,7 @@ A configuration that cannot be read stops the gateway with the problem on standa
 | Rule | Detail |
 |---|---|
 | Environment references | A value that is exactly `env:NAME` is replaced by the variable `NAME`, at any depth. If it is unset, the value is empty: a setting takes its default, and a plugin option receives no value. A boolean setting given this way is true for `1`, `true`, `yes` or `on` |
-| Data directory | Paths starting with `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the configuration file. In the image `DATA_DIR=/data` |
+| Data directory | Paths starting with `.contextgw/` resolve against `DATA_DIR`, by default `./.contextgw` beside the configuration file. In the image `DATA_DIR=/data` |
 | Relative paths | Other relative paths resolve against the folder of the configuration file. If nothing exists there but the path exists in the working directory (`/app` in the image), that one is used. This covers `storage.audit`, `pipeline.golden`, a space's `path`, a `files` connector's `path`, and a local model folder starting with `.` or `/` |
 | Not rewritten | Values containing `://` |
 | Service variables | When the file leaves them out, `limits.rate_store` and `limits.cache_store` take `VALKEY_URL`, `events.nats` takes `NATS_URL`, `telemetry.otlp_endpoint` takes `OTLP_ENDPOINT`, and `policy` becomes `{type: opa, url: $OPA_URL}` when `OPA_URL` is set. A value in the file wins. Shown as `$NAME` below |
@@ -30,7 +30,7 @@ A configuration that cannot be read stops the gateway with the problem on standa
 
 ## Without a configuration file
 
-The built-in defaults are: issuer `contextgw`, audience `cx`, a local key set at `.cx/jwks.json` (created on
+The built-in defaults are: issuer `contextgw`, audience `cx`, a local key set at `.contextgw/jwks.json` (created on
 first run) and no spaces. Everything else takes the defaults below.
 
 ## identity
@@ -38,10 +38,10 @@ first run) and no spaces. Everything else takes the defaults below.
 | Key | Default | Meaning |
 |---|---|---|
 | `resource` | the request's base URL | Public URL of the gateway, used in RFC 9728 metadata. Set it behind a proxy |
-| `sso` | none | People sign in to the console with an OpenID Connect application: `issuer`, `client_id`, `client_secret`, `redirect_uri` and `access`. See [Web console](../administrator/console.md#sign-in) and `SSO.md` |
+| `sso` | none | People sign in to the console with an OpenID Connect application: `issuer`, `client_id`, `client_secret` (leave out for a public client), `redirect_uri` and `access` (`allowed_domains`, `require_roles`, `mode`: `auto`, `approval` or `deny`). See [Web console](../administrator/console.md#sign-in) and `SSO.md` |
 | `token_registry` | `file` | Where tokens issued here are recorded: `file` (`tokens.json` beside the key set) or `postgres` (a `tokens` table every replica shares; tokens in an existing `tokens.json` are imported on first use) |
 
-The gateway's own issuer, audience and key set are fixed: `identity.issuer`, `audience` and `jwks` stop startup if set.
+The gateway's own issuer, audience and key set are fixed: `identity.issuer`, `audience`, `jwks` and `provider` stop startup if set, as do the removed `admin`, `orgs`, `default_org` and a space's `org`. A person is an admin by the identity provider's role `admin`, and a token by `cx token --role admin`.
 
 :::danger
 Anyone who can read the private key can mint any token. Keep it in a secret and out of images.
@@ -55,7 +55,7 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | `qdrant_url` | none | Qdrant URL, required. Include the scheme |
 | `qdrant_api_key` | none | Qdrant API key |
 | `qdrant_collection` | `contextgw` | Qdrant collection. Use a new one when the embedder's vector size changes |
-| `audit` | `.cx/audit.jsonl` | Audit log, one JSON record per line |
+| `audit` | `.contextgw/audit.jsonl` | Audit log, one JSON record per line |
 
 `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over these keys. Without a DSN or a Qdrant URL, the gateway exits at startup. See [Storage](../administrator/storage.md).
 
@@ -68,6 +68,7 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | `rate_per_minute` | `0` | Requests per minute per agent, sliding window; `0` disables |
 | `user_rate_per_minute` | `0` | Requests per minute per user across agents; `0` disables |
 | `rate_store` | `$VALKEY_URL` | `valkey://` or `redis://` URL that shares counters across replicas; unset keeps them in the process |
+| `agent_rate_per_minute` | `{}` | Agent name to its own `rate_per_minute`, over the one above; `0` is no limit. The console's Agents page sets these |
 | `token_rate_per_minute` | `0` | Requests per minute for each token issued here, sliding window; a token's own limit (`cx token --rate`) wins; `0` disables |
 | `tokens_per_day` | `0` | Returned tokens per agent per day; `0` disables |
 | `agent_tokens_per_day` | `{}` | Agent name to its own `tokens_per_day`, over the one above; `0` is no limit. The console's Agents page sets these |
@@ -170,11 +171,10 @@ restrict them in NATS.
 | `allow_install` | `true` | Let admins install, update and uninstall modules from the console. The module comes from the image's own index, is checked and is installed on the gateway's host |
 
 :::warning
-Set `console.allow_install: true` only if admins should be able to install modules.
-
-Changes made in the console (spaces, guardrails, identity, authorization, limits, models and runtime settings) are
-saved to `spaces_file` and, while the console is enabled, replace the values from `values.yaml` at startup. `values.yaml` is never rewritten.
+Set `console.allow_install: false` if admins should not be able to install modules.
 :::
+
+Spaces created in the console are saved to `.contextgw/spaces.yaml` in the data directory and, while the console is enabled, replace the values from `values.yaml` at startup. `values.yaml` is never rewritten.
 
 ## spaces
 

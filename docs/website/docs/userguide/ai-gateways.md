@@ -23,7 +23,7 @@ identity:
 
 ## Bundled stacks
 
-Run these from the repository root. Each extends the `provider` service of `deploy/compose.yaml` (the image, with Valkey, NATS and OPA inside) and runs `postgres` and `qdrant` beside it. Create the local key set first, for example with `cx token dev-assistant`; the stack mounts `.cx/jwks.json` into `/data/jwks.json`.
+Run these from the repository root. Each extends the `provider` service of `deploy/compose.yaml` (the image, with Valkey, NATS and OPA inside) and runs `postgres` and `qdrant` beside it. Create the local key set first, for example with `cx token dev-assistant`; the stack mounts `.contextgw/jwks.json` into `/data/jwks.json`.
 
 These gateways verify the token's signature, so mint tokens for them with `cx token <agent> --jwt`. The default `cx_` token is opaque and only the gateway can check it.
 
@@ -33,7 +33,7 @@ These gateways verify the token's signature, so mint tokens for them with `cx to
 docker compose -f deploy/gateways/agentgateway/compose.yaml up --build
 ```
 
-MCP is at `http://localhost:3000/mcp`. `config.yaml` checks the JWT strictly (issuer `contextgw`, audience `cx`, keys from `.cx/jwks.json`) and passes it through.
+MCP is at `http://localhost:3000/mcp`. `config.yaml` checks the JWT strictly (issuer `contextgw`, audience `cx`, keys from `.contextgw/jwks.json`) and passes it through.
 
 ### Kong
 
@@ -71,7 +71,7 @@ Set `WSO2_GATEWAY_DIR` if the bundle is elsewhere. `ADMIN_USERNAME` defaults to 
 
 `rest-api.json` lists capabilities, spaces, search, graph, documents, related chunks, health and the OpenAPI document. Add operations for `augment`, tables, memories or usage if you need them.
 
-To harden, add the `mcp-auth` policy to `mcp-proxy.json` to reject unauthenticated calls at the edge, and point its key manager (in the bundle's `configs/config.toml`) at the gateway's key set (`.cx/jwks.json`), with issuer `contextgw` and audience `cx`.
+To harden, add the `mcp-auth` policy to `mcp-proxy.json` to reject unauthenticated calls at the edge, and point its key manager (in the bundle's `configs/config.toml`) at the gateway's key set (`.contextgw/jwks.json`), with issuer `contextgw` and audience `cx`.
 
 To register a running Context Gateway with an existing WSO2 gateway, without Docker:
 
@@ -90,4 +90,4 @@ The JSON files point upstream at `http://provider:8080`; change that to your add
 | LiteLLM | Register the MCP server, or point a model route at the chat passthrough |
 | No gateway | Agents connect directly with their own token |
 
-These are configuration recipes from the [specification](../reference/specification.md); the repository ships no files for them.
+These are configuration recipes; the repository ships no files for them.

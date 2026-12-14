@@ -57,7 +57,7 @@ With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@p
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"` and `"version":"0.1.0"`.
+The result contains `"status":"ok"` and the installed version.
 
 `cx` with no command also starts the server.
 
@@ -70,9 +70,9 @@ HOST=127.0.0.1 PORT=9000 .venv/bin/cx serve
 GATEWAY_VALUES=path/to/values.yaml .venv/bin/cx serve
 ```
 
-The default host is `0.0.0.0`. Without `-c` or `GATEWAY_VALUES`, `cx` reads `./values.yaml`. Relative paths in a config file resolve against its folder, or against the working directory when nothing exists there. Values written as `env:NAME` come from environment variables. Paths under `.cx/` resolve against `DATA_DIR`, by default `./.cx` beside the config file.
+The default host is `0.0.0.0`. Without `-c` or `GATEWAY_VALUES`, `cx` reads `./values.yaml`. Relative paths in a config file resolve against its folder, or against the working directory when nothing exists there. Values written as `env:NAME` come from environment variables. Paths under `.contextgw/` resolve against `DATA_DIR`, by default `./.contextgw` beside the config file.
 
-With no config file at all, the server still starts (given `DB_DSN` and `QDRANT_URL`) with local sign-in, no spaces, and every other key at its default.
+With no config file at all, the server still starts (given `DB_DSN` and `QDRANT_URL`) with no spaces and every other key at its default.
 
 All keys are listed in [Configuration](../reference/configuration.md).
 
@@ -91,7 +91,7 @@ Restart the server, then print a link that signs you in once:
 make console-link NAME=me
 ```
 
-Open the link it prints (it works once, for five minutes). The console has no token field: people sign in through [single sign-on](../administrator/console.md), and this link is for the first install and for when the provider is down.
+Open the link it prints (it works once, for five minutes). The console has no token field: people sign in through [single sign-on](../administrator/console.md#sign-in), and this link is for the first install and for when the provider is down.
 
 :::caution
 `console.allow_install` is on by default, so console admins can run `pip install` and `pip uninstall` for optional modules on this host. Set it to `false` to turn that off.

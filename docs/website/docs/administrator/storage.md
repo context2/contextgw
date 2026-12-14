@@ -26,7 +26,7 @@ The `storage` keys in `values.yaml` are optional:
 ```yaml
 storage:
   qdrant_collection: contextgw
-  audit: .cx/audit.jsonl
+  audit: .contextgw/audit.jsonl
 ```
 
 `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over `values.yaml`. If `DB_DSN` or `QDRANT_URL` is missing, the gateway exits at startup:
@@ -61,7 +61,7 @@ The collection (default `contextgw`) is created on first start with the embedder
 
 ## What lives on disk
 
-Paths under `.cx/` in `values.yaml` resolve against `DATA_DIR`, by default `./.cx` beside the config file. In the image `DATA_DIR=/data`.
+Paths under `.contextgw/` in `values.yaml` resolve against `DATA_DIR`, by default `./.contextgw` beside the config file. In the image `DATA_DIR=/data`.
 
 | Path | Content |
 |---|---|

@@ -6,7 +6,7 @@ title: Retrieval
 
 import Diagram from '@site/src/components/Diagram';
 
-This page explains how `cx` turns a question into cited passages. For request fields and examples, see [Search](../userguide/search.md) and [Augment](../userguide/augment.md).
+This page explains how the gateway turns a question into cited passages. For request fields and examples, see [Search](../userguide/search.md) and [Augment](../userguide/augment.md).
 
 ## Search pipeline
 
@@ -86,9 +86,9 @@ The [chat passthrough](../tutorials/guard-llm-traffic.md) applies `augment` and 
 |---|---|
 | `cx reindex` | Syncs the knowledge into the store and exits |
 | `cx eval --min-recall 0.9 --min-mrr 0.8` | Runs a golden set as real principals and reports recall@k, MRR and hit@1. Exits non-zero on any leak or a score below the threshold, so it can gate CI (`quality` extra) |
-| `cx train --epochs 3 --out models/cx-embedder` | Fine-tunes the embedding model on your own sections (heading as query, body as passage), then compares keyword-only, base and tuned models on the golden set (`train` and `quality` extras) |
+| `cx train --epochs 3 --out models/contextgw-embedder` | Fine-tunes the embedding model on your own sections (heading as query, body as passage), then compares keyword-only, base and tuned models on the golden set (`train` and `quality` extras) |
 
-Set `pipeline.embedder: ./models/cx-embedder` to use a tuned model. Training never uses the golden set, so evaluation stays honest.
+Set `pipeline.embedder: ./models/contextgw-embedder` to use a tuned model. Training never uses the golden set, so evaluation stays honest.
 
 ## Performance notes
 

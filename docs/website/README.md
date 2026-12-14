@@ -22,7 +22,7 @@ Search is built from the production output, so test it with `npm run build && np
 
 | Command | What it does |
 |---|---|
-| `npm run sync` | Copy `CXI.md` and `CHANGELOG.md` from the repository root into the docs |
+| `npm run sync` | Copy `CXI.md` and `CHANGELOG.md` into the docs, and the console's plugin descriptions into `src/data/plugin-info.json` |
 | `npm start` | Sync, then start the development server |
 | `npm run build` | Sync, then build the static site into `build/` |
 | `npm run serve` | Serve the contents of `build/` |
@@ -37,14 +37,16 @@ A broken link or broken Markdown link fails the build. A broken anchor only warn
 | `docs/` | Documentation pages |
 | `sidebars.js` | The sidebar; add every new page here |
 | `docusaurus.config.js` | Site settings, navbar and footer |
-| `src/pages/` | The landing page |
+| `src/pages/` | The landing page and the Marketplace |
+| `src/components/`, `src/plugins/` | Page components, and the plugins that build the Marketplace pages and the home page's topic list |
+| `src/data/` | The Marketplace catalog; `catalog.json` is written by `scripts/catalog.py`, `plugin-info.json` by sync |
 | `src/css/custom.css` | Theme colours and global styles |
 | `static/` | Files copied as they are, such as the logo |
 | `scripts/sync.mjs` | Generates the specification and releases pages |
 
 ## Generated pages
 
-`docs/reference/specification.md` and `docs/releases.md` are generated and ignored by Git. Edit `CXI.md` or
+`docs/reference/specification.md`, `docs/releases.md` and `src/data/plugin-info.json` are generated and ignored by Git. Edit `CXI.md` or
 `CHANGELOG.md` at the repository root instead.
 
 ## Writing pages

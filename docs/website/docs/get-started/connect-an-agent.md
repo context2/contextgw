@@ -12,9 +12,9 @@ This page assumes a server on `localhost:8080`, as in the [Quickstart](quickstar
 export GATEWAY_TOKEN=$(.venv/bin/cx token dev-assistant --group engineering --ttl 86400)
 ```
 
-`cx token` works only with a local key set (`identity.jwks` is a file). It lasts 3600 seconds unless you pass `--ttl`. In a container, run it inside: `docker exec contextgw cx token ...`. See [Tokens](../administrator/tokens.md).
+The token is short and opaque (`cx_...`) and lasts 3600 seconds unless you pass `--ttl`. Add `--jwt` for a signed JWT, which an AI gateway that verifies signatures needs. In a container, run it inside: `docker exec contextgw cx token ...`. See [Tokens](../administrator/tokens.md).
 
-The console's **Connect** page can also issue tokens and shows the snippets below with your address filled in.
+The console's **Connect** page also issues tokens, and shows the snippets below with your address and token filled in. A signed-in person can instead create a personal token in **Settings**, or let an MCP client sign in through the gateway's OAuth consent screen.
 
 ## 2. Connect over MCP
 
@@ -46,7 +46,7 @@ curl -s localhost:8080/mcp \
 
 The result lists these tools: `capabilities`, `list_spaces`, `list_tables`, `search`, `fetch_document`, `get_related`, `graph`, `query_table`, `ingest`, `delete_document`, `remember`, `recall` and `forget`.
 
-The server also offers documents as resources (`cx://<space>/<document>`) and a `cited_answer` prompt.
+The server also offers documents as resources (`cx://<space>/<document>`) and a `cited_answer` prompt. With the console enabled it adds tools to create spaces and connect sources (`create_space`, `connect_source`, `test_source`, `list_sources`, `sync_space` and others), for tokens with the Create spaces permission.
 
 ### From Python
 

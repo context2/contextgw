@@ -2,7 +2,7 @@
 title: Troubleshooting
 ---
 
-Errors are RFC 9457 problem details with a `code` and a `request_id`. Use the `request_id` to find the matching audit record in `storage.audit` (default `.cx/audit.jsonl`). The full list is in [Flags and errors](reference/flags-and-errors.md).
+Errors are RFC 9457 problem details with a `code` and a `request_id`. Use the `request_id` to find the matching audit record in `storage.audit` (default `.contextgw/audit.jsonl`). The full list is in [Flags and errors](reference/flags-and-errors.md).
 
 ## First checks
 
@@ -18,14 +18,14 @@ curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"   # 
 | Message contains | Cause and fix |
 |---|---|
 | `missing bearer token` | Send `Authorization: Bearer <token>`. Check that a proxy or gateway forwards the header |
-| `Signature has expired` | Mint or obtain a new token. `cx token` defaults to one hour; pass `--ttl` |
-| `Audience` or `issuer` errors | The token's `aud` and `iss` must match `identity.audience` and `identity.issuer` |
-| `no key for kid` or a signature error | The token was signed by another key set. Check `identity.jwks` and which `.cx` directory minted it |
-| `no discovery metadata` | With `jwks: auto`, the issuer must serve discovery metadata that names it exactly, with a `jwks_uri` |
+| `unknown token` | The token was not issued by this gateway, or its registry was lost. Issue a new one |
+| `token expired` or `Signature has expired` | Issue a new token. `cx token` defaults to one hour; pass `--ttl` |
+| `wrong audience or issuer`, or an audience or issuer error | The gateway accepts only its own tokens (audience `cx`, issuer `contextgw` or `identity.resource`) |
+| `no key for kid` or a signature error | The JWT was signed by another key set. Check which data directory (`DATA_DIR`, default `.contextgw`) minted it |
 | `token revoked` | Issue a new token |
 | `malformed ... claim` | `sub` must be a non-empty string; `groups` and `roles` lists of strings; `act` an object with `sub` |
 
-`cx token` works only with a local `identity.jwks` file: the gateway signs its own tokens.
+`cx token` issues a short opaque token (`cx_...`). Pass `--jwt` for a signed JWT, which AI gateways that verify signatures need. `identity.issuer`, `audience`, `jwks` and `provider` are no longer settings and stop startup if present.
 
 ## Access
 
@@ -39,7 +39,7 @@ The space is unknown, or you may not read it; both give the same answer. Compare
 
 ### `forbidden`: admin access required
 
-The token must carry the role `admin` (a person's role under single sign-on comes only from the provider role `admin`):
+The token must carry the role `admin`. A person's role under single sign-on comes only from the provider; a role the provider changes applies at the next sign-in:
 
 ```bash
 .venv/bin/cx token me --role admin
@@ -80,7 +80,7 @@ If `OPA_URL` is set, OPA fails closed. Check that OPA is reachable, that the URL
 
 ### Edits to `values.yaml` seem ignored
 
-Settings changed in the console are saved to `console.spaces_file` (default `.cx/spaces.yaml`) and replace the starting values: spaces, guardrail chain, identity, limits, models and runtime settings. Change them in the console, or reset the space there.
+Settings changed in the console are saved in the data directory (spaces in `.contextgw/spaces.yaml`) and replace the starting values: spaces, guardrail chain, identity, limits, models and runtime settings. Change them in the console, or reset the space there.
 
 ### An `env:` value has no effect
 
@@ -96,8 +96,10 @@ Settings changed in the console are saved to `console.spaces_file` (default `.cx
 | First start is slow, or model download fails | The default models come from Hugging Face on first use. Allow outbound HTTPS or prepare the cache and set `HF_HUB_OFFLINE=1` |
 | TLS errors behind a company proxy | `cx` trusts the operating system certificate store; install your CA there |
 | `/console` returns 404 | Check that `console.enabled` is not `false` and run `make console`. The log says when the build is missing |
+| Cannot sign in to the console | There is no token field. Run `cx console-link` for a single-use link, or set up `identity.sso`. See [Console](administrator/console.md) |
+| Startup stops on `admin`, `orgs`, `default_org`, `identity.provider` or `identity.issuer` | Those settings were removed. Delete them from `values.yaml` |
 | Installing modules is refused | `console.allow_install` is `false` in your configuration; remove it or set it to `true`. Modules baked into the image cannot be uninstalled from the console |
-| agentgateway stack fails to start | Run `.venv/bin/cx token <agent>` first so that `.cx/jwks.json` exists |
+| agentgateway or Kong stack fails to start | Run `.venv/bin/cx token <agent> --jwt` first so that `.contextgw/jwks.json` exists |
 | `cx eval` fails to import `ranx` | Install the `quality` extra |
 
 ## Errors from dependencies
@@ -123,7 +125,7 @@ kubectl -n contextgw get pods
 kubectl -n contextgw logs deploy/contextgw
 ```
 
-A pod that is running but not ready cannot reach PostgreSQL or Qdrant: see `curl localhost:8080/cx/v1/health/ready` from inside it. A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
+A pod that is running but not ready cannot reach PostgreSQL or Qdrant: see `curl localhost:8080/cx/v1/health/ready` from inside it. A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The namespace's network policy allows ingress on port 8080 only. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
 
 ## Still stuck?
 

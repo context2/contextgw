@@ -10,12 +10,12 @@ This spec has not been proven on a real cluster. Treat it as a starting point an
 
 ## Layout
 
-All resources are in namespace `contextgw`. One Deployment, `contextgw`, runs one container: the [image](overview.md#the-image) with the gateway, Valkey (result cache and rate counters), NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
+All resources are in namespace `contextgw`, with a network policy that denies all ingress except the gateway's port 8080. One Deployment, `contextgw`, runs one container: the [image](overview.md#the-image) with the gateway, Valkey (result cache and rate counters), NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
 
 | Needs | How |
 |---|---|
-| PostgreSQL | `DB_DSN` in the `cx` Secret |
-| Qdrant | `QDRANT_URL` and `QDRANT_API_KEY` in the `cx` Secret |
+| PostgreSQL | `DB_DSN` in the `contextgw` Secret |
+| Qdrant | `QDRANT_URL` and `QDRANT_API_KEY` in the `contextgw` Secret |
 | Files | ReadWriteMany PVC `data` on `/data`: uploads, the audit log, console settings, installed modules, model caches |
 
 The Secret reaches the container through `envFrom`. `/data` holds no database, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works. Set the PVC's `storageClassName` to it. The root filesystem is read-only and the container runs as non-root; the gateway writes only to `/data` and `/tmp`.
@@ -46,7 +46,7 @@ kubectl apply -k deploy/k8s
 kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
 ```
 
-The Deployment uses `ghcr.io/context2/contextgw`. The startup probe allows up to 10 minutes for the first model download into `/data`. Liveness checks `/cx/v1/health/live`; readiness checks `/cx/v1/health/ready`, so a pod that cannot reach PostgreSQL or Qdrant leaves the Service without being restarted.
+The Deployment uses `ghcr.io/context2/contextgw:latest`. The startup probe allows up to 10 minutes for the first model download into `/data`. Liveness checks `/cx/v1/health/live`; readiness checks `/cx/v1/health/ready`, so a pod that cannot reach PostgreSQL or Qdrant leaves the Service without being restarted.
 
 To use an image you built, push it to your registry and add an `images:` entry to `deploy/k8s/kustomization.yaml`:
 
@@ -84,18 +84,17 @@ curl -s localhost:8080/cx/v1/search \
   -d '{"query": "how do I roll back a deployment?"}'
 ```
 
-An admin token for the admin API:
+An admin token for the admin API (people sign in to the console through `cx console-link` or single sign-on):
 
 ```bash
 ADMIN=$(kubectl -n contextgw exec deploy/contextgw -- cx token me --role admin --ttl 3600)
 curl -s localhost:8080/cx/v1/admin/status -H "Authorization: Bearer $ADMIN"
 ```
 
-The group must match `admin:` in `values.yaml`.
 
 ## Replicas
 
-The database no longer limits the gateway to one replica, but Valkey and NATS are per pod: with more replicas, each keeps its own result cache and rate counters. To share them, point `VALKEY_URL` and `NATS_URL` at external instances.
+More than one replica works, but Valkey and NATS are per pod: each replica keeps its own result cache and rate counters. To share them, point `VALKEY_URL` and `NATS_URL` at external instances.
 
 ## Logs and traces
 
@@ -111,7 +110,7 @@ The image carries `deploy/opa/contextgw.rego` and `deploy/opa/data.json` at `/et
 
 ## Before production
 
-- **Identity.** The gateway signs its own tokens with a key set it makes on first start, kept on `/data`. Anyone who can exec into the pod or read the key can mint tokens, so mount one key set from a secret and share it between replicas, and set `identity.token_registry: postgres`. Put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`.
+- **Identity.** The gateway signs its own tokens with a key set it makes on first start, kept on `/data`. Anyone who can exec into the pod or read the key can mint tokens, so keep the key in a secret and share it between replicas, and set `identity.token_registry: postgres` so every replica knows the issued tokens. Put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`.
 - **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. You can also bake modules into the image with `CONTEXTGW_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
 - **Network.** Restrict access to PostgreSQL and Qdrant to the gateway.
 

@@ -11,7 +11,7 @@ title: Install with Docker Compose
 | `qdrant` | Qdrant `v1.20.3`, profile `local` | none |
 | `docling` | Optional document parsing, profile `docling` | 5001 |
 
-The image is based on `python:3.15-slim` and installs the `onnx`, `documents`, `tiktoken` and `nats` extras. See [The image](overview.md#the-image) for what runs inside it.
+The image is based on `python:3.14-slim` and installs the `onnx`, `documents`, `tiktoken` and `nats` extras. See [The image](overview.md#the-image) for what runs inside it.
 
 ## Start
 
@@ -57,14 +57,14 @@ The results include the `service-deployment` document.
 docker compose -f deploy/compose.yaml exec provider cx console-link
 ```
 
-Open the link it prints to sign in to the console. For the admin API, `cx token me --role admin` prints a token.
+Open the link it prints to sign in to the console once. For the admin API, `cx token me --role admin` prints a token.
 
 ## Configuration and data
 
 - The named volume `data` is mounted at `/data`. It holds uploads, the audit log, console settings, the development keys, installed modules and model caches. No database lives there.
 - `values.yaml` and `examples/` are copied into the image. After you change them, run `up --build` again, or mount your own file over `/app/values.yaml`, or elsewhere with `GATEWAY_VALUES` set to it.
 - A folder source must exist inside the container. Copy it into the image or add a volume.
-- Compose passes `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `OTLP_ENDPOINT` to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
+- Compose passes `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY`, `OTLP_ENDPOINT` and `BLOB_URL`, `BLOB_ACCESS_KEY` and `BLOB_SECRET_KEY` (see [Data in a bucket](overview.md#data-in-a-bucket)) to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
 - Other environment variables, such as an LLM API key, are not passed through. Add them under `environment:` of the `provider` service.
 
 ## Traces
@@ -77,7 +77,7 @@ Recent traces are on the console's **Traces** page. To forward them to your own 
 docker compose -f deploy/compose.yaml --profile local --profile docling up --build -d
 ```
 
-Then set the parser in `values.yaml` and rebuild:
+Then set the parser in `values.yaml` (or on the console's Models page) and rebuild:
 
 ```yaml
 pipeline:
@@ -89,10 +89,10 @@ If you set `DOCLING_SERVE_API_KEY` for the Docling service, add `api_key: env:DO
 
 ## Behind an AI gateway
 
-Each stack under `deploy/gateways/` runs the provider with `postgres` and `qdrant`, and puts a gateway in front of it. It mounts your local `.cx/jwks.json` into `/data/jwks.json`. Stop the stack above first.
+Each stack under `deploy/gateways/` runs the provider with `postgres` and `qdrant`, and puts a gateway in front of it. It mounts your local `.contextgw/jwks.json` into `/data/jwks.json`, so the gateway verifies signed JWTs. Stop the stack above first.
 
 ```bash
-.venv/bin/cx token dev-assistant     # creates .cx/jwks.json if it does not exist
+.venv/bin/cx token dev-assistant --jwt     # creates .contextgw/jwks.json if it does not exist
 docker compose -f deploy/gateways/agentgateway/compose.yaml up --build    # MCP on localhost:3000/mcp
 docker compose -f deploy/gateways/kong/compose.yaml up --build            # REST and MCP on localhost:8000
 ```
