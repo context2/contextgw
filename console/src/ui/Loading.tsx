@@ -1,24 +1,22 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// The page loading picture: a small flame in characters that starts grey, and its hotter characters take the gateway's gradient as it burns
+// The page loading picture: a ring of characters with a highlight travelling round it, the hotter characters in the gateway's gradient
 import { useEffect, useRef } from 'react';
 
-const FLAME = ' .:^*x$#@';
+const RAMP = ' .:-=+*#%@', CELL = 1.8;
 
-// The flame: wide at the foot, tapering and licking sideways as it climbs, hottest at its core
-function fire(cols: number, rows: number, t: number): string {
-  const lines: string[] = [];
-  const mid = (cols - 1) / 2;
+const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// The ring: a soft filled edge on a square footing, lit where the highlight passes
+function orb(cols: number, rows: number, t: number): string {
+  const lines: string[] = [], radius = Math.min(cols * CELL, rows) / 2;
   for (let y = 0; y < rows; y++) {
-    const up = (rows - 1 - y) / rows;  // 0 at the foot, 1 at the tip
-    const sway = (Math.sin(up * 6 - t * 5) * 1.6 + Math.sin(up * 2.7 - t * 2.1) * 1.2) * up ** 1.4;
     let line = '';
     for (let x = 0; x < cols; x++) {
-      const tongue = 0.78 + 0.32 * ((Math.sin(x * 1.1 + t * 7 - up * 6) + Math.sin(x * 0.45 - t * 4.3 + up * 4) + 2) / 4);
-      const reach = (cols * 0.44 * Math.sqrt(1 - up) * (1 - 0.35 * up * up) + 0.3) * tongue * (up < 0.12 ? 0.88 + up : 1);
-      const off = Math.abs(x - mid - sway) / reach;
-      const flicker = (Math.sin(x * 1.3 + t * 9 - up * 8) + Math.sin(x * 0.7 - t * 6.5 + up * 5) + 2) / 4;
-      const heat = Math.max(0, 1 - off * off) ** 0.8 * (1 - up * 0.5) * (0.62 + 0.38 * flicker);
-      line += FLAME[Math.max(0, Math.min(FLAME.length - 1, Math.floor(heat * FLAME.length * 1.1)))];
+      const px = (x + 0.5 - cols / 2) * CELL, py = y + 0.5 - rows / 2, d = Math.hypot(px, py) / radius;
+      const edge = 1 - smooth(0.9, 1.04, d), rim = smooth(0.72, 0.96, d) * edge;
+      const sweep = 0.5 + 0.5 * Math.cos(Math.atan2(py, px) - t * 1.6);
+      const heat = Math.max(0, Math.min(0.999, 0.12 * (1 - d) * (d < 1.04 ? 1 : 0) + rim * (0.4 + 0.6 * sweep)));
+      line += heat < 0.06 ? ' ' : RAMP[Math.floor(heat * RAMP.length)];
     }
     lines.push(line);
   }
@@ -26,15 +24,15 @@ function fire(cols: number, rows: number, t: number): string {
 }
 
 export function Loading({ compact = false }: { compact?: boolean }) {
-  const cols = compact ? 16 : 24, rows = compact ? 8 : 13;
+  const cols = compact ? 18 : 22, rows = compact ? 10 : 12;
   const grey = useRef<HTMLPreElement>(null), lit = useRef<HTMLPreElement>(null);
   useEffect(() => {
     const els = [grey.current, lit.current];
     if (!els[0] || !els[1]) return;
     const paint = (t: number) => {
-      const text = fire(cols, rows, t);
+      const text = orb(cols, rows, t);
       els[0]!.textContent = text;
-      els[1]!.textContent = text.replace(/[^x$#@\n]/g, ' ');  // the hotter half of the characters take the gradient
+      els[1]!.textContent = text.replace(/[^*#%@\n]/g, ' ');  // the hotter half of the characters take the gradient
     };
     paint(0.6);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -43,10 +41,10 @@ export function Loading({ compact = false }: { compact?: boolean }) {
     return () => window.clearInterval(timer);
   }, [cols, rows]);
   return (
-    <div className="flame-loader" data-compact={compact || undefined} role="status" aria-label="Loading">
-      <div className="flame-stack" aria-hidden="true">
-        <pre ref={grey} className="flame flame-grey" />
-        <pre ref={lit} className="flame flame-lit" />
+    <div className="orb-loader" data-compact={compact || undefined} role="status" aria-label="Loading">
+      <div className="orb-stack" aria-hidden="true">
+        <pre ref={grey} className="orb orb-grey" />
+        <pre ref={lit} className="orb orb-lit" />
       </div>
     </div>
   );
