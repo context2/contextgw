@@ -130,4 +130,4 @@
 }
 
 /* The identicons are fixed grays: lift them on the dark ground */
-[data-mantine-color-scheme='dark'] :is(.rail-icon, .empty-art, .pi img) { filter: brightness(1.45); }
+[data-mantine-color-scheme='dark'] :is(.rail-icon, .pi img) { filter: brightness(1.45); }

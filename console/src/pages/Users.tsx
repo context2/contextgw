@@ -63,7 +63,7 @@ function UserList() {
           )}
           <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
             search={list.search} onSearch={list.setSearch} placeholder="Search people, emails or roles"
-            empty={{ art: 'tokens', title: 'Nobody has signed in yet', description: 'People appear here the first time they sign in with single sign-on.' }}
+            empty={{ art: 'users', title: 'Nobody has signed in yet', description: 'People appear here the first time they sign in with single sign-on.' }}
             toolbar={(
               <SegmentedControl value={status} onChange={(v) => setStatus(v as 'all' | Status)} aria-label="Status"
                 data={[{ value: 'all', label: `All ${all.length}` }, { value: 'active', label: `Active ${count('active')}` },

@@ -4,7 +4,6 @@
 .page-head { margin-bottom: 14px; }
 .page-head h1 { font-variant-ligatures: none; }
 .page-rule { margin: 0 0 28px; border-top: 1px solid var(--app-border); }
-.empty .empty-art { margin-bottom: 10px; }
 .signin { position: relative; overflow: hidden; }
 .signin-top, .signin-main { position: relative; }
 .signin-form { padding: 28px; border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }

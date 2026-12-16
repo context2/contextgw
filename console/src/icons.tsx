@@ -2,6 +2,21 @@
 // Phosphor icons under the names the pages use, duotone for places and plain for actions; size is set once here.
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
+  PiClipboardTextDuotone,
+  PiCloudSlashDuotone,
+  PiFilesDuotone,
+  PiFolderOpenDuotone,
+  PiGitBranchDuotone,
+  PiGraphDuotone,
+  PiMagnifyingGlassDuotone,
+  PiPlugsConnectedDuotone,
+  PiPulseDuotone,
+  PiPuzzlePieceDuotone,
+  PiRobotDuotone,
+  PiShieldCheckDuotone,
+  PiStackDuotone,
+  PiStorefrontDuotone,
+  PiUsersDuotone,
   PiArrowCounterClockwise,
   PiArrowDown,
   PiArrowSquareOut,
@@ -90,3 +105,13 @@ export const Search = icon(PiMagnifyingGlass);
 export const Trash = icon(PiTrash);
 export const Upload = icon(PiUploadSimple);
 export const X = icon(PiX);
+
+// The picture an empty state shows, by what is empty
+export const EMPTY_ICON: Record<string, ReturnType<typeof icon>> = {
+  agents: icon(PiRobotDuotone), audit: icon(PiClipboardTextDuotone), connectors: icon(PiPlugsConnectedDuotone),
+  documents: icon(PiFilesDuotone), files: icon(PiFolderOpenDuotone), graph: icon(PiGraphDuotone),
+  guardrails: icon(PiShieldCheckDuotone), marketplace: icon(PiStorefrontDuotone), modules: icon(PiPuzzlePieceDuotone),
+  noMatches: icon(PiMagnifyingGlassDuotone), search: icon(PiMagnifyingGlassDuotone), spaces: icon(PiStackDuotone),
+  traces: icon(PiPulseDuotone), uploadsOff: icon(PiCloudSlashDuotone), users: icon(PiUsersDuotone),
+  versions: icon(PiGitBranchDuotone),
+};

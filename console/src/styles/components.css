@@ -1,6 +1,6 @@
 /* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
 /* Shared pieces: tables, charts, cards, forms, dialogs and the buttons */
-/* Empty-page pictures: the sidebar's gradient on dotted orbits */
+/* Empty-page pictures: a duotone icon in a ring */
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; margin-bottom: 8px;
   border: 1px solid var(--app-border); color: var(--app-muted); }
 .empty h3 { margin: 0; font-size: 14px; font-weight: 600; }

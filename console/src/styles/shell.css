@@ -73,5 +73,4 @@
 .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 12px; color: var(--app-muted); }
 .meta > span + span::before { content: ',\00a0'; }
 
-.empty-ascii { margin-bottom: 8px; max-width: 100%; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 48px 24px; }

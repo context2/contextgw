@@ -3,11 +3,9 @@ import {
   ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Copy, Info, Search } from './icons';
+import { ArrowDown, ArrowUp, Check, Copy, EMPTY_ICON, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { AsciiArt, hasAscii } from './ui/AsciiArt';
-import { Identicon } from './ui/Identicon';
 import { FlashBar, flash } from './ui/flash';
 import { Loading } from './ui/Loading';
 
@@ -201,20 +199,12 @@ export function CodeBlock({ code, style }: { code: string; style?: CSSProperties
 
 interface EmptyState { icon?: ReactNode; art?: string; title: string; description?: ReactNode; action?: ReactNode }
 
-// The picture an empty state shows, by what is empty
-const ART_ICON: Record<string, string> = {
-  agents: 'bot-detection', audit: 'logs', documents: 'logs', marketplace: 'integrations-marketplace', modules: 'extensions',
-  spaces: 'database', tokens: 'access-token', traces: 'activity', connectors: 'api', files: 'database', graph: 'pipeline-a',
-  guardrails: 'security', search: 'cli-script', versions: 'attributes',
-};
-
 export function EmptyBlock({ icon, art, title, description, action }: EmptyState) {
+  const Pic = art ? EMPTY_ICON[art] : undefined;
   return (
     <Card padding={0}>
       <div className="empty">
-        {hasAscii(art) ? <AsciiArt art={art} className="empty-ascii" />
-          : art ? <Identicon className="empty-art" name={ART_ICON[art] ?? 'dashboard'} size={56} />
-          : icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+        {(Pic || icon) && <div className="empty-icon" aria-hidden="true">{Pic ? <Pic size={26} /> : icon}</div>}
         <h3>{title}</h3>
         {description && <p>{description}</p>}
         {action && <div style={{ marginTop: 10 }}>{action}</div>}
