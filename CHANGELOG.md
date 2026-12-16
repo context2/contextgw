@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.13] - 2026-12-17
+
+### Changed
+- Empty states show icons instead of ASCII art, and the loader is a ring of characters in place of the flame.
+- Dependencies: Valkey 9.2 in the image, the Open Policy Agent image, typer up to 0.30, and the Inter font in the console and the docs site.
+
 ## [0.7.12] - 2026-12-14
 
 ### Fixed
