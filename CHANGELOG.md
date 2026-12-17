@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- ONNX embedders, rerankers and the injection classifier start on tokenizers 1. That release removed `enable_truncation` and `enable_padding`, so CI and the 0.7.13 container died while loading the saved guardrail chain and the deploy rolled back to 0.7.12.
+- CodeQL no longer fails the run by uploading results. This private repository has no code scanning, so that upload is rejected.
+
+### Changed
+- The containerd deploy no longer posts to Google Chat.
+
 ## [0.7.13] - 2026-12-17
 
 ### Changed

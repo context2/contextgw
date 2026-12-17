@@ -26,6 +26,34 @@ def test_default_embedder_is_small_normalised_and_meaningful():
     assert dot(query, near) > dot(query, far)
 
 
+def test_onnx_tokenizer_truncates_and_pads(tmp_path, monkeypatch):
+    """Tokenizers 1 compiles truncation and padding; the old enable_truncation call no longer exists."""
+    from types import SimpleNamespace
+
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+    from tokenizers.pre_tokenizers import Whitespace
+
+    from contextgw.models.onnx import _Onnx
+
+    vocab = Tokenizer(WordLevel({"[PAD]": 0, "[UNK]": 1, "aa": 2}, unk_token="[UNK]"))
+    vocab.pre_tokenizer = Whitespace()
+    vocab.save(str(tmp_path / "tokenizer.json"))
+    (tmp_path / "model.onnx").write_bytes(b"")
+
+    class Session:
+        def get_inputs(self):
+            return [SimpleNamespace(name=name) for name in ("input_ids", "attention_mask", "token_type_ids")]
+
+    monkeypatch.setattr("onnxruntime.InferenceSession", lambda *_a, **_k: Session())
+    runner = _Onnx(str(tmp_path), "model.onnx")
+    short, long = runner.tokenizer.encode_batch(["aa", " ".join(["aa"] * 600)])
+    assert len(short.ids) == len(long.ids) == 512
+    assert short.attention_mask.count(1) == 1 and short.attention_mask.count(0) == 511
+    pair = runner.tokenizer.encode_batch([("aa", "aa aa")])[0]
+    assert pair.ids[0] == 2 and 1 in pair.type_ids
+
+
 def test_default_reranker_puts_the_answer_first():
     reranker = plugins.load("reranker", DEFAULT_RERANKER)
     passages = [chunk("Lunch is served at noon in the cafeteria."),

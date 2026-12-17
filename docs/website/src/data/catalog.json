@@ -2010,7 +2010,7 @@
       "name": "onnx",
       "title": "Small Models",
       "description": "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch.",
-      "version": "0.1.6"
+      "version": "0.1.7"
     },
     {
       "name": "train",

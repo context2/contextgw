@@ -27,16 +27,17 @@ def _files(model: str, file: str, revision: str | None) -> tuple[str, str]:
 class _Onnx:
     def __init__(self, model: str, file: str, threads: int = 0, revision: str | None = None):
         import onnxruntime
-        from tokenizers import Tokenizer
+        from tokenizers import Padding, Tokenizer, Truncation
 
         weights, vocab = _files(model, file, revision)
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = threads  # 0 lets onnxruntime choose
         self.session = onnxruntime.InferenceSession(weights, options, providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
-        self.tokenizer = Tokenizer.from_file(vocab)
-        self.tokenizer.enable_truncation(MAX_TOKENS)
-        self.tokenizer.enable_padding()
+        spec = Tokenizer.from_file(vocab)  # tokenizers 1: truncation and padding are set, then the spec is compiled
+        spec.truncation = Truncation(max_length=MAX_TOKENS)
+        spec.padding = Padding()  # each batch pads to its longest row, on the right, with id 0
+        self.tokenizer = spec.compile()
 
     def _run(self, encodings) -> list:
         import numpy as np
