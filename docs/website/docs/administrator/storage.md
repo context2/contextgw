@@ -76,11 +76,11 @@ The data directory holds files only, so a blob storage CSI volume (Azure Blob, S
 
 ## Retention
 
-By default nothing is removed. Two settings turn on a sweep that runs every `retention_interval_hours` (24 by default), first about a minute after start:
+The gateway keeps audit lines for 7 days and removes older ones. A sweep runs every `retention_interval_hours` (24 by default), first about a minute after start. Set `audit_retention_days: 0` to keep the audit log for ever. Memories are kept until `memory_ttl_days`, which is off by default:
 
 ```yaml
 storage:
-  audit_retention_days: 90
+  audit_retention_days: 90  # the default is 7; 0 keeps everything
 pipeline:
   memory_ttl_days: 180
 spaces:

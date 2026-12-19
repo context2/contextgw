@@ -38,7 +38,7 @@ class Config:
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
     audit: str = ".contextgw/audit.jsonl"
-    audit_retention_days: float = 0  # remove audit lines older than this; 0 keeps them
+    audit_retention_days: float = 7  # remove audit lines older than this; 0 keeps them
     retention_interval_hours: float = 24  # between sweeps of old audit lines and expired memories
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors

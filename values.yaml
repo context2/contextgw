@@ -18,7 +18,7 @@ storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take preced
   qdrant_api_key: env:QDRANT_API_KEY
   qdrant_collection: contextgw  # use a new one when the embedder's vector size changes
   audit: .cx/audit.jsonl  # one JSON record per line
-  audit_retention_days: 0  # remove audit lines older than this; 0 keeps them
+  audit_retention_days: 7  # remove audit lines older than this; 0 keeps them
   retention_interval_hours: 24  # between sweeps of old audit lines and memories past memory_ttl_days
 
 limits:

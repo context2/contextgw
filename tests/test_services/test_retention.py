@@ -114,7 +114,15 @@ def test_zero_keeps_a_line_for_ever_and_an_unreadable_age_is_kept(cfg):
     assert keep({"spaces": []}) and keep({"ts": "yesterday"}) and keep({"ts": None})
 
 
-def test_the_defaults_remove_nothing(ctx):
+def test_audit_lines_are_kept_for_seven_days_unless_set(tmp_path):
+    (tmp_path / "values.yaml").write_text("")
+    assert config.load(tmp_path / "values.yaml").audit_retention_days == 7
+    (tmp_path / "values.yaml").write_text("storage: {audit_retention_days: 0}\n")
+    assert config.load(tmp_path / "values.yaml").audit_retention_days == 0
+
+
+def test_zero_removes_nothing(cfg):
+    ctx = Context(replace(cfg, audit_retention_days=0), open_store(cfg))
     write(ctx.cfg.audit, [line(5000, n=0)])
     ctx.remember(ALICE, {"messages": "I live in Lisbon"})
     old_memories(ctx, "I live in Lisbon")
