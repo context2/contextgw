@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.16] - 2026-12-19
+
 ### Added
 - Console: toasts for the result of an action, and a notification bell with the recent ones. Toasts stack with the newest in front, open when hovered or focused, can be swiped away, and hold their time while open. An action that takes longer than a moment shows a loading toast that turns into its result. The bell groups notifications by day, with All and Unread tabs, and opens the page a notification is about.
 
