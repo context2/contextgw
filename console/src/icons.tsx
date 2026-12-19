@@ -2,6 +2,13 @@
 // Phosphor icons under the names the pages use, duotone for places and plain for actions; size is set once here.
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
+  PiBell,
+  PiBellSlashDuotone,
+  PiCheckBold,
+  PiChecks,
+  PiExclamationMarkBold,
+  PiInfoBold,
+  PiTrashSimple,
   PiClipboardTextDuotone,
   PiCloudSlashDuotone,
   PiFilesDuotone,
@@ -52,7 +59,9 @@ import {
   PiSignOut,
   PiTrash,
   PiUploadSimple,
+  PiWarningFill,
   PiX,
+  PiXBold,
   PiXCircleDuotone,
 } from 'react-icons/pi';
 
@@ -64,6 +73,15 @@ const icon = (Phosphor: IconType) => {
 };
 
 export const ArrowDown = icon(PiArrowDown);
+export const Bell = icon(PiBell);
+export const BellOff = icon(PiBellSlashDuotone);
+export const TriangleAlert = icon(PiWarningFill);
+export const MarkAllRead = icon(PiChecks);
+export const CheckBold = icon(PiCheckBold);
+export const XBold = icon(PiXBold);
+export const ExclamationMark = icon(PiExclamationMarkBold);
+export const InfoMark = icon(PiInfoBold);
+export const ClearAll = icon(PiTrashSimple);
 export const ArrowUp = icon(PiArrowUp);
 export const Braces = icon(PiBracketsCurly);
 export const Camera = icon(PiCamera);

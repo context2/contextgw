@@ -8,7 +8,9 @@ import Status, { statusKind } from './pages/Status';
 import { BASE, IS_MAC, Navigation, SectionContext, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
+import { NotificationBell } from './ui/NotificationBell';
 import { AccountMenu, Brand, DocsLink, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { Toaster } from './ui/Toaster';
 
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
 const Access = lazy(() => import('./pages/Access'));
@@ -76,7 +78,7 @@ export default function App() {
   if (screen) return <Status kind={screen} />;
   if (consent) return device ? <Device /> : <Authorize />;
   if (state !== 'in') return null;
-  return <Console />;
+  return <><Console /><Toaster /></>;
 }
 
 type Route = { page: string; id?: string };
@@ -201,6 +203,7 @@ function Console() {
             <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
           </button>
           <DocsLink />
+          <NotificationBell onGo={go} />
           <ThemeToggle />
           <AccountMenu compact={small} />
         </header>

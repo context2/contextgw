@@ -6,7 +6,7 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContex
 import { ArrowDown, ArrowUp, Check, Copy, EMPTY_ICON, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { FlashBar, flash } from './ui/flash';
+import { type ToastOptions, notice, updateToast } from './ui/notices';
 import { Loading } from './ui/Loading';
 
 export const useGo = () => useContext(Navigation);
@@ -57,7 +57,6 @@ export function Page(props: {
       </header>
       <div className="page-rule" aria-hidden="true" />
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
-      <FlashBar />
       <SectionNav root={root} />
       <Stack gap={32}>{props.children}</Stack>
     </div>
@@ -357,16 +356,20 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The console's one message for the result of an action: inline at the top of the page. */
-export const toast = flash;
+/** The console's one message for the result of an action: a toast, kept in the bell. */
+export const toast = (kind: 'success' | 'error' | 'warning' | 'info', text: string, title?: string) => { notice({ kind, text, title }); };
 
-export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
+/** Run an action and say how it went. One that takes more than a moment shows a loading toast that turns into the result. */
+export async function notify<T>(work: Promise<T>, success: string, loadingText = 'Working\u2026'): Promise<T | undefined> {
+  let pending: string | undefined;
+  const slow = window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText, quiet: true }); }, 700);
+  const settle = (o: ToastOptions) => { window.clearTimeout(slow); if (pending) updateToast(pending, o); else notice(o); };
   try {
     const result = await work;
-    toast('success', success);
+    settle({ kind: 'success', text: success });
     return result;
   } catch (e) {
-    toast('error', (e as Error).message);
+    settle({ kind: 'error', text: (e as Error).message });
   }
 }
 
