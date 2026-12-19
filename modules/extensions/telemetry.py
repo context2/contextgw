@@ -10,6 +10,8 @@ from opentelemetry._logs import SeverityNumber
 from opentelemetry.sdk.trace import SpanProcessor
 from opentelemetry.trace import StatusCode
 
+from contextgw.extensions import metrics
+
 _tracer = trace.get_tracer("contextgw")
 _events = _logs.get_logger("contextgw.audit")
 
@@ -27,7 +29,8 @@ def ids() -> dict:
 
 
 def audit(record: dict) -> None:
-    """An audit record as an OTel log event in the current trace."""
+    """An audit record as an OTel log event in the current trace, and one count for the metrics when they are on."""
+    metrics.audit(record)
     attributes = {}
     for key, value in record.items():
         if key == "policy":

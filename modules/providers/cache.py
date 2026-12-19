@@ -8,7 +8,7 @@ import threading
 
 from cachetools import TTLCache
 
-from contextgw.extensions import telemetry
+from contextgw.extensions import metrics, telemetry
 
 log = logging.getLogger("contextgw")
 GENERATION = "contextgw:cache:generation"
@@ -28,6 +28,7 @@ class LocalCache:
     def get(self, key: str, generation: str) -> dict | None:
         with self.lock:
             found = self.entries.get(key)
+        metrics.cache(found is not None)
         return copy.deepcopy(found)
 
     def set(self, key: str, value: dict, generation: str) -> None:
@@ -79,6 +80,7 @@ class ValkeyCache:
         except Exception as e:
             log.warning("result cache unavailable: %s", type(e).__name__)
             return None
+        metrics.cache(bool(found))
         return json.loads(found) if found else None
 
     def set(self, key: str, value: dict, generation: str) -> None:
