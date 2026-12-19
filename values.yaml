@@ -2,15 +2,21 @@
 
 # Single sign-on for people (see SSO.md): remove the # to turn it on; without it the console is reached with `cx console-link`
 # identity:  # people sign in with single sign-on; agents use tokens the gateway issues (see SSO.md)
+#   resource: https://cx.example.com  # the gateway's public URL, for RFC 9728 metadata; set it behind a proxy
+#   token_registry: file  # file: tokens.json beside the key set | postgres: a table every replica shares
 #   sso:
 #     issuer: https://idp.example.com/realms/acme  # exactly the provider's issuer, trailing slash included if it has one
 #     client_id: env:SSO_CLIENT_ID
 #     client_secret: env:SSO_CLIENT_SECRET  # leave out for a public client
 #     redirect_uri: https://cx.example.com/console/callback
+#     scopes: [openid, profile, email]  # add your provider's roles scope when it needs one
+#     session_ttl: 8h  # 8h, 30m, 1d, or a number of hours
 #     access:
-#       allowed_domains: [example.com]
-#       require_roles: []
+#       allowed_domains: [example.com]  # verified emails only; empty allows any
+#       require_roles: []  # sign in only with one of these roles
 #       mode: auto  # auto | approval | deny
+#     console_link: false  # true lets `cx console-link` sign an admin in while SSO is on
+#     logout: provider  # provider also signs out at the provider | local
 
 storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take precedence over these
   dsn: env:DB_DSN  # PostgreSQL connection string
@@ -30,6 +36,7 @@ limits:
   token_rate_per_minute: 0  # per token issued here; a token's own limit (cx token --rate) wins
   tokens_per_day: 0  # returned tokens per agent per day; 0 disables
   agent_tokens_per_day: {}  # agent name to its own tokens_per_day; the console's Agents page sets these
+  agent_rate_per_minute: {}  # agent name to its own rate_per_minute; 0 is no limit
   cache_ttl: 0  # seconds to cache search results; 0 disables
   mcp_tool_timeout: 25  # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
   cache_store: env:VALKEY_URL  # valkey:// shares the result cache across replicas
@@ -38,9 +45,19 @@ pipeline:
   sync_interval: 300  # seconds between background syncs; 0 disables
   startup_sync: background  # background: serve at once and index behind it | wait: index before serving
   embedder: auto  # auto | a model id or folder | {type: onnx, model: ...} | {type: openai} | null for keyword search only
+  # embedder: {type: onnx, model: Xenova/bge-small-en-v1.5, file: onnx/model_int8.onnx, threads: 0, query_prefix: ""}
+  # embedder: {type: openai, model: text-embedding-3-small, dimensions: 1536, batch_size: 256, hyde: false}  # url, api_key from llm
+  # embedder: {type: sentence-transformers, model: BAAI/bge-small-en-v1.5}  # vector extra
   reranker: auto  # auto | onnx | cross-encoder | a mapping | null to turn it off
-  tokenizer: auto  # auto | chars | tiktoken
+  # reranker: {type: onnx, model: Xenova/ms-marco-MiniLM-L-6-v2, file: onnx/model_int8.onnx, threads: 0}
+  # reranker: {type: cross-encoder, model: cross-encoder/ms-marco-MiniLM-L-6-v2}  # vector extra
+  tokenizer: auto  # auto | chars | tiktoken | {type: tiktoken, encoding: cl100k_base}
   parsers: {}  # content type to parser, e.g. application/pdf: {type: docling-serve, url: http://docling:5001, ocr: true}
+  # parsers:  # defaults: text/markdown markdown, text/plain and text/x-code text, text/html html, text/csv csv, pdf and docx
+  #   text/csv: {type: csv, rows_per_section: 25}
+  #   application/pdf: {type: pdf, max_pages: 500}  # documents extra
+  #   application/pdf: docling  # docling extra
+  #   application/pdf: {type: docling-serve, url: http://docling:5001, path: /v1/convert/file, ocr: false, tables: true, timeout: 300}
   guardrails:  # the gateway's content guardrail chain, in order; keep secrets-redaction
     - secrets-redaction
     - prompt-injection-scan
@@ -52,16 +69,18 @@ pipeline:
     # - pii-redaction
     # - network-pii
     # - {type: presidio-pii, language: en, mode: replace}
-    # - {type: injection-classifier, threshold: 0.9}
-    # - {type: safety-classifier, url: https://safety.example.com, model: guard}
-    # - {type: remote, url: https://guardrail.example.com, fail_open: false}
+    # - {type: presidio-pii, language: en, mode: replace, entities: [EMAIL_ADDRESS], score_threshold: 0.4}  # mode: replace | mask | hash
+    # - {type: denylist, terms: [Project Falcon], patterns: ['\bORD-\d{6}\b'], replacement: "[REDACTED]"}
+    # - {type: injection-classifier, threshold: 0.9, file: onnx/model.onnx, threads: 0}  # onnx extra
+    # - {type: safety-classifier, url: https://safety.example.com, model: guard, api_key: env:SAFETY_KEY, timeout: 10, fail_open: false}
+    # - {type: remote, url: https://guardrail.example.com, headers: {}, timeout: 10, fail_open: false}
   ingest_on_flag: index  # index | quarantine
   memory_on_flag: reject  # store | reject
   analyzer: english  # english | simple | snowball:<language>
-  contextualizer: lead  # lead | none | llm
+  contextualizer: lead  # lead | none | llm | {type: llm, max_document_chars: 6000}
   extractor: links  # links | llm
   rewriter: conversation  # conversation | llm
-  # summarizer: llm  # adds a summary chunk to long documents
+  summarizer: null  # null | llm | {type: llm, min_chars: 4000}: adds a summary chunk to long documents
   freshness_half_life_days: 365  # 0 disables the freshness boost
   freshness_weight: 0.1
   memory: verbatim  # verbatim | llm
@@ -71,7 +90,7 @@ pipeline:
   memory_min_importance: 0  # adds and updates rated below this (0 to 1) are not stored
   memory_half_life_days: 0  # unused memories fade by this half-life; 0 turns decay off
   memory_token_budget: 0  # tokens of memories augment adds, up to ten; 0 adds the five most relevant
-  webhook_secret: env:WEBHOOK_SECRET  # enables POST /cx/v1/hooks/{space_id}
+  webhook_secret: env:WEBHOOK_SECRET  # HMAC key; enables POST /cx/v1/hooks/{space_id}
   golden: examples/eval/golden.yaml  # question set for cx eval and cx train
 
 policy: grants  # grants | {type: opa, url: env:OPA_URL, ttl: 30, timeout: 2, threshold: 3, cooldown: 10}
@@ -97,7 +116,8 @@ llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table a
   grounding: false  # ask the model whether each reply is supported by the context
 
 console:
-  enabled: true
+  enabled: true  # serve the web console at /console
+  allow_install: true  # let admins install and uninstall modules from the console (runs pip)
 
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; group:<name> matches a person's SSO role
   engineering:
@@ -107,14 +127,25 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; 
     write: [group:engineering]
     path: examples/knowledge/engineering  # folder synced by the files connector
     # chunker: headings  # headings | whole | code | {type: headings, max_chars: 1600, overlap: 200}
+    #   # defaults: headings 1600 and 200, whole 8000 and 400, code 2400 and 0
     # trust: internal  # internal | external | public
     # audit_retention_days: 365  # keep audit lines that touch this space this long; unset uses storage.audit_retention_days
     # guardrails: []  # added for this space, after the gateway's chain
     # guardrails_off: []  # gateway guardrails this space skips; secrets-redaction cannot be skipped
-    # connectors:  # further sources
-    #   - {type: github, repo: acme/platform, token: env:GITHUB_TOKEN}
-    #   - {type: json, name: tickets, url: https://tickets.example.com/api, items: "$.items[*]",
-    #      fields: {id: key, title: summary, content: body}}
+    # connectors:  # further sources; env:NAME works in every option, and acl is {read: [grant, ...]}
+    #   - {type: files, path: examples/knowledge/more, patterns: ["**/*.md", "**/*.txt", "**/*.html", "**/*.csv"], acl: {read: ["*"]}}
+    #   - {type: github, repo: acme/platform, path: docs, ref: main, token: env:GITHUB_TOKEN, extensions: [.md, .txt, .html]}
+    #   - {type: github-issues, repo: acme/platform, token: env:GITHUB_TOKEN, include: [issues, pulls], days: 365, comments: true}
+    #   - {type: confluence, base_url: https://acme.atlassian.net/wiki, space_key: ENG, user: me@acme.com, token: env:CONFLUENCE_TOKEN, page_size: 50}
+    #   - {type: json, name: tickets, url: https://tickets.example.com/api, items: "$.items[*]", headers: {}, content_type: text/markdown,
+    #      fields: {id: key, title: summary, content: body, url: link, updated: modified}}
+    #   - {type: sharepoint, tenant: env:TENANT, client_id: env:CLIENT_ID, client_secret: env:CLIENT_SECRET, site: acme, links: false}
+    #   - {type: google-drive, folder: env:DRIVE_FOLDER, credentials: env:GOOGLE_CREDENTIALS, domains: [acme.com], links: false}
+    #   - {type: s3, bucket: acme-docs, access_key: env:S3_KEY, secret_key: env:S3_SECRET, prefix: docs/, region: us-east-1, endpoint: ""}
+    #   - {type: zendesk, base_url: https://acme.zendesk.com, email: me@acme.com, token: env:ZENDESK_TOKEN, locale: en-us}
+    #   # also: gitlab jira notion slack sitemap bookstack outline mediawiki wikipedia discourse canvas guru linear asana clickup freshdesk
+    #   #       testrail youtrack productboard airtable xenforo zulip discord teams outlook gmail email zoom fireflies gong hubspot
+    #   #       salesforce bitbucket braintrust web dropbox box egnyte onedrive google-storage r2 oracle-storage (see the connectors docs)
   company:
     name: Company
     description: Onboarding, policies and vendor notes for everyone
