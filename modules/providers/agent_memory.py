@@ -101,6 +101,17 @@ class Memories:
         self.invalidate(self.owner(p))
         return {"forgotten": [chunk.chunk_id for chunk in mine]}
 
+    def sweep(self, now: datetime, dry_run: bool = False) -> int:
+        """Delete every owner's memories past the TTL, including owners who never read theirs again; how many."""
+        c = self.ctx
+        old = [k for k in c.store.chunks([memory.SPACE], []) if stale(k.metadata, now, c.cfg.memory_ttl_days)]
+        if not dry_run:
+            for document_id in {k.document_id for k in old}:
+                c.store.delete_document(memory.SPACE, document_id)
+            for grant in {k.acl["read"][0] for k in old}:
+                self.invalidate(grant)
+        return len({k.document_id for k in old})
+
     def pin(self, chunks: list[Chunk], pinned: bool) -> None:
         """Pin memories so they never fade or expire, or let them age again."""
         c = self.ctx

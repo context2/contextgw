@@ -27,6 +27,7 @@ class Space:
     guardrails: list[Spec] = field(default_factory=list)  # turned on for this space, after the gateway's chain
     guardrails_off: list[str] = field(default_factory=list)  # gateway guardrails skipped here; not secrets-redaction
     trust: str = "internal"  # internal | external | public: other than internal is guarded harder
+    audit_retention_days: float | None = None  # days to keep audit lines that touch this space; unset: the gateway's
 
 
 @dataclass
@@ -37,6 +38,8 @@ class Config:
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
     audit: str = ".contextgw/audit.jsonl"
+    audit_retention_days: float = 7  # remove audit lines older than this; 0 keeps them
+    retention_interval_hours: float = 24  # between sweeps of old audit lines and expired memories
     dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
     qdrant_url: str | None = None  # Qdrant: the vectors
     qdrant_api_key: str | None = None
@@ -99,8 +102,9 @@ class Config:
 
 
 # YAML section -> its Config fields ("" is the top level); keys under llm, versions and console get it as a prefix.
-SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", "events": "nats",
-            "telemetry": "otlp_endpoint",
+SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn qdrant_url qdrant_api_key "
+                       "qdrant_collection",
+            "events": "nats", "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
                       "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store token_rate_per_minute "
                       "mcp_tool_timeout",
@@ -115,6 +119,15 @@ SECTIONS = {"storage": "audit dsn qdrant_url qdrant_api_key qdrant_collection", 
 
 
 TRUST = ("internal", "external", "public")
+
+
+def _days(value: Any, name: str) -> float | None:
+    """A retention in days: unset stays unset, and a negative one would expire everything at once."""
+    if value is None:
+        return None
+    if float(value) < 0:
+        raise ValueError(f"{name} must not be negative, not {value!r}")
+    return float(value)
 
 
 def _one_of(value: str, allowed: tuple, name: str) -> str:
@@ -195,7 +208,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
                       for c in s.get("connectors", [])]
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
-                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"))
+                            s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"),
+                            _days(s.get("audit_retention_days"), f"spaces.{sid}.audit_retention_days"))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
@@ -236,6 +250,10 @@ def load(path: str | os.PathLike | None = None) -> Config:
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
+    cfg.audit_retention_days = _days(cfg.audit_retention_days, "audit_retention_days")
+    if float(cfg.retention_interval_hours) <= 0:
+        raise ValueError(f"retention_interval_hours must be above 0, not {cfg.retention_interval_hours!r}")
+    cfg.retention_interval_hours = float(cfg.retention_interval_hours)
     _one_of(cfg.startup_sync, ("background", "wait"), "startup_sync")
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
     _one_of(cfg.memory_capture, ("explicit", "auto"), "memory_capture")

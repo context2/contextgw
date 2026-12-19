@@ -5,6 +5,9 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
+from collections.abc import Callable
+from contextlib import suppress
 
 START = "0" * 64
 
@@ -102,3 +105,47 @@ def verify(path: str) -> tuple[int, int | None]:
                 return checked, number
             previous, checked = line, checked + 1
     return checked, None
+
+
+def prune(path: str, keep: Callable[[dict], bool], dry_run: bool = False) -> int:
+    """Drop the records `keep` refuses and chain the rest again; how many went. A log it cannot read is left alone."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return 0
+    kept, removed = [], 0
+    for number, text in enumerate(raw.decode().splitlines(), 1):
+        if not text.strip():
+            continue
+        try:
+            record = json.loads(text)
+        except ValueError:
+            raise ValueError(f"{path} line {number} is not JSON, so the log was left as it is") from None
+        if keep(record):
+            kept.append(record)
+        else:
+            removed += 1
+    if not removed or dry_run:
+        return removed
+    lines, previous = [], None
+    for record in kept:
+        if previous is not None or "prev" in record:  # a first line without `prev` was written before chaining began
+            record["prev"] = _digest(previous) if previous else START
+        previous = json.dumps(record)
+        lines.append(previous)
+    tmp = path + ".retention"
+    try:
+        with open(tmp, "w") as f:
+            f.write("".join(line + "\n" for line in lines))
+            f.flush()
+            os.fsync(f.fileno())
+        shutil.copymode(path, tmp)
+        if os.path.getsize(path) != len(raw):  # another writer appended since the read; the next sweep tries again
+            raise ValueError(f"{path} changed during the sweep, so the log was left as it is")
+        os.replace(tmp, path)
+    finally:
+        with suppress(FileNotFoundError):
+            os.unlink(tmp)
+    _written.pop(path, None)
+    return removed

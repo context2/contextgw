@@ -15,7 +15,7 @@ from contextgw.api.v1.routes import rest_router
 from contextgw.core.config import Config
 from contextgw.db.crud import open_store
 from contextgw.gateway.routes import gateway_router
-from contextgw.providers import keys
+from contextgw.providers import keys, retention
 from contextgw.services.context import Context
 from contextgw.services.retrieval.models import load_embedder
 
@@ -78,6 +78,7 @@ def build_app(cfg: Config) -> FastAPI:
         async with mcp_app.lifespan(app):
             worker = asyncio.create_task(resync_forever()) if cfg.sync_interval > 0 or cfg.console_enabled else None
             warming = asyncio.create_task(warm())
+            retaining = asyncio.create_task(retention.forever(ctx))
             events = None  # NATS, when configured; connecting runs in the background so startup never waits
             connecting = None
             if cfg.nats:
@@ -93,6 +94,7 @@ def build_app(cfg: Config) -> FastAPI:
             elif events:
                 await events.stop()
             warming.cancel()
+            retaining.cancel()
             if worker:
                 worker.cancel()
                 with suppress(asyncio.CancelledError):
