@@ -56,6 +56,8 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | `qdrant_api_key` | none | Qdrant API key |
 | `qdrant_collection` | `contextgw` | Qdrant collection. Use a new one when the embedder's vector size changes |
 | `audit` | `.contextgw/audit.jsonl` | Audit log, one JSON record per line |
+| `audit_retention_days` | `0` | Remove audit lines older than this many days. `0` keeps them. See [Retention](../administrator/storage.md#retention) |
+| `retention_interval_hours` | `24` | Hours between sweeps of old audit lines and memories past `memory_ttl_days`. Must be above `0` |
 
 `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over these keys. Without a DSN or a Qdrant URL, the gateway exits at startup. See [Storage](../administrator/storage.md).
 
@@ -98,7 +100,7 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | `freshness_weight` | `0.1` | Strength of the freshness boost |
 | `memory` | `verbatim` | `verbatim` or `llm`: how messages become memories |
 | `memory_scope` | `agent` | `agent`: memories belong to the agent and user pair. `user`: shared by every agent acting for that user |
-| `memory_ttl_days` | `0` | Forget memories not updated for this many days; `0` keeps them |
+| `memory_ttl_days` | `0` | Forget memories not updated for this many days, including those of owners who no longer read them; `0` keeps them. Pinned memories stay |
 | `memory_capture` | `explicit` | `auto`: `augment` keeps worthwhile user turns without a `remember` call |
 | `memory_min_importance` | `0` | Adds and updates rated below this (0 to 1) are not stored |
 | `memory_half_life_days` | `0` | Unused memories fade by this half-life and are pruned once faded; `0` turns decay off |
@@ -193,6 +195,7 @@ A mapping from space id to space. The ids `_memory` and `_versions` are reserved
 | `chunker` | `headings` | `headings`, `whole`, `code`, or a plugin spec |
 | `guardrails` | `[]` | Guardrails added for this space, after the gateway's chain |
 | `guardrails_off` | `[]` | Gateway guardrails this space skips. `secrets-redaction` cannot be skipped |
+| `audit_retention_days` | unset | Days to keep audit lines that touch this space. Unset uses `storage.audit_retention_days`; `0` keeps them. Set in `values.yaml` only |
 | `trust` | `internal` | `internal`, `external` or `public`. A space that is not `internal` also gets `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`; its flagged content never enters an augmented prompt; and OPA receives `input.trust` |
 
 ### Grants

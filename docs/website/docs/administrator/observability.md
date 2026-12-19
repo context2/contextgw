@@ -122,4 +122,4 @@ Each audit line carries a digest of the line before it. Set `AUDIT_KEY` so that 
 cx audit-verify
 ```
 
-It exits non-zero at the first edited, removed or reordered line. It cannot detect lines removed from the end, and it expects one gateway process per log file.
+After a [retention](storage.md#retention) sweep, the lines that were kept are chained again, so it passes. It exits non-zero at the first edited, removed or reordered line. It cannot detect lines removed from the end, and it expects one gateway process per log file.

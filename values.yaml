@@ -18,6 +18,8 @@ storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take preced
   qdrant_api_key: env:QDRANT_API_KEY
   qdrant_collection: contextgw  # use a new one when the embedder's vector size changes
   audit: .cx/audit.jsonl  # one JSON record per line
+  audit_retention_days: 0  # remove audit lines older than this; 0 keeps them
+  retention_interval_hours: 24  # between sweeps of old audit lines and memories past memory_ttl_days
 
 limits:
   max_top_k: 50
@@ -64,7 +66,7 @@ pipeline:
   freshness_weight: 0.1
   memory: verbatim  # verbatim | llm
   memory_scope: agent  # agent | user
-  memory_ttl_days: 0  # forget memories not updated for this long; 0 keeps them
+  memory_ttl_days: 0  # forget memories not updated for this long, and sweep them on retention_interval_hours; 0 keeps them
   memory_capture: explicit  # explicit | auto
   memory_min_importance: 0  # adds and updates rated below this (0 to 1) are not stored
   memory_half_life_days: 0  # unused memories fade by this half-life; 0 turns decay off
@@ -102,6 +104,7 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; 
     path: examples/knowledge/engineering  # folder synced by the files connector
     # chunker: headings  # headings | whole | code | {type: headings, max_chars: 1600, overlap: 200}
     # trust: internal  # internal | external | public
+    # audit_retention_days: 365  # keep audit lines that touch this space this long; unset uses storage.audit_retention_days
     # guardrails: []  # added for this space, after the gateway's chain
     # guardrails_off: []  # gateway guardrails this space skips; secrets-redaction cannot be skipped
     # connectors:  # further sources

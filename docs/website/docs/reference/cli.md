@@ -40,6 +40,7 @@ outbound TLS.
 | [`keys`](#keys) | List, rotate and retire the signing keys |
 | [`login`](#login-logout-whoami), `logout`, `whoami` | Sign in to a gateway from the command line |
 | [`audit-verify`](#audit-verify) | Check the audit log's hash chain |
+| [`retention run`](#retention-run) | Remove audit lines and memories past their age |
 | [`store check`](#store-check) | Compare Qdrant with PostgreSQL, and repair them |
 | [`module`](#module) | List, install, update and uninstall marketplace modules |
 | [`conformance`](#conformance) | Check a context provider over HTTP |
@@ -223,6 +224,14 @@ cx audit-verify
 ```
 
 Checks the audit log's hash chain. Prints the number of lines verified, or the line where the chain breaks, and exits with status 1 when a line was changed, removed or reordered.
+
+## retention run
+
+```bash
+cx retention run [--dry-run]
+```
+
+Removes audit lines older than `audit_retention_days` and memories past `memory_ttl_days`, then prints the counts as JSON, for example `{"audit": 12, "memories": 3}`. With `--dry-run` it removes nothing and prints what a sweep would remove. It exits with status 1 when the audit log cannot be read, and leaves the log as it was. See [Retention](../administrator/storage.md#retention).
 
 ## store check
 

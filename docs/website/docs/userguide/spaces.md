@@ -35,6 +35,7 @@ spaces:
 | `chunker` | `headings` | How documents are split. See [Documents](documents.md) |
 | `guardrails`, `guardrails_off` | none | Guardrails added to or skipped for this space. See [Guardrails](../administrator/guardrails.md) |
 | `trust` | `internal` | `internal`, `external` or `public`. Anything but `internal` is guarded harder |
+| `audit_retention_days` | gateway's | Days to keep audit lines that touch this space. See [Retention](../administrator/storage.md#retention) |
 
 Relative paths resolve against the folder that holds `values.yaml`.
 

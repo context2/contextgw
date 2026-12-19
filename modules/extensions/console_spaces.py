@@ -344,7 +344,8 @@ def _apply(ctx: Context, config: dict) -> None:
     trust = before.trust if before else "internal"  # set in values.yaml only
     space = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                   list(config.get("write", [])), path, connectors, chunker_spec(config),
-                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust)
+                  list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust,
+                  before.audit_retention_days if before else None)
     ctx.cfg.spaces = {**ctx.cfg.spaces, sid: space}  # a new dict: requests iterating the old one are never disturbed
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}

@@ -218,6 +218,22 @@ def module_uninstall(name: str):
     modules("uninstall", name)
 
 
+retention = typer.Typer(help="Retention: remove audit lines and memories past their age.", no_args_is_help=True)
+app.add_typer(retention, name="retention")
+
+
+@retention.command("run")
+def retention_run(dry_run: Annotated[bool, typer.Option(help="count what would go and remove nothing")] = False):
+    """Remove audit lines older than audit_retention_days and memories past memory_ttl_days, then print the counts."""
+    from contextgw.providers.retention import sweep
+    from contextgw.services.context import Context
+    try:
+        print(json.dumps(sweep(Context(state["cfg"], opened(embed=False)[0]), dry_run)))
+    except (ValueError, OSError) as e:
+        print(e, file=sys.stderr)
+        raise typer.Exit(1) from None
+
+
 store = typer.Typer(help="The store: check Qdrant against PostgreSQL.", no_args_is_help=True)
 app.add_typer(store, name="store")
 

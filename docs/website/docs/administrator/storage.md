@@ -74,6 +74,39 @@ Paths under `.contextgw/` in `values.yaml` resolve against `DATA_DIR`, by defaul
 
 The data directory holds files only, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works on Kubernetes. Back it up. Pushed documents and memories exist only in PostgreSQL and Qdrant, so back those up too.
 
+## Retention
+
+By default nothing is removed. Two settings turn on a sweep that runs every `retention_interval_hours` (24 by default), first about a minute after start:
+
+```yaml
+storage:
+  audit_retention_days: 90
+pipeline:
+  memory_ttl_days: 180
+spaces:
+  contracts:
+    audit_retention_days: 2555  # keep these lines longer than the gateway's 90
+```
+
+- **Audit log.** Lines older than `audit_retention_days` are removed. A line that touches several spaces is kept as long as the space with the longest retention needs it, and `0` in any of them keeps it for ever. Lines without a space use the gateway's value. A line whose time cannot be read is kept.
+- **Memories.** Memories not updated for `memory_ttl_days` are removed for every owner, not only for owners who still read theirs. Pinned memories stay. Cached results already expire on their own, by `cache_ttl`.
+
+The audit log is a hash chain, so a sweep chains the lines it keeps again, and `cx audit-verify` passes afterwards. Without `AUDIT_KEY`, anyone who can write the file can do the same, so the chain proves the log is intact, not that nothing was removed. A sweep that removes anything adds a `retention.sweep` line with the counts.
+
+Run a sweep now, or see what the next one would remove:
+
+```bash
+cx retention run --dry-run
+cx retention run
+```
+
+Notes:
+
+- A sweep holds the audit write lock while it rewrites the log, so the first sweep of a very large log pauses audited requests for a moment. Later sweeps are short.
+- Each replica keeps its own audit file and sweeps it. Run `cx retention run` on one replica at a time, and not while another process writes the same file.
+- The sweep replaces the file, so a data directory on a volume that cannot rename over an existing file (some blob storage mounts) fails with an error in the log, and leaves the audit log as it was.
+- Removed lines and memories cannot be recovered. Back up the data directory first if you may need them.
+
 ## Re-index and re-embed
 
 ```bash

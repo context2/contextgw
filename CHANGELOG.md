@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Retention: `storage.audit_retention_days` removes old audit lines, with an optional `audit_retention_days` per space, and a sweep every `storage.retention_interval_hours` also removes memories past `memory_ttl_days`. `cx retention run [--dry-run]` runs it on demand. The defaults keep everything.
+
+### Changed
+- `memory_ttl_days` now applies to every owner on the sweep. Before, a memory expired only when its owner next read their memories, so an owner who stopped using the gateway kept theirs. A deployment that sets `memory_ttl_days` will remove those older memories after upgrading.
+
 ## [0.7.14] - 2026-12-19
 
 ### Fixed
