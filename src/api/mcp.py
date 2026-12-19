@@ -15,6 +15,7 @@ from starlette.requests import Request
 
 from contextgw.api.openapi import problem
 from contextgw.core.model import VERSION, ContextgwError
+from contextgw.extensions import shared_sessions
 from contextgw.guardrails.identity import authenticate, manages_spaces
 from contextgw.services.context import PREAMBLE, Context, cite
 
@@ -200,6 +201,7 @@ def build_mcp(ctx: Context) -> FastMCP:
         """Only when asked to forget: one memory by id, or every memory you hold for this user."""
         return call("forget", memory_id=memory_id)
 
+    shared_sessions.mcp_tools(mcp, call)  # agents of one user working on a task together
     if ctx.cfg.console_enabled:  # creating spaces and connecting sources, as the console does
         from contextgw.extensions.console_spaces import mcp_tools
         mcp_tools(mcp, call)

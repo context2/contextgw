@@ -41,6 +41,11 @@ curl -s localhost:8080/cx/v1/search -H "Authorization: Bearer $TOKEN" \
 | POST | `/cx/v1/memories` | `remember` | `remember` | 201 |
 | GET | `/cx/v1/memories` | `recall` | `recall` | 200 |
 | DELETE | `/cx/v1/memories` | `forget` | `forget` | 200 |
+| POST | `/cx/v1/shared-sessions` | `session_start` | `session_start` | 201 |
+| GET | `/cx/v1/shared-sessions` | `session_list` | `session_list` | 200 |
+| GET | `/cx/v1/shared-sessions/{session_id}` | `session_read` | `session_read` | 200 |
+| POST | `/cx/v1/shared-sessions/{session_id}/notes` | `session_post` | `session_post` | 201 |
+| DELETE | `/cx/v1/shared-sessions/{session_id}` | `session_end` | `session_end` | 200 |
 | GET | `/cx/v1/usage` | `usage` | | 200 |
 | GET | `/cx/v1/health` | `health` | | 200 |
 | GET | `/cx/v1/health/live` | | | 200 |
@@ -139,6 +144,18 @@ characters.
 | `POST /cx/v1/tables/ask` | `question`, `spaces`. Needs `llm.upstream` |
 
 Queries are limited to tables from CSV documents the caller may read, and are aborted after 2 seconds.
+
+## Shared sessions
+
+| Call | Parameters |
+|---|---|
+| `POST /cx/v1/shared-sessions` | `title`, `agents` (other agents of the same user that may join, up to 20), `ttl_hours` (24, up to 168) |
+| `GET /cx/v1/shared-sessions` | none: the sessions the caller may use, with their note counts |
+| `GET /cx/v1/shared-sessions/{session_id}` | `since` (ISO time with zone), `limit` (50, up to 200), `token_budget` |
+| `POST /cx/v1/shared-sessions/{session_id}/notes` | `content`, up to 8000 characters |
+| `DELETE /cx/v1/shared-sessions/{session_id}` | none: deletes the session and its notes |
+
+All five need a token that acts for a user. See [Shared sessions](../userguide/mcp.md#shared-sessions).
 
 ## Memory
 

@@ -147,8 +147,10 @@ SPACE_OPERATIONS = {"console_create_space", "console_connect_source", "console_d
                     "console_test_source", "console_list_sources", "console_sync_space", "console_update_source"}
 SCOPES = {
     "cx:search": SEARCH,
-    "cx:read": SEARCH | {"fetch_document", "get_related", "graph", "list_tables", "query_table", "ask_table", "recall"},
-    "cx:write": {"capabilities", "ingest", "delete_document", "remember", "forget"},
+    "cx:read": SEARCH | {"fetch_document", "get_related", "graph", "list_tables", "query_table", "ask_table", "recall",
+                         "session_read", "session_list"},
+    "cx:write": {"capabilities", "ingest", "delete_document", "remember", "forget", "session_start", "session_post",
+                 "session_end"},
     "cx:spaces": {"capabilities", "list_spaces", *SPACE_OPERATIONS},
 }
 ALL = "cx:*"  # every permission, creating spaces included

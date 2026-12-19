@@ -127,7 +127,7 @@ def test_zero_removes_nothing(cfg):
     ctx.remember(ALICE, {"messages": "I live in Lisbon"})
     old_memories(ctx, "I live in Lisbon")
     before = Path(ctx.cfg.audit).read_bytes()
-    assert retention.sweep(ctx, now=NOW) == {"audit": 0, "memories": 0}
+    assert retention.sweep(ctx, now=NOW) == {"audit": 0, "memories": 0, "sessions": 0}
     assert Path(ctx.cfg.audit).read_bytes() == before
     assert contents(ctx.recall(ALICE, {})) == ["I live in Lisbon"]
 
@@ -135,12 +135,13 @@ def test_zero_removes_nothing(cfg):
 def test_a_sweep_removes_old_audit_lines_and_says_so_in_the_log(cfg):
     ctx = Context(replace(cfg, audit_retention_days=30), open_store(cfg))
     write(cfg.audit, [line(40, n=0), line(1, n=1)])
-    assert retention.sweep(ctx, now=NOW) == {"audit": 1, "memories": 0}
+    assert retention.sweep(ctx, now=NOW) == {"audit": 1, "memories": 0, "sessions": 0}
     records = logged(Path(cfg.audit))
     assert [r.get("n") for r in records[:-1]] == [1]
-    assert records[-1]["op"] == "retention.sweep" and records[-1]["removed"] == {"audit": 1, "memories": 0}
+    assert records[-1]["op"] == "retention.sweep"
+    assert records[-1]["removed"] == {"audit": 1, "memories": 0, "sessions": 0}
     assert audit.verify(cfg.audit) == (2, None)
-    assert retention.sweep(ctx, now=NOW) == {"audit": 0, "memories": 0}  # nothing removed, so nothing recorded
+    assert not any(retention.sweep(ctx, now=NOW).values())  # nothing removed, so nothing recorded
     assert len(logged(Path(cfg.audit))) == 2
 
 
@@ -178,7 +179,7 @@ def test_a_sweep_clears_the_cached_recalls_of_the_owners_it_touched(cfg):
 
 def test_the_sweep_does_nothing_without_a_log_or_memories(cfg):
     ctx = Context(replace(cfg, audit_retention_days=1, memory_ttl_days=1), open_store(cfg))
-    assert retention.sweep(ctx, now=NOW) == {"audit": 0, "memories": 0}
+    assert retention.sweep(ctx, now=NOW) == {"audit": 0, "memories": 0, "sessions": 0}
 
 
 YAML = "storage:\n  dsn: memory://cli\n  audit: audit.jsonl\n  audit_retention_days: 30\n"
@@ -191,10 +192,10 @@ def test_the_command_reports_and_removes(tmp_path, monkeypatch):
     old = datetime.now(UTC) - timedelta(days=90)
     write(tmp_path / "audit.jsonl", [{"ts": old.isoformat(), "n": 0}, {"ts": datetime.now(UTC).isoformat(), "n": 1}])
     dry = CliRunner().invoke(app, ["retention", "run", "--dry-run"])
-    assert dry.exit_code == 0 and json.loads(dry.output) == {"audit": 1, "memories": 0}
+    assert dry.exit_code == 0 and json.loads(dry.output) == {"audit": 1, "memories": 0, "sessions": 0}
     assert len(logged(tmp_path / "audit.jsonl")) == 2
     done = CliRunner().invoke(app, ["retention", "run"])
-    assert done.exit_code == 0 and json.loads(done.output) == {"audit": 1, "memories": 0}
+    assert done.exit_code == 0 and json.loads(done.output) == {"audit": 1, "memories": 0, "sessions": 0}
     assert [r.get("n") for r in logged(tmp_path / "audit.jsonl")][:1] == [1]
     assert CliRunner().invoke(app, ["audit-verify"]).exit_code == 0
 

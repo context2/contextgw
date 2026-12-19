@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from contextgw.core.config import Config
 from contextgw.core.model import Principal, request_id
+from contextgw.extensions import shared_sessions
 from contextgw.guardrails import audit
 
 log = logging.getLogger("contextgw")
@@ -30,14 +31,15 @@ def audit_keep(cfg: Config, now: datetime):
 
 
 def sweep(ctx, dry_run: bool = False, now: datetime | None = None) -> dict:
-    """Remove the audit lines and memories past their age; how many of each. A real sweep leaves its own audit line."""
+    """Remove audit lines, memories and shared sessions past their age; how many. A real sweep leaves an audit line."""
     cfg, now = ctx.cfg, now or datetime.now(UTC)
-    removed = {"audit": 0, "memories": 0}
+    removed = {"audit": 0, "memories": 0, "sessions": 0}
     if cfg.audit_retention_days or any(s.audit_retention_days for s in cfg.spaces.values()):
         with ctx._lock:  # the lock every audit append takes, so none lands between the read and the replace
             removed["audit"] = audit.prune(cfg.audit, audit_keep(cfg, now), dry_run)
     if cfg.memory_ttl_days:
         removed["memories"] = ctx.memories.sweep(now, dry_run)
+    removed["sessions"] = shared_sessions.sweep(ctx, now, dry_run)  # past their own expiry, whatever the settings
     if any(removed.values()) and not dry_run:
         ctx._audit(request_id(), Principal("retention"), "retention.sweep", [], extra={"removed": removed})
     return removed
@@ -49,7 +51,7 @@ async def forever(ctx) -> None:
     while True:
         try:
             if any((removed := await asyncio.to_thread(sweep, ctx)).values()):
-                log.info("retention removed %d audit lines and %d memories", removed["audit"], removed["memories"])
+                log.info("retention removed %d audit lines, %d memories and %d sessions", *removed.values())
         except Exception:
             log.exception("retention sweep failed")
         await asyncio.sleep(ctx.cfg.retention_interval_hours * 3600)

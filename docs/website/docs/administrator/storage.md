@@ -90,6 +90,7 @@ spaces:
 
 - **Audit log.** Lines older than `audit_retention_days` are removed. A line that touches several spaces is kept as long as the space with the longest retention needs it, and `0` in any of them keeps it for ever. Lines without a space use the gateway's value. A line whose time cannot be read is kept.
 - **Memories.** Memories not updated for `memory_ttl_days` are removed for every owner, not only for owners who still read theirs. Pinned memories stay. Cached results already expire on their own, by `cache_ttl`.
+- **Shared sessions.** A [shared session](../userguide/mcp.md#shared-sessions) past its own expiry is deleted with its notes on every sweep, whatever the settings.
 
 The audit log is a hash chain, so a sweep chains the lines it keeps again, and `cx audit-verify` passes afterwards. Without `AUDIT_KEY`, anyone who can write the file can do the same, so the chain proves the log is intact, not that nothing was removed. A sweep that removes anything adds a `retention.sweep` line with the counts.
 
