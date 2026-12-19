@@ -128,8 +128,7 @@ class MemoryStore(BaseStore):
                     if set(entities) & set(self.rows[rid]["meta"].get("entities") or ())}
 
     def check(self, embedder=None, repair: bool = False) -> dict:
-        return {"rows": len(self.rows), "points": len(self.vectors), "stray": 0, "missing": 0, "stale": 0,
-                "repaired": repair}
+        return {"rows": len(self.rows), "embedded": len(self.vectors), "missing": 0, "repaired": 0}
 
     @property
     def components(self) -> dict:

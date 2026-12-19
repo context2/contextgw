@@ -1,4 +1,4 @@
-# Context Gateway in one image; set DB_DSN and QDRANT_URL, or run local databases with: docker compose --profile local up.
+# Context Gateway in one image; set DB_DSN (PostgreSQL with pgvector), or run a local database with: docker compose --profile local up.
 name: contextgw
 
 services:
@@ -9,22 +9,19 @@ services:
     volumes: ["data:/data"]
     environment:
       DB_DSN: ${DB_DSN:-postgresql://contextgw:contextgw@postgres:5432/contextgw}
-      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
       BLOB_URL: ${BLOB_URL:-}
       BLOB_ACCESS_KEY: ${BLOB_ACCESS_KEY:-}
       BLOB_SECRET_KEY: ${BLOB_SECRET_KEY:-}
     depends_on:
       postgres: { condition: service_healthy, required: false }
-      qdrant: { condition: service_started, required: false }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/cx/v1/health/ready')"]
       interval: 5s
       retries: 60
 
   postgres:
-    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     profiles: ["local"]
     environment:
       POSTGRES_USER: contextgw
@@ -35,11 +32,6 @@ services:
       test: ["CMD", "pg_isready", "-U", "contextgw"]
       interval: 2s
       retries: 30
-
-  qdrant:
-    image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
-    profiles: ["local"]
-    volumes: ["qdrant-data:/qdrant/storage"]
 
   # Docling for layout, tables and OCR (docker compose --profile docling up); choose it on the console's Models page.
   docling:
@@ -52,4 +44,3 @@ services:
 volumes:
   data:
   postgres-data:
-  qdrant-data:

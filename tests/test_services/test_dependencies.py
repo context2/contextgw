@@ -82,7 +82,6 @@ def test_http_failures_read_plainly(code, reason):
 @dataclass
 class Cfg:
     dsn: str | None = "postgresql://u:p@db:5432/x"
-    qdrant_url: str | None = "http://qdrant:6333"
     cache_store: str | None = None
     rate_store: str | None = None
     jwks: str | None = ".contextgw/jwks.json"
@@ -95,21 +94,21 @@ class Cfg:
 class Ctx:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.store = type("Store", (), {"components": {"postgres": lambda: "ok", "qdrant": lambda: "unavailable"}})()
+        self.store = type("Store", (), {"components": {"postgres": lambda: "ok"}})()
 
 
 def test_only_configured_services_are_checked(monkeypatch):
     monkeypatch.delenv("BLOB_URL", raising=False)
     seen = Dependencies()
     register(seen, Ctx(Cfg()))
-    assert list(seen.probes) == ["postgres", "qdrant"]  # a local key file needs no network
+    assert list(seen.probes) == ["postgres"]  # a local key file needs no network
     seen.check()
     states = {d["id"]: d["status"] for d in seen.snapshot()["dependencies"]}
-    assert states == {"postgres": "ok", "qdrant": "down"}
+    assert states == {"postgres": "ok"}
 
     everything = Cfg(llm_upstream="https://llm.example/v1",
                      parsers={"application/pdf": {"type": "docling-serve", "url": "http://docling:5001"}})
     seen = Dependencies()
     register(seen, Ctx(everything))
-    assert list(seen.probes) == ["postgres", "qdrant", "llm", "docling"]
+    assert list(seen.probes) == ["postgres", "llm", "docling"]
     assert seen.probes["llm"].target == "llm.example"

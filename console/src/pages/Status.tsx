@@ -58,7 +58,7 @@ export default function Status({ kind, name }: { kind: Kind; name?: string }) {
             )}
           </div>
           {reason === 'not-set-up' && (
-            <Text size="sm">On the gateway host, run <Code>cx console-link</Code> to sign in once, then set <Code>identity.sso</Code> in values.yaml.</Text>
+            <Text size="sm">On the gateway host, run <Code>cx link</Code> to sign in once, then set <Code>identity.sso</Code> in values.yaml.</Text>
           )}
           {kind === 'noaccess' && <Button size="md" fullWidth onClick={() => void session.signOut()}>Sign out</Button>}
           {kind !== 'noaccess' && (kind !== 'pending' && kind !== 'unavailable' || reason === 'provider') && (

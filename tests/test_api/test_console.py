@@ -88,14 +88,13 @@ def test_modules_list_every_part_and_its_status(cfg, dist, admin):
     parts = {(m["module"], m["kind"], m["name"]): m for m in view["modules"]}
     assert parts[("guardrails", "guardrail", "secrets-redaction")]["active"] is True
     assert parts[("guardrails", "guardrail", "pii-redaction")]["active"] is False
-    for store in ("postgres", "qdrant"):
-        part = parts[("providers", "store", store)]
-        assert (part["extra"], part["installed"], part["active"]) == (None, True, True) and part["description"]
+    part = parts[("providers", "store", "postgres")]
+    assert (part["extra"], part["installed"], part["active"]) == (None, True, True) and part["description"]
     assert all(m["description"] for m in view["modules"])  # every part says what it does
     assert parts[("models", "embedder", "sentence-transformers")]["extra"] == "vector"
     assert {m["module"] for m in view["modules"]} == {"providers", "guardrails", "models", "extensions", "core"}
     extras = {x["name"] for x in view["extras"]}
-    assert {"vector", "presidio"} <= extras and not {"all", "dev", "postgres", "qdrant"} & extras
+    assert {"vector", "presidio"} <= extras and not {"all", "dev", "postgres"} & extras
     presidio = next(x for x in view["extras"] if x["name"] == "presidio")
     assert presidio["title"] == "Presidio PII Detection" and presidio["enables"] == ["guardrail: presidio-pii"]
     assert view["install_enabled"] is False
@@ -837,7 +836,7 @@ def test_the_overview_shows_each_service_the_gateway_relies_on(cfg, dist, admin,
         found = {d["id"]: d for d in view["dependencies"]}
         assert found["postgres"]["status"] in ("ok", "slow") and found["postgres"]["ms"] is not None
         assert "@" not in (found["postgres"]["target"] or "")  # never the DSN's credentials
-        assert {"postgres", "qdrant"} <= found.keys()
+        assert "postgres" in found
         assert c.get(f"{BASE}/dependencies", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
 
 

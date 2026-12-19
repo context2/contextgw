@@ -14,7 +14,7 @@ export const FLOWS = {
     column: 260,
     label: 'Agents reach Context Gateway directly or through an AI gateway. It syncs from sources, keeps a store and can call an LLM.',
     nodes: [['a', 0, 0, 'Agents and apps'], ['g', 1, 0, 'AI gateway', 'optional'], ['src', 1, 1, 'Sources', 'folders, GitHub,', 'Confluence, JSON APIs'],
-      ['cx', 2, 0.5, 'Context Gateway'], ['s', 3, 0, 'Store', 'PostgreSQL + Qdrant'], ['llm', 3, 1, 'LLM upstream']],
+      ['cx', 2, 0.5, 'Context Gateway'], ['s', 3, 0, 'Store', 'PostgreSQL + pgvector'], ['llm', 3, 1, 'LLM upstream']],
     edges: [['a', 'g'], ['g', 'cx', 'MCP, REST, A2A'], ['src', 'cx', 'sync'], ['cx', 's'], ['cx', 'llm', 'optional', 'dashed']],
   },
   architecture: {

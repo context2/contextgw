@@ -11,7 +11,7 @@ from contextgw.gateway.main import build_app
 from contextgw.guardrails import identity
 from contextgw.providers.sql import scratch
 
-from ..conftest import DSN, QDRANT
+from ..conftest import DSN
 
 
 def test_no_file_means_the_built_in_defaults(tmp_path, monkeypatch):
@@ -41,7 +41,7 @@ def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch, nee
     keys = Path(cfg.jwks).parent
     admin = identity.mint(keys, "ops", role="admin", aud=cfg.audience, iss=cfg.issuer)
     agent = identity.mint(keys, "bot", aud=cfg.audience, iss=cfg.issuer)
-    with scratch(replace(cfg, dsn=DSN, qdrant_url=QDRANT)) as cfg, TestClient(build_app(cfg)) as c:
+    with scratch(replace(cfg, dsn=DSN)) as cfg, TestClient(build_app(cfg)) as c:
         assert c.get("/cx/v1/admin/status", headers={"Authorization": f"Bearer {admin}"}).status_code == 200
         spaces = c.get("/cx/v1/spaces", headers={"Authorization": f"Bearer {agent}"})
         assert spaces.status_code == 200 and spaces.json()["spaces"] == []
@@ -51,12 +51,10 @@ def test_environment_overrides_storage_and_data_paths(tmp_path, monkeypatch):
     (tmp_path / "values.yaml").write_text("storage:\n  dsn: postgresql://file/db\n  audit: .cx/audit.jsonl\n"
                                       "console:\n  allow_install: env:ALLOW\n")
     monkeypatch.setenv("DB_DSN", "postgresql://env/db")
-    monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333")
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("ALLOW", "true")
     cfg = config.load(tmp_path / "values.yaml")
-    assert (cfg.dsn, cfg.qdrant_url) == ("postgresql://env/db", "http://qdrant:6333")
-    assert cfg.qdrant_collection == "contextgw"
+    assert cfg.dsn == "postgresql://env/db"
     assert Path(cfg.audit) == tmp_path / "data" / "audit.jsonl" and cfg.console_allow_install is True
     monkeypatch.setenv("ALLOW", "false")
     assert config.load(tmp_path / "values.yaml").console_allow_install is False

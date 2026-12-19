@@ -36,12 +36,12 @@ outbound TLS.
 | [`resume`](#versions-snapshot-rollback-resume) | Let syncs update a rolled-back space again |
 | [`check`](#check) | Validate the configuration and exit |
 | [`token`](#token) | Mint a development token |
-| [`console-link`](#console-link) | Print a single-use link that signs an admin in to the console |
+| [`link`](#link) | Print a single-use link that signs an admin in to the console |
 | [`keys`](#keys) | List, rotate and retire the signing keys |
 | [`login`](#login-logout-whoami), `logout`, `whoami` | Sign in to a gateway from the command line |
 | [`audit-verify`](#audit-verify) | Check the audit log's hash chain |
 | [`retention run`](#retention-run) | Remove audit lines and memories past their age |
-| [`store check`](#store-check) | Compare Qdrant with PostgreSQL, and repair them |
+| [`store check`](#store-check) | Count the rows that have no vector, and embed them |
 | [`module`](#module) | List, install, update and uninstall marketplace modules |
 | [`conformance`](#conformance) | Check a context provider over HTTP |
 
@@ -94,7 +94,7 @@ cx eval --compare contextualizer=none,lead     # or embedder, reranker, analyzer
 | `--min-recall` | `0.0` | Fail below this recall@k |
 | `--min-mrr` | `0.0` | Fail below this mean reciprocal rank |
 
-Needs the `quality` extra. It indexes into a throwaway PostgreSQL schema and Qdrant collection, dropped afterwards, so the live store is not touched, and runs each
+Needs the `quality` extra. It indexes into a throwaway PostgreSQL schema, dropped afterwards, so the live store is not touched, and runs each
 case as its own principal. It prints a JSON report with recall@k, MRR, hit@1, misses and leaks. It exits with status 1
 on any leak or a score below a threshold, so it works as a CI gate.
 
@@ -189,10 +189,10 @@ cx token dev-assistant --group engineering      # an agent in a group
 cx token dev-assistant --act alice              # an agent acting for a user
 ```
 
-## console-link
+## link
 
 ```bash
-cx console-link [--name NAME] [--ttl SECONDS]
+cx link [--name NAME] [--ttl SECONDS]
 ```
 
 Prints a single-use URL that signs one admin in to the console, for the first install or when single sign-on is down. `--name` (default `admin`) is who it signs in, as shown in the audit log. `--ttl` (default `300`) is how many seconds the link can be used.
@@ -239,10 +239,9 @@ Removes audit lines older than `audit_retention_days` and memories past `memory_
 cx store check [--repair]
 ```
 
-Compares the vectors in Qdrant with the rows in PostgreSQL and prints the counts as JSON: `stray` points with no
-row, `missing` rows with no vector, and `stale` points whose spaces or grants differ. It exits with status 1 when any
-is found. `--repair` deletes stray points, embeds missing rows again and rewrites stale ones, and rebuilds a lost
-collection. Writes wait while it runs. See [Store consistency](../administrator/observability.md#store-consistency).
+Counts the rows in PostgreSQL and the vectors they hold, and prints the counts as JSON: `rows`, `embedded`, `missing`
+(rows with no vector) and `repaired`. It exits with status 1 when a row has no vector. `--repair` embeds the missing
+ones with the configured model. See [Store consistency](../administrator/observability.md#store-consistency).
 
 ## module
 

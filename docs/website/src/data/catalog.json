@@ -1953,13 +1953,7 @@
     {
       "kind": "store",
       "name": "postgres",
-      "description": "PostgreSQL: content, grants, versions and keyword search.",
-      "module": null
-    },
-    {
-      "kind": "store",
-      "name": "qdrant",
-      "description": "Qdrant: the vectors, filtered by access before scoring.",
+      "description": "PostgreSQL with pgvector: content, grants, versions, keyword search and the vectors.",
       "module": null
     },
     {

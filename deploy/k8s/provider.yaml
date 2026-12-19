@@ -5,8 +5,6 @@ metadata:
 type: Opaque
 stringData:
   DB_DSN: postgresql://contextgw:change-me@postgres.example.com:5432/contextgw
-  QDRANT_URL: https://qdrant.example.com:6333
-  QDRANT_API_KEY: ""
   BLOB_URL: ""  # optional: an S3-compatible bucket for /data, https://<endpoint>/<bucket>; one replica per bucket
   BLOB_ACCESS_KEY: ""
   BLOB_SECRET_KEY: ""
@@ -58,7 +56,7 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 5
             failureThreshold: 120
-          # Not ready while PostgreSQL or Qdrant is unreachable: the pod leaves the Service but is not restarted.
+          # Not ready while PostgreSQL is unreachable: the pod leaves the Service but is not restarted.
           readinessProbe:
             httpGet: {path: /cx/v1/health/ready, port: http}
             periodSeconds: 10

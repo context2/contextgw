@@ -182,6 +182,8 @@ class Pipeline:
         chosen = [s for s in self.cfg.spaces.values() if spaces is None or s.space_id in spaces]
         written = 0
         with self.lock:
+            if self.embedder:  # rows with no vector yet, such as those from before pgvector, are embedded first
+                self.store.embed_missing(self.embedder)
             for space in chosen:  # one space failing never stops the others
                 try:
                     written += self._sync(space, force)

@@ -9,8 +9,7 @@ NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
 
 | Needs | How |
 |---|---|
-| PostgreSQL | `DB_DSN` in the `cx` Secret |
-| Qdrant | `QDRANT_URL` and `QDRANT_API_KEY` in the `cx` Secret |
+| PostgreSQL with the pgvector extension | `DB_DSN` in the `cx` Secret |
 | Files | PVC `data` on `/data`: uploads, the audit log, console settings, installed modules, model caches |
 
 `/data` holds no database, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works. Set the PVC's
@@ -22,8 +21,7 @@ Edit the Secret in `provider.yaml`, or create it yourself and delete it from the
 
 ```bash
 kubectl -n contextgw create secret generic contextgw \
-  --from-literal=DB_DSN=postgresql://contextgw:***@postgres:5432/contextgw \
-  --from-literal=QDRANT_URL=http://qdrant:6333 --from-literal=QDRANT_API_KEY=
+  --from-literal=DB_DSN=postgresql://contextgw:***@postgres:5432/contextgw
 ```
 
 ```bash

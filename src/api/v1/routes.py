@@ -92,7 +92,7 @@ def rest_router(ctx: Context, P) -> APIRouter:
     def live():
         return {"status": "ok"}
 
-    @api.get("/health/ready", description="503 while PostgreSQL or Qdrant is unreachable")
+    @api.get("/health/ready", description="503 while PostgreSQL is unreachable")
     def ready():
         return JSONResponse(body := ctx.health(), 503 if "unavailable" in body["components"].values() else 200)
 

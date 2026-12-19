@@ -26,9 +26,6 @@ These take precedence over the `storage` keys in `values.yaml`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DB_DSN` | none, required | PostgreSQL connection string, for example `postgresql://contextgw:***@pg.example.com:5432/contextgw` |
-| `QDRANT_URL` | none, required | Qdrant URL |
-| `QDRANT_API_KEY` | none | Qdrant API key |
-| `QDRANT_COLLECTION` | `contextgw` | Qdrant collection |
 
 ## Data in a bucket
 
@@ -41,7 +38,7 @@ Read by the image's entrypoint. See [Data in a bucket](../installation/overview.
 | `BLOB_SECRET_KEY` | none | Secret key for the bucket |
 | `BLOB_REGION` | from an Amazon S3 URL, else `auto` | Signing region |
 
-Without `DB_DSN` or `QDRANT_URL`, the gateway exits at startup with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`, or names the one that is missing.
+Without `DB_DSN`, the gateway exits at startup with `set DB_DSN: the store needs PostgreSQL with pgvector`, or names the one that is missing.
 
 ## Outbound calls
 
@@ -113,7 +110,7 @@ The image sets `HF_HOME=/data/cache/huggingface` and `TIKTOKEN_CACHE_DIR=/data/c
 | Variable | Default | Meaning |
 |---|---|---|
 | `VENV` | `.venv` | Virtualenv used by `make` |
-| `NAME` | `admin` | Who `make console-link` signs in |
+| `NAME` | `admin` | Who `make link` signs in |
 | `VERSION` | none | Version for `make release` |
 | `PWFLAGS` | none | Extra flags for `playwright install` in `make console-smoke` |
 | `GATEWAY` | `kong` | Stack for `make smoke` |
@@ -123,9 +120,8 @@ The image sets `HF_HOME=/data/cache/huggingface` and `TIKTOKEN_CACHE_DIR=/data/c
 
 | Variable | Enables |
 |---|---|
-| `CX_TEST_STORE` | `memory` runs the tests on an in-process store even when PostgreSQL and Qdrant are up |
+| `CX_TEST_STORE` | `memory` runs the tests on an in-process store even when PostgreSQL is up |
 | `DB_DSN` | PostgreSQL for the tests (default `postgresql://contextgw:contextgw@localhost:5432/contextgw`) |
-| `QDRANT_URL` | Qdrant for the tests (default `http://localhost:6333`) |
 | `NATS_URL` | NATS round trip and audit stream |
 | `VALKEY_URL` | Rate limits and request counts shared across replicas |
 | `TRAIN_TEST` | `1` runs a real fine-tune, which downloads a model |

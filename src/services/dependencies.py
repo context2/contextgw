@@ -25,7 +25,7 @@ RECENT = 3  # a service is slow when the median of its last few checks is over i
 
 @dataclass
 class Probe:
-    id: str  # also picks the console's drawing: postgres, qdrant, valkey, nats, blob, llm, marketplace, docling
+    id: str  # also picks the console's drawing: postgres, valkey, nats, blob, llm, marketplace, docling
     name: str
     kind: str
     target: str | None  # host:port or a bucket; never credentials
@@ -144,8 +144,6 @@ def register(deps: Dependencies, ctx) -> None:
 
     if "postgres" in components:
         deps.add(Probe("postgres", "PostgreSQL", "Database", target(cfg.dsn), state("postgres"), 50))
-    if "qdrant" in components:
-        deps.add(Probe("qdrant", "Qdrant", "Vector store", target(cfg.qdrant_url), state("qdrant"), 100))
 
     valkey = cfg.cache_store or cfg.rate_store
     if valkey:

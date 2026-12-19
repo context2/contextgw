@@ -9,7 +9,7 @@ import { FaMicrosoft, FaSalesforce } from 'react-icons/fa6';
 import {
   SiAirtable, SiAsana, SiBitbucket, SiBookstack, SiBox, SiBraintrust, SiCanvas, SiClickup, SiCloudflare, SiConfluence, SiDiscord,
   SiDiscourse, SiDropbox, SiEgnyte, SiGithub, SiGitlab, SiGmail, SiGooglecloud, SiGoogledrive, SiHubspot, SiHuggingface, SiJira,
-  SiLinear, SiNatsdotio, SiNotion, SiOnnx, SiOpentelemetry, SiOutline, SiPostgresql, SiQdrant, SiTestrail, SiWikipedia, SiZendesk,
+  SiLinear, SiNatsdotio, SiNotion, SiOnnx, SiOpentelemetry, SiOutline, SiPostgresql, SiTestrail, SiWikipedia, SiZendesk,
   SiZoom, SiZulip,
 } from 'react-icons/si';
 import { TbBrandAws, TbBrandOnedrive, TbBrandOpenai } from 'react-icons/tb';
@@ -20,7 +20,7 @@ const BRANDS: Record<string, [IconType, string?]> = {
   github: [SiGithub], 'github-issues': [SiGithub], gitlab: [SiGitlab, '#fc6d26'], confluence: [SiConfluence, '#2684ff'],
   jira: [SiJira, '#2684ff'], notion: [SiNotion], slack: [FaSlack, '#e01e5a'], 'google-drive': [SiGoogledrive, '#4285f4'],
   s3: [TbBrandAws, '#ff9900'], zendesk: [SiZendesk], postgres: [SiPostgresql, '#4169e1'],
-  qdrant: [SiQdrant, '#dc244c'], nats: [SiNatsdotio, '#27aae1'], otel: [SiOpentelemetry, '#f5a800'],
+  nats: [SiNatsdotio, '#27aae1'], otel: [SiOpentelemetry, '#f5a800'],
   openai: [TbBrandOpenai], tiktoken: [TbBrandOpenai], onnx: [SiOnnx], 'sentence-transformers': [SiHuggingface, '#ff9d00'],
   linear: [SiLinear, '#5e6ad2'], asana: [SiAsana, '#f06a6a'], clickup: [SiClickup, '#7b68ee'], hubspot: [SiHubspot, '#ff7a59'],
   bitbucket: [SiBitbucket, '#0052cc'], dropbox: [SiDropbox, '#0061ff'], box: [SiBox, '#0061d5'], gmail: [SiGmail, '#ea4335'],

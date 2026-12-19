@@ -311,3 +311,16 @@ def test_roles_are_found_in_the_roles_claim_or_a_namespaced_one():
     assert sso.roles_of({"https://x.example/roles": ["a"]}) == ["a"]
     assert sso.roles_of({"roles": ["b"], "https://x.example/roles": ["a"]}) == ["b"]
     assert sso.roles_of({"a": 1}) is None
+
+
+def test_the_link_command_prints_a_single_use_url_and_the_old_name_is_gone(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from contextgw.main import app
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GATEWAY_VALUES", "storage:\n  dsn: memory://link\n")
+    done = CliRunner().invoke(app, ["link", "--name", "ops"])
+    assert done.exit_code == 0 and done.output.strip().startswith("http://localhost:8080/console/link?token=")
+    assert CliRunner().invoke(app, ["console-link"]).exit_code != 0

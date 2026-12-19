@@ -8,7 +8,6 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import SpanProcessor
 
 from contextgw.core.model import VERSION, ContextgwError
-from contextgw.guardrails import identity
 
 log = logging.getLogger("contextgw")
 PREFIX = "contextgw_"
@@ -115,6 +114,7 @@ def mount(app, ctx, P) -> None:
         start_http_server(cfg.metrics_port, addr="0.0.0.0", registry=_m["registry"])
         log.info("metrics on port %d, with no token: keep it off the public network", cfg.metrics_port)
         return
+    from contextgw.guardrails import identity  # here, since telemetry imports this module before the guardrails exist
     api = APIRouter()
 
     @api.get("/metrics", include_in_schema=False)

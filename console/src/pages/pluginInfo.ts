@@ -9,18 +9,12 @@ export interface PluginInfo {
 
 export const PLUGIN_INFO: Record<string, PluginInfo> = {
   'store/postgres': {
-    summary: 'PostgreSQL holds content, grants, versions and keyword search. Required, next to Qdrant.',
+    summary: 'PostgreSQL with pgvector holds content, grants, versions, keyword search and the vectors. Required.',
     about: 'Every chunk is one row shared by the versions that hold it, with its grants in an indexed table that each '
-      + 'read filters on. Keyword search uses tsvector. Plain PostgreSQL works: pgvector is not needed.',
+      + 'read filters on. Keyword search uses tsvector, and semantic search uses a pgvector HNSW index, filtered by '
+      + 'access before scoring, so hidden documents never affect ranking. Vectors are written in the same transaction.',
     bestFor: 'Every deployment: it is the system of record, so gateway replicas can share it.',
-    setup: 'storage:\n  dsn: env:DB_DSN',
-  },
-  'store/qdrant': {
-    summary: 'Qdrant holds the vectors, filtered by access before scoring. Required, next to PostgreSQL.',
-    about: 'Each point is keyed by its PostgreSQL row and carries the spaces, grants, source and update time it is '
-      + 'filtered on, so hidden documents never affect ranking. Vector writes share the PostgreSQL transaction.',
-    bestFor: 'Every deployment: semantic and hybrid search.',
-    setup: 'storage:\n  qdrant_url: env:QDRANT_URL\n  qdrant_api_key: env:QDRANT_API_KEY\n  qdrant_collection: contextgw',
+    setup: 'storage:\n  dsn: env:DB_DSN  # the database needs the pgvector extension',
   },
 
   'connector/files': {

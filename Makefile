@@ -32,13 +32,13 @@ $(STAMP): pyproject.toml
 	$(BIN)/pip install -q -e ".[dev]" && touch $(STAMP)
 
 doctor: $(STAMP)  ## bring the virtualenv up to date with pyproject.toml, and say which services the tests can reach
-	@$(BIN)/python -c "import socket; [print(f'  {n:<11}', 'up' if not socket.socket().connect_ex(('localhost', p)) else 'not running') for n, p in (('PostgreSQL', 5432), ('Qdrant', 6333), ('NATS', 4222), ('Valkey', 6379))]"
-	@echo "without PostgreSQL and Qdrant the tests run on an in-process store; make test-local starts the real ones"
+	@$(BIN)/python -c "import socket; [print(f'  {n:<11}', 'up' if not socket.socket().connect_ex(('localhost', p)) else 'not running') for n, p in (('PostgreSQL', 5432), ('NATS', 4222), ('Valkey', 6379))]"
+	@echo "without PostgreSQL the tests run on an in-process store; make test-local starts the real ones"
 
-test: $(STAMP)  ## unit and contract tests (on an in-process store when PostgreSQL and Qdrant are down, CX_TEST_STORE=memory forces it)
+test: $(STAMP)  ## unit and contract tests (on an in-process store when PostgreSQL is down, CX_TEST_STORE=memory forces it)
 	$(BIN)/pytest -q
 
-test-local:  ## start PostgreSQL, Qdrant, NATS and Valkey with Docker, run every test, stop them
+test-local:  ## start PostgreSQL with pgvector, NATS and Valkey with Docker, run every test, stop them
 	docker compose -f deploy/compose.test.yaml up -d --wait
 	$(BIN)/pytest -q; status=$$?; docker compose -f deploy/compose.test.yaml down; exit $$status
 
@@ -77,8 +77,8 @@ start: console  ## install the core only (modules come from the marketplace), bu
 	$(BIN)/cx reindex
 	$(BIN)/cx serve
 
-console-link:  ## print a single-use link that signs an admin in to the console: make console-link NAME=me
-	@$(BIN)/cx console-link --name $(or $(NAME),admin)
+link:  ## print a single-use link that signs an admin in to the console: make link NAME=me
+	@$(BIN)/cx link --name $(or $(NAME),admin)
 
 modules:  ## build the modules into dist/modules
 	$(PYTHON) scripts/modules.py build

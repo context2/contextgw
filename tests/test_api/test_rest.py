@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from contextgw.gateway.main import build_app
-from contextgw.providers.qdrant import QdrantIndex
+from contextgw.providers.sql import PostgresStore
 
 
 def test_health_is_public_and_openapi_is_served(client):
@@ -18,11 +18,11 @@ def test_liveness_and_readiness(client, needs_services):
     assert ready.status_code == 200 and ready.json()["components"]["postgres"] == "ok"
 
 
-def test_not_ready_while_a_database_is_down(cfg, monkeypatch, needs_services):
-    monkeypatch.setattr(QdrantIndex, "ping", lambda self: "unavailable")
+def test_not_ready_while_the_database_is_down(cfg, monkeypatch, needs_services):
+    monkeypatch.setattr(PostgresStore, "ping", lambda self: "unavailable")
     with TestClient(build_app(cfg)) as c:
         ready = c.get("/cx/v1/health/ready")
-        assert ready.status_code == 503 and ready.json()["components"]["qdrant"] == "unavailable"
+        assert ready.status_code == 503 and ready.json()["components"]["postgres"] == "unavailable"
         assert c.get("/cx/v1/health/live").status_code == 200
 
 

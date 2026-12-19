@@ -45,7 +45,7 @@ The registry in `src/core/plugins.py`:
 
 :::note
 Storage, keyword analyzers and event transports are not loaded through the registry. The store is always PostgreSQL
-and Qdrant; changing it means changing `src/db/crud.py`.
+with pgvector; changing it means changing `src/db/crud.py`.
 :::
 
 :::warning

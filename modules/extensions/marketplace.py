@@ -133,7 +133,7 @@ def newest(versions: dict) -> str | None:
 def in_use(cfg: Config) -> set[tuple[str, str]]:
     """(kind, name) of every plugin the configuration uses."""
     embedder = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
-    used = {("store", "postgres"), ("store", "qdrant"), ("policy", _name(cfg.policy)),
+    used = {("store", "postgres"), ("policy", _name(cfg.policy)),
             ("tokenizer", _name(auto("tokenizer", cfg.tokenizer))), ("reranker", _name(auto("reranker", cfg.reranker))),
             ("embedder", _name(embedder)), ("memory", _name(cfg.memory)),
             ("contextualizer", _name(cfg.contextualizer)), ("extractor", _name(cfg.extractor)),

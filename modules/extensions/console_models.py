@@ -296,7 +296,7 @@ def reembed(ctx: Context) -> None:
     if not ctx.embedder:
         return
     model, before = ctx.embedder.model_id, setting(ctx, "embedded_with")
-    replaced = getattr(getattr(ctx.store, "index", None), "replaced", False)  # vectors dropped for a new size
+    replaced = getattr(ctx.store, "replaced", False)  # vectors dropped for a new size
     if before is None and not replaced:  # first start with this record: the stored vectors are taken to be this model's
         save_setting(ctx, "embedded_with", model)
         return

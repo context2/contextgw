@@ -6,7 +6,7 @@ title: Install from source
 
 - Python 3.11 or newer
 - `git`
-- PostgreSQL and Qdrant, for example in Docker
+- PostgreSQL with pgvector, for example in Docker
 - Node.js and pnpm, for the web console only
 
 ## Install
@@ -33,18 +33,16 @@ Then pick one:
 
 For development, `make install` creates `.venv` with the `dev` extra.
 
-## Start PostgreSQL and Qdrant
+## Start PostgreSQL with pgvector
 
-The store needs both. For a local try:
+The store needs PostgreSQL with the pgvector extension. For a local try:
 
 ```bash
-docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
-docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 pgvector/pgvector:pg17
 export DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw
-export QDRANT_URL=http://localhost:6333
 ```
 
-With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@pg.example.com:5432/contextgw`), `QDRANT_URL` and, if needed, `QDRANT_API_KEY`. Without `DB_DSN` or `QDRANT_URL`, `cx` exits with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`.
+With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@pg.example.com:5432/contextgw`). Without `DB_DSN`, `cx` exits with `set DB_DSN: the store needs PostgreSQL with pgvector`.
 
 ## Index and serve
 
@@ -72,7 +70,7 @@ GATEWAY_VALUES=path/to/values.yaml .venv/bin/cx serve
 
 The default host is `0.0.0.0`. Without `-c` or `GATEWAY_VALUES`, `cx` reads `./values.yaml`. Relative paths in a config file resolve against its folder, or against the working directory when nothing exists there. Values written as `env:NAME` come from environment variables. Paths under `.contextgw/` resolve against `DATA_DIR`, by default `./.contextgw` beside the config file.
 
-With no config file at all, the server still starts (given `DB_DSN` and `QDRANT_URL`) with no spaces and every other key at its default.
+With no config file at all, the server still starts (given `DB_DSN`) with no spaces and every other key at its default.
 
 All keys are listed in [Configuration](../reference/configuration.md).
 
@@ -87,8 +85,8 @@ This runs `pnpm install --frozen-lockfile` and `pnpm build` in `console/`, writi
 Restart the server, then print a link that signs you in once:
 
 ```bash
-.venv/bin/cx console-link
-make console-link NAME=me
+.venv/bin/cx link
+make link NAME=me
 ```
 
 Open the link it prints (it works once, for five minutes). The console has no token field: people sign in through [single sign-on](../administrator/console.md#sign-in), and this link is for the first install and for when the provider is down.

@@ -15,11 +15,6 @@ services:
     profiles: !reset []
     networks: [gateway-network]
 
-  qdrant:
-    extends: { file: ../../compose.yaml, service: qdrant }
-    profiles: !reset []
-    networks: [gateway-network]
-
   gateway-controller:
     extends: { file: "${WSO2_GATEWAY_DIR:-./wso2apip-ai-gateway-1.2.0}/docker-compose.yaml", service: gateway-controller }
 
@@ -43,7 +38,6 @@ volumes:
   controller-data: {}
   data: {}
   postgres-data: {}
-  qdrant-data: {}
 
 networks:
   gateway-network: {}

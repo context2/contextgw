@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The store contract: isolation, ranking and versions on PostgreSQL with Qdrant."""
+"""The store contract: isolation, ranking and versions on PostgreSQL with pgvector."""
 
 from dataclasses import replace
 
@@ -192,50 +192,80 @@ def test_versions_keep_vectors_in_step(store):
 
 
 def test_a_failed_vector_write_rolls_the_rows_back(store, monkeypatch, needs_services):
-    def down(points):
-        raise ConnectionError("qdrant is down")
+    def down(vector):
+        raise ConnectionError("the vector could not be written")
 
-    monkeypatch.setattr(store.index, "put", down)
+    monkeypatch.setattr("contextgw.providers.sql.literal", down)
     with pytest.raises(ConnectionError):
         put(store, chunk("c1", "d1", "a", "rotate credentials"))
     assert store.chunks(["a"], PUBLIC) == []
 
 
-def test_health_reports_both_databases(store, needs_services):
-    assert {name: state() for name, state in store.components.items()} == {"postgres": "ok", "qdrant": "ok"}
+def test_health_reports_the_database(store, needs_services):
+    assert {name: state() for name, state in store.components.items()} == {"postgres": "ok"}
 
 
-def test_the_store_needs_both_databases(cfg, needs_services):
-    with pytest.raises(ValueError, match="set QDRANT_URL"):
-        open_store(replace(cfg, qdrant_url=None))
-    with pytest.raises(ValueError, match="set DB_DSN and QDRANT_URL"):
-        open_store(replace(cfg, dsn=None, qdrant_url=None))
+def test_the_store_needs_a_database(cfg, needs_services):
+    with pytest.raises(ValueError, match="set DB_DSN"):
+        open_store(replace(cfg, dsn=None))
 
 
-def test_check_finds_and_repairs_drift(store, needs_services):
+def test_check_counts_the_rows_that_have_no_vector_and_repairs_them(store, needs_services):
     put(store, chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "a", "deploy payments"))
     put(store, chunk("c3", "d3", "a", "restore backups"))
     embedder = HashEmbedder()
-    assert store.check(embedder) == {"rows": 3, "points": 3, "stray": 0, "missing": 0, "stale": 0, "repaired": False}
-    rids = sorted(store.index.payloads())
-    store.index.put([(rids[-1] + 100, [1.0] * HashEmbedder.dimensions, {"spaces": ["a"], "acl": ["*"]})])
-    store.index.delete([rids[0]])
-    store.index.overwrite({rids[1]: {"spaces": ["elsewhere"], "acl": ["*"], "source": "test", "last_updated": None}})
-    assert store.check(embedder) | {"repaired": True} == store.check(embedder, repair=True)
-    assert store.check(embedder) == {"rows": 3, "points": 3, "stray": 0, "missing": 0, "stale": 0, "repaired": False}
+    assert store.check(embedder) == {"rows": 3, "embedded": 3, "missing": 0, "repaired": 0}
+    with store.engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE content SET embedding = NULL WHERE chunk_id IN ('c1', 'c3')")
+    assert store.check(embedder) == {"rows": 3, "embedded": 1, "missing": 2, "repaired": 0}
+    assert store.check(embedder, repair=True) == {"rows": 3, "embedded": 3, "missing": 0, "repaired": 2}
     vector = embedder.embed(["rotate credentials"])[0]
     assert ids(store.search("", vector, ["a"], PUBLIC, {}, 1)) == ["c1"]
 
 
-def test_check_rebuilds_a_lost_collection(store, needs_services):
-    put(store, chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "b", "deploy payments", read=["g"]))
-    store.index.drop()
-    store.index.ready = False
-    assert store.check(HashEmbedder(), repair=True)["missing"] == 2
-    assert sorted(p["spaces"][0] for p in store.index.payloads().values()) == ["a", "b"]
-    assert store.check(HashEmbedder())["missing"] == 0
+def test_rows_written_before_pgvector_are_embedded_when_the_store_opens_with_an_embedder(cfg, needs_services):
+    keyword = open_store(cfg)  # no embedder: no vector column
+    keyword.upsert([chunk("c1", "d1", "a", "rotate credentials"), chunk("c2", "d2", "a", "deploy payments")])
+    store = open_store(cfg, HashEmbedder.dimensions)
+    assert store.check(HashEmbedder())["missing"] == 2
+    assert store.embed_missing(HashEmbedder()) == 2 and store.embed_missing(HashEmbedder()) == 0
+    vector = HashEmbedder().embed(["deploy payments"])[0]
+    assert ids(store.search("", vector, ["a"], PUBLIC, {}, 1)) == ["c2"]
 
 
-def test_check_without_an_embedder_ignores_missing_vectors(store):
-    store.upsert([chunk("c1", "d1", "a", "rotate credentials")])
-    assert store.check()["missing"] == 0
+def test_vectors_of_another_size_are_rebuilt_for_the_console_and_refused_without_it(cfg, needs_services):
+    store = open_store(cfg, HashEmbedder.dimensions)
+    put(store, chunk("c1", "d1", "a", "rotate credentials"))
+    with pytest.raises(ValueError, match=f"{HashEmbedder.dimensions}-dimension vectors but the embedder makes 8"):
+        open_store(cfg, 8)
+    wider = open_store(cfg, 8, replace_mismatch=True)
+    assert wider.replaced and wider.check()["missing"] == 1
+    assert not open_store(cfg, 8, replace_mismatch=True).replaced  # the same size keeps its vectors
+
+
+def test_a_search_finds_what_the_caller_may_read_when_nearer_rows_are_hidden(cfg, needs_services):
+    store = open_store(cfg, 4)
+    hidden = [Chunk(f"h{n}", f"dh{n}", "secret", f"hidden {n}", {"source": "t"}, {"read": ["group:x"]})
+              for n in range(300)]
+    store.upsert(hidden, [[1.0, 0.01 * n, 0.0, 0.0] for n in range(300)])  # all nearer to the query than the visible
+    seen = [Chunk(f"v{n}", f"dv{n}", "open", f"visible {n}", {"source": "t"}, {"read": ["*"]})
+            for n in range(5)]
+    store.upsert(seen, [[0.0, 1.0, 0.1 * n, 0.0] for n in range(5)])
+    found = store.search("", [1.0, 0.0, 0.0, 0.0], ["open", "secret"], PUBLIC, {}, 5)
+    assert len(found) == 5 and all(c.chunk_id.startswith("v") for c, _ in found)
+
+
+def test_vectors_too_wide_to_index_are_still_searched_exactly(cfg, needs_services):
+    store = open_store(cfg, 2001)
+    wide = [1.0] + [0.0] * 2000
+    store.upsert([chunk("c1", "d1", "a", "alpha"), chunk("c2", "d2", "a", "beta")], [wide, [0.0, 1.0] + [0.0] * 1999])
+    assert ids(store.search("", wide, ["a"], PUBLIC, {}, 1)) == ["c1"]
+    with store.engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT count(*) FROM pg_indexes WHERE indexname = 'content_embedding' "
+                                    "AND schemaname = current_schema()").scalar() == 0
+
+
+def test_check_without_vectors_has_nothing_missing(cfg):
+    keyword = open_store(cfg)
+    keyword.upsert([chunk("c1", "d1", "a", "rotate credentials")])
+    assert keyword.check()["missing"] == 0

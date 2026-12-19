@@ -603,7 +603,7 @@ class Context:
         return self.memories.forget(p, req.memory_id)
 
     def health(self) -> dict:
-        components = {"store": "postgres+qdrant"} | {name: state() for name, state in self.components.items()}
+        components = {"store": "postgres"} | {name: state() for name, state in self.components.items()}
         return {"status": "ok", "version": VERSION, "components": components}
 
     # Assembly

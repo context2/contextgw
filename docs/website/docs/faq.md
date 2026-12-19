@@ -28,7 +28,7 @@ No. It runs behind one, or on its own. Its chat passthrough adds context and for
 
 ### Do I need an LLM or an external service?
 
-It needs PostgreSQL and Qdrant, which can run on your own hosts. With the `onnx` extra it uses small local models. An LLM upstream is needed only for the chat passthrough, `ask_table` and the `llm` plug-ins.
+It needs PostgreSQL with pgvector, which can run on your own host or a managed service. With the `onnx` extra it uses small local models. An LLM upstream is needed only for the chat passthrough, `ask_table` and the `llm` plug-ins.
 
 ### Which gateways work with it?
 
@@ -36,7 +36,7 @@ Any that can proxy MCP or HTTP and forward the caller's token. The repository in
 
 ### Which stores are supported?
 
-PostgreSQL and Qdrant together: PostgreSQL holds content, grants, versions and keyword search, and Qdrant holds the vectors. pgvector is not needed. See [Storage](administrator/storage.md).
+PostgreSQL with the pgvector extension: it holds content, grants, versions, keyword search and the vectors. See [Storage](administrator/storage.md).
 
 ### Can I run more than one replica?
 
