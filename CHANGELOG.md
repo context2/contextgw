@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Virtual MCP servers: `mcp_servers` defines named bundles of spaces and read tools, each served at `/mcp/<name>`. A bundle only narrows what a caller may already read, and never offers tools that write, remember, query tables or manage spaces.
+
+### Added
 - Retention: `storage.audit_retention_days` removes old audit lines, with an optional `audit_retention_days` per space, and a sweep every `storage.retention_interval_hours` also removes memories past `memory_ttl_days`. `cx retention run [--dry-run]` runs it on demand.
 
 ### Changed

@@ -14,6 +14,7 @@ from contextgw.api.v1.dependencies import caller
 from contextgw.api.v1.routes import rest_router
 from contextgw.core.config import Config
 from contextgw.db.crud import open_store
+from contextgw.extensions import virtual_servers
 from contextgw.gateway.routes import gateway_router
 from contextgw.providers import keys, retention
 from contextgw.services.context import Context
@@ -41,6 +42,7 @@ def build_app(cfg: Config) -> FastAPI:
         ctx.dependencies = dependencies.Dependencies()
         dependencies.register(ctx.dependencies, ctx)
     mcp_app = build_mcp(ctx).http_app(path="/mcp", stateless_http=True, json_response=True)
+    mcp_app = virtual_servers.add(ctx, mcp_app)  # named bundles of spaces and tools, each at /mcp/<name>
 
     async def warm() -> None:
         if embedder:  # the first search should not pay for loading the model

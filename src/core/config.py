@@ -9,6 +9,8 @@ from typing import Any
 
 import yaml
 
+from contextgw.extensions import virtual_servers
+
 Spec = str | dict | None  # plugin name, or {"type": name, **options}
 UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
 GUARDRAILS = ("secrets-redaction", *UNTRUSTED)  # the gateway's chain when the file sets none
@@ -54,6 +56,7 @@ class Config:
     agent_tokens_per_day: dict = field(default_factory=dict)  # agent -> its own tokens_per_day; 0 is no limit
     agent_rate_per_minute: dict = field(default_factory=dict)  # agent -> its own rate_per_minute; 0 is no limit
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
+    mcp_servers: dict = field(default_factory=dict)  # name -> {spaces, tools, description}: a server at /mcp/<name>
     mcp_tool_timeout: int = 25  # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
     token_rate_per_minute: int = 0  # requests per minute per token issued here; its own limit wins; 0 is none
     token_registry: str = "file"  # file: tokens.json beside the key set | postgres: a table every replica shares
@@ -115,7 +118,7 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn 
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
-            "": "policy"}
+            "": "policy mcp_servers"}
 
 
 TRUST = ("internal", "external", "public")
@@ -250,6 +253,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
+    cfg.mcp_servers = virtual_servers.check(cfg.mcp_servers)
     cfg.audit_retention_days = _days(cfg.audit_retention_days, "audit_retention_days")
     if float(cfg.retention_interval_hours) <= 0:
         raise ValueError(f"retention_interval_hours must be above 0, not {cfg.retention_interval_hours!r}")
