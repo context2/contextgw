@@ -30,6 +30,7 @@ from contextgw.core.model import (
 )
 from contextgw.db.crud import BaseStore
 from contextgw.db.models import diversify, highlights, mmr
+from contextgw.extensions.virtual_servers import SCOPE
 from contextgw.guardrails import audit
 from contextgw.guardrails.content import guard
 from contextgw.guardrails.identity import has, is_admin, permits
@@ -218,7 +219,7 @@ class Context:
 
     def spaces_of(self, p: Principal) -> dict:
         """Every space of this gateway; what a caller may read is decided by the space's grants."""
-        return self.cfg.spaces
+        return {k: v for k, v in self.cfg.spaces.items() if SCOPE.get() is None or k in SCOPE.get()}
 
     def space(self, p: Principal, space_id: str):
         """A space of this gateway, or not found."""

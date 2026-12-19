@@ -26,6 +26,22 @@ The exact file format depends on the client. Get a token on the console's Connec
 
 A request to `/mcp` without a valid bearer token gets HTTP `401` with a `WWW-Authenticate: Bearer resource_metadata=...` challenge. The metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp` names the gateway as the authorization server, so an MCP client can register itself, send the person to a consent screen and receive tokens without a pasted header. An app that asks for no scope gets `cx:search` only. Behind a proxy, set `identity.resource` to the public URL. Every tool call authenticates again.
 
+## Virtual servers
+
+`/mcp` offers every space and tool a caller may use. A virtual server is a narrower one: a named bundle of spaces and tools at `/mcp/<name>`, for an agent that should see only a part of the knowledge. Define it in `values.yaml` and restart the gateway:
+
+```yaml
+mcp_servers:
+  runbooks:
+    description: Runbooks for on-call engineers.  # shown to the model in the server's instructions
+    spaces: [engineering]
+    tools: [ask, search, fetch_document, list_spaces]  # omit for every tool a bundle may offer
+```
+
+A bundle only narrows. The caller needs a token as for `/mcp`, and still sees only the spaces their grants allow, so a space in the bundle that they may not read stays hidden. Outside the bundle's spaces, `list_spaces` and `graph` leave a space out, `search` refuses it with `forbidden`, and `fetch_document` and `cx://` resources answer `not_found`.
+
+A bundle may offer `ask`, `search`, `fetch_document`, `get_related`, `graph`, `list_spaces` and `capabilities`. It never offers tools that write, remember, query tables or manage spaces. Use `/mcp` for those. The audit log records a call to a virtual server like any other. The authorization challenge points at the same `/.well-known/oauth-protected-resource/mcp` metadata as `/mcp`.
+
 ## Tools
 
 | Tool | Arguments | Kind |

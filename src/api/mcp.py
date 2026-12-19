@@ -37,7 +37,7 @@ READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": Fals
 def protect(app, cfg):
     """MCP authorization: a request to /mcp without a valid bearer token gets HTTP 401 with a Bearer challenge."""
     async def guarded(scope, receive, send):
-        is_mcp = scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp"
+        is_mcp = scope["type"] == "http" and (scope["path"].rstrip("/") == "/mcp" or scope["path"].startswith("/mcp/"))
         if is_mcp and scope["method"] != "OPTIONS":  # CORS preflights carry no token
             request = Request(scope)
             try:

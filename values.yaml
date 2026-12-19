@@ -76,6 +76,12 @@ pipeline:
 
 policy: grants  # grants | {type: opa, url: env:OPA_URL, ttl: 30, timeout: 2, threshold: 3, cooldown: 10}
 
+# mcp_servers:  # narrower MCP servers: each is a bundle of spaces and tools at /mcp/<name>
+#   runbooks:
+#     description: Runbooks for on-call engineers
+#     spaces: [engineering]
+#     tools: [ask, search, fetch_document, list_spaces]  # omit for ask, search, fetch_document, get_related, graph, ...
+
 versions:
   keep: 5  # versions kept per space, plus labelled snapshots; 0 turns versioning off
 

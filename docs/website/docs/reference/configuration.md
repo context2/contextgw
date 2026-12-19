@@ -134,6 +134,19 @@ A top-level key. Default: `{type: opa, url: $OPA_URL}` when `OPA_URL` is set, el
 | `threshold` | `3` | Failures in a row before the circuit opens |
 | `cooldown` | `10` | Seconds the circuit stays open |
 
+## mcp_servers
+
+A top-level map of virtual MCP servers, each served at `/mcp/<name>`. Empty by default. See [MCP](../userguide/mcp.md#virtual-servers).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `<name>` | none | The server's path segment: lowercase letters, digits and hyphens, up to 40 |
+| `<name>.spaces` | none | Space ids the server covers. At least one. A space that does not exist is logged and covers nothing |
+| `<name>.tools` | all seven | Any of `ask`, `search`, `fetch_document`, `get_related`, `graph`, `list_spaces`, `capabilities` |
+| `<name>.description` | empty | Added to the server's instructions for the model |
+
+A bad name, an unknown key, an empty `spaces` or a tool outside that list stops the gateway at startup, and `cx check` reports it.
+
 ## versions
 
 | Key | Default | Meaning |
