@@ -150,7 +150,7 @@ function spaceDetail(sid: string) {
 }
 
 function spans(traceId: string) {
-  const parts = [['contextgw.search', 0, 182], ['identity.verify', 2, 6], ['policy.spaces', 9, 4], ['retrieval.hybrid', 15, 96], ['qdrant.query', 18, 41], ['postgres.bm25', 20, 33], ['rerank.onnx', 114, 48], ['guardrails.content', 164, 14]] as const;
+  const parts = [['contextgw.search', 0, 182], ['identity.verify', 2, 6], ['policy.spaces', 9, 4], ['retrieval.hybrid', 15, 96], ['postgres.pgvector', 18, 41], ['postgres.bm25', 20, 33], ['rerank.onnx', 114, 48], ['guardrails.content', 164, 14]] as const;
   return { trace_id: traceId, spans: parts.map(([name, offset, ms], i) => ({
     span_id: `${i}f3a9c${i}d2`, parent_id: i === 0 ? null : i === 4 || i === 5 ? '3f3a9c3d2' : '0f3a9c0d2', name, start: iso(H - offset), offset_ms: offset, duration_ms: ms, error: false,
     attributes: { 'contextgw.agent': 'claude', ...(i === 3 ? { 'retrieval.mode': 'hybrid', 'retrieval.hits': 24 } : {}) },
@@ -184,7 +184,6 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/audit/, () => ({ records: AUDIT })],
   ['GET', /^\/admin\/console\/dependencies$/, () => ({ interval: 30, checked_at: iso(20_000), dependencies: [
     { id: 'postgres', name: 'PostgreSQL', kind: 'Store', status: 'ok', ms: 3, p95: 7, error: null, slow_ms: 300 },
-    { id: 'qdrant', name: 'Qdrant', kind: 'Vectors', status: 'ok', ms: 5, p95: 11, error: null, slow_ms: 300 },
     { id: 'opa', name: 'OPA', kind: 'Policy', status: 'slow', ms: 340, p95: 420, error: null, slow_ms: 300 },
   ] })],
   ['GET', /^\/admin\/console\/agents$/, agentsView],
@@ -255,7 +254,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/console\/traces\?/, () => ({ traces: AUDIT.filter((r) => r.trace_id).slice(0, 60).map((r, i) => ({ trace_id: r.trace_id, name: `contextgw.${r.op}`, start: r.ts, duration_ms: 90 + (i * 37) % 260, spans: 6 + (i % 4), error: !!r.error, attributes: { 'contextgw.agent': r.agent } })) })],
   ['GET', /^\/admin\/console\/traces\/(.+)$/, (_, m) => spans(decodeURIComponent(m[1]))],
   ['GET', /^\/admin\/console\/modules$/, () => ({ install_enabled: true, marketplace: 'built in', modules: ([
-    ['store', 'postgres', null, true], ['store', 'qdrant', null, true], ['connector', 'files', null, true], ['connector', 'upload', null, true],
+    ['store', 'postgres', null, true], ['connector', 'files', null, true], ['connector', 'upload', null, true],
     ['connector', 'github', null, true], ['connector', 'notion', null, true], ['parser', 'pdf', 'documents', true],
     ['parser', 'docx', 'documents', true], ['parser', 'markdown', null, true], ['chunker', 'headings', null, true],
     ['contextualizer', 'llm', null, false], ['summarizer', 'llm', null, false], ['extractor', 'llm', null, false],

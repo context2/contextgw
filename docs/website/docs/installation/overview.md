@@ -2,21 +2,21 @@
 title: Installation overview
 ---
 
-Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both external. Other components are opt-in.
+Context Gateway is a Python application. It needs PostgreSQL with pgvector, external. Other components are opt-in.
 
 ## Choose a method
 
 | Method | What you get | Use it for |
 |---|---|---|
 | [From source](from-source.md) | The `cx` command in a virtual environment, optional console | Development and single-host setups |
-| [Docker Compose](docker-compose.md) | The image, with local PostgreSQL and Qdrant under a profile | Trying the full stack on one machine |
+| [Docker Compose](docker-compose.md) | The image, with local PostgreSQL with pgvector under a profile | Trying the full stack on one machine |
 | [Kubernetes](kubernetes.md) | A Kustomize spec in namespace `contextgw` | A starting point for a cluster. It has not been proven on a real cluster |
 
 ## Requirements
 
 | Need | Required for |
 |---|---|
-| PostgreSQL and Qdrant | Every method |
+| PostgreSQL with pgvector | Every method |
 | Python 3.11 or newer | Running from source |
 | Node.js and pnpm | Building the web console |
 | Docker with Compose | The Compose and gateway stacks |
@@ -38,8 +38,6 @@ Context Gateway is a Python application. It needs PostgreSQL and Qdrant, both ex
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
-  -e QDRANT_URL=https://qdrant.example.com:6333 \
-  -e QDRANT_API_KEY=*** \
   -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
   -e BLOB_ACCESS_KEY=*** \
   -e BLOB_SECRET_KEY=*** \
@@ -52,7 +50,7 @@ The first start downloads the default models into `/data`, so the port answers a
 `http://localhost:8080/console` and sign in with a single-use link:
 
 ```bash
-docker exec contextgw cx console-link
+docker exec contextgw cx link
 ```
 
 Optional variables:
@@ -61,9 +59,8 @@ Optional variables:
 |---|---|
 | `BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | Keep `/data` in an S3-compatible bucket instead of a volume. See [Data in a bucket](#data-in-a-bucket) |
 | `OTLP_ENDPOINT` | Forward traces through the bundled OpenTelemetry Collector. See [Observability](../administrator/observability.md) |
-| `QDRANT_COLLECTION` | Qdrant collection, default `contextgw` |
 
-Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL or Qdrant is unreachable.
+Liveness is `/cx/v1/health/live`; readiness is `/cx/v1/health/ready`, which answers 503 while PostgreSQL is unreachable.
 
 ## Your own values.yaml
 
@@ -71,7 +68,7 @@ The image's `values.yaml` sets only the sample spaces. To use your own, mount it
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
-  -e DB_DSN=... -e QDRANT_URL=... -e QDRANT_API_KEY=... \
+  -e DB_DSN=... \
   -v "$PWD/values.yaml:/app/values.yaml:ro" \
   ghcr.io/context2/contextgw:latest
 ```
@@ -115,7 +112,7 @@ Run one replica per bucket. Replicas sharing a bucket overwrite each other's fil
 ## Before production
 
 - The gateway signs its own tokens, and anyone who can read its key set can mint them. Keep the key in a secret and share it between replicas. Set up [single sign-on](../administrator/console.md#sign-in) for people. See [Identity](../administrator/identity-provider.md).
-- Provide PostgreSQL and Qdrant. See [Storage](../administrator/storage.md).
+- Provide PostgreSQL with pgvector. See [Storage](../administrator/storage.md).
 - Review guardrails and limits. See [Guardrails](../administrator/guardrails.md) and [Limits](../administrator/limits.md).
 
 Context Gateway is before 1.0, so APIs and configuration may change.

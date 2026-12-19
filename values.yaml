@@ -1,6 +1,6 @@
 # contextgw configuration: keys left out take their defaults, see https://contextgw.cxt2.xyz/docs/reference/configuration
 
-# Single sign-on for people (see SSO.md): remove the # to turn it on; without it the console is reached with `cx console-link`
+# Single sign-on for people (see SSO.md): remove the # to turn it on; without it the console is reached with `cx link`
 # identity:  # people sign in with single sign-on; agents use tokens the gateway issues (see SSO.md)
 #   resource: https://cx.example.com  # the gateway's public URL, for RFC 9728 metadata; set it behind a proxy
 #   token_registry: file  # file: tokens.json beside the key set | postgres: a table every replica shares
@@ -15,14 +15,11 @@
 #       allowed_domains: [example.com]  # verified emails only; empty allows any
 #       require_roles: []  # sign in only with one of these roles
 #       mode: auto  # auto | approval | deny
-#     console_link: false  # true lets `cx console-link` sign an admin in while SSO is on
+#     console_link: false  # true lets `cx link` sign an admin in while SSO is on
 #     logout: provider  # provider also signs out at the provider | local
 
-storage:  # DB_DSN, QDRANT_URL, QDRANT_API_KEY and QDRANT_COLLECTION take precedence over these
-  dsn: env:DB_DSN  # PostgreSQL connection string
-  qdrant_url: env:QDRANT_URL  # include the scheme
-  qdrant_api_key: env:QDRANT_API_KEY
-  qdrant_collection: contextgw  # use a new one when the embedder's vector size changes
+storage:  # DB_DSN takes precedence over dsn
+  dsn: env:DB_DSN  # PostgreSQL with the pgvector extension: content, grants, versions, keyword search and the vectors
   audit: .cx/audit.jsonl  # one JSON record per line
   audit_retention_days: 7  # remove audit lines older than this; 0 keeps them
   retention_interval_hours: 24  # between sweeps of old audit lines and memories past memory_ttl_days

@@ -13,10 +13,6 @@ services:
     extends: { file: ../../compose.yaml, service: postgres }
     profiles: !reset []
 
-  qdrant:
-    extends: { file: ../../compose.yaml, service: qdrant }
-    profiles: !reset []
-
   agentgateway:
     image: cr.agentgateway.dev/agentgateway:v1.7.0
     command: ["-f", "/config/config.yaml"]
@@ -30,4 +26,3 @@ services:
 volumes:
   data: {}
   postgres-data: {}
-  qdrant-data: {}

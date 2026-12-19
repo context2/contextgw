@@ -11,7 +11,7 @@ const CATEGORIES = {
 };
 const SPELLING = {
   llm: 'LLM', pii: 'PII', onnx: 'ONNX', csv: 'CSV', pdf: 'PDF', docx: 'DOCX', html: 'HTML', json: 'JSON', opa: 'OPA',
-  nats: 'NATS', sqlite: 'SQLite', postgres: 'PostgreSQL', qdrant: 'Qdrant', github: 'GitHub', gitlab: 'GitLab',
+  nats: 'NATS', sqlite: 'SQLite', postgres: 'PostgreSQL', github: 'GitHub', gitlab: 'GitLab',
   openai: 'OpenAI', otel: 'OpenTelemetry', tiktoken: 'tiktoken', sharepoint: 'SharePoint',
   s3: 'S3', google: 'Google', drive: 'Drive', jira: 'Jira',
 };

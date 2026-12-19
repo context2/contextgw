@@ -162,9 +162,9 @@ def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeat
                         reg=security.registry(cfg)))
 
 
-@app.command("console-link")
-def console_link(name: Annotated[str, typer.Option(help="who it signs in, as shown in the audit log")] = "admin",
-                 ttl: Annotated[int, typer.Option(help="seconds it can be used")] = 300):
+@app.command("link")
+def link(name: Annotated[str, typer.Option(help="who it signs in, as shown in the audit log")] = "admin",
+         ttl: Annotated[int, typer.Option(help="seconds it can be used")] = 300):
     """Print a single-use URL that signs one admin in to the console, for the first install or when SSO is down."""
     from contextgw.extensions.sso import make_link
     print(make_link(state["cfg"], name, ttl))
@@ -234,17 +234,17 @@ def retention_run(dry_run: Annotated[bool, typer.Option(help="count what would g
         raise typer.Exit(1) from None
 
 
-store = typer.Typer(help="The store: check Qdrant against PostgreSQL.", no_args_is_help=True)
+store = typer.Typer(help="The store: check that every row has a vector.", no_args_is_help=True)
 app.add_typer(store, name="store")
 
 
 @store.command("check")
-def store_check(repair: Annotated[bool, typer.Option(help="delete stray points, re-embed missing rows")] = False):
-    """Compare Qdrant with PostgreSQL; non-zero exit on drift left unrepaired."""
+def store_check(repair: Annotated[bool, typer.Option(help="embed the rows that have no vector")] = False):
+    """Count the rows and the vectors; non-zero exit when a row has none and is left unrepaired."""
     found, embedder = opened()
     report = found.check(embedder, repair)
     print(json.dumps(report, indent=2))
-    sys.exit(0 if repair or not (report["stray"] or report["missing"] or report["stale"]) else 1)
+    sys.exit(0 if report["missing"] == 0 else 1)
 
 
 @app.command("audit-verify")

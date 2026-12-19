@@ -40,10 +40,7 @@ class Config:
     audit: str = ".contextgw/audit.jsonl"
     audit_retention_days: float = 7  # remove audit lines older than this; 0 keeps them
     retention_interval_hours: float = 24  # between sweeps of old audit lines and expired memories
-    dsn: str | None = None  # PostgreSQL: content, grants, versions and keyword search
-    qdrant_url: str | None = None  # Qdrant: the vectors
-    qdrant_api_key: str | None = None
-    qdrant_collection: str = "contextgw"
+    dsn: str | None = None  # PostgreSQL with pgvector: content, grants, versions, keyword search and the vectors
     nats: str | None = field(default_factory=lambda: os.getenv("NATS_URL") or None)  # unset disables events
     max_top_k: int = 50
     default_top_k: int = 10
@@ -104,8 +101,7 @@ class Config:
 
 
 # YAML section -> its Config fields ("" is the top level); keys under llm, versions and console get it as a prefix.
-SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn qdrant_url qdrant_api_key "
-                       "qdrant_collection",
+SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn",
             "events": "nats", "telemetry": "otlp_endpoint",
             "limits": "max_top_k default_top_k rate_per_minute user_rate_per_minute rate_store tokens_per_day "
                       "agent_tokens_per_day agent_rate_per_minute cache_ttl cache_store token_rate_per_minute "
@@ -149,8 +145,7 @@ def resolve_env(value: Any) -> Any:
 
 
 # Environment variables that take precedence over the file.
-ENV = {"dsn": "DB_DSN", "qdrant_url": "QDRANT_URL", "qdrant_api_key": "QDRANT_API_KEY",
-       "qdrant_collection": "QDRANT_COLLECTION"}
+ENV = {"dsn": "DB_DSN"}
 
 # No configuration file: development sign-in (keys made on first run) and no spaces.
 DEFAULTS = {}
@@ -236,6 +231,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if gone := [k for k in ("issuer", "audience", "jwks") if k in identity]:
         raise ConfigError(f"identity.{gone[0]} is no longer a setting: the gateway uses its own issuer, audience and "
                           "keys. Remove it")
+    if gone := [k for k in ("qdrant_url", "qdrant_api_key", "qdrant_collection") if k in (raw.get("storage") or {})]:
+        raise ConfigError(f"storage.{gone[0]} is no longer a setting: vectors live in PostgreSQL (pgvector). Remove it")
     cfg = Config(spaces, identity.get("resource") or ISSUER, "cx", file(LOCAL_KEYS), identity.get("resource"),
                  token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",

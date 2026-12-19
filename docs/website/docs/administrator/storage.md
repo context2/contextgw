@@ -2,14 +2,15 @@
 title: Storage
 ---
 
-The store is always PostgreSQL and Qdrant together. Both are external and both are required.
+The store is PostgreSQL with the pgvector extension. It is external and required.
 
-| Service | Holds |
+| Holds | Where |
 |---|---|
-| PostgreSQL | Content rows, grants, the version registry, memories, and keyword search (`tsvector`) |
-| Qdrant | The vectors only |
+| Content rows, grants, the version registry, memories | Tables in PostgreSQL |
+| Keyword search | A `tsvector` column and a GIN index |
+| The vectors | An `embedding` column of pgvector's `vector` type, with an HNSW cosine index |
 
-Plain PostgreSQL works. pgvector is not needed, so a managed Postgres without the vector extension is fine. The PostgreSQL driver (`psycopg`) is part of the base install; Qdrant is reached over its REST API, with no client library.
+The database needs the pgvector extension. Neon, Supabase, Amazon RDS and Aurora, Google Cloud SQL, Azure Database for PostgreSQL and the `pgvector/pgvector` image all have it. The gateway runs `CREATE EXTENSION vector` on first start when the role may; otherwise run it once yourself as a user who may. The PostgreSQL driver (`psycopg`) is part of the base install, and the gateway needs no client package for pgvector.
 
 ## Configure
 
@@ -17,23 +18,22 @@ Set the connection in the environment:
 
 ```bash
 DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw
-QDRANT_URL=https://qdrant.example.com:6333
-QDRANT_API_KEY=***
 ```
 
 The `storage` keys in `values.yaml` are optional:
 
 ```yaml
 storage:
-  qdrant_collection: contextgw
   audit: .contextgw/audit.jsonl
 ```
 
-`DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over `values.yaml`. If `DB_DSN` or `QDRANT_URL` is missing, the gateway exits at startup:
+`DB_DSN` takes precedence over `values.yaml`. If it is missing, the gateway exits at startup:
 
 ```text
-set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant
+set DB_DSN: the store needs PostgreSQL with pgvector
 ```
+
+Without pgvector in the database, startup stops with a message that says how to install it. The Qdrant settings `storage.qdrant_url`, `qdrant_api_key` and `qdrant_collection` are gone, and a `values.yaml` that still sets them stops startup. The `QDRANT_*` environment variables are ignored.
 
 The gateway creates its tables. The role needs permission to create them.
 
@@ -46,18 +46,22 @@ The gateway creates its tables. The role needs permission to create them.
 
 The names are short and common, so keep the gateway in a schema of its own when the database is shared: add `?options=-csearch_path%3Dcontextgw` to `DB_DSN` after creating the schema. If the database already has a table with one of these names that is not the gateway's, startup stops with an error instead of using it. Tables made by earlier versions as `cx_*` or `contextgw_*` are renamed on the first start, with their rows and indexes. Stop the old replicas before starting the new version, since an old replica looks for the old names.
 
-## How the two work together
+## How vectors are stored
 
-- Each Qdrant point's id is the Postgres content row id.
-- Its payload carries `spaces`, `acl`, `source` and `last_updated`, so access filtering happens inside Qdrant before scoring.
-- Vector hits are re-checked against Postgres.
-- Qdrant writes happen inside the Postgres transaction. A failed vector write rolls the rows back.
+- The `embedding` column is on the `content` row, so a vector is written, replaced and deleted with its row in one PostgreSQL transaction. A failed vector write rolls the rows back.
+- Semantic search orders the rows the caller may read by cosine distance, in one query, with the same space and grant filters as every other read. The HNSW index runs in iterative scan mode (`hnsw.iterative_scan`), so a caller who may read a small share of the rows still gets a full set of results.
+- pgvector indexes vectors of up to 2,000 dimensions. A larger embedder works too, but it is searched exactly, without an index.
+- A new space version shares its content rows, so it shares their vectors as well.
 
 Keyword search takes the top 1,000 candidates by `ts_rank` before BM25. BM25 and rank fusion run in one place, and the store passes the isolation tests in `tests/test_services/test_stores.py`.
 
-## Qdrant collection
+## Vector size
 
-The collection (default `contextgw`) is created on first start with the embedder's dimensions. If it exists with a different vector size than the embedder, startup fails with an error. Set `QDRANT_COLLECTION` to a new collection and re-index.
+The column is created on first start with the embedder's dimensions. If it holds a different size than the embedder, startup fails with an error, unless the console is enabled. With the console enabled, the vectors are dropped and every chunk is embedded again from its text on the next sync.
+
+## Moving from Qdrant
+
+Qdrant held the vectors in versions before 0.8. After the upgrade, the gateway adds the `embedding` column and embeds every row that has none, in batches, at the start of each sync. Search is keyword-only for a row until it has its vector, so the first sync of a large store takes as long as embedding everything. Several replicas share the work. `cx store check` counts the rows that have no vector yet, and `cx store check --repair` embeds them. Once it passes, stop and delete Qdrant.
 
 ## What lives on disk
 
@@ -72,7 +76,7 @@ Paths under `.contextgw/` in `values.yaml` resolve against `DATA_DIR`, by defaul
 | `python/` | Modules installed from the console (in the image) |
 | `cache/huggingface`, `cache/tiktoken` | Model caches (in the image) |
 
-The data directory holds files only, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works on Kubernetes. Back it up. Pushed documents and memories exist only in PostgreSQL and Qdrant, so back those up too.
+The data directory holds files only, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works on Kubernetes. Back it up. Pushed documents and memories exist only in PostgreSQL, so back itose up too.
 
 ## Retention
 

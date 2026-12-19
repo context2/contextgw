@@ -36,9 +36,8 @@ def main() -> None:
     ap.add_argument("--docs-per-batch", type=int, default=500)
     ap.add_argument("--queries", type=int, default=200)
     ap.add_argument("--dsn", required=True)
-    ap.add_argument("--qdrant", required=True)
     args = ap.parse_args()
-    with scratch(replace(config.load(), dsn=args.dsn, qdrant_url=args.qdrant)) as cfg:
+    with scratch(replace(config.load(), dsn=args.dsn)) as cfg:
         run(args, open_store(cfg, DIMS))
 
 

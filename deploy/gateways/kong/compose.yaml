@@ -13,10 +13,6 @@ services:
     extends: { file: ../../compose.yaml, service: postgres }
     profiles: !reset []
 
-  qdrant:
-    extends: { file: ../../compose.yaml, service: qdrant }
-    profiles: !reset []
-
   kong:
     image: kong:3.9
     environment:
@@ -32,4 +28,3 @@ services:
 volumes:
   data: {}
   postgres-data: {}
-  qdrant-data: {}

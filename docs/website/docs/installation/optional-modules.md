@@ -2,7 +2,7 @@
 title: Optional modules
 ---
 
-The core runs on its own and stays small: local folders, console uploads, the PostgreSQL and Qdrant store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install when a gateway needs it, then turn on in `values.yaml`. Anything not configured is not loaded.
+The core runs on its own and stays small: local folders, console uploads, the PostgreSQL with pgvector store, keyword search, the built-in guardrails, grants and the console need nothing else. Everything optional is a module you install when a gateway needs it, then turn on in `values.yaml`. Anything not configured is not loaded.
 
 Modules are **feature modules**: they add the third-party packages that code in cx needs, such as ONNX Runtime for the small models. Every connector is built in and needs no module.
 
@@ -24,7 +24,7 @@ Modules are **feature modules**: they add the third-party packages that code in 
 
 Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` turns reranking off.
 
-The PostgreSQL driver and the Qdrant client are part of the base install, so there are no `postgres` or `qdrant` modules. The `contextgw[postgres]` and `contextgw[qdrant]` extras still resolve but are empty.
+The PostgreSQL driver is part of the base install, so there is no `postgres` module. The `contextgw[postgres]` extra still resolves but is empty.
 
 ## Where modules come from
 

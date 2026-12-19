@@ -21,7 +21,7 @@ dependencies = [
   "joserfc>=1.0",
   "cachetools>=5.3",
   "sqlalchemy>=2.1.10",
-  "psycopg[binary]>=3.1",  # PostgreSQL holds content, grants, versions and keyword search; Qdrant is reached over httpx
+  "psycopg[binary]>=3.1",  # PostgreSQL with pgvector holds content, grants, versions, keyword search and the vectors
   "truststore>=0.10",  # TLS trusts the OS certificate store (company CAs and proxies), applied at startup
   "packaging>=26.4",  # marketplace module versions and the Context Gateway range each supports
   "opentelemetry-api>=1.25",  # every request is traced, so every audit record has a trace id
@@ -34,8 +34,7 @@ dependencies = [
 vector = ["sentence-transformers>=3", "numpy>=2.4.6"]
 onnx = ["onnxruntime>=1.32.0", "tokenizers>=1,<2", "huggingface-hub>=2.6.0", "numpy>=2.4.6"]  # int8 models, no PyTorch
 train = ["contextgw[vector]", "datasets>=5.2.0", "accelerate>=0.30"]
-postgres = []  # PostgreSQL and Qdrant are now always installed; kept so `contextgw[postgres]` and `contextgw[qdrant]` still resolve
-qdrant = []
+postgres = []  # PostgreSQL is always installed; kept so `contextgw[postgres]` still resolves
 nats = ["nats-py>=2.6"]
 metrics = ["prometheus-client>=0.20"]  # the /metrics endpoint, used when metrics.enabled is set
 valkey = []  # the Valkey client is now always installed; kept so `contextgw[valkey]` still resolves

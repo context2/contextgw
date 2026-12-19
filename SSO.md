@@ -120,8 +120,8 @@ URL-named roles claim) and like a plain one. It has not been run against a live 
 
 ## The first sign-in
 
-`cx console-link` prints a single-use link that signs one admin in (five minutes, stored as a hash, audited). Run it on
-the host: `docker exec contextgw cx console-link`, or `kubectl exec ... -- cx console-link`. It works while
+`cx link` prints a single-use link that signs one admin in (five minutes, stored as a hash, audited). Run it on
+the host: `docker exec contextgw cx link`, or `kubectl exec ... -- cx link`. It works while
 `identity.sso` is not set, so a new install can reach the console and then set it up. Once `identity.sso` is set it is
 refused unless `console_link: true`, which is for an outage of the provider. Once the role `admin` is assigned to you at the provider, your first sign-in
 needs no link at all.

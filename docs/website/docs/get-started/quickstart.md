@@ -8,7 +8,7 @@ Run Context Gateway from a source checkout, index the sample knowledge and searc
 
 - Python 3.11 or newer
 - `git` and `curl`
-- Docker, to run PostgreSQL and Qdrant (or your own instances)
+- Docker, to run PostgreSQL with pgvector (or your own instances)
 - Outbound HTTPS on the first run, to download the small ONNX models and the tokenizer data
 - Node.js and pnpm, only if you want the web console
 
@@ -27,18 +27,16 @@ python3 -m venv .venv
 
 These extras add the small int8 embedding and reranking models, PDF and Word text, and exact token counts. See [Optional modules](../installation/optional-modules.md).
 
-## 2. Start PostgreSQL and Qdrant
+## 2. Start PostgreSQL with pgvector
 
-The store needs both. For a local try:
+The store needs PostgreSQL with the pgvector extension. For a local try:
 
 ```bash
-docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
-docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 pgvector/pgvector:pg17
 export DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw
-export QDRANT_URL=http://localhost:6333
 ```
 
-With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@pg.example.com:5432/contextgw`), `QDRANT_URL` and, if needed, `QDRANT_API_KEY`. Without `DB_DSN` or `QDRANT_URL`, `cx` exits with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant`.
+With your own databases, set `DB_DSN` (for example `postgresql://contextgw:***@pg.example.com:5432/contextgw`). Without `DB_DSN`, `cx` exits with `set DB_DSN: the store needs PostgreSQL with pgvector`.
 
 ## 3. Index and start the server
 
@@ -64,7 +62,7 @@ curl -s localhost:8080/cx/v1/health
 Expected result:
 
 ```json
-{"status":"ok","version":"0.7.8","components":{"store":"postgres+qdrant","postgres":"ok","qdrant":"ok", ...}}
+{"status":"ok","version":"0.7.8","components":{"store":"postgres","postgres":"ok", ...}}
 ```
 
 ## 5. Get a token and search
@@ -113,7 +111,7 @@ make console
 In another terminal, print a link that signs you in once (it works for five minutes):
 
 ```bash
-.venv/bin/cx console-link
+.venv/bin/cx link
 ```
 
 For the admin API, `cx token me --role admin` prints an admin token.

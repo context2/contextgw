@@ -73,11 +73,11 @@ Tokens it issues see only what the person sees, and are revoked at once when the
 
 ### The first sign-in, and when the provider is down
 
-`cx console-link` prints a single-use URL that signs one admin in: valid for five minutes (`--ttl` changes it), one use, stored only as a hash, and audited. Run it on the host (`docker exec contextgw cx console-link`, `kubectl exec ... -- cx console-link`). It works whether or not `identity.sso` is set, so a new install can reach the console and then set it up, and an outage of the provider does not lock admins out. It is not a bearer token for the API.
+`cx link` prints a single-use URL that signs one admin in: valid for five minutes (`--ttl` changes it), one use, stored only as a hash, and audited. Run it on the host (`docker exec contextgw cx link`, `kubectl exec ... -- cx link`). It works whether or not `identity.sso` is set, so a new install can reach the console and then set it up, and an outage of the provider does not lock admins out. It is not a bearer token for the API.
 
 ```bash
 cx serve
-cx console-link                              # a link that signs you in once
+cx link                              # a link that signs you in once
 ```
 
 Open the link. `make start` installs the core, builds the console, indexes and serves.
@@ -122,7 +122,7 @@ The sidebar groups pages by section. A role sees only the pages it may use (see 
 
 ## Dependencies
 
-The bottom of Overview shows each service the gateway relies on, in one row: PostgreSQL and Qdrant always, and Valkey, NATS, the blob bucket, the language model and docling-serve when they are configured. Every 15 seconds the gateway times one light check of each (a `SELECT 1`, a `PING`, a small `GET`, never a write) with a 5-second limit, all at once so one slow service never holds the rest. A service is **slow** when the median of its last three checks is over its usual limit, and **down** when the last check failed; hovering it shows where it is, its p95 and why. `GET /cx/v1/admin/console/dependencies` returns the same, with the last 40 checks of each. Targets are shown as host and port only, never credentials.
+The bottom of Overview shows each service the gateway relies on, in one row: PostgreSQL with pgvector always, and Valkey, NATS, the blob bucket, the language model and docling-serve when they are configured. Every 15 seconds the gateway times one light check of each (a `SELECT 1`, a `PING`, a small `GET`, never a write) with a 5-second limit, all at once so one slow service never holds the rest. A service is **slow** when the median of its last three checks is over its usual limit, and **down** when the last check failed; hovering it shows where it is, its p95 and why. `GET /cx/v1/admin/console/dependencies` returns the same, with the last 40 checks of each. Targets are shown as host and port only, never credentials.
 
 ## Spaces and documents
 

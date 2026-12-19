@@ -28,7 +28,7 @@ src/                   the core contextgw package: contracts, operations and bin
   db/                  models.py (store contract, versions, BM25, fusion), crud.py (open_store)
 modules/               plug-ins, installed as contextgw.<module>
   connectors/          one file per source: GitHub, Confluence, SharePoint, S3 and the rest
-  providers/           stores and shared services: SQL, Qdrant, files, tokens, users, NATS, Valkey, memory,
+  providers/           stores and shared services: SQL, files, tokens, users, NATS, Valkey, memory,
                        resilience (timeouts, retries, circuit breakers) and the egress guard
   guardrails/          identity, roles, authorization, request limits, content, classifiers, audit, model replies
   models/              LLM client, embedders and rerankers, ONNX models, enrichment, document parsers
@@ -60,7 +60,7 @@ checkout, `src/__init__.py` finds `modules/` beside it, and editable installs go
 | `make check` | The quick checks CI runs first: ruff, comments, versions, modules and the catalogue |
 | `make doctor` | Bring the virtualenv up to date and say which services the tests can reach |
 | `make test` | Unit and contract tests (`pytest -q`) |
-| `make test-local` | Start PostgreSQL, Qdrant, NATS and Valkey with Docker, run every test, stop them |
+| `make test-local` | Start PostgreSQL with pgvector, NATS and Valkey with Docker, run every test, stop them |
 | `make lint` | `ruff check .` |
 | `make package-check` | Build the wheel and check it ships no module code and stays within its size budget |
 | `make eval` | Retrieval quality gate: `cx eval --min-recall 0.9 --min-mrr 0.8` |
@@ -69,19 +69,18 @@ checkout, `src/__init__.py` finds `modules/` beside it, and editable installs go
 | `make console` | Build the web console into `console/dist` |
 | `make console-lint` | The console's type check, oxlint and stylelint |
 | `make console-smoke` | Every console page, desktop and phone, light and dark, in demo mode: errors, overflow and accessibility |
-| `make console-link NAME=me` | Print a single-use link that signs an admin in to the console |
+| `make link NAME=me` | Print a single-use link that signs an admin in to the console |
 | `make start` | Build the console, install the core only, index and serve |
 | `make modules` | Build marketplace modules into `dist/modules` |
 | `make release VERSION=X.Y.Z` | Cut a release from the CHANGELOG's Unreleased notes |
 
 ## Tests and checks
 
-Without PostgreSQL and Qdrant the tests run on an in-process store (`CX_TEST_STORE=memory` forces it); `make test-local` starts the real services. With them, the tests default to `DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw` and
-`QDRANT_URL=http://localhost:6333`, and each test uses its own throwaway schema and collection. `make test-local` runs both, or start them yourself:
+Without PostgreSQL with pgvector the tests run on an in-process store (`CX_TEST_STORE=memory` forces it); `make test-local` starts the real services. With them, the tests default to `DB_DSN=postgresql://contextgw:contextgw@localhost:5432/contextgw` and
+and each test uses its own throwaway schema. `make test-local` runs it, or start it yourself:
 
 ```bash
-docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 postgres:17
-docker run -d -p 6333:6333 qdrant/qdrant:v1.20.3
+docker run -d -e POSTGRES_USER=contextgw -e POSTGRES_PASSWORD=contextgw -e POSTGRES_DB=contextgw -p 5432:5432 pgvector/pgvector:pg17
 ```
 
 ```bash
@@ -110,7 +109,7 @@ The core stays under 3,500 lines of Python until 1.0, counted with `wc -l` over 
 | Job | Steps |
 |---|---|
 | `checks` | Commit messages (on pull requests), ruff, no multi-line comments, versions agree, modules rebuild to their recorded versions, the website catalogue is current, and a secrets scan |
-| `test` | Python 3.13 with PostgreSQL, Qdrant, NATS and Valkey services: ruff, the core line budget, pytest, the retrieval quality gate, then the ONNX model tests |
+| `test` | Python 3.13 with PostgreSQL (pgvector), NATS and Valkey services: ruff, the core line budget, pytest, the retrieval quality gate, then the ONNX model tests |
 | `package` | `scripts/check_package.py`: the wheel ships no module code and stays in its size budget |
 | `console` | `make console`, `make console-lint` and `make console-smoke` with pnpm and Node 24 |
 | `image` | Builds the image and checks it starts its bundled services and refuses to run without a database |
@@ -135,8 +134,8 @@ cd console && pnpm install && pnpm dev   # live reload on :3000, proxies /cx to 
 
 ## Design notes
 
-- **Reads take no lock.** Qdrant filters on the caller's access payload before scoring, and hits are re-checked
-  against Postgres. Postgres takes the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25.
+- **Reads take no lock.** The vector query filters on the caller's grants and spaces before ordering by distance.
+  Postgres takes the top 1,000 keyword candidates by `ts_rank` (term frequency only) before BM25.
 - **Syncs batch their work.** All document hashes are looked up in one query, and chunks are embedded in batches
   of 256.
 - **Ranking is shared.** The store only returns candidates the caller may see. BM25 and fusion run in one place, and

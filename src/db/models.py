@@ -197,6 +197,10 @@ class BaseStore(ABC):
             hits = []
         return [(_logical(chunk), score) for chunk, score in hits]
 
+    def embed_missing(self, embedder) -> int:
+        """Embed the rows that have no vector yet; how many. A store that always has them does nothing."""
+        return 0
+
     def upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         self._upsert([replace(c, space_id=self._write(c.space_id)) for c in chunks], vectors)
 

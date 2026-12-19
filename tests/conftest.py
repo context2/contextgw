@@ -34,7 +34,6 @@ OUTSIDER = Principal("random-bot")
 
 
 DSN = os.environ.get("DB_DSN", "postgresql://contextgw:contextgw@localhost:5432/contextgw")
-QDRANT = os.environ.get("QDRANT_URL", "http://localhost:6333")
 
 
 def reachable(url: str, default_port: int) -> bool:
@@ -48,16 +47,16 @@ def reachable(url: str, default_port: int) -> bool:
 
 @pytest.fixture(scope="session")
 def services_up():
-    """PostgreSQL and Qdrant answer; in CI their absence fails the run, elsewhere the tests that need them skip."""
-    up = reachable(DSN, 5432) and reachable(QDRANT, 6333)
+    """PostgreSQL answers; in CI its absence fails the run, elsewhere the tests that need it skip."""
+    up = reachable(DSN, 5432)
     if not up and os.environ.get("CI"):
-        pytest.fail("PostgreSQL and Qdrant must be running in CI")
+        pytest.fail("PostgreSQL with pgvector must be running in CI")
     return up
 
 
 @pytest.fixture
 def pg_dsn():
-    """A throwaway schema on the PostgreSQL the tests are pointed at, for what needs PostgreSQL but not Qdrant."""
+    """A throwaway schema on the PostgreSQL the tests are pointed at, for what needs PostgreSQL but no vectors."""
     if not reachable(DSN, 5432):
         pytest.skip("needs PostgreSQL: set DB_DSN")
     name = f"contextgw_tokens_{uuid4().hex[:12]}"
@@ -74,25 +73,25 @@ def pg_dsn():
 
 @pytest.fixture(scope="session")
 def in_memory(services_up):
-    """Without PostgreSQL and Qdrant (or with CX_TEST_STORE=memory) the tests run on the in-process store."""
+    """Without PostgreSQL (or with CX_TEST_STORE=memory) the tests run on the in-process store."""
     return os.environ.get("CX_TEST_STORE") == "memory" or not services_up
 
 
 @pytest.fixture
 def needs_services(in_memory):
-    """For tests about PostgreSQL or Qdrant themselves: they skip on the in-process store."""
+    """For tests about PostgreSQL itself: they skip on the in-process store."""
     if in_memory:
-        pytest.skip("needs PostgreSQL and Qdrant: run `make test-local`, or start them and set DB_DSN and QDRANT_URL")
+        pytest.skip("needs PostgreSQL with pgvector: run `make test-local`, or start it and set DB_DSN")
 
 
 @pytest.fixture
 def cfg(tmp_path, in_memory):
-    """The sample configuration on a throwaway PostgreSQL schema and Qdrant collection, or the in-process store."""
+    """The sample configuration on a throwaway PostgreSQL schema, or the in-process store."""
     keys = tmp_path / "keys"
     security.ensure_dev_keys(keys)
     base = replace(config.load(ROOT / "tests" / "sample_values.yaml"), console_files_root=str(ROOT))
     with (nullcontext(replace(base, dsn=f"memory://{uuid4().hex}")) if in_memory
-          else scratch(replace(base, dsn=DSN, qdrant_url=QDRANT))) as isolated:
+          else scratch(replace(base, dsn=DSN))) as isolated:
         yield replace(isolated, jwks=str(keys / "jwks.json"), audit=str(tmp_path / "audit.jsonl"),
                       embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
                       startup_sync="wait",

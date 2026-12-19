@@ -52,14 +52,11 @@ Anyone who can read the private key can mint any token. Keep it in a secret and 
 | Key | Default | Meaning |
 |---|---|---|
 | `dsn` | none | PostgreSQL connection string, required |
-| `qdrant_url` | none | Qdrant URL, required. Include the scheme |
-| `qdrant_api_key` | none | Qdrant API key |
-| `qdrant_collection` | `contextgw` | Qdrant collection. Use a new one when the embedder's vector size changes |
 | `audit` | `.contextgw/audit.jsonl` | Audit log, one JSON record per line |
 | `audit_retention_days` | `7` | Remove audit lines older than this many days. `0` keeps them. See [Retention](../administrator/storage.md#retention) |
 | `retention_interval_hours` | `24` | Hours between sweeps of old audit lines and memories past `memory_ttl_days`. Must be above `0` |
 
-`DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY` and `QDRANT_COLLECTION` take precedence over these keys. Without a DSN or a Qdrant URL, the gateway exits at startup. See [Storage](../administrator/storage.md).
+`DB_DSN` takes precedence over `dsn`. Without a DSN, or without the pgvector extension in the database, the gateway exits at startup. See [Storage](../administrator/storage.md).
 
 ## limits
 
@@ -345,4 +342,4 @@ spaces:
     path: knowledge/engineering
 ```
 
-Storage comes from `DB_DSN` and `QDRANT_URL`; everything else takes its default.
+Storage comes from `DB_DSN`; everything else takes its default.

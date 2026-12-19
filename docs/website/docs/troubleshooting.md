@@ -91,13 +91,14 @@ Settings changed in the console are saved in the data directory (spaces in `.con
 
 | Symptom | Cause and fix |
 |---|---|
-| Exits with `set DB_DSN and QDRANT_URL: the store needs PostgreSQL and Qdrant` | Set `DB_DSN` and `QDRANT_URL` (or `storage.dsn` and `storage.qdrant_url`). The message names the one that is missing |
-| Startup fails on the Qdrant collection's vector size | The collection was created for another embedder. Set `QDRANT_COLLECTION` to a new collection and re-index |
-| Health shows `postgres` or `qdrant` not `ok` | Check that the database is reachable from the gateway, and the DSN, URL and API key |
+| Exits with `set DB_DSN: the store needs PostgreSQL with pgvector` | Set `DB_DSN` (or `storage.dsn`) |
+| Startup fails with `the database has no pgvector extension` | Run `CREATE EXTENSION vector` in the database as a user who may, or use PostgreSQL with pgvector |
+| Startup fails on the vector size | The `content` table holds vectors for another embedder. Start with the console enabled, which drops them and embeds every chunk again, or restore the earlier embedder |
+| Health shows `postgres` not `ok` | Check that the database is reachable from the gateway, and the DSN |
 | First start is slow, or model download fails | The default models come from Hugging Face on first use. Allow outbound HTTPS or prepare the cache and set `HF_HUB_OFFLINE=1` |
 | TLS errors behind a company proxy | `cx` trusts the operating system certificate store; install your CA there |
 | `/console` returns 404 | Check that `console.enabled` is not `false` and run `make console`. The log says when the build is missing |
-| Cannot sign in to the console | There is no token field. Run `cx console-link` for a single-use link, or set up `identity.sso`. See [Console](administrator/console.md) |
+| Cannot sign in to the console | There is no token field. Run `cx link` for a single-use link, or set up `identity.sso`. See [Console](administrator/console.md) |
 | Startup stops on `admin`, `orgs`, `default_org`, `identity.provider` or `identity.issuer` | Those settings were removed. Delete them from `values.yaml` |
 | Installing modules is refused | `console.allow_install` is `false` in your configuration; remove it or set it to `true`. Modules baked into the image cannot be uninstalled from the console |
 | agentgateway or Kong stack fails to start | Run `.venv/bin/cx token <agent> --jwt` first so that `.contextgw/jwks.json` exists |
@@ -115,7 +116,7 @@ Settings changed in the console are saved in the data directory (spaces in `.con
 | `chat passthrough is not configured` (404) | Set `llm.upstream` |
 | Requests fail while limits are on and Valkey is unreachable | Restore Valkey, or unset `limits.rate_store` to count in process. The result cache treats an outage as a miss |
 | Health shows `events: connecting` | NATS is unreachable. Search keeps working and events resume when it returns |
-| `/cx/v1/health/ready` answers 503 | PostgreSQL or Qdrant is unreachable; the body says which. Check `DB_DSN` and `QDRANT_URL` |
+| `/cx/v1/health/ready` answers 503 | PostgreSQL is unreachable; the body says which. Check `DB_DSN` |
 | A document is found by keyword but never by meaning | Its vector is missing. Run `cx store check --repair` |
 
 ## Kubernetes
@@ -126,7 +127,7 @@ kubectl -n contextgw get pods
 kubectl -n contextgw logs deploy/contextgw
 ```
 
-A pod that is running but not ready cannot reach PostgreSQL or Qdrant: see `curl localhost:8080/cx/v1/health/ready` from inside it. A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The namespace's network policy allows ingress on port 8080 only. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
+A pod that is running but not ready cannot reach PostgreSQL: see `curl localhost:8080/cx/v1/health/ready` from inside it. A pending pod usually means the `data` PVC is not bound: set its `storageClassName` to a ReadWriteMany class. The namespace's network policy allows ingress on port 8080 only. The container exits when Valkey, NATS, OPA or the gateway exits, and Kubernetes restarts it. The first start downloads models, so it needs outbound HTTPS and can take several minutes. See [Kubernetes](installation/kubernetes.md).
 
 ## Still stuck?
 

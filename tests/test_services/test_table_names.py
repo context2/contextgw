@@ -16,13 +16,13 @@ def names(dsn: str) -> set[str]:
 
 
 def test_a_new_store_makes_the_short_names(pg_dsn):
-    PostgresStore(pg_dsn, object())
+    PostgresStore(pg_dsn)
     assert {"content", "members", "access"} <= names(pg_dsn)
     assert not any(n.startswith("contextgw_") for n in names(pg_dsn))
 
 
 def test_tables_from_before_0_5_3_are_renamed_with_their_rows(pg_dsn):
-    PostgresStore(pg_dsn, object())
+    PostgresStore(pg_dsn)
     with engine(pg_dsn).begin() as conn:  # put the store back as 0.5.2 left it, with one row
         conn.exec_driver_sql("INSERT INTO content (chunk_id, document_id, seq, text, terms, length, meta, acl) "
                              "VALUES ('a:0', 'a', 0, 'canary rollback', 'canary rollback', 2, '{}', '[\"*\"]')")
@@ -34,18 +34,18 @@ def test_tables_from_before_0_5_3_are_renamed_with_their_rows(pg_dsn):
         conn.exec_driver_sql('ALTER INDEX content_tsv RENAME TO contextgw_content_tsv')
         conn.exec_driver_sql('ALTER INDEX members_doc RENAME TO contextgw_members_doc')
     assert set(OLD.values()) <= names(pg_dsn) and "content" not in names(pg_dsn)
-    store = PostgresStore(pg_dsn, object())
+    store = PostgresStore(pg_dsn)
     assert {"content", "members", "access"} <= names(pg_dsn) and not set(OLD.values()) & names(pg_dsn)
     [found] = store.chunks(["engineering"], [["*"]])
     assert isinstance(found, Chunk) and found.text == "canary rollback"
-    PostgresStore(pg_dsn, object())  # opening it again changes nothing
+    PostgresStore(pg_dsn)  # opening it again changes nothing
 
 
 def test_a_table_that_is_not_the_gateways_is_never_shared(pg_dsn):
     with engine(pg_dsn).begin() as conn:
         conn.exec_driver_sql("CREATE TABLE content (title text, body text)")
     with pytest.raises(ValueError, match="table named content that is not the gateway's"):
-        PostgresStore(pg_dsn, object())
+        PostgresStore(pg_dsn)
 
 
 def test_the_token_table_is_renamed_too(pg_dsn, tmp_path):

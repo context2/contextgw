@@ -87,11 +87,11 @@ The MCP tools expose a subset of the REST options. For example, the MCP `search`
 
 ## Plug points
 
-The gateway needs PostgreSQL and Qdrant. Other components are opt-in through `values.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
+The gateway needs PostgreSQL with pgvector. Other components are opt-in through `values.yaml` and an install extra. Each slot also accepts any importable `package.module:Class`, so third-party plug-ins need no registration. See [plug-ins](../developers/plugins.md) and [optional modules](../installation/optional-modules.md).
 
 | Plug point | Default | Built-in options | Extra |
 |---|---|---|---|
-| Storage | PostgreSQL and Qdrant, always | none | none |
+| Storage | PostgreSQL with pgvector, always | none | none |
 | Connectors | files (a space's `path`) | `github`, `github-issues`, `gitlab`, `confluence`, `jira`, `notion`, `slack`, `sitemap`, `sharepoint`, `google-drive`, `s3`, `zendesk`, `json`, `upload` (console), and dozens more, all built in (see [Connectors](../userguide/connectors.md)) | none |
 | Parsers | by content type | `markdown`, `text`, `html`, `csv`, `pdf`, `docx`, `docling-serve`, `docling` | `documents` (`pdf`, `docx`), `docling` |
 | Chunker (per space) | `headings` | `whole`, `code` | none |
@@ -116,9 +116,9 @@ The `auto` values depend on what is installed. See [Retrieval](retrieval.md#mode
 
 The store only returns candidates that the caller may see. BM25 and rank fusion run in one shared place.
 
-- **PostgreSQL**: content rows, grants, the version registry, memories and keyword search (`tsvector`). Keyword search takes the top 1,000 candidates by `ts_rank` (term frequency only) before BM25. pgvector is not needed.
-- **Qdrant**: the vectors only. Each point's id is the Postgres row id, and its payload carries `spaces`, `acl`, `source` and `last_updated`, so access filtering happens before scoring. Vector hits are re-checked against Postgres.
-- Qdrant writes happen inside the Postgres transaction, so a failed vector write rolls the rows back.
+- **PostgreSQL**: content rows, grants, the version registry, memories and keyword search (`tsvector`). Keyword search takes the top 1,000 candidates by `ts_rank` (term frequency only) before BM25.
+- **pgvector**: the vectors, in an `embedding` column on the content row with an HNSW cosine index. The query filters on spaces and grants before ordering by distance, so hidden documents never affect ranking.
+- Vector writes happen in the same Postgres transaction as the row, so a failed vector write rolls the rows back.
 
 ## Deployment shapes
 

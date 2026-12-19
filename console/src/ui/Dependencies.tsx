@@ -14,7 +14,6 @@ interface View { interval: number; checked_at: string | null; dependencies: Depe
 const dot = (cx: number, cy: number) => <circle cx={cx} cy={cy} r="1" fill="currentColor" stroke="none" />;
 const ART: Record<string, ReactNode> = {
   postgres: <><ellipse cx="12" cy="6" rx="7" ry="2.6" /><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6" /><path d="M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6" /></>,
-  qdrant: <><path d="M12 3.5 19.5 8v8L12 20.5 4.5 16V8z" /><path d="M12 12 19.2 7.8M12 12v8.3M12 12 4.8 7.8" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /></>,
   valkey: <><rect x="4" y="4.5" width="16" height="6" rx="2" /><rect x="4" y="13.5" width="16" height="6" rx="2" /><path d="M7.5 7.5h3M7.5 16.5h3" />{dot(16.5, 7.5)}{dot(16.5, 16.5)}</>,
   nats: <><circle cx="12" cy="12" r="2" /><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2" /></>,
   blob: <><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.4 4.6 4.6 0 0 0 7 18.5z" /><path d="M12 11.5v5M9.8 14.3 12 16.5l2.2-2.2" /></>,

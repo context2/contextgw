@@ -24,7 +24,7 @@ TENANTS = {"acme": Space("acme", "Acme", read=["group:tenant-acme"], write=["gro
 
 
 def make_context(cfg, **changes) -> Context:
-    """A fresh store each call: the schema and collection of `cfg`, emptied first."""
+    """A fresh store each call: the schema of `cfg`, emptied first."""
     cfg = replace(cfg, spaces={**cfg.spaces, **TENANTS}, **changes)
     store = open_store(cfg, HashEmbedder.dimensions)
     if hasattr(store, "reset"):
@@ -32,9 +32,6 @@ def make_context(cfg, **changes) -> Context:
     else:
         with store.engine.begin() as conn:
             conn.exec_driver_sql("TRUNCATE content, members, access")
-        if store.index.ready:
-            store.index.drop()
-        store = open_store(cfg, HashEmbedder.dimensions)
     sync(store, cfg, HashEmbedder())
     return Context(cfg, store, HashEmbedder())
 

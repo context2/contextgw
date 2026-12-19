@@ -15,7 +15,6 @@ All resources are in namespace `contextgw`, with a network policy that denies al
 | Needs | How |
 |---|---|
 | PostgreSQL | `DB_DSN` in the `contextgw` Secret |
-| Qdrant | `QDRANT_URL` and `QDRANT_API_KEY` in the `contextgw` Secret |
 | Files | ReadWriteMany PVC `data` on `/data`: uploads, the audit log, console settings, installed modules, model caches |
 
 The Secret reaches the container through `envFrom`. `/data` holds no database, so a blob storage CSI volume (Azure Blob, S3 Mountpoint, GCS FUSE) works. Set the PVC's `storageClassName` to it. The root filesystem is read-only and the container runs as non-root; the gateway writes only to `/data` and `/tmp`.
@@ -24,7 +23,7 @@ The Secret reaches the container through `envFrom`. `/data` holds no database, s
 
 - `kubectl`
 - A cluster with a ReadWriteMany StorageClass, such as a blob storage CSI class
-- PostgreSQL and Qdrant reachable from the cluster
+- PostgreSQL with pgvector reachable from the cluster
 - Outbound HTTPS from the pod, to download the ONNX models from Hugging Face on first start
 
 Run every command from the repository root.
@@ -36,7 +35,7 @@ Edit the Secret in `deploy/k8s/provider.yaml`, or create it yourself and delete 
 ```bash
 kubectl -n contextgw create secret generic contextgw \
   --from-literal=DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw \
-  --from-literal=QDRANT_URL=https://qdrant.example.com:6333 --from-literal=QDRANT_API_KEY=***
+ 
 ```
 
 ## 2. Deploy
@@ -46,7 +45,7 @@ kubectl apply -k deploy/k8s
 kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
 ```
 
-The Deployment uses `ghcr.io/context2/contextgw:latest`. The startup probe allows up to 10 minutes for the first model download into `/data`. Liveness checks `/cx/v1/health/live`; readiness checks `/cx/v1/health/ready`, so a pod that cannot reach PostgreSQL or Qdrant leaves the Service without being restarted.
+The Deployment uses `ghcr.io/context2/contextgw:latest`. The startup probe allows up to 10 minutes for the first model download into `/data`. Liveness checks `/cx/v1/health/live`; readiness checks `/cx/v1/health/ready`, so a pod that cannot reach PostgreSQL leaves the Service without being restarted.
 
 To use an image you built, push it to your registry and add an `images:` entry to `deploy/k8s/kustomization.yaml`:
 
@@ -70,7 +69,7 @@ In another:
 curl -s localhost:8080/cx/v1/health
 ```
 
-The result contains `"status":"ok"`, with `postgres` and `qdrant` both `ok`.
+The result contains `"status":"ok"`, with `postgres` `ok`.
 
 ## 4. Get tokens
 
@@ -84,7 +83,7 @@ curl -s localhost:8080/cx/v1/search \
   -d '{"query": "how do I roll back a deployment?"}'
 ```
 
-An admin token for the admin API (people sign in to the console through `cx console-link` or single sign-on):
+An admin token for the admin API (people sign in to the console through `cx link` or single sign-on):
 
 ```bash
 ADMIN=$(kubectl -n contextgw exec deploy/contextgw -- cx token me --role admin --ttl 3600)
@@ -112,12 +111,12 @@ The image carries `deploy/opa/contextgw.rego` and `deploy/opa/data.json` at `/et
 
 - **Identity.** The gateway signs its own tokens with a key set it makes on first start, kept on `/data`. Anyone who can exec into the pod or read the key can mint tokens, so keep the key in a secret and share it between replicas, and set `identity.token_registry: postgres` so every replica knows the issued tokens. Put your own `values.yaml` in a ConfigMap, mount it and set `GATEWAY_VALUES` to it. Relative paths still resolve against `/app`.
 - **Modules.** Modules installed from the console go to `/data/python`, so they work with the read-only root filesystem and survive restarts. You can also bake modules into the image with `CONTEXTGW_MODULES`; see [Bake modules into an image](./optional-modules.md#bake-modules-into-an-image).
-- **Network.** Restrict access to PostgreSQL and Qdrant to the gateway.
+- **Network.** Restrict access to PostgreSQL with pgvector to the gateway.
 
 ## Remove
 
 :::danger
-This deletes the namespace, including the `data` volume. PostgreSQL and Qdrant are not touched.
+This deletes the namespace, including the `data` volume. PostgreSQL with pgvector are not touched.
 :::
 
 ```bash

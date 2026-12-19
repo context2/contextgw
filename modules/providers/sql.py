@@ -1,7 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""The PostgreSQL store, on SQLAlchemy Core."""
+"""The PostgreSQL store, on SQLAlchemy Core: content, grants, versions, keyword search and the pgvector vectors."""
 import logging
 import threading
+import warnings
 from contextlib import contextmanager
 from dataclasses import replace
 from uuid import uuid4
@@ -13,7 +14,6 @@ from contextgw.core.config import Config
 from contextgw.core.model import Chunk
 from contextgw.db.models import BaseStore, Scope, bm25, index_text, terms
 from contextgw.extensions import telemetry
-from contextgw.providers.qdrant import QdrantIndex
 
 log = logging.getLogger("contextgw")
 
@@ -32,9 +32,30 @@ PREFIXED = {  # the contextgw_ names of before 0.5.3: each table's new name, and
     "contextgw_access": ("access", [("INDEX", "ix_contextgw_access_rid", "ix_access_rid"),
                                     ("INDEX", "contextgw_access_pkey", "access_pkey")])}
 EMBED_BATCH = 256
+HNSW_LIMIT = 2000  # pgvector indexes vectors of up to this many dimensions; larger ones are searched exactly
+VECTOR_INDEX = "content_embedding"
 
 
 ENGINES: dict[str, sa.Engine] = {}  # one connection pool per database in this process
+
+
+class Vector(sa.types.UserDefinedType):
+    """pgvector's `vector`, written and cast as text, so the gateway needs no client package for it."""
+
+    cache_ok = True
+
+    def __init__(self, schema: str = "public"):
+        self.schema = schema
+
+    def get_col_spec(self, **kw):
+        return f'"{self.schema}".vector'  # qualified, so the extension need not be on the search_path
+
+
+EMBEDDING = sa.column("embedding")
+
+
+def literal(vector: list[float]) -> str:
+    return "[" + ",".join(format(x, ".9g") for x in vector) + "]"
 
 
 def rename(conn, renames: dict[str, tuple[str, list[tuple[str, str, str]]]]) -> None:
@@ -51,8 +72,10 @@ def foreign(conn, metadata: sa.MetaData) -> None:
     """Refuse to share a table name with something that is not the gateway's: the names are short and common."""
     inspector = sa.inspect(conn)
     for table in metadata.tables.values():
-        if inspector.has_table(table.name) and not {c.name for c in table.columns} <= {
-                c["name"] for c in inspector.get_columns(table.name)}:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", sa.exc.SAWarning)  # it does not know pgvector's column type, and need not
+            have = {c["name"] for c in inspector.get_columns(table.name)} if inspector.has_table(table.name) else None
+        if have is not None and not {c.name for c in table.columns} <= have:
             raise ValueError(f"the database already has a table named {table.name} that is not the gateway's: give "
                              "the gateway a schema of its own, with ?options=-csearch_path%3Dcontextgw in DB_DSN")
 
@@ -67,14 +90,15 @@ def engine(dsn: str) -> sa.Engine:
 
 @contextmanager
 def scratch(cfg: Config):
-    """A throwaway store: the configuration pointed at a new schema and collection, both dropped afterwards."""
+    """A throwaway store: the configuration pointed at a new schema, dropped afterwards."""
     name = f"contextgw_scratch_{uuid4().hex[:12]}"
     admin = engine(cfg.dsn)
     with admin.begin() as conn:
+        conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")  # in the default schema, for every scratch one
         conn.exec_driver_sql(f'CREATE SCHEMA "{name}"')
     dsn = f"{cfg.dsn}{'&' if '?' in cfg.dsn else '?'}options=-csearch_path%3D{name}"
     try:
-        yield replace(cfg, dsn=dsn, qdrant_collection=name)
+        yield replace(cfg, dsn=dsn)
     finally:
         if used := ENGINES.pop(dsn, None):
             used.dispose()
@@ -86,16 +110,15 @@ def scratch(cfg: Config):
             except sa.exc.OperationalError:
                 if attempt == 2:
                     raise
-        index = QdrantIndex(cfg.qdrant_url, name, api_key=cfg.qdrant_api_key)
-        if index.ready:
-            index.drop()
 
 
 class PostgresStore(BaseStore):
     """Tables: `content` (a row per chunk), `members` (which space holds it), `access` (who may read it)."""
 
-    def __init__(self, dsn: str, index: QdrantIndex):
-        self.index = index
+    def __init__(self, dsn: str, dimensions: int | None = None, replace_mismatch: bool = False):
+        self.dimensions = dimensions  # none: keyword search only, and no vector column is made
+        self.vector = Vector()  # the extension's own schema, found when the column is made
+        self.replaced = False  # the vectors were dropped here for a new size, so every chunk needs embedding again
         self.lock = threading.Lock()
         self.engine = engine(dsn)
         metadata = sa.MetaData()
@@ -119,6 +142,46 @@ class PostgresStore(BaseStore):
             rename(conn, PREFIXED)  # before 0.5.3 the tables were contextgw_*
             foreign(conn, metadata)
         metadata.create_all(self.engine)
+        if dimensions:
+            self._ensure_vectors(dimensions, replace_mismatch)
+
+    def _ensure_vectors(self, dimensions: int, replace_mismatch: bool) -> None:
+        """The `embedding` column and its index, sized for the embedder; one of another size is rebuilt or refused."""
+        with self.engine.begin() as conn:
+            where = ("SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace "
+                     "WHERE e.extname = 'vector'")
+            if not (schema := conn.exec_driver_sql(where).scalar()):
+                try:
+                    with conn.begin_nested():
+                        conn.exec_driver_sql("CREATE EXTENSION vector")
+                except sa.exc.DBAPIError as e:
+                    raise ValueError("the database has no pgvector extension. Run CREATE EXTENSION vector in it as a "
+                                     "user who may, or use PostgreSQL with pgvector (Neon, Supabase, RDS, Cloud "
+                                     "SQL, Azure and the pgvector/pgvector image all have it)") from e
+                schema = conn.exec_driver_sql(where).scalar()
+            self.vector = Vector(schema)
+            conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))  # replicas starting together take turns
+            size = conn.exec_driver_sql("SELECT a.atttypmod FROM pg_attribute a WHERE "
+                                        "a.attrelid = to_regclass('content') AND a.attname = 'embedding' "
+                                        "AND NOT a.attisdropped").scalar()
+            if size is not None and size != dimensions:
+                if not replace_mismatch:
+                    raise ValueError(f"the content table holds {size}-dimension vectors but the embedder makes "
+                                     f"{dimensions}; start with the console enabled to embed everything again")
+                log.warning("the content table holds %d-dimension vectors but the embedder makes %d: dropping them; "
+                            "every chunk is embedded again from its text", size, dimensions)
+                conn.exec_driver_sql(f"DROP INDEX IF EXISTS {VECTOR_INDEX}")
+                conn.exec_driver_sql("ALTER TABLE content DROP COLUMN embedding")
+                size, self.replaced = None, True
+            if size is None:
+                kind = f"{self.vector.get_col_spec()}({int(dimensions)})"
+                conn.exec_driver_sql(f"ALTER TABLE content ADD COLUMN embedding {kind}")
+            if dimensions <= HNSW_LIMIT:
+                conn.exec_driver_sql(f'CREATE INDEX IF NOT EXISTS {VECTOR_INDEX} ON content '
+                                     f'USING hnsw (embedding "{self.vector.schema}".vector_cosine_ops)')
+
+    def _set_vector(self):
+        return sa.text(f"UPDATE content SET embedding = CAST(:vector AS {self.vector.get_col_spec()}) WHERE rid = :rid")
 
     def _select(self, *columns) -> sa.Select:
         content, members = self.content, self.members
@@ -145,11 +208,13 @@ class PostgresStore(BaseStore):
 
     def _upsert(self, chunks: list[Chunk], vectors: list[list[float]] | None = None) -> None:
         content = self.content
-        points = []
+        if vectors and not self.dimensions:  # opened for keyword search, then handed vectors: make room for them
+            self.dimensions = len(vectors[0])
+            self._ensure_vectors(self.dimensions, False)
         with telemetry.span("contextgw.store.upsert", chunks=len(chunks)), self.lock, self.engine.begin() as conn:
             _writing(conn)
-            replaced = [(space, self._unlink(conn, space, document)) for space, document in
-                        {(c.space_id, c.document_id) for c in chunks}]
+            for space, document in {(c.space_id, c.document_id) for c in chunks}:
+                self._unlink(conn, space, document)
             rows, granted = [], []
             for chunk in chunks:
                 words = terms(index_text(chunk))
@@ -169,12 +234,10 @@ class PostgresStore(BaseStore):
                       for grant in grants]
             if access:
                 conn.execute(sa.insert(self.access), access)
-            for chunk, rid, grants, vector in zip(chunks, rids, granted, vectors or [None] * len(chunks), strict=True):
-                if vector is not None:
-                    points.append((rid, vector, _payload([chunk.space_id], grants, chunk.metadata)))
-            self.index.put(points)
-            for space, rids in replaced:
-                self.index.respace(rids, lambda spaces, gone=space: [s for s in spaces if s != gone])
+            if self.dimensions and vectors:
+                written = [{"vector": literal(vector), "rid": rid}
+                           for rid, vector in zip(rids, vectors, strict=True) if vector is not None]
+                conn.execute(self._set_vector(), written)
 
     def _unlink(self, conn, space_id: str, document_id: str | None = None) -> list[int]:
         """Drop a document (or a whole space version) from a version, then delete content no version holds."""
@@ -195,9 +258,7 @@ class PostgresStore(BaseStore):
     def _delete(self, space_id: str, document_id: str | None = None) -> int:
         with self.lock, self.engine.begin() as conn:
             _writing(conn)
-            rids = self._unlink(conn, space_id, document_id)
-            self.index.respace(rids, lambda spaces: [s for s in spaces if s != space_id])
-            return len(rids)
+            return len(self._unlink(conn, space_id, document_id))
 
     def _copy(self, src: str, dst: str) -> None:
         """A new version shares every content row of `src`: only membership rows are written."""
@@ -205,9 +266,7 @@ class PostgresStore(BaseStore):
         rows = sa.select(sa.literal(dst), members.c.rid, members.c.document_id).where(members.c.space_id == src)
         with self.lock, self.engine.begin() as conn:
             _writing(conn)
-            rids = conn.execute(sa.insert(members).from_select(["space_id", "rid", "document_id"], rows)
-                              .returning(members.c.rid)).scalars().all()
-            self.index.respace(rids, lambda spaces: [*spaces, dst])
+            conn.execute(sa.insert(members).from_select(["space_id", "rid", "document_id"], rows))
 
     # Reads: every query below is scoped to what the caller may see
 
@@ -232,14 +291,19 @@ class PostgresStore(BaseStore):
         return [(self._chunk(row), score) for row, score in ranked]
 
     def _semantic(self, vector: list[float], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
-        best = self.index.search(vector, scope, limit)
-        if not best:
+        if not self.dimensions:
             return []
-        content = self.content
-        with telemetry.span("contextgw.store.rows", rows=len(best)):
-            rows = self._rows(self._select(content, self.members.c.space_id)
-                              .where(content.c.rid.in_(list(best)), *self._where(scope)))
-        hits = [(self._chunk(row), best[row["rid"]]) for row in rows]
+        content, wanted = self.content, sa.cast(sa.literal(literal(vector)), self.vector)
+        operator = f'OPERATOR("{self.vector.schema}".<=>)'
+        distance = sa.type_coerce(EMBEDDING.op(operator)(wanted), sa.Float)  # cosine distance: 0 is the same direction
+        query = (self._select(content, self.members.c.space_id, (1 - distance).label("score"))
+                 .where(EMBEDDING.is_not(None), *self._where(scope)).order_by(distance).limit(limit))
+        with telemetry.span("contextgw.store.vectors", limit=limit), self.engine.connect() as conn:
+            # the index yields its nearest rows first and the filters drop some: let it keep looking until it has enough
+            conn.exec_driver_sql("SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true), "
+                                 f"set_config('hnsw.ef_search', '{min(1000, max(100, limit * 2))}', true)")
+            rows = list(conn.execute(query).mappings())
+        hits = [(self._chunk(row), float(row["score"])) for row in rows]
         return sorted(hits, key=lambda hit: (-hit[1], hit[0].chunk_id))
 
     def _chunks(self, spaces, principals, document_id=None, chunk_id=None) -> list[Chunk]:
@@ -279,35 +343,37 @@ class PostgresStore(BaseStore):
 
     # Consistency
 
+    def embed_missing(self, embedder) -> int:
+        """Embed the rows that have no vector, such as those written before pgvector or by a sync that was cut off."""
+        if not self.dimensions:
+            return 0
+        content, done = self.content, 0
+        while True:
+            with self.engine.begin() as conn:  # rows another replica is embedding are skipped: replicas share the work
+                rows = conn.execute(sa.select(content).where(EMBEDDING.is_(None)).order_by(content.c.rid)
+                                    .limit(EMBED_BATCH).with_for_update(skip_locked=True)).mappings().all()
+                if not rows:
+                    return done
+                chunks = [self._chunk({**row, "space_id": ""}) for row in rows]
+                vectors = embedder.embed([index_text(chunk) for chunk in chunks])
+                conn.execute(self._set_vector(), [{"vector": literal(vector), "rid": row["rid"]}
+                                                  for row, vector in zip(rows, vectors, strict=True)])
+            done += len(rows)
+
     def check(self, embedder=None, repair: bool = False) -> dict:
-        """Compare Qdrant with PostgreSQL, the source of truth."""
-        content, members = self.content, self.members
-        spaces = sa.select(sa.func.array_agg(members.c.space_id)).where(members.c.rid == content.c.rid)
-        query = sa.select(content.c.rid, content.c.acl, content.c.meta, spaces.scalar_subquery().label("spaces"))
-        with self.lock, self.engine.begin() as conn:
-            conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
-            expected = {row["rid"]: _payload(row["spaces"], row["acl"], row["meta"])
-                        for row in conn.execute(query).mappings() if row["spaces"]}
-            points = self.index.payloads()
-            stray = sorted(points.keys() - expected.keys())
-            missing = sorted(expected.keys() - points.keys()) if embedder else []
-            stale = {rid: expected[rid] for rid in expected.keys() & points.keys()
-                     if _key(points[rid]) != _key(expected[rid])}
-            if repair:
-                self.index.delete(stray)
-                self.index.overwrite(stale)
-                for i in range(0, len(missing), EMBED_BATCH):
-                    rows = conn.execute(sa.select(content).where(content.c.rid.in_(missing[i:i + EMBED_BATCH])))
-                    rows = [{**row, "space_id": ""} for row in rows.mappings()]
-                    vectors = embedder.embed([index_text(self._chunk(row)) for row in rows])
-                    self.index.put([(row["rid"], vector, expected[row["rid"]])
-                                    for row, vector in zip(rows, vectors, strict=True)])
-        return {"rows": len(expected), "points": len(points), "stray": len(stray), "missing": len(missing),
-                "stale": len(stale), "repaired": repair}
+        """How many rows hold a vector and how many do not; `repair` embeds the ones that do not."""
+        content = self.content
+        with self.engine.connect() as conn:
+            count = sa.select(sa.func.count()).select_from(content)
+            rows = conn.execute(count).scalar()
+            missing = conn.execute(count.where(EMBEDDING.is_(None))).scalar() if self.dimensions else 0
+        repaired = self.embed_missing(embedder) if repair and embedder else 0
+        embedded = rows - missing + repaired
+        return {"rows": rows, "embedded": embedded, "missing": missing - repaired, "repaired": repaired}
 
     @property
     def components(self) -> dict:
-        return {"postgres": self.ping, "qdrant": self.index.ping}
+        return {"postgres": self.ping}
 
     def ping(self) -> str:
         try:
@@ -326,12 +392,3 @@ class PostgresStore(BaseStore):
 
 def _writing(conn) -> None:
     conn.execute(sa.select(sa.func.pg_advisory_xact_lock_shared(WRITES)))
-
-
-def _payload(spaces: list[str], grants: list[str], meta: dict) -> dict:
-    return {"spaces": spaces, "acl": grants, "source": meta.get("source"), "last_updated": meta.get("last_updated")}
-
-
-def _key(payload: dict) -> tuple:
-    return (sorted(payload.get("spaces") or []), sorted(payload.get("acl") or []), payload.get("source"),
-            payload.get("last_updated"))

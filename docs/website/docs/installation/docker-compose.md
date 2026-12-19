@@ -2,13 +2,12 @@
 title: Install with Docker Compose
 ---
 
-`deploy/compose.yaml` builds the Context Gateway image and runs it. The image bundles Valkey, NATS and Open Policy Agent, so the gateway needs only PostgreSQL and Qdrant.
+`deploy/compose.yaml` builds the Context Gateway image and runs it. The image bundles Valkey, NATS and Open Policy Agent, so the gateway needs only PostgreSQL with pgvector.
 
 | Service | Role | Published port |
 |---|---|---|
 | `provider` | Context Gateway, with Valkey, NATS and OPA inside | 8080 |
 | `postgres` | PostgreSQL 17 (user, password and database `contextgw`), profile `local` | none |
-| `qdrant` | Qdrant `v1.20.3`, profile `local` | none |
 | `docling` | Optional document parsing, profile `docling` | 5001 |
 
 The image is based on `python:3.14-slim` and installs the `onnx`, `documents`, `tiktoken` and `nats` extras. See [The image](overview.md#the-image) for what runs inside it.
@@ -21,11 +20,10 @@ From the repository root, with local databases:
 docker compose -f deploy/compose.yaml --profile local up --build -d --wait
 ```
 
-With your own databases, set `DB_DSN` and `QDRANT_URL` and run without the profile:
+With your own databases, set `DB_DSN` and run without the profile:
 
 ```bash
 export DB_DSN=postgresql://contextgw:***@pg.example.com:5432/contextgw
-export QDRANT_URL=https://qdrant.example.com:6333 QDRANT_API_KEY=***
 docker compose -f deploy/compose.yaml up --build -d --wait
 ```
 
@@ -54,7 +52,7 @@ The results include the `service-deployment` document.
 ## Console
 
 ```bash
-docker compose -f deploy/compose.yaml exec provider cx console-link
+docker compose -f deploy/compose.yaml exec provider cx link
 ```
 
 Open the link it prints to sign in to the console once. For the admin API, `cx token me --role admin` prints a token.
@@ -64,7 +62,7 @@ Open the link it prints to sign in to the console once. For the admin API, `cx t
 - The named volume `data` is mounted at `/data`. It holds uploads, the audit log, console settings, the development keys, installed modules and model caches. No database lives there.
 - `values.yaml` and `examples/` are copied into the image. After you change them, run `up --build` again, or mount your own file over `/app/values.yaml`, or elsewhere with `GATEWAY_VALUES` set to it.
 - A folder source must exist inside the container. Copy it into the image or add a volume.
-- Compose passes `DB_DSN`, `QDRANT_URL`, `QDRANT_API_KEY`, `OTLP_ENDPOINT` and `BLOB_URL`, `BLOB_ACCESS_KEY` and `BLOB_SECRET_KEY` (see [Data in a bucket](overview.md#data-in-a-bucket)) to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
+- Compose passes `DB_DSN`, `OTLP_ENDPOINT` and `BLOB_URL`, `BLOB_ACCESS_KEY` and `BLOB_SECRET_KEY` (see [Data in a bucket](overview.md#data-in-a-bucket)) to the provider. `VALKEY_URL`, `NATS_URL` and `OPA_URL` default to the services inside the image.
 - Other environment variables, such as an LLM API key, are not passed through. Add them under `environment:` of the `provider` service.
 
 ## Traces
@@ -89,7 +87,7 @@ If you set `DOCLING_SERVE_API_KEY` for the Docling service, add `api_key: env:DO
 
 ## Behind an AI gateway
 
-Each stack under `deploy/gateways/` runs the provider with `postgres` and `qdrant`, and puts a gateway in front of it. It mounts your local `.contextgw/jwks.json` into `/data/jwks.json`, so the gateway verifies signed JWTs. Stop the stack above first.
+Each stack under `deploy/gateways/` runs the provider with `postgres`, and puts a gateway in front of it. It mounts your local `.contextgw/jwks.json` into `/data/jwks.json`, so the gateway verifies signed JWTs. Stop the stack above first.
 
 ```bash
 .venv/bin/cx token dev-assistant --jwt     # creates .contextgw/jwks.json if it does not exist
@@ -107,4 +105,4 @@ With a source install, `make smoke GATEWAY=kong` or `make smoke GATEWAY=agentgat
 docker compose -f deploy/compose.yaml down
 ```
 
-Add `-v` to also delete the `data`, `postgres-data` and `qdrant-data` volumes.
+Add `-v` to also delete the `data`, `postgres-data` volumes.

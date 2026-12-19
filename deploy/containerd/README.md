@@ -59,9 +59,7 @@ sudo crictl info | jq '.status.conditions[] | select(.type == "RuntimeReady")'
 
 | Secret | Value |
 |---|---|
-| `DB_DSN` | PostgreSQL connection string |
-| `QDRANT_URL` | Qdrant URL |
-| `QDRANT_API_KEY` | Qdrant API key, optional |
+| `DB_DSN` | PostgreSQL connection string, for a database with the pgvector extension |
 | `BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | The bucket that keeps `/data`, optional |
 
 Without `BLOB_*`, `/data` lives in the container and is lost when the image is updated.
