@@ -14,6 +14,7 @@ from limits.storage import storage_from_string
 from limits.strategies import FixedWindowRateLimiter, MovingWindowRateLimiter
 
 from contextgw.core.model import ContextgwError
+from contextgw.extensions import metrics
 
 REQUESTS = RateLimitItemPerDay(10**12)  # never reached: a counter with a one-day window
 
@@ -72,6 +73,7 @@ class RateLimiter:
         return {"Retry-After": str(max(1, math.ceil(reset - time.time())))}
 
     def spend(self, agent: str, tokens: int) -> None:
+        metrics.tokens(tokens)
         if tokens and (daily := self.daily(agent)):
             self.limiter.hit(daily, "contextgw-tokens", agent, cost=tokens)
 

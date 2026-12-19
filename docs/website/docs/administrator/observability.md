@@ -82,6 +82,41 @@ telemetry:
 - Traces go to `/v1/traces` and logs to `/v1/logs`. The service name is `contextgw`.
 - OpenTelemetry is part of the base install.
 
+## Metrics
+
+Prometheus metrics are off until you turn them on. The image has what they need; on a plain install, add the `metrics` extra (`pip install 'contextgw[metrics]'`).
+
+```yaml
+metrics:
+  enabled: true
+  port: 0          # 0: /metrics on the main port; a number: a port of its own
+```
+
+With `port: 0`, `GET /metrics` needs an admin token. Prometheus sends it as a bearer token:
+
+```yaml
+scrape_configs:
+  - job_name: contextgw
+    authorization: {credentials_file: /etc/prometheus/contextgw-token}   # from `cx token me --role admin --ttl 31536000`
+    static_configs: [{targets: ["contextgw:8080"]}]
+```
+
+With a port number, the gateway serves metrics on that port only, with no token, and not on the main port. Keep that port inside the cluster and out of any public ingress or route.
+
+| Series | Labels | Counts |
+|---|---|---|
+| `contextgw_requests_total` | `operation`, `code` | Audited operations. `code` is `ok` or the error code |
+| `contextgw_request_duration_seconds` | `operation` | A histogram of how long operations took |
+| `contextgw_returned_tokens_total` | none | Tokens returned to callers |
+| `contextgw_cache_requests_total` | `result` (`hit`, `miss`) | Search cache lookups |
+| `contextgw_guardrail_flags_total` | `flag` | Guardrail flags raised on returned content |
+| `contextgw_policy_denials_total` | none | Policy decisions that denied access |
+| `contextgw_build_info` | `version` | Always 1 |
+
+Process, platform and garbage collector series come with them (the `process_` ones only on Linux).
+
+Labels never hold a user, an agent, a query or a document. A label also takes at most a fixed number of distinct values, and any further ones count as `other`, so the series count cannot grow. `capabilities`, `health` and `usage` are not audited, so they are not in `contextgw_requests_total`.
+
 ## Traces in the console
 
 The console's **Traces** page (Observability) lists the requests this gateway handled recently: operation, agent, status, span count and duration. Open one to see its spans as a waterfall: the operation, then the store's keyword search, the Qdrant vector search, the row lookup and the cache, each with its attributes. An audit record's trace ID links to its trace.

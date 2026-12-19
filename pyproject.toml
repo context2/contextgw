@@ -37,6 +37,7 @@ train = ["contextgw[vector]", "datasets>=5.2.0", "accelerate>=0.30"]
 postgres = []  # PostgreSQL and Qdrant are now always installed; kept so `contextgw[postgres]` and `contextgw[qdrant]` still resolve
 qdrant = []
 nats = ["nats-py>=2.6"]
+metrics = ["prometheus-client>=0.20"]  # the /metrics endpoint, used when metrics.enabled is set
 valkey = []  # the Valkey client is now always installed; kept so `contextgw[valkey]` still resolves
 otel = []  # OpenTelemetry is now always installed; kept so `contextgw[otel]` still resolves
 tiktoken = ["tiktoken>=0.14.0"]
@@ -46,9 +47,9 @@ documents = ["pypdfium2>=5.15.2", "python-docx>=1.1"]  # PDF and Word text, no m
 presidio = ["presidio-analyzer>=2.2"]
 quality = ["ranx>=0.3.21"]
 conformance = ["jsonschema>=4.26.0"]
-all = ["contextgw[onnx,documents,train,nats,tiktoken,multilingual,quality,conformance]"]
+all = ["contextgw[onnx,documents,train,nats,metrics,tiktoken,multilingual,quality,conformance]"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "numpy>=2.4.6", "ranx>=0.3.21",
-       "jsonschema>=4.26.0", "jsonpath-ng>=1.6", "playwright>=1.50"]
+       "jsonschema>=4.26.0", "jsonpath-ng>=1.6", "playwright>=1.50", "prometheus-client>=0.20"]
 
 [project.scripts]
 cx = "contextgw.main:app"

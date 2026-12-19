@@ -14,6 +14,7 @@ from contextgw.api.v1.dependencies import caller
 from contextgw.api.v1.routes import rest_router
 from contextgw.core.config import Config
 from contextgw.db.crud import open_store
+from contextgw.extensions import metrics
 from contextgw.gateway.routes import gateway_router
 from contextgw.providers import keys, retention
 from contextgw.services.context import Context
@@ -104,6 +105,7 @@ def build_app(cfg: Config) -> FastAPI:
     P = caller(cfg)
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
+    metrics.mount(app, ctx, P)  # when metrics.enabled is set
     if cfg.console_enabled:  # the web console module: admin endpoints and the UI at /console
         from contextgw.extensions import console
         console.mount(app, ctx, P)

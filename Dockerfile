@@ -30,7 +30,7 @@ COPY --from=otel /otelcol /usr/local/bin/
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY modules ./modules
-RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats]"
+RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats,metrics]"
 # Nothing here builds packages, so setuptools goes, and so does pip's bundled SBOM, which scanners read as an installed setuptools 70.3.0
 RUN pip uninstall -y setuptools pkg_resources 2>/dev/null; find /usr/local/lib -name 'bom.cdx.json' -delete
 COPY --from=modules /marketplace /usr/local/share/contextgw/marketplace
