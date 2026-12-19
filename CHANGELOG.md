@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
 ### Changed
 - Vectors live in PostgreSQL, in pgvector, and Qdrant is gone. The `content` table gets an `embedding` column with an HNSW cosine index, written in the same transaction as the row. The database needs the pgvector extension (Neon, Supabase, RDS, Cloud SQL, Azure and the `pgvector/pgvector` image have it). After the upgrade every sync first embeds the rows that have no vector, so search is keyword-only for a row until then, and several replicas share the work. `cx store check` now counts the rows with no vector, and `--repair` embeds them. The compose files, CI, the Kubernetes manifests and the deploy workflow no longer have Qdrant, and the `pgvector/pgvector` image replaces `postgres`.
 - `cx console-link` is now `cx link`, and `make console-link` is `make link`. The old names are gone.
