@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.15] - 2026-12-19
+
 ### Security
 - The image bundles NATS 2.14.11, Open Policy Agent 1.23.3 and the OpenTelemetry Collector 0.167.0, on a newer Python base image. The previous builds carried Go standard library and `golang.org/x/net` vulnerabilities (CVE-2026-97044 and related) and a `shadow-utils` vulnerability (CVE-2026-150246) that the image scan rejects.
 
