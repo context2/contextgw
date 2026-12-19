@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Shared sessions: agents that work for one user on one task share notes through `session_start`, `session_post`, `session_read`, `session_list` and `session_end`, over MCP and under `/cx/v1/shared-sessions`. Only the agents a session names, acting for the same user, can use it. Sessions expire after 24 hours by default, and the retention sweep deletes them with their notes.
+
 ## [0.7.15] - 2026-12-19
 
 ### Security

@@ -231,7 +231,7 @@ Checks the audit log's hash chain. Prints the number of lines verified, or the l
 cx retention run [--dry-run]
 ```
 
-Removes audit lines older than `audit_retention_days` and memories past `memory_ttl_days`, then prints the counts as JSON, for example `{"audit": 12, "memories": 3}`. With `--dry-run` it removes nothing and prints what a sweep would remove. It exits with status 1 when the audit log cannot be read, and leaves the log as it was. See [Retention](../administrator/storage.md#retention).
+Removes audit lines older than `audit_retention_days`, memories past `memory_ttl_days` and expired shared sessions, then prints the counts as JSON, for example `{"audit": 12, "memories": 3, "sessions": 0}`. With `--dry-run` it removes nothing and prints what a sweep would remove. It exits with status 1 when the audit log cannot be read, and leaves the log as it was. See [Retention](../administrator/storage.md#retention).
 
 ## store check
 
