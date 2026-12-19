@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.17] - 2026-12-19
+
 ### Added
 - Prometheus metrics, off by default. Set `metrics.enabled: true` to serve them at `/metrics` for an admin token, or set `metrics.port` to serve them on a port of their own with no token. They count operations by result code, time them, and count returned tokens, cache lookups, guardrail flags and policy denials, with bounded labels. They need the `metrics` extra (`pip install contextgw[metrics]`), which the image carries.
 
