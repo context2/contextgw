@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The image bundles NATS 2.14.11, Open Policy Agent 1.23.3 and the OpenTelemetry Collector 0.167.0. The previous builds carried Go standard library and `golang.org/x/net` vulnerabilities (CVE-2026-97044 and related) that the image scan rejects.
+
 ### Added
 - Retention: `storage.audit_retention_days` removes old audit lines, with an optional `audit_retention_days` per space, and a sweep every `storage.retention_interval_hours` also removes memories past `memory_ttl_days`. `cx retention run [--dry-run]` runs it on demand.
 
