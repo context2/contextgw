@@ -34,7 +34,7 @@ module.exports = {
       logo: { alt: 'Context Gateway', src: 'img/logo-light.svg', srcDark: 'img/logo-dark.svg' },
       items: [
         { to: '/docs/get-started/quickstart', label: 'Quickstart', position: 'right' },
-        { to: '/docs/', label: 'Docs', position: 'right', activeBaseRegex: '^/docs(?!/reference)' },
+        { to: '/docs/', label: 'Docs', position: 'right', activeBaseRegex: '^/docs(?!/reference|/get-started/quickstart)' },
         { to: '/docs/reference', label: 'Reference', position: 'right' },
         { to: '/marketplace', label: 'Marketplace', position: 'right' },
         { href: repo, label: 'GitHub', position: 'right' },
@@ -55,7 +55,7 @@ module.exports = {
         { title: 'Project', items: [
           { label: 'GitHub', href: repo },
           { label: 'Issues', href: `${repo}/issues` },
-          { label: 'License (Apache-2.0)', href: `${repo}/blob/main/LICENSE` },
+          { label: 'License', href: `${repo}/blob/main/LICENSE` },
         ] },
       ],
       copyright: `Copyright © ${new Date().getFullYear()} CXT2.`,
