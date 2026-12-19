@@ -7,7 +7,7 @@ COPY console ./
 RUN pnpm build
 
 # Every marketplace module, built and locked once on the build machine, so the image installs modules by itself.
-FROM --platform=$BUILDPLATFORM python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS modules
+FROM --platform=$BUILDPLATFORM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS modules
 WORKDIR /src
 RUN pip install --no-cache-dir httpx
 COPY pyproject.toml ./
@@ -20,7 +20,7 @@ FROM nats:2.14.11@sha256:58d48332a141c3659b2fae4aa1497ef6723cd7f106c6fe66635e9f7
 FROM openpolicyagent/opa:1.23.3-static@sha256:897ef5d4b6620fdefbf24cc2bcb82d1fddc66d0f89235f4ca723710b722323a2 AS opa
 FROM otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83 AS otel
 
-FROM python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+FROM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
 COPY --from=valkey /usr/local/bin/valkey-server /usr/local/bin/
