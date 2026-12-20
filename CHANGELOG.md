@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
 ### Added
 
 - The containerd deploy runs OpenObserve beside the gateway when the `ENABLE_OBSERVABILITY` repository variable is `true`, wires the gateway to it, stops it when the variable is anything else, and posts its sign-in to the `GOOGLE_CHAT_WEBHOOK` secret when it starts.
@@ -1252,7 +1254,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.7.7...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/context2/contextgw/compare/v0.8.0...v0.9.0
 [0.7.7]: https://github.com/context2/contextgw/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/context2/contextgw/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/context2/contextgw/compare/v0.7.4...v0.7.5
