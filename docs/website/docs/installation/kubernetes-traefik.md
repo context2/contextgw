@@ -1,8 +1,8 @@
 ---
-title: Install on k3s
+title: Deploy on Kubernetes with Traefik
 ---
 
-The overlays in `deploy/k3s` run Context Gateway on a k3s cluster with its built-in Traefik and cert-manager for TLS certificates. `deploy/k3s-observability` adds OpenObserve for traces, audit events and metrics. They build on the [Kubernetes spec](kubernetes.md) with Kustomize, and the `deploy-k3s` workflow applies them for you.
+The overlays in `deploy/kubernetes` run Context Gateway on any Kubernetes cluster, k3s included, behind Traefik, with cert-manager for TLS certificates. `deploy/kubernetes-observability` adds OpenObserve for traces, audit events and metrics. They build on the [Kubernetes spec](kubernetes.md) with Kustomize, and the `deploy-kubernetes` workflow applies them for you. It is the same deployment on k3s and on other clusters: only where Traefik and the volumes come from differs.
 
 :::caution
 These overlays have not been proven on a real cluster. Treat them as a starting point and test them before you rely on them.
@@ -12,8 +12,8 @@ These overlays have not been proven on a real cluster. Treat them as a starting 
 
 | Change | Why |
 |---|---|
-| ReadWriteOnce volume and `Recreate` updates | k3s's `local-path` class has no ReadWriteMany, so one pod uses the volume at a time |
-| Image pinned to a release tag | An update is a change to `newTag` in `deploy/k3s/kustomization.yaml`, or a deploy from a tag |
+| ReadWriteOnce volume and `Recreate` updates | Works with the default StorageClass of any cluster, such as k3s's `local-path`. One pod uses the volume at a time |
+| Image pinned to a release tag | An update is a change to `newTag` in `deploy/kubernetes/kustomization.yaml`, or a deploy from a tag |
 | `values.yaml` in a ConfigMap, passed as `GATEWAY_VALUES` | A change rolls the pod, because the ConfigMap name carries a hash |
 | An Ingress with a `cert-manager.io/cluster-issuer` annotation | Traefik routes the host and cert-manager makes the certificate |
 | The `contextgw` Secret removed | You or the workflow make it, so a placeholder in git never overwrites it |
@@ -22,16 +22,18 @@ These overlays have not been proven on a real cluster. Treat them as a starting 
 
 ## Requirements
 
-- A k3s VM with Traefik, a kubeconfig for a user and a GitHub Actions runner labelled `k3s`: see [Prepare the VM](#prepare-the-vm)
-- DNS `A` records for the gateway's host and for OpenObserve's host, pointing at the VM. Nothing else on the VM may use ports 80 and 443, such as Caddy.
+- A cluster with a default StorageClass and a way to reach ports 80 and 443 on it from outside
+- Traefik. k3s has it. On another cluster the workflow installs it with Helm, so the runner needs `helm` there, and the cluster needs a LoadBalancer or a node address that takes ports 80 and 443
+- A GitHub Actions runner with the label `kubernetes`, with `kubectl` and a kubeconfig for the cluster. For a fresh k3s VM, see [Prepare a k3s VM](#prepare-a-k3s-vm)
+- DNS `A` records for the gateway's host and for OpenObserve's host, pointing at the cluster's address. Nothing else there may use ports 80 and 443, such as Caddy.
 - PostgreSQL with pgvector reachable from the cluster
 - Outbound HTTPS from the VM and the pod: to the registries and Hugging Face, and for Let's Encrypt
 
 Run every command from the repository root.
 
-## Prepare the VM
+## Prepare a k3s VM
 
-Everything here is done once, on a fresh VM, before the first `deploy-k3s` run.
+For a cluster you already have, skip to the runner. On a fresh VM, do this once before the first `deploy-kubernetes` run.
 
 ### Size and system
 
@@ -50,7 +52,7 @@ sudo apt-get update
 sudo apt-get install -y curl ca-certificates jq git tar
 ```
 
-The workflow uses `curl` and `jq`. `git` is for the runner's checkout. `kubectl` comes with k3s.
+The workflow uses `curl` and `jq`. `git` is for the runner's checkout. `kubectl` comes with k3s. On a cluster without Traefik, the runner also needs `helm`.
 
 ### Network
 
@@ -97,17 +99,17 @@ This is the cluster administrator's credential. Keep the VM's user list short, a
 
 ### The GitHub Actions runner
 
-In the repository, Settings, Actions, Runners, New self-hosted runner, Linux gives the download commands and a token. Use the same user as above, and give the runner the label `k3s`:
+In the repository, Settings, Actions, Runners, New self-hosted runner, Linux gives the download commands and a token. Use the same user as above, and give the runner the label `kubernetes`:
 
 ```bash
 mkdir ~/actions-runner && cd ~/actions-runner
 # the download and tar commands from the GitHub page
-./config.sh --url https://github.com/context2/contextgw --token <TOKEN> --labels k3s --unattended
+./config.sh --url https://github.com/context2/contextgw --token <TOKEN> --labels kubernetes --unattended
 sudo ./svc.sh install "$USER"
 sudo ./svc.sh start
 ```
 
-A runner that has only the `self-hosted` label could be given the containerd deploy by mistake. If you also run `deploy-containerd`, put a label of its own on that runner.
+A runner with only the `self-hosted` label could be given the containerd deploy by mistake. If you also run `deploy-containerd`, put a label of its own on that runner.
 
 ### Database
 
@@ -132,12 +134,12 @@ Back up the volumes in `/var/lib/rancher/k3s/storage` (the gateway's files and O
 
 ## Deploy with GitHub Actions
 
-Actions, `deploy-k3s`, then Run workflow with **Use workflow from** set to a release tag such as `v0.9.2`. That release's image is deployed. From a branch it deploys `latest`. The job runs on the runner with the label `k3s` and:
+Actions, `deploy-kubernetes`, then Run workflow with **Use workflow from** set to a release tag such as `v0.9.2`. That release's image is deployed. From a branch it deploys `latest`. The job runs on the runner with the label `kubernetes` and:
 
-1. Installs cert-manager if it is not there, and waits for it.
+1. Checks the cluster has a default StorageClass, and installs Traefik with Helm if the cluster has none. Then it installs cert-manager if it is not there, and waits for it.
 2. Renders a copy of `deploy/` with your hosts, email, image tag and values, and applies the issuer.
 3. Makes the `contextgw` Secret, and the `ghcr-pull` pull secret when `GHCR_TOKEN` is set.
-4. With `ENABLE_OBSERVABILITY` set to `true`: makes OpenObserve's sign-in once and posts it to `GOOGLE_CHAT_WEBHOOK`, then applies `deploy/k3s-observability`. Anything else applies `deploy/k3s`, scales OpenObserve to zero and removes its address. Its data stays.
+4. With `ENABLE_OBSERVABILITY` set to `true`: makes OpenObserve's sign-in once and posts it to `GOOGLE_CHAT_WEBHOOK`, then applies `deploy/kubernetes-observability`. Anything else applies `deploy/kubernetes`, scales OpenObserve to zero and removes its address. Its data stays.
 5. Applies, waits for the gateway's rollout, waits for the certificate and checks `https://<host>/cx/v1/health`. If the rollout fails, it rolls the gateway back.
 
 | Repository secret | Value |
@@ -155,19 +157,20 @@ Actions, `deploy-k3s`, then Run workflow with **Use workflow from** set to a rel
 | `ACME_SERVER` | Optional. The default is Let's Encrypt's production server. Use its staging server first |
 | `ENABLE_OBSERVABILITY` | `true` runs OpenObserve and sends the gateway's data to it. Anything else stops it |
 | `OBSERVABILITY_HOST` | OpenObserve's host name, required when it is on |
-| `K3S_GATEWAY_VALUES` | The text of your `values.yaml`, optional. Without it `deploy/k3s/values.yaml` applies |
+| `KUBERNETES_GATEWAY_VALUES` | The text of your `values.yaml`, optional. Without it `deploy/kubernetes/values.yaml` applies |
+| `TRAEFIK_CHART_VERSION` | Optional. The Traefik chart version, used only when the workflow has to install Traefik |
 | `CERT_MANAGER_VERSION` | Optional, such as `v1.16.2`. Without it the latest release is installed the first time |
 
-Write secrets in `K3S_GATEWAY_VALUES` as `env:NAME`, since variables are not secret.
+Write secrets in `KUBERNETES_GATEWAY_VALUES` as `env:NAME`, since variables are not secret.
 
 ## Deploy by hand
 
-Install cert-manager from its releases page, set your email in `deploy/k3s/issuer.yaml`, and apply it. Replace the example hosts:
+Install cert-manager from its releases page, set your email in `deploy/kubernetes/issuer.yaml`, and apply it. Replace the example hosts:
 
 ```bash
-kubectl apply -f deploy/k3s/issuer.yaml
-sed -i 's/contextgw\.example\.com/context.your-domain.com/g' deploy/k3s/ingress.yaml deploy/k3s/values.yaml
-sed -i 's/obs\.example\.com/obs.your-domain.com/g' deploy/k3s/observability/ingress.yaml
+kubectl apply -f deploy/kubernetes/issuer.yaml
+sed -i 's/contextgw\.example\.com/context.your-domain.com/g' deploy/kubernetes/ingress.yaml deploy/kubernetes/values.yaml
+sed -i 's/obs\.example\.com/obs.your-domain.com/g' deploy/kubernetes/observability/ingress.yaml
 ```
 
 Make the secrets, then apply the overlay you want:
@@ -177,21 +180,21 @@ kubectl create namespace contextgw
 kubectl -n contextgw create secret generic contextgw \
   --from-literal=DB_DSN='postgresql://contextgw:***@postgres:5432/contextgw' \
   --from-literal=IDP_CLIENT_ID='...' --from-literal=IDP_CLIENT_SECRET='...'
-deploy/k3s/create-secrets.sh          # OpenObserve's sign-in, printed once; skip without OpenObserve
-kubectl apply -k deploy/k3s-observability     # or deploy/k3s, without OpenObserve
+deploy/kubernetes/create-secrets.sh          # OpenObserve's sign-in, printed once; skip without OpenObserve
+kubectl apply -k deploy/kubernetes-observability     # or deploy/kubernetes, without OpenObserve
 kubectl -n contextgw get certificate          # READY turns True after a minute or two
 kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
 ```
 
-Edit `deploy/k3s/values.yaml` first: your spaces and identity provider. See [Configuration](../reference/configuration.md).
+Edit `deploy/kubernetes/values.yaml` first: your spaces and identity provider. See [Configuration](../reference/configuration.md).
 
 ## Turn OpenObserve off
 
-Set `ENABLE_OBSERVABILITY` to anything but `true` and run the deploy again. By hand, apply `deploy/k3s` and run `kubectl -n contextgw scale statefulset/openobserve --replicas=0`. The volume and the sign-in stay, so turning it on again keeps the data.
+Set `ENABLE_OBSERVABILITY` to anything but `true` and run the deploy again. By hand, apply `deploy/kubernetes` and run `kubectl -n contextgw scale statefulset/openobserve --replicas=0`. The volume and the sign-in stay, so turning it on again keeps the data.
 
 ## Limits
 
 - One gateway replica: the volume is tied to one node. See [Can I run more than one replica?](../faq.md#can-i-run-more-than-one-replica)
-- OpenObserve is limited to 2 GiB of memory. Change `resources` in `deploy/k3s/observability/openobserve.yaml` if it is not enough, and pin its image tag.
-- Redirecting HTTP to HTTPS is a setting of k3s's Traefik, which depends on its version, and is not part of the overlays.
-- If a runner on another machine carries the label `self-hosted` alone, the containerd deploy can be picked up by the k3s runner. Give the containerd runner its own label.
+- OpenObserve is limited to 2 GiB of memory. Change `resources` in `deploy/kubernetes/observability/openobserve.yaml` if it is not enough, and pin its image tag.
+- Redirecting HTTP to HTTPS is a setting of Traefik, which depends on its version, and is not part of the overlays.
+- If a runner on another machine carries the label `self-hosted` alone, the containerd deploy can be picked up by the Kubernetes runner. Give the containerd runner its own label.

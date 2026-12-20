@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `deploy/k3s` and `deploy/k3s-observability`, Kustomize overlays for k3s: Traefik ingress, cert-manager certificates, and OpenObserve for traces, audit events and metrics, a `deploy-k3s` workflow that deploys them, and a guide in the documentation. The `deploy` workflow is now `deploy-containerd`.
+- `deploy/kubernetes` and `deploy/kubernetes-observability`, Kustomize overlays for any Kubernetes cluster, k3s included: Traefik ingress, cert-manager certificates, and OpenObserve for traces, audit events and metrics. A `deploy-kubernetes` workflow deploys them, and a guide in the documentation covers it. The `deploy` workflow is now `deploy-containerd`.
 
 ## [0.9.2] - 2026-12-20
 

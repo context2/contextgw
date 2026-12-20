@@ -1,4 +1,4 @@
-# OpenObserve and the wiring to it, as a component: ../../k3s-observability adds it to the gateway; the gateway runs without it.
+# OpenObserve and the wiring to it, as a component: ../../kubernetes-observability adds it to the gateway; the gateway runs without it.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:

@@ -115,7 +115,7 @@ The core stays under 3,500 lines of Python until 1.0, counted with `wc -l` over 
 | `image` | Builds the image and checks it starts its bundled services and refuses to run without a database |
 | `gateways` | After `test`: `scripts/smoke.sh` for `kong` and `agentgateway` |
 
-Other workflows run CodeQL, a weekly dependency audit (`security.yml`), the release (`release.yml`, on a `v*` tag: it checks the version and publishes the image) and the containerd and k3s deploys (`deploy-containerd.yml`, `deploy-k3s.yml`).
+Other workflows run CodeQL, a weekly dependency audit (`security.yml`), the release (`release.yml`, on a `v*` tag: it checks the version and publishes the image) and the containerd and Kubernetes deploys (`deploy-containerd.yml`, `deploy-kubernetes.yml`).
 
 To match the `test` job locally, install the same extras:
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes OpenObserve's root sign-in and the gateway's copy of it, once: an existing Secret is left alone.
-# usage: deploy/k3s/create-secrets.sh [email]    The password is printed once, when it is made.
+# usage: deploy/kubernetes/create-secrets.sh [email]    The password is printed once, when it is made.
 set -euo pipefail
 
 ns=contextgw

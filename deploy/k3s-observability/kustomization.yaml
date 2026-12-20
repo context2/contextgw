@@ -1,8 +1,0 @@
-# The k3s overlay with OpenObserve: kubectl apply -k deploy/k3s-observability
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-namespace: contextgw
-resources:
-  - ../k3s
-components:
-  - ../k3s/observability

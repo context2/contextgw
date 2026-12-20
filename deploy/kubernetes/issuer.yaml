@@ -1,4 +1,4 @@
-# Apply this after cert-manager is installed: kubectl apply -f deploy/k3s/issuer.yaml
+# Apply this after cert-manager is installed: kubectl apply -f deploy/kubernetes/issuer.yaml
 # Set your email. Try the staging server first, https://acme-staging-v02.api.letsencrypt.org/directory, to stay clear of rate limits.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer

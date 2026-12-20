@@ -1,4 +1,5 @@
-# Context Gateway on k3s, behind k3s's Traefik with cert-manager certificates. With OpenObserve: ../k3s-observability.
+# Context Gateway on any Kubernetes cluster (k3s included), behind Traefik with cert-manager certificates.
+# With OpenObserve: ../kubernetes-observability.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: contextgw
