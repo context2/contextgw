@@ -1,0 +1,28 @@
+# Traefik routes the host, and cert-manager gets the certificate: change the hosts to yours.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: contextgw
+  annotations: {cert-manager.io/cluster-issuer: letsencrypt}
+spec:
+  ingressClassName: traefik
+  tls: [{hosts: [contextgw.example.com], secretName: contextgw-tls}]
+  rules:
+    - host: contextgw.example.com
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: contextgw, port: {number: 8080}}}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openobserve
+  annotations: {cert-manager.io/cluster-issuer: letsencrypt}
+spec:
+  ingressClassName: traefik
+  tls: [{hosts: [obs.example.com], secretName: openobserve-tls}]
+  rules:
+    - host: obs.example.com
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: openobserve, port: {number: 5080}}}}

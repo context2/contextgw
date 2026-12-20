@@ -1,0 +1,60 @@
+# OpenObserve: its root sign-in is the Secret `openobserve`, made by create-secrets.sh. Pin the image tag you have tested.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: openobserve}
+spec:
+  serviceName: openobserve
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: openobserve}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: openobserve}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: openobserve
+          image: public.ecr.aws/zinclabs/openobserve:latest
+          ports:
+            - {name: http, containerPort: 5080}
+          envFrom:
+            - secretRef: {name: openobserve}
+          env:
+            - {name: ZO_DATA_DIR, value: /data}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 20Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: openobserve}
+spec:
+  selector: {app.kubernetes.io/name: openobserve}
+  ports:
+    - {name: http, port: 5080, targetPort: http}
+---
+# The namespace denies ingress by default: Traefik (in kube-system) and the gateway reach OpenObserve on 5080
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-openobserve-traffic}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: openobserve}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - {protocol: TCP, port: 5080}

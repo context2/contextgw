@@ -1,0 +1,28 @@
+# What k3s changes in the base: a ReadWriteOnce volume (k3s's local-path class has no ReadWriteMany), one pod at a time,
+# the values from a ConfigMap, and the collector aimed at OpenObserve.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data}
+spec:
+  accessModes: [ReadWriteOnce]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: contextgw}
+spec:
+  strategy: {type: Recreate}
+  template:
+    spec:
+      containers:
+        - name: contextgw
+          env:
+            - name: GATEWAY_VALUES
+              valueFrom: {configMapKeyRef: {name: contextgw-values, key: GATEWAY_VALUES}}
+            - {name: OTLP_ENDPOINT, value: "http://openobserve.contextgw.svc:5080/api/default"}
+            - name: OPENOBSERVE_BASIC
+              valueFrom: {secretKeyRef: {name: openobserve-auth, key: OPENOBSERVE_BASIC}}
+          volumeMounts:
+            - {name: otel, mountPath: /etc/contextgw/otel/collector.yaml, subPath: collector.yaml, readOnly: true}
+      volumes:
+        - name: otel
+          configMap: {name: otel-collector}

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/k3s`, a Kustomize overlay for k3s: Traefik ingress, cert-manager certificates, and OpenObserve for traces, audit events and metrics, with a guide in the documentation.
+
 ## [0.9.2] - 2026-12-20
 
 ### Changed

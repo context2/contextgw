@@ -2,7 +2,7 @@
 title: Install on Kubernetes
 ---
 
-The spec in `deploy/k8s` is applied with Kustomize through `kubectl`.
+The spec in `deploy/k8s` is applied with Kustomize through `kubectl`. For k3s with Traefik, cert-manager and OpenObserve, see [Install on k3s](k3s.md). For k3s with Traefik, cert-manager and OpenObserve, see [Install on k3s](k3s.md).
 
 :::caution
 This spec has not been proven on a real cluster. Treat it as a starting point and test it before you rely on it.

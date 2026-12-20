@@ -1,0 +1,21 @@
+# The gateway's values.yaml, passed as GATEWAY_VALUES. Edit the spaces and the sign-in to yours; see reference/configuration.
+identity:
+  token_registry: postgres  # one registry for every replica
+  # sso:
+  #   issuer: https://example.eu.auth0.com/
+  #   client_id: env:IDP_CLIENT_ID
+  #   client_secret: env:IDP_CLIENT_SECRET
+  #   redirect_uri: https://contextgw.example.com/console/callback
+
+limits:
+  cache_ttl: 60  # repeated questions skip retrieval for a minute
+
+pipeline:
+  sync_interval: 900
+  embedder: {type: onnx, model: Xenova/bge-small-en-v1.5, file: onnx/model_int8.onnx, threads: 2}
+  reranker: {type: onnx, model: Xenova/ms-marco-MiniLM-L-6-v2, file: onnx/model_int8.onnx, threads: 2}
+
+metrics:
+  enabled: true  # sent over OTLP to OpenObserve
+
+spaces: {}
