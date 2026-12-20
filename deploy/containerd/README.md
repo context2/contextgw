@@ -62,6 +62,8 @@ sudo crictl info | jq '.status.conditions[] | select(.type == "RuntimeReady")'
 | `DB_DSN` | PostgreSQL connection string, for a database with the pgvector extension |
 | `BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY` | The bucket that keeps `/data`, optional |
 
+| `GOOGLE_CHAT_WEBHOOK` | A Google Chat webhook URL that receives the OpenObserve sign-in, optional |
+
 Without `BLOB_*`, `/data` lives in the container and is lost when the image is updated.
 
 ## Repository variable
@@ -71,4 +73,18 @@ Without `BLOB_*`, `/data` lives in the container and is lost when the image is u
 | `PORT` | The port the gateway listens on, optional. The default is 8080. The host network is shared, so the port must be free. A port below 1024 needs `sysctl net.ipv4.ip_unprivileged_port_start=80` (or lower) on the host, because the container does not run as root. |
 | `GATEWAY_VALUES` | The text of your `values.yaml`, optional. Without it the image's own `values.yaml` applies. |
 
+| `ENABLE_OBSERVABILITY` | `true` starts OpenObserve on the host and sends the gateway's traces, audit events and metrics to it (see [Observability](#observability)). Anything else, or unset, stops it. |
+| `OPENOBSERVE_IMAGE` | The OpenObserve image, optional. The default is `public.ecr.aws/zinclabs/openobserve:latest`. |
+
 Change the variable, then run the deploy: the gateway is replaced only when the image or this text changed. Variables are not secret and appear in the workflow's settings, so write secrets in it as `env:NAME` and keep their values in the repository secrets and the environment file.
+
+## Observability
+
+Each run has two jobs: `observability`, then `containerd` (the gateway). The first reads the `ENABLE_OBSERVABILITY` variable:
+
+- `true`: `deploy/containerd/observability.sh up` runs OpenObserve in its own pod on the host network, on port 5080, with its data in `/var/lib/contextgw/openobserve/data` and a 2 GiB memory limit (`OPENOBSERVE_MEMORY_LIMIT_BYTES` changes it on the host). The gateway deploy that follows gets `OTLP_ENDPOINT` and a collector configuration that signs in to it, so `values.yaml` needs no `telemetry.otlp_endpoint`. Add `metrics: {enabled: true}` to `GATEWAY_VALUES` to send metrics too.
+- anything else: `observability.sh down` stops the OpenObserve pod and removes that wiring, so the gateway deploy that follows runs as before. The data and the sign-in stay on the host, so turning it on again keeps them.
+
+The root sign-in is made on the first start (`root@contextgw.local` and a random password, kept in `/var/lib/contextgw/openobserve/credentials`, mode 600). Each time OpenObserve is started, not when a deploy finds it running, the URL, email and password are posted to the `GOOGLE_CHAT_WEBHOOK` secret. Without it, read the file on the host. A chat message keeps the password for as long as the space keeps messages: use a private space, and change the password in OpenObserve afterwards if that matters.
+
+OpenObserve listens on every address of the host, so close port 5080 to the networks that should not reach it, or put a proxy with TLS in front. If it does not start, the job fails and shows its last log lines, and the gateway still deploys without it.

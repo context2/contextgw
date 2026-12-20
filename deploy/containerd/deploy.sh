@@ -11,6 +11,8 @@ port=${port:-8080}
 [[ "$port" =~ ^[0-9]+$ ]] || { echo "PORT must be a number, not '$port'" >&2; exit 1; }
 log_file=/var/log/contextgw.log
 cache=/var/lib/contextgw/cache
+otel_file=/etc/contextgw/otel/collector.yaml  # written by observability.sh while OpenObserve is on: the gateway's collector uses it
+[ -s "$otel_file" ] || otel_file=""
 auth=""
 if [ ! -t 0 ]; then IFS= read -r auth || true; fi  # user:token for a private registry, on standard input
 exec 3>&1 1>&2
@@ -93,11 +95,12 @@ start_gateway() {
   [ -z "$values" ] || hash=$(sha256sum "$values" | cut -c1-16)
   pod_config "$name" "$name" "$(dirname "$log_file")" \
     "$(jq -n --arg d "$dig" --arg c "$hash" '{"contextgw.digest": $d, "contextgw.config": $c}')" > "$work/pod.json" || return 1
-  jq -n --arg image "$img" --arg cache "$cache" --arg log "$(basename "$log_file")" \
+  jq -n --arg image "$img" --arg cache "$cache" --arg otel "$otel_file" --arg log "$(basename "$log_file")" \
     --argjson envs "$(envs "$values")" '{
     metadata: {name: "contextgw"}, image: {image: $image}, envs: $envs, labels: {app: "contextgw"}, log_path: $log,
     linux: {security_context: {namespace_options: {network: 2, pid: 1}}},
-    mounts: [{container_path: "/data/cache", host_path: $cache, readonly: false}]
+    mounts: ([{container_path: "/data/cache", host_path: $cache, readonly: false}]
+      + if $otel == "" then [] else [{container_path: "/etc/contextgw/otel/collector.yaml", host_path: $otel, readonly: true}] end)
   }' > "$work/container.json" || return 1
   pod=$(crictl runp "$work/pod.json") || return 1
   cid=$(crictl create "$pod" "$work/container.json" "$work/pod.json") || return 1
