@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// Phosphor icons under the names the pages use, duotone for places and plain for actions; size is set once here.
+// Phosphor icons under the names the pages use, duotone for places, fill for objects and plain for actions; size is set once here.
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
   PiBell,
@@ -63,9 +63,12 @@ import {
   PiX,
   PiXBold,
   PiXCircleDuotone,
+  PiDatabaseFill,
+  PiGlobeFill,
+  PiKeyFill,
+  PiLockFill,
+  PiTreeStructureFill,
 } from 'react-icons/pi';
-
-import { identicon } from './ui/Identicon';
 
 const icon = (Phosphor: IconType) => {
   const Icon = ({ size = 18, ...rest }: IconBaseProps) => <Phosphor aria-hidden="true" focusable="false" size={size} {...rest} />;
@@ -94,7 +97,7 @@ export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);
 export const CircleX = icon(PiXCircleDuotone);
 export const Copy = icon(PiCopy);
-export const Database = identicon('database');
+export const Database = icon(PiDatabaseFill);
 export const Download = icon(PiDownloadSimple);
 export const Eye = icon(PiEye);
 export const Fit = icon(PiCornersOut);
@@ -103,16 +106,16 @@ export const ExternalLink = icon(PiArrowSquareOut);
 export const FileText = icon(PiFileText);
 export const Folder = icon(PiFolderSimple);
 export const FolderPlus = icon(PiFolderSimplePlus);
-export const Globe = identicon('browser');
+export const Globe = icon(PiGlobeFill);
 export const GripVertical = icon(PiDotsSixVertical);
 export const Info = icon(PiInfoFill);
 export const AlertCircle = icon(PiWarningCircle);
 export const Menu2 = icon(PiList);
-export const KeyRound = identicon('access-token');
+export const KeyRound = icon(PiKeyFill);
 export const Link = icon(PiLink);
-export const Lock = identicon('identifier-password');
+export const Lock = icon(PiLockFill);
 export const LogOut = icon(PiSignOut);
-export const Network = identicon('pipeline-a');
+export const Network = icon(PiTreeStructureFill);
 export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
 export const Plus = icon(PiPlus);

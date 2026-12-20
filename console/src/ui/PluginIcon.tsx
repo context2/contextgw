@@ -1,8 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-// A plugin's tile: the vendor's mark (owned by the vendor) when it has one, otherwise characters drawn as what it does.
+// A plugin's tile: the vendor's mark (owned by the vendor) when it has one, otherwise a Phosphor icon for what it does.
 import type { ReactNode } from 'react';
 import type { IconType } from 'react-icons';
-import { identicon } from './Identicon';
+import {
+  PiChatCircleTextFill, PiCloudFill, PiCodeFill, PiCpuFill, PiDatabaseFill, PiEnvelopeFill, PiEyeSlashFill, PiFileTextFill,
+  PiFolderFill, PiGaugeFill, PiGlobeFill, PiKeyFill, PiLinkFill, PiProhibitFill, PiRowsFill, PiShieldCheckFill,
+  PiSortAscendingFill, PiTreeStructureFill, PiUploadSimpleFill, PiUserFill, PiWarningFill,
+} from 'react-icons/pi';
 import { FaSlack } from 'react-icons/fa6';
 import { BsMicrosoftTeams } from 'react-icons/bs';
 import { FaMicrosoft, FaSalesforce } from 'react-icons/fa6';
@@ -32,14 +36,12 @@ const BRANDS: Record<string, [IconType, string?]> = {
   outlook: [FaMicrosoft, '#0078d4'],
 };
 
-// What a plugin does, drawn as an identicon
-const ICONS: Record<string, ReturnType<typeof identicon>> = {
-  key: identicon('access-token'), person: identicon('user'), guard: identicon('security'), alert: identicon('brute-force'),
-  hidden: identicon('breached-password'), code: identicon('sdk'), link: identicon('api-related'), ban: identicon('ip-throttling'),
-  cloud: identicon('cloud'), chip: identicon('server'), sort: identicon('attributes'), chunks: identicon('user-database'),
-  chat: identicon('mail-message-a'), memory: identicon('database'), gauge: identicon('monitoring'),
-  folder: identicon('enterprise-directory'), upload: identicon('integrations-marketplace'), globe: identicon('browser'),
-  nodes: identicon('pipeline-a'), file: identicon('logs'), mail: identicon('mail-message-a'),
+// What a plugin does, drawn in Phosphor's fill weight
+const ICONS: Record<string, IconType> = {
+  key: PiKeyFill, person: PiUserFill, guard: PiShieldCheckFill, alert: PiWarningFill, hidden: PiEyeSlashFill, code: PiCodeFill,
+  link: PiLinkFill, ban: PiProhibitFill, cloud: PiCloudFill, chip: PiCpuFill, sort: PiSortAscendingFill, chunks: PiRowsFill,
+  chat: PiChatCircleTextFill, memory: PiDatabaseFill, gauge: PiGaugeFill, folder: PiFolderFill, upload: PiUploadSimpleFill,
+  globe: PiGlobeFill, nodes: PiTreeStructureFill, file: PiFileTextFill, mail: PiEnvelopeFill,
 };
 
 const mark = (key: string, size: number, label?: string): ReactNode => {

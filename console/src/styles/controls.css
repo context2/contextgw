@@ -129,5 +129,5 @@
   *, *::before, *::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
 }
 
-/* The identicons are fixed grays: lift them on the dark ground */
-[data-mantine-color-scheme='dark'] :is(.rail-icon, .pi img) { filter: brightness(1.45); }
+/* The OPA mark is a fixed gray: lift it on the dark ground */
+[data-mantine-color-scheme='dark'] .pi img { filter: brightness(1.45); }

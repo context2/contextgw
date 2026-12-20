@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The console's page, section and plugin icons are Phosphor icons in the fill weight. The licensed Auth0 identicons are gone.
+
 ## [0.8.0] - 2026-12-19
 
 ### Changed
