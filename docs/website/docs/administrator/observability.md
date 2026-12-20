@@ -84,38 +84,33 @@ telemetry:
 
 ## Metrics
 
-Prometheus metrics are off until you turn them on. The image has what they need; on a plain install, add the `metrics` extra (`pip install 'contextgw[metrics]'`).
+Metrics are off until you turn them on. They go over OTLP to the same `otlp_endpoint` as traces and audit events, once a minute, so a gateway needs no scraper, no token and no extra port.
 
 ```yaml
 metrics:
   enabled: true
-  port: 0          # 0: /metrics on the main port; a number: a port of its own
+telemetry:
+  otlp_endpoint: env:OTLP_ENDPOINT
 ```
 
-With `port: 0`, `GET /metrics` needs an admin token. Prometheus sends it as a bearer token:
+Without an endpoint, the metrics are recorded and not sent. The image has everything it needs. On a plain install, add the `metrics` extra (`pip install 'contextgw[metrics]'`) for the process series (CPU, memory, garbage collector). Without the extra the series below still work.
 
-```yaml
-scrape_configs:
-  - job_name: contextgw
-    authorization: {credentials_file: /etc/prometheus/contextgw-token}   # from `cx token me --role admin --ttl 31536000`
-    static_configs: [{targets: ["contextgw:8080"]}]
-```
-
-With a port number, the gateway serves metrics on that port only, with no token, and not on the main port. Keep that port inside the cluster and out of any public ingress or route.
-
-| Series | Labels | Counts |
+| Series | Attributes | Counts |
 |---|---|---|
-| `contextgw_requests_total` | `operation`, `code` | Audited operations. `code` is `ok` or the error code |
-| `contextgw_request_duration_seconds` | `operation` | A histogram of how long operations took |
-| `contextgw_returned_tokens_total` | none | Tokens returned to callers |
-| `contextgw_cache_requests_total` | `result` (`hit`, `miss`) | Search cache lookups |
-| `contextgw_guardrail_flags_total` | `flag` | Guardrail flags raised on returned content |
-| `contextgw_policy_denials_total` | none | Policy decisions that denied access |
-| `contextgw_build_info` | `version` | Always 1 |
+| `contextgw.requests` | `operation`, `code` | Audited operations. `code` is `ok` or the error code |
+| `contextgw.request.duration` | `operation` | A histogram, in seconds, of how long operations took |
+| `contextgw.returned_tokens` | none | Tokens returned to callers |
+| `contextgw.cache_requests` | `result` (`hit`, `miss`) | Search cache lookups |
+| `contextgw.guardrail_flags` | `flag` | Guardrail flags raised on returned content |
+| `contextgw.policy_denials` | none | Policy decisions that denied access |
 
-Process, platform and garbage collector series come with them (the `process_` ones only on Linux).
+The gateway version is the `service.version` resource attribute on every series.
 
-Labels never hold a user, an agent, a query or a document. A label also takes at most a fixed number of distinct values, and any further ones count as `other`, so the series count cannot grow. `capabilities`, `health` and `usage` are not audited, so they are not in `contextgw_requests_total`.
+Attributes never hold a user, an agent, a query or a document. An attribute also takes at most a fixed number of distinct values, and any further ones count as `other`, so the series count cannot grow. `capabilities`, `health` and `usage` are not audited, so they are not in `contextgw.requests`.
+
+:::note
+Earlier releases served Prometheus metrics at `/metrics` and took `metrics.port`. Both are gone: a `metrics.port` left in `values.yaml` is ignored.
+:::
 
 ## Traces in the console
 
@@ -127,7 +122,7 @@ The console's **Traces** page (Observability) lists the requests this gateway ha
 
 ## The bundled collector
 
-The image carries the OpenTelemetry Collector. When `OTLP_ENDPOINT` is set, the entrypoint starts it on `127.0.0.1:4318`, points the gateway at it, and the collector batches and forwards traces and audit events to `OTLP_ENDPOINT`. Unset, the collector does not run and traces stay in the console. Its configuration is `/etc/contextgw/otel/collector.yaml`; mount your own over it to add backends, headers or sampling.
+The image carries the OpenTelemetry Collector. When `OTLP_ENDPOINT` is set, the entrypoint starts it on `127.0.0.1:4318`, points the gateway at it, and the collector batches and forwards traces, audit events and metrics to `OTLP_ENDPOINT`. Unset, the collector does not run and traces stay in the console. Its configuration is `/etc/contextgw/otel/collector.yaml`; mount your own over it to add backends, headers or sampling.
 
 To send the audit trail to your own system, point `OTLP_ENDPOINT` at your collector and route the `contextgw.audit` log events there.
 

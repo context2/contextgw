@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Metrics go over OTLP to `telemetry.otlp_endpoint`, with the traces and audit events, instead of Prometheus. `/metrics`, `metrics.port` and the `prometheus-client` dependency are removed, and the series are named `contextgw.requests`, `contextgw.request.duration` and so on. The `metrics` extra now adds process series (CPU, memory, garbage collector). The bundled collector forwards a `metrics` pipeline.
 - The console's page, section and plugin icons are Phosphor icons in the fill weight. The licensed Auth0 identicons are gone.
 
 ## [0.8.0] - 2026-12-19

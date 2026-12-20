@@ -99,11 +99,10 @@ events:
   nats: env:NATS_URL  # ingests from cx.ingest and publishes audit records to cx.audit; unset disables events
 
 telemetry:
-  otlp_endpoint: env:OTLP_ENDPOINT  # OTLP/HTTP base URL for traces and audit events; unset keeps traces local
+  otlp_endpoint: env:OTLP_ENDPOINT  # OTLP/HTTP base URL for traces, audit events and metrics; unset keeps traces local
 
-metrics:  # Prometheus metrics
-  enabled: false  # true serves them
-  port: 0  # 0: /metrics on the main port, for an admin token; a port number: that port, with no token, inside the cluster
+metrics:  # sent over OTLP to telemetry.otlp_endpoint, once a minute
+  enabled: false  # true records and sends them
 
 llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table and the llm plugins
   upstream: env:LLM_UPSTREAM
