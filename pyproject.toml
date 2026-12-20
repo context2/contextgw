@@ -24,7 +24,7 @@ dependencies = [
   "psycopg[binary]>=3.1",  # PostgreSQL with pgvector holds content, grants, versions, keyword search and the vectors
   "truststore>=0.10",  # TLS trusts the OS certificate store (company CAs and proxies), applied at startup
   "packaging>=26.4",  # marketplace module versions and the Context Gateway range each supports
-  "opentelemetry-api>=1.25",  # every request is traced, so every audit record has a trace id
+  "opentelemetry-api>=1.30",  # every request is traced, so every audit record has a trace id
   "opentelemetry-sdk>=1.46.1",
   "opentelemetry-exporter-otlp-proto-http>=1.25",
   "jsonpath-ng>=1.6",  # the json connector maps API records to documents with JSONPath
@@ -36,7 +36,7 @@ onnx = ["onnxruntime>=1.32.0", "tokenizers>=1,<2", "huggingface-hub>=2.6.0", "nu
 train = ["contextgw[vector]", "datasets>=5.2.0", "accelerate>=0.30"]
 postgres = []  # PostgreSQL is always installed; kept so `contextgw[postgres]` still resolves
 nats = ["nats-py>=2.6"]
-metrics = ["prometheus-client>=0.20"]  # the /metrics endpoint, used when metrics.enabled is set
+metrics = ["opentelemetry-instrumentation-system-metrics>=0.50b0"]  # CPU, memory and garbage collector series
 valkey = []  # the Valkey client is now always installed; kept so `contextgw[valkey]` still resolves
 otel = []  # OpenTelemetry is now always installed; kept so `contextgw[otel]` still resolves
 tiktoken = ["tiktoken>=0.14.0"]
@@ -48,7 +48,7 @@ quality = ["ranx>=0.3.21"]
 conformance = ["jsonschema>=4.26.0"]
 all = ["contextgw[onnx,documents,train,nats,metrics,tiktoken,multilingual,quality,conformance]"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "numpy>=2.4.6", "ranx>=0.3.21",
-       "jsonschema>=4.26.0", "jsonpath-ng>=1.6", "playwright>=1.50", "prometheus-client>=0.20"]
+       "jsonschema>=4.26.0", "jsonpath-ng>=1.6", "playwright>=1.50"]
 
 [project.scripts]
 cx = "contextgw.main:app"

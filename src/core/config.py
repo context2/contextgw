@@ -51,8 +51,7 @@ class Config:
     agent_tokens_per_day: dict = field(default_factory=dict)  # agent -> its own tokens_per_day; 0 is no limit
     agent_rate_per_minute: dict = field(default_factory=dict)  # agent -> its own rate_per_minute; 0 is no limit
     cache_ttl: int = 0  # seconds to cache search results per caller; 0 disables
-    metrics_enabled: bool = False  # Prometheus metrics, off by default
-    metrics_port: int = 0  # 0: /metrics on the main port for an admin token; else a port of its own, with no token
+    metrics_enabled: bool = False  # metrics over OTLP to the telemetry endpoint, off by default
     mcp_tool_timeout: int = 25  # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
     token_rate_per_minute: int = 0  # requests per minute per token issued here; its own limit wins; 0 is none
     token_registry: str = "file"  # file: tokens.json beside the key set | postgres: a table every replica shares
@@ -113,7 +112,7 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
-            "metrics": "enabled port", "": "policy"}
+            "metrics": "enabled", "": "policy"}
 
 
 TRUST = ("internal", "external", "public")
@@ -249,9 +248,6 @@ def load(path: str | os.PathLike | None = None) -> Config:
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
-    cfg.metrics_port = int(cfg.metrics_port)
-    if not 0 <= cfg.metrics_port <= 65535:
-        raise ConfigError(f"metrics.port must be from 0 to 65535, not {cfg.metrics_port}")
     cfg.audit_retention_days = _days(cfg.audit_retention_days, "audit_retention_days")
     if float(cfg.retention_interval_hours) <= 0:
         raise ValueError(f"retention_interval_hours must be above 0, not {cfg.retention_interval_hours!r}")

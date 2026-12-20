@@ -1,4 +1,4 @@
-# Started when OTLP_ENDPOINT is set: forwards the gateway's traces and audit events; mount your own file to change it.
+# Started when OTLP_ENDPOINT is set: forwards the gateway's traces, audit events and metrics; mount your own file to change it.
 receivers:
   otlp:
     protocols:
@@ -27,6 +27,10 @@ service:
       processors: [memory_limiter, batch]
       exporters: [otlphttp]
     logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp]
+    metrics:
       receivers: [otlp]
       processors: [memory_limiter, batch]
       exporters: [otlphttp]

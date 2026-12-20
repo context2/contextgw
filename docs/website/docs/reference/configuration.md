@@ -152,14 +152,13 @@ restrict them in NATS.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `otlp_endpoint` | `$OTLP_ENDPOINT` | OTLP/HTTP base URL for traces and audit events. The gateway exports straight to it; unset, traces stay local |
+| `otlp_endpoint` | `$OTLP_ENDPOINT` | OTLP/HTTP base URL for traces, audit events and metrics. The gateway exports straight to it; unset, traces stay local |
 
 ## metrics
 
 | Key | Default | Meaning |
 |---|---|---|
-| `enabled` | `false` | Serve Prometheus metrics. Off, nothing is recorded and `/metrics` does not exist |
-| `port` | `0` | `0` serves `/metrics` on the main port, for an admin token. A port number serves it there instead, with no token |
+| `enabled` | `false` | Record metrics and send them over OTLP to `telemetry.otlp_endpoint` once a minute. Off, nothing is recorded |
 
 See [Metrics](../administrator/observability.md#metrics).
 

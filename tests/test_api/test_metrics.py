@@ -1,106 +1,84 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
-"""Prometheus metrics: off by default, then at /metrics for an admin or on a port of their own, with bounded labels."""
-import re
-import socket
+"""Metrics over OTLP: off by default, counted by operation and result, with bounded attributes."""
 from dataclasses import replace
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 from contextgw.core import config
 from contextgw.extensions import metrics
 from contextgw.gateway.main import build_app
 
 
-def sample(body: str, name: str, **labels) -> float:
-    """One series' value in an exposition body, or 0 when it is not there yet."""
-    for line in body.splitlines():
-        found = re.fullmatch(r"([a-z_:0-9]+)(?:\{(.*)\})? (\S+)", line)
-        if found and found[1] == name:
-            have = dict(re.findall(r'(\w+)="([^"]*)"', found[2] or ""))
-            if all(have.get(k) == v for k, v in labels.items()):
-                return float(found[3])
-    return 0.0
-
-
 @pytest.fixture
-def on(cfg):
-    return replace(cfg, metrics_enabled=True)
+def reader(monkeypatch):
+    """A fresh meter that keeps its readings in memory, instead of sending them."""
+    monkeypatch.setattr(metrics, "_m", None)
+    monkeypatch.setattr(metrics, "_seen", {kind: set() for kind in metrics.CAPS})
+    found = InMemoryMetricReader()
+    metrics.init(readers=[found])
+    return found
 
 
-def scrape(c, auth) -> str:
-    r = c.get("/metrics", headers=auth("ops-bot", role="admin"))
-    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain; version=0.0.4")
-    return r.text
+def points(reader, name: str) -> list:
+    """Every data point of one metric, from the latest collection."""
+    data = reader.get_metrics_data()
+    found = [m for r in (data.resource_metrics if data else []) for s in r.scope_metrics for m in s.metrics
+             if m.name == name]
+    return [p for m in found for p in m.data.data_points]
 
 
-def test_metrics_are_off_by_default(cfg, auth):
+def total(reader, name: str, **attributes) -> float:
+    """The summed value of a counter's points that carry these attributes."""
+    return sum(p.value for p in points(reader, name) if all(p.attributes.get(k) == v for k, v in attributes.items()))
+
+
+def test_metrics_are_off_by_default(cfg, auth, monkeypatch):
+    monkeypatch.setattr(metrics, "_m", None)
     assert config.load("tests/sample_values.yaml").metrics_enabled is False
     with TestClient(build_app(cfg)) as c:
+        dev = auth("dev-assistant", groups=["engineering"])
+        c.post("/cx/v1/search", json={"query": "deploy rollback"}, headers=dev)
         assert c.get("/metrics", headers=auth("ops-bot", role="admin")).status_code in (401, 404)
+    assert metrics._m is None
 
 
-def test_the_endpoint_needs_an_admin_token(on, auth):
-    with TestClient(build_app(on)) as c:
-        assert c.get("/metrics").status_code == 401
-        assert c.get("/metrics", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
-        assert "contextgw_build_info" in scrape(c, auth)
-
-
-def test_requests_are_counted_by_operation_and_result(on, auth):
+def test_requests_are_counted_by_operation_and_result(cfg, auth, reader):
     dev = auth("dev-assistant", groups=["engineering"])
-    with TestClient(build_app(on)) as c:
-        before = scrape(c, auth)
+    with TestClient(build_app(replace(cfg, metrics_enabled=True))) as c:
         c.post("/cx/v1/search", json={"query": "deploy rollback"}, headers=dev)
         c.post("/cx/v1/search", json={"query": "budget", "spaces": ["finance"]}, headers=dev)  # denied
-        after = scrape(c, auth)
-    ok = {"operation": "search", "code": "ok"}
-    denied = {"operation": "search", "code": "forbidden"}
-    assert sample(after, "contextgw_requests_total", **ok) == sample(before, "contextgw_requests_total", **ok) + 1
-    assert sample(after, "contextgw_requests_total", **denied) == \
-        sample(before, "contextgw_requests_total", **denied) + 1
-    assert sample(after, "contextgw_request_duration_seconds_count", operation="search") \
-        >= sample(before, "contextgw_request_duration_seconds_count", operation="search") + 2
-    assert sample(after, "contextgw_returned_tokens_total") > sample(before, "contextgw_returned_tokens_total")
+    assert total(reader, "contextgw.requests", operation="search", code="ok") == 1
+    assert total(reader, "contextgw.requests", operation="search", code="forbidden") == 1
+    durations = [p for p in points(reader, "contextgw.request.duration") if p.attributes["operation"] == "search"]
+    assert sum(p.count for p in durations) >= 2
+    assert total(reader, "contextgw.returned_tokens") > 0
 
 
-def test_cache_lookups_and_policy_denials_are_counted(cfg, auth):
+def test_cache_lookups_and_policy_denials_are_counted(cfg, auth, reader):
     with TestClient(build_app(replace(cfg, metrics_enabled=True, cache_ttl=60))) as c:
         dev = auth("dev-assistant", groups=["engineering"])
-        before = scrape(c, auth)
         for _ in range(2):
             c.post("/cx/v1/search", json={"query": "deploy rollback"}, headers=dev)
-        after = scrape(c, auth)
-    assert sample(after, "contextgw_cache_requests_total", result="miss") \
-        == sample(before, "contextgw_cache_requests_total", result="miss") + 1
-    assert sample(after, "contextgw_cache_requests_total", result="hit") \
-        == sample(before, "contextgw_cache_requests_total", result="hit") + 1
+    assert total(reader, "contextgw.cache_requests", result="miss") == 1
+    assert total(reader, "contextgw.cache_requests", result="hit") == 1
 
 
-def test_guardrail_flags_are_counted(on, auth):
-    record = {"op": "search", "flags": {"possible_prompt_injection": 2},
-              "policy": {"allow": [], "deny": ["read:finance"]}}
-    metrics.init()
-    before = metrics.scrape().decode()
-    metrics.audit(record)
-    after = metrics.scrape().decode()
-    flag = {"flag": "possible_prompt_injection"}
-    assert sample(after, "contextgw_guardrail_flags_total", **flag) == \
-        sample(before, "contextgw_guardrail_flags_total", **flag) + 2
-    assert sample(after, "contextgw_policy_denials_total") == sample(before, "contextgw_policy_denials_total") + 1
+def test_guardrail_flags_and_denials_are_counted(reader):
+    metrics.audit({"op": "search", "flags": {"possible_prompt_injection": 2},
+                   "policy": {"allow": [], "deny": ["read:finance"]}})
+    assert total(reader, "contextgw.guardrail_flags", flag="possible_prompt_injection") == 2
+    assert total(reader, "contextgw.policy_denials") == 1
 
 
-def test_a_label_takes_at_most_its_cap_of_values(monkeypatch):
-    metrics.init()
+def test_an_attribute_takes_at_most_its_cap_of_values(reader, monkeypatch):
     monkeypatch.setitem(metrics.CAPS, "flag", 3)
-    monkeypatch.setitem(metrics._seen, "flag", set())
     for n in range(10):
         metrics.audit({"op": "search", "flags": {f"flag_{n}": 1}})
-    body = metrics.scrape().decode()
-    flags = set(re.findall(r'contextgw_guardrail_flags_total\{flag="([^"]+)"\}', body))
+    flags = {p.attributes["flag"] for p in points(reader, "contextgw.guardrail_flags")}
     assert {"flag_0", "flag_1", "flag_2", "other"} <= flags and not flags & {"flag_5", "flag_9"}
-    assert sample(body, "contextgw_guardrail_flags_total", flag="other") >= 7
+    assert total(reader, "contextgw.guardrail_flags", flag="other") >= 7
 
 
 def test_nothing_is_recorded_before_metrics_are_switched_on(monkeypatch):
@@ -110,25 +88,23 @@ def test_nothing_is_recorded_before_metrics_are_switched_on(monkeypatch):
     metrics.cache(True)
 
 
-def test_a_port_of_its_own_serves_metrics_with_no_token(cfg, auth):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    with TestClient(build_app(replace(cfg, metrics_enabled=True, metrics_port=port))) as c:
-        elsewhere = c.get("/metrics", headers=auth("ops-bot", role="admin"))  # not on the main port
-        assert elsewhere.status_code in (401, 404)
-        body = httpx.get(f"http://127.0.0.1:{port}/metrics").text
-    assert "contextgw_build_info" in body
+def test_the_meter_exports_over_otlp_when_there_is_an_endpoint(monkeypatch):
+    monkeypatch.setattr(metrics, "_m", None)
+    made = {}
+
+    class Exporter:
+        def __init__(self, endpoint):
+            made["endpoint"] = endpoint
+            self._preferred_temporality, self._preferred_aggregation = {}, {}
+
+        def shutdown(self, *args, **kwargs):
+            pass
+
+    monkeypatch.setattr("opentelemetry.exporter.otlp.proto.http.metric_exporter.OTLPMetricExporter", Exporter)
+    metrics.init("http://collector:4318/")
+    assert made["endpoint"] == "http://collector:4318/v1/metrics"
 
 
-@pytest.mark.parametrize("port", ["70000", "-1"])
-def test_a_port_out_of_range_is_refused(tmp_path, port):
-    (tmp_path / "values.yaml").write_text(f"metrics:\n  enabled: true\n  port: {port}\n")
-    with pytest.raises(config.ConfigError, match="metrics.port must be from 0 to 65535"):
-        config.load(tmp_path / "values.yaml")
-
-
-def test_the_settings_load_from_values_yaml(tmp_path):
+def test_the_setting_loads_from_values_yaml(tmp_path):
     (tmp_path / "values.yaml").write_text("metrics:\n  enabled: true\n  port: 9464\n")
-    cfg = config.load(tmp_path / "values.yaml")
-    assert (cfg.metrics_enabled, cfg.metrics_port) == (True, 9464)
+    assert config.load(tmp_path / "values.yaml").metrics_enabled is True  # a leftover port is ignored
