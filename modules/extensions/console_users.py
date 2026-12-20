@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """People: who signed in, their approval and role for administrators, and each person's own view of their access."""
 
 import time

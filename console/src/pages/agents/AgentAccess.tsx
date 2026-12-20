@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Alert, Button, Checkbox, Group, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, session } from '../../api';

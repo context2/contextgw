@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Gateway routes: the chat-completions passthrough, the A2A endpoints and RFC 9728 resource metadata."""
 import asyncio
 from pathlib import Path

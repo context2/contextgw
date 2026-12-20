@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The search result cache: in Valkey when a URL is given, shared by every replica, else in this process."""
 import copy
 import hashlib

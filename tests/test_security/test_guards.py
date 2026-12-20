@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """No admin operation is left unguarded: each console and admin operation checks a permission first."""
 import ast
 from pathlib import Path

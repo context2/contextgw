@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Minimal chat-completions client for the optional LLM-backed plugins (llm.upstream), with a timeout."""
 
 import httpx

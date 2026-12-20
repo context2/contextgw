@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // How long a token lasts: a preset, never, or any length of hours, days or months up to the gateway's limit of a year.
 import { Group, NumberInput, Select } from '@mantine/core';
 import { useState } from 'react';

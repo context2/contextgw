@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Code, Stack, Text, Title } from '@mantine/core';
 import { AlertCircle, CircleX, Lock } from '../icons';
 import { Logo } from '../ui/Logo';

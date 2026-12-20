@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The gateway's signing keys: several at once, so one can be rotated in and an old one retired without a restart."""
 import json
 import os

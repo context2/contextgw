@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A row's actions as small icon buttons, shown when the row is hovered or focused, each named by its tooltip.
 import { ActionIcon, Tooltip } from '@mantine/core';
 import type { ReactNode } from 'react';

@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The rail's and header's icons: Phosphor, in the fill weight, for pages and sections and the theme toggle.
 import type { Icon } from '@phosphor-icons/react';
 import {

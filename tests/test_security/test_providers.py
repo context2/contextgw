@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Provider guardrails: connector credential isolation, and timeouts, bounded retries and circuit breakers."""
 import json
 import logging

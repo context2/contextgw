@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Model-facing guardrails: spotlighting of retrieved context, and checks on what the chat passthrough sends back."""
 
 import json

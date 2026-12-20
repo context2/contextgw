@@ -2,7 +2,7 @@
 title: Contributing
 ---
 
-Context Gateway is developed at [github.com/context2/contextgw](https://github.com/context2/contextgw) under the Apache License 2.0.
+Context Gateway is developed at [github.com/context2/contextgw](https://github.com/context2/contextgw) under a proprietary license.
 Issues and pull requests are welcome.
 
 ## Ways to contribute
@@ -35,7 +35,7 @@ Issues and pull requests are welcome.
 - Python 3.11 or newer. Ruff checks the code, with a line length of 120.
 - The core under `src/` has a line budget (3,500 lines until 1.0) that CI enforces. Anything optional, swappable or backed by a third-party
   service belongs in `modules/`.
-- Source files start with the copyright and `SPDX-License-Identifier: Apache-2.0` header.
+- Source files start with the copyright and `SPDX-License-Identifier: LicenseRef-CXT2-Proprietary` header.
 - Commit subjects follow Conventional Commits, for example `feat(console): ...` or `docs(spec): ...`. A hook and CI check them.
 - Comments and docstrings are one line. `scripts/check_comments.py` fails on a wrapped one.
 - Secrets never go into configuration files, tests or logs. Use `env:NAME` references.
@@ -54,4 +54,4 @@ Before 1.0, a breaking change needs a minor version and a migration note.
 
 ## License
 
-Contributions are made under the [Apache License 2.0](https://github.com/context2/contextgw/blob/main/LICENSE).
+By sending a contribution you give CXT2 the right to use, change and license it under the terms of the project's [license](https://github.com/context2/contextgw/blob/main/LICENSE), and you confirm that you may do so. Changes to the specification in `spec/` and `CXI.md` stay under the Apache License 2.0.

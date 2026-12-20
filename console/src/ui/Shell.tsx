@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useState } from 'react';

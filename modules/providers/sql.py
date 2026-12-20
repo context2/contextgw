@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The PostgreSQL store, on SQLAlchemy Core: content, grants, versions, keyword search and the pgvector vectors."""
 import logging
 import threading

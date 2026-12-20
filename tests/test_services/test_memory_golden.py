@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """A golden set for memory: what the gate keeps and drops, and whether recall finds the memory a question is about."""
 import pytest
 

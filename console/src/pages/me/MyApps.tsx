@@ -1,10 +1,9 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { Trash } from '../../icons';
 import { type Column, type ConfirmState, Confirm, DataTable, ErrorBlock, Grants, Section, TimeAgo, notify } from '../../ui';
-import { Loading } from '../../ui/Loading';
 
 interface Allowed { id: string; name: string; scopes: string[]; granted_at: number; expires_at: number; last_used_at: number | null }
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
@@ -14,7 +13,7 @@ export default function MyApps() {
   const view = useApi<{ apps: Allowed[] }>('/me/apps');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   if (view.error) return <ErrorBlock error={view.error} />;
-  if (!view.data) return <Loading compact />;
+  if (!view.data) return null;  // My tokens above shows the one loading mark for the page
   const revoke = (a: Allowed) => setConfirm({
     title: `Remove ${a.name}?`, label: 'Remove', danger: true, body: 'It stops working at once. It must ask you again to come back.',
     run: async () => { await notify(api(`/me/apps/${a.id}`, 'DELETE'), 'Removed'); view.reload(); },

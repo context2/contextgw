@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The OpenAI-compatible embedder against a live HTTP stand-in: batching, dimensions, HyDE and failures."""
 import json
 from dataclasses import replace

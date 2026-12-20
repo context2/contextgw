@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The console's runtime settings and operations: admin-only, applied at once, saved, and back after a restart."""
 from dataclasses import replace
 

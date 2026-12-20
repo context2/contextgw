@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Space versions end to end: syncs build versions, rollback pins a space, snapshots survive pruning."""
 import shutil
 from dataclasses import replace

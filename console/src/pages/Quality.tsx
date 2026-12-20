@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Alert, Anchor, Badge, Button, Card, Group, RingProgress, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
 import { CircleCheck, CircleX, Play } from '../icons';
 import { useState } from 'react';

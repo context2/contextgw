@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Fail unless pyproject.toml, src/core/model.py and the newest CHANGELOG entry agree, and with the tag when given."""
 
 import re

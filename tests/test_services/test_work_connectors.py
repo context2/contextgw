@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """GitLab, Jira, Notion, Slack and sitemap connectors against stand-in APIs."""
 import httpx
 import pytest

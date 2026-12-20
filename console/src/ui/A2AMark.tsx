@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The Agent2Agent mark, from github.com/a2aproject/A2A (Apache-2.0). It belongs to its owners.
 export function A2AMark({ size = 22 }: { size?: number }) {
   return (

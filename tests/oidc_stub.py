@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """An OpenID Connect provider for tests: discovery, keys, token and userinfo endpoints, and a browser to sign in."""
 import base64
 import hashlib

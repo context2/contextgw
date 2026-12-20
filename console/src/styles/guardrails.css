@@ -1,4 +1,4 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* The Guardrails page and the badge rules */
 /* Guardrails: the request's path as numbered stages on a line, each stage a framed card */
 .stages { margin: 0; padding: 0; list-style: none; }

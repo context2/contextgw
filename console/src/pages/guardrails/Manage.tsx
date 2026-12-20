@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Group, Stack, Switch, Text, TextInput, Tooltip } from '@mantine/core';
 import { Search } from '../../icons';
 import { useEffect, useState } from 'react';

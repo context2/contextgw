@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Enrichment plugins: chunk context, entities and links at indexing time; query rewriting at search time."""
 
 import posixpath

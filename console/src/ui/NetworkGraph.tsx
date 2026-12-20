@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A force-directed graph: drag nodes, drag the ground to pan, scroll or use the buttons to zoom, hover to trace neighbours.
 import { Tooltip } from '@mantine/core';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';

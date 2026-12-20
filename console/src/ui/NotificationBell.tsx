@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The bell in the top bar: what the console has told you lately, newest first, with a way back to the page it was about.
 import { ActionIcon, Popover, Tooltip } from '@mantine/core';
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 # Marketplace modules; bump a module's version whenever its requirements or code change (tests check builds).
 
 [defaults]
@@ -23,77 +23,77 @@ marker = 'sys_platform == "darwin" and platform_machine == "arm64"'
 # Feature modules: packages for plugins whose code is in contextgw.
 
 [modules.vector]
-version = "0.1.5"
+version = "0.1.6"
 title = "Vector Search"
 description = "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker."
 provides = ["embedder:sentence-transformers", "reranker:cross-encoder"]
 probe = "sentence_transformers"
 
 [modules.onnx]
-version = "0.1.7"
+version = "0.1.8"
 title = "Small Models"
 description = "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch."
 provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]
 probe = "onnxruntime"
 
 [modules.train]
-version = "0.1.6"
+version = "0.1.7"
 title = "Embedding Fine-Tuning"
 description = "Fine-tune the embedding model on your own knowledge with `cx train`."
 provides = []
 probe = "datasets"
 
 [modules.nats]
-version = "0.1.4"
+version = "0.1.5"
 title = "NATS Events"
 description = "Take document changes in over NATS, and stream audit records out as CloudEvents."
 provides = ["events:nats"]
 probe = "nats"
 
 [modules.tiktoken]
-version = "0.1.5"
+version = "0.1.6"
 title = "Exact Token Counts"
 description = "Count tokens with OpenAI's tokenizer, so token budgets are exact."
 provides = ["tokenizer:tiktoken"]
 probe = "tiktoken"
 
 [modules.multilingual]
-version = "0.1.4"
+version = "0.1.5"
 title = "Multilingual Search"
 description = "Snowball stemming, so keyword search works beyond English."
 provides = ["analyzer:snowball"]
 probe = "snowballstemmer"
 
 [modules.docling]
-version = "0.1.5"
+version = "0.1.6"
 title = "PDF and Office Parsing"
 description = "Layout-aware parsing of PDF and Word files with Docling, in process."
 provides = ["parser:docling"]
 probe = "docling"
 
 [modules.documents]
-version = "0.1.5"
+version = "0.1.6"
 title = "PDF and Word Text"
 description = "Reads the text of PDF (page by page) and Word files, with no models."
 provides = ["parser:pdf", "parser:docx"]
 probe = "pypdfium2"
 
 [modules.presidio]
-version = "0.1.4"
+version = "0.1.5"
 title = "Presidio PII Detection"
 description = "Find names, addresses and other personal data with Microsoft Presidio, then redact it."
 provides = ["guardrail:presidio-pii"]
 probe = "presidio_analyzer"
 
 [modules.quality]
-version = "0.1.5"
+version = "0.1.6"
 title = "Retrieval Evaluation"
 description = "Score retrieval against a golden set with `cx eval`, and gate CI on it."
 provides = ["quality:eval-and-train"]
 probe = "ranx"
 
 [modules.conformance]
-version = "0.1.5"
+version = "0.1.6"
 title = "Conformance Kit"
 description = "Check any context provider for discovery, schemas, errors, auth and isolation."
 provides = ["conformance:conformance-kit"]

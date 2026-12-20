@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Context Gateway runs with no configuration file: built-in defaults, spaces created later in the console."""
 from dataclasses import replace
 from pathlib import Path

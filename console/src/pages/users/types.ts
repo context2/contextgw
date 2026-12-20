@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 export type Status = 'active' | 'pending' | 'disabled';
 export interface Person {
   id: string; email: string | null; name: string | null; sub: string; role: Role | null; status: Status; roles: string[];

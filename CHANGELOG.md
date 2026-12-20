@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The license is now proprietary, with all rights reserved by CXT2. Versions up to 0.9.1 stay under the Apache License 2.0 for the copies already received, and the CXI specification in `spec/` and `CXI.md` stays Apache 2.0. Source files carry `LicenseRef-CXT2-Proprietary`, and the eleven modules with a connector or a license field in their wheel are rebuilt, each with a new patch version.
+
+### Fixed
+
+- Settings shows one loading mark, not two, and the empty state of the Apps page no longer leaves a word alone on its second line.
+
 ## [0.9.1] - 2026-12-20
 
 ### Fixed

@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Gateway entrypoint: one `Context` behind REST (/cx/v1), MCP (/mcp), A2A (/a2a) and the chat passthrough."""
 import asyncio
 import logging

@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Badge, Button } from '@mantine/core';
 import { Lock, Pencil } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';

@@ -4,7 +4,8 @@ version = "0.9.1"
 description = "A permission-aware context gateway for AI agents, fronted by any AI gateway"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "Apache-2.0"
+license = "LicenseRef-CXT2-Proprietary"
+license-files = ["LICENSE"]
 dependencies = [
   "fastmcp>=4.2.7",
   "fastapi>=0.115",

@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """OpenAI-compatible embeddings over HTTP (no extra): any `/embeddings` endpoint, by default `llm.upstream`."""
 
 import logging

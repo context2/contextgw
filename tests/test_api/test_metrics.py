@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Metrics over OTLP: off by default, counted by operation and result, with bounded attributes."""
 from dataclasses import replace
 

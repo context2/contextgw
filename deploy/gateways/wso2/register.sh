@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 # Registers Context Gateway with the WSO2 gateway controller: one MCP proxy and one REST API.
 set -eu
 DIR=${DIR:-/wso2}

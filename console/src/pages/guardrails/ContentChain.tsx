@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { ActionIcon, Button, Group, Text, Tooltip } from '@mantine/core';
 import { ChevronDown, ChevronUp, GripVertical, RotateCcw, Trash } from '../../icons';
 import { type DragEvent, type ReactNode, useState } from 'react';

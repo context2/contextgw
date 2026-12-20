@@ -1,4 +1,4 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* The shell, the sidebar and the page frame */
 /* Shell: near-black frame, content on a panel with a rounded top-left corner */
 .shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: var(--nav-bg); }

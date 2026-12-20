@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // What the console tells a person: a toast for the moment, and a short history they can come back to in the bell.
 import { useSyncExternalStore } from 'react';
 

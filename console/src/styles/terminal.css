@@ -1,4 +1,4 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* The terminal look: it restyles shell and component rules above on purpose, so it loads after them */
 /* Terminal details: mono labels and a dot grid */
 .page-head { margin-bottom: 14px; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 # Usage: scripts/smoke.sh kong|agentgateway (starts the stack, checks search and token enforcement, stops it).
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """LLM-backed enrichment (needs llm.upstream): chunk context, entities, query rewriting and document summaries."""
 import re
 

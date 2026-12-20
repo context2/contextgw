@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Object storage that speaks the S3 protocol: Google Cloud Storage, Cloudflare R2 and Oracle Cloud Storage."""
 
 from contextgw.connectors.s3 import S3Connector

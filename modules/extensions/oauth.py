@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The gateway as an OAuth 2.1 authorization server for MCP clients and agent apps; people sign in through SSO."""
 
 import base64

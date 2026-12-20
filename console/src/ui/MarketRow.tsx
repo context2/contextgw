@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One row of the Marketplace, the same for a plugin and for a module: its icon, name, what it does, its state and its buttons.
 import { Badge, Text, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
