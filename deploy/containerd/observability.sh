@@ -52,8 +52,14 @@ if ! up_now; then
   fresh=yes
   remove_pods
   crictl pull "$image" >/dev/null
+  # The pods' cgroup parent, as deploy.sh finds it: an older crictl has no `runtime-config -o`, so `info` is the fallback
   driver=$(crictl runtime-config -o json 2>/dev/null | jq -r '.linux.cgroupDriver // empty' 2>/dev/null || true)
-  [ "$driver" = SYSTEMD ] && cgroup_parent=contextgw.slice || cgroup_parent=""
+  [ -n "$driver" ] || driver=$(crictl info -o json 2>/dev/null | jq -r '[.. | .SystemdCgroup? | booleans] | if . == [] then empty elif .[0] then "SYSTEMD" else "CGROUPFS" end' 2>/dev/null || true)
+  case "$driver" in
+    SYSTEMD) cgroup_parent=contextgw.slice ;;
+    CGROUPFS) cgroup_parent=/contextgw ;;
+    *) cgroup_parent="" ;;
+  esac
   jq -n --arg name "$name" --arg cgroup "$cgroup_parent" '{
     metadata: {name: $name, namespace: "contextgw", uid: ($name + "-" + (now | tostring))},
     labels: {app: $name}, log_directory: "/var/log",
