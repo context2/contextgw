@@ -13,6 +13,9 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      terminationGracePeriodSeconds: 60  # time to flush what it holds before it stops
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: openobserve
           image: public.ecr.aws/zinclabs/openobserve:latest
@@ -22,9 +25,25 @@ spec:
             - secretRef: {name: openobserve}
           env:
             - {name: ZO_DATA_DIR, value: /data}
+          # The port is the check: OpenObserve's own health path is not one I could confirm, so a pod is never restarted
+          # for a slow answer. Startup allows ten minutes, for a large data volume to open.
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 120
           readinessProbe:
             tcpSocket: {port: http}
             periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
           resources:
             requests: {cpu: 250m, memory: 512Mi}
             limits: {memory: 2Gi}
