@@ -53,7 +53,7 @@ def test_disabling_a_person_ends_their_sessions_and_enabling_lets_them_back(cfg,
         assert bob.get("/cx/v1/console/me").status_code == 200
         assert act(admin, uid, "disable").json()["status"] == "disabled"
         assert bob.get("/cx/v1/console/me").status_code == 401
-        assert sign_in(bob, provider, **ENGINEER).headers["location"] == "/console/denied?reason=disabled"
+        assert sign_in(bob, provider, **ENGINEER).headers["location"] == "/console/login?retry=1"
         act(admin, uid, "enable")
         assert sign_in(bob, provider, **ENGINEER).headers["location"] == "/console/audit"
 

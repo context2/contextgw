@@ -205,6 +205,11 @@ def mount(app: FastAPI, ctx: Context) -> None:
         out.delete_cookie(LOGIN, path="/console")
         return out
 
+    def again() -> RedirectResponse:
+        out = RedirectResponse("/console/login?retry=1", status_code=303)  # the provider asks who is signing in
+        out.delete_cookie(LOGIN, path="/console")
+        return out
+
     def meta() -> dict:
         found = identity.metadata(spec["issuer"])
         if not found.get("authorization_endpoint") or not found.get("token_endpoint"):
@@ -216,7 +221,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
                        secure=r.url.scheme == "https")
 
     @app.get("/console/login", include_in_schema=False)
-    def login(r: Request, next: str | None = None):
+    def login(r: Request, next: str | None = None, retry: bool = False):
         if not spec:
             return stop("unavailable", "not-set-up")
         try:
@@ -228,7 +233,8 @@ def mount(app: FastAPI, ctx: Context) -> None:
         query = urllib.parse.urlencode({
             "response_type": "code", "client_id": spec["client_id"], "redirect_uri": spec.get("redirect_uri")
             or f"{base(r)}/console/callback", "scope": "openid profile email",
-            "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"})
+            "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256",
+            **({"prompt": "login"} if retry else {})})
         out = RedirectResponse(f"{endpoint}{'&' if '?' in endpoint else '?'}{query}", status_code=303)
         out.set_cookie(LOGIN, seal(cfg, {"state": state, "nonce": nonce, "verifier": verifier, "next": safe_next(next),
                                          "exp": time.time() + LOGIN_SECONDS}),
@@ -293,7 +299,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         began = unseal(cfg, r.cookies.get(LOGIN))
         if error or not began or not code or not state or not hmac.compare_digest(state, began["state"]):
             audit("sso_login", "unknown", "invalid_request")
-            return stop("denied", "sign-in" if not error else "provider")
+            return again()
         try:
             got = exchange(r, code, began["verifier"])
             claims = verified(got["id_token"], began["nonce"])
@@ -304,7 +310,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
             log.warning("sso sign-in failed: %s", type(e).__name__)
             audit("sso_login", "unknown", "unauthenticated")
-            return stop("denied", "token")
+            return again()
         merged = {**info, **claims}
         subject, issuer = claims["sub"], found_issuer(spec)
         email, uid = merged.get("email"), user_id(issuer, claims["sub"])
@@ -315,7 +321,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         who = named(email if trusted else None, subject)  # an email the provider says is unverified names nobody
         if status == "denied":
             audit("sso_denied", who, reason)
-            return stop("denied", reason)
+            return again()
         record = person(existing, issuer, merged, roles, role, status)
         users.put(uid, record)
         if status == "pending":
@@ -404,7 +410,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         entry = links.take(hashlib.sha256(token.encode()).hexdigest()) if token else None
         if not entry or entry["expires_at"] < time.time():
             audit("console_link", "unknown", "unauthenticated")
-            return stop("denied", "link")
+            return again()
         ttl = SESSION
         session_token = session(ctx, entry["subject"], [], roles_.ADMIN, ttl, {"via": "console-link"})
         audit("console_link", entry["subject"])

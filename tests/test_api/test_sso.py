@@ -97,7 +97,7 @@ def test_a_session_token_is_refused_once_signed_out_even_if_kept(cfg, dist, spec
 def test_people_the_rules_refuse_get_no_session_and_an_audit_record(cfg, dist, spec, provider, claims, rules, reason):
     with client(cfg, dist, {**spec, "roles": {}, "access": rules}) as c:
         r = sign_in(c, provider, **claims)
-        assert r.status_code == 303 and r.headers["location"] == f"/console/denied?reason={reason}"
+        assert r.status_code == 303 and r.headers["location"] == "/console/login?retry=1"
         assert c.get("/cx/v1/console/me").status_code == 401
     records = [json.loads(line) for line in Path(cfg.audit).read_text().splitlines()]
     assert any(x["op"] == "sso_denied" and x.get("error") == reason for x in records)
@@ -127,7 +127,7 @@ def test_a_disabled_person_is_refused_at_the_next_sign_in(cfg, dist, spec, provi
         users = table(replace(cfg, sso=spec), "users")
         [uid] = users.all()
         users.update(uid, status="disabled")
-        assert sign_in(c, provider, **BOB).headers["location"] == "/console/denied?reason=disabled"
+        assert sign_in(c, provider, **BOB).headers["location"] == "/console/login?retry=1"
 
 
 def test_only_the_admin_role_makes_an_admin(cfg, dist, spec, provider):
@@ -148,11 +148,11 @@ def test_a_replayed_code_a_bad_state_and_a_missing_login_are_refused(cfg, dist, 
         r = c.get("/console/login", follow_redirects=False)
         code, state = provider.authorize(r.headers["location"], **ALICE)
         assert c.get("/console/callback", params={"code": code, "state": "wrong"}, follow_redirects=False
-                     ).headers["location"].startswith("/console/denied")
+                     ).headers["location"]== "/console/login?retry=1"
         assert c.get("/cx/v1/console/me").status_code == 401
     with client(cfg, dist, spec) as c:
         assert c.get("/console/callback", params={"code": "x", "state": "y"}, follow_redirects=False
-                     ).headers["location"].startswith("/console/denied")  # no login in progress
+                     ).headers["location"]== "/console/login?retry=1"  # no login in progress
         first = c.get("/console/login", follow_redirects=False)
         code, state = provider.authorize(first.headers["location"], **ALICE)
         assert c.get("/console/callback", params={"code": code, "state": state}, follow_redirects=False
@@ -160,7 +160,7 @@ def test_a_replayed_code_a_bad_state_and_a_missing_login_are_refused(cfg, dist, 
         again = c.get("/console/login", follow_redirects=False)  # a second login, with the first code reused
         _, state2 = provider.authorize(again.headers["location"], **ALICE)
         assert c.get("/console/callback", params={"code": code, "state": state2}, follow_redirects=False
-                     ).headers["location"] == "/console/denied?reason=token"
+                     ).headers["location"] == "/console/login?retry=1"
 
 
 @pytest.mark.parametrize("change", [{"audience": "another-app"}, {"algorithm": "none"}])
@@ -168,7 +168,7 @@ def test_id_tokens_for_another_audience_or_without_a_signature_are_refused(cfg, 
     for key, value in change.items():
         setattr(provider, key, value)
     with client(cfg, dist, spec) as c:
-        assert sign_in(c, provider, **ALICE).headers["location"] == "/console/denied?reason=token"
+        assert sign_in(c, provider, **ALICE).headers["location"] == "/console/login?retry=1"
         assert c.get("/cx/v1/console/me").status_code == 401
 
 
@@ -204,14 +204,14 @@ def test_a_console_link_signs_one_admin_in_once(cfg, dist, spec):
         assert r.status_code == 303 and r.headers["location"] == "/console/"
         me = c.get("/cx/v1/console/me").json()
         assert me["sub"] == "operator" and me["admin"] is True
-        assert c.get(path, follow_redirects=False).headers["location"] == "/console/denied?reason=link"  # used once
+        assert c.get(path, follow_redirects=False).headers["location"] == "/console/login?retry=1"  # used once
 
 
 def test_a_console_link_expires_and_works_beside_sso(cfg, dist, spec):
     cfg = replace(cfg, sso=spec)
     with app_for(cfg, dist) as c:
         old = sso.make_link(cfg, ttl=-1).removeprefix("http://localhost:8080")
-        assert c.get(old, follow_redirects=False).headers["location"] == "/console/denied?reason=link"
+        assert c.get(old, follow_redirects=False).headers["location"] == "/console/login?retry=1"
     with app_for(cfg, dist) as c:
         fresh = sso.make_link(cfg).removeprefix("http://localhost:8080")
         assert c.get(fresh, follow_redirects=False).headers["location"] == "/console/"
@@ -324,3 +324,13 @@ def test_the_link_command_prints_a_single_use_url_and_the_old_name_is_gone(tmp_p
     done = CliRunner().invoke(app, ["link", "--name", "ops"])
     assert done.exit_code == 0 and done.output.strip().startswith("http://localhost:8080/console/link?token=")
     assert CliRunner().invoke(app, ["console-link"]).exit_code != 0
+
+
+def test_a_person_sent_back_to_sign_in_is_asked_who_they_are(cfg, dist, spec, provider):
+    def asked(path):
+        where = c.get(path, follow_redirects=False).headers["location"]
+        return urllib.parse.parse_qs(urllib.parse.urlsplit(where).query)
+
+    with client(cfg, dist, spec) as c:
+        assert asked("/console/login?retry=1")["prompt"] == ["login"]
+        assert "prompt" not in asked("/console/login")
