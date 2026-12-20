@@ -9,7 +9,26 @@ concurrency: { group: deploy, cancel-in-progress: false }
 permissions: { contents: read, packages: read }
 
 jobs:
+  # ENABLE_OBSERVABILITY=true starts OpenObserve on the host and wires the gateway to it; anything else stops it
+  observability:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: OpenObserve
+        env:
+          ENABLE_OBSERVABILITY: ${{ vars.ENABLE_OBSERVABILITY }}
+          GOOGLE_CHAT_WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+          OPENOBSERVE_IMAGE: ${{ vars.OPENOBSERVE_IMAGE }}
+        run: |
+          action=down
+          [ "${ENABLE_OBSERVABILITY,,}" = true ] && action=up
+          sudo --preserve-env=GOOGLE_CHAT_WEBHOOK,OPENOBSERVE_IMAGE bash deploy/containerd/observability.sh "$action"
+
   containerd:
+    # The gateway deploys even when OpenObserve failed to start: it then runs without OTLP_ENDPOINT
+    needs: observability
+    if: ${{ !cancelled() }}
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -39,6 +58,8 @@ jobs:
           for name in DB_DSN BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY IDP_CLIENT_ID IDP_CLIENT_SECRET PORT; do
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
           done | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/contextgw.env'
+          # While OpenObserve is on, the job before this one leaves OTLP_ENDPOINT and its sign-in here
+          sudo sh -c '[ ! -s /etc/contextgw/observability.env ] || cat /etc/contextgw/observability.env >> /etc/contextgw/contextgw.env'
 
       - name: Configuration
         env:
