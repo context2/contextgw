@@ -55,7 +55,6 @@
 .step-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--app-border); }
 .step-foot > span { font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-muted); }
 
-/* Loading shapes: square bars, like characters, and round marks only where the real thing is round */
 
 /* The token's permissions: one checkbox to a line, what it lets the agent do beneath */
 .perm-list { border: 1px solid var(--app-border); border-radius: var(--radius-control); }
@@ -72,20 +71,13 @@
 .form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
 .token-form .step-foot { margin-top: 0; }
 
-/* Loading: a ring of characters; two copies laid over each other, the grey one under, the gateway's gradient one fading in over it and out again */
-.orb-loader { display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
-.orb-loader[data-compact] { min-height: 0; padding: 28px 16px; }
-.orb-stack { position: relative; }
-.orb { margin: 0; white-space: pre; user-select: none; font-family: var(--mantine-font-family-monospace); font-size: 14px; line-height: 1.1; font-weight: 700; font-variant-ligatures: none; }
-.orb-loader[data-compact] .orb { font-size: 11px; }
-.orb-grey { color: var(--app-muted); opacity: 0.55; }
-.orb-lit { position: absolute; inset: 0; color: transparent; background: linear-gradient(90deg, var(--pi-from), var(--pi-mid) 55%, var(--pi-to)); -webkit-background-clip: text; background-clip: text;
-  animation: orb-catch 2.6s ease-in-out infinite; }
-@keyframes orb-catch { 0% { opacity: 0; } 14%, 86% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .orb-lit { animation: none; opacity: 1; } }
-/* While a page's code loads, the animation takes the whole content area and sits in its middle */
+/* Loading: the classic | / - \ spinner, 28 px wherever it appears, centred in its area. A page's area is the whole content; a card's is its own. */
+.loading { display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
+.loading[data-compact] { min-height: 0; padding: 28px 16px; }
+.spinner { display: inline-block; width: 1ch; text-align: center; font-family: var(--mantine-font-family-monospace); font-size: 28px; font-weight: 700; line-height: 1; color: var(--pi-from); user-select: none; }
+/* While a page's code loads, the spinner takes the whole content area and sits in its middle */
 .page[aria-busy='true'] { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding-block: 0; }
-.page[aria-busy='true'] > .orb-loader { flex: 1; min-height: 0; }
+.page[aria-busy='true'] > .loading { flex: 1; min-height: 0; }
 
 /* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
 .page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The console's loading mark is the classic `| / - \` spinner, in place of the ASCII ring. It is one size, 28 px, and always in the middle of what is loading: a whole page, a card or a table. It turns slowly, never frozen, when the system asks for reduced motion.
+
 ### Added
 
 - `deploy/kubernetes` and `deploy/kubernetes-observability`, Kustomize overlays for any Kubernetes cluster, k3s included: Traefik ingress, cert-manager certificates, and OpenObserve for traces, audit events and metrics. A `deploy-kubernetes` workflow deploys them, and a guide in the documentation covers it. The `deploy` workflow is now `deploy-containerd`.
