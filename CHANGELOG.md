@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-20
+
+### Fixed
+
+- The OpenObserve pod started by the containerd deploy joins the `contextgw` cgroup like the gateway's, on hosts whose `crictl` has no `runtime-config -o`, so `crictl` no longer warns `cgroup_parent is not set`.
+
 ## [0.9.0] - 2026-12-20
 
 ### Added
@@ -1254,7 +1260,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/context2/contextgw/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/context2/contextgw/compare/v0.8.0...v0.9.0
 [0.7.7]: https://github.com/context2/contextgw/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/context2/contextgw/compare/v0.7.5...v0.7.6
