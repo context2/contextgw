@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-20
+
 ### Changed
 
 - The console's loading mark is the classic `| / - \` spinner, in place of the ASCII ring. It is one size, 28 px, and always in the middle of what is loading: a whole page, a card or a table. It turns slowly, never frozen, when the system asks for reduced motion.
@@ -1278,7 +1280,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/context2/contextgw/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/context2/contextgw/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/context2/contextgw/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/context2/contextgw/compare/v0.8.0...v0.9.0
