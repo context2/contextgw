@@ -1,14 +1,13 @@
-# Context Gateway on k3s: Traefik (k3s's own) in front, cert-manager for TLS, OpenObserve for traces, logs and metrics.
+# Context Gateway on k3s, behind k3s's Traefik with cert-manager certificates. With OpenObserve: ../k3s-observability.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: contextgw
 resources:
   - ../k8s
   - ingress.yaml
-  - openobserve.yaml
 patches:
   - path: gateway.yaml
-  - target: {kind: Secret, name: contextgw}  # made with kubectl (see README.md), so a placeholder here never overwrites it
+  - target: {kind: Secret, name: contextgw}  # made with kubectl or the workflow, so a placeholder here never overwrites it
     patch: |-
       $patch: delete
       apiVersion: v1
@@ -17,8 +16,6 @@ patches:
 configMapGenerator:
   - name: contextgw-values
     files: [GATEWAY_VALUES=values.yaml]
-  - name: otel-collector
-    files: [collector.yaml]
 images:
   - name: ghcr.io/context2/contextgw
     newTag: 0.9.2

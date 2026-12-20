@@ -1,0 +1,14 @@
+# OpenObserve's host: change it to yours.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openobserve
+  annotations: {cert-manager.io/cluster-issuer: letsencrypt}
+spec:
+  ingressClassName: traefik
+  tls: [{hosts: [obs.example.com], secretName: openobserve-tls}]
+  rules:
+    - host: obs.example.com
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: openobserve, port: {number: 5080}}}}
