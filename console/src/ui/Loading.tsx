@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The page loading picture: a ring of characters with a highlight travelling round it, the hotter characters in the gateway's gradient
 import { useEffect, useRef, useState } from 'react';
 

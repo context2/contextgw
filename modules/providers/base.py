@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The connector SDK: content types, hashing, HTTP fetching and document building."""
 
 import base64

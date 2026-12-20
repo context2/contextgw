@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The moving gradient that diagram lines are stroked with: stroke={`url(#${id})`}.
 const COLORS = ['#0044f4', '#00fabe', '#0044f4'];  // the logo's two colours, ending where it starts so it loops
 

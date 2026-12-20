@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """A hash chain over the audit log, so an edited, removed or reordered line is detected."""
 
 import hashlib

@@ -1,4 +1,4 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* The phone menu, small screens, modules, the Marketplace, side panels and dependencies */
 /* Hamburger menu: the desktop rail's own list in a drawer */
 .menu-button { flex-shrink: 0; border-color: var(--nav-border); background: var(--nav-raised); color: var(--nav-text); }

@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Egress guard against SSRF: outbound calls never reach link-local or cloud metadata addresses."""
 
 import ipaddress

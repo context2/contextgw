@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Small int8 ONNX models on the CPU (`onnx` extra): an embedder and a cross-encoder reranker, with no PyTorch."""
 import math
 from pathlib import Path

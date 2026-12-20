@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """MediaWiki pages, as wikitext, and Wikipedia as one wiki of it."""
 
 from collections.abc import Iterator

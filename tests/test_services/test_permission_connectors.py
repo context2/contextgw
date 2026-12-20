@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """SharePoint, Google Drive, S3, Zendesk and GitHub issues connectors against stand-in APIs."""
 import time
 import urllib.parse

@@ -18,7 +18,7 @@ It is before 1.0, so APIs and configuration may change. Test it against your own
 
 ### What license is it under?
 
-Apache License 2.0, for the code, the specification text and its schemas.
+The code is proprietary: CXT2 keeps all rights, and the [license](https://github.com/context2/contextgw/blob/main/LICENSE) allows no copying, modifying, hosting or running without a written agreement. Versions up to 0.9.1 were released under Apache License 2.0, and copies of those stay under it. The specification text and its schemas are Apache License 2.0, so anyone may implement CXI.
 
 ### Is it an LLM gateway?
 

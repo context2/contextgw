@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A plugin's tile: the vendor's mark (owned by the vendor) when it has one, otherwise a Phosphor icon for what it does.
 import type { ReactNode } from 'react';
 import type { IconType } from 'react-icons';

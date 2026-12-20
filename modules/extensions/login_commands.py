@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """`cx login`, `cx logout` and `cx whoami`: sign in to a gateway from the command line with a device code (RFC 8628)."""
 import json
 import os

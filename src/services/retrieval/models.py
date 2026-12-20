@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Model plugins: embedders for vector and hybrid search, rerankers, and tokenizers for token budgets."""
 
 import importlib.util

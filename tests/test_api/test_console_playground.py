@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The console playground: search and ask as any agent, on the language model provider, without charging the agent."""
 import json
 from dataclasses import replace

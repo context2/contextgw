@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """GATEWAY_VALUES is a file or the YAML text itself, as a deploy sets it."""
 import pytest
 from typer.testing import CliRunner

@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The data directory in a bucket: request signing, and copying in at start and changes back."""
 import os
 from datetime import UTC, datetime

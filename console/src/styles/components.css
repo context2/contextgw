@@ -1,10 +1,10 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* Shared pieces: tables, charts, cards, forms, dialogs and the buttons */
 /* Empty-page pictures: a duotone icon in a ring */
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; margin-bottom: 8px;
   border: 1px solid var(--app-border); color: var(--app-muted); }
 .empty h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.empty p { margin: 0; max-width: 380px; font-size: 13px; color: var(--app-muted); }
+.empty p { margin: 0; max-width: 380px; font-size: 13px; color: var(--app-muted); text-wrap: balance; }
 
 .code {
   margin: 0; padding: 14px 16px; border-radius: var(--radius-control); border: 1px solid var(--app-border); background: var(--inset-bg);

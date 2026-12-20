@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 .PHONY: help hooks check install doctor test test-local lint eval serve smoke console console-lint console-smoke release start token modules modules-upload package-check
 .DEFAULT_GOAL := help
 

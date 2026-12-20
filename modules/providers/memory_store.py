@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """An in-process store for tests and demos: PostgresStore's visibility rules, nothing persisted, no services."""
 import math
 import threading

@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Autocomplete, Group, NumberInput, Select, Switch, TextInput, Textarea } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';

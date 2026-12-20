@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Display names for plugin ids such as presidio-pii, keeping acronyms and product names cased.
 const WORDS: Record<string, string> = {
   pii: 'PII', opa: 'OPA', nats: 'NATS', api: 'API', sql: 'SQL', llm: 'LLM', mcp: 'MCP', rbac: 'RBAC', acl: 'ACL', http: 'HTTP',

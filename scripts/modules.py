@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Build the modules into dist/modules, and bundle them into an image."""
 
 import base64
@@ -71,7 +71,8 @@ def wheel(name: str, version: str, requires: list[str], requires_contextgw: str,
         **entry_points,
         f"{info}/METADATA": "\n".join([
             "Metadata-Version: 2.1", f"Name: {project(name)}", f"Version: {version}",
-            f"Summary: Context Gateway marketplace module: {name}", "License: Apache-2.0", "Requires-Python: >=3.11",
+            f"Summary: Context Gateway marketplace module: {name}", "License: LicenseRef-CXT2-Proprietary",
+            "Requires-Python: >=3.11",
             *[f"Requires-Dist: {r}" for r in requires]]) + "\n",
         f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: contextgw-modules\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
         f"{info}/contextgw-module.json": json.dumps(manifest, indent=2) + "\n",

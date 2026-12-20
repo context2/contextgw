@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { ChevronDown, Plus } from '../../icons';
 import { useState } from 'react';

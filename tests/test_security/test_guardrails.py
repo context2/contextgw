@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Content guardrails beyond secrets and PII: hidden text, markup, exfiltration links, denylist and wider patterns."""
 import sys
 import types

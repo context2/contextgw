@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Group, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
 import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';

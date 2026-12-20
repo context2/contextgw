@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Toasts: the result of an action, in the corner. They stack with the newest in front; hover, focus or press a stack to
 // spread it out, swipe one away, press Escape to fold it. Time stops while the stack is open, hovered or the tab is hidden.
 import type { CSSProperties, PointerEvent } from 'react';

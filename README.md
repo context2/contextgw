@@ -57,4 +57,4 @@ People sign in with single sign-on (see [SSO.md](SSO.md)); agents use tokens the
 
 ## License
 
-Apache 2.0
+Proprietary: all rights reserved by CXT2. See [LICENSE](LICENSE). The CXI specification in `spec/` and `CXI.md` is Apache 2.0.

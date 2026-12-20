@@ -1,4 +1,4 @@
-// Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Phosphor icons under the names the pages use, duotone for places, fill for objects and plain for actions; size is set once here.
 import type { IconBaseProps, IconType } from 'react-icons';
 import {

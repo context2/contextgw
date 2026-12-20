@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Roles for people and what each may manage; a role never opens a space, grants alone decide what is read."""
 
 ADMIN, DEVELOPER, MEMBER = "admin", "developer", "member"

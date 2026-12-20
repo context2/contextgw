@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """S3-compatible object storage: Amazon S3, Cloudflare R2, MinIO and Google Cloud Storage's XML API."""
 
 import hashlib

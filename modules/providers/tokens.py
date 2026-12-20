@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Where tokens issued here are recorded: a file beside the key set, or a PostgreSQL table every replica shares."""
 import json
 import os

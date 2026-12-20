@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """REST binding at /cx/v1: each route authenticates the caller and passes the request to `Context`."""
 from typing import Annotated
 

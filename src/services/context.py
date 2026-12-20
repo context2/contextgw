@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The operations agents call. `Context` implements each once; REST, MCP and A2A only authenticate and pass through."""
 
 import json

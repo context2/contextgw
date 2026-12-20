@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Store benchmark: seed N synthetic chunks, then time searches, a version copy and an unchanged sync check."""
 import argparse
 import random

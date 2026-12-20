@@ -1,4 +1,4 @@
-# Copyright 2026 CXT2. SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """MCP binding at /mcp: tools, document resources and a cited-answer prompt over the same `Context`."""
 import functools
 import json
