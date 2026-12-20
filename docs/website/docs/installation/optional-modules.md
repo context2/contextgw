@@ -24,7 +24,7 @@ Modules are **feature modules**: they add the third-party packages that code in 
 
 Without `onnx`, `embedder: auto` gives keyword search only and `reranker: auto` turns reranking off.
 
-The PostgreSQL driver is part of the base install, so there is no `postgres` module. The `contextgw[postgres]` extra still resolves but is empty.
+The PostgreSQL driver is part of the base install, so there is no `postgres` module.
 
 ## Where modules come from
 

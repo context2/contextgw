@@ -738,12 +738,6 @@ html[data-theme='dark'] .footer {
   color: transparent;
 }
 
-.ascii-rule {
-  margin: 2.5rem 0 0;
-  font-size: 10px;
-  opacity: 0.55;
-}
-
 /* Diagrams in the guides carry the same moving gradient */
 .docusaurus-mermaid-container .flowchart-link,
 .docusaurus-mermaid-container .messageLine0,

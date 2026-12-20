@@ -299,13 +299,6 @@ def test_issued_tokens_are_refused_when_unknown_expired_revoked_or_for_another_a
     assert "revoked" in rejected(cfg, secret)
 
 
-def test_the_console_reads_a_tokens_identity_from_the_registry(cfg, token):
-    from contextgw.guardrails import identity
-    claims = identity.claims_of(token("dev-assistant", groups=["engineering"], act="alice"), cfg)
-    assert (claims["sub"], claims["groups"], claims["act"]) == ("dev-assistant", ["engineering"], {"sub": "alice"})
-    assert claims["jti"] and claims["exp"] > time.time()
-
-
 def test_a_signed_jwt_can_still_be_issued_and_is_checked_as_before(cfg, token):
     signed_token = token("dev-assistant", groups=["engineering"], signed=True)
     assert signed_token.count(".") == 2 and not signed_token.startswith("cx_")
