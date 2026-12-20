@@ -1998,67 +1998,67 @@
       "name": "vector",
       "title": "Vector Search",
       "description": "Sentence-transformers embeddings for vector and hybrid search, and a cross-encoder reranker.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "onnx",
       "title": "Small Models",
       "description": "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch.",
-      "version": "0.1.7"
+      "version": "0.1.8"
     },
     {
       "name": "train",
       "title": "Embedding Fine-Tuning",
       "description": "Fine-tune the embedding model on your own knowledge with cx train.",
-      "version": "0.1.6"
+      "version": "0.1.7"
     },
     {
       "name": "nats",
       "title": "NATS Events",
       "description": "Take document changes in over NATS, and stream audit records out as CloudEvents.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "tiktoken",
       "title": "Exact Token Counts",
       "description": "Count tokens with OpenAI's tokenizer, so token budgets are exact.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "multilingual",
       "title": "Multilingual Search",
       "description": "Snowball stemming, so keyword search works beyond English.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "docling",
       "title": "PDF and Office Parsing",
       "description": "Layout-aware parsing of PDF and Word files with Docling, in process.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "documents",
       "title": "PDF and Word Text",
       "description": "Reads the text of PDF (page by page) and Word files, with no models.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "presidio",
       "title": "Presidio PII Detection",
       "description": "Find names, addresses and other personal data with Microsoft Presidio, then redact it.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "quality",
       "title": "Retrieval Evaluation",
       "description": "Score retrieval against a golden set with cx eval, and gate CI on it.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "conformance",
       "title": "Conformance Kit",
       "description": "Check any context provider for discovery, schemas, errors, auth and isolation.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     }
   ]
 }
