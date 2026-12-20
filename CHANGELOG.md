@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-20
+
 ### Changed
 
 - The license is now proprietary, with all rights reserved by CXT2. Versions up to 0.9.1 stay under the Apache License 2.0 for the copies already received, and the CXI specification in `spec/` and `CXI.md` stays Apache 2.0. Source files carry `LicenseRef-CXT2-Proprietary`, and the eleven modules with a connector or a license field in their wheel are rebuilt, each with a new patch version.
@@ -1268,7 +1270,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/context2/contextgw/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/context2/contextgw/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/context2/contextgw/compare/v0.8.0...v0.9.0
 [0.7.7]: https://github.com/context2/contextgw/compare/v0.7.6...v0.7.7
