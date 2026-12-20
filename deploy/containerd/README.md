@@ -1,6 +1,6 @@
 # Context Gateway on containerd
 
-The `deploy` workflow runs the image on a host with containerd, through a self-hosted GitHub Actions runner on that
+The `deploy-containerd` workflow runs the image on a host with containerd, through a self-hosted GitHub Actions runner on that
 host. It starts only by hand: Actions, deploy, then Run workflow with **Use workflow from** set to a release tag such as `v0.1.0`. That release's image is deployed, and there is nothing to type. From a branch it deploys `latest`. Only tags made after this workflow change carry it, so use the newest tag.
 
 Each run:

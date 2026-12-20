@@ -1,0 +1,8 @@
+# The Kubernetes overlay with OpenObserve: kubectl apply -k deploy/kubernetes-observability
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: contextgw
+resources:
+  - ../kubernetes
+components:
+  - ../kubernetes/observability

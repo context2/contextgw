@@ -1,0 +1,23 @@
+# What this changes in the base: a ReadWriteOnce volume (k3s's local-path class and most default classes have no
+# ReadWriteMany), one pod at a time,
+# and the values from a ConfigMap.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data}
+spec:
+  accessModes: [ReadWriteOnce]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: contextgw}
+spec:
+  strategy: {type: Recreate}
+  template:
+    spec:
+      imagePullSecrets:
+        - {name: ghcr-pull}  # made by the deploy-kubernetes workflow when GHCR_TOKEN is set; a public image needs none
+      containers:
+        - name: contextgw
+          env:
+            - name: GATEWAY_VALUES
+              valueFrom: {configMapKeyRef: {name: contextgw-values, key: GATEWAY_VALUES}}

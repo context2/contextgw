@@ -8,7 +8,7 @@ module.exports = {
   area('Get started', 'Install the gateway, create a space and connect your first agent.', '/get-started', [
     'introduction', 'get-started/quickstart', 'get-started/first-space', 'get-started/connect-an-agent',
     group('Install', ['installation/overview', 'installation/from-source', 'installation/docker-compose',
-      'installation/kubernetes', 'installation/optional-modules']),
+      'installation/kubernetes', 'installation/kubernetes-traefik', 'installation/optional-modules']),
   ]),
   area('Concepts', 'How the gateway decides what an agent sees.', '/concepts', [
     'core-concepts/architecture', 'core-concepts/concepts', 'core-concepts/identity-and-access',

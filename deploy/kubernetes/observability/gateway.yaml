@@ -1,0 +1,18 @@
+# Aims the collector in the gateway's pod at OpenObserve, with its sign-in from the Secret `openobserve-auth`.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: contextgw}
+spec:
+  template:
+    spec:
+      containers:
+        - name: contextgw
+          env:
+            - {name: OTLP_ENDPOINT, value: "http://openobserve.contextgw.svc:5080/api/default"}
+            - name: OPENOBSERVE_BASIC
+              valueFrom: {secretKeyRef: {name: openobserve-auth, key: OPENOBSERVE_BASIC}}
+          volumeMounts:
+            - {name: otel, mountPath: /etc/contextgw/otel/collector.yaml, subPath: collector.yaml, readOnly: true}
+      volumes:
+        - name: otel
+          configMap: {name: otel-collector}

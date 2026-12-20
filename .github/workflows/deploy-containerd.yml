@@ -1,10 +1,10 @@
-name: deploy
+name: deploy-containerd
 
 # Run from a release tag (e.g. v0.1.0) to deploy that release's image; from a branch it deploys latest.
 on:
   workflow_dispatch:
 
-concurrency: { group: deploy, cancel-in-progress: false }
+concurrency: { group: deploy-containerd, cancel-in-progress: false }
 
 permissions: { contents: read, packages: read }
 

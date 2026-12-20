@@ -1,0 +1,180 @@
+name: deploy-kubernetes
+
+# Run from a release tag (e.g. v0.9.2) to deploy that release's image to a Kubernetes cluster, k3s or any other, behind
+# Traefik; from a branch it deploys latest. The runner has kubectl for the cluster and the label kubernetes.
+# See deploy/kubernetes and docs/installation/kubernetes-traefik.
+on:
+  workflow_dispatch:
+
+concurrency: { group: deploy-kubernetes, cancel-in-progress: false }
+
+permissions: { contents: read }
+
+jobs:
+  kubernetes:
+    runs-on: [self-hosted, kubernetes]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # Release images are tagged without the leading v: v0.1.0 is ghcr.io/context2/contextgw:0.1.0
+          version=latest
+          [ "$REF_TYPE" = tag ] && version="${REF_NAME#v}"
+          [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid version: $version"; exit 1; }
+          echo "Deploying $version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Cluster
+        run: |
+          kubectl get nodes
+          # The gateway's and OpenObserve's volumes need a default StorageClass (k3s has local-path)
+          kubectl get storageclass -o jsonpath='{range .items[*]}{.metadata.annotations.storageclass\.kubernetes\.io/is-default-class}{"\n"}{end}' | grep -qx true ||
+            { echo "::error::the cluster has no default StorageClass"; exit 1; }
+
+      - name: Traefik
+        env:
+          TRAEFIK_CHART_VERSION: ${{ vars.TRAEFIK_CHART_VERSION }}
+        run: |
+          # k3s ships Traefik. Any other cluster gets it from its Helm chart, which needs helm on the runner and a
+          # LoadBalancer or a node address that takes ports 80 and 443. An existing Traefik is left as it is.
+          if ! kubectl get ingressclass traefik >/dev/null 2>&1; then
+            command -v helm >/dev/null || { echo "::error::no Traefik in the cluster and no helm on the runner"; exit 1; }
+            helm repo add traefik https://traefik.github.io/charts
+            helm repo update
+            helm upgrade --install traefik traefik/traefik --namespace traefik --create-namespace \
+              ${TRAEFIK_CHART_VERSION:+--version "$TRAEFIK_CHART_VERSION"} --wait --timeout 5m
+          fi
+          kubectl get ingressclass traefik
+
+      - name: cert-manager
+        env:
+          CERT_MANAGER_VERSION: ${{ vars.CERT_MANAGER_VERSION }}
+        run: |
+          # Installed once, at CERT_MANAGER_VERSION or else the latest release; an installed one is left as it is
+          if ! kubectl get crd certificates.cert-manager.io >/dev/null 2>&1; then
+            version=${CERT_MANAGER_VERSION:-$(curl -fsSL https://api.github.com/repos/cert-manager/cert-manager/releases/latest | jq -r .tag_name)}
+            [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid cert-manager version: $version"; exit 1; }
+            kubectl apply -f "https://github.com/cert-manager/cert-manager/releases/download/$version/cert-manager.yaml"
+          fi
+          for d in cert-manager cert-manager-cainjector cert-manager-webhook; do
+            kubectl -n cert-manager rollout status "deploy/$d" --timeout=300s
+          done
+
+      - name: Render
+        env:
+          GATEWAY_HOST: ${{ vars.GATEWAY_HOST }}
+          OBSERVABILITY_HOST: ${{ vars.OBSERVABILITY_HOST }}
+          ENABLE_OBSERVABILITY: ${{ vars.ENABLE_OBSERVABILITY }}
+          KUBERNETES_GATEWAY_VALUES: ${{ vars.KUBERNETES_GATEWAY_VALUES }}
+          ACME_EMAIL: ${{ vars.ACME_EMAIL }}
+          ACME_SERVER: ${{ vars.ACME_SERVER }}
+        run: |
+          # A copy of deploy/ with your hosts, email, image tag and values in it; the checkout stays as it is
+          [ -n "$GATEWAY_HOST" ] || { echo "::error::set the GATEWAY_HOST repository variable"; exit 1; }
+          [ -n "$ACME_EMAIL" ] || { echo "::error::set the ACME_EMAIL repository variable"; exit 1; }
+          dir=$RUNNER_TEMP/deploy
+          rm -rf "$dir" && cp -R deploy "$dir"
+          sed -i "s/contextgw\.example\.com/$GATEWAY_HOST/g" "$dir/kubernetes/ingress.yaml" "$dir/kubernetes/values.yaml"
+          sed -i "s/newTag: .*/newTag: $VERSION/" "$dir/kubernetes/kustomization.yaml"
+          sed -i "s|you@example.com|$ACME_EMAIL|" "$dir/kubernetes/issuer.yaml"
+          [ -z "$ACME_SERVER" ] || sed -i "s|server: .*|server: $ACME_SERVER|" "$dir/kubernetes/issuer.yaml"
+          if [ -n "${KUBERNETES_GATEWAY_VALUES//[[:space:]]/}" ]; then printf '%s\n' "$KUBERNETES_GATEWAY_VALUES" > "$dir/kubernetes/values.yaml"; fi
+          if [ "$(printf '%s' "$ENABLE_OBSERVABILITY" | tr '[:upper:]' '[:lower:]')" = true ]; then
+            [ -n "$OBSERVABILITY_HOST" ] || { echo "::error::set the OBSERVABILITY_HOST repository variable"; exit 1; }
+            sed -i "s/obs\.example\.com/$OBSERVABILITY_HOST/g" "$dir/kubernetes/observability/ingress.yaml"
+            { echo "OVERLAY=$dir/kubernetes-observability"; echo "OBSERVABILITY=yes"; } >> "$GITHUB_ENV"
+          else
+            { echo "OVERLAY=$dir/kubernetes"; echo "OBSERVABILITY=no"; } >> "$GITHUB_ENV"
+          fi
+          echo "ISSUER=$dir/kubernetes/issuer.yaml" >> "$GITHUB_ENV"
+
+      - name: Issuer
+        run: kubectl apply -f "$ISSUER"
+
+      - name: Secrets
+        env:
+          DB_DSN: ${{ secrets.DB_DSN }}
+          IDP_CLIENT_ID: ${{ secrets.IDP_CLIENT_ID }}
+          IDP_CLIENT_SECRET: ${{ secrets.IDP_CLIENT_SECRET }}
+          BLOB_URL: ${{ secrets.BLOB_URL }}
+          BLOB_ACCESS_KEY: ${{ secrets.BLOB_ACCESS_KEY }}
+          BLOB_SECRET_KEY: ${{ secrets.BLOB_SECRET_KEY }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          [ -n "$DB_DSN" ] || { echo "::error::set the DB_DSN repository secret"; exit 1; }
+          kubectl create namespace contextgw --dry-run=client -o yaml | kubectl apply -f -
+          # Through a file that only this user can read, so no value shows in a process list
+          umask 077
+          env_file=$RUNNER_TEMP/contextgw.env
+          for name in DB_DSN IDP_CLIENT_ID IDP_CLIENT_SECRET BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY; do
+            if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
+          done > "$env_file"
+          kubectl -n contextgw create secret generic contextgw --from-env-file="$env_file" --dry-run=client -o yaml | kubectl apply -f -
+          rm -f "$env_file"
+          if [ -n "$GHCR_TOKEN" ]; then
+            kubectl -n contextgw create secret docker-registry ghcr-pull --docker-server=ghcr.io \
+              --docker-username="$GHCR_USER" --docker-password="$GHCR_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+          fi
+
+      - name: OpenObserve sign-in
+        if: ${{ env.OBSERVABILITY == 'yes' }}
+        env:
+          OBSERVABILITY_HOST: ${{ vars.OBSERVABILITY_HOST }}
+          GOOGLE_CHAT_WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+        run: |
+          # Made once; the password is posted to the chat space then, and never written to the log
+          out=$(deploy/kubernetes/create-secrets.sh)
+          case "$out" in
+            *"OpenObserve sign-in: "*)
+              login=${out##*"OpenObserve sign-in: "}
+              email=${login%% / *}
+              password=${login#* / }
+              echo "::add-mask::$password"
+              if [ -n "$GOOGLE_CHAT_WEBHOOK" ]; then
+                jq -n --arg url "https://$OBSERVABILITY_HOST" --arg email "$email" --arg password "$password" \
+                  '{text: ("OpenObserve is running for Context Gateway.\nURL: " + $url + "\nEmail: " + $email + "\nPassword: " + $password)}' |
+                  curl -sS --fail --max-time 20 -H 'Content-Type: application/json; charset=UTF-8' -d @- "$GOOGLE_CHAT_WEBHOOK" >/dev/null ||
+                  echo "::warning::the sign-in could not be posted to GOOGLE_CHAT_WEBHOOK; read it from the openobserve Secret"
+              else
+                echo "::warning::GOOGLE_CHAT_WEBHOOK is not set, so the sign-in was not sent; read it from the openobserve Secret"
+              fi
+              ;;
+            *) echo "$out" ;;
+          esac
+
+      - name: Apply
+        run: kubectl apply -k "$OVERLAY"
+
+      - name: Stop OpenObserve
+        if: ${{ env.OBSERVABILITY != 'yes' }}
+        run: |
+          # Off: the gateway above went out without OTLP_ENDPOINT; the pod stops and its address goes, and the data stays
+          if kubectl -n contextgw get statefulset openobserve >/dev/null 2>&1; then
+            kubectl -n contextgw scale statefulset/openobserve --replicas=0
+          fi
+          kubectl -n contextgw delete ingress openobserve --ignore-not-found
+
+      - name: Rollout
+        run: kubectl -n contextgw rollout status deploy/contextgw --timeout=15m
+
+      - name: Health
+        env:
+          GATEWAY_HOST: ${{ vars.GATEWAY_HOST }}
+        run: |
+          # The certificate can take a few minutes the first time: a failure here is a warning, since the rollout passed
+          kubectl -n contextgw wait certificate/contextgw-tls --for=condition=Ready --timeout=300s ||
+            echo "::warning::the certificate is not ready yet: check the DNS record for $GATEWAY_HOST and 'kubectl -n contextgw describe certificate'"
+          for _ in $(seq 30); do
+            if curl -fsS --max-time 10 "https://$GATEWAY_HOST/cx/v1/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::warning::https://$GATEWAY_HOST/cx/v1/health did not answer"
+
+      - name: Roll back
+        if: ${{ failure() }}
+        run: kubectl -n contextgw rollout undo deploy/contextgw || true
