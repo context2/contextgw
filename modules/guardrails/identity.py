@@ -241,18 +241,6 @@ def _used(reg, jti: str, entry: dict, client: str | None) -> None:
             reg.update(jti, last_used_at=now, last_used_from=client or entry.get("last_used_from"))
 
 
-def claims_of(token: str, cfg: Config) -> dict:
-    """The identity a token carries, for the console's sign-in: from the registry for `cx_` tokens, else the JWT's."""
-    reg = registry(cfg)
-    found = reg.by_hash(hashlib.sha256(token.encode()).hexdigest()) if reg and token.startswith(PREFIX) else None
-    if found is None:
-        return jwt.decode(token, options={"verify_signature": False})
-    jti, entry = found
-    return {"sub": entry["subject"], "groups": entry["groups"], "jti": jti, "exp": entry["expires_at"],
-            **({"role": entry["role"]} if entry.get("role") else {}),
-            **({"act": {"sub": entry["act"]}} if entry["act"] else {})}
-
-
 # Development identity provider: a local RSA key and JWKS for offline use.
 
 def ensure_dev_keys(directory: str | Path) -> Path:

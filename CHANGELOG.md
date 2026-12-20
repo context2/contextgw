@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The containerd deploy runs OpenObserve beside the gateway when the `ENABLE_OBSERVABILITY` repository variable is `true`, wires the gateway to it, stops it when the variable is anything else, and posts its sign-in to the `GOOGLE_CHAT_WEBHOOK` secret when it starts.
 
+### Removed
+
+- The empty `postgres`, `valkey` and `otel` install extras: PostgreSQL, Valkey and OpenTelemetry are in the base install, so `pip install 'contextgw[postgres]'` and the others now warn that the extra does not exist. Install `contextgw` alone.
+
 ### Changed
 
 - Metrics go over OTLP to `telemetry.otlp_endpoint`, with the traces and audit events, instead of Prometheus. `/metrics`, `metrics.port` and the `prometheus-client` dependency are removed, and the series are named `contextgw.requests`, `contextgw.request.duration` and so on. The `metrics` extra now adds process series (CPU, memory, garbage collector). The bundled collector forwards a `metrics` pipeline.
