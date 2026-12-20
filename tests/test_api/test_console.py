@@ -5,6 +5,7 @@ import json
 import subprocess
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
@@ -311,7 +312,7 @@ def test_sources_never_show_credentials():
     feed = console._source({"type": "json", "url": "https://api.example.com/items?api_key=k3y&page=1"})
     assert feed == {"type": "json", "target": "https://api.example.com/items?page=1"}
     wiki = console._source({"type": "confluence", "base_url": "https://bot:pw@wiki.example.com", "space_key": "ENG"})
-    assert "pw" not in json.dumps(wiki) and "wiki.example.com" in wiki["target"]
+    assert "pw" not in json.dumps(wiki) and urlsplit(wiki["target"].split()[0]).hostname == "wiki.example.com"
 
 
 # Spaces and data sources managed from the console
