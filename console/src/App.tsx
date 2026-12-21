@@ -52,10 +52,10 @@ const PAGES: {
   { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe', needs: 'audit:read' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
-  { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'observe', needs: 'audit:read' },
   { id: 'marketplace', label: 'Plugins', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
   { id: 'models', label: 'Models', page: ModelsPage, group: 'system', needs: 'models:edit' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'system', needs: 'runtime:edit' },
+  { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'system', needs: 'audit:read' },
   { id: 'settings', label: 'Settings', page: Settings, group: 'settings', needs: 'me:view' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Clients' },

@@ -60,10 +60,10 @@ export default function IntelligencePage() {
   const u = usage.data;
 
   return (
-    <Page title="Intelligence" description="Decisions that route, classify, score and check context: how many were made, how sure they were, and what waits for a person.">
+    <Page title="Intelligence" description="Decisions made, how sure they were, and what awaits review.">
       {policies.error && <ErrorBlock error={policies.error} />}
       {policies.data && !enabled && (
-        <Alert color="gray" variant="light">Intelligence is off. Set <code>intelligence.enabled</code> in values.yaml to turn it on; retrieval works the same without it.</Alert>
+        <Alert color="gray" variant="light">Intelligence is off. Retrieval works the same without it.</Alert>
       )}
       {enabled && (
         <>
@@ -97,7 +97,7 @@ export default function IntelligencePage() {
             )}
           </Section>
 
-          <Section title="Needs review" description="Low-confidence suggestions and recommendations. Approving records agreement; nothing is moved, published or deleted by it.">
+          <Section title="Needs review" description="Low-confidence items for a person to decide.">
             {error && <ErrorBlock error={error} />}
             {reviews.data?.reviews.length === 0 && <Text size="sm" c="dimmed">Nothing is waiting.</Text>}
             <div className="table-wrap">
@@ -121,7 +121,7 @@ export default function IntelligencePage() {
             </div>
           </Section>
 
-          <Section title="Recent decisions" description="Ids, scores and outcomes only; the content asked about is never kept.">
+          <Section title="Recent decisions" description="Ids, scores and outcomes only.">
             {decisions.error && <ErrorBlock error={decisions.error} />}
             <div className="table-wrap">
               {decisions.data?.decisions.map((d) => (
@@ -139,7 +139,7 @@ export default function IntelligencePage() {
             </div>
           </Section>
 
-          <Section title="Policies" description={`Version ${policies.data?.policy_version}. Each change is saved as a new version.`}>
+          <Section title="Policies" description={`Version ${policies.data?.policy_version}. Each change is a new version.`}>
             <div className="table-wrap">
               {Object.entries(policies.data?.policies ?? {}).map(([name, p]) => (
                 <Group key={name} className="row-divided" px="md" py={10} justify="space-between">
