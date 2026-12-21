@@ -31,7 +31,7 @@ def make_context(cfg, **changes) -> Context:
         store.reset()
     else:
         with store.engine.begin() as conn:
-            conn.exec_driver_sql("TRUNCATE content, members, access")
+            conn.exec_driver_sql('TRUNCATE "CONTENT", "MEMBERS", "ACCESS"')
     sync(store, cfg, HashEmbedder())
     return Context(cfg, store, HashEmbedder())
 

@@ -36,7 +36,31 @@ Throttling and overload (408, 429 and 5xx) are retried with backoff. A provider 
 | Security signals | `risk` | An advisory risk level, and a flag for an agent that spreads across many spaces. It enforces nothing |
 | Lifecycle | `lifecycle` (admin) | Documents that look outdated, with the newer version if any. Recommendations only: nothing is archived without a person |
 
-Over MCP, callers get `discover`, `recommend`, `check_evidence` and `assess_risk`, only when intelligence is on. The REST binding also serves `GET decisions`, `usage` and `policies`, `PUT policies`, `POST policies/compare`, and `GET` and `POST review`.
+More decisions, all with the same limits:
+
+| Feature | Operation | What you get |
+|---|---|---|
+| Rerank | on `search` | The search order rearranged by the provider's rating; unchanged if it cannot rate. Off by default |
+| Query intent and complexity | `POST intent`, and inside `discover` | The intent, a complexity band and a plan (`top_k`, evidence check), so easy questions take the cheap path. Off by default |
+| Knowledge gaps | `GET gaps` (admin) | The terms of searches that found nothing, counted, as topics with no documentation. The query is never kept |
+| Contradictions | `POST contradictions` (admin) | Pairs of similar documents that disagree on a fact, queued for review |
+| Related terms | `POST expand` | Terms from content the caller may read that are worth adding to a search |
+| Token budget | `POST budget` | The most useful passages that fit a token budget |
+| Freshness | `POST freshness` | How current each document seems, from its text and dates |
+| Source trust | `GET trust` (admin) | How far each space's content can be relied on |
+| Sensitivity and owner | in `classify` and `ingest` | A suggested sensitivity level, space trust and owning team, and flags for email addresses, secrets and card numbers |
+| Next step | `route` (`kind: step`) | Which operation the caller may use fits the task best |
+| Tool-call check | `POST gate` | An advisory `pass`, `review`, `block` or `escalate`; anything but `pass` is queued for review |
+| Guard second opinion | `POST guard` | The guardrails' flags with a provider's opinion beside them. It can add a review and never clears what the rules flagged |
+| Memory curation | on automatic memory capture | The provider decides whether a message is worth remembering, in place of the rule. Off by default |
+| Personalization | `discover` with `personalize` | Passages ranked with the caller's own memories, only when asked. Off by default |
+| Judge | `POST judge` (admin) | Ratings for query and candidate pairs, and precision, recall and agreement against what people expected |
+| Consistency | `POST consistency` (admin) | How often the answer to one question changes across repeats, past the cache |
+| Policy tuning | `POST tune` (admin) | A suggested threshold from what people agreed with. A suggestion only |
+
+Approving a lifecycle recommendation with `apply: true` takes a snapshot of the space and then removes the document, so it can be rolled back. Nothing else acts on its own.
+
+Over MCP, callers get `discover`, `recommend`, `check_evidence`, `assess_risk`, `expand_query`, `next_step` and `check_action`, only when intelligence is on. The REST binding also serves `GET decisions`, `usage` and `policies`, `PUT policies`, `POST policies/compare`, and `GET` and `POST review`.
 
 ## Policies
 

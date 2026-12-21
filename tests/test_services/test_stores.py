@@ -216,7 +216,7 @@ def test_check_counts_the_rows_that_have_no_vector_and_repairs_them(store, needs
     embedder = HashEmbedder()
     assert store.check(embedder) == {"rows": 3, "embedded": 3, "missing": 0, "repaired": 0}
     with store.engine.begin() as conn:
-        conn.exec_driver_sql("UPDATE content SET embedding = NULL WHERE chunk_id IN ('c1', 'c3')")
+        conn.exec_driver_sql('UPDATE "CONTENT" SET "EMBEDDING" = NULL WHERE "CHUNK_ID" IN (\'c1\', \'c3\')')
     assert store.check(embedder) == {"rows": 3, "embedded": 1, "missing": 2, "repaired": 0}
     assert store.check(embedder, repair=True) == {"rows": 3, "embedded": 3, "missing": 0, "repaired": 2}
     vector = embedder.embed(["rotate credentials"])[0]
@@ -261,7 +261,7 @@ def test_vectors_too_wide_to_index_are_still_searched_exactly(cfg, needs_service
     store.upsert([chunk("c1", "d1", "a", "alpha"), chunk("c2", "d2", "a", "beta")], [wide, [0.0, 1.0] + [0.0] * 1999])
     assert ids(store.search("", wide, ["a"], PUBLIC, {}, 1)) == ["c1"]
     with store.engine.connect() as conn:
-        assert conn.exec_driver_sql("SELECT count(*) FROM pg_indexes WHERE indexname = 'content_embedding' "
+        assert conn.exec_driver_sql("SELECT count(*) FROM pg_indexes WHERE indexname = 'CONTENT_EMBEDDING' "
                                     "AND schemaname = current_schema()").scalar() == 0
 
 

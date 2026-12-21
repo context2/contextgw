@@ -10,7 +10,7 @@ from pathlib import Path
 from contextgw.core.config import Config
 from contextgw.core.model import ISO
 
-COLLECTIONS = ("POLICIES", "REVIEWS", "FINGERPRINTS", "RETRIEVALS")  # each one table INTELLIGENCE_<name> in PostgreSQL
+COLLECTIONS = ("POLICIES", "REVIEWS", "FINGERPRINTS", "RETRIEVALS", "GAPS")  # each its table INTELLIGENCE_<name>
 
 
 def now() -> str:
@@ -160,6 +160,7 @@ class DecisionStore:
         self.review_items = backend.load("REVIEWS")
         self.prints = backend.load("FINGERPRINTS")
         self.seen = backend.load("RETRIEVALS")
+        self.gap_items = backend.load("GAPS")
 
     @classmethod
     def open(cls, cfg: Config) -> "DecisionStore":
@@ -289,6 +290,27 @@ class DecisionStore:
                 entry["last"] = now()
                 changed[f"{space_id}/{doc}"] = entry
             self.backend.put("RETRIEVALS", changed)
+
+    # Knowledge gaps: the terms of searches that found nothing, counted; never the query itself
+
+    def note_gap(self, terms: list[str], spaces: list[str], keep: int) -> None:
+        key = " ".join(sorted(terms))
+        with self.lock:
+            gap = self.gap_items.setdefault(key, {"terms": sorted(terms), "count": 0, "spaces": [], "last": None})
+            gap["count"] += 1
+            gap["last"] = now()
+            gap["spaces"] = sorted(set(gap["spaces"]) | set(spaces))
+            dropped = []
+            if len(self.gap_items) > keep:
+                dropped = sorted(self.gap_items, key=lambda k: self.gap_items[k]["count"])[:len(self.gap_items) - keep]
+                for k in dropped:
+                    self.gap_items.pop(k)
+            self.backend.put("GAPS", {key: gap})
+            if dropped:
+                self.backend.drop("GAPS", dropped)
+
+    def gaps(self, limit: int) -> list[dict]:
+        return sorted(self.gap_items.values(), key=lambda g: -g["count"])[:limit]
 
     def retrieved(self, space_id: str, document_id: str) -> dict:
         return self.seen.get(f"{space_id}/{document_id}", {"count": 0, "last": None})

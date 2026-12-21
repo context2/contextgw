@@ -49,12 +49,30 @@ def rest_router(ctx: Context, P) -> APIRouter:
                   rq.PolicyCompare),
                  ("POST", "/intelligence/review", "intelligence_review", "intelligence_review", rq.ReviewAction),
                  ("POST", "/intelligence/lifecycle", "intelligence_lifecycle", "intelligence_lifecycle",
-                  rq.LifecycleRequest)):
+                  rq.LifecycleRequest),
+                 ("POST", "/intelligence/contradictions", "intelligence_contradictions",
+                  "intelligence_contradictions", rq.LifecycleRequest),
+                 ("POST", "/intelligence/intent", "intelligence_intent", "intelligence_intent", rq.IntentRequest),
+                 ("POST", "/intelligence/expand", "intelligence_expand", "intelligence_expand", rq.ExpandRequest),
+                 ("POST", "/intelligence/budget", "intelligence_budget", "intelligence_budget", rq.BudgetRequest),
+                 ("POST", "/intelligence/freshness", "intelligence_freshness", "intelligence_freshness",
+                  rq.FreshnessRequest),
+                 ("GET", "/intelligence/trust", "intelligence_trust", "intelligence_trust"),
+                 ("POST", "/intelligence/gate", "intelligence_gate", "intelligence_gate", rq.GateRequest),
+                 ("POST", "/intelligence/guard", "intelligence_guard", "intelligence_guard", rq.GuardRequest),
+                 ("POST", "/intelligence/judge", "intelligence_judge", "intelligence_judge", rq.JudgeRequest),
+                 ("POST", "/intelligence/consistency", "intelligence_consistency", "intelligence_consistency",
+                  rq.ConsistencyRequest),
+                 ("POST", "/intelligence/tune", "intelligence_tune", "intelligence_tune", rq.TuneRequest)):
         route(*spec)
 
     @api.get("/intelligence/decisions")
     def intelligence_decisions(p: P, req: Annotated[rq.DecisionQuery, Query()]):
         return ctx.intelligence_decisions(p, req)
+
+    @api.get("/intelligence/gaps")
+    def intelligence_gaps(p: P, req: Annotated[rq.GapQuery, Query()]):
+        return ctx.intelligence_gaps(p, req)
 
     @api.get("/intelligence/review")
     def intelligence_reviews(p: P, req: Annotated[rq.ReviewQuery, Query()]):

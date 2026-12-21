@@ -1,16 +1,23 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Intelligence beside retrieval: what each caller may see is decided first, the provider only ranks within it."""
+import json
+from collections import Counter
+
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.guardrails.content import guard
-from contextgw.guardrails.identity import is_admin
+from contextgw.guardrails.identity import is_admin, permits
+from contextgw.intelligence import heuristics as h
+from contextgw.intelligence import policy as pol
 from contextgw.intelligence.engine import Engine
+from contextgw.intelligence.insights import Insights
 
 
 class Intelligence:
     def __init__(self, ctx, engine: Engine | None = None):
         self.ctx = ctx
         self.engine = engine or Engine(ctx.cfg)
+        self.insights = Insights(self.engine)
 
     # Options the caller may use: always filtered before the provider sees any of them
 
@@ -35,6 +42,12 @@ class Intelligence:
             kinds = {c.get("type", "") for c in self.ctx.cfg.spaces[sid].connectors}
             out[sid] = f"{text} {' '.join(sorted(kinds))}".strip()
         return out
+
+    def _steps(self, p: Principal) -> dict[str, str]:
+        """What the caller may do next: operations their token allows, and writes only where they may write."""
+        writable = any(self.ctx._allows(p, sid, "write") for sid in self.ctx.cfg.spaces)
+        return {op: why for op, why in self.ctx.cfg.intelligence_steps.items()
+                if permits(p, op) and (writable or op not in ("ingest", "delete_document"))}
 
     def _affinity(self, p: Principal, query: str, spaces: list[str]) -> dict[str, float]:
         """Each space's share of a query's best keyword hits, from content the caller may read."""
@@ -80,11 +93,16 @@ class Intelligence:
         elif req.kind == "source":
             e.require("federation")
             options, kind = self._sources(p), "source_selection"
+        elif req.kind == "step":
+            e.require("agent_routing")
+            options, kind = self._steps(p), "agent_routing"
         else:
             e.require("context_discovery")
             options, kind = self._spaces(p), "context_routing"
         weights = self.ctx.cfg.intelligence_source_reliability if req.kind == "source" else None
         query = self._redact(req.query)
+        if req.kind == "step" and req.history:
+            query = f"{query}. Already done: {', '.join(req.history)}"
         signals = self._affinity(p, query, list(options)) if req.kind in ("space", "source") else None
         got = e.choose(kind, p, query, options, weights=weights, signals=signals)
         if req.kind == "space":
@@ -136,7 +154,8 @@ class Intelligence:
                 req.metadata[key] = value
         return {"decision_id": found["decision_id"], "category": got["category"],
                 "suggested_space": got["suggested_space"], "review_required": got["review_required"],
-                "duplicates": got["duplicates"], "stale": got["stale"]}
+                "duplicates": got["duplicates"], "stale": got["stale"], "flags": got["flags"],
+                **{k: got[k] for k in ("sensitivity", "suggested_trust", "team") if k in got}}
 
     def score(self, p: Principal, req: rq.ScoreRequest) -> dict:
         self.engine.require("retrieval_scoring")
@@ -160,17 +179,27 @@ class Intelligence:
             out["reason"] = ("no registered space matches this query" if routed["outcome"] == "no_match"
                              else "not sure where this belongs: pick a space from the candidates and call search")
             return out
-        found = self.ctx._search(p, rq.SearchRequest(query=req.query, spaces=routed["selected_spaces"], top_k=req.top_k,
+        plan, top_k = {}, req.top_k
+        if e.on("query_intent"):
+            try:
+                intent = self.insights.intent(p, self._redact(req.query))
+                plan = intent["result"]["plan"]
+                out["intent"] = {k: intent["result"][k] for k in ("intent", "band", "complexity", "plan")}
+                top_k = top_k or plan.get("top_k")
+            except ContextgwError:
+                plan = {}  # a decision that cannot be made never stops a search
+        found = self.ctx._search(p, rq.SearchRequest(query=req.query, spaces=routed["selected_spaces"], top_k=top_k,
                                                      token_budget=req.token_budget))
         results = found["results"]
         if results and e.on("retrieval_scoring"):
+            prefs = self._preferences(p, req) if req.personalize and e.on("personalization") else []
             scored = e.score(p, req.query, [{"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}
-                                            for r in results])
+                                            for r in results], preferences=prefs)
             keep = set(scored["result"]["kept"])
             out["relevance"] = {"decision_id": scored["decision_id"], "dropped": scored["result"]["dropped"],
                                 "outcome": scored["policy"]["outcome"]}
             results = [r for r in results if r["chunk_id"] in keep] or results
-        if results and e.on("evidence_validation"):
+        if results and e.on("evidence_validation") and plan.get("evidence", True):
             checked = e.evaluate(p, req.query, [{"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}
                                                 for r in results])
             out["evidence"] = {k: checked["result"][k] for k in ("evidence_sufficient", "conflict_detected",
@@ -178,6 +207,108 @@ class Intelligence:
             out["evidence"]["decision_id"] = checked["decision_id"]
         out["results"], out["usage"] = results, found["usage"]
         return out
+
+    def _preferences(self, p: Principal, req: rq.DiscoverRequest) -> list[str]:
+        """What the caller's own memories say, redacted: only the caller's, and only when asked for."""
+        kept = self.ctx._results(self.ctx.memories.hits(p, req.query, 5), None)["results"]
+        return [self._redact(r["content"]) for r in kept]
+
+    def intent(self, p: Principal, req: rq.IntentRequest) -> dict:
+        return self.insights.intent(p, self._redact(req.query))
+
+    def expand(self, p: Principal, req: rq.ExpandRequest) -> dict:
+        """Terms worth adding to a search, taken only from content the caller may read."""
+        query = self._redact(req.query)
+        spaces = self.ctx._scope(p, req.spaces)
+        hits = self.ctx.store.search(query, None, spaces, self.ctx.grants(p), {},
+                                     self.ctx.cfg.intelligence_affinity_hits) if spaces else []
+        asked = set(h.words(query))
+        seen = Counter(t for chunk, _ in hits for t in set(chunk.metadata.get("keywords") or []) if t not in asked)
+        signals = {t: n / len(hits) for t, n in seen.most_common(self.ctx.cfg.intelligence_expand_terms)}
+        return self.insights.expand(p, query, signals)
+
+    def budget(self, p: Principal, req: rq.BudgetRequest) -> dict:
+        return self.insights.budget(p, self._redact(req.query), self._candidates(p, req), req.token_budget)
+
+    def freshness(self, p: Principal, req: rq.FreshnessRequest) -> dict:
+        docs = []
+        for doc in dict.fromkeys(req.document_ids):
+            chunks = self.ctx.store.chunks(self.ctx.readable(p), self.ctx.grants(p), document_id=doc)
+            if not chunks:
+                raise ContextgwError("not_found", f"document '{doc}' not found")
+            body = "\n".join(c.text for c in chunks[:self.ctx.cfg.intelligence_document_passages])
+            docs.append({"id": doc, "updated": chunks[0].metadata.get("last_updated"),
+                         "text": self._redact(body, chunks[0].space_id)})
+        return self.insights.freshness(p, docs)
+
+    def trust(self, p: Principal) -> dict:
+        self.ctx.require_admin(p)
+        spaces = [{"space_id": sid, "text": " ".join([s.name, s.description, *s.topics]), "trust": s.trust,
+                   "documents": self.ctx.store.stats(sid, self.ctx.grants(p))[0]}
+                  for sid, s in self.ctx.cfg.spaces.items()]
+        return self.insights.trust(p, spaces)
+
+    def gate(self, p: Principal, req: rq.GateRequest) -> dict:
+        return self.insights.gate(p, req.tool, self._redact(json.dumps(req.arguments, default=str)))
+
+    def guard(self, p: Principal, req: rq.GuardRequest) -> dict:
+        chain = self.ctx.chain(req.space) if req.space in self.ctx.cfg.spaces else self.ctx.guardrails
+        text, flags = guard(req.text, chain)
+        return self.insights.opinion(p, text, list(flags))
+
+    def judge(self, p: Principal, req: rq.JudgeRequest) -> dict:
+        self.ctx.require_admin(p)
+        cases = [{"query": c.query, "expected": c.expected,
+                  "candidates": self._candidates(p, rq.ScoreRequest(query=c.query, candidates=c.candidates,
+                                                                    document_ids=c.document_ids))} for c in req.cases]
+        return self.insights.judge(p, cases)
+
+    def consistency(self, p: Principal, req: rq.ConsistencyRequest) -> dict:
+        self.ctx.require_admin(p)
+        agents = req.kind == "agent"
+        return self.insights.consistency(p, "agent_routing" if agents else "context_routing", self._redact(req.query),
+                                         self._agents(p) if agents else self._spaces(p), req.runs)
+
+    def tune(self, p: Principal, req: rq.TuneRequest) -> dict:
+        self.ctx.require_admin(p)
+        if req.decision_type not in pol.DEFAULTS:
+            raise ContextgwError("invalid_request", f"unknown decision type '{req.decision_type}'")
+        return self.insights.tune(p, req.decision_type)
+
+    def gaps(self, p: Principal, req: rq.GapQuery) -> dict:
+        self.ctx.require_admin(p)
+        self.engine.require("knowledge_gaps")
+        return {"gaps": self.engine.store.gaps(req.limit)}
+
+    def rerank(self, p: Principal, query: str, hits: list) -> list:
+        """The search order, rearranged by the provider's rating of each passage; unchanged if it cannot rate."""
+        e = self.engine
+        if not e.on("rerank") or len(hits) < 2:
+            return hits
+        batch = hits[:e.limit]
+        try:
+            got = e.score(p, query, [{"id": c.chunk_id, "text": self._redact(c.text, c.space_id)} for c, _ in batch],
+                          feature="rerank")
+        except ContextgwError:
+            return hits
+        if got["metadata"]["fallback"]:
+            return hits
+        rated = {s["id"]: s["score"] for s in got["result"]["scores"]}
+        top = max(score for _, score in batch) or 1.0
+        weight = self.ctx.cfg.intelligence_rerank_weight
+        blended = [(c, (weight * rated.get(c.chunk_id, 0.0) + (1 - weight) * (score / top)) * top)
+                   for c, score in batch]
+        return sorted(blended, key=lambda hit: -hit[1]) + list(hits[len(batch):])
+
+    def worth(self, p: Principal, text: str) -> bool:
+        """Whether a message is worth keeping as a memory: the provider's view when curation is on, else the rule."""
+        from contextgw.providers.memory import worth
+        if not self.engine.on("memory_curation"):
+            return worth(text)
+        try:
+            return self.insights.curate(p, self._redact(text))
+        except ContextgwError:
+            return worth(text)
 
     # Administration
 
@@ -211,39 +342,67 @@ class Intelligence:
         return {"reviews": self.engine.store.reviews(req.status)}
 
     def review(self, p: Principal, req: rq.ReviewAction) -> dict:
-        """Approving records a person's agreement; it never publishes, moves or deletes anything by itself."""
+        """Approving records a person's agreement. Only `apply` on a lifecycle item acts, after a snapshot."""
         self.ctx.require_admin(p)
+        pending = self.engine.store.review_items.get(req.review_id)
+        if not pending or pending["status"] != "pending":
+            raise ContextgwError("not_found", f"no pending review '{req.review_id}'")
+        applied = None
+        if req.apply:
+            if req.action != "approve" or pending["decision_type"] != "lifecycle":
+                raise ContextgwError("invalid_request", "only an approved lifecycle recommendation can be applied")
+            applied = self._archive(p, pending["subject"])
         item = self.engine.store.resolve(req.review_id, "approved" if req.action == "approve" else "rejected",
                                          p.agent, req.note)
-        if item is None:
-            raise ContextgwError("not_found", f"no pending review '{req.review_id}'")
-        return item
+        return {**item, **({"applied": applied} if applied else {})}
 
-    def lifecycle(self, p: Principal, req: rq.LifecycleRequest) -> dict:
-        self.ctx.require_admin(p)
-        self.engine.require("lifecycle")
-        if req.space_id:
-            self.ctx.space(p, req.space_id)
+    def _archive(self, p: Principal, subject: str) -> dict:
+        """Snapshot the space so the document can be rolled back to, then remove it."""
+        space_id, document_id = subject.split("/", 1)
+        label = f"before removing {document_id}"
+        self.ctx.admin_versions(p, {"space_id": space_id, "action": "snapshot", "label": label})
+        self.ctx.delete_document(p, {"document_id": document_id})
+        return {"snapshot": label, "removed": subject}
+
+    def _documents(self, p: Principal, space_id: str | None, limit: int) -> list[dict]:
+        """Documents of one space or all, as text the provider may see; an admin's read, so unscoped."""
+        if space_id:
+            self.ctx.space(p, space_id)
         docs: dict[tuple[str, str], dict] = {}
-        for sid in [req.space_id] if req.space_id else list(self.ctx.cfg.spaces):
+        passages = self.ctx.cfg.intelligence_document_passages
+        for sid in [space_id] if space_id else list(self.ctx.cfg.spaces):
             for c in self.ctx.store.chunks([sid], self.ctx.grants(p)):
                 d = docs.setdefault((sid, c.document_id), {
                     "space_id": sid, "document_id": c.document_id, "text": "", "n": 0,
                     "title": (c.metadata.get("heading_path") or [None])[0], "updated": c.metadata.get("last_updated")})
-                if d["n"] < self.ctx.cfg.intelligence_document_passages:
+                if d["n"] < passages:
                     d["text"] += self._redact(c.text, sid) + "\n"
                     d["n"] += 1
-        return self.engine.lifecycle(p, list(docs.values())[:req.limit])
+        return list(docs.values())[:limit]
 
-    def retrieved(self, results: list[dict]) -> None:
-        """Count which documents searches return, so rarely used ones can be found."""
-        if not self.engine.enabled:
+    def lifecycle(self, p: Principal, req: rq.LifecycleRequest) -> dict:
+        self.ctx.require_admin(p)
+        self.engine.require("lifecycle")
+        return self.engine.lifecycle(p, self._documents(p, req.space_id, req.limit))
+
+    def contradictions(self, p: Principal, req: rq.LifecycleRequest) -> dict:
+        self.ctx.require_admin(p)
+        return self.insights.contradictions(p, self._documents(p, req.space_id, req.limit))
+
+    def retrieved(self, query: str, spaces: list[str], results: list[dict]) -> None:
+        """Count which documents searches return, and note the searches that found none."""
+        e = self.engine
+        if not e.enabled:
             return
         by_space: dict[str, set[str]] = {}
         for r in results:
             by_space.setdefault(r["space_id"], set()).add(r["document_id"])
         for sid, docs in by_space.items():
-            self.engine.store.note_retrieved(sid, docs)
+            e.store.note_retrieved(sid, docs)
+        if not results and e.on("knowledge_gaps"):  # only a few of its terms are kept, never the query itself
+            terms = [t for t, _ in Counter(h.words(query)).most_common(self.ctx.cfg.intelligence_gap_terms)]
+            if terms:
+                e.store.note_gap(terms, spaces, self.ctx.cfg.intelligence_gap_keep)
 
     def forget(self, space_id: str, document_id: str) -> None:
         if self.engine.enabled:

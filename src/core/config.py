@@ -13,7 +13,10 @@ Spec = str | dict | None  # plugin name, or {"type": name, **options}
 UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
 GUARDRAILS = ("secrets-redaction", *UNTRUSTED)  # the gateway's chain when the file sets none
 INTELLIGENCE_FEATURES = ("context_discovery", "document_classification", "retrieval_scoring", "evidence_validation",
-                         "agent_routing", "security_assessment", "lifecycle", "federation")
+                         "agent_routing", "security_assessment", "lifecycle", "federation", "knowledge_gaps",
+                         "contradictions", "query_expansion", "content_budget", "freshness", "source_trust",
+                         "tool_gate", "guard_opinion", "judge", "consistency", "tuning")
+INTELLIGENCE_OPT_IN = ("rerank", "query_intent", "memory_curation", "personalization")  # a provider call per request
 INTELLIGENCE_FALLBACKS = ("manual_selection", "human_review", "return_unfiltered_candidates", "all_sources", "abstain",
                           "require_approval", "deny_sensitive_operation", "none")
 # Example starting values for each decision type, to be calibrated on labelled data before they are relied on.
@@ -26,6 +29,35 @@ INTELLIGENCE_POLICIES = {
     "source_selection": {"threshold": 0.60, "fallback": "all_sources", "minimum_score": 0.25},
     "security_assessment": {"threshold": 0.70, "fallback": "deny_sensitive_operation"},
     "lifecycle": {"threshold": 0.80, "fallback": "human_review"},
+    "query_intent": {"threshold": 0.50, "fallback": "none"},
+    "query_expansion": {"threshold": 0.50, "fallback": "none"},
+    "freshness": {"threshold": 0.0, "fallback": "none"},
+    "source_trust": {"threshold": 0.0, "fallback": "none"},
+    "tool_gate": {"threshold": 0.80, "fallback": "require_approval"},
+    "guard_opinion": {"threshold": 0.70, "fallback": "human_review"},
+    "memory_curation": {"threshold": 0.60, "fallback": "none"},
+    "contradiction": {"threshold": 0.50, "fallback": "human_review"},
+    "judge": {"threshold": 0.50, "fallback": "none"},
+    "consistency": {"threshold": 0.0, "fallback": "none"},
+}
+INTELLIGENCE_INTENTS = {  # what a query is after, each with words that describe it
+    "lookup": "find a specific fact name number or setting",
+    "how-to": "steps to do install configure or fix something",
+    "troubleshoot": "diagnose why something fails errors broken",
+    "compare": "differences between options versus which is better",
+    "overview": "a broad summary or explanation of a topic",
+}
+INTELLIGENCE_STEPS = {  # what an agent may do next, each with what it is for
+    "ask": "answer a question from internal knowledge with citations",
+    "search": "look for passages about a topic",
+    "fetch_document": "read one document in full",
+    "get_related": "widen a hit with related chunks and documents",
+    "graph": "browse which spaces and documents exist",
+    "list_tables": "see which tables can be queried",
+    "query_table": "get exact numbers counts and totals",
+    "recall": "remember what the user said before",
+    "remember": "keep a fact or preference the user stated",
+    "ingest": "add a document to a space",
 }
 INTELLIGENCE_CATEGORIES = {  # the kinds of document a suggestion may name, each with words that describe it
     "runbook": "step by step procedure deploy rollback restart incident on-call operate production",
@@ -139,6 +171,36 @@ class Config:
     intelligence_rules_none_weight: float = 0.1  # rules: weight of "none of these" against a full match of one option
     intelligence_rules_sharpness: float = 2.0  # rules: exponent that widens the gap between a best match and the rest
     intelligence_affinity_hits: int = 20  # rules: top keyword hits across spaces that show where a query belongs
+    intelligence_intents: dict = field(default_factory=lambda: dict(INTELLIGENCE_INTENTS))  # intent -> words
+    intelligence_complexity_levels: list = field(default_factory=lambda: [
+        "a single fact or lookup", "some synthesis across a few passages", "reasoning across many documents"])
+    intelligence_complexity_bands: list = field(default_factory=lambda: [0.7, 1.5])  # score cutoffs: simple | moderate
+    intelligence_plans: dict = field(default_factory=lambda: {
+        "simple": {"top_k": 3, "evidence": False}, "moderate": {"top_k": 5, "evidence": True},
+        "complex": {"top_k": 10, "evidence": True}})  # band -> how discover searches
+    intelligence_words_per_level: int = 8  # rules: query words that add one level of complexity
+    intelligence_rerank_weight: float = 0.7  # weight (0 to 1) of the provider's score against the search score
+    intelligence_gap_terms: int = 6  # terms kept of a search that found nothing, never the whole query
+    intelligence_gap_keep: int = 500  # gaps kept; the least asked are dropped
+    intelligence_expand_terms: int = 20  # candidate terms considered for a query expansion
+    intelligence_chars_per_token: int = 4  # estimate used to fit passages in a token budget
+    intelligence_freshness_levels: list = field(default_factory=lambda: ["outdated", "somewhat dated", "current"])
+    intelligence_trust_levels: dict = field(default_factory=lambda: {"internal": 1.0, "external": 0.6, "public": 0.3})
+    intelligence_trust_criteria: list = field(default_factory=lambda: [
+        "unclear origin and not reviewed", "some signs of review", "clearly maintained by its owners"])
+    intelligence_sensitivity_levels: dict = field(default_factory=lambda: {
+        "public": "safe to share anywhere", "internal": "for the organisation only",
+        "confidential": "restricted to named people"})  # least to most sensitive
+    intelligence_sensitivity_trust: dict = field(default_factory=lambda: {
+        "public": "public", "internal": "internal", "confidential": "internal"})  # level -> suggested space trust
+    intelligence_teams: dict = field(default_factory=dict)  # owning team -> words that describe it; empty is off
+    intelligence_gate_actions: dict = field(default_factory=lambda: {
+        "pass": "low risk, go ahead", "review": "a person should look first", "block": "must not run",
+        "escalate": "needs a security owner"})  # least to most severe
+    intelligence_consistency_runs: int = 5  # most times one question is asked to measure how often its answer flips
+    intelligence_steps: dict = field(default_factory=lambda: dict(INTELLIGENCE_STEPS))  # operation -> its purpose
+    intelligence_tune_min_reviews: int = 10  # reviewed decisions needed before a threshold is suggested
+    intelligence_tune_precision: float = 0.95  # share of accepted suggestions that people agreed with, to aim for
     intelligence_cache_size: int = 2000  # provider answers kept for reuse
     intelligence_flag_threshold: float = 0.5  # a yes/no signal at or above this is reported as present
     intelligence_risk_memory: int = 200  # spaces remembered per agent for the spread check
@@ -175,7 +237,12 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                             "rules_none_weight rules_sharpness affinity_hits document_passages "
                             "duplicate_threshold superseded_similarity categories cache_size flag_threshold "
                             "risk_memory risk_scores lifecycle_weights rare_retrievals compare_window "
-                            "decisions_keep confidence_buckets fingerprint_size shingle_words",
+                            "decisions_keep confidence_buckets fingerprint_size shingle_words intents "
+                            "complexity_levels "
+                            "complexity_bands plans words_per_level rerank_weight gap_terms gap_keep expand_terms "
+                            "chars_per_token freshness_levels trust_levels trust_criteria sensitivity_levels "
+                            "sensitivity_trust teams gate_actions consistency_runs steps tune_min_reviews "
+                            "tune_precision",
             "": "policy"}
 
 
@@ -315,7 +382,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
     cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
     for key in ("cache_ttl", "snippet_chars", "max_candidates", "risk_window", "risk_spread", "document_passages",
                 "cache_size", "affinity_hits", "risk_memory", "rare_retrievals", "compare_window", "decisions_keep",
-                "confidence_buckets", "fingerprint_size", "shingle_words"):
+                "confidence_buckets", "fingerprint_size", "shingle_words", "words_per_level", "gap_terms", "gap_keep",
+                "expand_terms", "chars_per_token", "consistency_runs", "tune_min_reviews"):
         value = int(getattr(cfg, f"intelligence_{key}"))
         if value < 0 or (value == 0 and key not in ("cache_ttl", "rare_retrievals")):
             raise ValueError(f"intelligence.{key} must be above 0, not {value!r}")

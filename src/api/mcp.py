@@ -31,7 +31,8 @@ WRITES = {"ingest", "delete_document"}
 ADMIN = {"test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space",
          "update_source"}
 
-INTELLIGENCE = {"discover", "recommend", "check_evidence", "assess_risk"}  # offered only with intelligence on
+INTELLIGENCE = {"discover", "recommend", "check_evidence", "assess_risk", "expand_query", "next_step",
+                "check_action"}  # offered only with intelligence on
 
 READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}
 
@@ -238,6 +239,28 @@ def build_mcp(ctx: Context) -> FastMCP:
         "signals. It grants and denies nothing; your token and the space grants decide access."))
     def assess_risk(text: Annotated[str, Field(description="A request or content you are unsure about")]) -> dict:
         return call("intelligence_risk", text=text)
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use when a search found little or nothing: returns related terms from content you may read, each with a "
+        "score. Then call search again with the best terms added to your query."))
+    def expand_query(query: Annotated[str, Field(description="The query that found too little")]) -> dict:
+        return call("intelligence_expand", query=query)
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use when unsure what to do next on a task: returns which of the operations you may use fits best, with a "
+        "confidence and fallbacks. Then call the one it names."))
+    def next_step(task: Annotated[str, Field(description="What you are trying to get done")],
+                  done: Annotated[list[str] | None, Field(description="Operations you already called")] = None
+                  ) -> dict:
+        return call("intelligence_route", query=task, kind="step", history=done or [])
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use before running a tool that changes or deletes something: returns an advisory pass, review, block or "
+        "escalate for that call. It blocks nothing itself; if not pass, ask the user before you call the tool."))
+    def check_action(tool_name: Annotated[str, Field(description="The tool you are about to call")],
+                     arguments: Annotated[dict | None, Field(description="The arguments you would send")] = None
+                     ) -> dict:
+        return call("intelligence_gate", tool=tool_name, arguments=arguments or {})
 
     if ctx.cfg.console_enabled:  # creating spaces and connecting sources, as the console does
         from contextgw.extensions.console_spaces import mcp_tools
