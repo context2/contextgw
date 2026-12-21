@@ -220,7 +220,7 @@ export function ErrorBlock({ error }: { error: string }) {
 interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 
 export function ListShell(props: {
-  state: ListState; search: string; onSearch: (value: string) => void; placeholder: string; empty: EmptyState;
+  state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
   toolbar?: ReactNode; children: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
@@ -233,8 +233,10 @@ export function ListShell(props: {
     <div className="list-box">
       {(loading || error || count > 0) && (
         <div className="toolbar">
-          <TextInput leftSection={<Search size={14} />} placeholder={props.placeholder} value={props.search}
-            aria-label={props.placeholder} onChange={(e) => props.onSearch(e.currentTarget.value)} w={280} maw="100%" />
+          {props.onSearch && (
+            <TextInput leftSection={<Search size={14} />} placeholder={props.placeholder} value={props.search}
+              aria-label={props.placeholder} onChange={(e) => props.onSearch?.(e.currentTarget.value)} w={280} maw="100%" />
+          )}
           {props.toolbar}
         </div>
       )}

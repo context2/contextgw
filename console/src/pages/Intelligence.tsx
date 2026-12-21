@@ -253,7 +253,6 @@ export default function IntelligencePage() {
 
       {enabled && tab === 'decisions' && (
         <ListShell state={{ loading: !decisions.data && !decisions.error, error: decisions.error ?? undefined, count: recent.length, filtered: decisionList.filtered.length }}
-          search={decisionList.search} onSearch={decisionList.setSearch} placeholder="Search agents, decisions and choices"
           empty={{ art: 'audit', title: 'No decisions yet', description: 'Ids, scores and outcomes appear here. Questions and passages are never stored.' }}
           toolbar={(
             <>
