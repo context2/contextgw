@@ -75,13 +75,18 @@ export default function IntelligencePage() {
   const [find, setFind] = useState('');
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
   const [kindFilter, setKindFilter] = useState<string[]>([]);
+  const [outcomeFilter, setOutcomeFilter] = useState<string[]>([]);
+  const [decAgents, setDecAgents] = useState<string[]>([]);
+  const [decKinds, setDecKinds] = useState<string[]>([]);
   const u = usage.data;
   const waiting = reviews.data?.reviews ?? [];
   const recent = decisions.data?.decisions ?? [];
   const none = !!u && u.decisions === 0;
 
-  const decisionList = useListing(recent, {
-    search: (d) => [d.decision_type, d.agent], sorts: { at: (d) => d.at, confidence: (d) => d.result.confidence ?? 0 }, sort: ['at', 'desc'],
+  const pickedDecisions = recent.filter((d) => (outcomeFilter.length === 0 || outcomeFilter.includes(d.policy.outcome))
+    && (decAgents.length === 0 || decAgents.includes(d.agent)) && (decKinds.length === 0 || decKinds.includes(d.decision_type)));
+  const decisionList = useListing(pickedDecisions, {
+    search: (d) => [d.decision_type, d.agent, String(d.result.selected ?? '')], sorts: { at: (d) => d.at, confidence: (d) => d.result.confidence ?? 0 }, sort: ['at', 'desc'],
   });
   const kindRows = Object.entries(u?.by_type ?? {}).sort((a, b) => b[1].decisions - a[1].decisions);
   const agentRows = Object.entries(u?.by_agent ?? {}).sort((a, b) => b[1].decisions - a[1].decisions);
@@ -247,14 +252,21 @@ export default function IntelligencePage() {
       )}
 
       {enabled && tab === 'decisions' && (
-        <>
-          <Section title="Recent decisions" description="Ids, scores and outcomes only. Questions and passages are never stored.">
-            {decisions.error && <ErrorBlock error={decisions.error} />}
-            {!decisions.data && !decisions.error ? <Loading compact /> : recent.length === 0
-              ? empty('No decisions yet', 'Ids, scores and outcomes appear here.')
-              : <DataTable label="Recent decisions" columns={decisionColumns} rows={recent} listing={decisionList} rowKey={(d) => d.decision_id} />}
-          </Section>
-        </>
+        <ListShell state={{ loading: !decisions.data && !decisions.error, error: decisions.error ?? undefined, count: recent.length, filtered: decisionList.filtered.length }}
+          search={decisionList.search} onSearch={decisionList.setSearch} placeholder="Search agents, decisions and choices"
+          empty={{ art: 'audit', title: 'No decisions yet', description: 'Ids, scores and outcomes appear here. Questions and passages are never stored.' }}
+          toolbar={(
+            <>
+              <Filter label="Outcome" options={['accepted', 'review', 'fallback'].map((o) => ({ value: o, label: label(o) }))} value={outcomeFilter}
+                onChange={(v) => { setOutcomeFilter(v); decisionList.setPage(1); }} />
+              <Filter label="Agent" options={[...new Set(recent.map((d) => d.agent))].sort()} value={decAgents}
+                onChange={(v) => { setDecAgents(v); decisionList.setPage(1); }} />
+              <Filter label="Decision" options={[...new Set(recent.map((d) => d.decision_type))].sort().map((k) => ({ value: k, label: label(k) }))} value={decKinds}
+                onChange={(v) => { setDecKinds(v); decisionList.setPage(1); }} />
+            </>
+          )}>
+          <DataTable label="Recent decisions" columns={decisionColumns} rows={pickedDecisions} listing={decisionList} rowKey={(d) => d.decision_id} />
+        </ListShell>
       )}
 
       {enabled && tab === 'usage' && (
