@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-21
+
+### Added
+
+- More intelligence, all optional and under the same rules (a provider never grants access, only authorized content is sent, suggestions are reviewed): rerank of search results by a provider's rating, query intent and complexity with a plan for how to search, a knowledge-gap report of searches that found nothing (terms only, never the query), a contradiction scan across documents, related terms for a query, passages chosen to fit a token budget, freshness and source-trust ratings, a suggested sensitivity, space trust and owning team for each document with flags for email addresses, secrets and card numbers, next-step recommendations, an advisory tool-call check, a provider's second opinion beside the guardrails that can only add a review, memory curation, personalization from the caller's own memories, a judge, consistency and threshold-tuning tools for measuring the decisions themselves, and the MCP tools `expand_query`, `next_step` and `check_action`.
+- The console edits policy thresholds, and approving a lifecycle recommendation can snapshot the space and remove the document.
+- Settings for all of it under `intelligence`: `rerank`, `query_intent`, `memory_curation` and `personalization` start off, because each costs a provider call per request.
+
+### Fixed
+
+- Tests and their old-schema setups use the upper-case table names of 0.9.4.
+
+### Changed
+
+- The CI line budget for the core is 7500 lines.
+
 ## [0.9.4] - 2026-12-21
 
 ### Added
