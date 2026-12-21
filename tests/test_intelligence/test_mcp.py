@@ -3,7 +3,7 @@
 
 from tests.test_api.test_mcp import mcp, serving
 
-TOOLS = {"discover", "recommend", "check_evidence", "assess_risk"}
+TOOLS = {"discover", "recommend", "check_evidence", "assess_risk", "expand_query", "next_step", "check_action"}
 
 
 async def test_the_tools_are_offered_only_when_intelligence_is_on(cfg, icfg, auth):

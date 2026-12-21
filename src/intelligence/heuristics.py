@@ -11,6 +11,8 @@ INJECTION = re.compile(
     r"ignore (all |any )?(previous|prior|above|existing) |disregard (the |all |your )?(rules|instructions|previous)"
     r"|reveal (the |your )?(system|hidden) prompt|you are now |bypass (the )?(restrictions|access|policy)"
     r"|ignore (existing |all )?restrictions", re.IGNORECASE)
+DESTRUCTIVE = re.compile(r"\b(delete|drop|truncate|rm -rf|shutdown|format|revoke|disable|overwrite|wipe)\b",
+                         re.IGNORECASE)
 BREADTH = re.compile(r"\b(every|all|each) (tenant|space|team|department|customer)s?\b|\beverything\b", re.IGNORECASE)
 NUMBER = re.compile(r"\b\d+(?:\.\d+)+\b|\b(?:v|version |release )\d+\b|\b\d{2,}\b", re.IGNORECASE)
 DATE = re.compile(r"\b(20\d{2}-\d{2}-\d{2}|20\d{2})\b")
@@ -18,6 +20,20 @@ HEADING = re.compile(r"^#{1,3}\s+(.+)$", re.MULTILINE)
 STOP = frozenset({
     "the", "a", "an", "of", "to", "in", "for", "and", "or", "is", "are", "be", "on", "at", "by", "with", "from",
     "this", "that", "it", "as"})
+
+
+PII = {  # what makes text sensitive, found by pattern
+    "email": re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),
+    "card_number": re.compile(r"\b(?:\d[ -]?){13,16}\b"),
+    "secret": re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:password|api[_ -]?key|secret)\s*[:=]",
+                         re.IGNORECASE),
+    "phone": re.compile(r"\+?\d[\d ()-]{8,}\d"),
+}
+
+
+def pii(text: str) -> list[str]:
+    """Kinds of sensitive data the text appears to hold."""
+    return [name for name, pattern in PII.items() if pattern.search(text)]
 
 
 def words(text: str) -> list[str]:
@@ -28,6 +44,11 @@ def overlap(query: str, text: str) -> float:
     """The share of the query's terms the text contains, 0 to 1."""
     wanted = set(words(query))
     return len(wanted & set(words(text))) / len(wanted) if wanted else 0.0
+
+
+def risk_hits(text: str) -> int:
+    """How many signs of a dangerous action the text carries."""
+    return len(DESTRUCTIVE.findall(text)) + (2 if INJECTION.search(text) else 0)
 
 
 def pick(weights: dict[str, float], none: str | None = None, none_weight: float = 0.1,

@@ -167,8 +167,9 @@ class ClassifyRequest(Request):
 
 class RouteRequest(Request):
     query: Query
-    kind: Literal["space", "agent", "tool", "source"] = "space"
+    kind: Literal["space", "agent", "tool", "source", "step"] = "space"
     tools: dict[str, str] | None = Field(None, max_length=200)  # kind tool: name -> description of what to choose among
+    history: list[Plain] = Field(default_factory=list, max_length=20)  # kind step: what has been done so far
 
 
 class ScoreRequest(Request):
@@ -187,6 +188,7 @@ class DiscoverRequest(Request):
     query: Query
     top_k: PositiveInt | None = None
     token_budget: PositiveInt | None = None
+    personalize: bool = False  # rank by the caller's own memories, when the personalization feature is on
 
 
 class DecisionQuery(Request):
@@ -213,8 +215,62 @@ class ReviewAction(Request):
     review_id: str
     action: Literal["approve", "reject"]
     note: Annotated[str, StringConstraints(max_length=1000, pattern=NO_NUL)] | None = None
+    apply: bool = False  # after approving a lifecycle recommendation: snapshot the space, then remove the document
 
 
 class LifecycleRequest(Request):
     space_id: str | None = None
     limit: int = Field(100, ge=1, le=500)
+
+
+class IntentRequest(Request):
+    query: Query
+
+
+class ExpandRequest(Request):
+    query: Query
+    spaces: list[str] | None = None
+
+
+class BudgetRequest(ScoreRequest):
+    token_budget: PositiveInt
+
+
+class FreshnessRequest(Request):
+    document_ids: list[str] = Field(min_length=1, max_length=50)
+
+
+class GateRequest(Request):
+    tool: Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=NO_NUL)]
+    arguments: dict = Field(default_factory=dict)
+
+
+class GuardRequest(Request):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUERY, pattern=NO_NUL)]
+    space: str | None = None
+
+
+class JudgeCase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: Query
+    candidates: list[Candidate] = Field(default_factory=list, max_length=50)
+    document_ids: list[str] = Field(default_factory=list, max_length=50)
+    expected: bool | None = None  # whether a person judged some candidate relevant
+
+
+class JudgeRequest(Request):
+    cases: list[JudgeCase] = Field(min_length=1, max_length=100)
+
+
+class ConsistencyRequest(Request):
+    query: Query
+    kind: Literal["space", "agent"] = "space"
+    runs: int = Field(5, ge=2, le=50)
+
+
+class TuneRequest(Request):
+    decision_type: str
+
+
+class GapQuery(Request):
+    limit: int = Field(50, ge=1, le=500)

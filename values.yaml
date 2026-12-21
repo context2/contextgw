@@ -141,6 +141,31 @@ intelligence:  # decisions beside retrieval; off by default, see the documentati
   compare_window: 5000  # recorded decisions replayed when two policy versions are compared
   decisions_keep: 20000  # decisions kept; older ones are trimmed
   confidence_buckets: 5  # bands in the confidence distribution
+  # features: {rerank: true}  # off by default, as each costs a provider call per request: rerank, query_intent,
+  #                           # memory_curation, personalization
+  intents: {lookup: find a specific fact name number or setting, how-to: steps to do install configure or fix something,
+            troubleshoot: diagnose why something fails errors broken, compare: differences between options versus,
+            overview: a broad summary or explanation of a topic}  # what a query is after, with words that describe it
+  complexity_levels: [a single fact or lookup, some synthesis across a few passages, reasoning across many documents]
+  complexity_bands: [0.7, 1.5]  # score cutoffs between simple, moderate and complex
+  plans: {simple: {top_k: 3, evidence: false}, moderate: {top_k: 5, evidence: true}, complex: {top_k: 10, evidence: true}}
+  words_per_level: 8  # rules: query words that add one level of complexity
+  rerank_weight: 0.7  # weight of the provider's rating against the search score when reranking
+  gap_terms: 6  # terms kept of a search that found nothing, never the query itself
+  gap_keep: 500  # gaps kept; the least asked are dropped
+  expand_terms: 20  # candidate terms considered for a query expansion
+  chars_per_token: 4  # estimate used to fit passages in a token budget
+  freshness_levels: [outdated, somewhat dated, current]
+  trust_levels: {internal: 1.0, external: 0.6, public: 0.3}  # rules: a space's trust setting -> its trust score
+  trust_criteria: [unclear origin and not reviewed, some signs of review, clearly maintained by its owners]
+  sensitivity_levels: {public: safe to share anywhere, internal: for the organisation only, confidential: restricted to named people}
+  sensitivity_trust: {public: public, internal: internal, confidential: internal}  # level -> suggested space trust
+  # teams: {platform: kubernetes deploy rollback, finance: budget payroll}  # suggest an owning team; unset is off
+  gate_actions: {pass: low risk go ahead, review: a person should look first, block: must not run, escalate: needs a security owner}
+  consistency_runs: 5  # most times one question is asked to measure how often its answer flips
+  steps: {ask: answer a question with citations, search: look for passages, fetch_document: read one document in full}
+  tune_min_reviews: 10  # reviewed decisions needed before a threshold is suggested
+  tune_precision: 0.95  # share of accepted suggestions people agreed with, to aim for
 
 llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table and the llm plugins
   upstream: env:LLM_UPSTREAM

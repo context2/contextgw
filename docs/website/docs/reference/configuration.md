@@ -199,6 +199,29 @@ Off by default; see [Intelligence](../administrator/intelligence.md). Every numb
 | `compare_window` | `5000` | Recorded decisions replayed when two policy versions are compared |
 | `decisions_keep` | `20000` | Decisions kept; older ones are trimmed |
 | `confidence_buckets` | `5` | Bands in the confidence distribution |
+| `intents` | five kinds | Intent (`lookup`, `how-to`, `troubleshoot`, `compare`, `overview`) to the words that describe it |
+| `complexity_levels` | three levels | The rubric a query's complexity is scored against |
+| `complexity_bands` | `[0.7, 1.5]` | Score cutoffs between `simple`, `moderate` and `complex` |
+| `plans` | see below | Per band: `top_k` and whether `discover` runs the evidence check |
+| `words_per_level` | `8` | Rules provider: query words that add one level of complexity |
+| `rerank_weight` | `0.7` | Weight (0 to 1) of the provider's rating against the search score when reranking |
+| `gap_terms` | `6` | Terms kept of a search that found nothing. The query itself is never kept |
+| `gap_keep` | `500` | Knowledge gaps kept; the least asked are dropped |
+| `expand_terms` | `20` | Candidate terms considered for a query expansion |
+| `chars_per_token` | `4` | Estimate used to fit passages in a token budget |
+| `freshness_levels` | `outdated, somewhat dated, current` | The rubric freshness is scored against |
+| `trust_levels` | `internal 1.0, external 0.6, public 0.3` | Rules provider: a space's `trust` setting to its trust score |
+| `trust_criteria` | three levels | The rubric source trust is scored against |
+| `sensitivity_levels` | `public`, `internal`, `confidential` | Least to most sensitive, each with words that describe it |
+| `sensitivity_trust` | public, internal, internal | Sensitivity level to the space `trust` to suggest |
+| `teams` | `{}` | Owning team to words that describe it. Empty turns team suggestions off |
+| `gate_actions` | `pass`, `review`, `block`, `escalate` | Least to most severe outcome of a tool-call check |
+| `consistency_runs` | `5` | Most times one question is asked to measure how often its answer flips |
+| `steps` | ten operations | Operation to what it is for, for next-step recommendations |
+| `tune_min_reviews` | `10` | Reviewed decisions needed before a threshold is suggested |
+| `tune_precision` | `0.95` | Share of accepted suggestions people agreed with, which a suggested threshold aims for |
+
+The `features` that start off, because each costs a provider call per request, are `rerank`, `query_intent`, `memory_curation` and `personalization`. The ones that start on besides the first eight are `knowledge_gaps`, `contradictions`, `query_expansion`, `content_budget`, `freshness`, `source_trust`, `tool_gate`, `guard_opinion`, `judge`, `consistency` and `tuning`. Default `plans`: `simple` `top_k` 3 without the evidence check, `moderate` 5 with it, `complex` 10 with it.
 
 Default `policies`: `context_routing` 0.85 then `manual_selection`; `document_classification` 0.90 then `human_review`; `retrieval_relevance` 0.60 and minimum score 0.75, then `return_unfiltered_candidates`; `evidence_validation` 0.70 then `abstain`; `agent_routing` 0.70 then `manual_selection`; `source_selection` 0.60 then `all_sources`; `security_assessment` 0.70 then `deny_sensitive_operation`; `lifecycle` 0.80 then `human_review`.
 

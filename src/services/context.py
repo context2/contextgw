@@ -39,7 +39,6 @@ from contextgw.guardrails.roles import normal
 from contextgw.models.llm import chat
 from contextgw.providers.agent_memory import Memories
 from contextgw.providers.cache import open_cache
-from contextgw.providers.memory import worth
 from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
@@ -330,7 +329,7 @@ class Context:
             recalled = self._results(self.memories.hits(p, question, 10 if budget else 5), budget or None)
         if options.remember:  # after recall, so the new message is not handed back as a memory
             self.remember(p, {"messages": asked[-1]})
-        elif self.cfg.memory_capture == "auto" and worth(asked[-1]):
+        elif self.cfg.memory_capture == "auto" and self.intelligence.worth(p, asked[-1]):
             self.memories.capture(p, asked[-1])
         found, memories = self._trusted(searched["results"]), recalled["results"]
         blocks = []
@@ -370,12 +369,13 @@ class Context:
         hits = self._freshen(self.store.search(query, vector, spaces, self.grants(p), filters, pool))
         if self.reranker:  # the reranker has the final say on order
             hits = self.reranker.rerank(req.query, [chunk for chunk, _ in hits], pool)
+        hits = self.intelligence.rerank(p, req.query, hits)
         hits = mmr(hits, len(hits), req.diversity)
         hits = diversify(hits, top_k, req.max_per_document)
         if req.expand:
             hits = self._expand(p, hits, req.expand)
         out = self._results(hits, req.token_budget, req.query)
-        self.intelligence.retrieved(out["results"])
+        self.intelligence.retrieved(req.query, spaces, out["results"])
         if self.cache:
             self.cache.set(key, out, generation)  # dropped if a write cleared the cache since the search began
         return out
@@ -542,6 +542,54 @@ class Context:
     @operation(rq.LifecycleRequest)
     def intelligence_lifecycle(self, p, req: rq.LifecycleRequest) -> dict:
         return self.intelligence.lifecycle(p, req)
+
+    @operation(rq.IntentRequest)
+    def intelligence_intent(self, p, req: rq.IntentRequest) -> dict:
+        return self.intelligence.intent(p, req)
+
+    @operation(rq.ExpandRequest)
+    def intelligence_expand(self, p, req: rq.ExpandRequest) -> dict:
+        return self.intelligence.expand(p, req)
+
+    @operation(rq.BudgetRequest)
+    def intelligence_budget(self, p, req: rq.BudgetRequest) -> dict:
+        return self.intelligence.budget(p, req)
+
+    @operation(rq.FreshnessRequest)
+    def intelligence_freshness(self, p, req: rq.FreshnessRequest) -> dict:
+        return self.intelligence.freshness(p, req)
+
+    @operation(rq.Empty)
+    def intelligence_trust(self, p, req) -> dict:
+        return self.intelligence.trust(p)
+
+    @operation(rq.GateRequest)
+    def intelligence_gate(self, p, req: rq.GateRequest) -> dict:
+        return self.intelligence.gate(p, req)
+
+    @operation(rq.GuardRequest)
+    def intelligence_guard(self, p, req: rq.GuardRequest) -> dict:
+        return self.intelligence.guard(p, req)
+
+    @operation(rq.JudgeRequest)
+    def intelligence_judge(self, p, req: rq.JudgeRequest) -> dict:
+        return self.intelligence.judge(p, req)
+
+    @operation(rq.ConsistencyRequest)
+    def intelligence_consistency(self, p, req: rq.ConsistencyRequest) -> dict:
+        return self.intelligence.consistency(p, req)
+
+    @operation(rq.TuneRequest, audit=False)
+    def intelligence_tune(self, p, req: rq.TuneRequest) -> dict:
+        return self.intelligence.tune(p, req)
+
+    @operation(rq.GapQuery, audit=False)
+    def intelligence_gaps(self, p, req: rq.GapQuery) -> dict:
+        return self.intelligence.gaps(p, req)
+
+    @operation(rq.LifecycleRequest)
+    def intelligence_contradictions(self, p, req: rq.LifecycleRequest) -> dict:
+        return self.intelligence.contradictions(p, req)
 
     @operation(rq.IngestRequest)
     def ingest(self, p, req: rq.IngestRequest) -> dict:

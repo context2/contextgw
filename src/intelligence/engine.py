@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from contextgw.core.config import INTELLIGENCE_FEATURES, Config
+from contextgw.core.config import INTELLIGENCE_FEATURES, INTELLIGENCE_OPT_IN, Config
 from contextgw.core.model import ISO, ContextgwError, Principal
 from contextgw.intelligence import heuristics as h
 from contextgw.intelligence import policy as pol
@@ -53,7 +53,7 @@ class Engine:
             except ProviderError as e:
                 raise ContextgwError("invalid_request", f"intelligence.provider: {e}") from None
         given = {k.replace("-", "_"): bool(v) for k, v in cfg.intelligence_features.items()}
-        self.features = dict.fromkeys(INTELLIGENCE_FEATURES, True) | given
+        self.features = dict.fromkeys(INTELLIGENCE_FEATURES, True) | dict.fromkeys(INTELLIGENCE_OPT_IN, False) | given
         self.seed = pol.parse(cfg.intelligence_policies)
         if self.enabled and not self.store.policy_versions():
             first = {k: v.as_dict() for k, v in pol.DEFAULTS.items()}
@@ -86,7 +86,8 @@ class Engine:
 
     # One decision
 
-    def _run(self, kind: str, state: str, questions: dict[str, Question], space: str | None = None) -> Run:
+    def _run(self, kind: str, state: str, questions: dict[str, Question], space: str | None = None,
+             fresh: bool = False) -> Run:
         version, policies = self.policies()
         policy = pol.lookup(policies, kind, space)
         asked = {n: [q.kind, q.instructions, q.criteria] for n, q in questions.items()}
@@ -94,7 +95,7 @@ class Engine:
         started = time.perf_counter()
         ttl = self.cfg.intelligence_cache_ttl
         with self.lock:
-            hit = self.cache.get(key)
+            hit = None if fresh else self.cache.get(key)
         if hit and hit[0] > time.monotonic():
             return Run(hit[1], 0.0, True, None, policy, version)
         error = None
@@ -102,7 +103,7 @@ class Engine:
             result = self.provider.ask(state, questions)
         except ProviderError as e:
             error, result = str(e), self.rules.ask(state, questions)
-        if ttl and not error and not result.fallback:
+        if ttl and not fresh and not error and not result.fallback:
             with self.lock:
                 self.cache[key] = (time.monotonic() + ttl, result)
                 if len(self.cache) > self.cfg.intelligence_cache_size:
@@ -137,7 +138,7 @@ class Engine:
 
     def choose(self, kind: str, p: Principal, query: str, options: dict[str, str], allow_none: bool = True,
                weights: dict[str, float] | None = None, space: str | None = None,
-               signals: dict[str, float] | None = None) -> dict:
+               signals: dict[str, float] | None = None, fresh: bool = False) -> dict:
         """Rank options for a query; `options` was filtered for the caller before it got here."""
         if not options:
             return {"selected": None, "ranked": [], "outcome": "no_match", "decision": None, "minimum": 0}
@@ -149,7 +150,7 @@ class Engine:
                             criteria, lambda: h.pick({k: h.overlap(text, f"{k} {v}") + found.get(k, 0.0)
                                                       for k, v in options.items()},
                                                      "none" if allow_none else None, none, sharp))
-        run = self._run(kind, text, {"pick": question}, space)
+        run = self._run(kind, text, {"pick": question}, space, fresh)
         answer = run.result.answers["pick"]
         odds = {k: v * (weights or {}).get(k, 1.0) for k, v in answer.probabilities.items()}
         ranked = sorted(((k, round(v, 4)) for k, v in odds.items() if k != "none"), key=lambda kv: -kv[1])
@@ -178,18 +179,34 @@ class Engine:
             "space": Question("choice", "Which knowledge space should `state` be kept in?", spaces,
                               lambda: h.pick({k: h.overlap(snippet, f"{k} {v}") + (signals or {}).get(k, 0.0)
                                               for k, v in spaces.items()}, none_weight=none, sharpness=sharp))}
+        levels, flags, teams = list(self.cfg.intelligence_sensitivity_levels), h.pii(text), self.cfg.intelligence_teams
+        if levels:
+            top = levels[-1] if flags else levels[len(levels) // 2]
+            questions["sensitivity"] = Question(
+                "choice", "How sensitive is `state`?", dict(self.cfg.intelligence_sensitivity_levels),
+                lambda: h.pick({n: float(n == top) for n in levels}))
+        if teams:
+            questions["team"] = Question(
+                "choice", "Which team owns `state`?", dict(teams),
+                lambda: h.pick({k: h.overlap(snippet, f"{k} {v}") for k, v in teams.items()}, None, none, sharp))
         run = self._run("document_classification", snippet, questions, space_id)
         category, suggested = run.result.answers["category"], run.result.answers["space"]
-        confidence = min(category.confidence, suggested.confidence)
+        confidence = min(a.confidence for a in run.result.answers.values())
         outcome = pol.outcome(run.policy, confidence, bool(run.error))
         meta = h.extract(title, text)
         extra = {"category": category.value, "suggested_space": suggested.value, "document_type": category.value,
-                 "metadata": meta, "review_required": outcome != "accepted"}
+                 "metadata": meta, "review_required": outcome != "accepted", "flags": flags}
+        if "sensitivity" in run.result.answers:
+            level = run.result.answers["sensitivity"].value
+            extra |= {"sensitivity": level, "suggested_trust": self.cfg.intelligence_sensitivity_trust.get(level)}
+        if "team" in run.result.answers:
+            extra["team"] = run.result.answers["team"].value
         body = self._log("document_classification", p, run, suggested.value, confidence, outcome, [document_id],
                          space_id, extra)
         if outcome != "accepted":
-            self._review("document_classification", body, {"category": category.value, "space": suggested.value},
-                         f"{space_id}/{document_id}", p)
+            suggestion = {"category": category.value, "space": suggested.value}
+            suggestion |= {k: extra[k] for k in ("sensitivity", "team") if k in extra}
+            self._review("document_classification", body, suggestion, f"{space_id}/{document_id}", p)
         prints = h.shingles(text, self.cfg.intelligence_shingle_words, self.cfg.intelligence_fingerprint_size)
         near = self.cfg.intelligence_duplicate_threshold
         body["result"]["duplicates"] = [f"{f['space_id']}/{f['document_id']}" for f in self.store.fingerprints(space_id)
@@ -206,16 +223,19 @@ class Engine:
 
     # Retrieval
 
-    def score(self, p: Principal, query: str, candidates: list[dict], space: str | None = None) -> dict:
+    def score(self, p: Principal, query: str, candidates: list[dict], space: str | None = None,
+              feature: str = "retrieval_scoring", preferences: list[str] = ()) -> dict:
         """Rate how directly each authorized passage answers the query; weak ones are dropped by the policy."""
-        self.require("retrieval_scoring")
+        self.require(feature)
         batch = candidates[:self.limit]
         cap = self.cfg.intelligence_snippet_chars
         ask = "Does the passage `state.passages[%d]` directly answer `state.query`?"
         questions = {f"c{i}": Question("noul", ask % i, None, (lambda t=c["text"]: h.yes(h.overlap(query, t))))
                      for i, c in enumerate(batch)}
-        state = json.dumps({"query": query[:cap], "passages": [c["text"][:cap] for c in batch]})
-        run = self._run("retrieval_relevance", state, questions, space)
+        asked = {"query": query[:cap], "passages": [c["text"][:cap] for c in batch]}
+        if preferences:  # what the user permits to be known about them: a passage that fits it ranks higher
+            asked["preferences"] = [t[:cap] for t in preferences]
+        run = self._run("retrieval_relevance", json.dumps(asked), questions, space)
         scored = [{"id": c["id"], "score": round(run.result.answers[f"c{i}"].value, 4)} for i, c in enumerate(batch)]
         kept = sorted((s for s in scored if s["score"] >= run.policy.minimum_score), key=lambda s: -s["score"])
         outcome = "return_unfiltered_candidates" if run.error or not kept else "accepted"

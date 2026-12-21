@@ -145,7 +145,8 @@ SEARCH = {"capabilities", "list_spaces", "search", "augment", "my_access", "my_p
           "my_tokens", "my_token_create", "my_token_revoke", "my_sessions", "my_session_end"}
 INTELLIGENCE = {"intelligence_classify", "intelligence_route", "intelligence_score", "intelligence_evaluate",
                 "intelligence_risk", "intelligence_discover", "intelligence_decisions", "intelligence_usage",
-                "intelligence_policies"}
+                "intelligence_policies", "intelligence_intent", "intelligence_expand", "intelligence_budget",
+                "intelligence_freshness", "intelligence_gate", "intelligence_guard"}
 SPACE_OPERATIONS = {"console_create_space", "console_connect_source", "console_disconnect_source",
                     "console_test_source", "console_list_sources", "console_sync_space", "console_update_source"}
 SCOPES = {
