@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
 from contextgw.core.config import Config
-from contextgw.providers.sql import engine, foreign
+from contextgw.providers.sql import engine, foreign, uppercase
 
 _writing = threading.Lock()
 
@@ -77,9 +77,10 @@ class SqlTable:
     def __init__(self, dsn: str, name: str):
         self.engine = engine(dsn)
         metadata = sa.MetaData()
-        self.table = sa.Table(name, metadata, sa.Column("key", sa.Text, primary_key=True),
-                              sa.Column("entry", JSONB, nullable=False))
+        self.table = sa.Table(name.upper(), metadata, sa.Column("ENTRY_KEY", sa.Text, primary_key=True, key="key"),
+                              sa.Column("ENTRY", JSONB, nullable=False, key="entry"))
         with self.engine.begin() as conn:
+            uppercase(conn, name)  # before 0.9.4 the table and its columns were lower case
             foreign(conn, metadata)
         metadata.create_all(self.engine)
 
@@ -94,7 +95,7 @@ class SqlTable:
     def put(self, key: str, entry: dict) -> None:
         with self.engine.begin() as conn:
             conn.execute(insert(self.table).values(key=key, entry=entry).on_conflict_do_update(
-                index_elements=["key"], set_={"entry": entry}))
+                index_elements=[self.table.c.key], set_={self.table.c.entry: entry}))
 
     def update(self, key: str, **fields) -> dict | None:
         with self.engine.begin() as conn:
@@ -108,7 +109,7 @@ class SqlTable:
     def put_if_absent(self, key: str, entry: dict) -> bool:
         with self.engine.begin() as conn:
             return conn.execute(insert(self.table).values(key=key, entry=entry).on_conflict_do_nothing(
-                index_elements=["key"]).returning(self.table.c.key)).first() is not None
+                index_elements=[self.table.c.key]).returning(self.table.c.key)).first() is not None
 
     def take(self, key: str) -> dict | None:
         with self.engine.begin() as conn:

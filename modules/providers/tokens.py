@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
-from contextgw.providers.sql import engine, foreign, rename
+from contextgw.providers.sql import engine, foreign, rename, uppercase
 
 NAME = "tokens.json"
 _writing = threading.Lock()
@@ -73,17 +73,20 @@ def _revoked(path: str, _mtime_ns: int) -> frozenset[str]:
 
 
 class SqlRegistry:
-    """Table `tokens`: every replica sees an issue, a revoke or a use the moment it is written."""
+    """Table TOKENS: every replica sees an issue, a revoke or a use the moment it is written."""
 
     def __init__(self, dsn: str, file: FileRegistry | None = None):
         self.engine = engine(dsn)
         metadata = sa.MetaData()
-        self.table = sa.Table("tokens", metadata, sa.Column("jti", sa.Text, primary_key=True),
-                              sa.Column("digest", sa.Text, index=True), sa.Column("entry", JSONB, nullable=False))
+        self.table = sa.Table("TOKENS", metadata, sa.Column("JTI", sa.Text, primary_key=True, key="jti"),
+                              sa.Column("DIGEST", sa.Text, key="digest"),
+                              sa.Column("ENTRY", JSONB, nullable=False, key="entry"),
+                              sa.Index("IX_TOKENS_DIGEST", "digest"))
         with self.engine.begin() as conn:  # before 0.5.3 the table was contextgw_tokens
             kept = [("INDEX", "contextgw_tokens_pkey", "tokens_pkey"),
                     ("INDEX", "ix_contextgw_tokens_digest", "ix_tokens_digest")]
             rename(conn, {"contextgw_tokens": ("tokens", kept)})
+            uppercase(conn, "tokens")  # before 0.9.4 the table and its columns were lower case
             foreign(conn, metadata)
         metadata.create_all(self.engine)
         if file and file.path.exists():  # tokens issued before the registry moved here keep working
@@ -104,7 +107,8 @@ class SqlRegistry:
         values = {"jti": jti, "digest": entry.get("hash"), "entry": entry}
         with self.engine.begin() as conn:
             conn.execute(insert(self.table).values(**values).on_conflict_do_update(
-                index_elements=["jti"], set_={"digest": values["digest"], "entry": entry}))
+                index_elements=[self.table.c.jti],
+                set_={self.table.c.digest: values["digest"], self.table.c.entry: entry}))
 
     def update(self, jti: str, **fields) -> dict | None:
         with self.engine.begin() as conn:
