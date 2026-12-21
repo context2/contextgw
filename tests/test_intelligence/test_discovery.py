@@ -66,7 +66,7 @@ def test_agents_are_recommended_only_to_callers_allowed_to_see_them(icfg):
     ctx = context(replace(icfg, intelligence_agents=agents))
     got = ctx.intelligence_route(DEV, {"query": "fix the failing kubernetes deployment", "kind": "agent"})
     assert got["selected"] == "dev-helper"
-    assert {c["id"] for c in got["candidates"]} == {"dev-helper"}  # finance-bot is not visible, kb-bot is down
+    assert {c["id"] for c in got["candidates"]} == {"dev-helper", "dev-assistant"}  # not finance-bot, kb-bot is down
 
 
 def test_tools_and_sources_can_be_ranked(ictx):
@@ -107,3 +107,13 @@ def test_the_scope_of_a_token_decides_who_may_ask(iclient, auth):
     write_only = iclient.post("/cx/v1/intelligence/route", json=body, headers=auth("bot", scopes=["cx:write"]))
     assert write_only.status_code == 403
     assert ADMIN.role == "admin"
+
+
+def test_agents_in_a_space_access_list_are_recommended_without_being_listed(icfg):
+    ctx = context(icfg)
+    got = ctx.intelligence_route(DEV, {"query": "debug the deployment of a service", "kind": "agent"})
+    assert got["selected"] == "dev-assistant"
+    assert ctx.intelligence_route(OUTSIDER, {"query": "debug the deployment", "kind": "agent"})["candidates"] == []
+    hidden = replace(icfg, intelligence_agents=[{"name": "dev-assistant", "available": False}])
+    got = context(hidden).intelligence_route(DEV, {"query": "debug the deployment", "kind": "agent"})
+    assert got["candidates"] == []

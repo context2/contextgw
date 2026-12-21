@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Agent routing also offers the agents named `agent:<name>` in a space's access list, described by their spaces, so `intelligence.agents` is only needed to describe them.
 - Tests and their old-schema setups use the upper-case table names of 0.9.4.
 
 ### Changed

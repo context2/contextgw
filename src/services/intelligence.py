@@ -29,11 +29,20 @@ class Intelligence:
         return out
 
     def _agents(self, p: Principal) -> dict[str, str]:
-        out = {}
+        out, listed = {}, {a["name"] for a in self.ctx.cfg.intelligence_agents}
         for agent in self.ctx.cfg.intelligence_agents:
             if agent.get("available", True) is False or not p.can(list(agent.get("visible_to") or ["*"])):
                 continue
             out[agent["name"]] = " ".join([agent.get("description", ""), *agent.get("capabilities", [])]).strip()
+        spaces, seen = self._spaces(p), {}
+        for sid, space in self.ctx.cfg.spaces.items():  # an agent in a space's access list, described by its spaces
+            for entry in (*space.read, *space.write):
+                if isinstance(entry, str) and entry.startswith("agent:") and entry[6:] not in listed:
+                    seen.setdefault(entry[6:], set()).add(sid)
+        for name, ids in sorted(seen.items()):
+            if ids & spaces.keys():  # never name an agent to a caller who sees none of its spaces
+                out[name] = " ".join(f"{self.ctx.cfg.spaces[i].name} {self.ctx.cfg.spaces[i].description}"
+                                     for i in sorted(ids)).strip()
         return out
 
     def _sources(self, p: Principal) -> dict[str, str]:
