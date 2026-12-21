@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-21
+
+### Added
+
+- Intelligence, optional and off by default (`intelligence.enabled`): decisions beside retrieval under policies the gateway owns, with Typesafe's Jev as a provider and deterministic rules as the default and the fallback. It routes a query to the spaces the caller may read (`discover`), suggests a category, space and metadata for each ingested document and flags near duplicates and outdated ones, scores the relevance of authorized candidates, checks whether evidence is sufficient and consistent, recommends agents, tools and sources, gives advisory risk signals, and recommends documents for review. Providers never grant access, suggestions never move or publish a document, and every decision is recorded without its content.
+- REST under `/cx/v1/intelligence`, the MCP tools `discover`, `recommend`, `check_evidence` and `assess_risk`, versioned decision policies per type and per space, a review queue, usage, latency and cost per agent, and an Intelligence page in the console.
+- A space's `topics`, which steer intelligent discovery.
+
+### Changed
+
+- PostgreSQL tables and columns are upper case (`CONTENT.DOCUMENT_ID`, `TOKENS.JTI`). The first start renames the lower-case tables of 0.9.3 and earlier, with their rows, columns and indexes. Stop old replicas before starting the new version, and quote the names in SQL.
+
 ## [0.9.3] - 2026-12-20
 
 ### Changed

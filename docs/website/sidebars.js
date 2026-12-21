@@ -22,7 +22,7 @@ module.exports = {
   ]),
   area('Operate', 'Run the gateway for your organisation.', '/operate', [
     'administrator/console', 'administrator/tokens', 'administrator/identity-provider', 'administrator/policy',
-    'administrator/guardrails', 'administrator/limits', 'administrator/storage', 'administrator/observability',
+    'administrator/guardrails', 'administrator/limits', 'administrator/storage', 'administrator/intelligence', 'administrator/observability',
     'troubleshooting', 'faq',
   ]),
   area('Build and extend', 'Write plugins and modules, or implement the standard.', '/build', [

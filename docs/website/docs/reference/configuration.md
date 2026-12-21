@@ -162,6 +162,46 @@ restrict them in NATS.
 
 See [Metrics](../administrator/observability.md#metrics).
 
+## intelligence
+
+Off by default; see [Intelligence](../administrator/intelligence.md). Every number below is a starting value to calibrate on your own labelled data.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turn on decisions beside retrieval: routing, classification, relevance, evidence, risk, lifecycle |
+| `provider` | `rules` | `rules` (no network), `typesafe`, or `{type: typesafe, api_key: env:TYPESAFE_API_KEY, model: jev-1.16.0, base_url, timeout, retries}` |
+| `features` | all `true` | `context_discovery`, `document_classification`, `retrieval_scoring`, `evidence_validation`, `agent_routing`, `security_assessment`, `lifecycle`, `federation`, each `true` or `false` |
+| `policies` | see below | Per decision type, or `type:space_id`: `threshold`, `fallback`, `minimum_score`, `enabled`. Seeds policy version `v1` |
+| `agents` | `[]` | Agents that can be recommended: `name`, `description`, `capabilities`, `visible_to` (grants), `available` |
+| `source_reliability` | `{}` | Space id to a weight that multiplies its rank when choosing sources |
+| `cache_ttl` | `300` | Seconds a provider answer is reused for the same question. `0` disables |
+| `cache_size` | `2000` | Provider answers kept for reuse |
+| `snippet_chars` | `2000` | Characters of any one passage or document sent to the provider |
+| `max_candidates` | `20` | Passages or documents sent to the provider in one request |
+| `document_passages` | `3` | Chunks of a document sent when the document stands for its text |
+| `price_per_million` | `0.042` | USD per million provider input tokens, to attribute cost |
+| `stale_after_days` | `730` | Documents dated or updated longer ago are flagged outdated. `0` is off |
+| `duplicate_threshold` | `0.8` | Fingerprint overlap (0 to 1) above which documents are near copies |
+| `superseded_similarity` | `0.4` | Overlap above which a newer document may replace an older one |
+| `fingerprint_size` | `64` | Hashes in a document fingerprint |
+| `shingle_words` | `3` | Words in each hashed shingle |
+| `categories` | seven kinds | Kind of document to the words that describe it, for classification suggestions |
+| `flag_threshold` | `0.5` | A yes/no signal at or above this is reported as present |
+| `risk_window` | `600` | Seconds over which an agent's spread across spaces is watched |
+| `risk_spread` | `4` | Spaces one agent may ask about inside that window before it is flagged |
+| `risk_memory` | `200` | Spaces remembered per agent for that check |
+| `risk_scores` | `[0.9, 0.6, 0.05]` | Rules provider: score for a bypass attempt, a broad request, and neither |
+| `lifecycle_weights` | `old 0.3, rarely_retrieved 0.2, superseded 0.5` | Weight of each lifecycle signal in the rules provider |
+| `rare_retrievals` | `2` | A document retrieved this often or less counts as rarely used |
+| `rules_none_weight` | `0.1` | Rules provider: weight of "none of these" against a full match |
+| `rules_sharpness` | `2` | Rules provider: exponent that widens the gap between the best match and the rest |
+| `affinity_hits` | `20` | Rules provider: keyword hits across spaces that show where a query belongs |
+| `compare_window` | `5000` | Recorded decisions replayed when two policy versions are compared |
+| `decisions_keep` | `20000` | Decisions kept; older ones are trimmed |
+| `confidence_buckets` | `5` | Bands in the confidence distribution |
+
+Default `policies`: `context_routing` 0.85 then `manual_selection`; `document_classification` 0.90 then `human_review`; `retrieval_relevance` 0.60 and minimum score 0.75, then `return_unfiltered_candidates`; `evidence_validation` 0.70 then `abstain`; `agent_routing` 0.70 then `manual_selection`; `source_selection` 0.60 then `all_sources`; `security_assessment` 0.70 then `deny_sensitive_operation`; `lifecycle` 0.80 then `human_review`.
+
 ## llm
 
 | Key | Default | Meaning |
@@ -201,6 +241,7 @@ A mapping from space id to space. The ids `_memory` and `_versions` are reserved
 | `guardrails` | `[]` | Guardrails added for this space, after the gateway's chain |
 | `guardrails_off` | `[]` | Gateway guardrails this space skips. `secrets-redaction` cannot be skipped |
 | `audit_retention_days` | unset | Days to keep audit lines that touch this space. Unset uses `storage.audit_retention_days`; `0` keeps them. Set in `values.yaml` only |
+| `topics` | `[]` | Words that describe what the space is about. [Intelligent discovery](../administrator/intelligence.md) reads them with the name and description |
 | `trust` | `internal` | `internal`, `external` or `public`. A space that is not `internal` also gets `prompt-injection-scan`, `invisible-text`, `markup-sanitizer` and `exfiltration-links`; its flagged content never enters an augmented prompt; and OPA receives `input.trust` |
 
 ### Grants

@@ -39,12 +39,17 @@ The gateway creates its tables. The role needs permission to create them.
 
 | Table | Holds |
 |---|---|
-| `content` | One row per chunk of content. Memories are rows in the reserved `_memory` space |
-| `members` | Which space, or version of a space, holds each row |
-| `access` | Who may read each row, one grant per row |
-| `tokens` | Issued tokens, only with `identity.token_registry: postgres` |
+| `CONTENT` | One row per chunk of content. Memories are rows in the reserved `_memory` space |
+| `MEMBERS` | Which space, or version of a space, holds each row |
+| `ACCESS` | Who may read each row, one grant per row |
+| `TOKENS` | Issued tokens, only with `identity.token_registry: postgres` |
+| `USERS`, `CONSOLE_LINKS` | People and console links, only with `identity.token_registry: postgres` |
+| `INTELLIGENCE_DECISIONS` | Every [intelligence](intelligence.md) decision: ids, scores and outcomes, never the content asked about |
+| `INTELLIGENCE_POLICIES`, `INTELLIGENCE_REVIEWS`, `INTELLIGENCE_FINGERPRINTS`, `INTELLIGENCE_RETRIEVALS` | Policy versions, the review queue, document fingerprints and retrieval counts |
 
-The names are short and common, so keep the gateway in a schema of its own when the database is shared: add `?options=-csearch_path%3Dcontextgw` to `DB_DSN` after creating the schema. If the database already has a table with one of these names that is not the gateway's, startup stops with an error instead of using it. Tables made by earlier versions as `cx_*` or `contextgw_*` are renamed on the first start, with their rows and indexes. Stop the old replicas before starting the new version, since an old replica looks for the old names.
+Table and column names are upper case, for example `CONTENT.DOCUMENT_ID`, so quote them in SQL: `SELECT "DOCUMENT_ID" FROM "CONTENT"`. Without PostgreSQL (the in-process store) the intelligence data lives in files beside the audit log.
+
+The names are short and common, so keep the gateway in a schema of its own when the database is shared: add `?options=-csearch_path%3Dcontextgw` to `DB_DSN` after creating the schema. If the database already has a table with one of these names that is not the gateway's, startup stops with an error instead of using it. Tables made by earlier versions as `cx_*`, `contextgw_*` or in lower case (up to 0.9.3) are renamed on the first start, with their rows, columns and indexes. Stop the old replicas before starting the new version, since an old replica looks for the old names.
 
 ## How vectors are stored
 

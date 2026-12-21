@@ -12,6 +12,30 @@ import yaml
 Spec = str | dict | None  # plugin name, or {"type": name, **options}
 UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
 GUARDRAILS = ("secrets-redaction", *UNTRUSTED)  # the gateway's chain when the file sets none
+INTELLIGENCE_FEATURES = ("context_discovery", "document_classification", "retrieval_scoring", "evidence_validation",
+                         "agent_routing", "security_assessment", "lifecycle", "federation")
+INTELLIGENCE_FALLBACKS = ("manual_selection", "human_review", "return_unfiltered_candidates", "all_sources", "abstain",
+                          "require_approval", "deny_sensitive_operation", "none")
+# Example starting values for each decision type, to be calibrated on labelled data before they are relied on.
+INTELLIGENCE_POLICIES = {
+    "context_routing": {"threshold": 0.85, "fallback": "manual_selection", "minimum_score": 0.25},
+    "document_classification": {"threshold": 0.90, "fallback": "human_review"},
+    "retrieval_relevance": {"threshold": 0.60, "fallback": "return_unfiltered_candidates", "minimum_score": 0.75},
+    "evidence_validation": {"threshold": 0.70, "fallback": "abstain"},
+    "agent_routing": {"threshold": 0.70, "fallback": "manual_selection", "minimum_score": 0.25},
+    "source_selection": {"threshold": 0.60, "fallback": "all_sources", "minimum_score": 0.25},
+    "security_assessment": {"threshold": 0.70, "fallback": "deny_sensitive_operation"},
+    "lifecycle": {"threshold": 0.80, "fallback": "human_review"},
+}
+INTELLIGENCE_CATEGORIES = {  # the kinds of document a suggestion may name, each with words that describe it
+    "runbook": "step by step procedure deploy rollback restart incident on-call operate production",
+    "policy": "policy must shall compliance requirement approval security standard rule",
+    "design": "architecture design diagram component service interface decision rfc proposal",
+    "how-to": "guide tutorial how install configure setup getting started example",
+    "reference": "reference api endpoint parameter field schema option setting",
+    "meeting-notes": "meeting notes attendees agenda action items minutes discussed",
+    "report": "report summary quarterly results metrics analysis review findings",
+}
 
 
 @dataclass
@@ -28,6 +52,7 @@ class Space:
     guardrails_off: list[str] = field(default_factory=list)  # gateway guardrails skipped here; not secrets-redaction
     trust: str = "internal"  # internal | external | public: other than internal is guarded harder
     audit_retention_days: float | None = None  # days to keep audit lines that touch this space; unset: the gateway's
+    topics: list[str] = field(default_factory=list)  # what the space is about, for intelligent discovery
 
 
 @dataclass
@@ -97,6 +122,38 @@ class Config:
     console_spaces_file: str = ".contextgw/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
     console_uploads_dir: str = ".contextgw/uploads"  # files uploaded in the console, a folder per space
+    intelligence_enabled: bool = False  # decisions (route, classify, score, evaluate) beside retrieval; off by default
+    intelligence_provider: Spec = "rules"  # rules | typesafe | {type: typesafe, api_key, model, base_url, timeout}
+    intelligence_features: dict = field(default_factory=lambda: dict.fromkeys(INTELLIGENCE_FEATURES, True))  # on or off
+    intelligence_policies: dict = field(default_factory=dict)  # decision type[:space] -> threshold, fallback, minimum
+    intelligence_agents: list = field(default_factory=list)  # agents that can be recommended: name, capabilities
+    intelligence_cache_ttl: int = 300  # seconds a provider answer is reused for the same question; 0 disables
+    intelligence_snippet_chars: int = 2000  # characters of any one passage or document sent to the provider
+    intelligence_price_per_million: float = 0.042  # USD per million input tokens, to attribute cost
+    intelligence_max_candidates: int = 20  # passages or documents sent to the provider in one request
+    intelligence_risk_window: int = 600  # seconds over which an agent's spread across spaces is watched
+    intelligence_risk_spread: int = 4  # spaces one agent may ask about inside that window before it is flagged
+    intelligence_document_passages: int = 3  # chunks of a document sent when it stands for its candidate text
+    intelligence_duplicate_threshold: float = 0.8  # fingerprint overlap (0 to 1) above which documents are near copies
+    intelligence_superseded_similarity: float = 0.4  # overlap above which a newer document may replace an older one
+    intelligence_rules_none_weight: float = 0.1  # rules: weight of "none of these" against a full match of one option
+    intelligence_rules_sharpness: float = 2.0  # rules: exponent that widens the gap between a best match and the rest
+    intelligence_affinity_hits: int = 20  # rules: top keyword hits across spaces that show where a query belongs
+    intelligence_cache_size: int = 2000  # provider answers kept for reuse
+    intelligence_flag_threshold: float = 0.5  # a yes/no signal at or above this is reported as present
+    intelligence_risk_memory: int = 200  # spaces remembered per agent for the spread check
+    intelligence_risk_scores: list = field(default_factory=lambda: [0.9, 0.6, 0.05])  # rules: bypass, broad, none
+    intelligence_lifecycle_weights: dict = field(default_factory=lambda: {"old": 0.3, "rarely_retrieved": 0.2,
+                                                                          "superseded": 0.5})  # signal -> weight
+    intelligence_rare_retrievals: int = 2  # a document retrieved this often or less counts as rarely used
+    intelligence_compare_window: int = 5000  # recorded decisions replayed when two policy versions are compared
+    intelligence_decisions_keep: int = 20000  # decisions kept; older ones are trimmed
+    intelligence_confidence_buckets: int = 5  # bands in the confidence distribution
+    intelligence_fingerprint_size: int = 64  # hashes in a document fingerprint, for near-duplicate detection
+    intelligence_shingle_words: int = 3  # words in each shingle that is hashed
+    intelligence_categories: dict = field(default_factory=lambda: dict(INTELLIGENCE_CATEGORIES))  # kind -> words
+    intelligence_stale_after_days: float = 730  # documents dated or updated longer ago are flagged outdated; 0 is off
+    intelligence_source_reliability: dict = field(default_factory=dict)  # space -> 0 to 1 weight when choosing sources
 
 
 # YAML section -> its Config fields ("" is the top level); keys under llm, versions and console get it as a prefix.
@@ -112,7 +169,14 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
-            "metrics": "enabled", "": "policy"}
+            "metrics": "enabled",
+            "intelligence": "enabled provider features policies agents cache_ttl snippet_chars price_per_million "
+                            "stale_after_days source_reliability max_candidates risk_window risk_spread "
+                            "rules_none_weight rules_sharpness affinity_hits document_passages "
+                            "duplicate_threshold superseded_similarity categories cache_size flag_threshold "
+                            "risk_memory risk_scores lifecycle_weights rare_retrievals compare_window "
+                            "decisions_keep confidence_buckets fingerprint_size shingle_words",
+            "": "policy"}
 
 
 TRUST = ("internal", "external", "public")
@@ -205,12 +269,13 @@ def load(path: str | os.PathLike | None = None) -> Config:
         spaces[sid] = Space(sid, s.get("name", sid), s.get("description", ""), s.get("read", []), s.get("write", []),
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
                             s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"),
-                            _days(s.get("audit_retention_days"), f"spaces.{sid}.audit_retention_days"))
+                            _days(s.get("audit_retention_days"), f"spaces.{sid}.audit_retention_days"),
+                            list(s.get("topics") or []))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
         values = (raw.get(section) or {}) if section else raw
-        prefix = f"{section}_" if section in ("llm", "versions", "console", "metrics") else ""
+        prefix = f"{section}_" if section in ("llm", "versions", "console", "metrics", "intelligence") else ""
         for key in keys.split():
             if values.get(key) is not None:
                 given[prefix + key] = values[key]
@@ -248,6 +313,13 @@ def load(path: str | os.PathLike | None = None) -> Config:
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
+    for key in ("cache_ttl", "snippet_chars", "max_candidates", "risk_window", "risk_spread", "document_passages",
+                "cache_size", "affinity_hits", "risk_memory", "rare_retrievals", "compare_window", "decisions_keep",
+                "confidence_buckets", "fingerprint_size", "shingle_words"):
+        value = int(getattr(cfg, f"intelligence_{key}"))
+        if value < 0 or (value == 0 and key not in ("cache_ttl", "rare_retrievals")):
+            raise ValueError(f"intelligence.{key} must be above 0, not {value!r}")
+        setattr(cfg, f"intelligence_{key}", value)
     cfg.audit_retention_days = _days(cfg.audit_retention_days, "audit_retention_days")
     if float(cfg.retention_interval_hours) <= 0:
         raise ValueError(f"retention_interval_hours must be above 0, not {cfg.retention_interval_hours!r}")

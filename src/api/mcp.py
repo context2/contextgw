@@ -31,6 +31,8 @@ WRITES = {"ingest", "delete_document"}
 ADMIN = {"test_source", "create_space", "connect_source", "disconnect_source", "list_sources", "sync_space",
          "update_source"}
 
+INTELLIGENCE = {"discover", "recommend", "check_evidence", "assess_risk"}  # offered only with intelligence on
+
 READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}
 
 
@@ -60,6 +62,7 @@ def build_mcp(ctx: Context) -> FastMCP:
 
     def hidden(p) -> set[str]:
         out = set() if any(ctx._allows(p, sid, "write") for sid in ctx.cfg.spaces) else set(WRITES)
+        out |= set() if ctx.intelligence.engine.enabled else INTELLIGENCE
         return out if manages_spaces(p) else out | ADMIN
 
     class Visible(Middleware):
@@ -93,8 +96,13 @@ def build_mcp(ctx: Context) -> FastMCP:
                 raise ToolError(json.dumps(body)) from None
         return run
 
+    described: dict[str, str] = {}  # each tool's name and first line, for recommend
+
     def tool(fn=None, **options):
-        return mcp.tool(bounded(fn), **options) if fn else lambda f: mcp.tool(bounded(f), **options)
+        def register(f):
+            described[f.__name__] = (options.get("description") or f.__doc__ or "").strip().split("\n")[0]
+            return mcp.tool(bounded(f), **options)
+        return register(fn) if fn else register
 
     def call(op: str | Callable, error: type[Exception] = ToolError, **req: Any) -> dict:
         try:
@@ -199,6 +207,37 @@ def build_mcp(ctx: Context) -> FastMCP:
     def forget(memory_id: Annotated[str | None, Field(description="Omit to forget every memory")] = None) -> dict:
         """Only when asked to forget: one memory by id, or every memory you hold for this user."""
         return call("forget", memory_id=memory_id)
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use when you do not know which space holds the answer: it picks the spaces you may read, searches them and "
+        "returns passages with routing, relevance and evidence verdicts. If routing.outcome is not accepted, choose "
+        "from routing.candidates and call search with that space; if evidence_sufficient is false, search again "
+        "with other terms or say you do not know."))
+    def discover(query: Annotated[str, Field(description="The question, in the user's words")],
+                 top_k: Annotated[int | None, Field(ge=1, le=10, description="Passages to return; default 5")] = None
+                 ) -> dict:
+        return call("intelligence_discover", query=query, top_k=top_k)
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use when unsure which agent, tool, space or source fits a task: returns ranked recommendations you may use, "
+        "each with a confidence, and fallbacks. Then call the one it names; for a space, call search with it."))
+    def recommend(task: Annotated[str, Field(description="What you need to get done")],
+                  kind: Annotated[str, Field(description="agent, tool, space or source")] = "tool") -> dict:
+        tools = {n: d for n, d in described.items() if n not in INTELLIGENCE | hidden(caller(get_http_request()))}
+        return call("intelligence_route", query=task, kind=kind, tools=tools if kind == "tool" else None)
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use before answering from documents you fetched: returns whether they hold enough consistent evidence and "
+        "whether any holds instructions aimed at you. If not sufficient, call search again or abstain."))
+    def check_evidence(question: str, document_ids: Annotated[list[str], Field(description="Documents you read")]
+                       ) -> dict:
+        return call("intelligence_evaluate", query=question, document_ids=document_ids)
+
+    @tool(annotations=READ_ONLY, description=(
+        "Use on a request that asks for broad access or to get around limits: returns an advisory risk level and "
+        "signals. It grants and denies nothing; your token and the space grants decide access."))
+    def assess_risk(text: Annotated[str, Field(description="A request or content you are unsure about")]) -> dict:
+        return call("intelligence_risk", text=text)
 
     if ctx.cfg.console_enabled:  # creating spaces and connecting sources, as the console does
         from contextgw.extensions.console_spaces import mcp_tools

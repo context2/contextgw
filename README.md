@@ -49,6 +49,26 @@ docker compose -f deploy/compose.yaml exec provider cx link
 
 Open the link it prints (single use, five minutes) to sign in to the console.
 
+## Intelligence (optional)
+
+Off by default. Turn it on to route a query to the right space, suggest a category and metadata for each ingested
+document, score the relevance of retrieved passages, and check whether the evidence is enough. A provider only supplies
+evidence: access is still decided by tokens, grants and OPA, and every decision is recorded without its content.
+
+```yaml
+intelligence:
+  enabled: true
+  provider: {type: typesafe, api_key: env:TYPESAFE_API_KEY, model: jev-1.16.0}  # or `rules`, which needs no network
+```
+
+See [Intelligence](https://contextgw.cxt2.xyz/docs/administrator/intelligence) for the operations, policies and review queue.
+
+## Upgrading to 0.9.4
+
+PostgreSQL tables and columns are now upper case (`CONTENT`, `MEMBERS`, `ACCESS`, `TOKENS`). The first start renames the
+lower-case ones of 0.9.3 and earlier with their rows. Stop old replicas first, and quote the names in SQL:
+`SELECT "DOCUMENT_ID" FROM "CONTENT"`.
+
 ## Docs
 
 [contextgw.cxt2.xyz/docs](https://contextgw.cxt2.xyz/docs)

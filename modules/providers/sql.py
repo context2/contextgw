@@ -33,7 +33,25 @@ PREFIXED = {  # the contextgw_ names of before 0.5.3: each table's new name, and
                                     ("INDEX", "contextgw_access_pkey", "access_pkey")])}
 EMBED_BATCH = 256
 HNSW_LIMIT = 2000  # pgvector indexes vectors of up to this many dimensions; larger ones are searched exactly
-VECTOR_INDEX = "content_embedding"
+VECTOR_INDEX = "CONTENT_EMBEDDING"
+# Tables and columns are upper case. Each lower-case table of before 0.9.4 -> its name, its columns, its indexes.
+UPPERCASED = {
+    "content": ("CONTENT", ["rid", "chunk_id", "document_id", "seq", "text", "terms", "length", "meta", "acl", "tsv",
+                            "embedding"],
+                [("INDEX", "content_tsv", "CONTENT_TSV"), ("INDEX", "content_pkey", "CONTENT_pkey"),
+                 ("INDEX", "content_embedding", "CONTENT_EMBEDDING"), ("SEQUENCE", "content_rid_seq",
+                                                                       "CONTENT_RID_SEQ")]),
+    "members": ("MEMBERS", ["space_id", "rid", "document_id"],
+                [("INDEX", "members_doc", "MEMBERS_DOC"), ("INDEX", "ix_members_rid", "IX_MEMBERS_RID"),
+                 ("INDEX", "members_pkey", "MEMBERS_pkey")]),
+    "access": ("ACCESS", ["principal", "rid"],
+               [("INDEX", "ix_access_rid", "IX_ACCESS_RID"), ("INDEX", "access_pkey", "ACCESS_pkey")]),
+    "tokens": ("TOKENS", ["jti", "digest", "entry"],
+               [("INDEX", "ix_tokens_digest", "IX_TOKENS_DIGEST"), ("INDEX", "tokens_pkey", "TOKENS_pkey")]),
+    "users": ("USERS", ["key", "entry"], [("INDEX", "users_pkey", "USERS_pkey")]),
+    "console_links": ("CONSOLE_LINKS", ["key", "entry"], [("INDEX", "console_links_pkey", "CONSOLE_LINKS_pkey")])}
+TSV = "to_tsvector('simple', \"TERMS\")"  # the keyword index's column is computed from the terms
+RENAMED_COLUMNS = {"key": "ENTRY_KEY"}  # a column whose upper-case name is not its old name in capitals
 
 
 ENGINES: dict[str, sa.Engine] = {}  # one connection pool per database in this process
@@ -51,7 +69,7 @@ class Vector(sa.types.UserDefinedType):
         return f'"{self.schema}".vector'  # qualified, so the extension need not be on the search_path
 
 
-EMBEDDING = sa.column("embedding")
+EMBEDDING = sa.column("EMBEDDING")
 
 
 def literal(vector: list[float]) -> str:
@@ -66,6 +84,26 @@ def rename(conn, renames: dict[str, tuple[str, list[tuple[str, str, str]]]]) -> 
             conn.exec_driver_sql(f'ALTER TABLE "{old}" RENAME TO "{new}"')
             for kind, name, target in parts:
                 conn.exec_driver_sql(f'ALTER {kind} IF EXISTS "{name}" RENAME TO "{target}"')
+
+
+def uppercase(conn, *tables: str) -> None:
+    """Keep the rows of a lower-case table from before 0.9.4: rename it, its columns and indexes to upper case."""
+    inspector = sa.inspect(conn)
+    for old in tables:
+        new, columns, parts = UPPERCASED[old]
+        if not inspector.has_table(old) or inspector.has_table(new):
+            continue
+        have = {c["name"] for c in inspector.get_columns(old)}
+        required = {c for c in columns if c not in ("embedding", "tsv")}
+        if not required <= have:
+            continue
+        conn.exec_driver_sql(f'ALTER TABLE "{old}" RENAME TO "{new}"')
+        for column in columns:
+            if column in have:
+                target = RENAMED_COLUMNS.get(column, column.upper())
+                conn.exec_driver_sql(f'ALTER TABLE "{new}" RENAME COLUMN "{column}" TO "{target}"')
+        for kind, name, target in parts:
+            conn.exec_driver_sql(f'ALTER {kind} IF EXISTS "{name}" RENAME TO "{target}"')
 
 
 def foreign(conn, metadata: sa.MetaData) -> None:
@@ -113,7 +151,7 @@ def scratch(cfg: Config):
 
 
 class PostgresStore(BaseStore):
-    """Tables: `content` (a row per chunk), `members` (which space holds it), `access` (who may read it)."""
+    """Tables: CONTENT (a row per chunk), MEMBERS (which space holds it), ACCESS (who may read it)."""
 
     def __init__(self, dsn: str, dimensions: int | None = None, replace_mismatch: bool = False):
         self.dimensions = dimensions  # none: keyword search only, and no vector column is made
@@ -122,24 +160,29 @@ class PostgresStore(BaseStore):
         self.lock = threading.Lock()
         self.engine = engine(dsn)
         metadata = sa.MetaData()
-        columns = [sa.Column(name, kind, nullable=False) for name, kind in (
+        def column(name: str, kind, **options) -> sa.Column:
+            """A column named in upper case in the database, and in lower case in the code."""
+            return sa.Column(name.upper(), kind, key=name, **options)
+
+        columns = [column(name, kind, nullable=False) for name, kind in (
             ("chunk_id", sa.Text), ("document_id", sa.Text), ("seq", sa.Integer), ("text", sa.Text),
             ("terms", sa.Text), ("length", sa.Integer), ("meta", JSONB), ("acl", JSONB))]
-        self.content = sa.Table("content", metadata, sa.Column("rid", sa.Integer, primary_key=True), *columns,
-                                sa.Column("tsv", TSVECTOR, sa.Computed("to_tsvector('simple', terms)", persisted=True)),
-                                sa.Index("content_tsv", "tsv", postgresql_using="gin"))
-        self.members = sa.Table("members", metadata, sa.Column("space_id", sa.Text, primary_key=True),
-                                sa.Column("rid", sa.Integer, primary_key=True, index=True),
-                                sa.Column("document_id", sa.Text, nullable=False),
-                                sa.Index("members_doc", "space_id", "document_id"))
-        self.access = sa.Table("access", metadata, sa.Column("principal", sa.Text, primary_key=True),
-                               sa.Column("rid", sa.Integer, primary_key=True, index=True))
+        self.content = sa.Table("CONTENT", metadata, column("rid", sa.Integer, primary_key=True), *columns,
+                                sa.Column("TSV", TSVECTOR, sa.Computed(TSV, persisted=True), key="tsv"),
+                                sa.Index("CONTENT_TSV", "tsv", postgresql_using="gin"))
+        self.members = sa.Table("MEMBERS", metadata, column("space_id", sa.Text, primary_key=True),
+                                column("rid", sa.Integer, primary_key=True),
+                                column("document_id", sa.Text, nullable=False),
+                                sa.Index("IX_MEMBERS_RID", "rid"), sa.Index("MEMBERS_DOC", "space_id", "document_id"))
+        self.access = sa.Table("ACCESS", metadata, column("principal", sa.Text, primary_key=True),
+                               column("rid", sa.Integer, primary_key=True), sa.Index("IX_ACCESS_RID", "rid"))
         with self.engine.begin() as conn:  # before 0.1.5 the tables were cx_*: keep their rows under the new names
             conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))
             if sa.inspect(conn).has_table("cx_content") and not sa.inspect(conn).has_table("contextgw_content"):
                 for old, new in RENAMED:
                     conn.exec_driver_sql(f"ALTER {old} RENAME TO {new}")
             rename(conn, PREFIXED)  # before 0.5.3 the tables were contextgw_*
+            uppercase(conn, "content", "members", "access")  # before 0.9.4 their names and columns were lower case
             foreign(conn, metadata)
         metadata.create_all(self.engine)
         if dimensions:
@@ -162,7 +205,7 @@ class PostgresStore(BaseStore):
             self.vector = Vector(schema)
             conn.execute(sa.select(sa.func.pg_advisory_xact_lock(WRITES)))  # replicas starting together take turns
             size = conn.exec_driver_sql("SELECT a.atttypmod FROM pg_attribute a WHERE "
-                                        "a.attrelid = to_regclass('content') AND a.attname = 'embedding' "
+                                        "a.attrelid = to_regclass('\"CONTENT\"') AND a.attname = 'EMBEDDING' "
                                         "AND NOT a.attisdropped").scalar()
             if size is not None and size != dimensions:
                 if not replace_mismatch:
@@ -170,18 +213,19 @@ class PostgresStore(BaseStore):
                                      f"{dimensions}; start with the console enabled to embed everything again")
                 log.warning("the content table holds %d-dimension vectors but the embedder makes %d: dropping them; "
                             "every chunk is embedded again from its text", size, dimensions)
-                conn.exec_driver_sql(f"DROP INDEX IF EXISTS {VECTOR_INDEX}")
-                conn.exec_driver_sql("ALTER TABLE content DROP COLUMN embedding")
+                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{VECTOR_INDEX}"')
+                conn.exec_driver_sql('ALTER TABLE "CONTENT" DROP COLUMN "EMBEDDING"')
                 size, self.replaced = None, True
             if size is None:
                 kind = f"{self.vector.get_col_spec()}({int(dimensions)})"
-                conn.exec_driver_sql(f"ALTER TABLE content ADD COLUMN embedding {kind}")
+                conn.exec_driver_sql(f'ALTER TABLE "CONTENT" ADD COLUMN "EMBEDDING" {kind}')
             if dimensions <= HNSW_LIMIT:
-                conn.exec_driver_sql(f'CREATE INDEX IF NOT EXISTS {VECTOR_INDEX} ON content '
-                                     f'USING hnsw (embedding "{self.vector.schema}".vector_cosine_ops)')
+                conn.exec_driver_sql(f'CREATE INDEX IF NOT EXISTS "{VECTOR_INDEX}" ON "CONTENT" '
+                                     f'USING hnsw ("EMBEDDING" "{self.vector.schema}".vector_cosine_ops)')
 
     def _set_vector(self):
-        return sa.text(f"UPDATE content SET embedding = CAST(:vector AS {self.vector.get_col_spec()}) WHERE rid = :rid")
+        return sa.text(f'UPDATE "CONTENT" SET "EMBEDDING" = CAST(:vector AS {self.vector.get_col_spec()}) '
+                       'WHERE "RID" = :rid')
 
     def _select(self, *columns) -> sa.Select:
         content, members = self.content, self.members
@@ -266,7 +310,8 @@ class PostgresStore(BaseStore):
         rows = sa.select(sa.literal(dst), members.c.rid, members.c.document_id).where(members.c.space_id == src)
         with self.lock, self.engine.begin() as conn:
             _writing(conn)
-            conn.execute(sa.insert(members).from_select(["space_id", "rid", "document_id"], rows))
+            columns = [members.c.space_id, members.c.rid, members.c.document_id]
+            conn.execute(sa.insert(members).from_select(columns, rows))
 
     # Reads: every query below is scoped to what the caller may see
 
@@ -286,7 +331,7 @@ class PostgresStore(BaseStore):
                  .order_by(sa.func.ts_rank(content.c.tsv, query).desc())
                  .limit(CANDIDATES))
         rows = self._rows(found)
-        candidates = [(row, row["chunk_id"], row["terms"], row["length"]) for row in rows]
+        candidates = [(row, row["CHUNK_ID"], row["TERMS"], row["LENGTH"]) for row in rows]
         ranked = bm25(q, candidates, corpus["n"], float(corpus["avgdl"] or 1.0), limit)
         return [(self._chunk(row), score) for row, score in ranked]
 
@@ -354,9 +399,9 @@ class PostgresStore(BaseStore):
                                     .limit(EMBED_BATCH).with_for_update(skip_locked=True)).mappings().all()
                 if not rows:
                     return done
-                chunks = [self._chunk({**row, "space_id": ""}) for row in rows]
+                chunks = [self._chunk({**row, "SPACE_ID": ""}) for row in rows]
                 vectors = embedder.embed([index_text(chunk) for chunk in chunks])
-                conn.execute(self._set_vector(), [{"vector": literal(vector), "rid": row["rid"]}
+                conn.execute(self._set_vector(), [{"vector": literal(vector), "rid": row["RID"]}
                                                   for row, vector in zip(rows, vectors, strict=True)])
             done += len(rows)
 
@@ -386,8 +431,8 @@ class PostgresStore(BaseStore):
 
     @staticmethod
     def _chunk(row) -> Chunk:
-        return Chunk(row["chunk_id"], row["document_id"], row["space_id"], row["text"], row["meta"],
-                     {"read": row["acl"]}, row["seq"])
+        return Chunk(row["CHUNK_ID"], row["DOCUMENT_ID"], row["SPACE_ID"], row["TEXT"], row["META"],
+                     {"read": row["ACL"]}, row["SEQ"])
 
 
 def _writing(conn) -> None:
