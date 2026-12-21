@@ -29,7 +29,7 @@ Throttling and overload (408, 429 and 5xx) are retried with backoff. A provider 
 |---|---|---|
 | Context discovery | `POST /cx/v1/intelligence/route` (`kind: space`), `discover` | The spaces to search among those the caller may read; "no match" when none fits; several spaces for a query that needs them |
 | Document processing | `classify` (`kind: document`), and on every `ingest` | A suggested category, space and metadata; near duplicates; outdated dates. Suggestions never move or publish a document, and a low-confidence one goes to the review queue |
-| Agent and tool routing | `route` (`kind: agent`, `tool`) | Ranked recommendations with fallbacks, among agents in `intelligence.agents` the caller may see |
+| Agent and tool routing | `route` (`kind: agent`, `tool`) | Ranked recommendations with fallbacks, among agents in `intelligence.agents` and agents named `agent:<name>` in a space's access list, when the caller may see one of their spaces |
 | Retrieval relevance | `score` | Each candidate rated, weak ones dropped by the policy. Documents the caller cannot read are never scored |
 | Evidence validation | `evaluate` | Sufficient or not, conflict detected, instructions aimed at an agent, and `answer`, `request_clarification` or `abstain`. A signal about evidence quality, not proof an answer is true |
 | Federation | `route` (`kind: source`) | The connected sources worth querying, weighted by `source_reliability` |

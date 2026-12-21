@@ -53,9 +53,10 @@ jobs:
           BLOB_SECRET_KEY: ${{ secrets.BLOB_SECRET_KEY }}
           IDP_CLIENT_ID: ${{ secrets.IDP_CLIENT_ID }}
           IDP_CLIENT_SECRET: ${{ secrets.IDP_CLIENT_SECRET }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           PORT: ${{ vars.PORT }}
         run: |
-          for name in DB_DSN BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY IDP_CLIENT_ID IDP_CLIENT_SECRET PORT; do
+          for name in DB_DSN BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY IDP_CLIENT_ID IDP_CLIENT_SECRET TYPESAFE_API_KEY PORT; do
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
           done | sudo sh -c 'umask 077 && mkdir -p /etc/contextgw && cat > /etc/contextgw/contextgw.env'
           # While OpenObserve is on, the job before this one leaves OTLP_ENDPOINT and its sign-in here

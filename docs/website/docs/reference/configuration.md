@@ -172,7 +172,7 @@ Off by default; see [Intelligence](../administrator/intelligence.md). Every numb
 | `provider` | `rules` | `rules` (no network), `typesafe`, or `{type: typesafe, api_key: env:TYPESAFE_API_KEY, model: jev-1.16.0, base_url, timeout, retries}` |
 | `features` | all `true` | `context_discovery`, `document_classification`, `retrieval_scoring`, `evidence_validation`, `agent_routing`, `security_assessment`, `lifecycle`, `federation`, each `true` or `false` |
 | `policies` | see below | Per decision type, or `type:space_id`: `threshold`, `fallback`, `minimum_score`, `enabled`. Seeds policy version `v1` |
-| `agents` | `[]` | Agents that can be recommended: `name`, `description`, `capabilities`, `visible_to` (grants), `available` |
+| `agents` | `[]` | Describes agents that can be recommended: `name`, `description`, `capabilities`, `visible_to` (grants), `available`; agents named `agent:<name>` in a space's access list are offered too |
 | `source_reliability` | `{}` | Space id to a weight that multiplies its rank when choosing sources |
 | `cache_ttl` | `300` | Seconds a provider answer is reused for the same question. `0` disables |
 | `cache_size` | `2000` | Provider answers kept for reuse |
