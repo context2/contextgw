@@ -92,7 +92,8 @@ def test_lower_case_tables_from_before_0_9_4_keep_their_rows(pg_dsn):
     with engine(pg_dsn).begin() as conn:  # the schema 0.9.3 made, in lower case
         conn.exec_driver_sql("CREATE TABLE content (rid serial primary key, chunk_id text not null, document_id text "
                              "not null, seq int not null, text text not null, terms text not null, length int not "
-                             "null, meta jsonb not null, acl jsonb not null)")
+                             "null, meta jsonb not null, acl jsonb not null, tsv tsvector generated always as "
+                             "(to_tsvector('simple', terms)) stored)")
         conn.exec_driver_sql("CREATE TABLE members (space_id text, rid int, document_id text not null, "
                              "primary key (space_id, rid))")
         conn.exec_driver_sql("CREATE TABLE access (principal text, rid int, primary key (principal, rid))")
