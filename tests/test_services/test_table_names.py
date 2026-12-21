@@ -10,6 +10,18 @@ from contextgw.providers.tokens import FileRegistry, SqlRegistry
 OLD = {"CONTENT": "contextgw_content", "MEMBERS": "contextgw_members", "ACCESS": "contextgw_access"}
 
 
+COLUMNS = {"CONTENT": ["RID", "CHUNK_ID", "DOCUMENT_ID", "SEQ", "TEXT", "TERMS", "LENGTH", "META", "ACL", "TSV"],
+           "MEMBERS": ["SPACE_ID", "RID", "DOCUMENT_ID"], "ACCESS": ["PRINCIPAL", "RID"],
+           "TOKENS": ["JTI", "DIGEST", "ENTRY"]}
+
+
+def lower_case(conn, table: str, name: str) -> None:
+    """Put a table back as 0.9.3 left it: `name`, with lower-case columns."""
+    conn.exec_driver_sql(f'ALTER TABLE "{table}" RENAME TO "{name}"')
+    for column in COLUMNS[table]:
+        conn.exec_driver_sql(f'ALTER TABLE "{name}" RENAME COLUMN "{column}" TO "{column.lower()}"')
+
+
 def names(dsn: str) -> set[str]:
     with engine(dsn).connect() as conn:
         return set(sa.inspect(conn).get_table_names())
@@ -31,7 +43,7 @@ def test_tables_from_before_0_5_3_are_renamed_with_their_rows(pg_dsn):
                              "SELECT 'engineering', \"RID\", 'a' FROM \"CONTENT\"")
         conn.exec_driver_sql('INSERT INTO "ACCESS" ("PRINCIPAL", "RID") SELECT \'*\', "RID" FROM "CONTENT"')
         for new, old in OLD.items():
-            conn.exec_driver_sql(f'ALTER TABLE "{new}" RENAME TO "{old}"')
+            lower_case(conn, new, old)
         conn.exec_driver_sql('ALTER INDEX "CONTENT_TSV" RENAME TO contextgw_content_tsv')
         conn.exec_driver_sql('ALTER INDEX "MEMBERS_DOC" RENAME TO contextgw_members_doc')
     assert set(OLD.values()) <= names(pg_dsn) and "CONTENT" not in names(pg_dsn)
@@ -54,7 +66,7 @@ def test_the_token_table_is_renamed_too(pg_dsn, tmp_path):
     with engine(pg_dsn).begin() as conn:
         conn.exec_driver_sql('INSERT INTO "TOKENS" ("JTI", "DIGEST", "ENTRY") '
                              "VALUES ('t1', 'abc', '{\"subject\": \"bot\"}')")
-        conn.exec_driver_sql('ALTER TABLE "TOKENS" RENAME TO contextgw_tokens')
+        lower_case(conn, "TOKENS", "contextgw_tokens")
     assert "contextgw_tokens" in names(pg_dsn) and "TOKENS" not in names(pg_dsn)
     registry = SqlRegistry(pg_dsn, FileRegistry(tmp_path))
     assert "TOKENS" in names(pg_dsn) and "contextgw_tokens" not in names(pg_dsn)
