@@ -146,3 +146,75 @@ class VersionRequest(Request):
 
 class Empty(Request):
     pass
+
+
+MAX_PASSAGE = 100_000  # characters of one inline candidate or document
+
+
+class Candidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: Annotated[str, StringConstraints(min_length=1, max_length=512, pattern=NO_NUL)]
+    text: Annotated[str, StringConstraints(max_length=MAX_PASSAGE, pattern=NO_NUL)]
+
+
+class ClassifyRequest(Request):
+    kind: Literal["query", "document"] = "query"
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PASSAGE, pattern=NO_NUL)]
+    space_id: str | None = None  # document: where it is being added
+    document_id: str | None = None
+    title: Plain | None = None
+
+
+class RouteRequest(Request):
+    query: Query
+    kind: Literal["space", "agent", "tool", "source"] = "space"
+    tools: dict[str, str] | None = Field(None, max_length=200)  # kind tool: name -> description of what to choose among
+
+
+class ScoreRequest(Request):
+    query: Query
+    candidates: list[Candidate] = Field(default_factory=list, max_length=50)  # your own text
+    document_ids: list[str] = Field(default_factory=list, max_length=50)  # documents you may read
+    space: str | None = None
+
+
+class RiskRequest(Request):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUERY, pattern=NO_NUL)]
+    spaces: list[str] = Field(default_factory=list, max_length=50)
+
+
+class DiscoverRequest(Request):
+    query: Query
+    top_k: PositiveInt | None = None
+    token_budget: PositiveInt | None = None
+
+
+class DecisionQuery(Request):
+    decision_type: str | None = None
+    agent: str | None = None
+    limit: int = Field(50, ge=1, le=500)
+
+
+class PolicyUpdate(Request):
+    policies: dict[str, dict] = Field(min_length=1)
+
+
+class PolicyCompare(Request):
+    a: str
+    b: str
+    decision_type: str | None = None
+
+
+class ReviewQuery(Request):
+    status: Literal["pending", "approved", "rejected"] | None = "pending"
+
+
+class ReviewAction(Request):
+    review_id: str
+    action: Literal["approve", "reject"]
+    note: Annotated[str, StringConstraints(max_length=1000, pattern=NO_NUL)] | None = None
+
+
+class LifecycleRequest(Request):
+    space_id: str | None = None
+    limit: int = Field(100, ge=1, le=500)

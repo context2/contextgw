@@ -43,6 +43,7 @@ from contextgw.providers.memory import worth
 from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
+from contextgw.services.intelligence import Intelligence
 from contextgw.services.retrieval.models import auto, optional
 from contextgw.services.retrieval.tables import Tables
 
@@ -198,6 +199,7 @@ class Context:
         self.memories = Memories(self)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
+        self.intelligence = Intelligence(self)
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
                                    cfg.agent_tokens_per_day, cfg.agent_rate_per_minute, cfg.token_rate_per_minute)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
@@ -293,7 +295,10 @@ class Context:
                      "discovery": "/.well-known/context-provider",
                      "resource_metadata": "/.well-known/oauth-protected-resource"}
         return {"provider": {"name": "cx", "version": VERSION}, "operations": OPERATIONS, "search": search,
-                "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1", "endpoints": endpoints}
+                "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1", "endpoints": endpoints,
+                "intelligence": {"enabled": self.intelligence.engine.enabled,
+                                 "features": [f for f, on in self.intelligence.engine.features.items() if on]
+                                 if self.intelligence.engine.enabled else []}}
 
     @operation(rq.Empty)
     def list_spaces(self, p, req) -> dict:
@@ -370,6 +375,7 @@ class Context:
         if req.expand:
             hits = self._expand(p, hits, req.expand)
         out = self._results(hits, req.token_budget, req.query)
+        self.intelligence.retrieved(out["results"])
         if self.cache:
             self.cache.set(key, out, generation)  # dropped if a write cleared the cache since the search began
         return out
@@ -481,12 +487,70 @@ class Context:
         sql = re.sub(r"^```(?:sql)?|```$", "", sql.strip(), flags=re.MULTILINE).strip()
         return {"sql": sql, **self._rows(self.tables.query(visible, sql))}
 
+    @operation(rq.ClassifyRequest)
+    def intelligence_classify(self, p, req: rq.ClassifyRequest) -> dict:
+        return self.intelligence.classify(p, req)
+
+    @operation(rq.RouteRequest)
+    def intelligence_route(self, p, req: rq.RouteRequest) -> dict:
+        return self.intelligence.route(p, req)
+
+    @operation(rq.ScoreRequest)
+    def intelligence_score(self, p, req: rq.ScoreRequest) -> dict:
+        return self.intelligence.score(p, req)
+
+    @operation(rq.ScoreRequest)
+    def intelligence_evaluate(self, p, req: rq.ScoreRequest) -> dict:
+        return self.intelligence.evaluate(p, req)
+
+    @operation(rq.RiskRequest)
+    def intelligence_risk(self, p, req: rq.RiskRequest) -> dict:
+        return self.intelligence.risk(p, req)
+
+    @operation(rq.DiscoverRequest)
+    def intelligence_discover(self, p, req: rq.DiscoverRequest) -> dict:
+        return self.intelligence.discover(p, req)
+
+    @operation(rq.DecisionQuery, audit=False)
+    def intelligence_decisions(self, p, req: rq.DecisionQuery) -> dict:
+        return self.intelligence.decisions(p, req)
+
+    @operation(rq.Empty, audit=False)
+    def intelligence_usage(self, p, req) -> dict:
+        return self.intelligence.usage(p)
+
+    @operation(rq.Empty, audit=False)
+    def intelligence_policies(self, p, req) -> dict:
+        return self.intelligence.policies(p)
+
+    @operation(rq.PolicyUpdate)
+    def intelligence_policy_update(self, p, req: rq.PolicyUpdate) -> dict:
+        return self.intelligence.update_policies(p, req)
+
+    @operation(rq.PolicyCompare, audit=False)
+    def intelligence_compare(self, p, req: rq.PolicyCompare) -> dict:
+        return self.intelligence.compare(p, req)
+
+    @operation(rq.ReviewQuery, audit=False)
+    def intelligence_reviews(self, p, req: rq.ReviewQuery) -> dict:
+        return self.intelligence.reviews(p, req)
+
+    @operation(rq.ReviewAction)
+    def intelligence_review(self, p, req: rq.ReviewAction) -> dict:
+        return self.intelligence.review(p, req)
+
+    @operation(rq.LifecycleRequest)
+    def intelligence_lifecycle(self, p, req: rq.LifecycleRequest) -> dict:
+        return self.intelligence.lifecycle(p, req)
+
     @operation(rq.IngestRequest)
     def ingest(self, p, req: rq.IngestRequest) -> dict:
         self._require_write(p, req.space_id)
+        suggestion = self.intelligence.classify_ingest(p, req)  # suggestions only: the space is the caller's choice
         written = self.pipeline.push(req)
         self.tables.keep(req.space_id, req.document_id, req.content if req.content_type == "text/csv" else None)
-        return {"document_id": req.document_id, "space_id": req.space_id, "chunks": written}
+        return {"document_id": req.document_id, "space_id": req.space_id, "chunks": written,
+                **({"intelligence": suggestion} if suggestion else {})}
 
     @operation(rq.DocumentRef)
     def delete_document(self, p, req: rq.DocumentRef) -> dict:
@@ -498,6 +562,7 @@ class Context:
         with self.pipeline.lock:
             self.store.delete_document(space_id, req.document_id)
         self.tables.keep(space_id, req.document_id, None)
+        self.intelligence.forget(space_id, req.document_id)
         self._invalidate()
         return {"document_id": req.document_id, "space_id": space_id, "deleted": True}
 

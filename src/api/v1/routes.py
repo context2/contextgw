@@ -33,6 +33,33 @@ def rest_router(ctx: Context, P) -> APIRouter:
                  ("POST", "/memories", "remember", "remember", rq.RememberRequest, 201)):
         route(*spec)
 
+    for spec in (("POST", "/intelligence/classify", "intelligence_classify", "intelligence_classify",
+                  rq.ClassifyRequest),
+                 ("POST", "/intelligence/route", "intelligence_route", "intelligence_route", rq.RouteRequest),
+                 ("POST", "/intelligence/score", "intelligence_score", "intelligence_score", rq.ScoreRequest),
+                 ("POST", "/intelligence/evaluate", "intelligence_evaluate", "intelligence_evaluate", rq.ScoreRequest),
+                 ("POST", "/intelligence/risk", "intelligence_risk", "intelligence_risk", rq.RiskRequest),
+                 ("POST", "/intelligence/discover", "intelligence_discover", "intelligence_discover",
+                  rq.DiscoverRequest),
+                 ("GET", "/intelligence/usage", "intelligence_usage", "intelligence_usage"),
+                 ("GET", "/intelligence/policies", "intelligence_policies", "intelligence_policies"),
+                 ("PUT", "/intelligence/policies", "intelligence_policy_update", "intelligence_policy_update",
+                  rq.PolicyUpdate),
+                 ("POST", "/intelligence/policies/compare", "intelligence_compare", "intelligence_compare",
+                  rq.PolicyCompare),
+                 ("POST", "/intelligence/review", "intelligence_review", "intelligence_review", rq.ReviewAction),
+                 ("POST", "/intelligence/lifecycle", "intelligence_lifecycle", "intelligence_lifecycle",
+                  rq.LifecycleRequest)):
+        route(*spec)
+
+    @api.get("/intelligence/decisions")
+    def intelligence_decisions(p: P, req: Annotated[rq.DecisionQuery, Query()]):
+        return ctx.intelligence_decisions(p, req)
+
+    @api.get("/intelligence/review")
+    def intelligence_reviews(p: P, req: Annotated[rq.ReviewQuery, Query()]):
+        return ctx.intelligence_reviews(p, req)
+
     @api.get("/documents/{document_id}")
     def fetch(p: P, document_id: str, section: str | None = None, token_budget: int | None = None):
         return ctx.fetch_document(p, {"document_id": document_id, "section": section, "token_budget": token_budget})

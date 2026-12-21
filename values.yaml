@@ -104,6 +104,44 @@ telemetry:
 metrics:  # sent over OTLP to telemetry.otlp_endpoint, once a minute
   enabled: false  # true records and sends them
 
+intelligence:  # decisions beside retrieval; off by default, see the documentation for every key and its default
+  enabled: false  # true turns on routing, classification, relevance, evidence, risk and lifecycle recommendations
+  provider: rules  # rules (no network) | typesafe | {type: typesafe, api_key: env:TYPESAFE_API_KEY, model: jev-1.16.0}
+  # features: {agent_routing: false}  # each of context_discovery, document_classification, retrieval_scoring,
+  #                                   # evidence_validation, agent_routing, security_assessment, lifecycle, federation
+  # policies:  # per decision type, or type:space_id; example values, calibrate them on labelled data
+  #   context_routing: {threshold: 0.85, fallback: manual_selection}
+  #   document_classification: {threshold: 0.90, fallback: human_review}
+  #   retrieval_relevance: {threshold: 0.60, minimum_score: 0.75, fallback: return_unfiltered_candidates}
+  #   evidence_validation:finance: {threshold: 0.90, fallback: abstain}
+  #   security_assessment: {threshold: 0.70, fallback: require_approval}
+  # agents: [{name: dev-assistant, description: Deploys and debugs services, capabilities: [kubernetes]}]
+  # source_reliability: {engineering: 1.0}
+  cache_ttl: 300  # seconds a provider answer is reused; 0 disables
+  snippet_chars: 2000  # characters of any one passage or document sent to the provider
+  max_candidates: 20  # passages or documents sent to the provider in one request
+  document_passages: 3  # chunks of a document sent when it stands for its text
+  price_per_million: 0.042  # USD per million provider input tokens, to attribute cost
+  stale_after_days: 730  # documents dated or updated longer ago are flagged outdated; 0 is off
+  duplicate_threshold: 0.8  # fingerprint overlap above which documents are near copies
+  superseded_similarity: 0.4  # overlap above which a newer document may replace an older one
+  fingerprint_size: 64  # hashes in a document fingerprint
+  shingle_words: 3  # words in each hashed shingle
+  flag_threshold: 0.5  # a yes/no signal at or above this is reported as present
+  risk_window: 600  # seconds over which an agent's spread across spaces is watched
+  risk_spread: 4  # spaces one agent may ask about inside that window before it is flagged
+  risk_memory: 200  # spaces remembered per agent for that check
+  risk_scores: [0.9, 0.6, 0.05]  # rules: score for a bypass attempt, a broad request, and neither
+  lifecycle_weights: {old: 0.3, rarely_retrieved: 0.2, superseded: 0.5}  # rules: weight of each signal
+  rare_retrievals: 2  # retrieved this often or less counts as rarely used
+  rules_none_weight: 0.1  # rules: weight of "none of these" against a full match
+  rules_sharpness: 2  # rules: exponent that widens the gap between the best match and the rest
+  affinity_hits: 20  # rules: keyword hits across spaces that show where a query belongs
+  cache_size: 2000  # provider answers kept for reuse
+  compare_window: 5000  # recorded decisions replayed when two policy versions are compared
+  decisions_keep: 20000  # decisions kept; older ones are trimmed
+  confidence_buckets: 5  # bands in the confidence distribution
+
 llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table and the llm plugins
   upstream: env:LLM_UPSTREAM
   api_key: env:OPENAI_API_KEY
@@ -124,6 +162,7 @@ spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; 
     path: examples/knowledge/engineering  # folder synced by the files connector
     # chunker: headings  # headings | whole | code | {type: headings, max_chars: 1600, overlap: 200}
     #   # defaults: headings 1600 and 200, whole 8000 and 400, code 2400 and 0
+    # topics: [deploy, kubernetes]  # words that describe the space, for intelligent discovery
     # trust: internal  # internal | external | public
     # audit_retention_days: 365  # keep audit lines that touch this space this long; unset uses storage.audit_retention_days
     # guardrails: []  # added for this space, after the gateway's chain
