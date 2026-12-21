@@ -1,4 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { stamp } from '../ui/stamp';
 import { Anchor, Button, Chip, Group, SegmentedControl, Select, Text, Tooltip } from '@mantine/core';
 import { Braces, ChevronRight, Copy, Download, Link } from '../icons';
 import { useEffect, useState } from 'react';
@@ -152,16 +153,6 @@ export default function Audit({ id }: { id?: string }) {
     </Page>
   );
 }
-
-function stamp(iso: string, zone: 'utc' | 'local'): string {
-  const d = new Date(iso);
-  const pad = (n: number, width = 2) => String(n).padStart(width, '0');
-  const [y, mo, day, h, mi, s] = zone === 'utc'
-    ? [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()]
-    : [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
-  return `${y}-${pad(mo)}-${pad(day)} ${pad(h)}:${pad(mi)}:${pad(s)}`;
-}
-
 // One audit record opened in place: the record as it is stored, as JSON, and its trace when it has one
 function Expanded({ record }: { record: AuditRecord }) {
   const go = useGo();

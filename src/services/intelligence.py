@@ -342,6 +342,10 @@ class Intelligence:
         version = self.engine.set_policies(req.policies, p.agent)
         return {"version": version["version"], "policies": version["policies"]}
 
+    def update_features(self, p: Principal, req: rq.FeatureUpdate) -> dict:
+        self.ctx.require_admin(p)
+        return {"features": self.engine.set_features(req.features, p.agent)}
+
     def compare(self, p: Principal, req: rq.PolicyCompare) -> dict:
         self.ctx.require_admin(p)
         return self.engine.compare(req.a, req.b, req.decision_type)

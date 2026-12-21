@@ -130,3 +130,16 @@ def test_the_rest_binding_serves_every_intelligence_route(iclient, auth):
     spec = iclient.get("/cx/v1/openapi.json").json()["paths"]
     assert "/cx/v1/intelligence/classify" in spec and "/cx/v1/intelligence/evaluate" in spec
 
+
+
+def test_an_admin_switches_a_feature_and_it_survives_a_restart(icfg):
+    ctx = context(icfg)
+    assert ctx.intelligence_policies(ADMIN, {})["features"]["rerank"] is False
+    got = ctx.intelligence_feature_update(ADMIN, {"features": {"rerank": True, "agent_routing": False}})
+    assert got["features"]["rerank"] is True and got["features"]["agent_routing"] is False
+    with pytest.raises(ContextgwError, match="unknown"):
+        ctx.intelligence_feature_update(ADMIN, {"features": {"telepathy": True}})
+    with pytest.raises(ContextgwError):
+        ctx.intelligence_feature_update(DEV, {"features": {"rerank": True}})
+    again = context(icfg)
+    assert again.intelligence_policies(ADMIN, {})["features"]["rerank"] is True

@@ -201,6 +201,10 @@ class PolicyUpdate(Request):
     policies: dict[str, dict] = Field(min_length=1)
 
 
+class FeatureUpdate(Request):
+    features: dict[str, bool] = Field(min_length=1)
+
+
 class PolicyCompare(Request):
     a: str
     b: str

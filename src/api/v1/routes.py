@@ -45,6 +45,8 @@ def rest_router(ctx: Context, P) -> APIRouter:
                  ("GET", "/intelligence/policies", "intelligence_policies", "intelligence_policies"),
                  ("PUT", "/intelligence/policies", "intelligence_policy_update", "intelligence_policy_update",
                   rq.PolicyUpdate),
+                 ("PUT", "/intelligence/features", "intelligence_feature_update", "intelligence_feature_update",
+                  rq.FeatureUpdate),
                  ("POST", "/intelligence/policies/compare", "intelligence_compare", "intelligence_compare",
                   rq.PolicyCompare),
                  ("POST", "/intelligence/review", "intelligence_review", "intelligence_review", rq.ReviewAction),

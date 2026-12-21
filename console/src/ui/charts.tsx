@@ -36,8 +36,8 @@ function Legend({ series }: { series: Series[] }) {
   );
 }
 
-export function StackedBars({ title, buckets, series, height = 240 }: {
-  title: string; buckets: Bucket[]; series: Series[]; height?: number;
+export function StackedBars({ title, buckets, series, height = 240, unit = 'Requests' }: {
+  title: string; buckets: Bucket[]; series: Series[]; height?: number; unit?: string;
 }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
@@ -79,7 +79,7 @@ export function StackedBars({ title, buckets, series, height = 240 }: {
               <text className="axis" x={left - 8} y={y(tick) + 4} textAnchor="end">{count(tick)}</text>
             </g>
           ))}
-          <text className="axis" textAnchor="middle" transform={`translate(12 ${y(top / 2)}) rotate(-90)`}>Requests</text>
+          <text className="axis" textAnchor="middle" transform={`translate(12 ${y(top / 2)}) rotate(-90)`}>{unit}</text>
           {hover !== null && <rect className="band" x={left + hover * step} y={y(top)} width={step} height={y(0) - y(top)} />}
           {ticks.map((t) => <text key={t.i} className="axis" x={t.x} y={height - 6} textAnchor="middle">{t.text}</text>)}
           {buckets.map((b, i) => {

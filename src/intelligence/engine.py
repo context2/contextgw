@@ -54,6 +54,8 @@ class Engine:
                 raise ContextgwError("invalid_request", f"intelligence.provider: {e}") from None
         given = {k.replace("-", "_"): bool(v) for k, v in cfg.intelligence_features.items()}
         self.features = dict.fromkeys(INTELLIGENCE_FEATURES, True) | dict.fromkeys(INTELLIGENCE_OPT_IN, False) | given
+        saved = {k: bool(v["on"]) for k, v in self.store.feature_flags.items() if k in self.features}
+        self.features |= saved  # a switch set in the console wins over the configuration
         self.seed = pol.parse(cfg.intelligence_policies)
         if self.enabled and not self.store.policy_versions():
             first = {k: v.as_dict() for k, v in pol.DEFAULTS.items()}
@@ -370,6 +372,16 @@ class Engine:
         changed = pol.parse({k.replace("-", "_"): {**base.get(k.replace("-", "_"), {}), **(v or {})}
                              for k, v in raw.items()})
         return self.store.add_policy_version(base | {k: v.as_dict() for k, v in changed.items()}, by)
+
+    def set_features(self, raw: dict, by: str) -> dict:
+        names = {k.replace("-", "_"): bool(v) for k, v in raw.items()}
+        unknown = sorted(set(names) - set(self.features))
+        if unknown:
+            raise ContextgwError("invalid_request", f"unknown intelligence features: {', '.join(unknown)}")
+        for name, on in names.items():
+            self.store.set_feature(name, on, by)
+        self.features |= names
+        return dict(self.features)
 
     def compare(self, a: str, b: str, kind: str | None = None) -> dict:
         """Replays recorded decisions under two policy versions: how many each would have accepted."""
