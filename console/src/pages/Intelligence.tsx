@@ -2,8 +2,9 @@
 import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, Page, Panel, Quiet, Section, Summary, notify, useListing } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, Section, Summary, notify, useListing } from '../ui';
 import { StackedBars } from '../ui/charts';
+import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
 import { SaveBar } from '../ui/restart';
 import { Orb } from '../ui/Orb';
@@ -71,6 +72,9 @@ export default function IntelligencePage() {
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [tab, setTab] = useState<Tab>('overview');
   const [saving, setSaving] = useState(false);
+  const [find, setFind] = useState('');
+  const [agentFilter, setAgentFilter] = useState<string[]>([]);
+  const [kindFilter, setKindFilter] = useState<string[]>([]);
   const u = usage.data;
   const waiting = reviews.data?.reviews ?? [];
   const recent = decisions.data?.decisions ?? [];
@@ -81,6 +85,9 @@ export default function IntelligencePage() {
   });
   const kindRows = Object.entries(u?.by_type ?? {}).sort((a, b) => b[1].decisions - a[1].decisions);
   const agentRows = Object.entries(u?.by_agent ?? {}).sort((a, b) => b[1].decisions - a[1].decisions);
+  const q = find.trim().toLowerCase();
+  const shownKinds = kindRows.filter(([name]) => (kindFilter.length === 0 || kindFilter.includes(name)) && (!q || label(name).toLowerCase().includes(q)));
+  const shownAgents = agentRows.filter(([name]) => (agentFilter.length === 0 || agentFilter.includes(name)) && (!q || name.toLowerCase().includes(q)));
   const featureRows = Object.entries(policies.data?.features ?? {});
   const policyRows = Object.entries(policies.data?.policies ?? {});
 
@@ -251,18 +258,20 @@ export default function IntelligencePage() {
       )}
 
       {enabled && tab === 'usage' && (
-        <>
-          <Section title="Usage by decision" description="How often each kind of decision runs, how fast, and how often a person agreed.">
-            {!u ? <Loading compact /> : kindRows.length === 0
-              ? empty('No decisions yet', 'Counts appear here once decisions are made.')
-              : <DataTable label="Usage by decision" columns={kindColumns} rows={kindRows} rowKey={([name]) => name} />}
-          </Section>
-          <Section title="Usage by agent" description="Who asked, and what the provider calls cost.">
-            {!u ? <Loading compact /> : agentRows.length === 0
-              ? empty('No agent has asked yet', 'Decisions, tokens and cost are counted per agent once they start.')
-              : <DataTable label="Usage by agent" columns={agentColumns} rows={agentRows} rowKey={([name]) => name} />}
-          </Section>
-        </>
+        <ListShell state={{ loading: !u && !usage.error, error: undefined, count: agentRows.length + kindRows.length, filtered: shownAgents.length + shownKinds.length }}
+          search={find} onSearch={setFind} placeholder="Search agents and decisions"
+          empty={{ art: 'agents', title: 'No usage yet', description: 'Decisions, tokens and cost are counted per agent and per decision once agents start asking.' }}
+          toolbar={(
+            <>
+              <Filter label="Agent" options={agentRows.map(([name]) => name).sort()} value={agentFilter} onChange={setAgentFilter} />
+              <Filter label="Decision" options={kindRows.map(([name]) => ({ value: name, label: label(name) }))} value={kindFilter} onChange={setKindFilter} />
+            </>
+          )}>
+          <Text size="sm" fw={500} px="md" py={10}>By agent</Text>
+          <DataTable label="Usage by agent" columns={agentColumns} rows={shownAgents} rowKey={([name]) => name} />
+          <Text size="sm" fw={500} px="md" py={10}>By decision</Text>
+          <DataTable label="Usage by decision" columns={kindColumns} rows={shownKinds} rowKey={([name]) => name} />
+        </ListShell>
       )}
 
       {enabled && tab === 'features' && (
