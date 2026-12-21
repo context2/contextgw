@@ -78,6 +78,18 @@ def columns(dsn: str, table: str) -> set[str]:
         return {c["name"] for c in sa.inspect(conn).get_columns(table)}
 
 
+def test_every_key_and_entry_table_of_0_9_3_is_renamed_with_its_rows(pg_dsn):
+    from contextgw.providers.users import SqlTable
+    kinds = ("users", "console_links", "sso_logouts", "oauth_clients", "oauth_codes", "oauth_refresh")
+    with engine(pg_dsn).begin() as conn:
+        for name in kinds:
+            conn.exec_driver_sql(f"CREATE TABLE {name} (key text primary key, entry jsonb not null)")
+            conn.exec_driver_sql(f"INSERT INTO {name} VALUES ('k', '{{\"from\": \"{name}\"}}')")
+    for name in kinds:
+        assert SqlTable(pg_dsn, name).get("k") == {"from": name}
+    assert {n.upper() for n in kinds} <= names(pg_dsn) and not set(kinds) & names(pg_dsn)
+
+
 def test_tables_and_columns_are_upper_case(pg_dsn):
     PostgresStore(pg_dsn)
     SqlRegistry(pg_dsn)

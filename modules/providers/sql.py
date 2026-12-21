@@ -48,8 +48,7 @@ UPPERCASED = {
                [("INDEX", "ix_access_rid", "IX_ACCESS_RID"), ("INDEX", "access_pkey", "ACCESS_pkey")]),
     "tokens": ("TOKENS", ["jti", "digest", "entry"],
                [("INDEX", "ix_tokens_digest", "IX_TOKENS_DIGEST"), ("INDEX", "tokens_pkey", "TOKENS_pkey")]),
-    "users": ("USERS", ["key", "entry"], [("INDEX", "users_pkey", "USERS_pkey")]),
-    "console_links": ("CONSOLE_LINKS", ["key", "entry"], [("INDEX", "console_links_pkey", "CONSOLE_LINKS_pkey")])}
+}
 TSV = "to_tsvector('simple', \"TERMS\")"  # the keyword index's column is computed from the terms
 RENAMED_COLUMNS = {"key": "ENTRY_KEY"}  # a column whose upper-case name is not its old name in capitals
 
@@ -90,7 +89,8 @@ def uppercase(conn, *tables: str) -> None:
     """Keep the rows of a lower-case table from before 0.9.4: rename it, its columns and indexes to upper case."""
     inspector = sa.inspect(conn)
     for old in tables:
-        new, columns, parts = UPPERCASED[old]
+        new, columns, parts = UPPERCASED.get(old) or (old.upper(), ["key", "entry"], [  # a key and entry table
+            ("INDEX", f"{old}_pkey", f"{old.upper()}_pkey")])
         if not inspector.has_table(old) or inspector.has_table(new):
             continue
         have = {c["name"] for c in inspector.get_columns(old)}
