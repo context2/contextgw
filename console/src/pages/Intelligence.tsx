@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, NumberInput, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, Page, Section } from '../ui';
@@ -35,10 +35,22 @@ export default function IntelligencePage() {
   const reviews = useApi<{ reviews: Review[] }>(enabled ? '/intelligence/review?status=pending' : null);
   const [error, setError] = useState<string | null>(null);
 
-  const resolve = async (id: string, action: 'approve' | 'reject') => {
+  const [edits, setEdits] = useState<Record<string, number>>({});
+
+  const save = async (name: string) => {
     setError(null);
     try {
-      await api('/intelligence/review', 'POST', { review_id: id, action });
+      await api('/intelligence/policies', 'PUT', { policies: { [name]: { threshold: edits[name] } } });
+      setEdits((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== name)));
+      policies.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const resolve = async (id: string, action: 'approve' | 'reject', apply = false) => {
+    setError(null);
+    try {
+      await api('/intelligence/review', 'POST', { review_id: id, action, apply });
       reviews.refresh();
       usage.refresh();
     } catch (e) {
@@ -97,6 +109,11 @@ export default function IntelligencePage() {
                   </div>
                   <Group gap={8}>
                     <Button size="xs" variant="default" onClick={() => resolve(r.review_id, 'reject')}>Reject</Button>
+                    {r.decision_type === 'lifecycle' && (
+                      <Button size="xs" color="red" variant="light" onClick={() => resolve(r.review_id, 'approve', true)}>
+                        Approve and remove
+                      </Button>
+                    )}
                     <Button size="xs" onClick={() => resolve(r.review_id, 'approve')}>Approve</Button>
                   </Group>
                 </Group>
@@ -122,12 +139,20 @@ export default function IntelligencePage() {
             </div>
           </Section>
 
-          <Section title="Policies" description={`Version ${policies.data?.policy_version}. Change them with PUT /cx/v1/intelligence/policies; each change is a new version.`}>
+          <Section title="Policies" description={`Version ${policies.data?.policy_version}. Each change is saved as a new version.`}>
             <div className="table-wrap">
               {Object.entries(policies.data?.policies ?? {}).map(([name, p]) => (
                 <Group key={name} className="row-divided" px="md" py={10} justify="space-between">
-                  <Text size="sm">{name}</Text>
-                  <Text size="xs" c="dimmed">threshold {p.threshold} · minimum {p.minimum_score} · otherwise {p.fallback}</Text>
+                  <div>
+                    <Text size="sm">{name}</Text>
+                    <Text size="xs" c="dimmed">minimum {p.minimum_score} · otherwise {p.fallback}</Text>
+                  </div>
+                  <Group gap={8}>
+                    <NumberInput aria-label={`${name} threshold`} w={90} size="xs" min={0} max={1} step={0.05} decimalScale={2}
+                      value={edits[name] ?? p.threshold} onChange={(v) => setEdits((e) => ({ ...e, [name]: Number(v) }))} />
+                    <Button size="xs" variant="default" disabled={edits[name] === undefined || edits[name] === p.threshold}
+                      onClick={() => save(name)}>Save</Button>
+                  </Group>
                 </Group>
               ))}
             </div>
