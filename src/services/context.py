@@ -527,6 +527,10 @@ class Context:
     def intelligence_policy_update(self, p, req: rq.PolicyUpdate) -> dict:
         return self.intelligence.update_policies(p, req)
 
+    @operation(rq.FeatureUpdate)
+    def intelligence_feature_update(self, p, req: rq.FeatureUpdate) -> dict:
+        return self.intelligence.update_features(p, req)
+
     @operation(rq.PolicyCompare, audit=False)
     def intelligence_compare(self, p, req: rq.PolicyCompare) -> dict:
         return self.intelligence.compare(p, req)

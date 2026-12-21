@@ -109,6 +109,7 @@ const TEMPLATES = [
 const state = {
   chain: ['secrets-redaction', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan'],
   limits: {} as Record<string, number | null>, rates: {} as Record<string, number | null>, custom: [] as typeof TEMPLATES,
+  thresholds: {} as Record<string, number>, features: {} as Record<string, boolean>, reviewed: [] as string[],
 };
 
 const docsOf = (sid: string) => (DOCS[sid] ?? []).map((d, i) => ({
@@ -176,11 +177,87 @@ const playgroundResults = (q: string, agent: string | null, top: number) => {
   return RESULTS(q).filter((r) => readable.some((s) => s.space_id === r.space_id)).slice(0, top);
 };
 
+const POLICY_BASE: Record<string, { threshold: number; fallback: string; minimum_score: number; enabled: boolean }> = {
+  context_routing: { threshold: 0.85, fallback: 'manual_selection', minimum_score: 0.25, enabled: true },
+  document_classification: { threshold: 0.9, fallback: 'human_review', minimum_score: 0.25, enabled: true },
+  retrieval_relevance: { threshold: 0.6, fallback: 'return_unfiltered_candidates', minimum_score: 0.75, enabled: true },
+  evidence_validation: { threshold: 0.9, fallback: 'abstain', minimum_score: 0.25, enabled: true },
+  agent_routing: { threshold: 0.7, fallback: 'manual_selection', minimum_score: 0.25, enabled: true },
+  security_assessment: { threshold: 0.7, fallback: 'require_approval', minimum_score: 0.25, enabled: true },
+  lifecycle: { threshold: 0.75, fallback: 'human_review', minimum_score: 0.25, enabled: true },
+};
+const REVIEWS = [
+  { review_id: 'rev-1', decision_type: 'lifecycle', subject: 'Release log 2024 is superseded by Release log 2026', agent: 'dev-assistant', status: 'pending', at: iso(40 * 60_000) },
+  { review_id: 'rev-2', decision_type: 'document_classification', subject: 'Budget 2027 looks confidential, not internal', agent: 'claude', status: 'pending', at: iso(3 * H) },
+  { review_id: 'rev-3', decision_type: 'security_assessment', subject: 'support-bot asked about four spaces in ten minutes', agent: 'support-bot', status: 'pending', at: iso(5 * H) },
+  { review_id: 'rev-4', decision_type: 'lifecycle', subject: 'Travel policy 2023 has not been retrieved in 14 months', agent: 'claude', status: 'pending', at: iso(26 * H) },
+];
+const DECISION_KINDS: [string, string, string, number, number, string][] = [
+  ['context_routing', 'dev-assistant', 'engineering', 0.93, 142, 'accepted'], ['agent_routing', 'claude', 'dev-assistant', 0.81, 188, 'accepted'],
+  ['retrieval_relevance', 'support-bot', 'refund-policy', 0.77, 96, 'accepted'], ['document_classification', 'claude', 'budget-2027', 0.54, 210, 'review'],
+  ['evidence_validation', 'dev-assistant', 'service-deployment', 0.95, 174, 'accepted'], ['security_assessment', 'support-bot', 'broad request', 0.66, 121, 'review'],
+  ['context_routing', 'claude', 'company', 0.88, 133, 'accepted'], ['lifecycle', 'dev-assistant', 'release-log', 0.72, 305, 'review'],
+  ['retrieval_relevance', 'claude', 'architecture', 0.49, 101, 'fallback'], ['context_routing', 'support-bot', 'support', 0.91, 127, 'accepted'],
+];
+const DECISIONS = Array.from({ length: 160 }, (_, i) => {
+  const [type, agent, selected, confidence, latency, outcome] = DECISION_KINDS[(i * 7) % DECISION_KINDS.length];
+  const wave = 0.5 + 0.5 * Math.sin(i / 5);  // more decisions in some hours than others
+  const shift = i % 4 === 0 && outcome === 'accepted' ? 'review' : outcome;
+  return {
+    decision_id: `dec-${1200 - i}`, decision_type: type, agent, provider: 'typesafe', at: iso((i + 1) * 9 * 60_000 + Math.round(wave * 4 * 60_000)),
+    fallback: shift === 'fallback', latency_ms: Math.round(latency * (0.8 + wave * 0.5)), result: { selected, confidence: Math.max(0.2, Math.min(0.99, confidence - (shift === 'review' ? 0.2 : 0) + (wave - 0.5) * 0.1)) },
+    policy: { version: 'v3', outcome: shift },
+  };
+});
+// ?intelligence=empty shows no decisions yet, ?intelligence=off shows it switched off; the choice lasts the session
+const param = new URLSearchParams(window.location.search).get('intelligence');
+if (param) window.sessionStorage.setItem('demo-intelligence', param);
+const variant = () => window.sessionStorage.getItem('demo-intelligence') ?? 'data';
+const EMPTY_USAGE = {
+  decisions: 0, fallback_rate: 0, error_rate: 0, low_confidence: 0, latency_ms: { p50: 0, p95: 0, p99: 0 },
+  confidence: { '0.00-0.20': 0, '0.20-0.40': 0, '0.40-0.60': 0, '0.60-0.80': 0, '0.80-1.00': 0 }, by_agent: {}, by_type: {}, accuracy: {},
+};
+const intelligenceUsage = () => (variant() === 'empty' ? EMPTY_USAGE : usageData());
+const usageData = () => ({
+  decisions: 1284, fallback_rate: 0.062, error_rate: 0.008, low_confidence: 83, latency_ms: { p50: 118, p95: 342, p99: 611 },
+  confidence: { '0.00-0.20': 24, '0.20-0.40': 31, '0.40-0.60': 128, '0.60-0.80': 399, '0.80-1.00': 702 },
+  by_agent: {
+    claude: { decisions: 611, tokens: 482_300, fallbacks: 31, cost_usd: 20.26 },
+    'dev-assistant': { decisions: 455, tokens: 351_900, fallbacks: 22, cost_usd: 14.78 },
+    'support-bot': { decisions: 218, tokens: 160_400, fallbacks: 27, cost_usd: 6.74 },
+  },
+  by_type: {
+    context_routing: { decisions: 402, latency_p95_ms: 190 }, retrieval_relevance: { decisions: 311, latency_p95_ms: 240 },
+    agent_routing: { decisions: 187, latency_p95_ms: 260 }, document_classification: { decisions: 142, latency_p95_ms: 410 },
+    evidence_validation: { decisions: 118, latency_p95_ms: 330 }, security_assessment: { decisions: 74, latency_p95_ms: 280 },
+    lifecycle: { decisions: 50, latency_p95_ms: 520 },
+  },
+  accuracy: {
+    document_classification: { reviewed: 38, approved: 33, accuracy: 0.868 }, lifecycle: { reviewed: 21, approved: 16, accuracy: 0.762 },
+    security_assessment: { reviewed: 12, approved: 11, accuracy: 0.917 },
+  },
+});
+
 type Handler = (body: Record<string, unknown>, match: RegExpMatchArray) => unknown;
 const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/health$/, () => ({ status: 'ok', version: '0.2.7', components: { store: 'ok', vectors: 'ok', embedder: 'onnx', reranker: 'onnx', policy: 'grants' } })],
   ['GET', /^\/capabilities$/, () => ({ search: { modes: ['hybrid', 'vector', 'keyword'] } })],
   ['GET', /^\/admin\/status$/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name, description: s.description, document_count: DOCS[s.space_id].length, last_updated: iso(2 * H), last_sync: { synced_at: iso(12 * 60_000) } })), memories: MEMORIES.map((m) => ({ owner: [m.agent, m.user], count: 1 })) })],
+  ['GET', /^\/intelligence\/policies$/, () => ({
+    enabled: variant() !== 'off', provider: 'typesafe', policy_version: `v${3 + Object.keys(state.thresholds).length}`,
+    features: { ...Object.fromEntries(['context_discovery', 'document_classification', 'retrieval_scoring', 'evidence_validation', 'agent_routing', 'security_assessment', 'lifecycle', 'federation', 'knowledge_gaps', 'contradictions', 'query_expansion', 'content_budget', 'freshness', 'source_trust', 'tool_gate', 'guard_opinion', 'judge', 'consistency', 'tuning'].map((k) => [k, true])),
+      rerank: false, query_intent: false, memory_curation: false, personalization: false, ...state.features },
+    policies: Object.fromEntries(Object.entries(POLICY_BASE).map(([k, v]) => [k, { ...v, threshold: state.thresholds[k] ?? v.threshold }])),
+  })],
+  ['PUT', /^\/intelligence\/policies$/, (b) => {
+    for (const [name, p] of Object.entries((b.policies ?? {}) as Record<string, { threshold?: number }>)) if (p.threshold !== undefined) state.thresholds[name] = p.threshold;
+    return { ok: true };
+  }],
+  ['PUT', /^\/intelligence\/features$/, (b) => { Object.assign(state.features, b.features); return { features: state.features }; }],
+  ['GET', /^\/intelligence\/usage$/, intelligenceUsage],
+  ['GET', /^\/intelligence\/decisions/, () => ({ decisions: variant() === 'empty' ? [] : DECISIONS })],
+  ['GET', /^\/intelligence\/review/, () => ({ reviews: variant() === 'empty' ? [] : REVIEWS.filter((r) => !state.reviewed.includes(r.review_id)) })],
+  ['POST', /^\/intelligence\/review$/, (b) => { state.reviewed.push(String(b.review_id)); return { ok: true }; }],
   ['GET', /^\/admin\/audit/, () => ({ records: AUDIT })],
   ['GET', /^\/admin\/console\/dependencies$/, () => ({ interval: 30, checked_at: iso(20_000), dependencies: [
     { id: 'postgres', name: 'PostgreSQL', kind: 'Store', status: 'ok', ms: 3, p95: 7, error: null, slow_ms: 300 },

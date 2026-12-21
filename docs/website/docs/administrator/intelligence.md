@@ -68,6 +68,8 @@ Each decision type has a policy: a `threshold`, a `fallback` below it, and for r
 
 Policies are versioned. `PUT /cx/v1/intelligence/policies` creates the next version, keeping what you did not change; `POST .../policies/compare` replays recorded decisions under two versions and counts what each would have accepted. Every decision records the version it used.
 
+An administrator switches a feature on or off in the console, or with `PUT /cx/v1/intelligence/features` and a body such as `{"features": {"rerank": true}}`. The choice is stored, survives a restart, and wins over `intelligence.features` in values.yaml.
+
 ## Review
 
 A suggestion or recommendation below its threshold lands in the review queue (`GET /cx/v1/intelligence/review`). An admin approves or rejects it. Approval records agreement and never moves, publishes or deletes anything; the console's Intelligence page shows the queue.

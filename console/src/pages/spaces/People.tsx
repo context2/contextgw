@@ -50,7 +50,7 @@ export default function People({ spaceId }: { spaceId: string }) {
                   <div>
                     <Group gap={6}>
                       <Text size="sm" fw={500}>{label(p)}</Text>
-                      {p.status !== 'active' && <StatusBadge tone="neutral">{p.status}</StatusBadge>}
+                      {p.status !== 'active' && <StatusBadge tone="neutral">{p.status.charAt(0).toUpperCase() + p.status.slice(1)}</StatusBadge>}
                     </Group>
                     {p.name && p.email && <Text size="xs" c="dimmed">{p.name}</Text>}
                   </div>

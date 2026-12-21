@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Card, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
+import { Anchor, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
 import { ArrowDown, ArrowUp } from '../icons';
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { type AuditRecord, useApi, useLive } from '../api';
-import { ErrorBlock, Page, Summary, TimeAgo, useGo } from '../ui';
+import { ErrorBlock, Page, Panel, Quiet, Summary, TimeAgo, useGo } from '../ui';
 import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
@@ -121,22 +121,6 @@ export default function Overview() {
       )}
       <Dependencies />
     </Page>
-  );
-}
-
-function Quiet({ text }: { text: string }) {
-  return <Text size="sm" c="dimmed" ta="center" py={40}>{text}</Text>;
-}
-
-function Panel({ title, aside, children, span }: { title: string; aside?: ReactNode; children: ReactNode; span?: number }) {
-  return (
-    <Card style={span ? { gridColumn: `span ${span}` } : undefined} className="panel">
-      <Group justify="space-between" gap="sm" className="panel-head">
-        <Text className="panel-title">{title}</Text>
-        {aside}
-      </Group>
-      {children}
-    </Card>
   );
 }
 

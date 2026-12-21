@@ -10,7 +10,7 @@ from pathlib import Path
 from contextgw.core.config import Config
 from contextgw.core.model import ISO
 
-COLLECTIONS = ("POLICIES", "REVIEWS", "FINGERPRINTS", "RETRIEVALS", "GAPS")  # each its table INTELLIGENCE_<name>
+COLLECTIONS = ("POLICIES", "REVIEWS", "FINGERPRINTS", "RETRIEVALS", "GAPS", "FEATURES")  # each: INTELLIGENCE_<name>
 
 
 def now() -> str:
@@ -161,6 +161,7 @@ class DecisionStore:
         self.prints = backend.load("FINGERPRINTS")
         self.seen = backend.load("RETRIEVALS")
         self.gap_items = backend.load("GAPS")
+        self.feature_flags = backend.load("FEATURES")
 
     @classmethod
     def open(cls, cfg: Config) -> "DecisionStore":
@@ -226,6 +227,11 @@ class DecisionStore:
             self.policies[version["version"]] = version
             self.backend.put("POLICIES", {version["version"]: version})
         return version
+
+    def set_feature(self, name: str, on: bool, by: str) -> None:
+        with self.lock:
+            self.feature_flags[name] = {"on": on, "by": by, "at": now()}
+            self.backend.put("FEATURES", {name: self.feature_flags[name]})
 
     # Review queue
 

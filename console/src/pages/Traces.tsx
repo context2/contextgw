@@ -45,7 +45,7 @@ function TraceList() {
   const [outcome, setOutcome] = useState<string[]>([]);
   const all = view.data?.traces ?? [];
   const chosen = all.filter((t) => (ops.length === 0 || ops.includes(label(t.name)))
-    && (outcome.length === 0 || outcome.includes(t.error ? 'Error' : 'OK')));
+    && (outcome.length === 0 || outcome.includes(t.error ? 'Error' : 'Ok')));
   const list = useListing(chosen, {
     search: (t) => [t.trace_id, t.name, String(t.attributes.agent ?? ''), String(t.attributes.user ?? ''), String(t.attributes.request_id ?? '')],
     sorts: { when: (t) => t.start, duration: (t) => t.duration_ms },
@@ -54,7 +54,7 @@ function TraceList() {
   });
   const columns: Column<TraceSummary>[] = [
     { key: 'when', title: 'Time', sortable: true, render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
-    { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'OK'}</StatusBadge> },
+    { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'Ok'}</StatusBadge> },
     { key: 'op', title: 'Operation', render: (t) => <span className="mono">{label(t.name)}</span> },
     {
       key: 'agent', title: 'Agent',
@@ -73,7 +73,7 @@ function TraceList() {
         toolbar={
           <>
             <Filter label="Operation" options={[...new Set(all.map((t) => label(t.name)))].sort()} value={ops} onChange={(v) => { setOps(v); list.setPage(1); }} />
-            <Filter label="Status" options={['OK', 'Error']} value={outcome} onChange={(v) => { setOutcome(v); list.setPage(1); }} />
+            <Filter label="Status" options={['Ok', 'Error']} value={outcome} onChange={(v) => { setOutcome(v); list.setPage(1); }} />
           </>
         }>
         <DataTable label="Traces" columns={columns} rows={chosen} listing={list} rowKey={(t) => t.trace_id} onRowClick={(t) => go('traces', t.trace_id)} />
