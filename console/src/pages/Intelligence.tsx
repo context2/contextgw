@@ -2,6 +2,7 @@
 import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
+import { ChevronRight } from '../icons';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, Section, Summary, notify, useListing } from '../ui';
 import { StackedBars } from '../ui/charts';
 import { Filter } from '../ui/Filter';
@@ -78,6 +79,12 @@ export default function IntelligencePage() {
   const [outcomeFilter, setOutcomeFilter] = useState<string[]>([]);
   const [decAgents, setDecAgents] = useState<string[]>([]);
   const [decKinds, setDecKinds] = useState<string[]>([]);
+  const [openDecisions, setOpenDecisions] = useState<Set<string>>(() => new Set());
+  const toggleDecision = (d: Decision) => setOpenDecisions((now) => {
+    const next = new Set(now);
+    if (!next.delete(d.decision_id)) next.add(d.decision_id);
+    return next;
+  });
   const u = usage.data;
   const waiting = reviews.data?.reviews ?? [];
   const recent = decisions.data?.decisions ?? [];
@@ -136,12 +143,12 @@ export default function IntelligencePage() {
   };
 
   const decisionColumns: Column<Decision>[] = [
+    { key: 'open', title: <span className="sr-only">Open</span>, width: 36,
+      render: (d) => <span className="row-caret" data-open={openDecisions.has(d.decision_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     { key: 'at', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
     { key: 'outcome', title: 'Outcome', render: (d) => <StatusBadge tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
     { key: 'agent', title: 'Agent', render: (d) => who(d.agent) },
     { key: 'type', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
-    { key: 'chose', title: 'Chose', render: (d) => <span className="mono">{String(d.result.selected ?? 'nothing')}</span> },
-    { key: 'confidence', title: 'Confidence', sortable: true, render: (d) => (d.result.confidence === null ? 'None' : d.result.confidence.toFixed(2)) },
   ];
   const kindColumns: Column<[string, Usage['by_type'][string]]>[] = [
     { key: 'type', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
@@ -264,7 +271,8 @@ export default function IntelligencePage() {
                 onChange={(v) => { setDecKinds(v); decisionList.setPage(1); }} />
             </>
           )}>
-          <DataTable label="Recent decisions" columns={decisionColumns} rows={pickedDecisions} listing={decisionList} rowKey={(d) => d.decision_id} />
+          <DataTable label="Recent decisions" columns={decisionColumns} rows={pickedDecisions} listing={decisionList} rowKey={(d) => d.decision_id}
+            onRowClick={toggleDecision} expanded={(d) => (openDecisions.has(d.decision_id) ? <DecisionDetail decision={d} /> : null)} />
         </ListShell>
       )}
 
@@ -314,5 +322,26 @@ export default function IntelligencePage() {
       )}
       <SaveBar dirty={tab === 'policies' && changed.length > 0} saving={saving} onSave={saveThresholds} onDiscard={() => setEdits({})} />
     </Page>
+  );
+}
+
+// One decision opened in place: what it chose and how sure it was, then how it was made
+function DecisionDetail({ decision: d }: { decision: Decision }) {
+  const rows: [string, ReactNode][] = [
+    ['Chose', <span className="mono" style={{ wordBreak: 'break-word' }}>{String(d.result.selected ?? 'nothing')}</span>],
+    ['Confidence', d.result.confidence === null ? 'None' : d.result.confidence.toFixed(2)],
+    ['Provider', `${d.provider}${d.fallback ? ' (fallback)' : ''}`],
+    ['Latency', `${d.latency_ms} ms`],
+    ['Policy', d.policy.version],
+  ];
+  return (
+    <div className="audit-json">
+      {rows.map(([name, value]) => (
+        <Group key={name} gap="md" wrap="nowrap" align="flex-start" py={2}>
+          <Text size="sm" c="dimmed" w={96} style={{ flexShrink: 0 }}>{name}</Text>
+          <Text size="sm" component="div">{value}</Text>
+        </Group>
+      ))}
+    </div>
   );
 }

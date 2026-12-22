@@ -137,7 +137,8 @@
 .row-actions { display: inline-flex; gap: 2px; }
 .row-action-danger:not([data-disabled]):hover { color: rgb(var(--contextgw-danger)); background: rgba(var(--contextgw-danger), 0.08); }
 .filter-button[data-active] { border-color: var(--mantine-color-text); }
-.filter-text { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-button .mantine-Button-label { line-height: 1.5; }  /* room under the letters, so the tail of a g or y is not cut */
+.filter-text { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; padding-bottom: 1px; }
 .filter-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: var(--radius-control); }
 .filter-option:hover { background: var(--mantine-color-default-hover); }
 .mantine-Badge-root { flex-shrink: 0; }
