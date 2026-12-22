@@ -181,6 +181,8 @@ class Config:
     llm_guard_output: bool = True  # guard chat passthrough replies; streams are held until complete
     llm_grounding: bool = False  # have the upstream model judge whether replies are grounded
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
+    expose_docs: bool = True  # serve the OpenAPI document and its page, /cx/v1/openapi.json and /cx/v1/docs
+    expose_discovery: bool = True  # serve the discovery document and the agent card under /.well-known
     console_enabled: bool = True  # serve the web console at /console
     console_allow_install: bool = True  # let admins install and uninstall modules from the console (runs pip)
     console_path: str = "console/dist"  # the built console (make console)
@@ -277,6 +279,7 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install",
+            "expose": "docs discovery",
             "metrics": "enabled",
             "intelligence": "enabled provider features policies agents cache_ttl snippet_chars price_per_million "
                             "stale_after_days source_reliability max_candidates risk_window risk_spread "
@@ -411,7 +414,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
         values = (raw.get(section) or {}) if section else raw
-        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control")
+        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control", "expose")
         prefix = f"{section}_" if section in prefixed else ""
         for key in keys.split():
             if values.get(key) is not None:

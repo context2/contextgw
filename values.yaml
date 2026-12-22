@@ -193,6 +193,10 @@ console:
   enabled: true  # serve the web console at /console
   allow_install: true  # let admins install and uninstall modules from the console (runs pip)
 
+expose:  # a managed deployment turns both off: its callers are given what they need, not a map of the service
+  docs: true  # the OpenAPI document and its page, /cx/v1/openapi.json and /cx/v1/docs
+  discovery: true  # /.well-known/context-provider and the agent card
+
 spaces:  # grants: agent:<sub> | user:<sub> | group:<name> | role:<name> | "*"; group:<name> matches a person's SSO role
   engineering:
     name: Engineering

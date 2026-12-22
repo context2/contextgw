@@ -331,10 +331,12 @@ class Context:
         """What this provider supports; the public discovery document is a subset."""
         search = {"modes": self.modes, "max_top_k": self.cfg.max_top_k, "supports_token_budget": True,
                   "supports_filters": True, "filters": ["source", "updated_after"]}
-        endpoints = {"rest": "/cx/v1", "openapi": "/cx/v1/openapi.json", "mcp": "/mcp", "a2a": "/a2a",
-                     "agent_card": "/.well-known/agent-card.json",
-                     "discovery": "/.well-known/context-provider",
+        endpoints = {"rest": "/cx/v1", "mcp": "/mcp", "a2a": "/a2a",
                      "resource_metadata": "/.well-known/oauth-protected-resource"}
+        if self.cfg.expose_docs:
+            endpoints["openapi"] = "/cx/v1/openapi.json"
+        if self.cfg.expose_discovery:
+            endpoints |= {"agent_card": "/.well-known/agent-card.json", "discovery": "/.well-known/context-provider"}
         return {"provider": {"name": "cx", "version": VERSION}, "operations": OPERATIONS, "search": search,
                 "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1", "endpoints": endpoints,
                 "intelligence": {"enabled": self.intelligence.engine.enabled,
