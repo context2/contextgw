@@ -31,7 +31,7 @@ export function RestartBanner({ children, seconds = 120 }: { children: React.Rea
           <Button variant="default" leftSection={<RefreshCw size={13} />} onClick={() => setState('ask')}>Restart</Button>
         </Group>
       </Alert>
-      <Dialog opened={state !== null} onClose={() => state === 'ask' && setState(null)} busy={state === 'waiting'} icon={<RefreshCw size={22} />}
+      <Dialog opened={state !== null} onClose={() => state === 'ask' && setState(null)} busy={state === 'waiting'}
         title={state === 'waiting' ? 'Restarting' : 'Restart the gateway?'}
         subtitle={state === 'waiting' ? 'Waiting for it to come back' : 'Agents get errors for a few seconds'}
         footer={state === 'waiting' ? <Loader size="sm" /> : (
