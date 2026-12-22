@@ -22,7 +22,7 @@ check:  ## the quick checks CI runs first
 	$(PYTHON) scripts/check_comments.py
 	$(PYTHON) scripts/check_version.py
 	$(PYTHON) scripts/modules.py check
-	$(PYTHON) scripts/catalog.py && git diff --exit-code docs/website/src/data/catalog.json
+	$(PYTHON) scripts/catalog.py && git diff --exit-code docs/catalog.json
 
 install:  ## create the virtualenv with development extras
 	python3 -m venv $(VENV) && $(BIN)/pip install -e ".[dev]" && touch $(STAMP)

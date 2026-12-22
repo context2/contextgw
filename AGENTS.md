@@ -12,7 +12,7 @@ Context Gateway (`contextgw`): permission-aware context for AI agents, served ov
 - `src/api/mcp.py`: the MCP binding (tools, resources, prompt); `src/api/v1`: REST
 - `src/gateway`: app wiring and the chat/A2A routes; `src/services`: search, ingest, memory; `src/core`: config, errors
 - `modules/`: optional plugins (connectors, guardrails, providers, models, extensions), versioned and shipped apart
-- `console/`: the React admin console (pnpm, Vite, Mantine); `docs/website`: the documentation site
+- `console/`: the React admin console (pnpm, Vite, Mantine); the documentation site is the separate `context2/website` repository
 - `tests/`: pytest; `scripts/`: release, version, comment and catalog checks; `values.yaml`: the default settings
 
 ## Commands
@@ -34,7 +34,7 @@ make serve          # REST + MCP on :8080
   assistant, and never mention AI in commits, pull requests, tags or release notes.
 - Errors are `ContextgwError` with a stable code; every binding serialises them the same way.
 - A setting is a `Config` field in `src/core/config.py`, listed in `SECTIONS`, documented in `values.yaml` and in
-  `docs/website/docs/reference/configuration.md`.
+  `docs/reference/configuration.md` in the `context2/website` repository.
 - Tests: new behaviour gets a test beside the existing ones; `tests/conftest.py` builds the sample gateway.
 
 ## MCP tools
