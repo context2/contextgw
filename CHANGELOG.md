@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Agent routing also offers the agents named `agent:<name>` in a space's access list, described by their spaces, so `intelligence.agents` is only needed to describe them.
 - Tests and their old-schema setups use the upper-case table names of 0.9.4.
+- Small Models (`onnx` 0.1.9) works with tokenizers 0.22 and 0.23 as well as 1.x, so it installs beside Vector Search and the Injection Classifier no longer fails with "cannot share tokenizers".
+- Installing, updating or uninstalling a module reports its result in a toast, not on the module's card, and a request the gateway does not answer says so in plain words.
 
 ### Changed
 
