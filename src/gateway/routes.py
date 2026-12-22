@@ -66,20 +66,22 @@ def gateway_router(ctx: Context, P) -> APIRouter:
         return StreamingResponse(relay(), status_code=upstream.status_code, media_type=kind, headers=sent,
                                  background=BackgroundTask(close))
 
-    @api.get("/.well-known/agent-card.json", include_in_schema=False)
-    def agent_card(request: Request):
-        return a2a.card(str(request.base_url).rstrip("/"))
+    if cfg.expose_discovery:
+        @api.get("/.well-known/agent-card.json", include_in_schema=False)
+        def agent_card(request: Request):
+            return a2a.card(str(request.base_url).rstrip("/"))
 
     @api.post("/a2a", include_in_schema=False)
     async def a2a_rpc(p: P, request: Request):
         reply = await run_in_threadpool(a2a.handle_raw, ctx, p, await request.body())
         return JSONResponse(reply) if reply is not None else Response(status_code=204)
 
-    @api.get("/.well-known/context-provider", include_in_schema=False)
-    def discovery():
-        """Discovery (an RFC 8615 well-known URI): public, and enough to find everything else."""
-        caps = ctx.describe()
-        return {k: caps[k] for k in ("provider", "rest_base", "bindings", "endpoints")}
+    if cfg.expose_discovery:
+        @api.get("/.well-known/context-provider", include_in_schema=False)
+        def discovery():
+            """Discovery (an RFC 8615 well-known URI): public, and enough to find everything else."""
+            caps = ctx.describe()
+            return {k: caps[k] for k in ("provider", "rest_base", "bindings", "endpoints")}
 
     @api.get("/.well-known/jwks.json", include_in_schema=False)
     def jwks():
@@ -92,8 +94,8 @@ def gateway_router(ctx: Context, P) -> APIRouter:
         """RFC 9728 protected resource metadata: which authorization server issues tokens for this resource."""
         base = (cfg.resource or str(request.base_url)).rstrip("/")
         server = base if cfg.console_enabled else cfg.issuer  # the console makes the gateway one
-        return {"resource": f"{base}/{path}".rstrip("/"), "authorization_servers": [server],
-                "bearer_methods_supported": ["header"], "resource_name": "Context Gateway",
-                "resource_documentation": f"{base}/cx/v1/docs"}
+        found = {"resource": f"{base}/{path}".rstrip("/"), "authorization_servers": [server],
+                 "bearer_methods_supported": ["header"], "resource_name": "Context Gateway"}
+        return {**found, "resource_documentation": f"{base}/cx/v1/docs"} if cfg.expose_docs else found
 
     return api

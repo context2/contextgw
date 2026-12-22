@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from contextgw.core.config import Config
 from contextgw.core.model import VERSION, ContextgwError
 from contextgw.guardrails.identity import challenge
 
@@ -17,10 +18,11 @@ def problem(request: Request, e: ContextgwError) -> JSONResponse:
     return JSONResponse(e.body(), status_code=e.status, headers=headers, media_type="application/problem+json")
 
 
-def create_app(lifespan) -> FastAPI:
+def create_app(lifespan, cfg: Config) -> FastAPI:
     app = FastAPI(title="Context Gateway", version=VERSION, lifespan=lifespan,
                   summary="Context provider: permission-aware, guardrailed context for agents.",
-                  openapi_url="/cx/v1/openapi.json", docs_url="/cx/v1/docs", redoc_url=None)
+                  openapi_url="/cx/v1/openapi.json" if cfg.expose_docs else None,
+                  docs_url="/cx/v1/docs" if cfg.expose_docs else None, redoc_url=None)
 
     @app.exception_handler(ContextgwError)
     async def api_error(request: Request, e: ContextgwError):

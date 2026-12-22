@@ -101,7 +101,7 @@ def build_app(cfg: Config) -> FastAPI:
                 with suppress(asyncio.CancelledError):
                     await worker
 
-    app = create_app(lifespan)
+    app = create_app(lifespan, cfg)
     P = caller(cfg, ctx)
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
