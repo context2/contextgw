@@ -329,7 +329,7 @@ export default function IntelligencePage() {
 // One decision opened in place: what it chose and how sure it was, then how it was made
 function DecisionDetail({ decision: d }: { decision: Decision }) {
   const rows: [string, ReactNode][] = [
-    ['Chose', <span className="mono" style={{ wordBreak: 'break-word' }}>{String(d.result.selected ?? 'nothing')}</span>],
+    ['Chose', <span key="chose" className="mono" style={{ wordBreak: 'break-word' }}>{String(d.result.selected ?? 'nothing')}</span>],
     ['Confidence', d.result.confidence === null ? 'None' : d.result.confidence.toFixed(2)],
     ['Provider', `${d.provider}${d.fallback ? ' (fallback)' : ''}`],
     ['Latency', `${d.latency_ms} ms`],
