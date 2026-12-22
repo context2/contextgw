@@ -352,12 +352,20 @@ def console_modules(ctx: Context, p, req) -> dict:
     bundles = [{**row, "packages": requirements.get(row["name"], []), "active": bool(row["uses"]),
                 "enables": [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == row["name"]]}
                for row in market.overview(ctx.cfg)]
-    return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install,
+    allowed = ctx.cfg.console_allow_install and not managed_here(ctx, p)
+    return {"modules": modules, "extras": bundles, "install_enabled": allowed,
             "marketplace": "built in" if market.available() else None}
+
+
+def managed_here(ctx: Context, p) -> bool:
+    """Whether a control plane owns the modules: it does while connected, and its own calls are the exception."""
+    return ctx.tenancy.managed and not p.agent.startswith("control:")
 
 
 def _allowed(ctx: Context, p, name: str) -> None:
     ctx.require(p, "modules:manage")
+    if managed_here(ctx, p):
+        raise ContextgwError("forbidden", "modules are managed by the control plane while one is connected")
     if not ctx.cfg.console_allow_install:
         raise ContextgwError("forbidden", "installing modules from the console is turned off on this gateway")
     if name not in plugins.MODULES and name not in market.published():

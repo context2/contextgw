@@ -32,16 +32,20 @@ Every call carries a JWT from the control plane, in `Authorization: Bearer`. It 
 | `DELETE /connect` | Disconnects |
 | `GET /orgs`, `GET /orgs/{id}` | Organizations with their space counts and plans |
 | `PUT /orgs/{id}` | Creates or changes an organization: `name`, `description`, `parent`, `logo_url`, `status`, `plan` |
-| `DELETE /orgs/{id}` | Deletes one with no spaces and no children |
+| `DELETE /orgs/{id}?purge=true` | Deletes one with no children; without `purge` it must have no spaces, with it its spaces and their documents are removed first |
+| `GET /models` | What each organization's plan names, and what this gateway runs |
+| `GET /modules` | Installed and available modules, as the console lists them |
+| `POST /modules/install`, `/update`, `/uninstall` `{extra, version}` | Changes a module with the console's checks and marketplace |
+| `POST /restart` | Restarts the gateway process; it never restarts by itself |
 | `POST /orgs/{id}/tokens` | Mints a token inside an organization, shown once: `subject`, `role`, `groups`, `scopes`, `ttl_hours` |
 | `GET /orgs/{id}/usage` | What the organization holds now (spaces, documents, tokens), what today used, and its limits |
 | `GET /usage?since=YYYY-MM-DD&org=` | Daily counts per organization, safe to read again |
 
-`PUT /orgs/{id}` replaces the fields it is given. A `plan` that is left out keeps the plan; an empty `{}` clears it. An organization the control plane makes is `managed`, so the console cannot change it. Organizations declared in `values.yaml` cannot be changed by the control plane.
+`PUT /orgs/{id}` changes only the fields it is given; a field that is left out keeps its value, and a new organization starts with defaults. A `plan` that is left out keeps the plan; an empty `{}` clears it. An organization the control plane makes is `managed`, so the console cannot change it. Organizations declared in `values.yaml` cannot be changed by the control plane.
 
 ## Plans
 
-A plan is data the control plane pushes: `{id, limits, features, models}`. The `id` is `basic` or `pro`, and the name follows from it. An organization without a plan uses its nearest parent's. A limit that is left out is unlimited, and a limit or feature the gateway does not know is refused.
+A plan is data the control plane pushes: `{id, name, limits, features, models}`. The `id` is any handle of lower case letters, digits and hyphens; `basic` and `pro` keep their own names, and any other plan uses the `name` it sends. An organization without a plan uses its nearest parent's. A limit that is left out is unlimited, and a limit or feature the gateway does not know is refused.
 
 | Limit | Enforced when |
 |---|---|
@@ -57,9 +61,13 @@ A plan is data the control plane pushes: `{id, limits, features, models}`. The `
 | `intelligence`, `memory` | `false` refuses those operations with `plan_required` |
 | `connectors` | a list of connector types, or `*` |
 
-`models` is stored and returned for the control plane and the console. Choosing a model per organization is not done by the gateway yet.
+`models` maps a model kind to a name. It is stored and returned for the control plane and the console (`GET /models`). Routing a model per organization is not done by the gateway yet.
 
 A limit that is reached answers `quota_exceeded` (HTTP 429, with `Retry-After`), and a feature the plan lacks answers `plan_required` (HTTP 402). Both name the limit or feature and the plan.
+
+## Modules
+
+While a control plane is connected, the console refuses to install, update or uninstall a module, and the control plane does it through `/modules`. The calls use the console's checks: `console_allow_install` must be on, and the module must be in the image's own marketplace index. A change that needs a restart waits until the control plane calls `POST /restart`. Every call is audited as `control.<operation>` with the module and version.
 
 ## Usage
 

@@ -118,14 +118,85 @@ def test_a_plan_the_gateway_cannot_enforce_is_refused_not_ignored(plane, plan, m
     assert reply.status_code == 400 and message in reply.json()["detail"]
 
 
-def test_a_plan_is_basic_or_pro_and_takes_its_name_from_that(plane):
+def test_a_plan_has_any_id_and_basic_and_pro_keep_their_names(plane):
     plane.post(f"{BASE}/connect", json={"name": "plane"})
-    for plan in ({"id": "gold"}, {"name": "Pro"}, {"limits": {"spaces": 1}}):
+    for plan in ({"name": "Pro"}, {"id": "Bad Id"}, {"id": "gold", "name": "x" * 81}):
         reply = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
-        assert reply.status_code == 400 and "basic, pro" in reply.json()["detail"]
+        assert reply.status_code == 400, plan
     made = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": {"id": "basic", "name": "Whatever"}})
     assert made.json()["plan"] == {"id": "basic", "name": "Basic"}
+    gold = plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "gold", "name": "Gold", "limits": {"spaces": 9}}})
+    assert gold.json()["plan"] == {"id": "gold", "name": "Gold", "limits": {"spaces": 9}}
+    assert plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "enterprise"}}).json()["plan"]["name"] == "enterprise"
     assert plane.get(f"{BASE}/manifest").json()["plans"] == {"basic": "Basic", "pro": "Pro"}
+
+
+def test_a_change_leaves_out_nothing_it_does_not_name(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "description": "d", "logo_url": "https://x/l.png",
+                                           "status": "suspended", "plan": {"id": "pro"}})
+    plane.put(f"{BASE}/orgs/initech-eu", json={"name": "EU", "parent": "initech"})
+    kept = plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "basic"}}).json()
+    assert (kept["name"], kept["description"], kept["logo_url"], kept["status"]) == ("Initech", "d", "https://x/l.png",
+                                                                                    "suspended")
+    assert plane.put(f"{BASE}/orgs/initech-eu", json={"name": "Europe"}).json()["parent"] == "initech"
+    assert plane.put(f"{BASE}/orgs/initech-eu", json={"parent": None}).json()["parent"] is None
+    assert plane.put(f"{BASE}/orgs/initech", json={"status": "active"}).json()["status"] == "active"
+
+
+def test_a_plan_names_models_that_are_kept_and_listed(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plan = {"id": "pro", "models": {"embedder": "bge-base", "reranker": "bge-reranker"}}
+    plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
+    listed = plane.get(f"{BASE}/models").json()
+    assert listed["routing"] is False and listed["orgs"]["initech"]["embedder"] == "bge-base"
+    assert set(listed["running"]) == {"embedder", "reranker"}
+    bad = plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "pro", "models": {"embedder": 3}}})
+    assert bad.status_code == 400 and "models" in bad.json()["detail"]
+
+
+def test_deleting_an_organization_with_purge_removes_its_spaces_first(plane, tcfg):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plane.put(f"{BASE}/orgs/initech", json={"name": "Initech"})
+    tcfg.spaces["initech-wiki"] = replace(tcfg.spaces["company"], space_id="initech-wiki", org="initech")
+    assert plane.delete(f"{BASE}/orgs/initech").status_code == 400
+    out = plane.delete(f"{BASE}/orgs/initech", params={"purge": True}).json()
+    assert out["deleted"] is True and out["purged_spaces"] == ["initech-wiki"]
+    assert "initech-wiki" not in tcfg.spaces and plane.get(f"{BASE}/orgs/initech").status_code == 404
+
+
+def test_purge_stops_at_an_organization_with_children(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plane.put(f"{BASE}/orgs/initech", json={"name": "Initech"})
+    plane.put(f"{BASE}/orgs/initech-eu", json={"name": "EU", "parent": "initech"})
+    assert plane.delete(f"{BASE}/orgs/initech", params={"purge": True}).status_code == 400
+    assert plane.get(f"{BASE}/orgs/initech").status_code == 200
+
+
+def test_modules_are_listed_and_changed_through_the_control_plane_only(plane, tcfg):
+    assert plane.get(f"{BASE}/modules").status_code == 400  # not connected yet
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    listed = plane.get(f"{BASE}/modules").json()
+    assert "modules" in listed and "extras" in listed
+    unknown = plane.post(f"{BASE}/modules/install", json={"extra": "no-such-module"})
+    assert unknown.status_code == 404 and "no module" in unknown.json()["detail"]
+    assert plane.get(f"{BASE}/manifest").json()["modules"] == ["install", "update", "uninstall"]
+    admin = agent_headers(tcfg, "ops-bot", None, role="admin")
+    refused = plane.post("/cx/v1/admin/console/modules/install", json={"extra": "no-such-module"}, headers=admin)
+    assert refused.status_code == 403 and "control plane" in refused.json()["detail"]
+    assert plane.post(f"{BASE}/modules/install", json={"extra": "x"}, headers=admin).status_code == 401
+
+
+def test_the_console_installs_again_after_the_control_plane_disconnects(plane, tcfg):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plane.delete(f"{BASE}/connect")
+    admin = agent_headers(tcfg, "ops-bot", None, role="admin")
+    reply = plane.post("/cx/v1/admin/console/modules/install", json={"extra": "no-such-module"}, headers=admin)
+    assert reply.status_code == 404
+
+
+def test_a_restart_waits_for_the_control_plane_to_connect(plane):
+    assert plane.post(f"{BASE}/restart").status_code == 400
 
 
 def test_a_platform_admin_works_inside_one_organization_with_a_header(tclient, tcfg):

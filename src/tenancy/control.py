@@ -1,5 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The adapter a control plane calls: connect, organizations, plans and usage, behind its own signed tokens."""
+import importlib
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -10,6 +12,7 @@ from pydantic import Field
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import (
+    ORG_ID,
     ORG_STATUSES,
     TENANCY_CONTROL_SCOPE,
     TENANCY_COUNTERS,
@@ -35,11 +38,16 @@ class Connect(rq.Request):
 
 class OrgBody(rq.Request):
     name: str | None = None
-    description: str = ""
+    description: str | None = None
     parent: str | None = None
-    logo_url: str = ""
-    status: str = "active"
+    logo_url: str | None = None
+    status: str | None = None
     plan: dict | None = None  # absent keeps the plan the organization has; an empty one clears it
+
+
+class ModuleBody(rq.Request):
+    extra: rq.Text  # the module's name
+    version: str | None = Field(None, pattern=r"^\d+\.\d+\.\d+$")
 
 
 Group = Annotated[str, Field(pattern=r"^[A-Za-z0-9._@:-]{1,128}$")]
@@ -106,9 +114,24 @@ def plan_checked(plan: dict) -> dict:
     connectors = features.get("connectors", "*")
     if connectors != "*" and not (isinstance(connectors, list) and all(isinstance(c, str) for c in connectors)):
         raise ContextgwError("invalid_request", "plan feature connectors must be * or a list of connector types")
-    if plan.get("id") not in TENANCY_PLANS:
-        raise ContextgwError("invalid_request", f"plan id must be one of {', '.join(TENANCY_PLANS)}")
-    return {**{k: v for k, v in plan.items() if k in PLAN_KEYS}, "name": TENANCY_PLANS[plan["id"]]}
+    models = plan.get("models") or {}
+    if not isinstance(models, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in models.items()):
+        raise ContextgwError("invalid_request", "plan models must map a model kind to a model name")
+    plan_id = plan.get("id")
+    if not isinstance(plan_id, str) or not re.match(ORG_ID, plan_id):
+        raise ContextgwError("invalid_request", "plan id is lower case letters, digits and hyphens")
+    name = TENANCY_PLANS.get(plan_id) or plan.get("name") or plan_id  # basic and pro keep their own names
+    if not isinstance(name, str) or len(name) > 80:
+        raise ContextgwError("invalid_request", "plan name is text of at most 80 characters")
+    return {**{k: v for k, v in plan.items() if k in PLAN_KEYS}, "name": name}
+
+
+def extension(name: str):
+    """An optional console module, loaded when the control plane needs it."""
+    try:
+        return importlib.import_module(f"contextgw.extensions.{name}")
+    except ImportError:
+        raise ContextgwError("unavailable", f"the {name} extension is not installed on this gateway") from None
 
 
 def gauges(ctx: Context, org_id: str) -> dict:
@@ -127,9 +150,11 @@ def mount(app: FastAPI, ctx: Context) -> None:
 
     C = Annotated[dict, Depends(caller)]
 
-    def audited(claims: dict, op: str, org: str | None = None, error: str | None = None) -> None:
+    def audited(claims: dict, op: str, org: str | None = None, error: str | None = None,
+                detail: str | None = None) -> None:
+        extra = {k: v for k, v in (("org", org), ("detail", detail)) if v}
         ctx._audit(request_id(), Principal(f"control:{claims['sub']}"), f"control.{op}", [], error=error,
-                   extra={"org": org} if org else None)
+                   extra=extra or None)
 
     def need_connection() -> None:
         if not tenancy.managed:
@@ -143,7 +168,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         return {"adapter": ADAPTER, "version": VERSION, "connected": tenancy.managed, "limits": TENANCY_LIMITS,
                 "features": {name: list(ops) for name, ops in TENANCY_FEATURES.items()} | {"connectors": "*"},
                 "counters": list(COUNTS), "org_statuses": list(ORG_STATUSES), "plan_keys": list(PLAN_KEYS),
-                "plans": TENANCY_PLANS,
+                "plans": TENANCY_PLANS, "modules": ["install", "update", "uninstall"], "models": {"routing": False},
                 "console_host": cfg.control_console_host}
 
     @api.post("/connect")
@@ -175,21 +200,86 @@ def mount(app: FastAPI, ctx: Context) -> None:
         need_connection()
         if org_id in tenancy.declared:
             raise ContextgwError("invalid_request", "this organization is declared in values.yaml")
-        existing = cfg.orgs.get(org_id)
-        plan = existing.plan if existing else {}
+        before = set(cfg.orgs)
+        existing = cfg.orgs.get(org_id) or Org(org_id)
+        sent = req.model_fields_set  # a field the call leaves out keeps the organization's value
+        plan = existing.plan
         if req.plan is not None:
             plan = plan_checked(req.plan) if req.plan else {}
-        org = tenancy.put(Org(org_id, req.name or org_id, req.description, req.parent, req.logo_url, req.status,
-                              True, plan))
+
+        def pick(field: str):
+            return getattr(req, field) if field in sent else getattr(existing, field)
+
+        org = tenancy.put(Org(org_id, pick("name") or org_id, pick("description") or "", pick("parent"),
+                              pick("logo_url") or "", pick("status") or "active", True, plan))
         audited(claims, "put_org", org_id)
-        return {**described(org), "created": existing is None}
+        return {**described(org), "created": org_id not in before}
 
     @api.delete("/orgs/{org_id}")
-    def delete_org(claims: C, org_id: str):
+    def delete_org(claims: C, org_id: str, purge: bool = False):
+        """Delete an organization; with purge, its spaces and their documents go first."""
         need_connection()
+        purged = []
+        if purge and org_id in cfg.orgs:
+            if tenancy.descendants(org_id):
+                raise ContextgwError("invalid_request", "delete this organization's children first")
+            purged = [sid for sid, s in cfg.spaces.items() if s.org == org_id]
+            owner = Principal(f"control:{claims['sub']}", role="admin", org=org_id)
+            for space_id in purged:
+                extension("console_spaces").console_delete_space(ctx, owner, {"space_id": space_id})
         tenancy.remove(org_id, sum(s.org == org_id for s in cfg.spaces.values()))
-        audited(claims, "delete_org", org_id)
-        return {"org_id": org_id, "deleted": True}
+        audited(claims, "delete_org", org_id, detail=f"purged {len(purged)} spaces" if purge else None)
+        return {"org_id": org_id, "deleted": True, "purged_spaces": purged}
+
+    @api.get("/models")
+    def models(claims: C):
+        """What this gateway runs and what each organization's plan names; a plan's models are kept, not routed yet."""
+        need_connection()
+        return {"routing": False, "running": {"embedder": str(cfg.embedder), "reranker": str(cfg.reranker)},
+                "orgs": {oid: tenancy.plan_of(oid).get("models") or {} for oid in cfg.orgs}}
+
+    def platform(claims: dict) -> Principal:
+        """The caller for platform actions: an admin bound to no organization, so no organization token can use them."""
+        return Principal(f"control:{claims['sub']}", role="admin")
+
+    def module_call(claims: dict, name: str, body: ModuleBody | None = None) -> dict:
+        need_connection()
+        console, operation = extension("console"), name.removeprefix("console_")
+        what = f"{body.extra} {body.version or ''}".strip() if body else None
+        try:
+            if name == "console_modules":
+                out = console.console_modules(ctx, platform(claims), {})
+            else:
+                out = getattr(console, name)(ctx, platform(claims), body.model_dump(exclude_none=True))
+        except ContextgwError as e:
+            audited(claims, operation, detail=what, error=e.code)
+            raise
+        audited(claims, operation, detail=what)
+        return out
+
+    @api.get("/modules")
+    def modules(claims: C):
+        return module_call(claims, "console_modules")
+
+    @api.post("/modules/install")
+    def module_install(claims: C, req: ModuleBody):
+        return module_call(claims, "console_install", req)
+
+    @api.post("/modules/update")
+    def module_update(claims: C, req: ModuleBody):
+        return module_call(claims, "console_update", req)
+
+    @api.post("/modules/uninstall")
+    def module_uninstall(claims: C, req: ModuleBody):
+        return module_call(claims, "console_uninstall", req)
+
+    @api.post("/restart", status_code=202)
+    def restart(claims: C):
+        """Restart the gateway process; nothing restarts unless the control plane asks."""
+        need_connection()
+        out = extension("console_models").console_restart(ctx, platform(claims), {})
+        audited(claims, "restart")
+        return out
 
     @api.post("/orgs/{org_id}/tokens", status_code=201)
     def mint(claims: C, org_id: str, req: MintToken):
