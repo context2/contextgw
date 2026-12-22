@@ -14,7 +14,7 @@ export default function Settings() {
 
       <Section title="Session">
         <div className="rows">
-          <Row label="Signed in as">{session.claims().email ?? session.claims().sub ?? 'Administrator'}</Row>
+          <Row label="Signed in as">{session.claims().name || session.claims().email || session.claims().sub || 'Administrator'}</Row>
         </div>
       </Section>
     </Page>

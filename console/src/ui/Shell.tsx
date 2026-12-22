@@ -143,7 +143,7 @@ const ROLES: Record<string, string> = { admin: 'Admin', developer: 'Developer', 
 
 export function AccountMenu({ compact }: { compact: boolean }) {
   const claims = session.claims();
-  const subject = claims.sub ?? 'Administrator';
+  const subject = claims.name || claims.email || claims.sub || 'Administrator';  // a person, not the provider's id
   const role = ROLES[claims.role ?? 'member'] ?? 'Member';
   return (
     <Menu width={240}>
@@ -156,6 +156,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
       <Menu.Dropdown>
         <div style={{ padding: '8px 12px' }}>
           <Text size="sm" fw={500} style={{ wordBreak: 'break-all' }}>{subject}</Text>
+          {claims.name && claims.email && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>{claims.email}</Text>}
           {claims.act?.sub && <Text size="xs" c="dimmed">Acting for {claims.act.sub}</Text>}
           <Group gap={4} mt={8}><Badge color="gray">{role}</Badge></Group>
         </div>
