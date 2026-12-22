@@ -14,12 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - More intelligence, all optional and under the same rules (a provider never grants access, only authorized content is sent, suggestions are reviewed): rerank of search results by a provider's rating, query intent and complexity with a plan for how to search, a knowledge-gap report of searches that found nothing (terms only, never the query), a contradiction scan across documents, related terms for a query, passages chosen to fit a token budget, freshness and source-trust ratings, a suggested sensitivity, space trust and owning team for each document with flags for email addresses, secrets and card numbers, next-step recommendations, an advisory tool-call check, a provider's second opinion beside the guardrails that can only add a review, memory curation, personalization from the caller's own memories, a judge, consistency and threshold-tuning tools for measuring the decisions themselves, and the MCP tools `expand_query`, `next_step` and `check_action`.
 - The console edits policy thresholds and confirms or rejects reviews.
 - The console turns each intelligence feature on or off, and `PUT /cx/v1/intelligence/features` does the same for an administrator. The choice is stored and wins over `intelligence.features`.
+- Auto discovery for agents: turn it on when issuing a token or on the agent's Auto discovery tab, and a search that names no space is routed to the right spaces first, with `routing` in the result. It never widens access, works without a Typesafe key, and falls back to searching when routing fails or is unsure. Per agent: the spaces it may choose among, what to do when unsure, and whether it also gets query intent, relevance scoring, the evidence check, one retry with related terms, a risk signal, personalization and next-step hints. `GET` and `PUT /cx/v1/agents/{agent}/discovery`, and a `context_routing:<agent>` policy.
 - Settings for all of it under `intelligence`: `rerank`, `query_intent`, `memory_curation` and `personalization` start off, because each costs a provider call per request.
 
 ### Fixed
 
 - Agent routing also offers the agents named `agent:<name>` in a space's access list, described by their spaces, so `intelligence.agents` is only needed to describe them.
 - Tests and their old-schema setups use the upper-case table names of 0.9.4.
+- A policy named for a space or agent with a hyphen, such as `context_routing:dev-assistant`, kept its hyphen out of the lookup key; the name after the colon is now left as written.
 - Small Models (`onnx` 0.1.9) works with tokenizers 0.22 and 0.23 as well as 1.x, so it installs beside Vector Search and the Injection Classifier no longer fails with "cannot share tokenizers".
 - Installing, updating or uninstalling a module reports its result in a toast, not on the module's card, and a request the gateway does not answer says so in plain words.
 

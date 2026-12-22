@@ -219,9 +219,14 @@ Off by default; see [Intelligence](../administrator/intelligence.md). Every numb
 | `consistency_runs` | `5` | Most times one question is asked to measure how often its answer flips |
 | `steps` | ten operations | Operation to what it is for, for next-step recommendations |
 | `tune_min_reviews` | `10` | Reviewed decisions needed before a threshold is suggested |
+| `discovery_mode` | `off` | `off` or `auto`: how an agent finds content until one is set for it in the console. With `auto`, a search that names no space is routed first |
+| `discovery_fallback` | `all` | When routing is not sure: `all` searches every space it may choose among, `candidates` lists them, `none` returns nothing |
+| `discovery_features` | see below | What an auto-discovering agent also gets: `query_intent`, `retrieval_scoring`, `evidence_validation`, `query_expansion`, `security_assessment`, `personalization`, `next_steps`. Each also needs its intelligence feature on |
+| `discovery_hints` | `empty`, `thin` | The next tools to suggest when a search finds nothing (`expand_query`, `recommend`) or too little (`check_evidence`, `fetch_document`) |
+| `expand_retry_terms` | `3` | Related terms added to a search that found nothing, for one retry |
 | `tune_precision` | `0.95` | Share of accepted suggestions people agreed with, which a suggested threshold aims for |
 
-The `features` that start off, because each costs a provider call per request, are `rerank`, `query_intent`, `memory_curation` and `personalization`. The ones that start on besides the first eight are `knowledge_gaps`, `contradictions`, `query_expansion`, `content_budget`, `freshness`, `source_trust`, `tool_gate`, `guard_opinion`, `judge`, `consistency` and `tuning`. Default `plans`: `simple` `top_k` 3 without the evidence check, `moderate` 5 with it, `complex` 10 with it.
+The `features` that start off, because each costs a provider call per request, are `rerank`, `query_intent`, `memory_curation` and `personalization`. The ones that start on besides the first eight are `knowledge_gaps`, `contradictions`, `query_expansion`, `content_budget`, `freshness`, `source_trust`, `tool_gate`, `guard_opinion`, `judge`, `consistency` and `tuning`. Default `discovery_features`: `retrieval_scoring`, `evidence_validation`, `query_expansion` and `next_steps` on; `query_intent`, `security_assessment` and `personalization` off. Default `plans`: `simple` `top_k` 3 without the evidence check, `moderate` 5 with it, `complex` 10 with it.
 
 Default `policies`: `context_routing` 0.85 then `manual_selection`; `document_classification` 0.90 then `human_review`; `retrieval_relevance` 0.60 and minimum score 0.75, then `return_unfiltered_candidates`; `evidence_validation` 0.70 then `abstain`; `agent_routing` 0.70 then `manual_selection`; `source_selection` 0.60 then `all_sources`; `security_assessment` 0.70 then `deny_sensitive_operation`; `lifecycle` 0.80 then `human_review`.
 

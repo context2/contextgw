@@ -8,7 +8,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from contextgw.core.config import INTELLIGENCE_FEATURES, INTELLIGENCE_OPT_IN, Config
+from contextgw.core.config import (
+    INTELLIGENCE_DISCOVERY_FALLBACKS,
+    INTELLIGENCE_DISCOVERY_MODES,
+    INTELLIGENCE_FEATURES,
+    INTELLIGENCE_OPT_IN,
+    Config,
+)
 from contextgw.core.model import ISO, ContextgwError, Principal
 from contextgw.intelligence import heuristics as h
 from contextgw.intelligence import policy as pol
@@ -140,7 +146,7 @@ class Engine:
 
     def choose(self, kind: str, p: Principal, query: str, options: dict[str, str], allow_none: bool = True,
                weights: dict[str, float] | None = None, space: str | None = None,
-               signals: dict[str, float] | None = None, fresh: bool = False) -> dict:
+               signals: dict[str, float] | None = None, fresh: bool = False, scope: str | None = None) -> dict:
         """Rank options for a query; `options` was filtered for the caller before it got here."""
         if not options:
             return {"selected": None, "ranked": [], "outcome": "no_match", "decision": None, "minimum": 0}
@@ -152,7 +158,7 @@ class Engine:
                             criteria, lambda: h.pick({k: h.overlap(text, f"{k} {v}") + found.get(k, 0.0)
                                                       for k, v in options.items()},
                                                      "none" if allow_none else None, none, sharp))
-        run = self._run(kind, text, {"pick": question}, space, fresh)
+        run = self._run(kind, text, {"pick": question}, scope or space, fresh)  # a scope is an agent
         answer = run.result.answers["pick"]
         odds = {k: v * (weights or {}).get(k, 1.0) for k, v in answer.probabilities.items()}
         ranked = sorted(((k, round(v, 4)) for k, v in odds.items() if k != "none"), key=lambda kv: -kv[1])
@@ -369,9 +375,41 @@ class Engine:
     def set_policies(self, raw: dict, by: str) -> dict:
         _, current = self.policies()
         base = {k: v.as_dict() for k, v in current.items()}
-        changed = pol.parse({k.replace("-", "_"): {**base.get(k.replace("-", "_"), {}), **(v or {})}
+        changed = pol.parse({pol.name_of(k): {**base.get(pol.name_of(k), {}), **(v or {})}
                              for k, v in raw.items()})
         return self.store.add_policy_version(base | {k: v.as_dict() for k, v in changed.items()}, by)
+
+    def discovery(self, agent: str) -> dict:
+        """How an agent finds content: its saved setting over the configured defaults."""
+        cfg = self.cfg
+        out = {"mode": cfg.intelligence_discovery_mode, "spaces": [], "fallback": cfg.intelligence_discovery_fallback,
+               "features": dict(cfg.intelligence_discovery_features)}
+        saved = self.store.discovery_settings.get(agent) or {}
+        out |= {k: saved[k] for k in ("mode", "spaces", "fallback") if k in saved}
+        out["features"] |= saved.get("features") or {}
+        return out
+
+    def set_discovery(self, agent: str, raw: dict, by: str) -> dict:
+        """Save the parts of an agent's discovery setting that were sent, after checking them."""
+        cfg = self.cfg
+        if raw.get("mode") is not None and raw["mode"] not in INTELLIGENCE_DISCOVERY_MODES:
+            raise ContextgwError("invalid_request", f"mode must be one of {', '.join(INTELLIGENCE_DISCOVERY_MODES)}")
+        if raw.get("fallback") is not None and raw["fallback"] not in INTELLIGENCE_DISCOVERY_FALLBACKS:
+            raise ContextgwError("invalid_request",
+                                 f"fallback must be one of {', '.join(INTELLIGENCE_DISCOVERY_FALLBACKS)}")
+        if unknown := sorted(set(raw.get("spaces") or []) - set(cfg.spaces)):
+            raise ContextgwError("invalid_request", f"unknown spaces: {', '.join(unknown)}")
+        if unknown := sorted(set(raw.get("features") or {}) - set(cfg.intelligence_discovery_features)):
+            raise ContextgwError("invalid_request", f"unknown discovery features: {', '.join(unknown)}")
+        saved = dict(self.store.discovery_settings.get(agent) or {})
+        for key in ("mode", "spaces", "fallback"):
+            if raw.get(key) is not None:
+                saved[key] = raw[key]
+        if raw.get("features"):
+            saved["features"] = (saved.get("features") or {}) | {k: bool(v) for k, v in raw["features"].items()}
+        saved = {k: v for k, v in saved.items() if k not in ("by", "at")}
+        self.store.set_discovery(agent, saved, by)
+        return self.discovery(agent)
 
     def set_features(self, raw: dict, by: str) -> dict:
         names = {k.replace("-", "_"): bool(v) for k, v in raw.items()}

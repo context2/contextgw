@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Switch, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, Network } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
@@ -86,6 +86,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
   const [tokens, setTokens] = useState<number | ''>('');
   const [rate, setRate] = useState<number | ''>('');
   const [tokenRate, setTokenRate] = useState<number | ''>('');
+  const [discover, setDiscover] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const admin = session.can('tokens:manage');  // acting for a person is an admin's; the gateway refuses it to anyone else
@@ -105,10 +106,13 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
     if (made && (tokens !== '' || rate !== '')) {
       await api('/admin/console/agents/limit', 'PUT', { agent: subject, tokens_per_day: tokens === '' ? null : tokens, rate_per_minute: rate === '' ? null : rate }).catch(() => undefined);
     }
+    if (made && discover) {
+      await api('/admin/console/agents/discovery', 'PUT', { agent: subject, mode: 'auto' }).catch(() => undefined);
+    }
     setBusy(false);
     if (made) { onIssued(made); setDone(true); }
   };
-  const restart = () => { setDone(false); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTokenRate(''); setTried(false); };
+  const restart = () => { setDone(false); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTokenRate(''); setDiscover(false); setTried(false); };
 
   if (done && issued) {
     return (
@@ -184,6 +188,10 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
               description="Most it may call in a minute" onChange={(v) => setRate(v === '' ? '' : Number(v))} />
           </SimpleGrid>
         </div>}
+        {session.can('agents:manage') && (
+          <Switch label="Auto discovery" checked={discover} onChange={(e) => setDiscover(e.currentTarget.checked)}
+            description="The agent names no space, and the gateway picks where to look among the spaces it may read" />
+        )}
           </Stack>
       </section>
       <div className="step-foot">

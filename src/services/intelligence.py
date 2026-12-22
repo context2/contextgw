@@ -217,6 +217,110 @@ class Intelligence:
         out["results"], out["usage"] = results, found["usage"]
         return out
 
+    # Auto discovery: an agent that searches without naming a space is routed first
+
+    def auto_search(self, p: Principal, req: rq.SearchRequest) -> dict | None:
+        """A search routed by the agent's discovery setting, or None when plain search applies."""
+        e = self.engine
+        if req.spaces is not None or not e.on("context_discovery"):
+            return None
+        setting = e.discovery(p.agent)
+        if setting["mode"] != "auto":
+            return None
+        options = self._spaces(p)
+        if setting["spaces"]:
+            options = {k: v for k, v in options.items() if k in setting["spaces"]}
+        query = self._redact(req.query)
+        try:
+            got = e.choose("context_routing", p, query, options, scope=p.agent,
+                           signals=self._affinity(p, query, list(options)))
+        except ContextgwError:
+            return None  # a decision that cannot be made never stops a search
+        routed = self._shape("space", got)
+        routing = {"selected": routed["selected"], "spaces": routed["selected_spaces"], "outcome": routed["outcome"],
+                   "candidates": routed["candidates"], "confidence": got.get("confidence"),
+                   "decision_id": (got.get("decision") or {}).get("decision_id")}
+        on = {f: setting["features"].get(f, False) and (f == "next_steps" or e.on(f)) for f in setting["features"]}
+        fallback = setting["fallback"]
+        if routed["outcome"] == "accepted":
+            spaces = routed["selected_spaces"]
+        elif routed["outcome"] == "no_match":
+            spaces = None
+        elif fallback == "all":
+            spaces, routing["outcome"] = list(options), "fallback_all"
+        else:
+            spaces = None
+            if fallback == "none":
+                routing["candidates"] = []
+        out = {"results": [], "usage": {"tokens_returned": 0}, "routing": routing}
+        limit = list(options) if setting["spaces"] else None  # what it may choose among, when that is narrowed
+        if spaces is None:
+            out["reason"] = ("no space matches this query" if routed["outcome"] == "no_match"
+                             else "not sure where this belongs: pick a space and call search with `spaces`")
+            self.retrieved(req.query, [], [])  # nothing was searched, so the search that found nothing is noted here
+            return self._after(p, req, out, on, retry=routed["outcome"] == "no_match", limit=limit)
+        top_k, plan = req.top_k, {}
+        if on["query_intent"]:
+            try:
+                intent = self.insights.intent(p, query)
+                plan = intent["result"]["plan"]
+                out["intent"] = {k: intent["result"][k] for k in ("intent", "band", "complexity", "plan")}
+                top_k = top_k or plan.get("top_k")
+            except ContextgwError:
+                plan = {}
+        found = self.ctx._search(p, req.model_copy(update={"spaces": spaces, "top_k": top_k}))
+        out["results"], out["usage"] = found["results"], found["usage"]
+        return self._after(p, req, out, on, plan=plan, limit=limit)
+
+    def _after(self, p: Principal, req: rq.SearchRequest, out: dict, on: dict, plan: dict | None = None,
+               retry: bool = False, limit: list[str] | None = None) -> dict:
+        """What follows a routed search: one retry with related terms, then relevance, evidence, risk and hints."""
+        e, cfg = self.engine, self.ctx.cfg
+        if not out["results"] and on["query_expansion"] and (retry or out["routing"]["spaces"]) and limit != []:
+            try:
+                terms = [t["term"] for t in self.expand(p, rq.ExpandRequest(query=req.query, spaces=limit))["terms"]]
+            except ContextgwError:
+                terms = []
+            terms = terms[:cfg.intelligence_expand_retry_terms]
+            if terms:
+                found = self.ctx._search(p, req.model_copy(update={"query": f"{req.query} {' '.join(terms)}",
+                                                                   "spaces": limit}))
+                out["results"], out["usage"], out["expanded_with"] = found["results"], found["usage"], terms
+                out.pop("reason", None)
+        results = out["results"]
+        text = lambda r: {"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}  # noqa: E731
+        if results and on["retrieval_scoring"]:
+            prefs = self._preferences(p, req) if on["personalization"] else []
+            try:
+                scored = e.score(p, req.query, [text(r) for r in results], preferences=prefs)
+                keep = set(scored["result"]["kept"])
+                out["relevance"] = {"decision_id": scored["decision_id"], "dropped": scored["result"]["dropped"],
+                                    "outcome": scored["policy"]["outcome"]}
+                results = [r for r in results if r["chunk_id"] in keep] or results
+            except ContextgwError:
+                pass
+        if results and on["evidence_validation"] and (plan or {}).get("evidence", True):
+            try:
+                checked = e.evaluate(p, req.query, [text(r) for r in results])
+                out["evidence"] = {k: checked["result"][k] for k in (
+                    "evidence_sufficient", "conflict_detected", "recommended_action", "possible_injection")}
+                out["evidence"]["decision_id"] = checked["decision_id"]
+            except ContextgwError:
+                pass
+        if on["security_assessment"]:
+            try:
+                risk = e.assess(p, self._redact(req.query), list(out["routing"]["spaces"] or []))
+                out["risk"] = {k: risk["result"][k] for k in ("risk", "signals", "advisory")}
+            except ContextgwError:
+                pass
+        if on["next_steps"]:
+            thin = out.get("evidence", {}).get("evidence_sufficient") is False
+            hints = cfg.intelligence_discovery_hints.get("empty" if not results else "thin" if thin else "", [])
+            if hints:
+                out["hints"] = list(hints)
+        out["results"] = results
+        return out
+
     def _preferences(self, p: Principal, req: rq.DiscoverRequest) -> list[str]:
         """What the caller's own memories say, redacted: only the caller's, and only when asked for."""
         kept = self.ctx._results(self.ctx.memories.hits(p, req.query, 5), None)["results"]
@@ -320,6 +424,17 @@ class Intelligence:
             return worth(text)
 
     # Administration
+
+    def discovery(self, p: Principal, req: rq.AgentRef) -> dict:
+        """How an agent finds content; an admin reads any agent's, an agent its own."""
+        if req.agent != p.agent and not is_admin(p):
+            raise ContextgwError("forbidden", "only an admin may read another agent's discovery setting")
+        return {"agent": req.agent, "enabled": self.engine.enabled, **self.engine.discovery(req.agent)}
+
+    def update_discovery(self, p: Principal, req: rq.DiscoveryUpdate) -> dict:
+        self.ctx.require_admin(p)
+        saved = self.engine.set_discovery(req.agent, req.model_dump(exclude={"agent"}, exclude_none=True), p.agent)
+        return {"agent": req.agent, "enabled": self.engine.enabled, **saved}
 
     def decisions(self, p: Principal, req: rq.DecisionQuery) -> dict:
         agent = req.agent if is_admin(p) else p.agent

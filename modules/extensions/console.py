@@ -746,6 +746,33 @@ class AgentRef(rq.Request):
 
 
 @operation(AgentRef)
+def console_agent_discovery(ctx: Context, p, req: AgentRef) -> dict:
+    """How an agent finds content: the mode, the spaces it may choose among, its fallback and its features."""
+    runtime.require_agent(ctx, p, req.agent, "agents:view")
+    engine = ctx.intelligence.engine
+    return {"agent": req.agent, "enabled": engine.enabled, **engine.discovery(req.agent),
+            "all_features": list(ctx.cfg.intelligence_discovery_features),
+            "spaces_available": [{"space_id": s, "name": space.name} for s, space in ctx.cfg.spaces.items()]}
+
+
+class DiscoverySet(rq.Request):
+    agent: str = Field(pattern=NAME)
+    mode: Literal["off", "auto"] | None = None
+    spaces: list[str] | None = None
+    fallback: Literal["all", "candidates", "none"] | None = None
+    features: dict[str, bool] | None = None
+
+
+@operation(DiscoverySet)
+def console_agent_discovery_set(ctx: Context, p, req: DiscoverySet) -> dict:
+    """Change how an agent finds content; only what is sent changes."""
+    runtime.require_agent(ctx, p, req.agent, "agents:manage")
+    engine = ctx.intelligence.engine
+    saved = engine.set_discovery(req.agent, req.model_dump(exclude={"agent"}, exclude_none=True), p.agent)
+    return {"agent": req.agent, "enabled": engine.enabled, **saved}
+
+
+@operation(AgentRef)
 def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
     """The agent's requests per day for the last 7 days, and how many were refused, from the audit log."""
     runtime.require_agent(ctx, p, req.agent, "agents:view")
@@ -1147,6 +1174,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.put("/agents/space")
     def agent_space(p: P, req: AgentSpace):
         return console_agent_space(ctx, p, req)
+
+    @api.get("/agents/{agent}/discovery")
+    def agent_discovery(p: P, agent: str):
+        return console_agent_discovery(ctx, p, {"agent": agent})
+
+    @api.put("/agents/discovery")
+    def agent_discovery_set(p: P, req: DiscoverySet):
+        return console_agent_discovery_set(ctx, p, req)
 
     @api.get("/agents/{agent}/history")
     def agent_history(p: P, agent: str):

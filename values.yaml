@@ -165,6 +165,11 @@ intelligence:  # decisions beside retrieval; off by default, see the documentati
   consistency_runs: 5  # most times one question is asked to measure how often its answer flips
   steps: {ask: answer a question with citations, search: look for passages, fetch_document: read one document in full}
   tune_min_reviews: 10  # reviewed decisions needed before a threshold is suggested
+  discovery_mode: off  # off | auto: what an agent starts with until one is set for it in the console
+  discovery_fallback: all  # all | candidates | none: when routing is not sure where a search belongs
+  discovery_features: {query_intent: false, retrieval_scoring: true, evidence_validation: true, query_expansion: true, security_assessment: false, personalization: false, next_steps: true}
+  discovery_hints: {empty: [expand_query, recommend], thin: [check_evidence, fetch_document]}  # next tools to suggest
+  expand_retry_terms: 3  # related terms added to a search that found nothing, for one retry
   tune_precision: 0.95  # share of accepted suggestions people agreed with, to aim for
 
 llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table and the llm plugins

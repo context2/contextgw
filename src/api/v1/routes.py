@@ -72,6 +72,14 @@ def rest_router(ctx: Context, P) -> APIRouter:
     def intelligence_decisions(p: P, req: Annotated[rq.DecisionQuery, Query()]):
         return ctx.intelligence_decisions(p, req)
 
+    @api.get("/agents/{agent}/discovery")
+    def agent_discovery(p: P, agent: str):
+        return ctx.intelligence_discovery(p, {"agent": agent})
+
+    @api.put("/agents/{agent}/discovery")
+    def agent_discovery_update(p: P, agent: str, req: rq.DiscoverySettings):
+        return ctx.intelligence_discovery_update(p, {"agent": agent, **req.model_dump(exclude_none=True)})
+
     @api.get("/intelligence/gaps")
     def intelligence_gaps(p: P, req: Annotated[rq.GapQuery, Query()]):
         return ctx.intelligence_gaps(p, req)

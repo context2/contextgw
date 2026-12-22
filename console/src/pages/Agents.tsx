@@ -13,6 +13,7 @@ import { AgentTokens } from './agents/AgentTokens';
 import { Limits } from './agents/Limits';
 import { History } from './agents/History';
 import { AgentAccess } from './agents/AgentAccess';
+import { Discovery } from './agents/Discovery';
 
 export default function AgentsPage({ id }: { id?: string }) {
   return id ? <AgentView id={id} /> : <AgentList />;
@@ -158,6 +159,7 @@ function AgentView({ id }: { id: string }) {
           <Tabs.List>
             <Tabs.Tab value="overview">Overview</Tabs.Tab>
             <Tabs.Tab value="access">Permissions and access</Tabs.Tab>
+            <Tabs.Tab value="discovery">Auto discovery</Tabs.Tab>
             <Tabs.Tab value="memories">Memories<Text span c="dimmed" size="xs">{agent ? ` ${total}` : ''}</Text></Tabs.Tab>
           </Tabs.List>
         </Tabs>
@@ -194,6 +196,7 @@ function AgentView({ id }: { id: string }) {
           {tab === 'access' && (
             <AgentAccess agent={id} onChanged={view.refresh} />
           )}
+          {tab === 'discovery' && <Discovery agent={id} />}
           {tab === 'memories' && (
             <Section title="Memories" description="What it remembers, by the user it acted for.">
               {!agent ? <Skeleton height={80} /> : agent.owners.length === 0 ? (

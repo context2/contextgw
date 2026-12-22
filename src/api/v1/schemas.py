@@ -205,6 +205,21 @@ class FeatureUpdate(Request):
     features: dict[str, bool] = Field(min_length=1)
 
 
+class AgentRef(Request):
+    agent: Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=NO_NUL)]
+
+
+class DiscoverySettings(Request):
+    mode: Literal["off", "auto"] | None = None
+    spaces: list[str] | None = Field(None, max_length=200)  # what discovery may choose among; empty is every readable
+    fallback: Literal["all", "candidates", "none"] | None = None
+    features: dict[str, bool] | None = None
+
+
+class DiscoveryUpdate(DiscoverySettings, AgentRef):
+    pass
+
+
 class PolicyCompare(Request):
     a: str
     b: str

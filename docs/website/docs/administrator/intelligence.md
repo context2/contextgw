@@ -62,6 +62,20 @@ Approving a lifecycle recommendation with `apply: true` takes a snapshot of the 
 
 Over MCP, callers get `discover`, `recommend`, `check_evidence`, `assess_risk`, `expand_query`, `next_step` and `check_action`, only when intelligence is on. The REST binding also serves `GET decisions`, `usage` and `policies`, `PUT policies`, `POST policies/compare`, and `GET` and `POST review`.
 
+## Auto discovery
+
+An MCP client such as a Claude connector does not know which space holds an answer. Without help, `search` and `ask` called with no `spaces` search every space the agent may read. Turn on **Auto discovery** for an agent, when you issue its token on the Connect page or on the agent's Auto discovery tab, and the gateway chooses the spaces for it.
+
+With it on, a search that names no `spaces` is routed first: the gateway picks among the spaces the agent may read, then searches only those. Naming `spaces` works as before. The result carries `routing`, with the spaces chosen, the confidence and the outcome, and the audit log records the decision.
+
+| Setting | What it does |
+|---|---|
+| Spaces it may choose among | A narrower set than everything the agent may read. None chosen means every readable space |
+| When it is not sure | `Search them all` (the default), `List the candidates`, or `Return nothing` |
+| Also for this agent | Query intent (picks `top_k`), relevance scoring, evidence check, related terms (one retry when nothing is found), risk signal, personalization and next-step hints |
+
+Discovery never widens access: it only chooses among spaces the agent may already read, the search checks access again, and an agent that names a space it may not read still gets `forbidden`. It works on the `rules` provider with no key, and a provider error or timeout falls back to searching, so it never fails a search. A policy named `context_routing:<agent>` gives one agent its own threshold. The setting is also `GET` and `PUT /cx/v1/agents/{agent}/discovery`; an administrator changes it, and an agent may read its own.
+
 ## Policies
 
 Each decision type has a policy: a `threshold`, a `fallback` below it, and for relevance and multi-space routing a `minimum_score`. Set them per type, or per space as `type:space_id`. The defaults in [the reference](../reference/configuration.md#intelligence) are examples, not calibrated values: measure them on your own labelled data.

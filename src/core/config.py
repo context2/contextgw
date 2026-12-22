@@ -40,6 +40,11 @@ INTELLIGENCE_POLICIES = {
     "judge": {"threshold": 0.50, "fallback": "none"},
     "consistency": {"threshold": 0.0, "fallback": "none"},
 }
+INTELLIGENCE_DISCOVERY_MODES = ("off", "auto")  # an agent's: how it finds content when a search names no space
+INTELLIGENCE_DISCOVERY_FALLBACKS = ("all", "candidates", "none")  # when routing is unsure: search them all | list them
+INTELLIGENCE_DISCOVERY_FEATURES = {  # what an auto-discovering agent gets, each also needing its feature on above
+    "query_intent": False, "retrieval_scoring": True, "evidence_validation": True, "query_expansion": True,
+    "security_assessment": False, "personalization": False, "next_steps": True}
 INTELLIGENCE_INTENTS = {  # what a query is after, each with words that describe it
     "lookup": "find a specific fact name number or setting",
     "how-to": "steps to do install configure or fix something",
@@ -201,6 +206,12 @@ class Config:
     intelligence_steps: dict = field(default_factory=lambda: dict(INTELLIGENCE_STEPS))  # operation -> its purpose
     intelligence_tune_min_reviews: int = 10  # reviewed decisions needed before a threshold is suggested
     intelligence_tune_precision: float = 0.95  # share of accepted suggestions that people agreed with, to aim for
+    intelligence_discovery_mode: str = "off"  # off | auto: what an agent starts with until one is set for it
+    intelligence_discovery_fallback: str = "all"  # all | candidates | none: when routing is unsure
+    intelligence_discovery_features: dict = field(default_factory=lambda: dict(INTELLIGENCE_DISCOVERY_FEATURES))
+    intelligence_discovery_hints: dict = field(default_factory=lambda: {
+        "empty": ["expand_query", "recommend"], "thin": ["check_evidence", "fetch_document"]})  # next tools to try
+    intelligence_expand_retry_terms: int = 3  # related terms added to a search that found nothing, for one retry
     intelligence_cache_size: int = 2000  # provider answers kept for reuse
     intelligence_flag_threshold: float = 0.5  # a yes/no signal at or above this is reported as present
     intelligence_risk_memory: int = 200  # spaces remembered per agent for the spread check
@@ -242,7 +253,8 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                             "complexity_bands plans words_per_level rerank_weight gap_terms gap_keep expand_terms "
                             "chars_per_token freshness_levels trust_levels trust_criteria sensitivity_levels "
                             "sensitivity_trust teams gate_actions consistency_runs steps tune_min_reviews "
-                            "tune_precision",
+                            "tune_precision discovery_mode discovery_fallback discovery_features discovery_hints "
+                            "expand_retry_terms",
             "": "policy"}
 
 
@@ -383,7 +395,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     for key in ("cache_ttl", "snippet_chars", "max_candidates", "risk_window", "risk_spread", "document_passages",
                 "cache_size", "affinity_hits", "risk_memory", "rare_retrievals", "compare_window", "decisions_keep",
                 "confidence_buckets", "fingerprint_size", "shingle_words", "words_per_level", "gap_terms", "gap_keep",
-                "expand_terms", "chars_per_token", "consistency_runs", "tune_min_reviews"):
+                "expand_terms", "expand_retry_terms", "chars_per_token", "consistency_runs", "tune_min_reviews"):
         value = int(getattr(cfg, f"intelligence_{key}"))
         if value < 0 or (value == 0 and key not in ("cache_ttl", "rare_retrievals")):
             raise ValueError(f"intelligence.{key} must be above 0, not {value!r}")
@@ -396,5 +408,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
     _one_of(cfg.memory_capture, ("explicit", "auto"), "memory_capture")
     _one_of(cfg.token_registry, ("file", "postgres"), "token_registry")
+    _one_of(cfg.intelligence_discovery_mode, INTELLIGENCE_DISCOVERY_MODES, "intelligence.discovery_mode")
+    _one_of(cfg.intelligence_discovery_fallback, INTELLIGENCE_DISCOVERY_FALLBACKS, "intelligence.discovery_fallback")
     _one_of(cfg.ingest_on_flag, ("index", "quarantine"), "ingest_on_flag")
     return cfg

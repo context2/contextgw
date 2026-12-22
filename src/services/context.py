@@ -311,7 +311,8 @@ class Context:
 
     @operation(rq.SearchRequest)
     def search(self, p, req: rq.SearchRequest) -> dict:
-        return self._search(p, req)
+        routed = self.intelligence.auto_search(p, req)  # an agent set to auto discovery, searching without spaces
+        return routed if routed is not None else self._search(p, req)
 
     @operation(rq.AugmentRequest)
     def augment(self, p, req: rq.AugmentRequest) -> dict:
@@ -322,7 +323,10 @@ class Context:
             return {"body": body, "results": []}
         options = req.retrieval
         question = self.rewriter.rewrite(asked).strip()[:rq.MAX_QUERY].strip()
-        searched = self._search(p, rq.SearchRequest(query=question, **options.model_dump()))
+        request = rq.SearchRequest(query=question, **options.model_dump())
+        searched = self.intelligence.auto_search(p, request)  # routed first for an agent set to auto discovery
+        if searched is None:
+            searched = self._search(p, request)
         recalled = {"results": []}
         if options.memory:
             budget = self.cfg.memory_token_budget
@@ -526,6 +530,14 @@ class Context:
     @operation(rq.PolicyUpdate)
     def intelligence_policy_update(self, p, req: rq.PolicyUpdate) -> dict:
         return self.intelligence.update_policies(p, req)
+
+    @operation(rq.AgentRef, audit=False)
+    def intelligence_discovery(self, p, req: rq.AgentRef) -> dict:
+        return self.intelligence.discovery(p, req)
+
+    @operation(rq.DiscoveryUpdate)
+    def intelligence_discovery_update(self, p, req: rq.DiscoveryUpdate) -> dict:
+        return self.intelligence.update_discovery(p, req)
 
     @operation(rq.FeatureUpdate)
     def intelligence_feature_update(self, p, req: rq.FeatureUpdate) -> dict:

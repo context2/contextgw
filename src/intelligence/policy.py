@@ -20,11 +20,17 @@ class Policy:
 DEFAULTS = {kind: Policy(**spec) for kind, spec in INTELLIGENCE_POLICIES.items()}
 
 
+def name_of(name: str) -> str:
+    """A policy's key: the decision type with underscores, and a space or agent after the colon left as it is."""
+    kind, colon, scope = name.partition(":")
+    return kind.replace("-", "_") + colon + scope
+
+
 def parse(raw: dict | None) -> dict[str, Policy]:
     """Policies from configuration or a request, checked; a name is a decision type or `type:space_id`."""
     out = {}
     for name, spec in (raw or {}).items():
-        kind = name.split(":", 1)[0].replace("-", "_")
+        kind = name_of(name).split(":", 1)[0]
         if kind not in DEFAULTS:
             known = ", ".join(DEFAULTS)
             raise ContextgwError("invalid_request", f"policy '{name}': unknown decision type; known: {known}")
@@ -37,7 +43,7 @@ def parse(raw: dict | None) -> dict[str, Policy]:
         if policy.fallback not in INTELLIGENCE_FALLBACKS:
             allowed = ", ".join(INTELLIGENCE_FALLBACKS)
             raise ContextgwError("invalid_request", f"policy '{name}': fallback must be one of {allowed}")
-        out[name.replace("-", "_")] = policy
+        out[name_of(name)] = policy
     return out
 
 
