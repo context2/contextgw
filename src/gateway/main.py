@@ -106,9 +106,15 @@ def build_app(cfg: Config) -> FastAPI:
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
     metrics.mount(app, ctx, P)  # when metrics.enabled is set
+    if cfg.control_issuer:  # a control plane may manage this gateway: its adapter API exists only when one is set
+        from contextgw.tenancy import control
+        control.mount(app, ctx)
     if cfg.console_enabled:  # the web console module: admin endpoints and the UI at /console
         from contextgw.extensions import console
         console.mount(app, ctx, P)
+        if cfg.control_console_host:  # the console on its own host: / goes to it
+            from contextgw.tenancy.control import ConsoleHost
+            app.add_middleware(ConsoleHost, host=cfg.control_console_host)
     # Mounted last so REST routes match first; the MCP app serves /mcp.
     app.mount("/", protect(mcp_app, cfg))
     telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace

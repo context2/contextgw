@@ -342,10 +342,11 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     trust = before.trust if before else "internal"  # set in values.yaml only
+    org = before.org if before else config.get("org") or ctx.cfg.default_org  # a space never changes organization
     space = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                   list(config.get("write", [])), path, connectors, chunker_spec(config),
                   list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust,
-                  before.audit_retention_days if before else None)
+                  before.audit_retention_days if before else None, org=org)
     ctx.cfg.spaces = {**ctx.cfg.spaces, sid: space}  # a new dict: requests iterating the old one are never disturbed
     if before:  # a disconnected source's documents go with it; sync only prunes within sources it still reads
         now = {_source_name(s) for s in yaml_sources(ctx.cfg.spaces[sid])}
@@ -391,10 +392,14 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     _require_spaces(ctx, p)
     req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
+    org = ctx.tenancy.org_of(p)
+    ctx.tenancy.within(p, "spaces", lambda: sum(s.org == org for s in ctx.cfg.spaces.values()))
+    for source in req.sources:
+        ctx.tenancy.connector(p, source.type)
     with _lock:
         if req.space_id in ctx.cfg.spaces or req.space_id in RESERVED:
             raise ContextgwError("invalid_request", f"a space '{req.space_id}' already exists")
-        config = req.model_dump()
+        config = {**req.model_dump(), "org": org}
         if not identity.is_admin(p):  # whoever makes a space may use and change it
             mine = [f"agent:{p.agent}", *([f"user:{p.user}"] if p.user else [])]
             config["read"] = [*config["read"], *[g for g in mine if g not in config["read"]]]
@@ -477,7 +482,7 @@ def _update(ctx: Context, req: SpaceConfig) -> None:
         stored = _read(ctx)
         if req.space_id not in ctx.cfg.spaces:
             raise ContextgwError("not_found", f"space '{req.space_id}' not found")
-        config = req.model_dump()
+        config = {**req.model_dump(), "org": ctx.cfg.spaces[req.space_id].org}
         _apply(ctx, config)
         _write(ctx, {**stored, req.space_id: config})
 
@@ -515,6 +520,7 @@ def console_connector_types(ctx: Context, p, req) -> dict:
 def console_connect_source(ctx: Context, p, req: SourceConnect) -> dict:
     """Connect a source to a space, or replace the one of the same name, then sync the space in the background."""
     _require_spaces(ctx, p, req.space_id)
+    ctx.tenancy.connector(p, req.source.type)
     return {"space_id": req.space_id, "source": _connect(ctx, req.space_id, req.source.model_dump()),
             "connected": True}
 

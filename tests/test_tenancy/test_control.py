@@ -1,0 +1,187 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import time
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+
+from contextgw.core.model import Org
+from contextgw.gateway.main import build_app
+from contextgw.tenancy.service import Tenancy
+
+from .conftest import AUDIENCE, ISSUER, SECRET, agent_headers
+
+BASE = "/cx/v1/control"
+
+
+def test_without_a_control_plane_configured_the_routes_do_not_exist(cfg):
+    with TestClient(build_app(cfg)) as c:
+        assert c.get(f"{BASE}/manifest").status_code == 404
+        assert c.post(f"{BASE}/connect", json={"name": "x"}).status_code == 404
+
+
+def now_claims(**changes):
+    now = int(time.time())
+    return {"iss": ISSUER, "aud": AUDIENCE, "sub": "control-plane", "iat": now, "exp": now + 120, "scope": "control",
+            **changes}
+
+
+def forged(claims: dict, key=SECRET, alg="HS256") -> str:
+    return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, alg)
+
+
+@pytest.mark.parametrize("header", [
+    None,
+    "Bearer not-a-token",
+    "Bearer " + forged(now_claims(), key="x" * 40),
+    "Bearer " + forged(now_claims(exp=int(time.time()) - 10, iat=int(time.time()) - 100)),
+    "Bearer " + forged(now_claims(aud="someone-else")),
+    "Bearer " + forged(now_claims(iss="someone-else")),
+    "Bearer " + forged(now_claims(exp=int(time.time()) + 100_000)),
+    "Bearer " + forged(now_claims(scope="cx:read")),
+    "Bearer " + forged(now_claims(scope=None)),
+    "Bearer " + forged(now_claims(iat=None)),
+    "Bearer " + jwt.encode(now_claims(), None, "none"),
+])
+def test_a_control_call_without_a_good_token_is_refused(plane, header):
+    headers = {"Authorization": header} if header else {"Authorization": ""}
+    reply = plane.get(f"{BASE}/manifest", headers=headers)
+    assert reply.status_code == 401 and reply.json()["code"] == "unauthenticated"
+
+
+def test_a_user_or_agent_token_cannot_call_the_control_api(plane, auth):
+    assert plane.get(f"{BASE}/manifest", headers=auth("dev-assistant", groups=["engineering"])).status_code == 401
+
+
+def test_the_control_token_cannot_be_used_as_an_agent_token(plane):
+    assert plane.post("/cx/v1/search", json={"query": "onboarding"}).status_code == 401
+
+
+def test_the_manifest_tells_the_control_plane_what_it_can_set(plane):
+    body = plane.get(f"{BASE}/manifest").json()
+    assert body["adapter"] == 1 and body["connected"] is False
+    assert {"spaces", "tokens", "documents", "requests_per_minute", "searches_per_day"} <= set(body["limits"])
+    assert set(body["features"]) == {"intelligence", "memory", "connectors"}
+    assert "searches" in body["counters"] and body["org_statuses"] == ["active", "suspended"]
+
+
+def test_organizations_and_usage_need_a_connection_first(plane):
+    for path in ("/orgs", "/orgs/acme", "/usage"):
+        reply = plane.get(BASE + path)
+        assert reply.status_code == 400 and "connect" in reply.json()["detail"]
+
+
+def test_connecting_turns_managed_mode_on_and_disconnecting_turns_it_off(plane, auth):
+    headers = auth("dev-assistant", groups=["engineering"])
+    assert plane.get("/cx/v1/capabilities", headers=headers).json()["control_plane"] == {"configured": True,
+                                                                                         "connected": False}
+    done = plane.post(f"{BASE}/connect", json={"name": "admin.example", "console_url": "https://console.example"})
+    assert done.status_code == 200 and done.json()["connected"] is True
+    caps = plane.get("/cx/v1/capabilities", headers=headers).json()
+    assert caps["control_plane"]["connected"] is True and caps["organization"]["org_id"] == "root"
+    assert plane.delete(f"{BASE}/connect").json()["connected"] is False
+    assert plane.get("/cx/v1/capabilities", headers=headers).json()["control_plane"]["connected"] is False
+
+
+def test_an_organization_is_created_updated_and_removed_by_the_control_plane(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plan = {"id": "pro", "name": "Pro", "limits": {"spaces": 5, "searches_per_day": 1000},
+            "features": {"memory": True, "connectors": ["files"]}, "models": {"intelligence": "jev-1.16.0"}}
+    made = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
+    assert made.status_code == 200 and made.json()["created"] is True
+    assert made.json()["managed"] is True and made.json()["plan"]["limits"]["spaces"] == 5
+    # a change that names no plan keeps it; an empty plan clears it
+    kept = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech Inc", "status": "suspended"}).json()
+    assert kept["created"] is False and kept["status"] == "suspended" and kept["plan"]["id"] == "pro"
+    assert plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": {}}).json()["plan"] == {}
+    assert plane.get(f"{BASE}/orgs/initech").json()["name"] == "Initech"
+    assert "initech" in {o["org_id"] for o in plane.get(f"{BASE}/orgs").json()["orgs"]}
+    assert plane.delete(f"{BASE}/orgs/initech").json()["deleted"] is True
+    assert plane.get(f"{BASE}/orgs/initech").status_code == 404
+
+
+@pytest.mark.parametrize("plan, message", [
+    ({"price": 10}, "price"),
+    ({"limits": {"seats": 3}}, "not one of"),
+    ({"limits": {"spaces": -1}}, "whole number"),
+    ({"limits": {"spaces": True}}, "whole number"),
+    ({"limits": {"spaces": 1.5}}, "whole number"),
+    ({"features": {"teleport": True}}, "not one of"),
+    ({"features": {"memory": "yes"}}, "true or false"),
+    ({"features": {"connectors": "files"}}, "connectors"),
+])
+def test_a_plan_the_gateway_cannot_enforce_is_refused_not_ignored(plane, plan, message):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    reply = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
+    assert reply.status_code == 400 and message in reply.json()["detail"]
+
+
+def test_an_organization_declared_in_values_cannot_be_changed_by_the_control_plane(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    assert plane.put(f"{BASE}/orgs/acme", json={"name": "Acme"}).status_code == 400
+    assert plane.delete(f"{BASE}/orgs/acme").status_code == 400
+    assert plane.put(f"{BASE}/orgs/root", json={"name": "Root"}).status_code == 400
+
+
+def test_a_bad_organization_is_refused(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    assert plane.put(f"{BASE}/orgs/Bad_Id", json={"name": "x"}).status_code == 400
+    assert plane.put(f"{BASE}/orgs/new", json={"name": "x", "parent": "nowhere"}).status_code == 400
+    assert plane.put(f"{BASE}/orgs/new", json={"name": "x", "status": "gone"}).status_code == 400
+
+
+def test_usage_is_reported_per_organization_and_day_and_is_safe_to_read_again(plane, tcfg):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    for _ in range(3):
+        sent = plane.post("/cx/v1/search", json={"query": "onboarding"}, headers=agent_headers(tcfg, "a-bot", "acme"))
+        assert sent.status_code == 200
+    plane.post("/cx/v1/search", json={"query": "onboarding"}, headers=agent_headers(tcfg, "g-bot", "globex"))
+    day = datetime.now(UTC).strftime("%Y-%m-%d")
+    rows = {r["org"]: r for r in plane.get(f"{BASE}/usage", params={"since": day}).json()["usage"]}
+    assert rows["acme"]["counts"]["searches"] == 3 and rows["acme"]["day"] == day
+    assert rows["globex"]["counts"]["searches"] == 1
+    assert rows["acme"]["counts"]["context_tokens"] > 0
+    again = {r["org"]: r for r in plane.get(f"{BASE}/usage", params={"since": day}).json()["usage"]}
+    assert again["acme"]["counts"]["searches"] == 3
+    only = plane.get(f"{BASE}/usage", params={"org": "globex"}).json()["usage"]
+    assert {r["org"] for r in only} == {"globex"}
+    detail = plane.get(f"{BASE}/orgs/acme/usage").json()
+    assert detail["today"]["searches"] == 3 and detail["gauges"]["spaces"] == 1 and detail["gauges"]["documents"] > 0
+    assert plane.get(f"{BASE}/usage", params={"since": "yesterday"}).status_code == 400
+
+
+def test_the_control_plane_mints_the_first_token_of_an_organization(plane, tcfg):
+    from contextgw.guardrails import identity
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    made = plane.post(f"{BASE}/orgs/acme/tokens", json={"subject": "acme-owner", "role": "admin", "ttl_hours": 2})
+    assert made.status_code == 201 and made.json()["org_id"] == "acme" and made.json()["expires_in"] == 7200
+    who = identity.authenticate(f"Bearer {made.json()['token']}", tcfg)
+    assert (who.agent, who.org, who.role) == ("acme-owner", "acme", "admin")
+    assert plane.post(f"{BASE}/orgs/nowhere/tokens", json={"subject": "x"}).status_code == 404
+    assert plane.post(f"{BASE}/orgs/acme/tokens", json={"subject": "x", "scopes": ["cx:admin"]}).status_code == 400
+    assert plane.post(f"{BASE}/orgs/acme/tokens", json={"subject": "x", "ttl_hours": 10**6}).status_code == 400
+
+
+def test_what_was_connected_and_counted_survives_a_restart(tcfg):
+    first_orgs = dict(tcfg.orgs)
+    one = Tenancy(tcfg)
+    one.connect("plane", None)
+    one.put(Org("initech", "Initech", managed=True, plan={"id": "pro"}))
+    one.meter.add("initech", searches=4, requests=4)
+    one.meter.flush()
+    two = Tenancy(replace(tcfg, orgs=first_orgs))
+    assert two.managed is True and two.connection["name"] == "plane"
+    assert two.cfg.orgs["initech"].managed is True and two.plan_of("initech")["id"] == "pro"
+    assert two.meter.used("initech", "searches") == 4
+    two.meter.add("initech", searches=1)
+    assert two.meter.used("initech", "searches") == 5
+
+
+def test_a_console_host_sends_its_root_to_the_console(tcfg):
+    with TestClient(build_app(replace(tcfg, control_console_host="console.example.com"))) as c:
+        there = c.get("/", headers={"host": "console.example.com"}, follow_redirects=False)
+        assert there.status_code == 308 and there.headers["location"] == "/console/"
+        elsewhere = c.get("/", headers={"host": "api.example.com"}, follow_redirects=False)
+        assert elsewhere.status_code != 308

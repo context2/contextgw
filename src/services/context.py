@@ -4,6 +4,7 @@
 import json
 import re
 import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
@@ -19,6 +20,7 @@ from contextgw.core import plugins
 from contextgw.core.config import UNTRUSTED, Config
 from contextgw.core.model import (
     ISO,
+    ROOT,
     VERSION,
     Chunk,
     ContextgwError,
@@ -32,7 +34,7 @@ from contextgw.db.crud import BaseStore
 from contextgw.db.models import diversify, highlights, mmr
 from contextgw.guardrails import audit
 from contextgw.guardrails.content import guard
-from contextgw.guardrails.identity import has, is_admin, permits
+from contextgw.guardrails.identity import has, is_admin, permits, registry
 from contextgw.guardrails.output import spotlight
 from contextgw.guardrails.request import RateLimiter, verify_webhook
 from contextgw.guardrails.roles import normal
@@ -45,6 +47,7 @@ from contextgw.services.ingest.pipeline import Pipeline
 from contextgw.services.intelligence import Intelligence
 from contextgw.services.retrieval.models import auto, optional
 from contextgw.services.retrieval.tables import Tables
+from contextgw.tenancy.service import Tenancy
 
 OPERATIONS = ["capabilities", "list_spaces", "search", "fetch_document", "get_related", "graph",
               "ingest", "delete_document", "augment", "list_tables", "query_table", "ask_table", "health",
@@ -156,6 +159,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
                 try:
                     if not permits(p, fn.__name__):
                         raise ContextgwError("forbidden", "the token's scope does not allow this operation")
+                    self.tenancy.admit(p, fn.__name__, limited)
                     if limited:
                         self.limiter.check(p.agent, p.user, p.token, p.rate)
                     out = fn(self, p, _validate(schema, req))
@@ -163,6 +167,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
                         self.limiter.spend(p.agent, out.get("usage", {}).get("tokens_returned", 0))
                 except ContextgwError as e:
                     e.request_id = rid
+                    self.tenancy.record(p, fn.__name__, None, True)
                     if audit:
                         self._audit(rid, p, fn.__name__, [], error=e.code, decisions=DECISIONS.get())
                     raise
@@ -170,6 +175,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
                     decisions = DECISIONS.get()
                     DECISIONS.reset(decided)
                 out["request_id"] = rid
+                self.tenancy.record(p, fn.__name__, out, False)
                 if audit:
                     self._audit(rid, p, fn.__name__, _audited_items(out), decisions=decisions)
                 return out
@@ -198,6 +204,7 @@ class Context:
         self.memories = Memories(self)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
+        self.tenancy = Tenancy(cfg)
         self.intelligence = Intelligence(self)
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
                                    cfg.agent_tokens_per_day, cfg.agent_rate_per_minute, cfg.token_rate_per_minute)
@@ -218,19 +225,41 @@ class Context:
             decisions.append(decision)
 
     def spaces_of(self, p: Principal) -> dict:
-        """Every space of this gateway; what a caller may read is decided by the space's grants."""
-        return self.cfg.spaces
+        """The spaces of the organizations the caller reaches; what it may read is decided by the space's grants."""
+        reach = self.tenancy.reach(p, is_admin(p))
+        return self.cfg.spaces if reach is None else {s: v for s, v in self.cfg.spaces.items() if v.org in reach}
+
+    def _beyond(self, p: Principal, space_id: str) -> bool:
+        """Whether the space exists but belongs to an organization the caller does not reach."""
+        space = self.cfg.spaces.get(space_id)
+        reach = self.tenancy.reach(p, is_admin(p)) if space else None
+        return space is not None and reach is not None and space.org not in reach
+
+    def reaches(self, p: Principal, org: str | None) -> bool:
+        """Whether the caller may see what belongs to an organization (none: the default one)."""
+        reach = self.tenancy.reach(p, is_admin(p))
+        return reach is None or (org or self.cfg.default_org) in reach
+
+    def tokens_of(self, org_id: str) -> int:
+        """Tokens issued here to an organization that are neither revoked nor expired."""
+        reg, now = registry(self.cfg), time.time()
+        return sum(1 for e in (reg.all().values() if reg else ())
+                   if (e.get("org") or self.cfg.default_org) == org_id and not e.get("revoked_at")
+                   and e.get("expires_at", 0) > now and e.get("kind") != "session")
 
     def space(self, p: Principal, space_id: str):
         """A space of this gateway, or not found."""
-        space = self.cfg.spaces.get(space_id)
+        space = self.spaces_of(p).get(space_id)
         if space is None:
             raise ContextgwError("not_found", f"space '{space_id}' not found")
         return space
 
     def _allows(self, p: Principal, space_id: str, action: str) -> bool:
+        if self._beyond(p, space_id):  # another organization's: no, even for an admin
+            self._record((f"{action}:{space_id}", False))
+            return False
         allowed = self.policy.allows(p, space_id, action)
-        if not allowed and space_id in self.cfg.spaces and is_admin(p):  # admins use every space
+        if not allowed and space_id in self.cfg.spaces and is_admin(p):  # admins use every space they reach
             allowed = True
             self._record((f"admin_override:{action}:{space_id}", True))
         self._record((f"{action}:{space_id}", allowed))
@@ -266,6 +295,12 @@ class Context:
             self._record(("admin", False))
             raise ContextgwError("forbidden", "admin access required")
 
+    def require_platform(self, p: Principal) -> None:
+        """Refuse a caller bound to an organization: what spans every organization is the operator's to change."""
+        if p.org not in (None, ROOT):
+            self._record(("platform", False))
+            raise ContextgwError("forbidden", "this belongs to the whole gateway, not to an organization")
+
     def require(self, p: Principal, permission: str) -> None:
         """Refuse unless the caller's role holds the permission; the error names it."""
         if not has(p, permission):
@@ -275,6 +310,9 @@ class Context:
     def require_space(self, p: Principal, permission: str, space_id: str) -> None:
         """The permission, and for anyone but an admin, write access to that space: a role never opens a space."""
         self.require(p, permission)
+        if self._beyond(p, space_id):
+            self._record((f"write:{space_id}", False))
+            raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
         if not is_admin(p) and not self.policy.allows(p, space_id, "write"):
             self._record((f"write:{space_id}", False))
             raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
@@ -283,7 +321,10 @@ class Context:
 
     @operation(rq.Empty, audit=False)
     def capabilities(self, p, req) -> dict:
-        return self.describe()
+        out = self.describe()
+        if self.tenancy.managed:
+            out["organization"] = self.tenancy.summary(p)
+        return out
 
     def describe(self) -> dict:
         """What this provider supports; the public discovery document is a subset."""
@@ -297,7 +338,8 @@ class Context:
                 "bindings": ["mcp", "rest", "a2a"], "rest_base": "/cx/v1", "endpoints": endpoints,
                 "intelligence": {"enabled": self.intelligence.engine.enabled,
                                  "features": [f for f, on in self.intelligence.engine.features.items() if on]
-                                 if self.intelligence.engine.enabled else []}}
+                                 if self.intelligence.engine.enabled else []},
+                "control_plane": {"configured": bool(self.cfg.control_issuer), "connected": self.tenancy.managed}}
 
     @operation(rq.Empty)
     def list_spaces(self, p, req) -> dict:
@@ -517,42 +559,52 @@ class Context:
 
     @operation(rq.DecisionQuery, audit=False)
     def intelligence_decisions(self, p, req: rq.DecisionQuery) -> dict:
+        self.require_platform(p)
         return self.intelligence.decisions(p, req)
 
     @operation(rq.Empty, audit=False)
     def intelligence_usage(self, p, req) -> dict:
+        self.require_platform(p)
         return self.intelligence.usage(p)
 
     @operation(rq.Empty, audit=False)
     def intelligence_policies(self, p, req) -> dict:
+        self.require_platform(p)
         return self.intelligence.policies(p)
 
     @operation(rq.PolicyUpdate)
     def intelligence_policy_update(self, p, req: rq.PolicyUpdate) -> dict:
+        self.require_platform(p)
         return self.intelligence.update_policies(p, req)
 
     @operation(rq.AgentRef, audit=False)
     def intelligence_discovery(self, p, req: rq.AgentRef) -> dict:
+        self.require_platform(p)
         return self.intelligence.discovery(p, req)
 
     @operation(rq.DiscoveryUpdate)
     def intelligence_discovery_update(self, p, req: rq.DiscoveryUpdate) -> dict:
+        self.require_platform(p)
         return self.intelligence.update_discovery(p, req)
 
     @operation(rq.FeatureUpdate)
     def intelligence_feature_update(self, p, req: rq.FeatureUpdate) -> dict:
+        self.require_platform(p)
         return self.intelligence.update_features(p, req)
 
     @operation(rq.PolicyCompare, audit=False)
     def intelligence_compare(self, p, req: rq.PolicyCompare) -> dict:
+        self.require_platform(p)
         return self.intelligence.compare(p, req)
 
     @operation(rq.ReviewQuery, audit=False)
     def intelligence_reviews(self, p, req: rq.ReviewQuery) -> dict:
+        self.require_platform(p)
         return self.intelligence.reviews(p, req)
 
     @operation(rq.ReviewAction)
     def intelligence_review(self, p, req: rq.ReviewAction) -> dict:
+        self.require_platform(p)
         return self.intelligence.review(p, req)
 
     @operation(rq.LifecycleRequest)
@@ -597,10 +649,12 @@ class Context:
 
     @operation(rq.TuneRequest, audit=False)
     def intelligence_tune(self, p, req: rq.TuneRequest) -> dict:
+        self.require_platform(p)
         return self.intelligence.tune(p, req)
 
     @operation(rq.GapQuery, audit=False)
     def intelligence_gaps(self, p, req: rq.GapQuery) -> dict:
+        self.require_platform(p)
         return self.intelligence.gaps(p, req)
 
     @operation(rq.LifecycleRequest)
@@ -610,11 +664,17 @@ class Context:
     @operation(rq.IngestRequest)
     def ingest(self, p, req: rq.IngestRequest) -> dict:
         self._require_write(p, req.space_id)
+        if req.document_id not in self.store.hashes(req.space_id):  # a new document counts against the plan
+            self.tenancy.within(p, "documents", lambda: self.documents_of(self.tenancy.org_of(p)))
         suggestion = self.intelligence.classify_ingest(p, req)  # suggestions only: the space is the caller's choice
         written = self.pipeline.push(req)
         self.tables.keep(req.space_id, req.document_id, req.content if req.content_type == "text/csv" else None)
         return {"document_id": req.document_id, "space_id": req.space_id, "chunks": written,
                 **({"intelligence": suggestion} if suggestion else {})}
+
+    def documents_of(self, org_id: str) -> int:
+        """Documents held across an organization's spaces."""
+        return sum(len(self.store.hashes(sid)) for sid, s in self.cfg.spaces.items() if s.org == org_id)
 
     @operation(rq.DocumentRef)
     def delete_document(self, p, req: rq.DocumentRef) -> dict:
@@ -634,15 +694,19 @@ class Context:
     def sync(self, p, req: rq.SyncRequest) -> dict:
         """Admin: sync every space now; `force` re-indexes unchanged documents too."""
         self.require(p, "spaces:manage")
-        return {"chunks": self.pipeline.sync(force=req.force)}
+        mine = None if self.tenancy.reach(p, True) is None else list(self.spaces_of(p))  # an organization's own spaces
+        return {"chunks": self.pipeline.sync(force=req.force, spaces=mine)}
 
     @operation(rq.AuditQuery)
     def admin_audit(self, p, req: rq.AuditQuery) -> dict:
         """Admin: the newest audit records, optionally only one agent's, user's or operation's, or a time range's."""
         self.require(p, "audit:read")
         wanted = {key: getattr(req, key) for key in ("agent", "user", "op") if getattr(req, key)}
+        reach = self.tenancy.reach(p, is_admin(p))
 
         def matches(record: dict) -> bool:
+            if reach is not None and record.get("org", self.cfg.default_org) not in reach:
+                return False  # an organization's admin reads its own records, never another's
             when = datetime.fromisoformat(record["ts"])
             if (req.since and when < req.since) or (req.until and when > req.until):
                 return False
@@ -674,6 +738,8 @@ class Context:
                            "pinned": registry["pinned"], "last_sync": self.pipeline.status.get(sid)})
         owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], [])) if everything else {}
         memories = [{"owner": json.loads(grant.split(":", 1)[1]), "count": count} for grant, count in owners.items()]
+        reach = self.tenancy.reach(p, True)
+        memories = [m for m in memories if reach is None or (m["owner"][2:] or [self.cfg.default_org])[0] in reach]
         return {"spaces": spaces, "memories": memories}
 
     @operation(rq.VersionRequest)
@@ -871,6 +937,8 @@ class Context:
         line = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "request_id": rid,
                 "agent": p.agent, "user": p.user, "role": normal(p.role), "op": op,
                 "spaces": sorted(spaces), "document_ids": sorted(documents)}
+        if p.org or self.tenancy.managed or len(self.cfg.orgs) > 1:  # a plain install's records are as they were
+            line["org"] = self.tenancy.org_of(p)
         if decisions:
             allowed = [decision for decision, ok in decisions if ok]
             denied = [decision for decision, ok in decisions if not ok]

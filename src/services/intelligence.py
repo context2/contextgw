@@ -35,7 +35,7 @@ class Intelligence:
                 continue
             out[agent["name"]] = " ".join([agent.get("description", ""), *agent.get("capabilities", [])]).strip()
         spaces, seen = self._spaces(p), {}
-        for sid, space in self.ctx.cfg.spaces.items():  # an agent in a space's access list, described by its spaces
+        for sid, space in self.ctx.spaces_of(p).items():  # an agent in a space's access list, described by its spaces
             for entry in (*space.read, *space.write):
                 if isinstance(entry, str) and entry.startswith("agent:") and entry[6:] not in listed:
                     seen.setdefault(entry[6:], set()).add(sid)
@@ -358,7 +358,7 @@ class Intelligence:
         self.ctx.require_admin(p)
         spaces = [{"space_id": sid, "text": " ".join([s.name, s.description, *s.topics]), "trust": s.trust,
                    "documents": self.ctx.store.stats(sid, self.ctx.grants(p))[0]}
-                  for sid, s in self.ctx.cfg.spaces.items()]
+                  for sid, s in self.ctx.spaces_of(p).items()]
         return self.insights.trust(p, spaces)
 
     def gate(self, p: Principal, req: rq.GateRequest) -> dict:
@@ -498,7 +498,7 @@ class Intelligence:
             self.ctx.space(p, space_id)
         docs: dict[tuple[str, str], dict] = {}
         passages = self.ctx.cfg.intelligence_document_passages
-        for sid in [space_id] if space_id else list(self.ctx.cfg.spaces):
+        for sid in [space_id] if space_id else list(self.ctx.spaces_of(p)):
             for c in self.ctx.store.chunks([sid], self.ctx.grants(p)):
                 d = docs.setdefault((sid, c.document_id), {
                     "space_id": sid, "document_id": c.document_id, "text": "", "n": 0,

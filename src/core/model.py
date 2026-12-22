@@ -9,9 +9,11 @@ from uuid import uuid4
 
 VERSION = "0.9.5"  # this product
 ISO = "%Y-%m-%dT%H:%M:%SZ"  # timestamp format of stored metadata, always UTC
+ROOT = "root"  # the organization every space and token belongs to unless it names another
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
-          "rate_limited": 429, "internal": 500, "unavailable": 503}
+          "rate_limited": 429, "internal": 500, "unavailable": 503, "quota_exceeded": 429, "plan_required": 402,
+          "org_suspended": 403}
 
 
 def request_id() -> str:
@@ -36,6 +38,36 @@ class ContextgwError(Exception):
                 "error": {"code": self.code, "message": self.message, "request_id": self.request_id}}
 
 
+@dataclass
+class Org:
+    """An organization: a customer's own set of spaces, tokens and agents, one inside another through `parent`."""
+
+    org_id: str
+    name: str = ""
+    description: str = ""
+    parent: str | None = None
+    logo_url: str = ""
+    status: str = "active"  # active | suspended: a suspended organization refuses every call and keeps its data
+    managed: bool = False  # declared by a control plane, so the console cannot edit or delete it
+    plan: dict = field(default_factory=dict)  # what a control plane lets it use: id, name, limits, features, models
+
+    def as_dict(self) -> dict:
+        return {"org_id": self.org_id, "name": self.name or self.org_id, "description": self.description,
+                "parent": self.parent, "logo_url": self.logo_url, "status": self.status, "managed": self.managed,
+                "plan": self.plan}
+
+
+def lineage(orgs: dict[str, Org], org_id: str) -> list[str] | None:
+    """The organization and its ancestors, nearest first; none when a parent is missing or the chain loops."""
+    chain, current = [], org_id
+    while current is not None:
+        if current in chain or current not in orgs:
+            return None
+        chain.append(current)
+        current = orgs[current].parent
+    return chain
+
+
 @dataclass(frozen=True)
 class Principal:
     """Who is asking: the agent, and the user it acts for (if any)."""
@@ -47,6 +79,7 @@ class Principal:
     token: str | None = None  # the id of the token issued here that this request carries
     rate: int | None = None  # that token's own requests per minute; none uses the gateway's token limit
     role: str | None = None  # the gateway role the token carries: admin, developer or member
+    org: str | None = None  # the organization the token names; none is the default one, or every one for a plain admin
 
     def sets(self) -> list[list[str]]:
         """Grant sets that must all match; with a user, access is agent ∩ user."""

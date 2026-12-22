@@ -57,13 +57,13 @@ def _console():
 def _persona(ctx: Context, p: Principal, req: Persona) -> tuple[Principal, dict]:
     """Who the run is for: the signed-in admin, or an agent with the groups and permissions its newest token carries."""
     if not req.agent:
-        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, role=p.role)
+        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, role=p.role, org=p.org)
     else:
         console = _console()
-        tokens = sorted(console._working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
-        grants = tuple(dict.fromkeys(identity._grant(g) for g in console._agent_groups(ctx, req.agent)))
+        tokens = sorted(console._working(ctx, req.agent, p), key=lambda e: e.get("issued_at", 0), reverse=True)
+        grants = tuple(dict.fromkeys(identity._grant(g) for g in console._agent_groups(ctx, req.agent, p)))
         who = Principal(req.agent, req.user, grants, tuple(tokens[0].get("scopes", ())) if tokens else (),
-                        role=tokens[0].get("role") if tokens else None)
+                        role=tokens[0].get("role") if tokens else None, org=tokens[0].get("org") if tokens else p.org)
     return who, {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
                  "admin": identity.is_admin(who), "self": not req.agent}
 
@@ -79,9 +79,9 @@ def console_playground(ctx: Context, p, req) -> dict:
     ctx.require(p, "agents:impersonate")
     console = _console()
     agents: dict[str, set[str]] = {}
-    for entry in console._all_working(ctx):
+    for entry in console._all_working(ctx, p):
         agents.setdefault(entry.get("subject") or entry.get("agent"), set()).update(entry.get("groups", []))
-    for space in ctx.cfg.spaces.values():
+    for space in ctx.spaces_of(p).values():
         for grant in [*space.read, *space.write]:
             if grant.startswith("agent:"):
                 agents.setdefault(grant[6:], set())
@@ -133,7 +133,7 @@ def my_playground(ctx: Context, p, req) -> dict:
 @operation(MyAsk)
 def my_ask(ctx: Context, p, req: MyAsk) -> dict:
     """A person asks the model, given what they may read and remember. They cannot change how it is asked."""
-    who = Principal(p.agent, p.user, p.groups, p.scopes, role=p.role)
+    who = Principal(p.agent, p.user, p.groups, p.scopes, role=p.role, org=p.org)
     persona = {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
                "admin": identity.is_admin(who), "self": True}
     return ask(ctx, who, persona, PlaygroundAsk(messages=req.messages))
