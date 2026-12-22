@@ -146,7 +146,7 @@ export default function IntelligencePage() {
     { key: 'open', title: <span className="sr-only">Open</span>, width: 36,
       render: (d) => <span className="row-caret" data-open={openDecisions.has(d.decision_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     { key: 'at', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
-    { key: 'outcome', title: 'Outcome', render: (d) => <StatusBadge tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
+    { key: 'outcome', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
     { key: 'agent', title: 'Agent', render: (d) => who(d.agent) },
     { key: 'type', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
   ];
@@ -174,7 +174,7 @@ export default function IntelligencePage() {
     { key: 'minimum', title: 'Minimum', render: ([, p]) => p.minimum_score },
     { key: 'fallback', title: 'Otherwise', render: ([, p]) => label(p.fallback) },
     {
-      key: 'threshold', title: 'Confidence threshold', align: 'right', width: 220,
+      key: 'threshold', title: 'Threshold', align: 'right', width: 220,
       render: ([name, p]) => (
         <Group justify="flex-end">
           <NumberInput aria-label={`${label(name)} threshold`} w={84} size="xs" min={0} max={1} step={0.05} decimalScale={2}

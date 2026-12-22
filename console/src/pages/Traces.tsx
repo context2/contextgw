@@ -54,7 +54,7 @@ function TraceList() {
   });
   const columns: Column<TraceSummary>[] = [
     { key: 'when', title: 'Time', sortable: true, render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
-    { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'Ok'}</StatusBadge> },
+    { key: 'status', title: 'Status', render: (t) => <StatusBadge upper tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'Ok'}</StatusBadge> },
     { key: 'op', title: 'Operation', render: (t) => <span className="mono">{label(t.name)}</span> },
     {
       key: 'agent', title: 'Agent',

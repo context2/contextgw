@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 
 export type Tone = 'success' | 'warning' | 'danger' | 'neutral';
 
-export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className="status"><i className={`dot tone-${tone}`} aria-hidden="true" />{children}</span>;
+export function StatusBadge({ tone, upper, children }: { tone: Tone; upper?: boolean; children: ReactNode }) {
+  return <span className={upper ? 'status upper' : 'status'}><i className={`dot tone-${tone}`} aria-hidden="true" />{children}</span>;
 }
 
 // What a token may do; none chosen means search, read and write, and cx:* means everything

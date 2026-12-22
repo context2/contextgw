@@ -82,7 +82,7 @@ export default function Audit({ id }: { id?: string }) {
     { key: 'open', title: <span className="sr-only">Open</span>, width: 36,
       render: (r) => <span className="row-caret" data-open={open.has(r.request_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
-    { key: 'status', title: 'Status', render: (r) => <StatusBadge tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
+    { key: 'status', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
     { key: 'agent', title: 'Agent', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
     { key: 'op', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
     { key: 'spaces', title: 'Spaces', render: (r) => <Text size="sm" c="dimmed" truncate maw={200}>{r.spaces.join(', ') || 'No space'}</Text> },
