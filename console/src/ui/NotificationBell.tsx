@@ -3,9 +3,8 @@
 import { ActionIcon, Popover, Tooltip } from '@mantine/core';
 import { useState } from 'react';
 import { Bell, BellOff, CheckBold, ChevronRight, ClearAll, ExclamationMark, InfoMark, MarkAllRead, XBold } from '../icons';
-import { type Notice, clearNotices, isToday, markAllRead, markRead, notice, relative, updateToast, useNotices } from './notices';
+import { type Notice, clearNotices, isToday, markAllRead, markRead, relative, useNotices } from './notices';
 
-const DEMO = import.meta.env.VITE_DEMO === '1';
 const GLYPH = { success: CheckBold, error: XBold, warning: ExclamationMark, info: InfoMark } as const;
 
 function Row({ n, onOpen }: { n: Notice; onOpen: (n: Notice) => void }) {
@@ -38,25 +37,6 @@ function Group({ label, items, onOpen }: { label: string; items: Notice[]; onOpe
       <h3 className="notice-group">{label}</h3>
       <ul className="notice-list">{items.map((n) => <Row key={n.id} n={n} onOpen={onOpen} />)}</ul>
     </section>
-  );
-}
-
-function Samples() {
-  const run = (o: Parameters<typeof notice>[0]) => () => { notice(o); };
-  return (
-    <div className="notice-try">
-      <span>Demo</span>
-      <button type="button" onClick={run({ kind: 'success', text: 'Space saved.', quiet: true })}>Success</button>
-      <button type="button" onClick={run({ kind: 'error', topic: 'Spaces', title: 'Could not save', text: 'The space id already exists.' })}>Error</button>
-      <button type="button" onClick={run({ kind: 'warning', topic: 'Budget', title: 'Budget at 90%', text: 'support-bot has used 90% of its daily tokens.' })}>Warning</button>
-      <button type="button" onClick={run({ kind: 'info', text: 'A sync started for Engineering.', quiet: true })}>Info</button>
-      <button type="button" onClick={run({ kind: 'success', title: 'Token revoked', text: 'ci-bot can no longer sign in.',
-        action: { label: 'Undo', run: () => notice({ kind: 'info', text: 'Token restored.', quiet: true }) } })}>Action</button>
-      <button type="button" onClick={() => {
-        const id = notice({ kind: 'loading', text: 'Syncing Engineering\u2026', quiet: true });
-        window.setTimeout(() => updateToast(id, { kind: 'success', title: 'Sync finished', text: 'Engineering indexed 1,204 chunks.', quiet: true }), 1800);
-      }}>Loading</button>
-    </div>
   );
 }
 
@@ -111,7 +91,6 @@ export function NotificationBell({ onGo }: { onGo: (page: string, id?: string) =
             </div>
           )}
         </div>
-        {DEMO && <Samples />}
       </Popover.Dropdown>
     </Popover>
   );

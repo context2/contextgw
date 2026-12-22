@@ -84,6 +84,7 @@ TENANCY_LIMITS = {  # what a plan may limit, each optional: an absent limit is u
     "requests_per_minute": "agent calls in a minute", "searches_per_day": "searches in a day",
     "context_tokens_per_day": "context tokens returned in a day",
     "intelligence_calls_per_day": "intelligence operations in a day"}
+TENANCY_PLANS = {"basic": "Basic", "pro": "Pro"}  # the plans an organization may have: id -> name
 TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget")}  # -> operations
 TENANCY_COUNTERS = {  # usage counter -> the operations that add one to it; every call also counts as a request
     "searches": ("search", "augment", "ask_table", "query_table", "my_ask"),

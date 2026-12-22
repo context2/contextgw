@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Organizations are back, with a hierarchy: an organization has a handle, name, description, parent, logo and status, and keeps its spaces, tokens, agents, memories and audit records apart from every other. An admin reaches the organizations inside its own, never a parent or a sibling. A plain install is unchanged: one `root` organization. `orgs`, `default_org`, a space's `org`, an `org` claim on tokens, and an Organizations page in the console.
 - A control plane adapter, so a separate service can run the gateway for many customers. Set `control.issuer` and `/cx/v1/control` appears; once the control plane connects, the gateway enforces organizations and plans and counts usage by itself. It creates organizations and plans, mints an organization's first token and reads daily usage. Plan limits: spaces, tokens, documents, requests per minute, searches, context tokens and intelligence calls per day; features: intelligence, memory and connectors. Errors `quota_exceeded`, `plan_required` and `org_suspended`.
 - `control.console_host` opens the console at the root of its own host.
+- An Organization selector in the top bar for admins, listing top-level organizations, and a way to make one the default. Plans are `basic` or `pro`.
+
+### Removed
+
+- The Dependencies card on the Overview, and the demo buttons in the notifications panel.
 
 ### Changed
 

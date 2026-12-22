@@ -15,6 +15,7 @@ from contextgw.core.config import (
     TENANCY_COUNTERS,
     TENANCY_FEATURES,
     TENANCY_LIMITS,
+    TENANCY_PLANS,
     Config,
 )
 from contextgw.core.model import VERSION, ContextgwError, Org, Principal, request_id
@@ -105,7 +106,9 @@ def plan_checked(plan: dict) -> dict:
     connectors = features.get("connectors", "*")
     if connectors != "*" and not (isinstance(connectors, list) and all(isinstance(c, str) for c in connectors)):
         raise ContextgwError("invalid_request", "plan feature connectors must be * or a list of connector types")
-    return {k: v for k, v in plan.items() if k in PLAN_KEYS}
+    if plan.get("id") not in TENANCY_PLANS:
+        raise ContextgwError("invalid_request", f"plan id must be one of {', '.join(TENANCY_PLANS)}")
+    return {**{k: v for k, v in plan.items() if k in PLAN_KEYS}, "name": TENANCY_PLANS[plan["id"]]}
 
 
 def gauges(ctx: Context, org_id: str) -> dict:
@@ -140,6 +143,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         return {"adapter": ADAPTER, "version": VERSION, "connected": tenancy.managed, "limits": TENANCY_LIMITS,
                 "features": {name: list(ops) for name, ops in TENANCY_FEATURES.items()} | {"connectors": "*"},
                 "counters": list(COUNTS), "org_statuses": list(ORG_STATUSES), "plan_keys": list(PLAN_KEYS),
+                "plans": TENANCY_PLANS,
                 "console_host": cfg.control_console_host}
 
     @api.post("/connect")

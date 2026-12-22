@@ -348,6 +348,10 @@ const ROUTES: [string, RegExp, Handler][] = [
       ['vector', 'Vector Search', 'Sentence-transformers embeddings and a cross-encoder reranker.', false, null],
       ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
     ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
+  ['GET', /^\/admin\/console\/orgs$/, () => ({ current: 'root', default: 'root', managed: false, control_plane: null, platform: true, orgs: [
+    { org_id: 'root', name: 'Root', description: '', parent: null, status: 'active', managed: false, declared: true, spaces: 3, children: [], plan: {} },
+    { org_id: 'acme', name: 'Acme', description: 'Customer', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Pro' } },
+    { org_id: 'globex', name: 'Globex', description: 'Customer', parent: null, status: 'suspended', managed: false, declared: false, spaces: 1, children: [], plan: { id: 'basic', name: 'Basic' } }] })],
   ['POST', /^\/admin\/console\/modules\/(install|update|uninstall)$/, () => ({ restart_required: false, shared: { numpy: 'quality' } })],
   ['GET', /^\/admin\/console\/models$/, () => ({ llm_upstream: null, llm_api_key: null, llm_api_key_set: false, llm_model: 'gpt-4o-mini', ...PLAYGROUND, embedder: 'bge-small', embedder_model: null, reranker: 'minilm', reranker_model: null, tokenizer: 'tiktoken', contextualizer: 'lead', extractor: 'links', summarizer: 'off', rewriter: 'conversation', memory: 'verbatim', parsing: 'built-in', docling_url: null, docling_ocr: false, running_embedder: 'bge-small', restart_needed: false,
     installed: { vector: false, onnx: true, tiktoken: true, documents: true, docling: false },

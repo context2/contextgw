@@ -983,12 +983,20 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return console_uninstall(ctx, p, req)
 
     @api.get("/orgs")
-    def get_orgs(p: P):
-        return orgs.console_orgs(ctx, p, {})
+    def get_orgs(p: P, request: Request):
+        out = orgs.console_orgs(ctx, p, {})
+        chosen = request.headers.get("x-cx-org")  # the one a platform admin works inside is the current one
+        if out["platform"] and not out["managed"] and any(o["org_id"] == chosen for o in out["orgs"]):
+            out["current"] = chosen
+        return out
 
     @api.put("/orgs")
     def save_org(p: P, req: orgs.OrgSave):
         return orgs.console_save_org(ctx, p, req)
+
+    @api.put("/orgs/default")
+    def default_org(p: P, req: orgs.OrgRef):
+        return orgs.console_default_org(ctx, p, req)
 
     @api.delete("/orgs/{org_id}")
     def delete_org(p: P, org_id: str):

@@ -41,7 +41,7 @@ Every call carries a JWT from the control plane, in `Authorization: Bearer`. It 
 
 ## Plans
 
-A plan is data the control plane pushes: `{id, name, limits, features, models}`. An organization without a plan uses its nearest parent's. A limit that is left out is unlimited, and a limit or feature the gateway does not know is refused.
+A plan is data the control plane pushes: `{id, limits, features, models}`. The `id` is `basic` or `pro`, and the name follows from it. An organization without a plan uses its nearest parent's. A limit that is left out is unlimited, and a limit or feature the gateway does not know is refused.
 
 | Limit | Enforced when |
 |---|---|

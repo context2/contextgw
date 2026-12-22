@@ -111,7 +111,7 @@ export default function Marketplace({ id }: { id?: string }) {
       </Tabs.List>
     </Tabs>
   );
-  const description = 'Plugins are the stores, connectors, parsers, guardrails and models the gateway runs. Modules install the optional ones.';
+  const description = 'What the gateway runs, and the modules that add more.';
 
   if (id && id !== 'modules') {
     const plugin = plugins.find((m) => `${m.kind}/${m.name}` === id);

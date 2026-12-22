@@ -108,7 +108,3 @@
 .notice-go { flex-shrink: 0; align-self: center; color: var(--app-muted); opacity: 0; transform: translateX(-3px); transition: opacity 120ms, transform 120ms; }
 .notice-row:hover .notice-go, .notice-row:focus-visible .notice-go { opacity: 1; transform: none; }
 .notice-empty { padding: 44px 24px 48px; }
-.notice-try { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--app-border); background: var(--inset-bg); }
-.notice-try span { margin-right: 4px; font-family: var(--mantine-font-family-monospace); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-muted); }
-.notice-try button { padding: 2px 10px; border: 1px solid var(--app-border); border-radius: 999px; background: var(--card-bg); font: inherit; font-size: 12px; font-weight: 500; color: inherit; cursor: pointer; }
-.notice-try button:hover { border-color: var(--btn-line-hover); }

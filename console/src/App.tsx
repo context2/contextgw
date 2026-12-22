@@ -10,6 +10,7 @@ import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { NotificationBell } from './ui/NotificationBell';
 import { AccountMenu, Brand, DocsLink, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { OrgSwitcher } from './ui/OrgSwitcher';
 import { Toaster } from './ui/Toaster';
 
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
@@ -200,6 +201,7 @@ function Console() {
           {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
           {!small && <RailToggle wide={rail.wide} onToggle={rail.toggle} />}
           <Brand />
+          <OrgSwitcher />
           <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
             onClick={() => setSearching(true)}>
             <Search size={16} />

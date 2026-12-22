@@ -6,7 +6,13 @@ const CLAIMS = 'contextgw.console.claims';
 interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[]; act?: { sub?: string }; jti?: string }
 
 const MARKER = { 'X-CX-Console': '1' };
-const marked = () => MARKER;
+const ORG = 'contextgw.console.org';
+// The organization a platform admin works inside; sent with every call, and ignored by the gateway for anyone else
+export const chosenOrg = {
+  get: () => { try { return sessionStorage.getItem(ORG); } catch { return null; } },
+  set: (id: string | null) => { try { if (id) sessionStorage.setItem(ORG, id); else sessionStorage.removeItem(ORG); } catch { /* storage may be blocked */ } },
+};
+const marked = (): Record<string, string> => { const id = chosenOrg.get(); return id ? { ...MARKER, 'X-CX-Org': id } : MARKER; };
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
 
 // What a signed-in person's role allows; the gateway checks every call again, so this only decides what to show

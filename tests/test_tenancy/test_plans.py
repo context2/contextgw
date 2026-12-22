@@ -167,8 +167,9 @@ def test_capabilities_show_a_caller_its_own_plan_and_what_today_used(connected):
 
 def test_the_console_lists_creates_and_deletes_organizations_inside_the_callers(tctx):
     listed = orgs.console_orgs(tctx, ACME_ADMIN, {})
-    assert {o["org_id"] for o in listed["orgs"]} == {"acme", "acme-eu"} and listed["platform"] is False
-    assert {o["org_id"] for o in orgs.console_orgs(tctx, PLAIN_ADMIN, {})["orgs"]} == set(tctx.cfg.orgs)
+    assert {o["org_id"] for o in listed["orgs"]} == {"acme"} and listed["platform"] is False  # not the inner ones
+    assert listed["current"] == "acme" and listed["default"] == "root"
+    assert {o["org_id"] for o in orgs.console_orgs(tctx, PLAIN_ADMIN, {})["orgs"]} == {"root", "acme", "globex"}
     made = orgs.console_save_org(tctx, ACME_ADMIN, {"org_id": "acme-us", "name": "Acme US"})
     assert made["created"] and tctx.cfg.orgs["acme-us"].parent == "acme"
     refused(orgs.console_save_org, "forbidden", tctx, ACME_ADMIN, {"org_id": "x", "name": "X", "parent": "globex"})
@@ -209,3 +210,16 @@ def test_the_agent_listing_never_names_another_organizations_agents(connected):
     connected.search(GLOBEX, {"query": "onboarding"})
     names = {a["agent"] for a in runtime.console_agents(connected, ACME_ADMIN, {})["agents"]}
     assert "acme-bot" in names and "globex-bot" not in names
+
+
+def test_the_default_organization_is_chosen_by_a_platform_admin_and_kept(tctx):
+    from dataclasses import replace
+
+    from contextgw.tenancy.service import Tenancy
+    first = dict(tctx.cfg.orgs)
+    assert orgs.console_default_org(tctx, PLAIN_ADMIN, {"org_id": "acme"})["default"] is True
+    assert tctx.cfg.default_org == "acme" and orgs.console_orgs(tctx, PLAIN_ADMIN, {})["default"] == "acme"
+    assert Tenancy(replace(tctx.cfg, orgs=first, default_org="root")).cfg.default_org == "acme"
+    refused(orgs.console_default_org, "invalid_request", tctx, PLAIN_ADMIN, {"org_id": "acme-eu"})
+    refused(orgs.console_default_org, "invalid_request", tctx, PLAIN_ADMIN, {"org_id": "nowhere"})
+    refused(orgs.console_default_org, "forbidden", tctx, ACME_ADMIN, {"org_id": "acme"})

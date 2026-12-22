@@ -12,11 +12,12 @@ interface Org {
   org_id: string; name: string; description: string; parent: string | null; status: 'active' | 'suspended';
   managed: boolean; declared: boolean; spaces: number; children: string[]; plan: { name?: string; id?: string };
 }
-interface Orgs { orgs: Org[]; current: string; managed: boolean; control_plane: string | null; platform: boolean }
+interface Orgs { orgs: Org[]; current: string; default: string; managed: boolean; control_plane: string | null; platform: boolean }
 interface Draft { org_id: string; name: string; description: string; parent: string | null; editing: boolean }
 
 const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const fixed = (o: Org, view: Orgs) => view.managed || o.managed || o.declared;
+const canDefault = (o: Org, view: Orgs) => view.platform && o.org_id !== view.default && o.status === 'active' && o.parent === null;
 
 // The organizations a person manages, as a tree; a control plane's and values.yaml's are shown but not changed
 export default function Organizations() {
@@ -35,6 +36,7 @@ export default function Organizations() {
   };
   const suspend = (o: Org) => notify(api('/admin/console/orgs', 'PUT', { org_id: o.org_id, name: o.name, description: o.description, parent: o.parent,
     status: o.status === 'active' ? 'suspended' : 'active' }), o.status === 'active' ? `Suspended ${o.name}` : `Reactivated ${o.name}`).then(() => view.reload());
+  const makeDefault = (o: Org) => notify(api('/admin/console/orgs/default', 'PUT', { org_id: o.org_id }), `${o.name} is the default`).then(() => view.reload());
   const remove = (o: Org) => setConfirm({
     title: 'Delete this organization?', label: 'Delete', danger: true,
     body: `${o.name} is removed. It must have no spaces and no organizations inside it.`,
@@ -44,18 +46,21 @@ export default function Organizations() {
   const columns: Column<Org>[] = [
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (
       <div style={{ paddingLeft: depth(o) * 16 }}><Group gap={8}><Text size="sm" fw={500}>{o.name}</Text>
-        {o.org_id === view.data?.current && <Badge variant="light" size="xs">You</Badge>}</Group>
+        {o.org_id === view.data?.current && <Badge variant="light" size="xs">Current</Badge>}
+        {o.org_id === view.data?.default && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
         <Text size="xs" c="dimmed">{o.org_id}</Text></div>) },
     { key: 'status', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
     { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? o.plan?.id ?? 'None'}</Text> },
     { key: 'spaces', title: 'Spaces', sortable: true, align: 'right', render: (o) => <span className="tabular">{o.spaces}</span> },
     { key: 'source', title: 'Managed by', render: (o) => <Text size="sm" c="dimmed">{o.managed ? (view.data?.control_plane ?? 'Control plane') : o.declared ? 'Configuration' : 'Console'}</Text> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64, render: (o) => (fixed(o, view.data as Orgs) ? null : (
+    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64, render: (o) => (fixed(o, view.data as Orgs) && !canDefault(o, view.data as Orgs) ? null : (
       <RowMenu label={o.name} actions={[
+        ...(canDefault(o, view.data as Orgs) ? [{ key: 'default', label: 'Make default', icon: <Play size={14} />, onClick: () => makeDefault(o) }] : []),
+        ...(fixed(o, view.data as Orgs) ? [] : [
         { key: 'edit', label: 'Edit', icon: <Pencil size={14} />, onClick: () => setDraft({ org_id: o.org_id, name: o.name, description: o.description, parent: o.parent, editing: true }) },
         { key: 'suspend', label: o.status === 'active' ? 'Suspend' : 'Reactivate', icon: o.status === 'active' ? <Lock size={14} /> : <Play size={14} />, onClick: () => suspend(o) },
         { key: 'delete', label: 'Delete', icon: <Trash size={14} />, danger: true, onClick: () => remove(o) },
-      ]} />)) },
+      ])]} />)) },
   ];
 
   const canCreate = view.data && !view.data.managed;

@@ -39,6 +39,10 @@ An organization has an id (lower case letters, digits and hyphens), a name, a de
 
 Organizations made in the console are kept with the console's other settings. The ones declared in `values.yaml`, and the ones a control plane made, show in the console but cannot be changed there. An organization with spaces or with organizations inside it cannot be deleted, and neither can `root` or the default organization.
 
+## Switching and the default
+
+An admin with no organization of their own sees an Organization selector next to the product name, listing the top-level organizations, with the current one shown. Picking one scopes the console to it (the `X-CX-Org` header); the gateway ignores the header for anyone else and once a control plane is connected. **Make default** in the selector, or on the Organizations page, sets `default_org`: where a token with no `org` claim, and a new space, belong. It is kept across restarts and must be an active top-level organization.
+
 ## Tokens
 
 ```bash

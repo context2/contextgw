@@ -6,7 +6,7 @@ from pydantic import StringConstraints
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import ORG_ID
-from contextgw.core.model import ContextgwError, Org
+from contextgw.core.model import ROOT, ContextgwError, Org
 from contextgw.services.context import Context, operation
 
 OrgId = Annotated[str, StringConstraints(pattern=ORG_ID)]
@@ -44,10 +44,20 @@ def console_orgs(ctx: Context, p, req) -> dict:
     """The organizations the caller reaches, the one it is in, and whether a control plane manages them."""
     ctx.require_admin(p)
     reach = ctx.tenancy.reach(p, True)
-    shown = [o for o in ctx.cfg.orgs.values() if reach is None or o.org_id in reach]
-    return {"orgs": [_listed(ctx, o) for o in shown], "current": ctx.tenancy.org_of(p),
+    inside = [o for o in ctx.cfg.orgs.values() if reach is None or o.org_id in reach]
+    top = [o for o in inside if o.parent is None or o.parent not in {i.org_id for i in inside}]  # not the inner ones
+    return {"orgs": [_listed(ctx, o) for o in top], "current": ctx.tenancy.org_of(p), "default": ctx.cfg.default_org,
             "managed": ctx.tenancy.managed, "control_plane": ctx.tenancy.connection.get("name"),
-            "platform": ctx.tenancy.reach(p, True) is None or p.org in (None, ctx.cfg.default_org)}
+            "platform": p.org in (None, ROOT)}
+
+
+@operation(OrgRef)
+def console_default_org(ctx: Context, p, req: OrgRef) -> dict:
+    """Make an organization the default: where a token with no org claim, and a new space, belong."""
+    ctx.require_admin(p)
+    ctx.require_platform(p)
+    ctx.tenancy.set_default(req.org_id)
+    return {"org_id": req.org_id, "default": True}
 
 
 @operation(OrgSave)

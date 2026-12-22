@@ -118,6 +118,36 @@ def test_a_plan_the_gateway_cannot_enforce_is_refused_not_ignored(plane, plan, m
     assert reply.status_code == 400 and message in reply.json()["detail"]
 
 
+def test_a_plan_is_basic_or_pro_and_takes_its_name_from_that(plane):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    for plan in ({"id": "gold"}, {"name": "Pro"}, {"limits": {"spaces": 1}}):
+        reply = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
+        assert reply.status_code == 400 and "basic, pro" in reply.json()["detail"]
+    made = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": {"id": "basic", "name": "Whatever"}})
+    assert made.json()["plan"] == {"id": "basic", "name": "Basic"}
+    assert plane.get(f"{BASE}/manifest").json()["plans"] == {"basic": "Basic", "pro": "Pro"}
+
+
+def test_a_platform_admin_works_inside_one_organization_with_a_header(client, tcfg):
+    spaces = lambda **h: {s["space_id"] for s in client.get("/cx/v1/spaces", headers=h).json()["spaces"]}  # noqa: E731
+    admin = agent_headers(tcfg, "ops-bot", None, role="admin")
+    assert spaces(**admin) == set(tcfg.spaces)
+    assert spaces(**admin, **{"X-CX-Org": "acme"}) == {"acme-wiki", "acme-eu-wiki"}
+    listed = client.get("/cx/v1/admin/console/orgs", headers={**admin, "X-CX-Org": "acme"}).json()
+    assert listed["current"] == "acme" and {o["org_id"] for o in listed["orgs"]} == {"root", "acme", "globex"}
+    member = agent_headers(tcfg, "a-bot", None)
+    assert spaces(**member, **{"X-CX-Org": "acme"}) == spaces(**member) == {"company"}
+    inside = agent_headers(tcfg, "g-admin", "globex", role="admin")
+    assert spaces(**inside, **{"X-CX-Org": "acme"}) == {"globex-wiki"}
+
+
+def test_the_header_is_ignored_once_a_control_plane_is_connected(plane, tcfg):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    admin = agent_headers(tcfg, "ops-bot", None, role="admin")
+    got = plane.get("/cx/v1/spaces", headers={**admin, "X-CX-Org": "acme"}).json()["spaces"]
+    assert {s["space_id"] for s in got} == {"engineering", "company", "finance"}
+
+
 def test_an_organization_declared_in_values_cannot_be_changed_by_the_control_plane(plane):
     plane.post(f"{BASE}/connect", json={"name": "plane"})
     assert plane.put(f"{BASE}/orgs/acme", json={"name": "Acme"}).status_code == 400

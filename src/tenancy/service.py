@@ -48,6 +48,9 @@ class Tenancy:
                 self.cfg.orgs = {**self.cfg.orgs, org_id: Org(**{k: v for k, v in saved.items() if k in known})}
             except TypeError as e:
                 logging.getLogger("contextgw").warning("saved organization %s not loaded: %s", org_id, e)
+        chosen = self.keys.load("CONTROL").get("default_org", {}).get("org_id")
+        if chosen in self.cfg.orgs and self.cfg.orgs[chosen].parent is None:
+            self.cfg.default_org = chosen  # the one picked in the console wins over values.yaml
         for org_id in [o for o in self.cfg.orgs if lineage(self.cfg.orgs, o) is None]:
             logging.getLogger("contextgw").warning("organization %s has a missing or looping parent", org_id)
 
@@ -69,6 +72,14 @@ class Tenancy:
         self.connection = {**self.connection, "connected": False}
         self.keys.put("CONTROL", {"connection": self.connection})
         return self.connection
+
+    def set_default(self, org_id: str) -> None:
+        """Where a token with no org claim, and a new space, belong from now on; a top-level organization."""
+        org = self.cfg.orgs.get(org_id)
+        if org is None or org.parent is not None or org.status != "active":
+            raise ContextgwError("invalid_request", "the default is an active top-level organization")
+        self.cfg.default_org = org_id
+        self.keys.put("CONTROL", {"default_org": {"org_id": org_id}})
 
     # Hierarchy
 

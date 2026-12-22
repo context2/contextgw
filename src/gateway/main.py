@@ -102,7 +102,7 @@ def build_app(cfg: Config) -> FastAPI:
                     await worker
 
     app = create_app(lifespan)
-    P = caller(cfg)
+    P = caller(cfg, ctx)
     app.include_router(rest_router(ctx, P))
     app.include_router(gateway_router(ctx, P))
     metrics.mount(app, ctx, P)  # when metrics.enabled is set
