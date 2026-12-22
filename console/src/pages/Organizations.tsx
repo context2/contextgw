@@ -50,7 +50,7 @@ export default function Organizations() {
         {o.org_id === view.data?.default && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
         <Text size="xs" c="dimmed">{o.org_id}</Text></div>) },
     { key: 'status', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
-    { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? o.plan?.id ?? 'None'}</Text> },
+    { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? 'Basic'}</Text> },
     { key: 'spaces', title: 'Spaces', sortable: true, align: 'right', render: (o) => <span className="tabular">{o.spaces}</span> },
     { key: 'source', title: 'Managed by', render: (o) => <Text size="sm" c="dimmed">{o.managed ? (view.data?.control_plane ?? 'Control plane') : o.declared ? 'Configuration' : 'Console'}</Text> },
     { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64, render: (o) => (fixed(o, view.data as Orgs) && !canDefault(o, view.data as Orgs) ? null : (

@@ -169,6 +169,7 @@ def test_the_console_lists_creates_and_deletes_organizations_inside_the_callers(
     listed = orgs.console_orgs(tctx, ACME_ADMIN, {})
     assert {o["org_id"] for o in listed["orgs"]} == {"acme"} and listed["platform"] is False  # not the inner ones
     assert listed["current"] == "acme" and listed["default"] == "root"
+    assert listed["orgs"][0]["plan"]["name"] == "Basic"  # never "none"
     assert {o["org_id"] for o in orgs.console_orgs(tctx, PLAIN_ADMIN, {})["orgs"]} == {"root", "acme", "globex"}
     made = orgs.console_save_org(tctx, ACME_ADMIN, {"org_id": "acme-us", "name": "Acme US"})
     assert made["created"] and tctx.cfg.orgs["acme-us"].parent == "acme"

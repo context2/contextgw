@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import StringConstraints
 
 from contextgw.api.v1 import schemas as rq
-from contextgw.core.config import ORG_ID
+from contextgw.core.config import ORG_ID, TENANCY_PLANS
 from contextgw.core.model import ROOT, ContextgwError, Org
 from contextgw.services.context import Context, operation
 
@@ -27,7 +27,8 @@ class OrgRef(rq.Request):
 
 def _listed(ctx: Context, org: Org) -> dict:
     spaces = sum(s.org == org.org_id for s in ctx.cfg.spaces.values())
-    return {**org.as_dict(), "spaces": spaces, "declared": org.org_id in ctx.tenancy.declared,
+    plan = org.plan or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # an organization is on Basic until it is on Pro
+    return {**org.as_dict(), "plan": plan, "spaces": spaces, "declared": org.org_id in ctx.tenancy.declared,
             "children": sorted(o.org_id for o in ctx.cfg.orgs.values() if o.parent == org.org_id)}
 
 
