@@ -63,12 +63,6 @@ intelligence:
 
 See [Intelligence](https://contextgw.cxt2.xyz/docs/administrator/intelligence) for the operations, policies and review queue.
 
-## Upgrading to 0.9.4
-
-PostgreSQL tables and columns are now upper case (`CONTENT`, `MEMBERS`, `ACCESS`, `TOKENS`). The first start renames the
-lower-case ones of 0.9.3 and earlier with their rows. Stop old replicas first, and quote the names in SQL:
-`SELECT "DOCUMENT_ID" FROM "CONTENT"`.
-
 ## Docs
 
 [contextgw.cxt2.xyz/docs](https://contextgw.cxt2.xyz/docs)

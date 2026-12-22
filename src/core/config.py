@@ -408,6 +408,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
     _one_of(cfg.memory_on_flag, ("store", "reject"), "memory_on_flag")
     _one_of(cfg.memory_capture, ("explicit", "auto"), "memory_capture")
     _one_of(cfg.token_registry, ("file", "postgres"), "token_registry")
+    if cfg.intelligence_discovery_mode is False:  # YAML reads a bare off as false
+        cfg.intelligence_discovery_mode = "off"
     _one_of(cfg.intelligence_discovery_mode, INTELLIGENCE_DISCOVERY_MODES, "intelligence.discovery_mode")
     _one_of(cfg.intelligence_discovery_fallback, INTELLIGENCE_DISCOVERY_FALLBACKS, "intelligence.discovery_fallback")
     _one_of(cfg.ingest_on_flag, ("index", "quarantine"), "ingest_on_flag")

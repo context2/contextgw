@@ -120,7 +120,7 @@ def _by_score(hits: Hits) -> Hits:
 def _audited_items(out: dict) -> list[dict]:
     """What an audit record lists spaces and documents from: the first non-empty collection, else the response."""
     for key in ("results", "spaces", "tables", "sources"):
-        if out.get(key):
+        if out.get(key) and isinstance(out[key][0], dict):  # a list of ids is a setting, not records
             return out[key]
     return [out]
 
