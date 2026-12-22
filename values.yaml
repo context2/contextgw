@@ -104,6 +104,16 @@ telemetry:
 metrics:  # sent over OTLP to telemetry.otlp_endpoint, once a minute
   enabled: false  # true records and sends them
 
+# orgs:  # keep each customer's spaces, tokens and agents apart; root always exists, see the documentation
+#   acme: {name: Acme}
+#   acme-eu: {name: Acme EU, parent: acme}  # an admin of acme reaches acme-eu
+# default_org: root  # where a token with no org claim, and a new space, belong; a space names its own with `org`
+
+# control:  # let a separate control plane manage organizations, plans and usage; unset: no control API
+#   issuer: env:CONTROL_PLANE_ISSUER  # the issuer of its tokens
+#   secret: env:CONTROL_PLANE_SECRET  # 32 or more characters, or use jwks: for an asymmetric key
+#   console_host: console.example.com  # a host whose / opens the console
+
 intelligence:  # decisions beside retrieval; off by default, see the documentation for every key and its default
   enabled: false  # true turns on routing, classification, relevance, evidence, risk and lifecycle recommendations
   provider: rules  # rules (no network) | typesafe | {type: typesafe, api_key: env:TYPESAFE_API_KEY, model: jev-1.16.0}
