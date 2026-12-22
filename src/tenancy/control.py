@@ -176,7 +176,9 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if org_id in tenancy.declared:
             raise ContextgwError("invalid_request", "this organization is declared in values.yaml")
         existing = cfg.orgs.get(org_id)
-        plan = plan_checked(req.plan) if req.plan is not None else (existing.plan if existing else {})
+        plan = existing.plan if existing else {}
+        if req.plan is not None:
+            plan = plan_checked(req.plan) if req.plan else {}
         org = tenancy.put(Org(org_id, req.name or org_id, req.description, req.parent, req.logo_url, req.status,
                               True, plan))
         audited(claims, "put_org", org_id)

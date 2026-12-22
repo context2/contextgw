@@ -128,12 +128,12 @@ def test_a_plan_is_basic_or_pro_and_takes_its_name_from_that(plane):
     assert plane.get(f"{BASE}/manifest").json()["plans"] == {"basic": "Basic", "pro": "Pro"}
 
 
-def test_a_platform_admin_works_inside_one_organization_with_a_header(client, tcfg):
-    spaces = lambda **h: {s["space_id"] for s in client.get("/cx/v1/spaces", headers=h).json()["spaces"]}  # noqa: E731
+def test_a_platform_admin_works_inside_one_organization_with_a_header(tclient, tcfg):
+    spaces = lambda **h: {s["space_id"] for s in tclient.get("/cx/v1/spaces", headers=h).json()["spaces"]}  # noqa: E731
     admin = agent_headers(tcfg, "ops-bot", None, role="admin")
     assert spaces(**admin) == set(tcfg.spaces)
     assert spaces(**admin, **{"X-CX-Org": "acme"}) == {"acme-wiki", "acme-eu-wiki"}
-    listed = client.get("/cx/v1/admin/console/orgs", headers={**admin, "X-CX-Org": "acme"}).json()
+    listed = tclient.get("/cx/v1/admin/console/orgs", headers={**admin, "X-CX-Org": "acme"}).json()
     assert listed["current"] == "acme" and {o["org_id"] for o in listed["orgs"]} == {"root", "acme", "globex"}
     member = agent_headers(tcfg, "a-bot", None)
     assert spaces(**member, **{"X-CX-Org": "acme"}) == spaces(**member) == {"company"}

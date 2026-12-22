@@ -81,3 +81,10 @@ def plane(tcfg):
     with TestClient(build_app(tcfg)) as c:
         c.headers["Authorization"] = f"Bearer {control_token()}"
         yield c
+
+
+@pytest.fixture
+def tclient(tcfg):
+    """A client for the sample gateway with its three customers."""
+    with TestClient(build_app(tcfg)) as c:
+        yield c
