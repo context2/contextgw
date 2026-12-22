@@ -34,6 +34,7 @@ const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const words = (name: string) => name.replace(/_/g, ' ');
 const label = (name: string) => words(name).replace(/\b\w/g, (c) => c.toUpperCase());
 const money = (n: number) => `$${n.toFixed(2)}`;
+const thousands = (n: number) => `${(n / 1000).toFixed(1)}K`;
 const OUTCOME_TONE: Record<string, Tone> = { accepted: 'success', review: 'warning', fallback: 'danger' };
 const who = (name: string) => <Group gap={8} wrap="nowrap"><Orb name={name} size={22} /><Text size="sm">{name}</Text></Group>;
 const FEATURES: Record<string, string> = {
@@ -165,7 +166,7 @@ export default function IntelligencePage() {
   const agentColumns: Column<[string, Usage['by_agent'][string]]>[] = [
     { key: 'agent', title: 'Agent', render: ([name]) => who(name) },
     { key: 'decisions', title: 'Decisions', render: ([, a]) => a.decisions.toLocaleString() },
-    { key: 'tokens', title: 'Tokens', render: ([, a]) => a.tokens.toLocaleString() },
+    { key: 'tokens', title: 'Tokens', render: ([, a]) => thousands(a.tokens) },
     { key: 'fallbacks', title: 'Fallbacks', render: ([, a]) => a.fallbacks },
     { key: 'cost', title: 'Cost', render: ([, a]) => money(a.cost_usd) },
   ];
