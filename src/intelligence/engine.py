@@ -4,6 +4,7 @@ import hashlib
 import json
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -50,6 +51,7 @@ class Engine:
     def __init__(self, cfg: Config, provider=None, transport=None, store: DecisionStore | None = None):
         self.cfg = cfg
         self.enabled = bool(cfg.intelligence_enabled)
+        self.hide: Callable[[], bool] = lambda: False  # true when managed: callers never see the model
         self.store = store or DecisionStore.open(cfg)
         self.provider = provider
         self.rules = RulesProvider()
@@ -130,11 +132,12 @@ class Engine:
             "result": {"selected": selected, "confidence": None if confidence is None else round(confidence, 4)},
             "policy": {"version": run.version, "threshold": run.policy.threshold, "outcome": outcome}}
         self.store.record(decision)
-        body = {k: decision[k] for k in ("decision_id", "decision_type", "provider")}
+        shown = not self.hide()
+        body = {k: decision[k] for k in ("decision_id", "decision_type", *(("provider",) if shown else ()))}
         body["result"] = {**decision["result"], **(extra or {})}
         body["policy"] = dict(decision["policy"])
         body["metadata"] = {"latency_ms": decision["latency_ms"], "fallback": run.result.fallback,
-                            "cache_hit": run.cache_hit, "model": run.result.model}
+                            "cache_hit": run.cache_hit, **({"model": run.result.model} if shown else {})}
         return body
 
     def _review(self, kind: str, body: dict, suggestion: dict, subject: str, p: Principal) -> dict:

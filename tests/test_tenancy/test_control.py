@@ -286,3 +286,27 @@ def test_a_console_host_sends_its_root_to_the_console(tcfg):
         assert there.status_code == 308 and there.headers["location"] == "/console/"
         elsewhere = c.get("/", headers={"host": "api.example.com"}, follow_redirects=False)
         assert elsewhere.status_code != 308
+
+
+def test_a_managed_gateway_never_names_the_model_behind_a_decision(tcfg):
+    from .conftest import context, person
+    ctx = context(replace(tcfg, intelligence_enabled=True, intelligence_cache_ttl=0))
+    caller = person("dev-assistant", None, groups=("group:engineering",))
+    plain = ctx.intelligence_route(caller, {"query": "how do I deploy a service"})["decision"]
+    assert plain["provider"] == "rules" and "model" in plain["metadata"]
+    ctx.tenancy.connect("plane", None)
+    managed = ctx.intelligence_route(caller, {"query": "how do I deploy a service"})["decision"]
+    assert "provider" not in managed and "model" not in managed["metadata"]
+    assert managed["decision_type"] == "context_routing" and "latency_ms" in managed["metadata"]
+
+
+def test_an_organization_admin_is_not_shown_which_models_its_plan_names(plane, tcfg):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plan = {"id": "pro", "models": {"embedder": "some-embedder", "reranker": "some-reranker"}}
+    plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
+    admin = agent_headers(tcfg, "ops-bot", "initech", role="admin")
+    listed = plane.get("/cx/v1/admin/console/orgs", headers=admin).json()
+    shown = next(o for o in listed["orgs"] if o["org_id"] == "initech")
+    assert shown["plan"]["id"] == "pro" and "models" not in shown["plan"]
+    assert "some-embedder" not in plane.get("/cx/v1/capabilities", headers=admin).text
+    assert plane.get(f"{BASE}/models").json()["orgs"]["initech"]["embedder"] == "some-embedder"

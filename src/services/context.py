@@ -206,6 +206,7 @@ class Context:
         self.tables = Tables(cfg, store)
         self.tenancy = Tenancy(cfg)
         self.intelligence = Intelligence(self)
+        self.intelligence.engine.hide = lambda: self.tenancy.managed  # a customer is never told which model decided
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
                                    cfg.agent_tokens_per_day, cfg.agent_rate_per_minute, cfg.token_rate_per_minute)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants

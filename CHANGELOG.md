@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On a managed gateway a decision no longer names the provider or the model behind it, and the console's Organizations page no longer lists the models a plan names. A customer never learns what runs underneath.
 - `PUT /control/orgs/{id}` keeps every field the call does not send, so a call that names only a plan no longer reactivates a suspended organization or drops its parent.
 
 ### Removed

@@ -28,6 +28,7 @@ class OrgRef(rq.Request):
 def _listed(ctx: Context, org: Org) -> dict:
     spaces = sum(s.org == org.org_id for s in ctx.cfg.spaces.values())
     plan = org.plan or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # an organization is on Basic until it is on Pro
+    plan = {k: v for k, v in plan.items() if k != "models"}  # the models a plan names are the operator's
     return {**org.as_dict(), "plan": plan, "spaces": spaces, "declared": org.org_id in ctx.tenancy.declared,
             "children": sorted(o.org_id for o in ctx.cfg.orgs.values() if o.parent == org.org_id)}
 
