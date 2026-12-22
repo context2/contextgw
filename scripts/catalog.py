@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Write the website's marketplace catalogue from the same registry the console shows."""
+"""Write the marketplace catalogue the website reads from the same registry the console shows."""
 
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from contextgw.extensions.connector_forms import FORMS
 from contextgw.extensions.console import OTHER_MODULES, PLUGIN_INFO
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "website" / "src" / "data" / "catalog.json"
+OUT = ROOT / "docs" / "catalog.json"
 
 
 def build() -> dict:

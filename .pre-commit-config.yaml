@@ -30,7 +30,7 @@ repos:
         types: [python]
       - id: modules
         name: module versions are bumped and the catalog is current
-        entry: sh -c '.venv/bin/python scripts/modules.py check >/dev/null && .venv/bin/python scripts/catalog.py >/dev/null && git diff --exit-code docs/website/src/data/catalog.json'
+        entry: sh -c '.venv/bin/python scripts/modules.py check >/dev/null && .venv/bin/python scripts/catalog.py >/dev/null && git diff --exit-code docs/catalog.json'
         language: system
         pass_filenames: false
         files: ^(modules/|scripts/(modules|catalog)\.py|src/.*\.py|pyproject\.toml)
