@@ -47,6 +47,8 @@ The gateway creates its tables. The role needs permission to create them.
 | `INTELLIGENCE_DECISIONS` | Every [intelligence](intelligence.md) decision: ids, scores and outcomes, never the content asked about |
 | `INTELLIGENCE_POLICIES`, `INTELLIGENCE_REVIEWS`, `INTELLIGENCE_FINGERPRINTS`, `INTELLIGENCE_RETRIEVALS` | Policy versions, the review queue, document fingerprints and retrieval counts |
 
+| `TENANCY_ORGS`, `TENANCY_USAGE`, `TENANCY_CONTROL` | [Organizations](organizations.md) made in the console or by a control plane, daily usage counts per organization (counts only), and the control plane connection |
+
 Table and column names are upper case, for example `CONTENT.DOCUMENT_ID`, so quote them in SQL: `SELECT "DOCUMENT_ID" FROM "CONTENT"`. Without PostgreSQL (the in-process store) the intelligence data lives in files beside the audit log.
 
 The names are short and common, so keep the gateway in a schema of its own when the database is shared: add `?options=-csearch_path%3Dcontextgw` to `DB_DSN` after creating the schema. If the database already has a table with one of these names that is not the gateway's, startup stops with an error instead of using it. Tables made by earlier versions as `cx_*`, `contextgw_*` or in lower case (up to 0.9.3) are renamed on the first start, with their rows, columns and indexes. Stop the old replicas before starting the new version, since an old replica looks for the old names.

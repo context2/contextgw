@@ -358,7 +358,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             return JSONResponse({"detail": "not signed in"}, status_code=401)
         p, entry = found
         return {"sub": p.agent, "email": entry.get("email"), "name": entry.get("name"),
-                "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token,
+                "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token, "org": p.org,
                 "permissions": sorted(x for x in roles_.permissions(p.role) if identity.has(p, x)),
                 "expires_at": entry["expires_at"], "sso": bool(spec)}
 

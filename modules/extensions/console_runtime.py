@@ -131,10 +131,11 @@ def console_sync(ctx: Context, p, req: SyncNow) -> dict:
         ctx.space(p, req.space_id)
     else:
         ctx.require_admin(p)
-    spaces = [req.space_id] if req.space_id else None
+    everything = None if ctx.tenancy.reach(p, True) is None else list(ctx.spaces_of(p))  # an organization's own
+    spaces = [req.space_id] if req.space_id else everything
     threading.Thread(target=ctx.pipeline.sync, kwargs={"force": req.force, "spaces": spaces}, daemon=True).start()
     return {"accepted": True, "force": req.force,  # the audit record lists the spaces from `spaces`
-            "spaces": [{"space_id": sid} for sid in spaces or ctx.cfg.spaces]}
+            "spaces": [{"space_id": sid} for sid in spaces or ctx.spaces_of(p)]}
 
 
 # Agents: their memories and token usage
@@ -170,7 +171,12 @@ def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
             "usage": ctx.limiter.usage(req.agent)}
 
 def _owner(chunk) -> list:
-    return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user]
+    return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user], and the org if not root
+
+
+def _held(ctx: Context, p, chunks: list) -> list:
+    """The memories among these that belong to an organization the caller reaches."""
+    return [c for c in chunks if ctx.reaches(p, _owner(c)[2] if len(_owner(c)) > 2 else None)]
 
 
 def who(p) -> str:
@@ -193,12 +199,12 @@ def require_agent(ctx: Context, p, agent: str, permission: str) -> None:
         raise ContextgwError("forbidden", f"{agent} is not an agent you issued a token for")
 
 
-def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
-    """Agents in the newest audit records."""
+def _seen_agents(ctx: Context, p, limit: int = 5000) -> set[str]:
+    """Agents in the newest audit records, of the organizations the caller reaches."""
     agents = set()
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
         agent = record.get("agent")
-        if agent:
+        if agent and ctx.reaches(p, record.get("org")):
             agents.add(agent)
     return agents
 
@@ -207,10 +213,12 @@ def _seen_agents(ctx: Context, limit: int = 5000) -> set[str]:
 def console_agents(ctx: Context, p, req) -> dict:
     """Every agent seen calling or holding memories, with its daily token usage and its memories by user."""
     ctx.require(p, "agents:own")
-    seen = _seen_agents(ctx)
+    seen = _seen_agents(ctx, p)
     held: dict[tuple, list] = {}
     for chunk in ctx.store.chunks([memory.SPACE], []):
         owner = _owner(chunk)
+        if not ctx.reaches(p, owner[2] if len(owner) > 2 else None):
+            continue  # another organization's agent and its memories
         held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
     agents = seen | {agent for agent, _ in held}
     if not identity.has(p, "agents:view"):
@@ -257,7 +265,7 @@ class PinMemory(rq.Request):
 @operation(PinMemory)
 def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
     """Pin a memory so it never fades or expires, or let it age again."""
-    chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id)
+    chunks = _held(ctx, p, ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id))
     if not chunks:
         raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
     require_agent(ctx, p, _owner(chunks[0])[0], "memories:manage")
@@ -268,9 +276,9 @@ def console_pin_memory(ctx: Context, p, req: PinMemory) -> dict:
 @operation(ForgetMemories)
 def console_forget(ctx: Context, p, req: ForgetMemories) -> dict:
     """Forget one memory, or everything an agent holds, optionally only for one user."""
-    chunks = ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id) if req.memory_id else [
+    chunks = _held(ctx, p, ctx.store.chunks([memory.SPACE], [], chunk_id=req.memory_id) if req.memory_id else [
         c for c in ctx.store.chunks([memory.SPACE], []) if _owner(c)[0] == req.agent
-        and (req.user is None or (_owner(c)[1:] or [None])[0] == req.user)]
+        and (req.user is None or (_owner(c)[1:] or [None])[0] == req.user)])
     if req.memory_id and not chunks:
         raise ContextgwError("not_found", f"memory '{req.memory_id}' not found")
     for agent in {_owner(c)[0] for c in chunks} | ({req.agent} if req.agent else set()):

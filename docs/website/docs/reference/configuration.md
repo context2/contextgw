@@ -253,6 +253,35 @@ Set `console.allow_install: false` if admins should not be able to install modul
 
 Spaces created in the console are saved to `.contextgw/spaces.yaml` in the data directory and, while the console is enabled, replace the values from `values.yaml` at startup. `values.yaml` is never rewritten.
 
+## orgs
+
+Organizations keep each customer's spaces, tokens and agents apart. `root` always exists and cannot be deleted; a space or token that names no organization belongs to `default_org`. See [Organizations](../administrator/organizations.md).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `default_org` | `root` | Where a token with no `org` claim, and a new space, belong |
+| `orgs.<id>.name` | the id | Display name |
+| `orgs.<id>.description` | empty | What it is for |
+| `orgs.<id>.parent` | none | The organization this one is inside; an admin of the parent reaches it |
+| `orgs.<id>.logo_url` | empty | A logo for the console |
+| `orgs.<id>.status` | `active` | `active` or `suspended`: a suspended organization refuses every call and keeps its data |
+
+A space names its organization with `org`. Organizations declared here cannot be changed or deleted in the console.
+
+## control
+
+Lets a separate control plane manage this gateway: organizations, plans, usage. Nothing here is set by default and without `issuer` the API does not exist. See [Control plane](../administrator/control-plane.md).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `issuer` | unset | The issuer of the control plane's tokens (also `CONTROL_PLANE_ISSUER`). Setting it mounts `/cx/v1/control` |
+| `audience` | `contextgw-control` | The audience those tokens must name |
+| `secret` | unset | A shared secret of at least 32 characters for HS256 tokens (also `CONTROL_PLANE_SECRET`) |
+| `jwks` | unset | A JWKS URL or file for tokens signed with an asymmetric key; one of `secret` or `jwks` is required |
+| `max_age` | `600` | Longest lifetime, in seconds, of a control plane token |
+| `meter_flush` | `5` | Seconds between writes of the buffered usage counters |
+| `console_host` | unset | A host, such as `console.example.com`, whose `/` opens the console |
+
 ## spaces
 
 A mapping from space id to space. The ids `_memory` and `_versions` are reserved.

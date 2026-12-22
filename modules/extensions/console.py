@@ -22,10 +22,11 @@ from pydantic import Field
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
-from contextgw.core.config import Config
+from contextgw.core.config import ORG_ID, Config
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
+from contextgw.extensions import console_orgs as orgs
 from contextgw.extensions import console_playground, oauth, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
@@ -196,6 +197,7 @@ class TokenRequest(rq.Request):
     rate_per_minute: int | None = Field(None, ge=1, le=100_000)  # this token's own requests per minute
     scopes: list[Literal["cx:search", "cx:read", "cx:write", "cx:spaces", "cx:admin", "cx:*"]] = Field(
         default_factory=list, max_length=6)
+    org: str | None = Field(None, pattern=ORG_ID)  # the organization the token belongs to; yours when not given
 
 
 class TokenRef(rq.Request):
@@ -350,12 +352,20 @@ def console_modules(ctx: Context, p, req) -> dict:
     bundles = [{**row, "packages": requirements.get(row["name"], []), "active": bool(row["uses"]),
                 "enables": [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == row["name"]]}
                for row in market.overview(ctx.cfg)]
-    return {"modules": modules, "extras": bundles, "install_enabled": ctx.cfg.console_allow_install,
+    allowed = ctx.cfg.console_allow_install and not managed_here(ctx, p)
+    return {"modules": modules, "extras": bundles, "install_enabled": allowed,
             "marketplace": "built in" if market.available() else None}
+
+
+def managed_here(ctx: Context, p) -> bool:
+    """Whether a control plane owns the modules: it does while connected, and its own calls are the exception."""
+    return ctx.tenancy.managed and not p.agent.startswith("control:")
 
 
 def _allowed(ctx: Context, p, name: str) -> None:
     ctx.require(p, "modules:manage")
+    if managed_here(ctx, p):
+        raise ContextgwError("forbidden", "modules are managed by the control plane while one is connected")
     if not ctx.cfg.console_allow_install:
         raise ContextgwError("forbidden", "installing modules from the console is turned off on this gateway")
     if name not in plugins.MODULES and name not in market.published():
@@ -474,8 +484,23 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
         named = {f"agent:{req.subject}", f"user:{req.subject}"}
         if any(named & {*s.read, *s.write} and not ctx._allows(p, s.space_id, "read") for s in ctx.cfg.spaces.values()):
             raise ContextgwError("forbidden", "that name already has access you do not have: pick another name")
+    org = _token_org(ctx, p, req.org)
+    ctx.tenancy.within(p, "tokens", lambda: ctx.tokens_of(org or ctx.cfg.default_org))
     return _issue(ctx, req.subject, req.groups, req.act, req.ttl_hours, scopes=req.scopes,
-                  rate=req.rate_per_minute, owner=runtime.who(p))
+                  rate=req.rate_per_minute, owner=runtime.who(p), org=org)
+
+
+def _token_org(ctx: Context, p, requested: str | None) -> str | None:
+    """The organization a new token belongs to: the one asked for if the caller reaches it, else the caller's own."""
+    reach = ctx.tenancy.reach(p, identity.is_admin(p))
+    org = requested or p.org
+    if org is None:
+        return None if reach is None else ctx.cfg.default_org  # a plain install's admin makes tokens with no org
+    if org not in ctx.cfg.orgs:
+        raise ContextgwError("invalid_request", f"organization '{org}' not found")
+    if reach is not None and org not in reach:
+        raise ContextgwError("forbidden", f"organization '{org}' is not one you manage")
+    return org
 
 
 def _within_own_access(p, groups: list[str], scopes: list[str], already: set[str] = frozenset()) -> None:
@@ -488,11 +513,11 @@ def _within_own_access(p, groups: list[str], scopes: list[str], already: set[str
 
 
 def _issue(ctx: Context, subject: str, groups: list[str], act: str | None, ttl_hours: int, renews: str | None = None,
-           scopes: list[str] = (), rate: int | None = None, owner: str | None = None):
+           scopes: list[str] = (), rate: int | None = None, owner: str | None = None, org: str | None = None):
     ttl = (ttl_hours or INDEFINITE) * 3600
     token, jti = identity.issue(Path(ctx.cfg.jwks).parent, subject, groups=groups, act=act, aud=ctx.cfg.audience,
                                 iss=ctx.cfg.issuer, ttl=ttl, renews=renews, scopes=scopes, rate=rate,
-                                reg=identity.registry(ctx.cfg), extra={"owner": owner} if owner else None)
+                                reg=identity.registry(ctx.cfg), extra={"owner": owner} if owner else None, org=org)
     return {"token": token, "id": jti, "subject": subject, "groups": groups, "act": act, "expires_in": ttl}
 
 
@@ -512,7 +537,8 @@ def console_tokens(ctx: Context, p, req) -> dict:
     now = time.time()
     listed = [{"id": jti, **{k: v for k, v in entry.items() if k not in ("hash", "org")},
                "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
-              for jti, entry in identity.tokens(_issued(ctx)).items() if entry.get("kind") != "session"]
+              for jti, entry in identity.tokens(_issued(ctx)).items()
+              if entry.get("kind") != "session" and ctx.reaches(p, entry.get("org"))]
     return {"managed": True, "tokens": sorted(listed, key=lambda t: t["issued_at"], reverse=True)}
 
 
@@ -520,7 +546,8 @@ def console_tokens(ctx: Context, p, req) -> dict:
 def console_revoke_token(ctx: Context, p, req: TokenRef) -> dict:
     """Revoke a token: it is refused from its next request on."""
     ctx.require(p, "tokens:manage")
-    if identity.revoke(_issued(ctx), req.id) is None:
+    entry = identity.tokens(_issued(ctx)).get(req.id)
+    if entry is None or not ctx.reaches(p, entry.get("org")) or identity.revoke(_issued(ctx), req.id) is None:
         raise ContextgwError("not_found", "no token with that id was issued here")
     return {"id": req.id, "status": "revoked"}
 
@@ -530,12 +557,12 @@ def console_renew_token(ctx: Context, p, req: TokenRenewal) -> dict:
     """Issue a new token with the same subject, groups and user, and revoke the old one."""
     ctx.require(p, "tokens:manage")
     entry = identity.tokens(_issued(ctx)).get(req.id)
-    if entry is None:
+    if entry is None or not ctx.reaches(p, entry.get("org")):
         raise ContextgwError("not_found", "no token with that id was issued here")
     if entry["revoked_at"]:
         raise ContextgwError("invalid_request", "a revoked token cannot be renewed; issue a new one")
     made = _issue(ctx, entry["subject"], entry["groups"], entry["act"], req.ttl_hours, renews=req.id,
-                  scopes=entry.get("scopes", []), rate=entry.get("rate"))  # never widens a token
+                  scopes=entry.get("scopes", []), rate=entry.get("rate"), org=entry.get("org"))  # never widens a token
     identity.revoke(_issued(ctx), req.id)
     return made
 
@@ -652,28 +679,29 @@ class AgentGrant(rq.Request):
 DEFAULT_PERMISSIONS = ["cx:search", "cx:read", "cx:write"]  # what a token with no permissions set may do
 
 
-def _working(ctx: Context, agent: str) -> list[dict]:
-    """The agent's tokens that still work: their groups and scopes."""
+def _working(ctx: Context, agent: str, p=None) -> list[dict]:
+    """The agent's tokens that still work: their groups and scopes; with the caller, only those it reaches."""
     now, found = time.time(), []
     if local_keys(ctx.cfg):
         found += [e for e in identity.tokens(_issued(ctx)).values() if e["subject"] == agent
-                  and not e["revoked_at"] and e["expires_at"] > now]
+                  and not e["revoked_at"] and e["expires_at"] > now and (p is None or ctx.reaches(p, e.get("org")))]
     return found
 
 
 PERSON_KINDS = ("session", "personal", "oauth")  # tokens that are a person, never an agent
 
 
-def _all_working(ctx: Context) -> list[dict]:
-    """Every token that still works."""
+def _all_working(ctx: Context, p=None) -> list[dict]:
+    """Every token that still works; with the caller, only those it reaches."""
     now, found = time.time(), []
     if local_keys(ctx.cfg):
-        found += [e for e in identity.tokens(_issued(ctx)).values() if not e["revoked_at"] and e["expires_at"] > now]
+        found += [e for e in identity.tokens(_issued(ctx)).values() if not e["revoked_at"] and e["expires_at"] > now
+                  and (p is None or ctx.reaches(p, e.get("org")))]
     return found
 
 
-def _agent_groups(ctx: Context, agent: str) -> list[str]:
-    return list(dict.fromkeys(g for e in _working(ctx, agent) for g in e.get("groups", [])))
+def _agent_groups(ctx: Context, agent: str, p=None) -> list[str]:
+    return list(dict.fromkeys(g for e in _working(ctx, agent, p) for g in e.get("groups", [])))
 
 
 def permissions(ctx: Context, agent: str) -> list[str] | None:
@@ -695,8 +723,8 @@ def permissions(ctx: Context, agent: str) -> list[str] | None:
 def console_agent_access(ctx: Context, p, req: AgentAccess) -> dict:
     """What an agent may do: its permissions and groups, as its newest working token carries them."""
     runtime.require_agent(ctx, p, req.agent, "agents:view")
-    tokens = sorted(_working(ctx, req.agent), key=lambda e: e.get("issued_at", 0), reverse=True)
-    groups = _agent_groups(ctx, req.agent) if req.groups is None else req.groups
+    tokens = sorted(_working(ctx, req.agent, p), key=lambda e: e.get("issued_at", 0), reverse=True)
+    groups = _agent_groups(ctx, req.agent, p) if req.groups is None else req.groups
     scopes = tokens[0].get("scopes", []) if tokens else []
     who = Principal(req.agent, None, tuple(dict.fromkeys(identity._grant(g) for g in groups)), tuple(scopes),
                     role=tokens[0].get("role") if tokens else None)
@@ -752,7 +780,7 @@ def console_agent_discovery(ctx: Context, p, req: AgentRef) -> dict:
     engine = ctx.intelligence.engine
     return {"agent": req.agent, "enabled": engine.enabled, **engine.discovery(req.agent),
             "all_features": list(ctx.cfg.intelligence_discovery_features),
-            "spaces_available": [{"space_id": s, "name": space.name} for s, space in ctx.cfg.spaces.items()]}
+            "spaces_available": [{"space_id": s, "name": space.name} for s, space in ctx.spaces_of(p).items()]}
 
 
 class DiscoverySet(rq.Request):
@@ -794,7 +822,7 @@ def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     """Change what an agent may do: its tokens are replaced by one with the new groups and permissions."""
     runtime.require_agent(ctx, p, req.agent, "agents:manage")
     if not identity.has(p, "tokens:manage"):
-        _within_own_access(p, req.groups, req.scopes, set(_agent_groups(ctx, req.agent)))
+        _within_own_access(p, req.groups, req.scopes, set(_agent_groups(ctx, req.agent, p)))
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
              and not e["revoked_at"] and e["expires_at"] > time.time()} if local_keys(ctx.cfg) else {}
     out = {"agent": req.agent, "token": None, "revoked": list(local), "updated": 0}
@@ -961,6 +989,26 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.post("/modules/uninstall")
     def uninstall(p: P, req: ModuleRef):
         return console_uninstall(ctx, p, req)
+
+    @api.get("/orgs")
+    def get_orgs(p: P, request: Request):
+        out = orgs.console_orgs(ctx, p, {})
+        chosen = request.headers.get("x-cx-org")  # the one a platform admin works inside is the current one
+        if out["platform"] and not out["managed"] and any(o["org_id"] == chosen for o in out["orgs"]):
+            out["current"] = chosen
+        return out
+
+    @api.put("/orgs")
+    def save_org(p: P, req: orgs.OrgSave):
+        return orgs.console_save_org(ctx, p, req)
+
+    @api.put("/orgs/default")
+    def default_org(p: P, req: orgs.OrgRef):
+        return orgs.console_default_org(ctx, p, req)
+
+    @api.delete("/orgs/{org_id}")
+    def delete_org(p: P, org_id: str):
+        return orgs.console_delete_org(ctx, p, {"org_id": org_id})
 
     @api.get("/connect")
     def connect(p: P):
@@ -1151,12 +1199,12 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/agents")
     def agents(p: P):
         out = runtime.console_agents(ctx, p, {})
-        entries = list(identity.tokens(identity.registry(ctx.cfg)).values())
+        entries = [e for e in identity.tokens(identity.registry(ctx.cfg)).values() if ctx.reaches(p, e.get("org"))]
         agent_tokens = {e["subject"] for e in entries if e.get("kind") not in PERSON_KINDS}
         people = {e["subject"] for e in entries if e.get("kind") in PERSON_KINDS} - agent_tokens
         out["agents"] = [a for a in out["agents"] if a["agent"] not in people]
         seen = {a["agent"] for a in out["agents"]}
-        working = [e for e in _all_working(ctx) if e.get("kind") not in PERSON_KINDS]
+        working = [e for e in _all_working(ctx, p) if e.get("kind") not in PERSON_KINDS]
         issued = {e.get("subject") or e.get("agent") for e in working} - seen - {None}
         if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
             issued &= runtime.owned_agents(ctx, p)

@@ -74,3 +74,9 @@
 .meta > span + span::before { content: ',\00a0'; }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 48px 24px; }
+
+.org-switch { display: flex; flex-direction: column; justify-content: center; gap: 0; height: 40px; min-width: 150px; margin-left: 4px; padding: 0 10px 0 12px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; text-align: left; }
+.org-switch:hover { border-color: var(--btn-line-hover); }
+.org-switch-label { font-size: 10.5px; line-height: 1.1; color: var(--app-muted); }
+.org-switch-value { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; font-weight: 500; line-height: 1.25; color: var(--app-title); }
+.org-switch-value svg { color: var(--app-muted); }

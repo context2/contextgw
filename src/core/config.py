@@ -2,12 +2,15 @@
 """Configuration: one YAML file declares the spaces (who may read and write, where documents come from)."""
 
 import os
+import re
 from contextlib import suppress
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from contextgw.core.model import ROOT, Org, lineage
 
 Spec = str | dict | None  # plugin name, or {"type": name, **options}
 UNTRUSTED = ("prompt-injection-scan", "invisible-text", "markup-sanitizer", "exfiltration-links")  # spaces not internal
@@ -73,6 +76,28 @@ INTELLIGENCE_CATEGORIES = {  # the kinds of document a suggestion may name, each
     "meeting-notes": "meeting notes attendees agenda action items minutes discussed",
     "report": "report summary quarterly results metrics analysis review findings",
 }
+ORG_ID = r"^[a-z0-9][a-z0-9-]{0,39}$"  # an organization's handle
+ORG_STATUSES = ("active", "suspended")
+TENANCY_LIMITS = {  # what a plan may limit, each optional: an absent limit is unlimited
+    "spaces": "spaces the organization owns", "tokens": "access tokens issued and not revoked",
+    "documents": "documents across its spaces",
+    "requests_per_minute": "agent calls in a minute", "searches_per_day": "searches in a day",
+    "context_tokens_per_day": "context tokens returned in a day",
+    "intelligence_calls_per_day": "intelligence operations in a day"}
+TENANCY_PLANS = {"basic": "Basic", "pro": "Pro"}  # the plans an organization may have: id -> name
+TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget")}  # -> operations
+TENANCY_COUNTERS = {  # usage counter -> the operations that add one to it; every call also counts as a request
+    "searches": ("search", "augment", "ask_table", "query_table", "my_ask"),
+    "reads": ("fetch_document", "get_related", "graph", "list_tables", "list_spaces", "recall"),
+    "writes": ("ingest", "delete_document", "remember", "forget"),
+    "intelligence_calls": ("intelligence_",)}
+TENANCY_DAILY = {"searches_per_day": "searches", "intelligence_calls_per_day": "intelligence_calls",
+                 "context_tokens_per_day": "context_tokens"}  # limit -> the counter it caps
+TENANCY_COLLECTIONS = ("ORGS", "USAGE", "CONTROL")  # TENANCY_*: organizations, daily counters, the connection
+TENANCY_PLATFORM_ONLY = frozenset({  # what spans every organization, so an organization-bound token lacks it
+    "models:edit", "runtime:edit", "modules:manage", "settings:view", "guardrails:edit", "users:view", "users:manage",
+    "quality:view", "traces:view", "events:view"})
+TENANCY_CONTROL_SCOPE = "control"  # the claim a control plane's token must carry in `scope`
 
 
 @dataclass
@@ -90,6 +115,7 @@ class Space:
     trust: str = "internal"  # internal | external | public: other than internal is guarded harder
     audit_retention_days: float | None = None  # days to keep audit lines that touch this space; unset: the gateway's
     topics: list[str] = field(default_factory=list)  # what the space is about, for intelligent discovery
+    org: str = ROOT  # the organization that owns the space
 
 
 @dataclass
@@ -99,6 +125,8 @@ class Config:
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
     resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
+    orgs: dict[str, Org] = field(default_factory=lambda: {ROOT: Org(ROOT, ROOT)})  # root always exists
+    default_org: str = ROOT  # where a token without an org claim, and a new space, belong
     audit: str = ".contextgw/audit.jsonl"
     audit_retention_days: float = 7  # remove audit lines older than this; 0 keeps them
     retention_interval_hours: float = 24  # between sweeps of old audit lines and expired memories
@@ -227,6 +255,13 @@ class Config:
     intelligence_categories: dict = field(default_factory=lambda: dict(INTELLIGENCE_CATEGORIES))  # kind -> words
     intelligence_stale_after_days: float = 730  # documents dated or updated longer ago are flagged outdated; 0 is off
     intelligence_source_reliability: dict = field(default_factory=dict)  # space -> 0 to 1 weight when choosing sources
+    control_issuer: str | None = None  # a control plane's token issuer; set it to let that service manage this gateway
+    control_audience: str = "contextgw-control"  # what a control plane's token must name as its audience
+    control_jwks: str | None = None  # JWKS URL or file that verifies the control plane's tokens
+    control_secret: str | None = None  # or a shared secret (HS256), for a control plane that signs with one
+    control_max_age: int = 600  # longest lifetime, in seconds, a control plane's token may have
+    control_meter_flush: int = 5  # seconds between writes of buffered usage counters
+    control_console_host: str | None = None  # a host that serves the console at its root, e.g. console.example.com
 
 
 # YAML section -> its Config fields ("" is the top level); keys under llm, versions and console get it as a prefix.
@@ -255,7 +290,8 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                             "sensitivity_trust teams gate_actions consistency_runs steps tune_min_reviews "
                             "tune_precision discovery_mode discovery_fallback discovery_features discovery_hints "
                             "expand_retry_terms",
-            "": "policy"}
+            "control": "issuer audience jwks secret max_age meter_flush console_host",
+            "": "policy default_org"}
 
 
 TRUST = ("internal", "external", "public")
@@ -276,6 +312,26 @@ def _one_of(value: str, allowed: tuple, name: str) -> str:
     return value
 
 
+def organizations(raw: Any) -> dict[str, Org]:
+    """The orgs mapping of values.yaml, with `root` always there; a bad handle, parent or status is refused."""
+    if raw is not None and not isinstance(raw, dict):
+        raise ConfigError(f"orgs must be a mapping of organization ids, not a {type(raw).__name__}")
+    orgs = {ROOT: Org(ROOT, ROOT)}
+    for org_id, o in (raw or {}).items():
+        o = o or {}
+        if not re.match(ORG_ID, str(org_id)):
+            raise ConfigError(f"orgs.{org_id}: an organization id is lower case letters, digits and hyphens")
+        status = o.get("status", "active")
+        if status not in ORG_STATUSES:
+            raise ConfigError(f"orgs.{org_id}.status must be one of {', '.join(ORG_STATUSES)}, not {status!r}")
+        orgs[org_id] = Org(org_id, o.get("name") or org_id, o.get("description", ""), o.get("parent"),
+                           o.get("logo_url", ""), status)
+    for org in orgs.values():
+        if lineage(orgs, org.org_id) is None:
+            raise ConfigError(f"orgs.{org.org_id}: its parent is missing, or the parents loop")
+    return orgs
+
+
 def resolve_env(value: Any) -> Any:
     if isinstance(value, str) and value.startswith("env:"):
         return os.environ.get(value[4:])
@@ -287,7 +343,7 @@ def resolve_env(value: Any) -> Any:
 
 
 # Environment variables that take precedence over the file.
-ENV = {"dsn": "DB_DSN"}
+ENV = {"dsn": "DB_DSN", "control_issuer": "CONTROL_PLANE_ISSUER", "control_secret": "CONTROL_PLANE_SECRET"}
 
 # No configuration file: development sign-in (keys made on first run) and no spaces.
 DEFAULTS = {}
@@ -349,21 +405,19 @@ def load(path: str | os.PathLike | None = None) -> Config:
                             file(s.get("path")), connectors, s.get("chunker", "headings"), s.get("guardrails", []),
                             s.get("guardrails_off", []), _one_of(s.get("trust", "internal"), TRUST, "trust"),
                             _days(s.get("audit_retention_days"), f"spaces.{sid}.audit_retention_days"),
-                            list(s.get("topics") or []))
+                            list(s.get("topics") or []), s.get("org") or ROOT)
+    orgs = organizations(raw.get("orgs"))
 
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
         values = (raw.get(section) or {}) if section else raw
-        prefix = f"{section}_" if section in ("llm", "versions", "console", "metrics", "intelligence") else ""
+        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control")
+        prefix = f"{section}_" if section in prefixed else ""
         for key in keys.split():
             if values.get(key) is not None:
                 given[prefix + key] = values[key]
     given |= {key: os.environ[name] for key, name in ENV.items() if os.environ.get(name)}
 
-    if gone := [k for k in ("orgs", "default_org") if k in raw]:
-        raise ConfigError(f"{gone[0]} is no longer a setting: organizations were removed. Remove it")
-    if any("org" in (s or {}) for s in (raw.get("spaces") or {}).values()):
-        raise ConfigError("a space's org is no longer a setting: organizations were removed. Remove it")
     if "admin" in raw:
         raise ConfigError("admin is no longer a setting: a person is an admin by the provider role `admin` (or the "
                           "Users page), and a token by `cx token --role admin`. Remove it")
@@ -377,7 +431,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
     if gone := [k for k in ("qdrant_url", "qdrant_api_key", "qdrant_collection") if k in (raw.get("storage") or {})]:
         raise ConfigError(f"storage.{gone[0]} is no longer a setting: vectors live in PostgreSQL (pgvector). Remove it")
     cfg = Config(spaces, identity.get("resource") or ISSUER, "cx", file(LOCAL_KEYS), identity.get("resource"),
-                 token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, **given)
+                 token_registry=identity.get("token_registry", "file"), sso=identity.get("sso") or {}, orgs=orgs,
+                 **given)
     for key in ("audit", "golden", "console_path", "console_spaces_file", "console_files_root",
                 "console_uploads_dir"):
         setattr(cfg, key, file(getattr(cfg, key)))
@@ -387,11 +442,24 @@ def load(path: str | os.PathLike | None = None) -> Config:
         with suppress(OSError):
             old.unlink() if saved.exists() else old.replace(saved)
     cfg.embedder = model(cfg.embedder)
+    if cfg.default_org not in orgs:
+        raise ConfigError(f"default_org '{cfg.default_org}' is not one of the organizations")
+    for space in spaces.values():
+        if space.org not in orgs:
+            raise ConfigError(f"spaces.{space.space_id}.org '{space.org}' is not one of the organizations")
     for f in fields(cfg):
         if f.type is bool and isinstance(getattr(cfg, f.name), str):  # from env:NAME
             setattr(cfg, f.name, getattr(cfg, f.name).lower() in ("1", "true", "yes", "on"))
     cfg.sync_interval = int(cfg.sync_interval)
     cfg.mcp_tool_timeout = int(cfg.mcp_tool_timeout)
+    cfg.control_max_age = int(cfg.control_max_age)
+    cfg.control_meter_flush = int(cfg.control_meter_flush)
+    if cfg.control_max_age <= 0 or cfg.control_meter_flush <= 0:
+        raise ConfigError("control.max_age and control.meter_flush must be above 0")
+    if cfg.control_issuer and not (cfg.control_secret or cfg.control_jwks):
+        raise ConfigError("control.issuer needs control.secret or control.jwks, to verify the control plane's tokens")
+    if cfg.control_secret and len(str(cfg.control_secret)) < 32:
+        raise ConfigError("control.secret must be at least 32 characters")
     for key in ("cache_ttl", "snippet_chars", "max_candidates", "risk_window", "risk_spread", "document_passages",
                 "cache_size", "affinity_hits", "risk_memory", "rare_retrievals", "compare_window", "decisions_keep",
                 "confidence_buckets", "fingerprint_size", "shingle_words", "words_per_level", "gap_terms", "gap_keep",
