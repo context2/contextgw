@@ -4,6 +4,7 @@ import { Button, Group, Loader } from '@mantine/core';
 import { type ReactNode, useCallback, useState } from 'react';
 import { type Modules } from '../api';
 import { Check, X } from '../icons';
+import { toast } from '../ui';
 import { moduleCall } from './moduleDialog';
 
 export type Extra = Modules['extras'][number];
@@ -35,10 +36,12 @@ export function useModuleActions(reload: () => void) {
       if (done.restart_required) setRestart(true);
       const version = path === 'uninstall' ? '' : ` ${x.latest ?? ''}`.trimEnd();
       const shared = Object.entries(done.shared ?? {}).map(([pkg, mod]) => `${pkg} (with ${mod})`);
-      set(x.name, { kind: 'done', text: path === 'uninstall' ? 'Uninstalled'
-        : `${path === 'update' ? 'Updated' : 'Installed'}${version}${shared.length ? `, sharing ${shared.join(', ')}` : ''}${done.restart_required ? '. Restart the gateway to finish.' : ''}` });
+      set(x.name);  // the result is a toast, so the card goes back to what it was
+      toast('success', path === 'uninstall' ? 'Uninstalled'
+        : `${path === 'update' ? 'Updated' : 'Installed'}${version}${shared.length ? `, sharing ${shared.join(', ')}` : ''}${done.restart_required ? '. Restart the gateway to finish.' : ''}`, x.title);
     } catch (e) {
-      set(x.name, { kind: 'error', text: (e as Error).message, path });
+      const text = e instanceof TypeError ? 'The gateway did not answer. It may be restarting: try again in a moment.' : (e as Error).message;
+      set(x.name, { kind: 'error', text, path });
     } finally {
       reload();
     }

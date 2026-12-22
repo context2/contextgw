@@ -33,7 +33,7 @@ dependencies = [
 
 [project.optional-dependencies]
 vector = ["sentence-transformers>=3", "numpy>=2.4.6"]
-onnx = ["onnxruntime>=1.32.0", "tokenizers>=1,<2", "huggingface-hub>=2.6.0", "numpy>=2.4.6"]  # int8 models, no PyTorch
+onnx = ["onnxruntime>=1.32.0", "tokenizers>=0.22,<2", "huggingface-hub>=2.6.0", "numpy>=2.4.6"]  # int8 models, no PyTorch
 train = ["contextgw[vector]", "datasets>=5.2.0", "accelerate>=0.30"]
 nats = ["nats-py>=2.6"]
 metrics = ["opentelemetry-instrumentation-system-metrics>=0.50b0"]  # CPU, memory and garbage collector series

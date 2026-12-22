@@ -30,7 +30,7 @@ provides = ["embedder:sentence-transformers", "reranker:cross-encoder"]
 probe = "sentence_transformers"
 
 [modules.onnx]
-version = "0.1.8"
+version = "0.1.9"
 title = "Small Models"
 description = "The default embedder (bge-small, 34 MB) and reranker (MiniLM, 23 MB) as int8 ONNX on the CPU, with no PyTorch."
 provides = ["embedder:onnx", "reranker:onnx", "guardrail:injection-classifier"]

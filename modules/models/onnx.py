@@ -27,17 +27,23 @@ def _files(model: str, file: str, revision: str | None) -> tuple[str, str]:
 class _Onnx:
     def __init__(self, model: str, file: str, threads: int = 0, revision: str | None = None):
         import onnxruntime
-        from tokenizers import Padding, Tokenizer, Truncation
+        from tokenizers import Tokenizer
 
         weights, vocab = _files(model, file, revision)
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = threads  # 0 lets onnxruntime choose
         self.session = onnxruntime.InferenceSession(weights, options, providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
-        spec = Tokenizer.from_file(vocab)  # tokenizers 1: truncation and padding are set, then the spec is compiled
-        spec.truncation = Truncation(max_length=MAX_TOKENS)
-        spec.padding = Padding()  # each batch pads to its longest row, on the right, with id 0
-        self.tokenizer = spec.compile()
+        spec = Tokenizer.from_file(vocab)
+        if hasattr(spec, "compile"):  # tokenizers 1: truncation and padding are set, then the spec is compiled
+            from tokenizers import Padding, Truncation
+            spec.truncation = Truncation(max_length=MAX_TOKENS)
+            spec.padding = Padding()  # each batch pads to its longest row, on the right, with id 0
+            self.tokenizer = spec.compile()
+        else:  # tokenizers 0.22 and 0.23, which sentence-transformers needs, so Vector Search and this can share one
+            spec.enable_truncation(max_length=MAX_TOKENS)
+            spec.enable_padding()
+            self.tokenizer = spec
 
     def _run(self, encodings) -> list:
         import numpy as np
