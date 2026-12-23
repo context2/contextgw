@@ -8,6 +8,7 @@ import { DOCS_URL, Navigation, routeHref } from './context';
 import { notify } from '../ui';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
+import { goToTab } from './PageTabs';
 import { RailIcon } from './RailIcon';
 
 interface NavPage { id: string; label: string; icon: ReactNode; group: string }
@@ -167,7 +168,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
         <Menu.Divider />
         <Menu.Item leftSection={<RailIcon name="account" size={14} />} onClick={() => go('account')}>Account</Menu.Item>
         {billing && <Menu.Item component="a" href={billing} leftSection={<ExternalLink size={14} />}>Billing</Menu.Item>}
-        {several && <Menu.Item leftSection={<RailIcon name="orgs" size={14} />} onClick={() => go('account')}>Switch organization</Menu.Item>}
+        {several && <Menu.Item leftSection={<RailIcon name="orgs" size={14} />} onClick={() => goToTab(go, 'account', 'organizations')}>Switch organization</Menu.Item>}
         <Menu.Divider />
         <Menu.Item leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Menu.Item>
       </Menu.Dropdown>
@@ -195,7 +196,7 @@ export function InvitationBanner({ onGo }: { onGo: (page: string) => void }) {
         <Anchor size="sm" fw={600} component="button" onClick={() => answer('accept')}>Accept</Anchor>
         <Text size="sm" c="dimmed" aria-hidden="true">{'\u00b7'}</Text>
         <Anchor size="sm" component="button" onClick={() => answer('decline')}>Decline</Anchor>
-        <Anchor size="sm" c="dimmed" component="button" onClick={() => onGo('account')}>All invitations</Anchor>
+        <Anchor size="sm" c="dimmed" component="button" onClick={() => goToTab(onGo, 'account', 'organizations')}>All invitations</Anchor>
       </Group>
     </Alert>
   );

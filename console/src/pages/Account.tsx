@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The signed-in person's own page: who they are, where they work, their invitations, tokens, apps and sign out.
+// The signed-in person's own page, in tabs: profile, organizations, tokens and apps, and sign out.
 import { Badge, Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { type Invitation, type Membership, api, consoleCall, session, switchTo, useApi } from '../api';
@@ -8,10 +8,13 @@ import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBl
 import { IdChip } from '../ui/IdChip';
 import { Loading } from '../ui/Loading';
 import { ORGS_PATH, ROLE } from '../ui/OrgDialog';
+import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
 import MyApps from './me/MyApps';
 import MyTokens from './me/MyTokens';
 
 const CONTROL_ACCOUNT = 'https://control.cxt2.xyz/account/profile#delete';
+const RECOVERY = '/gate/recovery?app=console';
+const TABS = 'account';
 
 export default function Account() {
   const claims = session.claims();
@@ -42,36 +45,67 @@ export default function Account() {
         {m.relation === 'member' && <Button size="xs" variant="subtle" color="red" onClick={() => leave(m)}>Leave</Button>}
       </Group>) },
   ];
+  const orgs = held.length > 0 || !!tenant;
+  const tabs: TabItem[] = [
+    { value: 'profile', label: 'Profile' },
+    ...(orgs ? [{ value: 'organizations', label: 'Organizations' }] : []),
+    { value: 'access', label: 'Access' },
+    { value: 'security', label: 'Security' },
+  ];
+  const [tab, setTab] = useTab(tabs);
   return (
-    <Page title="Account" description="Your profile, organizations and tokens.">
-      <Section title="Profile" description="Your name and email.">
-        <div className="rows">
-          <Row label="Name">{who}</Row>
-          {claims.email && <Row label="Email">{claims.email}</Row>}
-          {claims.sso && <Row label="Sign-in">Signed in with ThunderID</Row>}
-        </div>
-        {claims.sso && (
-          <Group mt="sm"><Button variant="default" component="a" href="/gate/recovery?app=console">Change password</Button></Group>
+    <Page title="Account" description="Your profile, organizations and tokens."
+      tabs={<PageTabs id={TABS} tabs={tabs} value={tab} onChange={setTab} />}>
+      <TabPanel id={TABS} value={tab}>
+        {tab === 'profile' && (
+          <Section title="Profile" description="Your name and email.">
+            <div className="rows">
+              <Row label="Name">{who}</Row>
+              {claims.email && <Row label="Email">{claims.email}</Row>}
+              {claims.sso && <Row label="Sign-in">Single sign-on</Row>}
+              {current && <Row label="Organization">{current.name}</Row>}
+            </div>
+          </Section>
         )}
-      </Section>
-      {(current || tenant) && <OrgSection membership={current} />}
-      {tenant && <Invitations />}
-      {held.length > 0 && (
-        <Section title="Organizations" description="Where you may work.">
-          <DataTable label="Your organizations" columns={columns} rows={held} rowKey={(m) => m.org_id} />
-        </Section>
-      )}
-      <MyTokens />
-      {session.can('tokens:issue') && <Group><Button variant="default" onClick={() => go('connect')}>Connect an agent</Button></Group>}
-      <MyApps />
-      {tenant?.owner && (
-        <Section title="Danger zone" description="Deleting your account removes your organizations.">
-          <Group><Button variant="default" color="red" component="a" href={CONTROL_ACCOUNT} rightSection={<ExternalLink size={14} />}>Delete account</Button></Group>
-        </Section>
-      )}
-      <Section title="Session">
-        <Group><Button variant="default" leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Button></Group>
-      </Section>
+        {tab === 'organizations' && (
+          <>
+            {(current || tenant) && <OrgSection membership={current} />}
+            {tenant && <Invitations />}
+            {held.length > 0 && (
+              <Section title="Your organizations" description="Where you may work.">
+                <DataTable label="Your organizations" columns={columns} rows={held} rowKey={(m) => m.org_id} />
+              </Section>
+            )}
+          </>
+        )}
+        {tab === 'access' && (
+          <>
+            <MyTokens />
+            {session.can('tokens:issue') && (
+              <Group><Button variant="default" onClick={() => go('connect')}>Connect an agent</Button></Group>
+            )}
+            <MyApps />
+          </>
+        )}
+        {tab === 'security' && (
+          <>
+            <Section title="Session" description="Sign out of this browser.">
+              <Group gap={8}>
+                <Button variant="default" leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Button>
+                {claims.sso && <Button variant="default" component="a" href={RECOVERY}>Change password</Button>}
+              </Group>
+            </Section>
+            {tenant?.owner && (
+              <Section title="Danger zone" description="Deleting your account removes your organizations.">
+                <Group>
+                  <Button variant="default" color="red" component="a" href={CONTROL_ACCOUNT}
+                    rightSection={<ExternalLink size={14} />}>Delete account</Button>
+                </Group>
+              </Section>
+            )}
+          </>
+        )}
+      </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
   );

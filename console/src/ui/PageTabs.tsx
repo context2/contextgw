@@ -1,0 +1,60 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+// A page's tabs: the open one lives in ?tab=, so a reload, the back button or a shared link opens it again.
+import { Stack, Tabs } from '@mantine/core';
+import { type ReactNode, useEffect, useState } from 'react';
+import { routeHref } from './context';
+
+export interface TabItem { value: string; label: ReactNode }
+
+const fromUrl = () => new URLSearchParams(window.location.search).get('tab') ?? '';
+
+// The tab to show: the one in the address when this page has it, else the first
+export function useTab(tabs: TabItem[]): [string, (tab: string | null) => void] {
+  const [asked, setAsked] = useState(fromUrl);
+  useEffect(() => {
+    const sync = () => setAsked(fromUrl());
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const first = tabs[0]?.value ?? '';
+  const open = tabs.some((t) => t.value === asked) ? asked : first;
+  const choose = (tab: string | null) => {
+    if (!tab || tab === open) return;
+    const query = new URLSearchParams(window.location.search);
+    if (tab === first) query.delete('tab');
+    else query.set('tab', tab);
+    const search = query.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`);
+    setAsked(tab);
+  };
+  return [open, choose];
+}
+
+// Opens a page on one of its tabs, also when that page is already showing
+export function goToTab(go: (page: string, id?: string) => void, page: string, tab: string, id?: string) {
+  go(page, id);
+  window.history.replaceState(window.history.state, '', `${routeHref(page, id)}?tab=${encodeURIComponent(tab)}`);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+// The tab strip under a page's title; arrow keys move between tabs
+export function PageTabs({ id, tabs, value, onChange }: {
+  id: string; tabs: TabItem[]; value: string; onChange: (tab: string | null) => void;
+}) {
+  return (
+    <Tabs id={id} value={value} onChange={onChange}>
+      <Tabs.List>
+        {tabs.map((t) => <Tabs.Tab key={t.value} value={t.value}>{t.label}</Tabs.Tab>)}
+      </Tabs.List>
+    </Tabs>
+  );
+}
+
+// What the open tab shows, named by its tab for screen readers
+export function TabPanel({ id, value, children }: { id: string; value: string; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={`${id}-panel-${value}`} aria-labelledby={`${id}-tab-${value}`}>
+      <Stack gap={32}>{children}</Stack>
+    </div>
+  );
+}

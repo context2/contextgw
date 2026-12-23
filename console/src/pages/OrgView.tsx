@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One organization: what it holds against its plan, its people, and its settings, where it is suspended or deleted.
-import { Anchor, Badge, Button, Card, Group, Progress, Select, SimpleGrid, Stack, Tabs, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Group, Progress, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import { ExternalLink, Lock, Play, Trash, UserPlus } from '../icons';
@@ -9,6 +9,7 @@ import { IdChip } from '../ui/IdChip';
 import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
 import { type Org, ORGS_PATH, ROLE, saveOrg, usageLine } from '../ui/OrgDialog';
+import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
 import { StatusBadge } from '../ui/status';
 
 interface Detail extends Omit<Org, 'children'> {
@@ -26,6 +27,9 @@ const GAUGES: [string, string, (d: Detail) => number][] = [
   ['spaces', 'Spaces', (d) => d.gauges.spaces], ['documents', 'Documents', (d) => d.gauges.documents],
   ['tokens', 'Tokens', (d) => d.gauges.tokens], ['searches_per_day', 'Searches today', (d) => d.today.searches ?? 0],
 ];
+const TABS: TabItem[] = [
+  { value: 'overview', label: 'Overview' }, { value: 'members', label: 'Members' }, { value: 'settings', label: 'Settings' },
+];
 const BILLING: Record<string, string> = { active: 'Active', trialing: 'Trial', past_due: 'Payment due', canceled: 'Canceled', unpaid: 'Unpaid', none: 'No subscription' };
 
 function Gauge({ label, used, cap }: { label: string; used: number; cap?: number }) {
@@ -41,7 +45,7 @@ function Gauge({ label, used, cap }: { label: string; used: number; cap?: number
 
 export default function OrgView({ id }: { id: string }) {
   const detail = useApi<Detail>(`${ORGS_PATH}/${encodeURIComponent(id)}`);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useTab(TABS);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const go = useGo();
   const d = detail.data;
@@ -73,47 +77,41 @@ export default function OrgView({ id }: { id: string }) {
   return (
     <Page title={d?.name ?? ''} description={d ? usageLine({ ...d, children: [] }) : undefined} crumbs={[{ label: 'Organizations', to: ['orgs'] }, { label: d?.name ?? '' }]}
       actions={actions || undefined}
-      tabs={(
-        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
-          <Tabs.List>
-            <Tabs.Tab value="overview">Overview</Tabs.Tab>
-            <Tabs.Tab value="members">Members</Tabs.Tab>
-            <Tabs.Tab value="settings">Settings</Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-      )}>
-      {detail.error ? <ErrorBlock error={detail.error} /> : !d ? <Loading /> : tab === 'overview' ? (
-        <>
-          <Group gap={8}>
-            <IdChip value={d.org_id} label="handle" />
-            {d.main && <Badge variant="light" color="gray">Main</Badge>}
-            <StatusBadge tone={d.status === 'active' ? 'success' : 'warning'} upper>{d.status}</StatusBadge>
-          </Group>
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
-            {GAUGES.map(([key, label, used]) => <Gauge key={key} label={label} used={used(d)} cap={d.limits[key]} />)}
-          </SimpleGrid>
-          <Section title="Plan" description="What this organization may use.">
-            <Card padding="md">
-              <Group justify="space-between" wrap="wrap">
-                <Stack gap={2}>
-                  <Text fw={600}>{d.plan?.name ?? 'Standard'}</Text>
-                  <Text size="sm" c="dimmed">{BILLING[d.billing?.status ?? 'none'] ?? d.billing?.status}{d.billing?.renews_at ? `, renews ${new Date(d.billing.renews_at).toLocaleDateString()}` : ''}</Text>
-                </Stack>
-                {owner && session.claims().billing_url
-                  ? <Button component="a" href={session.claims().billing_url ?? undefined} variant="default" rightSection={<ExternalLink size={14} />}>Manage billing</Button>
-                  : <Text size="sm" c="dimmed">Billing is managed by the owner.</Text>}
-              </Group>
-            </Card>
-          </Section>
-          {d.children.length > 0 && (
-            <Section title="Inside it">
-              <Stack gap={6}>
-                {d.children.map((c) => <Anchor key={c.org_id} size="sm" onClick={() => go('orgs', c.org_id)}>{c.name}</Anchor>)}
-              </Stack>
+      tabs={<PageTabs id="org" tabs={TABS} value={tab} onChange={setTab} />}>
+      <TabPanel id="org" value={tab}>
+        {detail.error ? <ErrorBlock error={detail.error} /> : !d ? <Loading /> : tab === 'overview' ? (
+          <>
+            <Group gap={8}>
+              <IdChip value={d.org_id} label="handle" />
+              {d.main && <Badge variant="light" color="gray">Main</Badge>}
+              <StatusBadge tone={d.status === 'active' ? 'success' : 'warning'} upper>{d.status}</StatusBadge>
+            </Group>
+            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+              {GAUGES.map(([key, label, used]) => <Gauge key={key} label={label} used={used(d)} cap={d.limits[key]} />)}
+            </SimpleGrid>
+            <Section title="Plan" description="What this organization may use.">
+              <Card padding="md">
+                <Group justify="space-between" wrap="wrap">
+                  <Stack gap={2}>
+                    <Text fw={600}>{d.plan?.name ?? 'Standard'}</Text>
+                    <Text size="sm" c="dimmed">{BILLING[d.billing?.status ?? 'none'] ?? d.billing?.status}{d.billing?.renews_at ? `, renews ${new Date(d.billing.renews_at).toLocaleDateString()}` : ''}</Text>
+                  </Stack>
+                  {owner && session.claims().billing_url
+                    ? <Button component="a" href={session.claims().billing_url ?? undefined} variant="default" rightSection={<ExternalLink size={14} />}>Manage billing</Button>
+                    : <Text size="sm" c="dimmed">Billing is managed by the owner.</Text>}
+                </Group>
+              </Card>
             </Section>
-          )}
-        </>
-      ) : tab === 'members' ? <Members org={d} /> : <OrgSettings org={d} onSaved={detail.reload} />}
+            {d.children.length > 0 && (
+              <Section title="Organizations inside" description="Organizations this one holds.">
+                <Stack gap={6}>
+                  {d.children.map((c) => <Anchor key={c.org_id} size="sm" component="button" ta="left" onClick={() => go('orgs', c.org_id)}>{c.name}</Anchor>)}
+                </Stack>
+              </Section>
+            )}
+          </>
+        ) : tab === 'members' ? <Members org={d} /> : <OrgSettings org={d} onSaved={detail.reload} />}
+      </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
   );
