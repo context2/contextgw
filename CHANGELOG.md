@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-23
+
 ### Added
 
 - Members. A person keeps the tenant their own sign-in made, and joins other organizations by accepting an invite: `GET /cx/v1/console/invitations`, `POST /cx/v1/console/invitations/accept|decline` (verified email only, accepting twice is the same membership). `POST /cx/v1/console/switch` reissues the session inside one of their memberships, with that membership's role; anywhere else is 403. `GET /cx/v1/console/me` adds `home`, `memberships`, `invitations` and, for an organization's owner while a control plane is connected, `billing_url`.
@@ -1388,7 +1390,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/context2/contextgw/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/context2/contextgw/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/context2/contextgw/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/context2/contextgw/compare/v0.10.0...v0.11.0
