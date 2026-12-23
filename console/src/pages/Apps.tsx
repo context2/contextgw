@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Code, Text } from '@mantine/core';
+import { Button, Code, Text } from '@mantine/core';
 import { Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Page, TimeAgo, notify, useListing } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Page, TimeAgo, notify, useGo, useListing } from '../ui';
 import { RowMenu } from '../ui/RowMenu';
 import { Loading } from '../ui/Loading';
 
@@ -12,6 +12,7 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 
 // Apps that registered themselves, such as MCP clients: removing one ends every token it holds
 export default function Apps() {
+  const go = useGo();
   const view = useApi<{ apps: App[] }>('/admin/console/oauth/apps');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const all = view.data?.apps ?? [];
@@ -34,7 +35,8 @@ export default function Apps() {
     <Page title="Apps" description="Apps people sign in through.">
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-          placeholder="Search apps" empty={{ art: 'marketplace', title: 'No apps yet', description: 'An MCP client registers itself the first time someone connects it.' }}>
+          placeholder="Search apps" empty={{ art: 'marketplace', title: 'No apps yet', description: 'Apps register when people connect.',
+            action: <Button variant="default" onClick={() => go('connect')}>Connect an app</Button> }}>
           <DataTable label="Apps" columns={columns} rows={all} listing={list} rowKey={(a) => a.id} />
         </ListShell>
       )}

@@ -1,15 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Inviting a person into one of the workspace's organizations: they join it at their first sign-in.
+// Inviting a person into one of the tenant's organizations: they join it once they accept.
 import { Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api } from '../api';
 import { CopyButton, notify } from '../ui';
 import { consoleHref } from './context';
 
-export interface Invite { email: string; org: string; role: 'developer' | 'member'; invited_by: string; created_at: number; expires_at: number }
+export interface Invite { email: string; org: string; role: 'admin' | 'developer' | 'member'; invited_by: string; created_at: number; expires_at: number }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const ROLES = [{ value: 'member', label: 'Member: search and ask' }, { value: 'developer', label: 'Developer: also spaces and agents' }];
+const ROLES = [{ value: 'member', label: 'Member: search and ask' }, { value: 'developer', label: 'Developer: also spaces and agents' },
+  { value: 'admin', label: 'Admin: also people and settings' }];
 
 export function InviteDialog({ opened, orgs, onClose, onSent }: {
   opened: boolean; orgs: { value: string; label: string }[]; onClose: () => void; onSent?: () => void;
@@ -31,7 +32,7 @@ export function InviteDialog({ opened, orgs, onClose, onSent }: {
           onChange={(e) => setEmail(e.currentTarget.value)} error={email && !EMAIL.test(email.trim()) ? 'Not an email address' : undefined} />
         <Select label="Organization" data={orgs} value={chosen} allowDeselect={false} onChange={setOrg} />
         <Select label="Role" data={ROLES} value={role} allowDeselect={false} onChange={(v) => v && setRole(v)} />
-        <Text size="xs" c="dimmed">They join when they first sign in with this email, within 14 days. Share the sign-in link with them:</Text>
+        <Text size="xs" c="dimmed">They accept within 14 days after signing in with this email. Share the sign-in link:</Text>
         <Group gap={8} wrap="nowrap"><Text size="xs" className="mono" truncate style={{ flex: 1 }}>{link}</Text><CopyButton value={link} label="Copy link" /></Group>
         <Group justify="flex-end" gap={8}>
           <Button variant="default" onClick={onClose}>Cancel</Button>

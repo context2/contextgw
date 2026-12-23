@@ -21,6 +21,7 @@ check:  ## the quick checks CI runs first
 	$(BIN)/ruff check .
 	$(PYTHON) scripts/check_comments.py
 	$(PYTHON) scripts/check_version.py
+	$(PYTHON) scripts/check_copy.py
 	$(PYTHON) scripts/modules.py check
 	$(PYTHON) scripts/catalog.py && git diff --exit-code docs/catalog.json
 

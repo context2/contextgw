@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Group, SegmentedControl, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, SegmentedControl, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, TimeAgo, useGo, useListing } from '../ui';
@@ -63,7 +63,8 @@ function UserList() {
           )}
           <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }}
             search={list.search} onSearch={list.setSearch} placeholder="Search people, emails or roles"
-            empty={{ art: 'users', title: 'Nobody has signed in yet', description: 'People appear here the first time they sign in with single sign-on.' }}
+            empty={{ art: 'users', title: 'No people yet', description: 'People appear after signing in.',
+              action: <Button variant="default" onClick={() => go('orgs')}>Invite people</Button> }}
             toolbar={(
               <SegmentedControl value={status} onChange={(v) => setStatus(v as 'all' | Status)} aria-label="Status"
                 data={[{ value: 'all', label: `All ${all.length}` }, { value: 'active', label: `Active ${count('active')}` },

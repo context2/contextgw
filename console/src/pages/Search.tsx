@@ -105,8 +105,8 @@ export default function SearchPage() {
             {error && <div style={{ marginTop: 16 }}><ErrorBlock error={error} /></div>}
             {loading && <Loading compact />}
             {!loading && results?.length === 0 && (
-              <EmptyBlock art="search" title="No readable matches"
-                description={persona.agent ? `${persona.agent} may not read anything that matches. Try other words, or check its groups.` : 'Try other words or spaces, or sign in with a token that has more groups.'} />
+              <EmptyBlock art="search" title="No readable matches" description="Try other words or spaces."
+                action={<Button variant="default" onClick={() => { setQuery(''); setRun(null); setSpaces([]); }}>Clear search</Button>} />
             )}
             {!loading && !!results?.length && run && (
               <section aria-label="Results" style={{ marginTop: 16 }}>

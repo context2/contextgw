@@ -11,7 +11,7 @@ import {
 const ART: Record<string, Icon> = {
   overview: SquaresFour, spaces: Database, graph: TreeStructure, connect: PlugsConnected, agents: Robot, search: MagnifyingGlass,
   guardrails: ShieldCheck, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
-  marketplace: Storefront, models: Cpu, settings: Gear, docs: BookOpen, users: Users, apps: AppWindow, mine: User,
+  marketplace: Storefront, models: Cpu, settings: Gear, account: UserCircle, docs: BookOpen, users: Users, apps: AppWindow, mine: User,
   memories: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey,
   'section-observe': Eye, 'section-system': HardDrives,
 };

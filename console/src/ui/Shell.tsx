@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
+import { ActionIcon, Alert, Anchor, Badge, Drawer, Group, Menu, Text, Tooltip, UnstyledButton,
   useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
-import { type MouseEvent, type ReactNode, useState } from 'react';
-import { session } from '../api';
-import { ChevronDown, LogOut, Menu2, X } from '../icons';
-import { DOCS_URL, routeHref } from './context';
+import { type MouseEvent, type ReactNode, useContext, useState } from 'react';
+import { type Invitation, consoleCall, session, useApi } from '../api';
+import { ChevronDown, ExternalLink, LogOut, Menu2, X } from '../icons';
+import { DOCS_URL, Navigation, routeHref } from './context';
+import { notify } from '../ui';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
 import { RailIcon } from './RailIcon';
@@ -143,6 +144,9 @@ const ROLES: Record<string, string> = { admin: 'Admin', developer: 'Developer', 
 
 export function AccountMenu({ compact }: { compact: boolean }) {
   const claims = session.claims();
+  const go = useContext(Navigation);
+  const billing = session.owns() ? claims.billing_url : null;
+  const several = (claims.memberships ?? []).length > 1;
   const subject = claims.name || claims.email || claims.sub || 'Administrator';  // a person, not the provider's id
   const role = ROLES[claims.role ?? 'member'] ?? 'Member';
   return (
@@ -161,8 +165,38 @@ export function AccountMenu({ compact }: { compact: boolean }) {
           <Group gap={4} mt={8}><Badge color="gray">{role}</Badge></Group>
         </div>
         <Menu.Divider />
+        <Menu.Item leftSection={<RailIcon name="account" size={14} />} onClick={() => go('account')}>Account</Menu.Item>
+        {billing && <Menu.Item component="a" href={billing} leftSection={<ExternalLink size={14} />}>Billing</Menu.Item>}
+        {several && <Menu.Item leftSection={<RailIcon name="orgs" size={14} />} onClick={() => go('account')}>Switch organization</Menu.Item>}
+        <Menu.Divider />
         <Menu.Item leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Menu.Item>
       </Menu.Dropdown>
     </Menu>
+  );
+}
+
+// Shown on every page while someone has invitations to answer
+export function InvitationBanner({ onGo }: { onGo: (page: string) => void }) {
+  const waiting = (session.claims().invitations ?? 0) > 0;
+  const list = useApi<{ invitations: Invitation[] }>(waiting ? '/console/invitations' : null);
+  const [gone, setGone] = useState<string[]>([]);
+  const first = list.data?.invitations.find((i) => !gone.includes(i.org_id));
+  if (!first) return null;
+  const answer = async (verb: 'accept' | 'decline') => {
+    if (await notify(consoleCall(`invitations/${verb}`, { org_id: first.org_id }), verb === 'accept' ? `Joined ${first.name}` : 'Declined')) {
+      setGone((g) => [...g, first.org_id]);
+      await session.load();
+    }
+  };
+  return (
+    <Alert variant="light" className="invite-banner" m="md" mb={0}>
+      <Group gap={8} wrap="wrap">
+        <Text size="sm">{first.invited_by ?? first.tenant_name ?? 'Someone'} invited you to {first.name}.</Text>
+        <Anchor size="sm" fw={600} component="button" onClick={() => answer('accept')}>Accept</Anchor>
+        <Text size="sm" c="dimmed" aria-hidden="true">{'\u00b7'}</Text>
+        <Anchor size="sm" component="button" onClick={() => answer('decline')}>Decline</Anchor>
+        <Anchor size="sm" c="dimmed" component="button" onClick={() => onGo('account')}>All invitations</Anchor>
+      </Group>
+    </Alert>
   );
 }

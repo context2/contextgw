@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Fragment, useState } from 'react';
 
 import { useApi } from '../api';
@@ -69,7 +69,8 @@ function TraceList() {
     <Page title="Traces" description="Recent requests this gateway handled, span by span.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search operations, agents, IDs"
-        empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear here as agents call the gateway.' }}
+        empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear as agents call.',
+          action: <Button variant="default" onClick={() => go('search')}>Open Playground</Button> }}
         toolbar={
           <>
             <Filter label="Operation" options={[...new Set(all.map((t) => label(t.name)))].sort()} value={ops} onChange={(v) => { setOps(v); list.setPage(1); }} />

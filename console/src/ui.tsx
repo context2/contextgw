@@ -221,14 +221,18 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 
 export function ListShell(props: {
   state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
-  toolbar?: ReactNode; children: ReactNode;
+  toolbar?: ReactNode; children: ReactNode; onClear?: () => void;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
   else if (loading) body = <Loading />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
-  else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
+  else if (filtered === 0) {
+    const clear = () => { props.onSearch?.(''); props.onClear?.(); };
+    body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
+      action={<Button variant="default" onClick={clear}>Clear filters</Button>} />;
+  }
   return (
     <div className="list-box">
       {(loading || error || count > 0) && (

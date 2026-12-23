@@ -16,12 +16,14 @@ const path = (id: string, action: string) => `/admin/spaces/${encodeURIComponent
 export default function Spaces({ id }: { id?: string }) {
   if (!id) return <SpaceList />;
   if (id === 'new') return <SpaceForm />;
+  if (id.startsWith('new:')) return <SpaceForm name={id.slice(4)} />;  // spaces/new:My first space opens the form named
   if (id.startsWith('edit:')) return <SpaceForm id={id.slice(5)} />;
   if (id.startsWith('doc:')) {
     const [space, ...rest] = id.slice(4).split('/');
     return <DocumentView space={space} document={rest.join('/')} />;
   }
-  return <SpaceView id={id} />;
+  const [space, tab] = id.split('/');  // spaces/<id>/files opens that tab
+  return <SpaceView id={space} tab={tab} />;
 }
 
 type SpaceRow = Status['spaces'][number];
@@ -113,7 +115,7 @@ function SpaceList() {
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         toolbar={<ViewSwitch value={view} onChange={setView} />}
         empty={{ art: 'spaces', title: 'No spaces yet',
-          description: 'Create a space, add files or connectors, and choose who may read it.',
+          description: 'Spaces hold what agents read.',
           action: <Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button> }}>
         {view === 'table' ? (
           <DataTable label="Spaces" columns={columns} rows={all} listing={list} rowKey={(s) => s.space_id}

@@ -9,7 +9,7 @@ import { BASE, IS_MAC, Navigation, SectionContext, consoleHref, routeHref } from
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { NotificationBell } from './ui/NotificationBell';
-import { AccountMenu, Brand, DocsLink, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { AccountMenu, Brand, DocsLink, InvitationBanner, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
 import { OrgSwitcher } from './ui/OrgSwitcher';
 import { Toaster } from './ui/Toaster';
 
@@ -28,7 +28,7 @@ const Intelligence = lazy(() => import('./pages/Intelligence'));
 const Organizations = lazy(() => import('./pages/Organizations'));
 const RuntimePage = lazy(() => import('./pages/Runtime'));
 const SearchPage = lazy(() => import('./pages/Search'));
-const Settings = lazy(() => import('./pages/Settings'));
+const Account = lazy(() => import('./pages/Account'));
 const Spaces = lazy(() => import('./pages/Spaces'));
 const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
@@ -61,7 +61,7 @@ const PAGES: {
   { id: 'models', label: 'Models', page: ModelsPage, group: 'system', needs: 'models:edit' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'system', needs: 'runtime:edit' },
   { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'system', needs: 'settings:view' },
-  { id: 'settings', label: 'Settings', page: Settings, group: 'settings', needs: 'me:view' },
+  { id: 'account', label: 'Account', page: Account, group: 'settings', needs: 'me:view' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Clients' },
   { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' },
@@ -90,11 +90,11 @@ function Main() {
   if (screen) return <Status kind={screen} />;
   if (consent) return device ? <Device /> : <Authorize />;
   if (state !== 'in') return null;
-  return <><Workspace /><Toaster /></>;
+  return <><Start /><Toaster /></>;
 }
 
-// A new workspace's owner sets it up first; /onboarding opens the same steps again later
-function Workspace() {
+// A new tenant's owner sets it up first; /onboarding opens the same steps again later
+function Start() {
   const tenant = session.tenant();
   const asked = window.location.pathname.replace(/\/$/, '') === consoleHref('onboarding');
   const [setup, setSetup] = useState(() => !!tenant?.owner && (!tenant.onboarded || asked));
@@ -114,6 +114,7 @@ function readRoute(pages: typeof PAGES): Route {
   const cut = path.indexOf('/');
   const [page, id] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
   if (page === 'modules' && pages.some((p) => p.id === 'marketplace')) return { page: 'marketplace', id: 'modules' };
+  if (page === 'settings') return { page: 'account' };  // the old address of the account page
   const known = pages.some((p) => p.id === page);
   return { page: known ? page : pages[0].id, id: known && id ? decodeURIComponent(id) : undefined };
 }
@@ -235,6 +236,7 @@ function Console() {
         <div className="body">
           {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} wide={rail.wide} onGo={go} />}
           <main ref={anchor} className="main">
+            <InvitationBanner onGo={go} />
             <SectionContext.Provider value={entry.label}>
               <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
                 <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />

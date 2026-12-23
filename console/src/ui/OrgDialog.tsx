@@ -7,7 +7,8 @@ import { toast } from '../ui';
 
 export interface Org {
   org_id: string; name: string; description: string; parent: string | null; status: 'active' | 'suspended';
-  managed: boolean; declared: boolean; spaces: number; children: string[]; plan: { name?: string; id?: string }; depth?: number;
+  managed: boolean; declared: boolean; spaces: number; document_count?: number; children: string[]; plan: { name?: string; id?: string };
+  depth?: number; logo_url?: string; billing?: { status?: string; renews_at?: string | null; cancel_at?: string | null };
 }
 export interface OrgLimit { orgs: number | null; used: number; plan?: string | null }
 export interface Orgs {
@@ -15,6 +16,12 @@ export interface Orgs {
   editable?: boolean; limit?: OrgLimit;
 }
 export interface Draft { org_id: string; name: string; description: string; parent: string | null; editing: boolean }
+
+export const ROLE: Record<string, string> = { admin: 'Admin', developer: 'Developer', member: 'Member' };
+
+/** One compact line of what an organization holds. */
+export const usageLine = (o: Org) => [`${o.spaces} ${o.spaces === 1 ? 'space' : 'spaces'}`,
+  ...(o.document_count !== undefined ? [`${o.document_count.toLocaleString()} docs`] : [])].join(' \u00b7 ');
 
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const ORGS_PATH = '/admin/console/orgs';
@@ -26,7 +33,7 @@ export const atCap = (limit?: OrgLimit) => !!limit && limit.orgs !== null && lim
 /** "2 of 3 organizations", or nothing when the plan sets no cap. */
 export const limitText = (limit?: OrgLimit) => (limit && limit.orgs !== null ? `${limit.used} of ${limit.orgs} organizations` : '');
 export const capText = (limit?: OrgLimit) => (limit && limit.orgs !== null
-  ? `The ${limit.plan ?? 'current'} plan allows ${limit.orgs} organizations, this workspace included.` : '');
+  ? `The ${limit.plan ?? 'current'} plan allows ${limit.orgs} organizations, your main one included.` : '');
 
 /** A handle from a name: lower case, digits and hyphens. */
 export const handleOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);

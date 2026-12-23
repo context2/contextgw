@@ -28,6 +28,7 @@ const FACETS = {
 type Facet = keyof typeof FACETS;
 
 export default function Audit({ id }: { id?: string }) {
+  const go = useGo();
   const [range, setRange] = useState(id ? 'all' : '1440');  // a link to one event looks in all time
   const [anchor, setAnchor] = useState(() => new Date());
   const [zone, setZone] = useState<'utc' | 'local'>('local');
@@ -109,7 +110,8 @@ export default function Audit({ id }: { id?: string }) {
       }>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs"
-        empty={{ art: 'audit', title: 'No events', description: 'Every read, search and change is recorded here.' }}
+        empty={{ art: 'audit', title: 'No events yet', description: 'Every read and change appears here.',
+          action: <Button variant="default" onClick={() => go('search')}>Open Playground</Button> }}
         toolbar={
           <>
             <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time range" w={150} data={RANGES} />

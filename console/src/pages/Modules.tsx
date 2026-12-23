@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Code, Group, Select, Stack, Text, Tooltip } from '@mantine/core';
+import { Alert, Badge, Button, Code, Group, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { useState } from 'react';
 import { type Modules as View, useApi } from '../api';
-import { CopyButton, ListShell, useListing } from '../ui';
+import { CopyButton, ListShell, useGo, useListing } from '../ui';
 import { MarketRow } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { type Extra, ModuleButtons, ModuleNote, outdated, useModuleActions } from '../ui/moduleActions';
@@ -11,6 +11,7 @@ import { RestartBanner } from '../ui/restart';
 import { RANK, STATUS_FILTER, StatusChip, statusOf } from './Marketplace';
 
 export function ModulesPanel() {
+  const go = useGo();
   const view = useApi<View>('/admin/console/modules');
   const actions = useModuleActions(view.reload);
   const [status, setStatus] = useState('all');
@@ -63,7 +64,8 @@ export function ModulesPanel() {
       )}
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search modules"
-        empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.' }}
+        empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.',
+          action: <Button variant="default" onClick={() => go('marketplace')}>Open plugins</Button> }}
         toolbar={<Select value={status} onChange={(v) => v && setStatus(v)} aria-label="Status" w={190} data={STATUS_FILTER} />}>
         <div className="mlist">
           {list.filtered.map((x) => (

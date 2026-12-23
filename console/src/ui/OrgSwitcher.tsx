@@ -1,12 +1,45 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The organization in the top bar: the one you work inside, the ones you may switch to, and which is the default.
 import { Badge, Group, Menu, UnstyledButton } from '@mantine/core';
-import { api, chosenOrg, session, useApi } from '../api';
+import { api, chosenOrg, session, switchTo, useApi } from '../api';
 import { CheckBold, ChevronDown } from '../icons';
 import { notify } from '../ui';
 import { type Orgs, ORGS_PATH, treeOf } from './OrgDialog';
 
 export function OrgSwitcher() {
+  const held = session.memberships();
+  if (held.length > 0) return <Memberships />;
+  return <AdminSwitcher />;
+}
+
+// A person's organizations: their own tenant's and the ones they joined; choosing one reissues the session there
+function Memberships() {
+  const held = session.memberships();
+  const current = held.find((m) => m.org_id === session.claims().org) ?? held[0];
+  if (held.length < 2) return null;
+  return (
+    <Menu position="bottom-end" width={280} withinPortal>
+      <Menu.Target>
+        <UnstyledButton className="org-switch" aria-label={`Organization: ${current.name}`}>
+          <span className="org-switch-label">Organization</span>
+          <span className="org-switch-value">{current.name}<ChevronDown size={14} aria-hidden="true" /></span>
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {held.map((m) => (
+          <Menu.Item key={m.org_id} onClick={() => m.org_id !== current.org_id && switchTo(m.org_id, m.name)}
+            rightSection={m.org_id === current.org_id ? <CheckBold size={12} /> : undefined}>
+            <Group gap={8} wrap="nowrap">
+              {m.name}<Badge variant="light" color={m.relation === 'owner' ? 'gray' : 'teal'} size="xs">{m.relation === 'owner' ? 'Owner' : 'Member'}</Badge>
+            </Group>
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+function AdminSwitcher() {
   const view = useApi<Orgs>(session.can('tokens:manage') ? ORGS_PATH : null);
   const data = view.data;
   const tenant = session.tenant();

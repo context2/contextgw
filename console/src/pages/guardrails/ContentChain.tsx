@@ -46,8 +46,8 @@ export function ContentChain({ chain, setChain, saved, dirty, about, onSaved, te
       </header>
       {chain.length === 0 ? (
         <div className="gr-body">
-          <EmptyBlock art="guardrails" title="No content guardrails"
-            description="Responses leave the gateway unchecked. Switch on secrets redaction at least, below." />
+          <EmptyBlock art="guardrails" title="No guardrails on" description="Switch on secrets redaction first."
+            action={<Button variant="default" onClick={() => setChain(['secrets-redaction'])}>Turn on redaction</Button>} />
         </div>
       ) : (
         <ol className="gr-steps">

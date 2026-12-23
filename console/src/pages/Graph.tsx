@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Chip, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { Anchor, Button, Chip, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { Search } from '../icons';
 import { useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
@@ -74,7 +74,8 @@ export default function GraphPage() {
       {view.error && <ErrorBlock error={view.error} />}
       {!g && !view.error && <Loading />}
       {g && docs.length === 0 && (
-        <EmptyBlock art="graph" title="Nothing readable" description="Add documents to a space you can read." />
+        <EmptyBlock art="graph" title="Nothing to map" description="Add documents to a space."
+          action={<Button variant="default" onClick={() => go('spaces')}>Open spaces</Button>} />
       )}
       {g && docs.length > 0 && (
         <>

@@ -106,10 +106,10 @@ function SourceLine({ type, target, note, dim, action }: { type: string; target:
   );
 }
 
-export default function SpaceForm({ id }: { id?: string }) {
+export default function SpaceForm({ id, name }: { id?: string; name?: string }) {
   const existing = useApi<SpaceDetail>(id ? `/admin/console/spaces/${encodeURIComponent(id)}` : null);
   const go = useGo();
-  const [form, setForm] = useState<SpaceConfig>(EMPTY);
+  const [form, setForm] = useState<SpaceConfig>(() => (name ? { ...EMPTY, name, space_id: slug(name) } : EMPTY));
   const [touchedId, setTouchedId] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');

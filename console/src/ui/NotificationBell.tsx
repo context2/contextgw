@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The bell in the top bar: what the console has told you lately, newest first, with a way back to the page it was about.
-import { ActionIcon, Popover, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Popover, Tooltip } from '@mantine/core';
+import { session } from '../api';
 import { useState } from 'react';
 import { Bell, BellOff, CheckBold, ChevronRight, ClearAll, ExclamationMark, InfoMark, MarkAllRead, XBold } from '../icons';
 import { type Notice, clearNotices, isToday, markAllRead, markRead, relative, useNotices } from './notices';
@@ -87,7 +88,8 @@ export function NotificationBell({ onGo }: { onGo: (page: string, id?: string) =
             <div className="empty notice-empty">
               <div className="empty-icon" aria-hidden="true"><BellOff size={26} /></div>
               <h3>{show === 'unread' ? 'All caught up' : 'No notifications yet'}</h3>
-              <p>{show === 'unread' ? 'There is nothing you have not read.' : 'Results of your actions and events from the gateway show up here.'}</p>
+              <p>{show === 'unread' ? 'Nothing left to read.' : 'Account updates appear here.'}</p>
+              {show !== 'unread' && session.can('audit:read') && <Button variant="default" size="xs" mt={8} onClick={() => onGo('audit')}>View activity</Button>}
             </div>
           )}
         </div>

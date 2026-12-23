@@ -95,7 +95,8 @@ function AgentList() {
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
           search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
-          empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they call the gateway.' }}>
+          empty={{ art: 'agents', title: 'No agents yet', description: 'Issue a token to connect one.',
+            action: <Button onClick={() => go('connect')}>Connect an agent</Button> }}>
           {layout === 'table' ? (
             <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => open(a.agent)} />
           ) : (

@@ -123,8 +123,8 @@ function ChainView({ chain, about, onManage }: { chain: string[]; about: (name: 
       </header>
       {chain.length === 0 ? (
         <div className="gr-body">
-          <EmptyBlock art="guardrails" title="No content guardrails"
-            description="Responses leave the gateway unchecked. Manage Guardrails to switch on secrets redaction at least." />
+          <EmptyBlock art="guardrails" title="No guardrails on" description="Responses leave unchecked today."
+            action={<Button variant="default" onClick={onManage}>Manage guardrails</Button>} />
         </div>
       ) : (
         <ol className="gr-steps">

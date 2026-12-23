@@ -4,9 +4,16 @@ import { consoleHref } from './ui/context';
 
 const CLAIMS = 'contextgw.console.claims';
 
-// The workspace a person's sign-in made for them: its top organization, whether they own it, and its organization cap
+// The organization a person's sign-in made for them: its top one, whether they own it, and its organization cap
 export interface Tenant { org_id: string; name: string; owner: boolean; onboarded: boolean; limit_orgs: number | null }
-interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[]; act?: { sub?: string }; jti?: string; org?: string | null; tenant?: Tenant | null }
+// An organization a person may work in: one of their own tenant's, or one they joined
+export interface Membership { org_id: string; tenant: string; name: string; relation: 'owner' | 'member'; role: string; joined_at: string | null }
+export interface Invitation { org_id: string; name: string; tenant: string | null; tenant_name: string | null; role: string; invited_by: string | null; expires_at: number }
+interface Claims {
+  sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[];
+  act?: { sub?: string }; jti?: string; org?: string | null; tenant?: Tenant | null; home?: string | null; memberships?: Membership[];
+  invitations?: number; billing_url?: string | null; sso?: boolean; uid?: string | null;
+}
 
 /** An error from the gateway, with its HTTP status and stable code (quota_exceeded, not_found, ...). */
 export class ApiError extends Error {
@@ -22,7 +29,7 @@ export const chosenOrg = {
 };
 const marked = (): Record<string, string> => { const id = chosenOrg.get(); return id ? { ...MARKER, 'X-CX-Org': id } : MARKER; };
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
-// In the demo, ?tenant shows a workspace's own view and ?tenant=new its first run; kept for the visit
+// In the demo, ?tenant shows a tenant's own view and ?tenant=new its first run; kept for the visit
 const DEMO_TENANT: '' | 'yes' | 'new' = !DEMO ? '' : (() => {
   try {
     const asked = new URLSearchParams(window.location.search).get('tenant');
@@ -40,13 +47,22 @@ const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:cre
 const PLATFORM_ONLY = ['models:edit', 'runtime:edit', 'modules:manage', 'settings:view', 'guardrails:edit', 'users:view', 'users:manage', 'quality:view', 'traces:view', 'events:view'];
 const demoClaims = (): Claims => (DEMO_TENANT ? {
   sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: 'u-3f9a1c2b7d4e',
-  tenant: { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s workspace', owner: true, onboarded: DEMO_TENANT !== 'new', limit_orgs: 3 },
+  tenant: { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s organization', owner: true, onboarded: DEMO_TENANT !== 'new', limit_orgs: 3 },
+  home: 'u-3f9a1c2b7d4e', invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Au-3f9a1c2b7d4e',
+  memberships: [
+    { org_id: 'u-3f9a1c2b7d4e', tenant: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s organization', relation: 'owner', role: 'admin', joined_at: null },
+    { org_id: 'ada-research', tenant: 'u-3f9a1c2b7d4e', name: 'Research', relation: 'owner', role: 'admin', joined_at: null },
+    { org_id: 'acme-ops', tenant: 'u-5c1d2e3f4a5b', name: 'Acme Ops', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00' },
+  ],
   permissions: DEMO_PERMISSIONS.filter((x) => !PLATFORM_ONLY.includes(x)),
 } : { sub: 'admin', role: 'admin', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS });
 
 export const session = {
   can: (permission: string) => (session.claims().permissions ?? []).includes(permission),
   tenant: (): Tenant | null => session.claims().tenant ?? null,
+  memberships: (): Membership[] => session.claims().memberships ?? [],
+  // Whether the person owns the organization they work in now, so they also manage its billing
+  owns: () => (session.claims().memberships ?? []).some((m) => m.org_id === session.claims().org && m.relation === 'owner'),
   active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,
   claims: (): Claims => (DEMO ? demoClaims() : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
   // Asks the gateway who the session cookie belongs to; the cookie itself is out of reach of scripts
@@ -87,9 +103,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, heade
   return data as T;
 }
 
-/** The signed-in person's own console calls, outside /cx/v1/admin: onboarding a workspace. */
+/** The signed-in person's own console calls, outside /cx/v1/admin: onboarding, invitations and switching. */
 export async function consoleCall<T>(path: string, body: unknown): Promise<T> {
-  if (DEMO) return body as T;
+  if (DEMO) return (path === 'switch' ? { ...(body as object), role: 'admin' } : body) as T;
   const res = await fetch(`/cx/v1/console/${path}`, { method: 'POST', headers: { ...MARKER, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) session.expired();
@@ -348,4 +364,14 @@ export interface SpaceDetail extends Versions {
     document_id: string; title: string; source: string | null; source_url: string | null; last_updated: string | null;
     read: string[]; chunks: number;
   }[];
+}
+
+/** Work inside another organization of one's own: the session is issued again for it, then the console starts over. */
+export async function switchTo(org: string, name: string) {
+  const { notify } = await import('./ui');
+  if (await notify(consoleCall('switch', { org_id: org }), `Working in ${name}`)) {
+    chosenOrg.set(null);
+    await session.load();
+    window.location.assign(window.location.pathname);
+  }
 }

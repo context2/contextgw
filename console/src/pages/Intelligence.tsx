@@ -3,7 +3,8 @@ import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Tabs, Text
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
 import { ChevronRight } from '../icons';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, Section, Summary, notify, useListing } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, Section, Summary, notify, useGo, useListing } from '../ui';
+import { DOCS_URL } from '../ui/context';
 import { StackedBars } from '../ui/charts';
 import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
@@ -66,6 +67,7 @@ const FEATURES: Record<string, string> = {
 const Rows = ({ children }: { children: ReactNode }) => <div className="table-wrap">{children}</div>;
 
 export default function IntelligencePage() {
+  const go = useGo();
   const policies = useApi<Policies>('/intelligence/policies');
   const enabled = policies.data?.enabled ?? false;
   const usage = useApi<Usage>(enabled ? '/intelligence/usage' : null);
@@ -197,7 +199,9 @@ export default function IntelligencePage() {
       </Tabs.List>
     </Tabs>
   );
-  const empty = (title: string, description: string) => <EmptyBlock art="audit" title={title} description={description} />;
+  const playground = <Button variant="default" onClick={() => go('search')}>Open Playground</Button>;
+  // copy-ok: each call below is checked on its own
+  const empty = (title: string, description: string, action: ReactNode) => <EmptyBlock art="audit" title={title} description={description} action={action} />;
 
   return (
     <Page title="Intelligence" tabs={enabled ? tabs : undefined} description={enabled
@@ -206,8 +210,8 @@ export default function IntelligencePage() {
       {policies.error && <ErrorBlock error={policies.error} />}
       {!policies.data && !policies.error && <Loading />}
       {policies.data && !enabled && (
-        <EmptyBlock art="modules" title="Intelligence is off"
-          description={<>Retrieval works the same without it. Set <code>intelligence.enabled: true</code> in values.yaml to turn on routing, classification and review.</>} />
+        <EmptyBlock art="modules" title="Intelligence is off" description="Retrieval works fine without it."
+          action={<Button variant="default" component="a" href={DOCS_URL} target="_blank" rel="noreferrer">How to turn on</Button>} />
       )}
       {enabled && usage.error && <ErrorBlock error={usage.error} />}
       {enabled && u && tab === 'overview' && (
@@ -222,7 +226,7 @@ export default function IntelligencePage() {
       {enabled && tab === 'overview' && (
         none ? (
           <Section title="Decisions" description="What the gateway decided, how sure it was, and what awaits review.">
-            {empty('No decisions yet', 'They appear here once an agent asks the gateway to route, classify or score.')}
+            {empty('No decisions yet', 'Decisions appear when agents ask.', playground)}
           </Section>
         ) : (
           <Panel title="Decisions by kind">
@@ -237,7 +241,7 @@ export default function IntelligencePage() {
           <Section title="Needs review" description="Low-confidence decisions wait here for a person to confirm.">
             {reviews.error && <ErrorBlock error={reviews.error} />}
             {!reviews.data && !reviews.error ? <Loading compact /> : waiting.length === 0
-              ? empty('Nothing is waiting', 'Decisions that fall below their threshold appear here.')
+              ? empty('Nothing to review', 'Unsure decisions wait here.', <Button variant="default" onClick={() => setTab('decisions')}>View decisions</Button>)
               : (
                 <Rows>
                   {waiting.map((r) => (
@@ -261,7 +265,7 @@ export default function IntelligencePage() {
 
       {enabled && tab === 'decisions' && (
         <ListShell state={{ loading: !decisions.data && !decisions.error, error: decisions.error ?? undefined, count: recent.length, filtered: decisionList.filtered.length }}
-          empty={{ art: 'audit', title: 'No decisions yet', description: 'Ids, scores and outcomes appear here. Questions and passages are never stored.' }}
+          empty={{ art: 'audit', title: 'No decisions yet', description: 'Decisions appear when agents ask.', action: playground }}
           toolbar={(
             <>
               <Filter label="Outcome" options={['accepted', 'review', 'fallback'].map((o) => ({ value: o, label: label(o) }))} value={outcomeFilter}
@@ -280,7 +284,7 @@ export default function IntelligencePage() {
       {enabled && tab === 'usage' && (
         <ListShell state={{ loading: !u && !usage.error, error: undefined, count: agentRows.length + kindRows.length, filtered: shownAgents.length + shownKinds.length }}
           search={find} onSearch={setFind} placeholder="Search agents and decisions"
-          empty={{ art: 'agents', title: 'No usage yet', description: 'Decisions, tokens and cost are counted per agent and per decision once agents start asking.' }}
+          empty={{ art: 'agents', title: 'No usage yet', description: 'Counted once agents start asking.', action: playground }}
           toolbar={(
             <>
               <Filter label="Agent" options={agentRows.map(([name]) => name).sort()} value={agentFilter} onChange={setAgentFilter} />

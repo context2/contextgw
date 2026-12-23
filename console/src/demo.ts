@@ -311,7 +311,7 @@ const ROUTES: [string, RegExp, Handler][] = [
       chunks: d.sections.map((h, i) => ({ chunk_id: `${d.document_id}:${i}`, heading_path: [d.title, h], characters: 640 + i * 90, text: `What to know about ${h.toLowerCase()}.` })) };
   }],
   ['GET', /^\/admin\/console\/connector-types$/, () => ({ types: [
-    { type: 'linear', category: 'Tickets and tasks', label: 'Linear', description: 'Issues of a workspace or team.', fields: [{ key: 'token', label: 'API key', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'team', label: 'Team ID', kind: 'text', placeholder: '', optional: true }] },
+    { type: 'linear', category: 'Tickets and tasks', label: 'Linear', description: 'Issues of a Linear team.', fields: [{ key: 'token', label: 'API key', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'team', label: 'Team ID', kind: 'text', placeholder: '', optional: true }] },
     { type: 'asana', category: 'Tickets and tasks', label: 'Asana', description: 'Tasks of projects.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'projects', label: 'Project IDs, comma separated', kind: 'list', placeholder: '1201, 1202', optional: true }] },
     { type: 'dropbox', category: 'Files and storage', label: 'Dropbox', description: 'Files in a folder.', fields: [{ key: 'token', label: 'Access token', kind: 'secret', placeholder: 'env:NAME', optional: false }] },
     { type: 'discord', category: 'Chat, forums and mail', label: 'Discord', description: 'Channel messages, one document per day.', fields: [{ key: 'token', label: 'Bot token', kind: 'secret', placeholder: 'env:NAME', optional: false }, { key: 'channels', label: 'Channel IDs, comma separated', kind: 'list', placeholder: '1100', optional: false }] },
@@ -350,6 +350,19 @@ const ROUTES: [string, RegExp, Handler][] = [
       ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
     ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
   ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [{ email: 'linus@example.com', org: 'ada-research', role: 'developer', invited_by: 'ada@example.com', created_at: 1766480000, expires_at: Math.floor(Date.now() / 1000) + 12 * 86400 }] : [] })],
+  ['GET', /^\/admin\/console\/orgs\/([^/]+)\/members$/, () => ({ members: [
+    { uid: 'u_a1', email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin', relation: 'owner', joined_at: null },
+    { uid: 'u_l2', email: 'linus@example.com', name: 'Linus Perera', role: 'developer', relation: 'member', joined_at: '2026-12-20T10:00:00+00:00' }] })],
+  ['GET', /^\/admin\/console\/orgs\/([^/]+)$/, (_, m) => {
+    const id = decodeURIComponent(m[1]);
+    const view = demoTenant() ? TENANT_ORGS() : null;
+    const org = view ? view.tree.find((o) => o.org_id === id) ?? view.tree[0]
+      : { org_id: id, name: id === 'acme' ? 'Acme' : id, description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Pro' } };
+    return { ...org, document_count: 140, gauges: { spaces: org.spaces, documents: 140, tokens: 2 }, today: { searches: 12, requests: 80 },
+      limits: { spaces: 3, documents: 2000, tokens: 10, searches_per_day: 2000 }, billing: { status: 'none' }, main: org.parent === null,
+      tenant: view ? 'u-3f9a1c2b7d4e' : org.org_id, children: [] };
+  }],
+  ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? [{ org_id: 'acme-ops', name: 'Acme Ops', tenant: 'u-5c1d2e3f4a5b', tenant_name: 'Acme', role: 'member', invited_by: 'grace@acme.example', expires_at: Math.floor(Date.now() / 1000) + 10 * 86400 }] : [] })],
   ['GET', /^\/admin\/console\/orgs$/, () => demoTenant() ? TENANT_ORGS() : ({ current: 'root', default: 'root', managed: false, control_plane: null, platform: true, orgs: [
     { org_id: 'root', name: 'Root', description: '', parent: null, status: 'active', managed: false, declared: true, spaces: 3, children: [], plan: {} },
     { org_id: 'acme', name: 'Acme', description: 'Customer', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Pro' } },
@@ -402,10 +415,10 @@ const ROUTES: [string, RegExp, Handler][] = [
   }],
 ];
 
-// A workspace's own view: its top organization and one inside it, of the three its plan allows
+// A tenant's own view: its main organization and one inside it, of the three its plan allows
 const TENANT_ORGS = () => {
   const plan = { id: 'free', name: 'Free' };
-  const top = { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s workspace', description: '', parent: null, status: 'active', managed: true, declared: false, spaces: 1, children: ['ada-research'], plan, depth: 0 };
+  const top = { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s organization', description: '', parent: null, status: 'active', managed: true, declared: false, spaces: 1, children: ['ada-research'], plan, depth: 0 };
   const inner = demoTenant() === 'new' ? [] : [{ org_id: 'ada-research', name: 'Research', description: 'The lab', parent: top.org_id, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan, depth: 1 }];
   return { current: top.org_id, default: 'root', managed: true, control_plane: 'Control plane', platform: false, editable: true,
     orgs: [top], tree: [top, ...inner], limit: { orgs: 3, used: 1 + inner.length, plan: 'Free' } };

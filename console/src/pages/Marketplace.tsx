@@ -137,7 +137,8 @@ export default function Marketplace({ id }: { id?: string }) {
     <Page title="Plugins" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search plugins"
-        empty={{ art: 'marketplace', title: 'No plugins', description: 'The gateway reports no plugins.' }}
+        empty={{ art: 'marketplace', title: 'No plugins yet', description: 'The gateway reports none.',
+          action: <Button variant="default" onClick={view.reload}>Refresh</Button> }}
         toolbar={
           <>
             <Select value={category} onChange={(v) => { if (v) { setCategory(v); list.setPage(1); } }} aria-label="Category" w={170}

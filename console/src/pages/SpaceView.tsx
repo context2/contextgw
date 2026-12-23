@@ -3,7 +3,7 @@ import {
   ActionIcon, Alert, Badge, Button, Card, Group, Menu, Select, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip,
 } from '@mantine/core';
 import {
-  Camera, ChevronDown, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash,
+  Camera, ChevronDown, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash, Upload,
 } from '../icons';
 import SpaceGuardrails from './SpaceGuardrails';
 import { type ReactNode, useState } from 'react';
@@ -24,10 +24,10 @@ import { Loading } from '../ui/Loading';
 
 type Doc = SpaceDetail['documents'][number];
 
-export default function SpaceView({ id }: { id: string }) {
+export default function SpaceView({ id, tab: opened }: { id: string; tab?: string }) {
   const view = useApi<SpaceDetail>(`/admin/console/spaces/${encodeURIComponent(id)}`);
   const go = useGo();
-  const [tab, setTab] = useState('documents');
+  const [tab, setTab] = useState(opened || 'documents');
   const space = view.data;
   const syncing = !!space && !space.last_sync;
   useLive(view.refresh);
@@ -125,7 +125,7 @@ export default function SpaceView({ id }: { id: string }) {
               ['Managed by', space.managed === 'console' ? 'Console' : 'values.yaml'],
             ]} />
           )}
-          {tab === 'documents' && <Documents space={space} />}
+          {tab === 'documents' && <Documents space={space} onFiles={() => setTab('files')} />}
           {tab === 'files' && <SpaceFiles space={space} onConnect={connectUploads} />}
           {tab === 'sources' && <Sources space={space} onChange={view.refresh} onReset={reset} />}
           {tab === 'guardrails' && <SpaceGuardrails space={space} onSaved={view.refresh} />}
@@ -143,7 +143,7 @@ export default function SpaceView({ id }: { id: string }) {
   );
 }
 
-function Documents({ space }: { space: SpaceDetail }) {
+function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void }) {
   const go = useGo();
   const [source, setSource] = useState('all');
   const sources = [...new Set(space.documents.map((d) => d.source ?? 'unknown'))].sort();
@@ -182,8 +182,8 @@ function Documents({ space }: { space: SpaceDetail }) {
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
       search={list.search} onSearch={list.setSearch} placeholder="Search documents"
-      empty={{ art: 'documents', title: 'No documents yet',
-        description: 'Upload files or add a connector. Documents appear here once indexed.' }}
+      empty={{ art: 'documents', title: 'No documents yet', description: 'Upload files or add connectors.',
+        action: <Button leftSection={<Upload size={14} />} onClick={onFiles}>Upload files</Button> }}
       toolbar={sources.length > 1 && (
         <Select value={source} onChange={(v) => v && setSource(v)} aria-label="Source" w={180}
           data={[{ value: 'all', label: 'All sources' }, ...sources.map((s) => ({ value: s, label: s }))]} />
@@ -206,7 +206,8 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
       description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
       actions={space.pinned && <Button onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
       {list.length === 0 ? (
-        <EmptyBlock art="versions" title="No versions yet" description="The next sync that changes this space creates one." />
+        <EmptyBlock art="versions" title="No versions yet" description="The next sync makes one."
+          action={<Button variant="default" onClick={async () => { await notify(api('/admin/console/sync', 'POST', { space_id: space.space_id }), 'Syncing in the background'); onChange(); }}>Sync now</Button>} />
       ) : (
         <div className="table-wrap">
           {list.map((v) => {
@@ -284,8 +285,8 @@ function Sources({ space, onChange, onReset }: {
         )}
         {failed.length > 0 && <Alert color="red" variant="light">The last sync could not read {failed.join(', ')}.</Alert>}
         {total === 0 && space.inherited_sources.length === 0 ? (adding ? null : (
-          <EmptyBlock art="connectors" title="No connectors"
-            description="Sync from GitHub, Confluence or any JSON API. To add your own files, use Files."
+          <EmptyBlock art="connectors" title="No connectors yet"
+            description="Sync from GitHub or Confluence."
             action={<Button leftSection={<Plus size={13} />} onClick={() => setAdding(true)}>Add connector</Button>} />
         )) : (
           <div className="table-wrap">
