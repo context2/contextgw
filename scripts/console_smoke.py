@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
 PAGES = ["overview", "spaces", "graph", "connect", "agents", "apps", "search", "guardrails", "guardrails/manage",
          "access", "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
-         "orgs/acme"]
+         "account?tab=access", "account?tab=security", "orgs/acme", "orgs/acme?tab=members"]
 TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "connect", "search",
-                "account"]  # an owner's pages
+                "account", "account?tab=organizations", "account?tab=security"]  # an owner's pages
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}
 
 # An element past the right edge that no scrolling ancestor contains makes the page scroll sideways
@@ -34,6 +34,26 @@ OVERFLOW = """() => {
   }).slice(0, 3).map((el) => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]);
 }"""
 
+# The content panel fills the window under the top bar and scrolls by itself, so no band shows under it
+FRAME = """() => {
+  const main = document.querySelector('.main');
+  if (!main) return [];
+  const out = [];
+  if (document.scrollingElement.scrollHeight > window.innerHeight + 1) out.push('the document scrolls past the window');
+  const gap = window.innerHeight - main.getBoundingClientRect().bottom;
+  if (Math.abs(gap) > 1) out.push(`the content panel ends ${Math.round(gap)}px from the window's bottom`);
+  main.scrollTop = main.scrollHeight;
+  const page = main.querySelector('.page');
+  const cut = page && page.getBoundingClientRect().bottom > main.getBoundingClientRect().bottom + 1;
+  if (cut) out.push('the last card is cut off');
+  main.scrollTop = 0;
+  return out;
+}"""
+
+# The tab a ?tab= address names is the one open
+TAB = """(value) => [...document.querySelectorAll('[role=tab][aria-selected=true]')]
+  .some((t) => t.id.endsWith('-tab-' + value))"""
+
 AXE_RUN = """() => axe.run({ runOnly: ['wcag2a', 'wcag2aa'] }).then((r) => r.violations
   .filter((v) => v.impact === 'critical' || v.impact === 'serious')
   .map((v) => ({ id: v.id, n: v.nodes.length, first: v.nodes[0].target.join(' ') })))"""
@@ -41,12 +61,15 @@ AXE_RUN = """() => axe.run({ runOnly: ['wcag2a', 'wcag2aa'] }).then((r) => r.vio
 
 def check_page(page, base: str, name: str, where: str, axe: bool, found: list[str], query: str = "") -> list[str]:
     found.clear()
-    page.goto(base + name + query)
+    page.goto(base + name + (query.replace("?", "&", 1) if "?" in name else query))
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1500)
     problems = [f"{where}: {f}" for f in dict.fromkeys(found)]
     if wide := page.evaluate(OVERFLOW):
         problems.append(f"{where}: content past the right edge: {', '.join(wide)}")
+    problems += [f"{where}: {f}" for f in page.evaluate(FRAME)]
+    if "tab=" in name and not page.evaluate(TAB, name.split("tab=", 1)[1]):
+        problems.append(f"{where}: the tab in the address is not the open one")
     if axe:
         page.add_script_tag(path=str(AXE))
         found_axe = page.evaluate(AXE_RUN)
@@ -84,7 +107,8 @@ def main() -> int:
                     query = ("?tenant=new" if name == "onboarding" else "?tenant") if args.tenant else ""
                     problems += check_page(page, base, name, where, not args.no_axe and scheme == "light", found, query)
                     if shots:
-                        page.screenshot(path=str(shots / f"{name}-{size}-{scheme}.png"), full_page=phone)
+                        shot = name.replace("/", "-").replace("?", "-")
+                        page.screenshot(path=str(shots / f"{shot}-{size}-{scheme}.png"), full_page=phone)
                 context.close()
         browser.close()
     print(json.dumps(problems, indent=2) if problems else "console smoke: no problems")

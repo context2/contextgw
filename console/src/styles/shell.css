@@ -1,9 +1,11 @@
 /* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* The shell, the sidebar and the page frame */
-/* Shell: near-black frame, content on a panel with a rounded top-left corner */
-.shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: var(--nav-bg); }
+/* Shell: pinned to the viewport so the document never scrolls; content sits on a rounded panel */
+.shell { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--nav-bg); }
 .body { flex: 1; min-height: 0; display: flex; }
-.main { flex: 1; min-width: 0; overflow-y: auto; background: var(--app-surface); border-top-left-radius: 20px;
+/* The one scroller: positioned, so hidden labels deep in a table stay inside it instead of stretching the document */
+.main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--app-surface); border-top-left-radius: 20px;
   border-top: 1px solid var(--app-border); border-left: 1px solid var(--app-border); }
 
 .topbar { position: relative; height: var(--app-topbar); flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 14px; color: var(--nav-text); }
@@ -52,8 +54,8 @@
 .topbar .rail-toggle { margin-right: 2px; }
 
 /* Page */
-.page { max-width: var(--app-content); margin: 0 auto; padding: 44px 56px 80px; }
-@media (max-width: 700px) { .page { padding: 24px 16px 56px; } }
+.page { max-width: var(--app-content); margin: 0 auto; padding: 44px 56px calc(80px + env(safe-area-inset-bottom)); }
+@media (max-width: 700px) { .page { padding: 24px 16px calc(56px + env(safe-area-inset-bottom)); } }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 36px; }
 .page-head h1 { margin: 0; font-size: 34px; font-weight: 500; line-height: 1.1; color: var(--app-title); letter-spacing: -0.035em; }
 .page-head p { margin: 10px 0 0; color: var(--app-muted); font-size: 15px; line-height: 1.55; max-width: 660px; }
