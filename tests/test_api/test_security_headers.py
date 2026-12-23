@@ -48,3 +48,13 @@ def test_strict_transport_security_only_where_the_request_came_over_https():
     assert "strict-transport-security" not in client().get("/cx/v1/data").headers
     secure = client().get("/cx/v1/data", headers={"X-Forwarded-Proto": "https"})
     assert secure.headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_connect_src_has_the_issuer_when_sso_is_set(cfg):
+    from dataclasses import replace
+
+    from contextgw.extensions.console import console_csp
+    with_sso = console_csp(replace(cfg, sso={"issuer": "https://thunder.example.com/oauth2", "client_id": "c"}))
+    assert "connect-src 'self' https://thunder.example.com;" in with_sso and "frame-ancestors 'none'" in with_sso
+    assert console_csp(replace(cfg, sso=None)) == CONSOLE_CSP
+    assert console_csp(replace(cfg, sso={"issuer": "javascript:alert(1)"})) == CONSOLE_CSP

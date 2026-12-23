@@ -13,7 +13,7 @@ ROOT = "root"  # the organization every space and token belongs to unless it nam
 
 STATUS = {"invalid_request": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
           "rate_limited": 429, "internal": 500, "unavailable": 503, "quota_exceeded": 429, "plan_required": 402,
-          "org_suspended": 403}
+          "org_suspended": 403, "conflict": 409}
 
 
 def request_id() -> str:
@@ -53,11 +53,13 @@ class Org:
     owner: str = ""  # the person whose sign-in made this tenant's top organization: their users-table key
     created_at: str = ""  # when it was made, ISO 8601 UTC; empty for one made before this was kept
     origin: str = ""  # signup | console | control | config: what made it
+    billing: dict = field(default_factory=dict)  # its subscription as the control plane last pushed it
 
     def as_dict(self) -> dict:
         return {"org_id": self.org_id, "name": self.name or self.org_id, "description": self.description,
                 "parent": self.parent, "logo_url": self.logo_url, "status": self.status, "managed": self.managed,
-                "plan": self.plan, "owner": self.owner, "created_at": self.created_at, "origin": self.origin}
+                "plan": self.plan, "owner": self.owner, "created_at": self.created_at, "origin": self.origin,
+                "billing": self.billing}
 
 
 def lineage(orgs: dict[str, Org], org_id: str) -> list[str] | None:

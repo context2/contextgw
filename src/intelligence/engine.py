@@ -52,6 +52,9 @@ class Engine:
         self.cfg = cfg
         self.enabled = bool(cfg.intelligence_enabled)
         self.hide: Callable[[], bool] = lambda: False  # true when managed: callers never see the model
+        self.allows: Callable[[Principal, str], str | None] = lambda p, feature: None  # a plan that refuses: its name
+        self.org_of: Callable[[Principal], str | None] = lambda p: None  # where a decision's caller belongs
+        self.spent: Callable[[str | None, int], None] = lambda org, tokens: None  # provider tokens, metered per org
         self.store = store or DecisionStore.open(cfg)
         self.provider = provider
         self.rules = RulesProvider()
@@ -78,14 +81,17 @@ class Engine:
 
     # Gates
 
-    def require(self, feature: str) -> None:
+    def require(self, feature: str, p: Principal | None = None) -> None:
         if not self.enabled:
             raise ContextgwError("invalid_request", "intelligence is not enabled: set intelligence.enabled")
         if not self.features.get(feature):
             raise ContextgwError("invalid_request", f"the {feature} feature is off: set intelligence.features")
+        if p is not None and (plan := self.allows(p, feature)):
+            raise ContextgwError("plan_required", f"the {plan} plan does not include {feature}")
 
-    def on(self, feature: str) -> bool:
-        return self.enabled and self.features.get(feature, False)
+    def on(self, feature: str, p: Principal | None = None) -> bool:
+        """Whether a feature runs: on for the gateway and, for a caller, allowed by its organization's plan."""
+        return self.enabled and bool(self.features.get(feature, False)) and (p is None or not self.allows(p, feature))
 
     def policies(self, version: str | None = None) -> tuple[str, dict[str, pol.Policy]]:
         versions = self.store.policy_versions()
@@ -125,13 +131,15 @@ class Engine:
         """Record a decision, without any content, and return it in the stable response shape."""
         decision = {
             "decision_id": f"dec_{uuid4().hex[:12]}", "decision_type": kind, "at": datetime.now(UTC).strftime(ISO),
-            "agent": p.agent, "user": p.user, "space": space, "provider": run.result.provider,
+            "agent": p.agent, "user": p.user, "org": self.org_of(p), "space": space, "provider": run.result.provider,
             "model": run.result.model, "fallback": run.result.fallback, "cache_hit": run.cache_hit,
             "error": run.error, "tokens": run.result.tokens, "latency_ms": round(run.latency_ms, 1),
             "subjects": list(subjects)[:self.limit],
             "result": {"selected": selected, "confidence": None if confidence is None else round(confidence, 4)},
             "policy": {"version": run.version, "threshold": run.policy.threshold, "outcome": outcome}}
         self.store.record(decision)
+        if run.result.tokens and not run.cache_hit:
+            self.spent(decision["org"], int(run.result.tokens))
         shown = not self.hide()
         body = {k: decision[k] for k in ("decision_id", "decision_type", *(("provider",) if shown else ()))}
         body["result"] = {**decision["result"], **(extra or {})}
@@ -180,7 +188,7 @@ class Engine:
     def classify_document(self, p: Principal, space_id: str, spaces: dict[str, str], document_id: str,
                           title: str | None, text: str, signals: dict[str, float] | None = None) -> dict:
         """Suggest a category, a space and metadata for a document; nothing is moved or published by it."""
-        self.require("document_classification")
+        self.require("document_classification", p)
         snippet = text[:self.cfg.intelligence_snippet_chars]
         kinds = dict(self.cfg.intelligence_categories)
         none, sharp = self.cfg.intelligence_rules_none_weight, self.cfg.intelligence_rules_sharpness
@@ -237,7 +245,7 @@ class Engine:
     def score(self, p: Principal, query: str, candidates: list[dict], space: str | None = None,
               feature: str = "retrieval_scoring", preferences: list[str] = ()) -> dict:
         """Rate how directly each authorized passage answers the query; weak ones are dropped by the policy."""
-        self.require(feature)
+        self.require(feature, p)
         batch = candidates[:self.limit]
         cap = self.cfg.intelligence_snippet_chars
         ask = "Does the passage `state.passages[%d]` directly answer `state.query`?"
@@ -259,7 +267,7 @@ class Engine:
 
     def evaluate(self, p: Principal, query: str, passages: list[dict], space: str | None = None) -> dict:
         """Whether the passages hold enough consistent evidence to answer; a signal, not proof of truth."""
-        self.require("evidence_validation")
+        self.require("evidence_validation", p)
         batch = passages[:self.limit]
         texts = [c["text"] for c in batch]
         cap = self.cfg.intelligence_snippet_chars
@@ -299,7 +307,7 @@ class Engine:
         return sorted({s for _, s in seen})
 
     def assess(self, p: Principal, text: str, spaces: list[str] = ()) -> dict:
-        self.require("security_assessment")
+        self.require("security_assessment", p)
         cap = self.cfg.intelligence_snippet_chars
         hi, mid, lo = self.cfg.intelligence_risk_scores
         broad = hi if h.INJECTION.search(text) else mid if h.BREADTH.search(text) else lo
@@ -328,7 +336,7 @@ class Engine:
     # Lifecycle: recommendations only; archiving stays a separate, approved operation
 
     def lifecycle(self, p: Principal, documents: list[dict]) -> dict:
-        self.require("lifecycle")
+        self.require("lifecycle", p)
         cfg = self.cfg
         now = datetime.now(UTC)
         size, keep = cfg.intelligence_shingle_words, cfg.intelligence_fingerprint_size
@@ -380,7 +388,11 @@ class Engine:
         base = {k: v.as_dict() for k, v in current.items()}
         changed = pol.parse({pol.name_of(k): {**base.get(pol.name_of(k), {}), **(v or {})}
                              for k, v in raw.items()})
-        return self.store.add_policy_version(base | {k: v.as_dict() for k, v in changed.items()}, by)
+        merged = base | {k: v.as_dict() for k, v in changed.items()}
+        versions = self.store.policy_versions()
+        if versions and merged == base:
+            return versions[-1]  # the same policies again make no new version
+        return self.store.add_policy_version(merged, by)
 
     def discovery(self, agent: str) -> dict:
         """How an agent finds content: its saved setting over the configured defaults."""

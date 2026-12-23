@@ -27,6 +27,16 @@ REFRESH_SECONDS = 30  # how stale another replica's organizations may be here
 TENANT_PREFIX = "u-"  # a tenant's top organization: this and 12 hex characters of its owner's key
 
 
+def invite_key(email: str, org_id: str) -> str:
+    return f"{email.lower()}|{org_id}"
+
+
+def verified_email(record: dict | None) -> str | None:
+    """A person's email only when the provider vouched for it at their last sign-in."""
+    email = (record or {}).get("email")
+    return email.lower() if email and (record or {}).get("subject") == email else None
+
+
 def counter_of(operation: str) -> str | None:
     """The usage counter an operation adds to, if it is one that is metered beyond the request count."""
     return next((name for name, ops in TENANCY_COUNTERS.items() if operation.startswith(ops)), None)
@@ -94,8 +104,8 @@ class Tenancy:
         """Whether a control plane is connected: plans are enforced, usage is metered, a missing org claim is root."""
         return bool(self.connection.get("connected"))
 
-    def connect(self, name: str, console_url: str | None) -> dict:
-        self.connection = {"connected": True, "name": name, "console_url": console_url,
+    def connect(self, name: str, console_url: str | None, gateway: str | None = None) -> dict:
+        self.connection = {"connected": True, "name": name, "console_url": console_url, "gateway": gateway,
                            "since": datetime.now(UTC).isoformat(timespec="seconds")}
         self.keys.put("CONTROL", {"connection": self.connection})
         return self.connection
@@ -175,9 +185,59 @@ class Tenancy:
                     raise ContextgwError("invalid_request", f"organization '{org_id}' belongs to someone else")
                 return existing
             first = (person.get("name") or "").split(" ")[0] or (person.get("email") or "").split("@")[0]
-            name = f"{first[:60]}'s workspace" if first else "My workspace"
+            name = f"{first[:60]}'s organization" if first else "My organization"
             return self.put(Org(org_id, name, plan=plan, owner=uid, origin="signup",
                                 created_at=datetime.now(UTC).isoformat(timespec="seconds")))
+
+    def home_of(self, uid: str) -> str | None:
+        """The top organization a person's own sign-in made, when it is still here."""
+        org = self.cfg.orgs.get(TENANT_PREFIX + uid[2:14]) if uid.startswith("u_") else None
+        return org.org_id if org is not None and org.parent is None and org.owner == uid else None
+
+    def memberships(self, uid: str, members: dict[str, dict] | None = None) -> list[dict]:
+        """Where a person may work: every organization of their own tenant, then each one they joined."""
+        from contextgw.providers.users import table  # imported late: the users tables live with the providers
+
+        out: list[dict] = []
+        if home := self.home_of(uid):
+            for oid in [home, *sorted(self.descendants(home))]:
+                org = self.cfg.orgs[oid]
+                out.append({"org_id": oid, "tenant": home, "name": org.name or oid, "relation": "owner",
+                            "role": "admin", "joined_at": org.created_at or None})
+        held = {m["org_id"] for m in out}
+        rows = members if members is not None else table(self.cfg, "members").all()
+        for row in sorted(rows.values(), key=lambda r: str(r.get("joined_at") or "")):
+            oid = row.get("org")
+            if row.get("uid") != uid or oid in held or oid not in self.cfg.orgs or not (top := self.tenant_of(oid)):
+                continue
+            held.add(oid)
+            out.append({"org_id": oid, "tenant": top, "name": self.cfg.orgs[oid].name or oid, "relation": "member",
+                        "role": row.get("role") or "member", "joined_at": row.get("joined_at")})
+        return out
+
+    def invites(self) -> dict[str, dict]:
+        """Every invite by `email|org`; one saved before 0.13 under the email alone reads as the same key."""
+        from contextgw.providers.users import table  # imported late: the users tables live with the providers
+
+        out: dict[str, dict] = {}
+        for key, entry in table(self.cfg, "invites").all().items():
+            email, _, org = key.rpartition("|") if "|" in key else (key, "", entry.get("org") or "")
+            if org:
+                out[invite_key(email, org)] = {**entry, "email": email.lower(), "org": org, "key": key}
+        return out
+
+    def invitations(self, email: str | None) -> list[dict]:
+        """The invites still waiting for this email, with the organizations and tenants they name."""
+        out = []
+        for entry in self.invites().values() if email else ():
+            org = self.cfg.orgs.get(entry["org"])
+            if entry["email"] != email or entry.get("expires_at", 0) <= time.time() or org is None:
+                continue
+            top = self.tenant_of(org.org_id)
+            out.append({"org_id": org.org_id, "name": org.name or org.org_id, "tenant": top,
+                        "tenant_name": (self.cfg.orgs[top].name or top) if top else None, "role": entry.get("role"),
+                        "invited_by": entry.get("invited_by"), "expires_at": entry.get("expires_at")})
+        return sorted(out, key=lambda i: i["org_id"])
 
     def switch(self, p: Principal, chosen: str) -> str | None:
         """The organization an admin bound to its own may work inside instead: one it reaches, else none."""

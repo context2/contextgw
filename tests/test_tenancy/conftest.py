@@ -31,6 +31,10 @@ PLAIN_ADMIN = person("ops-bot", None, "admin")
 
 @pytest.fixture
 def tcfg(cfg):
+    return customers(cfg)
+
+
+def customers(cfg):
     """The sample gateway with three customers: acme (and acme-eu inside it) and globex, a space each."""
     orgs = {**cfg.orgs, "acme": Org("acme", "Acme"), "acme-eu": Org("acme-eu", "Acme EU", parent="acme"),
             "globex": Org("globex", "Globex")}

@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Organizations in the console: a tree of them, each owning spaces, tokens and agents; a control plane's are fixed."""
 import time
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -8,12 +9,13 @@ from typing import Annotated, Literal
 from pydantic import StringConstraints
 
 from contextgw.api.v1 import schemas as rq
-from contextgw.core.config import ORG_ID, TENANCY_PLANS
+from contextgw.core.config import ORG_ID, TENANCY_PLANS, TENANCY_STARTER
 from contextgw.core.model import ROOT, ContextgwError, Org
+from contextgw.extensions import console_members as members
 from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
 
-INVITE_DAYS = 14  # how long an invite waits for the person's first sign-in
+INVITE_DAYS = 14  # how long an invite waits for the person to accept it
 
 OrgId = Annotated[str, StringConstraints(pattern=ORG_ID)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
@@ -35,18 +37,29 @@ class OrgRef(rq.Request):
 class OrgInvite(rq.Request):
     email: Email
     org_id: OrgId
-    role: Literal["developer", "member"] = "member"
+    role: Literal["admin", "developer", "member"] = "member"
 
 
 class InviteRef(rq.Request):
     email: Email
+    org_id: OrgId | None = None  # none withdraws every invite of this email the caller manages
+
+
+def starter(ctx: Context) -> dict:
+    """The plan a new organization starts on: the tenants' starter plan, Free unless identity.sso names another."""
+    from contextgw.tenancy.control import plan_checked  # imported late: it needs the API schemas
+
+    found = (ctx.cfg.sso or {}).get("tenants")
+    plan = found.get("plan") if isinstance(found, dict) else None
+    return deepcopy(plan_checked(plan or TENANCY_STARTER))
 
 
 def _listed(ctx: Context, org: Org) -> dict:
     spaces = sum(s.org == org.org_id for s in ctx.cfg.spaces.values())
-    plan = ctx.tenancy.plan_of(org.org_id) or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # its own or inherited
+    plan = ctx.tenancy.plan_of(org.org_id) or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # own, else a parent's
     plan = {k: v for k, v in plan.items() if k != "models"}  # the models a plan names are the operator's
-    return {**org.as_dict(), "plan": plan, "spaces": spaces, "declared": org.org_id in ctx.tenancy.declared,
+    return {**org.as_dict(), "plan": plan, "spaces": spaces, "documents": ctx.documents_of(org.org_id),
+            "declared": org.org_id in ctx.tenancy.declared,
             "children": sorted(o.org_id for o in ctx.cfg.orgs.values() if o.parent == org.org_id)}
 
 
@@ -151,7 +164,10 @@ def console_save_org(ctx: Context, p, req: OrgSave) -> dict:
         return {"org_id": req.org_id, "created": False}
     if parent is not None and (top := ctx.tenancy.tenant_of(parent)):
         ctx.tenancy.within(p, "orgs", lambda: ctx.tenancy.tenant_size(top), org_id=top)
+    top = ctx.tenancy.tenant_of(parent) if parent is not None else None
+    own = ctx.tenancy.managed or bool(top and ctx.tenancy.owned(top))  # a tenant's new one has its own plan, Free
     ctx.tenancy.put(Org(req.org_id, req.name, req.description, parent, req.logo_url, req.status, origin="console",
+                        plan=starter(ctx) if own else {},
                         created_at=datetime.now(UTC).isoformat(timespec="seconds")))
     return {"org_id": req.org_id, "created": True}
 
@@ -180,23 +196,26 @@ def _invitable(ctx: Context, p, org_id: str) -> None:
 
 def _reached_invites(ctx: Context, p) -> dict[str, dict]:
     reach = ctx.tenancy.reach(p, True)
-    return {email: i for email, i in table(ctx.cfg, "invites").all().items()
-            if reach is None or i.get("org") in reach}
+    return {k: i for k, i in members.invites(ctx).items() if reach is None or i.get("org") in reach}
 
 
 @operation(OrgInvite)
 def console_invite(ctx: Context, p, req: OrgInvite) -> dict:
-    """Invite a person into an organization: at their first sign-in they join it with this role."""
+    """Invite a person into an organization: they join it with this role once they accept."""
     ctx.require_admin(p)
     _invitable(ctx, p, req.org_id)
     email, now = req.email.lower(), int(time.time())
-    held = table(ctx.cfg, "invites").get(email)
-    reach = ctx.tenancy.reach(p, True)
-    if held and held.get("expires_at", 0) > now and reach is not None and held.get("org") not in reach:
-        raise ContextgwError("invalid_request", "this person has an invite already")  # never another tenant's
+    held = members.invites(ctx).get(members.invite_key(email, req.org_id))
+    if held and members.waiting(held):
+        raise ContextgwError("conflict", "this person has an invite to this organization already")
+    people = table(ctx.cfg, "users").all()
+    joined = {uid for uid, u in people.items() if members.verified_email(u) == email}
+    if any(m["uid"] in joined for m in members.org_members(ctx, req.org_id)):
+        raise ContextgwError("conflict", "this person is a member of this organization already")
+    members.rewrite_legacy(ctx, email)
     entry = {"org": req.org_id, "role": req.role, "invited_by": p.agent, "created_at": now,
              "expires_at": now + INVITE_DAYS * 86400}
-    table(ctx.cfg, "invites").put(email, entry)
+    table(ctx.cfg, "invites").put(members.invite_key(email, req.org_id), entry)
     return {"email": email, **entry}
 
 
@@ -204,9 +223,9 @@ def console_invite(ctx: Context, p, req: OrgInvite) -> dict:
 def console_invites(ctx: Context, p, req) -> dict:
     """The invites of the organizations the caller manages that are still waiting, newest first."""
     ctx.require_admin(p)
-    now = time.time()
-    waiting = [{"email": e, **i} for e, i in _reached_invites(ctx, p).items() if i.get("expires_at", 0) > now]
-    return {"invites": sorted(waiting, key=lambda i: i.get("created_at", 0), reverse=True)}
+    shown = [{k: v for k, v in i.items() if k != "key"} for i in _reached_invites(ctx, p).values()
+             if members.waiting(i)]
+    return {"invites": sorted(shown, key=lambda i: i.get("created_at", 0), reverse=True)}
 
 
 @operation(InviteRef)
@@ -214,7 +233,27 @@ def console_revoke_invite(ctx: Context, p, req: InviteRef) -> dict:
     """Withdraw an invite to an organization the caller manages."""
     ctx.require_admin(p)
     email = req.email.lower()
-    if email not in _reached_invites(ctx, p):
+    found = [i for i in _reached_invites(ctx, p).values()
+             if i["email"] == email and (req.org_id is None or i["org"] == req.org_id)]
+    if not found:
         raise ContextgwError("not_found", "no such invite")
-    table(ctx.cfg, "invites").take(email)
-    return {"email": email, "revoked": True}
+    for entry in found:
+        table(ctx.cfg, "invites").take(entry["key"])
+    return {"email": email, "org_id": req.org_id, "revoked": True}
+
+
+@operation(OrgRef)
+def console_org(ctx: Context, p, req: OrgRef) -> dict:
+    """One organization the caller manages: what it holds against its plan's limits, today's use and its children."""
+    from contextgw.tenancy.control import COUNTS, gauges  # imported late: it needs the API schemas
+
+    ctx.require_admin(p)
+    _invitable(ctx, p, req.org_id)
+    org = ctx.cfg.orgs[req.org_id]
+    plan = ctx.tenancy.plan_of(req.org_id)
+    top = ctx.tenancy.tenant_of(req.org_id)
+    return {**_listed(ctx, org), "gauges": gauges(ctx, req.org_id),
+            "today": {c: ctx.tenancy.meter.used(req.org_id, c) for c in COUNTS},
+            "limits": plan.get("limits") or {}, "billing": org.billing or {"status": "none"},
+            "main": org.parent is None, "tenant": top,
+            "children": [_listed(ctx, o) for o in ctx.cfg.orgs.values() if o.parent == req.org_id]}

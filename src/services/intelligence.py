@@ -18,6 +18,26 @@ class Intelligence:
         self.ctx = ctx
         self.engine = engine or Engine(ctx.cfg)
         self.insights = Insights(self.engine)
+        self.engine.allows = self.refused_by
+        self.engine.org_of = lambda p: ctx.tenancy.org_of(p)
+        self.engine.spent = self.meter
+
+    def refused_by(self, p: Principal, feature: str) -> str | None:
+        """The name of the caller's plan when it turns this feature off; none when the plan allows it."""
+        tenancy = self.ctx.tenancy
+        if not tenancy.managed:
+            return None
+        plan = tenancy.plan_of(tenancy.org_of(p))
+        features = plan.get("features") or {}
+        switches = features.get("intelligence_features") or {}
+        if features.get("intelligence") is False or switches.get(feature) is False:
+            return plan.get("name") or plan.get("id") or "current"
+        return None
+
+    def meter(self, org: str | None, tokens: int) -> None:
+        """Provider tokens a decision used, counted against the organization it was made for."""
+        if org and self.ctx.tenancy.managed:
+            self.ctx.tenancy.meter.add(org, intelligence_tokens=tokens)
 
     # Options the caller may use: always filtered before the provider sees any of them
 
@@ -92,21 +112,21 @@ class Intelligence:
     def route(self, p: Principal, req: rq.RouteRequest) -> dict:
         e = self.engine
         if req.kind == "agent":
-            e.require("agent_routing")
+            e.require("agent_routing", p)
             options, kind = self._agents(p), "agent_routing"
         elif req.kind == "tool":
-            e.require("agent_routing")
+            e.require("agent_routing", p)
             if not req.tools:
                 raise ContextgwError("invalid_request", "send the tools to choose among as `tools`")
             options, kind = dict(req.tools), "agent_routing"
         elif req.kind == "source":
-            e.require("federation")
+            e.require("federation", p)
             options, kind = self._sources(p), "source_selection"
         elif req.kind == "step":
-            e.require("agent_routing")
+            e.require("agent_routing", p)
             options, kind = self._steps(p), "agent_routing"
         else:
-            e.require("context_discovery")
+            e.require("context_discovery", p)
             options, kind = self._spaces(p), "context_routing"
         weights = self.ctx.cfg.intelligence_source_reliability if req.kind == "source" else None
         query = self._redact(req.query)
@@ -148,7 +168,7 @@ class Intelligence:
 
     def classify_ingest(self, p: Principal, req: rq.IngestRequest) -> dict | None:
         """On ingest: suggestions are recorded as metadata and in the review queue, and the space never changes."""
-        if not self.engine.on("document_classification") or req.content_type == "text/csv":
+        if not self.engine.on("document_classification", p) or req.content_type == "text/csv":
             return None
         try:
             found = self.classify(p, rq.ClassifyRequest(kind="document", text=req.content[:rq.MAX_PASSAGE] or " ",
@@ -167,11 +187,11 @@ class Intelligence:
                 **{k: got[k] for k in ("sensitivity", "suggested_trust", "team") if k in got}}
 
     def score(self, p: Principal, req: rq.ScoreRequest) -> dict:
-        self.engine.require("retrieval_scoring")
+        self.engine.require("retrieval_scoring", p)
         return self.engine.score(p, req.query, self._candidates(p, req), req.space)
 
     def evaluate(self, p: Principal, req: rq.ScoreRequest) -> dict:
-        self.engine.require("evidence_validation")
+        self.engine.require("evidence_validation", p)
         return self.engine.evaluate(p, req.query, self._candidates(p, req), req.space)
 
     def risk(self, p: Principal, req: rq.RiskRequest) -> dict:
@@ -180,7 +200,7 @@ class Intelligence:
     def discover(self, p: Principal, req: rq.DiscoverRequest) -> dict:
         """Choose the spaces for a query, search only those the caller may read, then check what came back."""
         e = self.engine
-        e.require("context_discovery")
+        e.require("context_discovery", p)
         routed = self.route(p, rq.RouteRequest(query=req.query))
         out = {"routing": {k: routed[k] for k in ("selected", "selected_spaces", "outcome", "candidates", "decision")},
                "results": [], "usage": {"tokens_returned": 0}}
@@ -189,7 +209,7 @@ class Intelligence:
                              else "not sure where this belongs: pick a space from the candidates and call search")
             return out
         plan, top_k = {}, req.top_k
-        if e.on("query_intent"):
+        if e.on("query_intent", p):
             try:
                 intent = self.insights.intent(p, self._redact(req.query))
                 plan = intent["result"]["plan"]
@@ -200,15 +220,15 @@ class Intelligence:
         found = self.ctx._search(p, rq.SearchRequest(query=req.query, spaces=routed["selected_spaces"], top_k=top_k,
                                                      token_budget=req.token_budget))
         results = found["results"]
-        if results and e.on("retrieval_scoring"):
-            prefs = self._preferences(p, req) if req.personalize and e.on("personalization") else []
+        if results and e.on("retrieval_scoring", p):
+            prefs = self._preferences(p, req) if req.personalize and e.on("personalization", p) else []
             scored = e.score(p, req.query, [{"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}
                                             for r in results], preferences=prefs)
             keep = set(scored["result"]["kept"])
             out["relevance"] = {"decision_id": scored["decision_id"], "dropped": scored["result"]["dropped"],
                                 "outcome": scored["policy"]["outcome"]}
             results = [r for r in results if r["chunk_id"] in keep] or results
-        if results and e.on("evidence_validation") and plan.get("evidence", True):
+        if results and e.on("evidence_validation", p) and plan.get("evidence", True):
             checked = e.evaluate(p, req.query, [{"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}
                                                 for r in results])
             out["evidence"] = {k: checked["result"][k] for k in ("evidence_sufficient", "conflict_detected",
@@ -222,7 +242,7 @@ class Intelligence:
     def auto_search(self, p: Principal, req: rq.SearchRequest) -> dict | None:
         """A search routed by the agent's discovery setting, or None when plain search applies."""
         e = self.engine
-        if req.spaces is not None or not e.on("context_discovery"):
+        if req.spaces is not None or not e.on("context_discovery", p):
             return None
         setting = e.discovery(p.agent)
         if setting["mode"] != "auto":
@@ -240,7 +260,7 @@ class Intelligence:
         routing = {"selected": routed["selected"], "spaces": routed["selected_spaces"], "outcome": routed["outcome"],
                    "candidates": routed["candidates"], "confidence": got.get("confidence"),
                    "decision_id": (got.get("decision") or {}).get("decision_id")}
-        on = {f: setting["features"].get(f, False) and (f == "next_steps" or e.on(f)) for f in setting["features"]}
+        on = {f: setting["features"].get(f, False) and (f == "next_steps" or e.on(f, p)) for f in setting["features"]}
         fallback = setting["fallback"]
         if routed["outcome"] == "accepted":
             spaces = routed["selected_spaces"]
@@ -390,13 +410,13 @@ class Intelligence:
 
     def gaps(self, p: Principal, req: rq.GapQuery) -> dict:
         self.ctx.require_admin(p)
-        self.engine.require("knowledge_gaps")
+        self.engine.require("knowledge_gaps", p)
         return {"gaps": self.engine.store.gaps(req.limit)}
 
     def rerank(self, p: Principal, query: str, hits: list) -> list:
         """The search order, rearranged by the provider's rating of each passage; unchanged if it cannot rate."""
         e = self.engine
-        if not e.on("rerank") or len(hits) < 2:
+        if not e.on("rerank", p) or len(hits) < 2:
             return hits
         batch = hits[:e.limit]
         try:
@@ -416,7 +436,7 @@ class Intelligence:
     def worth(self, p: Principal, text: str) -> bool:
         """Whether a message is worth keeping as a memory: the provider's view when curation is on, else the rule."""
         from contextgw.providers.memory import worth
-        if not self.engine.on("memory_curation"):
+        if not self.engine.on("memory_curation", p):
             return worth(text)
         try:
             return self.insights.curate(p, self._redact(text))
@@ -510,7 +530,7 @@ class Intelligence:
 
     def lifecycle(self, p: Principal, req: rq.LifecycleRequest) -> dict:
         self.ctx.require_admin(p)
-        self.engine.require("lifecycle")
+        self.engine.require("lifecycle", p)
         return self.engine.lifecycle(p, self._documents(p, req.space_id, req.limit))
 
     def contradictions(self, p: Principal, req: rq.LifecycleRequest) -> dict:

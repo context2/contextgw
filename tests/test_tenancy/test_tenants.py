@@ -22,7 +22,7 @@ def test_the_same_person_twice_gets_one_organization(tctx):
     first = tctx.tenancy.create_tenant(UID, ADA, PLAN)
     again = tctx.tenancy.create_tenant(UID, {**ADA, "name": "Someone Else"}, PLAN)
     assert first.org_id == again.org_id == "u-3f9a1c2b7d4e" and re.match(ORG_ID, first.org_id)
-    assert again.name == "Ada's workspace" and again.owner == UID and again.origin == "signup"
+    assert again.name == "Ada's organization" and again.owner == UID and again.origin == "signup"
     assert again.created_at and again.parent is None
     assert [o for o in tctx.cfg.orgs if o.startswith("u-")] == ["u-3f9a1c2b7d4e"]
 
@@ -50,7 +50,7 @@ def test_the_size_of_a_tenant_counts_its_whole_tree(tctx):
 
 def test_a_name_without_a_person_name_comes_from_the_email(tctx):
     top = tctx.tenancy.create_tenant(UID, {"email": "grace@example.com"}, PLAN)
-    assert top.name == "grace's workspace"
+    assert top.name == "grace's organization"
 
 
 def test_another_replica_sees_a_tenant_made_on_this_one(tcfg):
@@ -74,7 +74,7 @@ def test_the_organization_limit_holds_for_a_tenant_even_without_a_control_plane(
     assert listed["limit"] == {"orgs": 3, "used": 3, "plan": "Basic"}
     assert [(o["org_id"], o["depth"]) for o in listed["tree"]] == [(top.org_id, 0), ("ada-1", 1), ("ada-2", 1)]
     made = tctx.cfg.orgs["ada-1"]
-    assert made.origin == "console" and made.created_at and made.plan == {}
+    assert made.origin == "console" and made.created_at and made.plan["id"] == "free"  # its own plan, not Basic
 
 
 def test_a_plain_install_has_no_organization_limit(tctx):

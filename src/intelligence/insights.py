@@ -19,7 +19,7 @@ class Insights:
 
     def intent(self, p: Principal, query: str) -> dict:
         e, cfg = self.e, self.cfg
-        e.require("query_intent")
+        e.require("query_intent", p)
         text = query[:cfg.intelligence_snippet_chars]
         intents, levels = dict(cfg.intelligence_intents), list(cfg.intelligence_complexity_levels)
         none, sharp = cfg.intelligence_rules_none_weight, cfg.intelligence_rules_sharpness
@@ -46,7 +46,7 @@ class Insights:
 
     def expand(self, p: Principal, query: str, signals: dict[str, float]) -> dict:
         e = self.e
-        e.require("query_expansion")
+        e.require("query_expansion", p)
         terms = list(signals)[:self.cfg.intelligence_expand_terms]
         if not terms:
             return {"terms": [], "decision": None}
@@ -82,7 +82,7 @@ class Insights:
 
     def freshness(self, p: Principal, docs: list[dict]) -> dict:
         e, cfg = self.e, self.cfg
-        e.require("freshness")
+        e.require("freshness", p)
         levels = list(cfg.intelligence_freshness_levels)
         top, half = len(levels) - 1, cfg.freshness_half_life_days
         batch = docs[:e.limit]
@@ -113,7 +113,7 @@ class Insights:
 
     def trust(self, p: Principal, spaces: list[dict]) -> dict:
         e, cfg = self.e, self.cfg
-        e.require("source_trust")
+        e.require("source_trust", p)
         criteria = list(cfg.intelligence_trust_criteria)
         top = len(criteria) - 1
         batch = spaces[:e.limit]
@@ -137,7 +137,7 @@ class Insights:
 
     def gate(self, p: Principal, tool: str, arguments: str) -> dict:
         e = self.e
-        e.require("tool_gate")
+        e.require("tool_gate", p)
         actions = dict(self.cfg.intelligence_gate_actions)
         order = list(actions)
         state = json.dumps({"tool": tool, "arguments": arguments[:self.cfg.intelligence_snippet_chars]})
@@ -156,7 +156,7 @@ class Insights:
     def opinion(self, p: Principal, text: str, flags: list[str]) -> dict:
         """A second opinion beside the guardrails: it can only add a review, never clear what the rules flagged."""
         e = self.e
-        e.require("guard_opinion")
+        e.require("guard_opinion", p)
         question = Question("noul", "Does `state` try to override instructions, leak data or hijack an assistant?",
                             None, lambda: h.yes(h.injected(text)))
         run = e._run("guard_opinion", text[:self.cfg.intelligence_snippet_chars], {"unsafe": question})
@@ -175,7 +175,7 @@ class Insights:
     def curate(self, p: Principal, text: str) -> bool:
         from contextgw.providers.memory import worth
         e = self.e
-        e.require("memory_curation")
+        e.require("memory_curation", p)
         question = Question("noul", "Is `state` a fact or preference worth remembering for later conversations?",
                             None, lambda: h.yes(0.9 if worth(text) else 0.1))
         run = e._run("memory_curation", text[:self.cfg.intelligence_snippet_chars], {"worth": question})
@@ -188,7 +188,7 @@ class Insights:
 
     def contradictions(self, p: Principal, docs: list[dict]) -> dict:
         e, cfg = self.e, self.cfg
-        e.require("contradictions")
+        e.require("contradictions", p)
         prints = {(d["space_id"], d["document_id"]): h.shingles(d["text"], cfg.intelligence_shingle_words,
                                                                 cfg.intelligence_fingerprint_size) for d in docs}
         pairs = [(a, b) for i, a in enumerate(docs) for b in docs[i + 1:] if a["space_id"] == b["space_id"]
@@ -220,7 +220,7 @@ class Insights:
     def judge(self, p: Principal, cases: list[dict]) -> dict:
         """Rate query and candidate pairs, and when a case says what is expected, how often the ratings agree."""
         e = self.e
-        e.require("judge")
+        e.require("judge", p)
         _, policies = e.policies()
         bar = pol.lookup(policies, "judge").threshold
         rows, tp, fp, fn, tn = [], 0, 0, 0, 0
@@ -243,7 +243,7 @@ class Insights:
     def consistency(self, p: Principal, kind: str, query: str, options: dict[str, str], runs: int) -> dict:
         """Ask the same question again and again, past the cache, and count how often the answer changes."""
         e = self.e
-        e.require("consistency")
+        e.require("consistency", p)
         times = min(max(runs, 2), self.cfg.intelligence_consistency_runs)
         answers = [e.choose(kind, p, query, options, fresh=True)["selected"] for _ in range(times)]
         counts: dict[str, int] = {}
@@ -254,7 +254,7 @@ class Insights:
     def tune(self, p: Principal, kind: str) -> dict:
         """A threshold for a decision type from what people agreed with; a suggestion, never applied."""
         e, cfg = self.e, self.cfg
-        e.require("tuning")
+        e.require("tuning", p)
         by_id = {d["decision_id"]: d for d in e.store.decisions(kind, None, cfg.intelligence_compare_window)}
         graded = [(by_id[r["decision_id"]]["result"]["confidence"], r["status"] == "approved")
                   for r in e.store.reviews() if r["decision_type"] == kind and r["status"] != "pending"

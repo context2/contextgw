@@ -233,6 +233,6 @@ def test_an_invite_round_trips_and_stays_inside_the_tenant(connected):
         assert e.value.code == "not_found"
     with pytest.raises(ContextgwError) as e:
         orgs.console_invite(connected, owner, {"email": "linus@example.com", "org_id": top, "role": "admin"})
-    assert e.value.code == "invalid_request"  # an invite never makes another admin
+    assert e.value.code == "conflict" and e.value.status == 409  # one waiting invite per person and organization
     assert orgs.console_revoke_invite(connected, owner, {"email": "linus@example.com"})["revoked"]
     assert orgs.console_invites(connected, owner, {})["invites"] == []

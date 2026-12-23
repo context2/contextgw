@@ -61,7 +61,7 @@ def test_the_control_token_cannot_be_used_as_an_agent_token(plane):
 
 def test_the_manifest_tells_the_control_plane_what_it_can_set(plane):
     body = plane.get(f"{BASE}/manifest").json()
-    assert body["adapter"] == 2 and body["connected"] is False
+    assert body["adapter"] == 3 and body["connected"] is False
     assert {"spaces", "tokens", "documents", "requests_per_minute", "searches_per_day"} <= set(body["limits"])
     assert set(body["features"]) == {"intelligence", "memory", "connectors"}
     assert "searches" in body["counters"] and body["org_statuses"] == ["active", "suspended"]
@@ -330,14 +330,16 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
                                                          "expires_at": 2})
         time.sleep(2.1)  # an unknown organization is read again after two seconds
         [row] = c.get(f"{BASE}/tenants").json()["tenants"]
-        assert row["org_id"] == top.org_id and row["name"] == "Ada's workspace" and row["status"] == "active"
+        assert row["org_id"] == top.org_id and row["name"] == "Ada's organization" and row["status"] == "active"
         assert row["plan"] == {"id": "free", "name": "Free", "limits": {"orgs": 3}}
         assert row["owner"] == {"user_id": uid, "iss": "https://idp", "sub": "s-1", "email": "ada@example.com",
                                 "email_verified": True, "name": "Ada"}
         assert [o["org_id"] for o in row["orgs"]] == [top.org_id, "ada-research"]
         assert row["orgs"][1]["parent"] == top.org_id
-        assert row["members"] == [{"user_id": uid, "email": "ada@example.com", "role": "admin", "org": top.org_id,
-                                   "status": "active"}]
+        assert row["members"] == [{"user_id": uid, "sub": "s-1", "iss": "https://idp", "email": "ada@example.com",
+                                   "name": "Ada", "org": top.org_id, "role": "admin", "relation": "owner",
+                                   "joined_at": top.created_at, "status": "active"}]
+        assert [o["plan"] for o in row["orgs"]] == [{"id": "free", "name": "Free"}, {"id": "free", "name": "Free"}]
         assert row["invites"][0]["email"] == "linus@example.com" and row["invites"][0]["created_at"].startswith("1970")
         assert c.get(f"{BASE}/tenants", params={"root": "acme"}).json() == {"tenants": []}  # made here, not owned
         rooted = c.get(f"{BASE}/orgs", params={"root": top.org_id}).json()["orgs"]
@@ -350,13 +352,13 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
             "id": "basic", "limits": {"orgs": 3, "spaces": 3}, "features": {}, "models": {}}})
         assert pushed.status_code == 200 and pushed.json()["created"] is False
         kept = c.get(f"{BASE}/orgs/{top.org_id}").json()
-        assert kept["name"] == "Ada's workspace" and kept["owner"]["user_id"] == uid and kept["created_at"]
+        assert kept["name"] == "Ada's organization" and kept["owner"]["user_id"] == uid and kept["created_at"]
         assert kept["origin"] == "signup" and kept["plan"]["name"] == "Basic" and kept["managed"] is True
 
 
 def test_the_manifest_lists_what_adapter_two_adds(plane):
     body = plane.get(f"{BASE}/manifest").json()
-    assert body["adapter"] == 2 and body["tenants"] is body["module_jobs"] is body["agents"] is True
+    assert body["adapter"] == 3 and body["tenants"] is body["module_jobs"] is body["agents"] is True
     assert body["limits"]["orgs"] == "organizations in the tenant, its own included"
 
 

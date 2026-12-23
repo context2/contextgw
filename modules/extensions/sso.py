@@ -21,8 +21,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, StringConstraints
 
-from contextgw.core.config import TENANCY_STARTER, Config, console_prefix, console_url, resolve_env
+from contextgw.core.config import ORG_ID, TENANCY_STARTER, Config, console_prefix, console_url, resolve_env
 from contextgw.core.model import ContextgwError, Principal, request_id
+from contextgw.extensions import console_members as members
 from contextgw.guardrails import identity
 from contextgw.guardrails import roles as roles_
 from contextgw.providers.resilience import CircuitOpen, request
@@ -35,8 +36,8 @@ LOGIN_SECONDS = 600
 LINK_SECONDS = 300
 USER_SCOPES = ("cx:search", "cx:read", "cx:write")
 SESSION = 8 * 3600  # how long a console session lasts
-KEPT = ("created_at", "org", "org_role", "tenant_owner", "onboarded_at", "invited_by")  # kept across sign-ins
-INVITE_ROLES = ("developer", "member")  # what an invite may make someone; a tenant has one admin, its owner
+KEPT = ("created_at", "org", "org_role", "tenant_owner", "onboarded_at", "invited_by", "home",
+        "terms_accepted_at")  # kept across sign-ins
 API = {"cx", ".well-known", "mcp", "a2a", "oauth", "v1"}  # first path segments that are never console pages
 
 
@@ -77,16 +78,21 @@ def tenants(spec: dict | None) -> dict | None:
 
 
 def tenant_view(ctx: Context, uid: str | None, record: dict | None) -> dict | None:
-    """What the console shows of the tenant a person is in: its top organization, whether they own it, its cap."""
+    """What the console shows of a person's own tenant: its top organization, that they own it, its cap."""
     if not record or not record.get("org"):
         return None
-    top = ctx.tenancy.tenant_of(record["org"])
+    top = (ctx.tenancy.home_of(uid) if uid else None) or ctx.tenancy.tenant_of(record["org"])
     org = ctx.cfg.orgs.get(top) if top else None
     if org is None or not org.owner:
         return None
     cap = (ctx.tenancy.plan_of(top).get("limits") or {}).get("orgs")
     return {"org_id": top, "name": org.name or top, "owner": org.owner == uid,
             "onboarded": bool(record.get("onboarded_at")), "limit_orgs": cap}
+
+
+class OrgChoice(BaseModel):
+    model_config = {"extra": "forbid"}
+    org_id: Annotated[str, StringConstraints(pattern=ORG_ID)]
 
 
 class Onboarding(BaseModel):
@@ -194,12 +200,19 @@ def named(email: str | None, subject: str) -> str:
     return email or subject
 
 
+def full_name(claims: dict) -> str | None:
+    """The person's name: the `name` claim, else their given and family names."""
+    joined = " ".join(str(claims[k]).strip() for k in ("given_name", "family_name") if claims.get(k))
+    return claims.get("name") or joined or None
+
+
 def person(existing: dict | None, issuer: str, claims: dict, roles: list[str], role: str | None,
            status: str) -> dict:
     """What the gateway keeps of a person: what the provider said at their last sign-in, and its own decisions."""
     kept = {k: existing[k] for k in KEPT if existing and existing.get(k)}
+    first = {} if existing else {"terms_accepted_at": int(time.time())}  # signing up accepted the terms
     return {"iss": issuer, "sub": claims["sub"], "email": claims.get("email"),
-            "name": claims.get("name"), "roles": roles, "role": role, "status": status,
+            "name": full_name(claims), "roles": roles, "role": role, "status": status, **first,
             "subject": named(claims.get("email") if claims.get("email_verified", True) is not False else None,
                              claims["sub"]),
             "created_at": int(time.time()), "last_login_at": int(time.time())} | kept
@@ -248,30 +261,24 @@ def mount(app: FastAPI, ctx: Context) -> None:
     jar = prefix or "/"  # the path the login cookie is sent on
     spec = settings(cfg)
     users, links, seen = table(cfg, "users"), table(cfg, "console_links"), table(cfg, "sso_logouts")
-    invites = table(cfg, "invites")
     if spec and not identity.registry(cfg):
         log.error("identity.sso needs the gateway's own key set (identity.jwks as a file) to issue sessions: off")
         spec = None
     tenancy = tenants(spec)
 
-    def place(uid: str, record: dict, email: str | None, explicit: bool) -> None:
-        """Put a person in their organization: the one they had, an invite's, or a new tenant of their own."""
+    def place(uid: str, record: dict, explicit: bool) -> None:
+        """Every person has a tenant of their own; they work in it, or in an organization they joined."""
+        if explicit:
+            for k in ("org", "org_role", "tenant_owner", "invited_by", "home"):
+                record.pop(k, None)  # an operator, whose provider role names a gateway role, works across them
+            return
         if record.get("org"):
             ctx.tenancy.refresh(record["org"])
-        if record.get("org") and record["org"] in cfg.orgs:
-            record["role"] = record.get("org_role") or record["role"]
-            return
-        for k in ("org", "org_role", "tenant_owner", "invited_by"):
-            record.pop(k, None)  # their organization is gone: they start again
-        if explicit:
-            return  # an operator, whose provider role names a gateway role, works across organizations
-        invite = invites.take(email.lower()) if email else None
-        if invite and invite.get("expires_at", 0) > time.time() and invite.get("org") in cfg.orgs:
-            given = invite.get("role") if invite.get("role") in INVITE_ROLES else roles_.MEMBER
-            record.update(org=invite["org"], org_role=given, role=given, invited_by=invite.get("invited_by"))
-            return
-        top = ctx.tenancy.create_tenant(uid, record, tenancy["plan"])
-        record.update(org=top.org_id, org_role=roles_.ADMIN, role=roles_.ADMIN, tenant_owner=True)
+        top = ctx.tenancy.create_tenant(uid, record, tenancy["plan"])  # the same one at every sign-in
+        held = {m["org_id"]: m for m in ctx.tenancy.memberships(uid)}
+        current = held.get(record.get("org") or "") or held[top.org_id]
+        record.update(org=current["org_id"], org_role=current["role"], role=current["role"], tenant_owner=True,
+                      home=top.org_id)
 
     def base(r: Request) -> str:
         return (cfg.resource or str(r.base_url)).rstrip("/")
@@ -405,13 +412,13 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if tenancy and status == "active":
             explicit = any(g in GATEWAY_ROLES for g in map(group, roles))
             try:
-                place(uid, record, email if trusted else None, explicit)
+                place(uid, record, explicit)
             except ContextgwError as e:
                 log.warning("sso sign-in found no organization: %s", e.message)
                 audit("sso_denied", who, "tenant")
                 return again()
             if record.get("org") and record.get("org") != (existing or {}).get("org"):
-                audit("sso_tenant", who)  # placed in an organization: their own new tenant, or an invite's
+                audit("sso_tenant", who)  # placed in an organization: their own new tenant, or one they joined
         users.put(uid, record)
         if status == "pending":
             audit("sso_pending", who)
@@ -440,6 +447,23 @@ def mount(app: FastAPI, ctx: Context) -> None:
     def who(r: Request) -> tuple[Principal, dict] | None:
         return signed_in(cfg, r)
 
+    def billing_url(org_id: str | None) -> str | None:
+        """Where the owner manages this organization's plan: the control plane's account pages."""
+        base_url = (ctx.tenancy.connection.get("console_url") or "").rstrip("/")
+        if not base_url or not org_id or not ctx.tenancy.managed:
+            return None
+        gateway = ctx.tenancy.connection.get("gateway")  # the control plane's name for this gateway, when it said
+        key = f"{gateway}:{org_id}" if gateway else org_id
+        return f"{base_url}/account?org={urllib.parse.quote(key)}"
+
+    def reissue(r: Request, p: Principal, entry: dict, org: str, role: str) -> tuple[str, int]:
+        """A new session inside another organization, for the rest of this one's time; the old one ends."""
+        ttl = max(60, int(entry["expires_at"] - time.time()))
+        token = session(ctx, p.agent, list(entry.get("groups") or []), role, ttl,
+                        {k: entry.get(k) for k in ("user", "email", "name")}, org=org)
+        identity.revoke(identity.registry(cfg), p.token)
+        return token, ttl
+
     @app.get("/cx/v1/console/me", include_in_schema=False)
     def me(r: Request):
         found = who(r)
@@ -447,15 +471,104 @@ def mount(app: FastAPI, ctx: Context) -> None:
             return JSONResponse({"detail": "not signed in"}, status_code=401)
         p, entry = found
         uid = entry.get("user")
-        return {"sub": p.agent, "email": entry.get("email"), "name": entry.get("name"),
+        record = users.get(uid) if uid else None
+        held = ctx.tenancy.memberships(uid) if uid and tenancy else []
+        renewed = None
+        if held and p.org and p.org not in {m["org_id"] for m in held}:  # removed from it, or it is gone
+            back = held[0]
+            renewed = reissue(r, p, entry, back["org_id"], back["role"])
+            users.update(uid, org=back["org_id"], org_role=back["role"])
+            p = identity.authenticate(f"Bearer {renewed[0]}", cfg)
+            entry = identity.registry(cfg).get(p.token)
+        body = {"sub": p.agent, "email": entry.get("email"), "name": entry.get("name"),
                 "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token, "org": p.org,
                 "permissions": sorted(x for x in roles_.permissions(p.role) if identity.has(p, x)),
                 "expires_at": entry["expires_at"], "sso": bool(spec),
-                "tenant": tenant_view(ctx, uid, users.get(uid) if uid else None)}
+                "tenant": tenant_view(ctx, uid, record), "home": ctx.tenancy.home_of(uid) if uid else None,
+                "memberships": held, "invitations": len(members.invitations(ctx, record)) if tenancy else 0,
+                "billing_url": billing_url(p.org) if any(m["org_id"] == p.org and m["relation"] == "owner"
+                                                         for m in held) else None}
+        out = JSONResponse(body)
+        if renewed:
+            cookie(out, r, *renewed)
+        return out
+
+    def person_of(r: Request) -> tuple[Principal, dict, str, dict | None] | JSONResponse:
+        """The signed-in person on a console write: refused without the console's header or a session."""
+        if "x-cx-console" not in r.headers:  # a cross-site page cannot send this header
+            return JSONResponse({"detail": "not from the console"}, status_code=403)
+        found = who(r)
+        if not found or not found[1].get("user"):
+            return JSONResponse({"detail": "not signed in"}, status_code=401)
+        uid = found[1]["user"]
+        return found[0], found[1], uid, users.get(uid)
+
+    @app.post("/cx/v1/console/switch", include_in_schema=False)
+    def switch(r: Request, req: OrgChoice):
+        """Work inside another organization of one's own: the session is issued again, bound to it."""
+        got = person_of(r)
+        if isinstance(got, JSONResponse):
+            return got
+        p, entry, uid, _ = got
+        chosen = next((m for m in ctx.tenancy.memberships(uid) if m["org_id"] == req.org_id), None) \
+            if tenancy else None
+        if chosen is None:
+            audit("sso_switch", p.agent, "forbidden")
+            return JSONResponse({"detail": "you are not a member of this organization"}, status_code=403)
+        token, ttl = reissue(r, p, entry, chosen["org_id"], chosen["role"])
+        users.update(uid, org=chosen["org_id"], org_role=chosen["role"])
+        audit("sso_switch", p.agent)
+        out = JSONResponse({"org_id": chosen["org_id"], "role": chosen["role"]})
+        cookie(out, r, token, ttl)
+        return out
+
+    @app.get("/cx/v1/console/invitations", include_in_schema=False)
+    def invitations(r: Request):
+        found = who(r)
+        if not found:
+            return JSONResponse({"detail": "not signed in"}, status_code=401)
+        uid = found[1].get("user")
+        return {"invitations": members.invitations(ctx, users.get(uid) if uid else None) if tenancy else []}
+
+    @app.post("/cx/v1/console/invitations/accept", include_in_schema=False)
+    def accept(r: Request, req: OrgChoice):
+        got = person_of(r)
+        if isinstance(got, JSONResponse):
+            return got
+        p, _, uid, record = got
+        try:
+            row = members.accept(ctx, uid, record, req.org_id)
+        except ContextgwError as e:
+            audit("sso_invite_accept", p.agent, e.code)
+            return JSONResponse({"detail": e.message}, status_code=e.status)
+        audit("sso_invite_accept", p.agent)
+        return {"org_id": row["org"], "role": row["role"], "relation": "member", "joined_at": row["joined_at"]}
+
+    @app.post("/cx/v1/console/invitations/decline", include_in_schema=False)
+    def decline(r: Request, req: OrgChoice):
+        got = person_of(r)
+        if isinstance(got, JSONResponse):
+            return got
+        p, _, _, record = got
+        try:
+            members.decline(ctx, record, req.org_id)
+        except ContextgwError as e:
+            return JSONResponse({"detail": e.message}, status_code=e.status)
+        audit("sso_invite_decline", p.agent)
+        return {"org_id": req.org_id, "declined": True}
+
+    @app.get("/cx/v1/console/config", include_in_schema=False)
+    def public_config():
+        """What the sign-in pages need before anyone signs in: where the identity provider answers."""
+        if not spec:
+            return {"sso": False, "identity_url": None, "console_app_id": None}
+        parts = urllib.parse.urlsplit(spec["issuer"])
+        return {"sso": True, "identity_url": f"{parts.scheme}://{parts.netloc}",
+                "console_app_id": spec.get("app_id") or spec["client_id"]}
 
     @app.post("/cx/v1/console/onboarding", include_in_schema=False)
     def onboarding(r: Request, req: Onboarding):
-        """A tenant's owner names their workspace and, when done, the console stops showing the first steps."""
+        """A tenant's owner names their organization and, when done, the console stops showing the first steps."""
         if "x-cx-console" not in r.headers:  # a cross-site page cannot send this header
             return JSONResponse({"detail": "not from the console"}, status_code=403)
         found = who(r)
@@ -465,7 +578,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         record = users.get(uid) if uid else None
         view = tenant_view(ctx, uid, record)
         if not view or not view["owner"]:
-            return JSONResponse({"detail": "only the owner of a workspace sets it up"}, status_code=403)
+            return JSONResponse({"detail": "only the owner of an organization sets it up"}, status_code=403)
         if req.name is not None:
             ctx.tenancy.put(replace(cfg.orgs[view["org_id"]], name=req.name))
         if req.done:

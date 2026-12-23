@@ -10,6 +10,7 @@ import logging
 import re
 import threading
 import time
+import urllib.parse
 from datetime import UTC, datetime, timedelta
 from itertools import islice
 from pathlib import Path
@@ -26,6 +27,7 @@ from contextgw.core import plugins
 from contextgw.core.config import ORG_ID, Config, console_prefix
 from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.extensions import console_documents as documents
+from contextgw.extensions import console_members as members
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as orgs
 from contextgw.extensions import console_playground, oauth, sso
@@ -863,6 +865,15 @@ CONSOLE_CSP = "; ".join((
     "font-src 'self' data:", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
     "frame-ancestors 'none'",
 ))
+def console_csp(cfg: Config) -> str:
+    """The console's policy; with single sign-on its pages may also call the identity provider's flow API."""
+    issuer = (cfg.sso or {}).get("issuer") if (cfg.sso or {}).get("enabled", True) else None
+    parts = urllib.parse.urlsplit(str(issuer)) if issuer else None
+    if not parts or parts.scheme not in ("http", "https") or not parts.netloc:
+        return CONSOLE_CSP
+    return CONSOLE_CSP.replace("connect-src 'self'", f"connect-src 'self' {parts.scheme}://{parts.netloc}")
+
+
 SAFE_HEADERS = {
     b"x-content-type-options": b"nosniff", b"referrer-policy": b"no-referrer", b"x-frame-options": b"DENY",
     b"permissions-policy": b"camera=(), microphone=(), geolocation=()",
@@ -872,8 +883,8 @@ SAFE_HEADERS = {
 class SecurityHeaders:
     """Safe default headers on every response, and a Content-Security-Policy on the console's pages."""
 
-    def __init__(self, app, prefix: str = "/console"):
-        self.app, self.prefix = app, prefix
+    def __init__(self, app, prefix: str = "/console", csp: str = CONSOLE_CSP):
+        self.app, self.prefix, self.csp = app, prefix, csp.encode()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -890,7 +901,7 @@ class SecurityHeaders:
                 if https:  # browsers ignore this over plain HTTP; behind a TLS proxy the forwarded protocol says so
                     extra[b"strict-transport-security"] = b"max-age=31536000; includeSubDomains"
                 if console:
-                    extra[b"content-security-policy"] = CONSOLE_CSP.encode()
+                    extra[b"content-security-policy"] = self.csp
                     extra[b"cross-origin-opener-policy"] = b"same-origin"
                     extra[b"cross-origin-resource-policy"] = b"same-origin"
                 message["headers"] = [*message["headers"], *((k, v) for k, v in extra.items() if k not in have)]
@@ -1000,7 +1011,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     api = APIRouter(prefix="/cx/v1/admin/console")
     changes = Changes(ctx)
     app.add_middleware(CookieAuth)
-    app.add_middleware(SecurityHeaders, prefix=console_prefix(ctx.cfg))
+    app.add_middleware(SecurityHeaders, prefix=console_prefix(ctx.cfg), csp=console_csp(ctx.cfg))
 
     sso.mount(app, ctx)
     people.mount(app, ctx, P)
@@ -1083,6 +1094,26 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def delete_org(p: P, org_id: str):
         return orgs.console_delete_org(ctx, p, {"org_id": org_id})
 
+    @api.get("/orgs/{org_id}")
+    def get_org(p: P, org_id: str):
+        return orgs.console_org(ctx, p, {"org_id": org_id})
+
+    @api.get("/orgs/{org_id}/members")
+    def org_members(p: P, org_id: str):
+        return members.console_org_members(ctx, p, {"org_id": org_id})
+
+    @api.put("/orgs/{org_id}/members/{uid}")
+    def set_member(p: P, org_id: str, uid: str, req: members.RoleBody):
+        return members.console_set_member(ctx, p, {"org_id": org_id, "uid": uid, "role": req.role})
+
+    @api.delete("/orgs/{org_id}/members/{uid}")
+    def remove_member(p: P, org_id: str, uid: str):
+        if uid == members.uid_of(ctx, p):  # leaving: anyone may, without managing the organization
+            out = members.remove_member(ctx, org_id, uid)
+            ctx._audit(request_id(), p, "console_leave_org", [], extra={"org": org_id})
+            return out
+        return members.console_remove_member(ctx, p, {"org_id": org_id, "uid": uid})
+
     @api.get("/invites")
     def invites(p: P):
         return orgs.console_invites(ctx, p, {})
@@ -1092,8 +1123,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return orgs.console_invite(ctx, p, req)
 
     @api.delete("/invites/{email}")
-    def revoke_invite(p: P, email: str):
-        return orgs.console_revoke_invite(ctx, p, {"email": email})
+    def revoke_invite(p: P, email: str, org: str | None = None):
+        return orgs.console_revoke_invite(ctx, p, {"email": email, "org_id": org})
 
     @api.get("/connect")
     def connect(p: P):
@@ -1383,6 +1414,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return runtime.conformance(ctx, str(request.base_url), token)
 
     app.include_router(api)
+    if ctx.tenancy.tenants:
+        members.backfill(ctx)  # people an invite placed before memberships existed keep theirs
     spaces.load(ctx)  # the spaces created in the console, kept apart from values.yaml
     security.load(ctx)  # identity, authorization and limits as last saved in the console
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model

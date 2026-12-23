@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Members. A person keeps the tenant their own sign-in made, and joins other organizations by accepting an invite: `GET /cx/v1/console/invitations`, `POST /cx/v1/console/invitations/accept|decline` (verified email only, accepting twice is the same membership). `POST /cx/v1/console/switch` reissues the session inside one of their memberships, with that membership's role; anywhere else is 403. `GET /cx/v1/console/me` adds `home`, `memberships`, `invitations` and, for an organization's owner while a control plane is connected, `billing_url`.
+- An organization's admin manages its people: `GET /cx/v1/admin/console/orgs/{id}/members`, `PUT|DELETE /cx/v1/admin/console/orgs/{id}/members/{uid}` (a member may leave on their own; the owner's row never changes). Removing a member ends their console sessions in that organization. `GET /cx/v1/admin/console/orgs/{id}` is one organization's detail: what it holds against its limits, today's use, billing and children.
+- Invites are per email and organization, so one person may be invited to several; a second waiting invite to the same organization is 409, and an invite may make someone an admin. `DELETE /cx/v1/admin/console/invites/{email}?org=` withdraws one.
+- Control adapter 3. `GET /control/manifest` says `adapter: 3`, `people`, `org_billing`, `agents_registered`, `intelligence` and the intelligence feature names. `GET /control/people/{uid}` is what one person sees, and `DELETE /control/people/{uid}?purge=true` deletes them and their tenant (409 without `purge` while it holds spaces; an unknown person is `deleted: false`). `GET /control/tenants` lists each member with their relation and each organization's plan and billing. `GET /control/agents` adds `registered`, the agent tokens issued here per organization. `PUT /control/orgs/{id}` takes `billing` (kept when left out). `GET /control/intelligence` and `PUT /control/intelligence/features|policies` are the operator's view. `POST /control/connect` takes an optional `gateway_id`. Adapter 2 control planes keep working.
+- Intelligence per organization: a plan's `features.intelligence_features` turns single features off for its organizations, and `features.intelligence: false` all of them (`plan_required` for one that is asked for). Decisions record their organization, and the provider tokens they use are metered per organization and day as `intelligence_tokens`.
+- `GET /cx/v1/console/config` says where the identity provider answers, for the sign-in pages; the console's `connect-src` allows that origin. The first sign-in records `terms_accepted_at`, and a person's name falls back to their given and family names.
+
+### Changed
+
+- Every organization has its own plan. A new child organization starts on the starter plan (Free) instead of taking its parent's; one saved without a plan still reads its parent's. Only the `orgs` limit is the tenant's, from its top organization.
+- An invite no longer replaces the invited person's own tenant at sign-in: everyone who signs in gets their own, and people an invite placed before keep that organization as a membership. A new tenant's top organization is named "Ada's organization".
+
 ## [0.12.0] - 2026-12-23
 
 ### Added
