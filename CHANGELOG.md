@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The container image is `ghcr.io/context2/cxt2/gateway` (it was `ghcr.io/context2/contextgw`). The old name keeps its existing tags and gets no new ones. Update `docker pull`, Kubernetes and containerd references.
+
 ## [0.11.0] - 2026-12-23
 
 ### Added

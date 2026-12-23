@@ -21,7 +21,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          # Release images are tagged without the leading v: v0.1.0 is ghcr.io/context2/contextgw:0.1.0
+          # Release images are tagged without the leading v: v0.1.0 is ghcr.io/context2/cxt2/gateway:0.1.0
           version=latest
           [ "$REF_TYPE" = tag ] && version="${REF_NAME#v}"
           [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid version: $version"; exit 1; }

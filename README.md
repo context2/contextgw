@@ -14,7 +14,7 @@ docker run -d --name contextgw -p 8080:8080 \
   -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
   -e BLOB_ACCESS_KEY=*** \
   -e BLOB_SECRET_KEY=*** \
-  ghcr.io/context2/contextgw:latest
+  ghcr.io/context2/cxt2/gateway:latest
 ```
 
 The first start downloads the default models into `/data`, so the port answers after a minute or two. Then open
@@ -33,7 +33,7 @@ To use your own `values.yaml`, mount it over the image's file:
 docker run -d --name contextgw -p 8080:8080 \
   -e DB_DSN=... \
   -v "$PWD/values.yaml:/app/values.yaml:ro" \
-  ghcr.io/context2/contextgw:latest
+  ghcr.io/context2/cxt2/gateway:latest
 ```
 
 Or mount it elsewhere and set `GATEWAY_VALUES`, for example `-v "$PWD/values.yaml:/config/values.yaml:ro" -e GATEWAY_VALUES=/config/values.yaml`.

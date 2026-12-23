@@ -147,7 +147,7 @@ if [ -n "$values_file" ]; then install -m 600 "$values_file" "$state_dir/values.
 
 # Keep this image and the previous one (n-1) for a rollback; older gateway images are not needed any more
 crictl images -o json | jq -r --arg keep "$image" --arg prev "$last_image" '
-  .images[] | select(any(.repoTags[]?; startswith("ghcr.io/context2/contextgw:"))
+  .images[] | select(any(.repoTags[]?; startswith("ghcr.io/context2/cxt2/gateway:"))
     and (.repoTags | index($keep) | not) and ($prev == "" or (.repoTags | index($prev) | not))) | .id' |
   while read -r old; do crictl rmi "$old" >/dev/null && echo "removed $old"; done || true
 
