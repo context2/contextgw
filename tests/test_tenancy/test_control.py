@@ -331,7 +331,8 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
         time.sleep(2.1)  # an unknown organization is read again after two seconds
         [row] = c.get(f"{BASE}/tenants").json()["tenants"]
         assert row["org_id"] == row["name"] == top.org_id and row["status"] == "active"
-        assert row["hidden"] is True and row["kind"] == "root" and row["org_count"] == 1
+        assert row["hidden"] is True and row["kind"] == "root" and row["org_count"] == 1 and row["max_orgs"] == 3
+        assert [o["documents"] for o in row["orgs"]] == [0, 0]
         assert "plan" not in row and row["limit"] == {"orgs": 3, "used": 1}  # only visible organizations count
         assert row["owner"] == {"user_id": uid, "iss": "https://idp", "sub": "s-1", "email": "ada@example.com",
                                 "email_verified": True, "name": "Ada"}
@@ -366,6 +367,7 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
 def test_the_manifest_lists_what_adapter_two_adds(plane):
     body = plane.get(f"{BASE}/manifest").json()
     assert body["adapter"] == 3 and body["tenants"] is body["module_jobs"] is body["agents"] is True
+    assert body["max_orgs"] == 3
     assert body["limits"]["orgs"].startswith("organizations a person creates")  # the key stays, a plan never sets it
 
 

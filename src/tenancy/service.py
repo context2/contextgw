@@ -175,6 +175,10 @@ class Tenancy:
         """How many organizations a tenant may hold: identity.sso.tenants.max_orgs, never a plan; none is no cap."""
         if not top or top == ROOT or not (self.managed or self.owned(top)):
             return None
+        return self.max_orgs_default()
+
+    def max_orgs_default(self) -> int:
+        """identity.sso.tenants.max_orgs, else 3: the organizations a person may create in their tenant."""
         found = (self.cfg.sso or {}).get("tenants")
         return int((found if isinstance(found, dict) else {}).get("max_orgs", MAX_ORGS))
 

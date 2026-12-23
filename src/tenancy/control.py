@@ -262,7 +262,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 "plans": TENANCY_PLANS, "modules": ["install", "update", "uninstall"], "models": {"routing": False},
                 "console_host": cfg.control_console_host, "tenants": True, "module_jobs": True, "agents": True,
                 "people": bool(extra), "org_billing": True, "agents_registered": bool(extra),
-                "intelligence": bool(extra),
+                "intelligence": bool(extra), "max_orgs": tenancy.max_orgs_default(),
                 "intelligence_features": [*INTELLIGENCE_FEATURES, *INTELLIGENCE_OPT_IN]}
 
     @api.post("/connect")
@@ -299,8 +299,10 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 "org_id": top.org_id, "name": top.name or top.org_id, "status": top.status, "managed": top.managed,
                 "created_at": top.created_at or None, "owner": owner_of(ctx, top, people), "hidden": hidden,
                 "kind": "root", "limit": {"orgs": tenancy.org_cap(top.org_id), "used": used}, "org_count": used,
+                "max_orgs": tenancy.org_cap(top.org_id),
                 "orgs": [{"org_id": o.org_id, "parent": o.parent, "name": o.name or o.org_id, "status": o.status,
                           "spaces": sum(s.org == o.org_id for s in cfg.spaces.values()), "managed": o.managed,
+                          "documents": ctx.documents_of(o.org_id),
                           "created_at": o.created_at or None, "hidden": o is top and hidden,
                           "kind": "root" if o is top else "org", "plan": {} if o is top and hidden
                           else plan_label(o.org_id), "billing": {} if o is top and hidden else o.billing or {}}
