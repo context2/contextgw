@@ -8,7 +8,7 @@
 #     issuer: https://idp.example.com/realms/acme  # exactly the provider's issuer, trailing slash included if it has one
 #     client_id: env:SSO_CLIENT_ID
 #     client_secret: env:SSO_CLIENT_SECRET  # leave out for a public client
-#     redirect_uri: https://cx.example.com/console/callback
+#     redirect_uri: https://cx.example.com/console/callback  # {origin}{console.base}/callback, the default
 #     scopes: [openid, profile, email]  # add your provider's roles scope when it needs one
 #     session_ttl: 8h  # 8h, 30m, 1d, or a number of hours
 #     access:
@@ -190,7 +190,8 @@ llm:  # an OpenAI-compatible upstream; enables /v1/chat/completions, ask_table a
   grounding: false  # ask the model whether each reply is supported by the context
 
 console:
-  enabled: true  # serve the web console at /console
+  enabled: true  # serve the web console at base
+  base: /console  # the path the console is served under; / serves it at the root (/login, /callback, /assets)
   allow_install: true  # let admins install and uninstall modules from the console (runs pip)
 
 expose:  # a managed deployment turns both off: its callers are given what they need, not a map of the service

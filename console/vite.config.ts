@@ -1,10 +1,26 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { type Plugin, defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
-  base: '/console/',
-  plugins: [react()],
+const PLACEHOLDER = '__CONSOLE_BASE__';
+
+// One build serves under any console.base: the page names its files from a placeholder the gateway fills in as it serves it
+const consoleBase = (demo: boolean): Plugin => ({
+  name: 'console-base',
+  enforce: 'post',
+  transformIndexHtml: (html, ctx) => (ctx.server ? html.replaceAll(PLACEHOLDER, '/') : html),
+  generateBundle(_, bundle) {
+    const page = bundle['index.html'];
+    if (page?.type !== 'asset') return;
+    const named = String(page.source).replaceAll('"./', `"${PLACEHOLDER}`);
+    // the demo build is served as it is, at the root, with no gateway to fill the placeholder in
+    page.source = demo ? named.replaceAll(PLACEHOLDER, '/') : named;
+  },
+});
+
+export default defineConfig(({ mode }) => ({
+  base: './',
+  plugins: [react(), consoleBase(loadEnv(mode, '.', 'VITE_').VITE_DEMO === '1')],
   server: { port: 3000, proxy: { '/cx': 'http://localhost:8080' } },
   // React, Mantine and the rest in separate long-cached chunks, so a Mantine upgrade does not evict React (d3 stays with the Graph page)
   build: {
@@ -21,4 +37,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

@@ -12,7 +12,7 @@ from contextgw.api.mcp import build_mcp, protect
 from contextgw.api.openapi import create_app
 from contextgw.api.v1.dependencies import caller
 from contextgw.api.v1.routes import rest_router
-from contextgw.core.config import Config
+from contextgw.core.config import Config, console_prefix, console_url
 from contextgw.db.crud import open_store
 from contextgw.extensions import metrics
 from contextgw.gateway.routes import gateway_router
@@ -109,14 +109,16 @@ def build_app(cfg: Config) -> FastAPI:
     if cfg.control_issuer:  # a control plane may manage this gateway: its adapter API exists only when one is set
         from contextgw.tenancy import control
         control.mount(app, ctx)
-    if cfg.console_enabled:  # the web console module: admin endpoints and the UI at /console
+    if cfg.console_enabled:  # the web console module: admin endpoints and the UI at console.base
         from contextgw.extensions import console
         console.mount(app, ctx, P)
-        if cfg.control_console_host:  # the console on its own host: / goes to it
+        if cfg.control_console_host and console_prefix(cfg):  # the console on its own host: / goes to it
             from contextgw.tenancy.control import ConsoleHost
-            app.add_middleware(ConsoleHost, host=cfg.control_console_host)
-    # Mounted last so REST routes match first; the MCP app serves /mcp.
-    app.mount("/", protect(mcp_app, cfg))
+            app.add_middleware(ConsoleHost, host=cfg.control_console_host, home=console_url(cfg))
+    # Mounted last so REST routes match first; the MCP app serves /mcp, and a console at the root every other page.
+    root = protect(mcp_app, cfg)
+    at_root = getattr(app.state, "console_root", None)
+    app.mount("/", at_root(root) if at_root else root)
     telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace
     if cfg.startup_sync == "wait" or not (cfg.sync_interval > 0 or cfg.console_enabled):
         ctx.pipeline.sync()  # after the console has applied its spaces, so removed ones are not indexed again

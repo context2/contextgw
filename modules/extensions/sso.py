@@ -10,6 +10,7 @@ import re
 import secrets
 import time
 import urllib.parse
+from functools import lru_cache
 from pathlib import Path
 
 import httpx
@@ -17,7 +18,7 @@ import jwt
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from contextgw.core.config import Config, resolve_env
+from contextgw.core.config import Config, console_prefix, console_url, resolve_env
 from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.guardrails import identity
 from contextgw.guardrails import roles as roles_
@@ -31,7 +32,22 @@ LOGIN_SECONDS = 600
 LINK_SECONDS = 300
 USER_SCOPES = ("cx:search", "cx:read", "cx:write")
 SESSION = 8 * 3600  # how long a console session lasts
-PATH = re.compile(r"(/console(/[\w\-./~%@:+=,]*)?|/cx/v1/oauth/authorize)(\?[\w\-./~%@:+=,&]*)?")
+API = {"cx", ".well-known", "mcp", "a2a", "oauth", "v1"}  # first path segments that are never console pages
+
+
+def reserved(path: str) -> bool:
+    """Whether a path belongs to the API, so a console served at the root never answers it."""
+    return path.lstrip("/").split("/", 1)[0].split("?", 1)[0] in API
+
+
+@lru_cache(maxsize=8)
+def paths(prefix: str) -> re.Pattern:
+    """The paths a sign-in may return to: the console's pages under prefix ("" at the root), and OAuth consent."""
+    page = r"(/[\w\-./~%@:+=,]*)?" if prefix else r"/[\w\-./~%@:+=,]*"
+    return re.compile(rf"({re.escape(prefix)}{page}|/cx/v1/oauth/authorize)(\?[\w\-./~%@:+=,&]*)?")
+
+
+PATH = paths("/console")
 
 
 def settings(cfg: Config) -> dict | None:
@@ -72,10 +88,15 @@ def unseal(cfg: Config, value: str | None) -> dict | None:
     return payload if payload.get("exp", 0) > time.time() else None
 
 
-def safe_next(target: str | None) -> str:
-    """Only a path inside the console: never another site."""
-    target = target or "/console/"
-    return target if PATH.fullmatch(target) and "//" not in target and ".." not in target else "/console/"
+def safe_next(target: str | None, prefix: str = "/console") -> str:
+    """Only a path inside the console (under prefix, "" at the root): never another site."""
+    home = f"{prefix}/"
+    target = target or home
+    if not paths(prefix).fullmatch(target) or "//" in target or ".." in target:
+        return home
+    if not prefix and reserved(target) and not target.startswith("/cx/v1/oauth/authorize"):
+        return home
+    return target
 
 
 def roles_of(claims: dict):
@@ -165,7 +186,7 @@ def make_link(cfg: Config, name: str = "admin", ttl: int = LINK_SECONDS) -> str:
     table(cfg, "console_links").put(hashlib.sha256(secret.encode()).hexdigest(), {
         "subject": name, "expires_at": int(time.time()) + ttl})
     base = (cfg.resource or "http://localhost:8080").rstrip("/")
-    return f"{base}/console/link?token={secret}"
+    return f"{base}{console_url(cfg, 'link')}?token={secret}"
 
 
 def signed_in(cfg: Config, r: Request) -> tuple[Principal, dict] | None:
@@ -184,10 +205,12 @@ def signed_in(cfg: Config, r: Request) -> tuple[Principal, dict] | None:
 
 
 def mount(app: FastAPI, ctx: Context) -> None:
-    """The sign-in routes. They are registered before the console's own, which answers every other /console path."""
+    """The sign-in routes. They are registered before the console's own, which answers every other console path."""
     from contextgw.extensions.console import COOKIE  # imported late: the console mounts this module
 
     cfg = ctx.cfg
+    prefix = console_prefix(cfg)  # "/console", or "" when the console is at the root
+    jar = prefix or "/"  # the path the login cookie is sent on
     spec = settings(cfg)
     users, links, seen = table(cfg, "users"), table(cfg, "console_links"), table(cfg, "sso_logouts")
     if spec and not identity.registry(cfg):
@@ -201,13 +224,13 @@ def mount(app: FastAPI, ctx: Context) -> None:
         ctx._audit(request_id(), Principal(who), op, [], error=error)
 
     def stop(where: str, reason: str) -> RedirectResponse:
-        out = RedirectResponse(f"/console/{where}?reason={urllib.parse.quote(reason)}", status_code=303)
-        out.delete_cookie(LOGIN, path="/console")
+        out = RedirectResponse(f"{prefix}/{where}?reason={urllib.parse.quote(reason)}", status_code=303)
+        out.delete_cookie(LOGIN, path=jar)
         return out
 
     def again() -> RedirectResponse:
-        out = RedirectResponse("/console/login?retry=1", status_code=303)  # the provider asks who is signing in
-        out.delete_cookie(LOGIN, path="/console")
+        out = RedirectResponse(f"{prefix}/login?retry=1", status_code=303)  # the provider asks who is signing in
+        out.delete_cookie(LOGIN, path=jar)
         return out
 
     def meta() -> dict:
@@ -220,7 +243,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         out.set_cookie(COOKIE, token, httponly=True, samesite="lax", path="/cx/v1", max_age=ttl,
                        secure=r.url.scheme == "https")
 
-    @app.get("/console/login", include_in_schema=False)
+    @app.get(f"{prefix}/login", include_in_schema=False)
     def login(r: Request, next: str | None = None, retry: bool = False):
         if not spec:
             return stop("unavailable", "not-set-up")
@@ -232,19 +255,19 @@ def mount(app: FastAPI, ctx: Context) -> None:
         challenge = _b64(hashlib.sha256(verifier.encode()).digest())
         query = urllib.parse.urlencode({
             "response_type": "code", "client_id": spec["client_id"], "redirect_uri": spec.get("redirect_uri")
-            or f"{base(r)}/console/callback", "scope": "openid profile email",
+            or f"{base(r)}{prefix}/callback", "scope": "openid profile email",
             "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256",
             **({"prompt": "login"} if retry else {})})
         out = RedirectResponse(f"{endpoint}{'&' if '?' in endpoint else '?'}{query}", status_code=303)
-        out.set_cookie(LOGIN, seal(cfg, {"state": state, "nonce": nonce, "verifier": verifier, "next": safe_next(next),
-                                         "exp": time.time() + LOGIN_SECONDS}),
-                       httponly=True, samesite="lax", path="/console", max_age=LOGIN_SECONDS,
+        out.set_cookie(LOGIN, seal(cfg, {"state": state, "nonce": nonce, "verifier": verifier,
+                                         "next": safe_next(next, prefix), "exp": time.time() + LOGIN_SECONDS}),
+                       httponly=True, samesite="lax", path=jar, max_age=LOGIN_SECONDS,
                        secure=r.url.scheme == "https")
         return out
 
     def exchange(r: Request, code: str, verifier: str) -> dict:
         form = {"grant_type": "authorization_code", "code": code, "code_verifier": verifier,
-                "redirect_uri": spec.get("redirect_uri") or f"{base(r)}/console/callback"}
+                "redirect_uri": spec.get("redirect_uri") or f"{base(r)}{prefix}/callback"}
         secret = spec.get("client_secret")
         answer = request("POST", meta()["token_endpoint"], attempts=1, timeout=15,
                          data=form | ({} if secret else {"client_id": spec["client_id"]}),
@@ -292,7 +315,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             return claims
         raise error
 
-    @app.get("/console/callback", include_in_schema=False)
+    @app.get(f"{prefix}/callback", include_in_schema=False)
     def callback(r: Request, code: str | None = None, state: str | None = None, error: str | None = None):
         if not spec:
             return stop("unavailable", "not-set-up")
@@ -334,7 +357,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         audit("sso_login", who)
         out = RedirectResponse(began["next"], status_code=303)
         cookie(out, r, token, ttl)
-        out.delete_cookie(LOGIN, path="/console")
+        out.delete_cookie(LOGIN, path=jar)
         return out
 
     def found_issuer(s: dict) -> str:
@@ -362,7 +385,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 "permissions": sorted(x for x in roles_.permissions(p.role) if identity.has(p, x)),
                 "expires_at": entry["expires_at"], "sso": bool(spec)}
 
-    @app.post("/console/backchannel-logout", include_in_schema=False)
+    @app.post(f"{prefix}/backchannel-logout", include_in_schema=False)
     async def backchannel(r: Request):
         """OpenID Connect Back-Channel Logout: the provider says a person signed out, so their sessions end here."""
         if not spec:
@@ -392,7 +415,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if found:
             identity.revoke(identity.registry(cfg), found[0].token)
             audit("sso_logout", found[0].agent)
-        target = "/console/"  # the console sends a signed-out visitor on to the provider's sign-in page
+        target = f"{prefix}/"  # the console sends a signed-out visitor on to the provider's sign-in page
         if spec:
             try:
                 ended = identity.metadata(spec["issuer"]).get("end_session_endpoint")
@@ -400,12 +423,12 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 ended = None
             if ended:
                 target = f"{ended}{'&' if '?' in ended else '?'}" + urllib.parse.urlencode({
-                    "client_id": spec["client_id"], "post_logout_redirect_uri": f"{base(r)}/console/"})
+                    "client_id": spec["client_id"], "post_logout_redirect_uri": f"{base(r)}{prefix}/"})
         out = JSONResponse({"redirect": target})
         out.delete_cookie(COOKIE, path="/cx/v1")
         return out
 
-    @app.get("/console/link", include_in_schema=False)
+    @app.get(f"{prefix}/link", include_in_schema=False)
     def link(r: Request, token: str = ""):
         entry = links.take(hashlib.sha256(token.encode()).hexdigest()) if token else None
         if not entry or entry["expires_at"] < time.time():
@@ -414,6 +437,6 @@ def mount(app: FastAPI, ctx: Context) -> None:
         ttl = SESSION
         session_token = session(ctx, entry["subject"], [], roles_.ADMIN, ttl, {"via": "console-link"})
         audit("console_link", entry["subject"])
-        out = RedirectResponse("/console/", status_code=303)
+        out = RedirectResponse(f"{prefix}/", status_code=303)
         cookie(out, r, session_token, ttl)
         return out

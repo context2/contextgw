@@ -316,15 +316,15 @@ def mount(app: FastAPI, ctx: Context) -> None:
 
 
 class ConsoleHost:
-    """On the console's own host, a request for / goes to the console: the same build serves both hosts."""
+    """On the console's own host, a request for / goes to the console (not needed when it is served at the root)."""
 
-    def __init__(self, app: Any, host: str):
-        self.app, self.host = app, host.lower()
+    def __init__(self, app: Any, host: str, home: str = "/console/"):
+        self.app, self.host, self.home = app, host.lower(), home
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and scope["path"] in ("", "/"):
             headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
             host = (headers.get("x-forwarded-host") or headers.get("host", "")).split(",")[0].split(":")[0].lower()
             if host == self.host:
-                return await RedirectResponse("/console/", 308)(scope, receive, send)
+                return await RedirectResponse(self.home, 308)(scope, receive, send)
         await self.app(scope, receive, send)

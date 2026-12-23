@@ -183,7 +183,8 @@ class Config:
     versions_keep: int = 5  # versions kept per space (labelled snapshots are extra); 0 turns versioning off
     expose_docs: bool = True  # serve the OpenAPI document and its page, /cx/v1/openapi.json and /cx/v1/docs
     expose_discovery: bool = True  # serve the discovery document and the agent card under /.well-known
-    console_enabled: bool = True  # serve the web console at /console
+    console_enabled: bool = True  # serve the web console at console.base
+    console_base: str = "/console"  # the path the console is served under; / serves it at the root of the host
     console_allow_install: bool = True  # let admins install and uninstall modules from the console (runs pip)
     console_path: str = "console/dist"  # the built console (make console)
     console_spaces_file: str = ".contextgw/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
@@ -278,7 +279,7 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                         "memory_scope memory_ttl_days memory_capture memory_min_importance memory_half_life_days "
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
-            "console": "enabled allow_install",
+            "console": "enabled allow_install base",
             "expose": "docs discovery",
             "metrics": "enabled",
             "intelligence": "enabled provider features policies agents cache_ttl snippet_chars price_per_million "
@@ -307,6 +308,20 @@ def _days(value: Any, name: str) -> float | None:
     if float(value) < 0:
         raise ValueError(f"{name} must not be negative, not {value!r}")
     return float(value)
+
+
+CONSOLE_BASE = re.compile(r"/([\w-]+(/[\w-]+)*/?)?")
+
+
+def console_prefix(cfg: Config) -> str:
+    """The console's path without a trailing slash: "/console", or "" when it is served at the root."""
+    inner = str(cfg.console_base or "/").strip("/")
+    return f"/{inner}" if inner else ""
+
+
+def console_url(cfg: Config, path: str = "") -> str:
+    """A path inside the console: console_url(cfg, "login") is /console/login, or /login at the root."""
+    return f"{console_prefix(cfg)}/{path.lstrip('/')}"
 
 
 def _one_of(value: str, allowed: tuple, name: str) -> str:
@@ -445,6 +460,10 @@ def load(path: str | os.PathLike | None = None) -> Config:
         with suppress(OSError):
             old.unlink() if saved.exists() else old.replace(saved)
     cfg.embedder = model(cfg.embedder)
+    taken = str(cfg.console_base).strip("/").split("/")[0] in ("cx", "mcp", "a2a", "oauth", "v1")  # the API owns these
+    if not CONSOLE_BASE.fullmatch(str(cfg.console_base)) or taken:
+        raise ConfigError(f"console.base must be / or a path such as /console, not {cfg.console_base!r}")
+    cfg.console_base = console_prefix(cfg) or "/"
     if cfg.default_org not in orgs:
         raise ConfigError(f"default_org '{cfg.default_org}' is not one of the organizations")
     for space in spaces.values():

@@ -44,7 +44,7 @@ identity:
     issuer: https://idp.example.com/realms/acme   # exactly the provider's issuer; discovery finds the endpoints
     client_id: env:SSO_CLIENT_ID
     client_secret: env:SSO_CLIENT_SECRET          # leave out for a public client (PKCE only)
-    redirect_uri: https://cx.example.com/console/callback   # register this at the provider
+    redirect_uri: https://cx.example.com/console/callback   # register this at the provider; with console.base: / it is /callback
     scopes: [openid, profile, email]              # add your provider's roles scope when it needs one
     session_ttl: 8h
     access:

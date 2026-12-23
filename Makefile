@@ -67,7 +67,7 @@ console-smoke: $(STAMP)  ## every console page, desktop and phone, light and dar
 	$(BIN)/playwright install $(PWFLAGS) chromium
 	cd console && VITE_DEMO=1 pnpm exec vite build --outDir dist-demo --emptyOutDir
 	(cd console && exec node_modules/.bin/vite preview --outDir dist-demo --port 4173 --strictPort) & pid=$$!; sleep 3; \
-	$(BIN)/python scripts/console_smoke.py http://localhost:4173/console/; status=$$?; kill $$pid; exit $$status
+	$(BIN)/python scripts/console_smoke.py http://localhost:4173/; status=$$?; kill $$pid; exit $$status
 
 release:  ## cut a release from the CHANGELOG's Unreleased notes: make release VERSION=0.4.8
 	$(PYTHON) scripts/release.py $(VERSION)

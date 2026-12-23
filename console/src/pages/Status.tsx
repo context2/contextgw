@@ -4,12 +4,13 @@ import { AlertCircle, CircleX, Lock } from '../icons';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { useTitle } from '../ui';
+import { BASE, consoleHref } from '../ui/context';
 
 export type Kind = 'denied' | 'pending' | 'unavailable';
 const KINDS: Kind[] = ['denied', 'pending', 'unavailable'];
 
 // The console path that is a status screen, if it is one: these are shown without a session
-export const statusKind = (path: string): Kind | null => KINDS.find((k) => new RegExp(`^/console/${k}/?$`).test(path)) ?? null;
+export const statusKind = (path: string): Kind | null => KINDS.find((k) => new RegExp(`^${BASE}/${k}/?$`).test(path)) ?? null;
 
 const DENIED: Record<string, string> = {
   'oauth-client': 'The app that sent you here is not registered with this gateway, or its return address is not one it registered.',
@@ -51,7 +52,7 @@ export default function Status({ kind }: { kind: Kind }) {
             <Text size="sm">On the gateway host, run <Code>cx link</Code> to sign in once, then set <Code>identity.sso</Code> in values.yaml.</Text>
           )}
           {kind === 'unavailable' && reason === 'provider' && (
-            <Button component="a" href="/console/login" size="md" fullWidth>Sign in again</Button>
+            <Button component="a" href={consoleHref('login')} size="md" fullWidth>Sign in again</Button>
           )}
         </Stack>
       </main>

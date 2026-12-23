@@ -5,6 +5,7 @@ import { session } from '../api';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { useTitle } from '../ui';
+import { consoleHref } from '../ui/context';
 
 interface Details { client_name: string; scopes: string[]; person: string }
 const MARKER = { 'X-CX-Console': '1' };
@@ -20,7 +21,7 @@ export default function Device() {
 
   useEffect(() => {  // the person signs in with the provider first, and comes back to this page
     void session.load().then((ok) => {
-      if (!ok) window.location.assign(`/console/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      if (!ok) window.location.assign(`${consoleHref('login')}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     });
   }, []);
 
