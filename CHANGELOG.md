@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Listing modules (`GET /cx/v1/admin/console/modules`, `GET /control/modules`) took about 20 seconds when the modules folder sits on a slow disk such as an object store mount, so the control plane timed out on its Plugins page. Each listing looked up the gateway's own version once per published module version and every module's install state once per row, each lookup walking every folder on `sys.path`; it now looks each module up once, in parallel, reuses the result for two minutes, and forgets it as soon as a module is installed, updated or uninstalled here.
+
 ## [0.13.0] - 2026-12-23
 
 ### Added

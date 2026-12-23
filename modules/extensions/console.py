@@ -2,6 +2,7 @@
 """The web console (`console.enabled` in values.yaml)."""
 
 import asyncio
+import functools
 import importlib
 import importlib.metadata
 import importlib.util
@@ -226,6 +227,7 @@ def needs(kind: str, name: str) -> str | None:
     return plugins.MARKETPLACE.get((kind, name))
 
 
+@functools.cache  # this package's own metadata cannot change while it runs
 def packages() -> dict[str, list[str]]:
     """Each feature module's requirements, from this package's own metadata, for display."""
     found: dict[str, list[str]] = {}
@@ -322,14 +324,14 @@ def _templates(ctx: Context) -> list[dict]:
     found = []
     for template in [*TEMPLATES, *({**t, "custom": True} for t in spaces.setting(ctx, CUSTOM, []))]:
         missing = sorted({needs("guardrail", g) for g in template["guardrails"]
-                          if needs("guardrail", g) and not market.installed(needs("guardrail", g))})
+                          if needs("guardrail", g) and not market.listed(needs("guardrail", g))})
         found.append({**template, "missing": missing})
     return found
 
 
 def _guardrails(ctx: Context) -> dict:
     available = [{"name": name, "description": PLUGIN_INFO.get(("guardrail", name), ""),
-                  "extra": needs("guardrail", name), "installed": market.installed(needs("guardrail", name)),
+                  "extra": needs("guardrail", name), "installed": market.listed(needs("guardrail", name)),
                   "requires": plugins.required("guardrail", name)}
                  for name in plugins.BUILTIN["guardrail"]]
     return {"active": [_name(g) for g in ctx.cfg.guardrails], "available": available, "layers": _layers(ctx.cfg),
@@ -349,12 +351,12 @@ def console_modules(ctx: Context, p, req) -> dict:
             module = "providers" if target.startswith(("modules.", "contextgw.connectors.")) else target.split(".")[1]
             found.append(("core" if module == "services" else module, kind, name))
     modules = [{"module": module, "kind": kind, "name": name, "description": PLUGIN_INFO.get((kind, name), ""),
-                "extra": needs(kind, name), "installed": market.installed(needs(kind, name)),
+                "extra": needs(kind, name), "installed": market.listed(needs(kind, name)),
                 "active": (kind, name) in used} for module, kind, name in found + OTHER_MODULES]
     requirements = packages()
     bundles = [{**row, "packages": requirements.get(row["name"], []), "active": bool(row["uses"]),
                 "enables": [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == row["name"]]}
-               for row in market.overview(ctx.cfg)]
+               for row in market.overview(ctx.cfg, used)]
     allowed = ctx.cfg.console_allow_install and not managed_here(ctx, p)
     return {"modules": modules, "extras": bundles, "install_enabled": allowed,
             "marketplace": "built in" if market.available() else None}

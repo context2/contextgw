@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Marketplace modules on this gateway: what is published, installed and in use, and installing."""
 
+import functools
 import hashlib
 import importlib
 import importlib.metadata
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from packaging.markers import Marker
@@ -33,9 +35,12 @@ log = logging.getLogger("contextgw")
 PACKAGE = "contextgw"  # this gateway's distribution
 PREFIX = "contextgw-module-"  # marketplace modules are distributions named contextgw-module-<name>
 TTL = 60.0  # seconds the marketplace index is cached
+LISTED = 120.0  # seconds listings reuse what is installed; installing or uninstalling here clears it at once
 STATE = Path(os.environ.get("PYTHONUSERBASE") or sys.prefix) / "modules.json"  # installed modules, with locks
 BUNDLED = Path(sys.prefix) / "share" / "contextgw" / "marketplace"  # the image's own modules
 _index: dict = {}
+_listed: dict = {}
+_forgotten = [0]  # how often `forget` ran, so a listing that overlapped an install does not keep what it saw
 
 
 def ensure_path() -> None:
@@ -112,6 +117,7 @@ def installed_version(name: str) -> str | None:
         return None
 
 
+@functools.cache  # the running gateway's version cannot change, and each lookup walks every folder on sys.path
 def gateway_version() -> str:
     return importlib.metadata.version(PACKAGE)
 
@@ -152,11 +158,12 @@ def in_use(cfg: Config) -> set[tuple[str, str]]:
     return used
 
 
-def uses(cfg: Config, name: str) -> list[str]:
+def uses(cfg: Config, name: str, used: set[tuple[str, str]] | None = None) -> list[str]:
     """Where the configuration uses a module: "space finance", "embedder onnx" and so on."""
+    used = in_use(cfg) if used is None else used
     found = [f"space {space.space_id}" for space in cfg.spaces.values()
              if any(plugins.MARKETPLACE.get(("connector", _name(c))) == name for c in space.connectors)]
-    found += sorted(f"{kind} {plugin}" for kind, plugin in in_use(cfg)
+    found += sorted(f"{kind} {plugin}" for kind, plugin in used
                     if kind != "connector" and plugins.MARKETPLACE.get((kind, plugin)) == name)
     return found
 
@@ -186,6 +193,35 @@ def published() -> dict:
     return _index["modules"]
 
 
+# What listings show as installed
+
+def forget() -> None:
+    """Drop what listings remember as installed, so the next one looks again."""
+    _listed.clear()
+    _forgotten[0] += 1
+
+
+def snapshot() -> dict[str, tuple[bool, str | None]]:
+    """name -> (installed, marketplace version) for every module, looked up together and reused for a while."""
+    if _listed and time.monotonic() - _listed["at"] < LISTED:
+        return _listed["modules"]
+    names, since = sorted({*plugins.MODULES, *published()}), _forgotten[0]
+    with ThreadPoolExecutor(max_workers=min(16, len(names) or 1)) as pool:  # lookups wait on a slow disk, not the CPU
+        pool.submit(gateway_version)  # cached once known; `newest` needs it for every version listed
+        found = dict(zip(names, pool.map(lambda name: (installed(name), installed_version(name)), names), strict=True))
+    if since == _forgotten[0]:
+        _listed.update(at=time.monotonic(), modules=found)
+    return found
+
+
+def listed(name: str | None) -> bool:
+    """`installed` for listings, from the snapshot."""
+    if name is None:
+        return True
+    held = snapshot().get(name)
+    return installed(name) if held is None else held[0]
+
+
 # What this environment holds
 
 def state() -> dict:
@@ -197,6 +233,7 @@ def state() -> dict:
 
 
 def _save(found: dict) -> None:
+    forget()  # a module was installed or removed
     try:
         STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n")
@@ -249,6 +286,7 @@ def pip(*args: str) -> None:
     ensure_path()
     done = subprocess.run([sys.executable, "-m", "pip", *args], capture_output=True, text=True, timeout=900)
     ensure_path()
+    forget()
     if done.returncode:
         tail = SecretsRedaction().apply(done.stderr.strip()[-600:])[0]  # pip output can echo index credentials
         raise ContextgwError("unavailable", f"pip failed: {tail}")
@@ -414,15 +452,17 @@ def heal(cfg: Config) -> dict[str, str]:
         log.info("module %s updated to %s, which fits Context Gateway %s", name, done["version"], gateway_version())
     return healed
 
-def overview(cfg: Config) -> list[dict]:
+def overview(cfg: Config, used: set[tuple[str, str]] | None = None) -> list[dict]:
     """Every module: what it is, the version installed here and the newest that fits, and where it is in use."""
-    index = published()
+    index, held = published(), snapshot()
+    used = in_use(cfg) if used is None else used
     rows = []
     for name in sorted({*plugins.MODULES, *index}):
         about = plugins.MODULES.get(name) or index[name]
         versions = index.get(name, {}).get("versions", {})
+        here, version = held.get(name) or (installed(name), installed_version(name))
         rows.append({"name": name, "title": about.get("title", name), "description": about.get("description", ""),
-                     "code": is_code(name), "installed": installed(name), "version": installed_version(name),
+                     "code": is_code(name), "installed": here, "version": version,
                      "latest": newest(versions), "versions": sorted(versions, key=Version, reverse=True),
-                     "blocked": plugins.BLOCKED.get(name), "uses": uses(cfg, name)})
+                     "blocked": plugins.BLOCKED.get(name), "uses": uses(cfg, name, used)})
     return rows

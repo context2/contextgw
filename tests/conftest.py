@@ -196,6 +196,15 @@ def other():
 
 
 @pytest.fixture(autouse=True)
+def fresh_modules():
+    """Each test looks up installed modules again, so one test's fakes never show in another's listing."""
+    from contextgw.extensions import marketplace
+    marketplace.forget()
+    yield
+    marketplace.forget()
+
+
+@pytest.fixture(autouse=True)
 def fresh_breaker(monkeypatch):
     """Each test gets its own breaker, and backoff sleeps are recorded instead of slept."""
     waits: list[float] = []

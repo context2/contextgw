@@ -217,6 +217,30 @@ def test_update_and_uninstall_from_the_console(cfg, dist, admin, monkeypatch, tm
     assert missing.status_code == 404
 
 
+def test_listing_modules_looks_each_module_up_once_and_then_reuses_it(cfg, dist, admin, monkeypatch, tmp_path):
+    import hashlib
+    import importlib.metadata
+    import importlib.util
+
+    from contextgw.core import plugins
+    marketplace(monkeypatch, tmp_path, b"w", hashlib.sha256(b"w").hexdigest())
+    seen: list[str] = []  # each lookup walks every folder on sys.path, one of them the slow modules mount
+    version, find_spec = importlib.metadata.version, importlib.util.find_spec
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: seen.append("metadata") or version(name))
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: seen.append("spec") or find_spec(name, *a))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("listing modules must not run pip"))
+    with app_for(cfg, dist, console_allow_install=True) as c:
+        seen.clear()
+        first = c.get(f"{BASE}/modules", headers=admin).json()
+        cold, seen[:] = list(seen), []
+        again = c.get(f"{BASE}/modules", headers=admin).json()
+        warm = list(seen)
+    modules = len({*plugins.MODULES, *market.published()})
+    assert first["modules"] == again["modules"] and first["extras"] == again["extras"]
+    assert cold.count("metadata") <= modules + 1 and cold.count("spec") <= modules + 3  # once per module, not per row
+    assert warm.count("metadata") == 0 and warm.count("spec") <= 3  # only what the configuration's `auto` checks
+
+
 def test_console_cookie_works_only_with_the_marker_header(cfg, dist):
     from contextgw.extensions import sso
 
