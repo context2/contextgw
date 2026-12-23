@@ -18,13 +18,14 @@ interface Row { id: string; label: string; done: boolean; action: string; go: ()
 // A new organization's first steps, ticked from what the console already loads, until done or dismissed
 export function GettingStarted({ records }: { records?: AuditRecord[] }) {
   const tenant = session.tenant();
+  const org = session.memberships().find((m) => m.org_id === session.claims().org);  // the organization worked in
   const go = useGo();
-  const [hidden, setHidden] = useState(() => !tenant || readDismissed(tenant.org_id));
+  const [hidden, setHidden] = useState(() => !tenant || !org || readDismissed(org.org_id));
   const [inviting, setInviting] = useState(false);
   const status = useApi<Status>(hidden ? null : '/admin/status');
   const canTokens = session.can('tokens:manage');
   const tokens = useApi<{ tokens: unknown[] }>(hidden || !canTokens ? null : '/admin/console/tokens');
-  if (hidden || !tenant) return null;
+  if (hidden || !tenant || !org) return null;
   const spaces = status.data?.spaces ?? [];
   const me = session.claims().sub;
   const withDocs = spaces.find((x) => x.document_count > 0) ?? spaces[0];
@@ -49,7 +50,7 @@ export function GettingStarted({ records }: { records?: AuditRecord[] }) {
   const done = rows.filter((x) => x.done).length;
   const all = done === rows.length;
   const dismiss = () => {
-    try { localStorage.setItem(dismissKey(tenant.org_id), '1'); } catch { /* storage may be blocked */ }
+    try { localStorage.setItem(dismissKey(org.org_id), '1'); } catch { /* storage may be blocked */ }
     setHidden(true);
   };
   // once the four are done, one optional step stays until it is dismissed
@@ -96,7 +97,7 @@ export function GettingStarted({ records }: { records?: AuditRecord[] }) {
           </ol>
         </Stack>
       )}
-      <InviteDialog opened={inviting} orgs={[{ value: tenant.org_id, label: tenant.name }]}
+      <InviteDialog opened={inviting} orgs={[{ value: org.org_id, label: org.name }]}
         onClose={() => setInviting(false)} onSent={dismiss} />
     </Panel>
   );

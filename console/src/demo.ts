@@ -359,10 +359,10 @@ const ROUTES: [string, RegExp, Handler][] = [
     const org = view ? view.tree.find((o) => o.org_id === id) ?? view.tree[0]
       : { org_id: id, name: id === 'acme' ? 'Acme' : id, description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Ultimate' } };
     return { ...org, document_count: 140, gauges: { spaces: org.spaces, documents: 140, tokens: 2 }, today: { searches: 12, requests: 80 },
-      limits: { spaces: 3, documents: 2000, tokens: 10, searches_per_day: 2000 }, billing: { status: 'none' }, main: org.parent === null,
-      tenant: view ? 'u-3f9a1c2b7d4e' : org.org_id, children: [] };
+      limits: { spaces: 3, documents: 2000, tokens: 10, searches_per_day: 2000 }, billing: { status: 'none' }, main: !view && org.parent === null,
+      tenant: view ? null : org.org_id, children: [] };
   }],
-  ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? [{ org_id: 'acme-ops', name: 'Acme Ops', tenant: 'u-5c1d2e3f4a5b', tenant_name: 'Acme', role: 'member', invited_by: 'grace@acme.example', expires_at: Math.floor(Date.now() / 1000) + 10 * 86400 }] : [] })],
+  ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? [{ org_id: 'acme-ops', name: 'Acme Ops', tenant: null, tenant_name: null, role: 'member', invited_by: 'grace@acme.example', expires_at: Math.floor(Date.now() / 1000) + 10 * 86400 }] : [] })],
   ['GET', /^\/admin\/console\/orgs$/, () => demoTenant() ? TENANT_ORGS() : ({ current: 'root', default: 'root', managed: false, control_plane: null, platform: true, orgs: [
     { org_id: 'root', name: 'Root', description: '', parent: null, status: 'active', managed: false, declared: true, spaces: 3, children: [], plan: {} },
     { org_id: 'acme', name: 'Acme', description: 'Customer', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Ultimate' } },
@@ -415,13 +415,14 @@ const ROUTES: [string, RegExp, Handler][] = [
   }],
 ];
 
-// A tenant's own view: its main organization and one inside it, of the three its plan allows
+// A person's own view: the two organizations they created, of the three they may
 const TENANT_ORGS = () => {
   const plan = { id: 'free', name: 'Basic' };
-  const top = { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s organization', description: '', parent: null, status: 'active', managed: true, declared: false, spaces: 1, children: ['ada-research'], plan, depth: 0 };
-  const inner = demoTenant() === 'new' ? [] : [{ org_id: 'ada-research', name: 'Research', description: 'The lab', parent: top.org_id, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan, depth: 1 }];
-  return { current: top.org_id, default: 'root', managed: true, control_plane: 'Control plane', platform: false, editable: true,
-    orgs: [top], tree: [top, ...inner], limit: { orgs: 3, used: 1 + inner.length, plan: 'Basic' } };
+  const mine = demoTenant() === 'new' ? [] : [
+    { org_id: 'ada-labs', name: 'Ada Labs', description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 1, children: [], plan, depth: 0 },
+    { org_id: 'ada-research', name: 'Research', description: 'The lab', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan, depth: 0 }];
+  return { current: mine[0]?.org_id ?? null, default: 'root', managed: true, control_plane: 'Control plane', platform: false, editable: true,
+    orgs: mine, tree: mine, limit: { orgs: 3, used: mine.length } };
 };
 
 export async function demoApi<T>(path: string, method: string, body?: unknown): Promise<T> {

@@ -83,7 +83,7 @@ def main() -> int:
     parser.add_argument("--shots")
     parser.add_argument("--only")
     parser.add_argument("--no-axe", action="store_true")
-    parser.add_argument("--tenant", action="store_true", help="as a workspace's owner, its first run included")
+    parser.add_argument("--tenant", action="store_true", help="as an account owner, its first run included")
     args = parser.parse_args()
     base = args.url.rstrip("/") + "/"
     pages = args.only.split(",") if args.only else TENANT_PAGES if args.tenant else PAGES

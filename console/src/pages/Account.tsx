@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { type Invitation, type Membership, api, consoleCall, session, switchTo, useApi } from '../api';
 import { ExternalLink, LogOut } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../ui';
+import { consoleHref } from '../ui/context';
 import { IdChip } from '../ui/IdChip';
 import { Loading } from '../ui/Loading';
 import { ORGS_PATH, ROLE } from '../ui/OrgDialog';
@@ -46,10 +47,12 @@ export default function Account() {
       </Group>) },
   ];
   const orgs = held.length > 0 || !!tenant;
+  const none = !!tenant?.needs_org;  // no organization yet: tokens wait for the first one
+  const create = <Button onClick={() => window.location.assign(consoleHref('onboarding'))}>Create organization</Button>;
   const tabs: TabItem[] = [
     { value: 'profile', label: 'Profile' },
     ...(orgs ? [{ value: 'organizations', label: 'Organizations' }] : []),
-    { value: 'access', label: 'Access' },
+    ...(none ? [] : [{ value: 'access', label: 'Access' }]),
     { value: 'security', label: 'Security' },
   ];
   const [tab, setTab] = useTab(tabs);
@@ -69,7 +72,12 @@ export default function Account() {
         )}
         {tab === 'organizations' && (
           <>
-            {(current || tenant) && <OrgSection membership={current} />}
+            {current && <OrgSection membership={current} />}
+            {none && (
+              <Section title="Organization" description="Where your spaces and agents live.">
+                <EmptyBlock art="orgs" title="No organization yet" description="Create one to get started." action={create} />
+              </Section>
+            )}
             {tenant && <Invitations />}
             {held.length > 0 && (
               <Section title="Your organizations" description="Where you may work.">
@@ -111,30 +119,25 @@ export default function Account() {
   );
 }
 
-function OrgSection({ membership }: { membership?: Membership }) {
+function OrgSection({ membership }: { membership: Membership }) {
   const claims = session.claims();
-  const owner = membership?.relation === 'owner';
-  const tenant = session.tenant();
-  const [name, setName] = useState(membership?.name ?? tenant?.name ?? '');
-  const main = membership?.org_id === tenant?.org_id;
+  const owner = membership.relation === 'owner';
+  const [name, setName] = useState(membership.name);
   const rename = async () => {
-    const saved = main && owner
-      ? notify(consoleCall('onboarding', { name: name.trim() }), 'Renamed')
-      : notify(api(ORGS_PATH, 'PUT', { org_id: membership!.org_id, name: name.trim() }), 'Renamed');
-    if (await saved) await session.load();
+    if (await notify(api(ORGS_PATH, 'PUT', { org_id: membership.org_id, name: name.trim() }), 'Renamed')) await session.load();
   };
-  const editable = owner || (membership?.role === 'admin' && session.can('tokens:manage'));
+  const editable = owner || (membership.role === 'admin' && session.can('tokens:manage'));
   return (
     <Section title="Organization" description="The one you work in now.">
       <Stack gap="sm">
         <Group gap={8} align="flex-end" wrap="wrap">
           <TextInput label="Name" value={name} maxLength={80} disabled={!editable} onChange={(e) => setName(e.currentTarget.value)} w={320} maw="100%" />
-          {editable && <Button variant="default" disabled={!name.trim() || name === membership?.name} onClick={rename}>Rename</Button>}
+          {editable && <Button variant="default" disabled={!name.trim() || name === membership.name} onClick={rename}>Rename</Button>}
         </Group>
         <Group gap={8}>{claims.org && <IdChip value={claims.org} label="handle" />}</Group>
         {owner && claims.billing_url
           ? <Group><Button component="a" href={claims.billing_url} variant="default" rightSection={<ExternalLink size={14} />}>Manage billing</Button></Group>
-          : membership && <Text size="sm" c="dimmed">Billing is managed by the owner.</Text>}
+          : <Text size="sm" c="dimmed">Billing is managed by the owner.</Text>}
       </Stack>
     </Section>
   );

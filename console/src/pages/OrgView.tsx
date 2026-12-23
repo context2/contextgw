@@ -49,7 +49,7 @@ export default function OrgView({ id }: { id: string }) {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const go = useGo();
   const d = detail.data;
-  const membership = session.memberships().find((m) => m.org_id === (d?.tenant ?? id));
+  const membership = session.memberships().find((m) => m.org_id === id);
   const owner = membership?.relation === 'owner';
   const platform = !session.tenant() && !session.claims().org;  // the operator, who works across organizations
   const suspend = async () => {
@@ -83,7 +83,6 @@ export default function OrgView({ id }: { id: string }) {
           <>
             <Group gap={8}>
               <IdChip value={d.org_id} label="handle" />
-              {d.main && <Badge variant="light" color="gray">Main</Badge>}
               <StatusBadge tone={d.status === 'active' ? 'success' : 'warning'} upper>{d.status}</StatusBadge>
             </Group>
             <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">

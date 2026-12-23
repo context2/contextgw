@@ -93,14 +93,15 @@ function Main() {
   return <><Start /><Toaster /></>;
 }
 
-// A new tenant's owner sets it up first; /onboarding opens the same steps again later
+// Until a person has an organization they see only onboarding, which creates the first one, and their account
 function Start() {
   const tenant = session.tenant();
-  const asked = window.location.pathname.replace(/\/$/, '') === consoleHref('onboarding');
-  const [setup, setSetup] = useState(() => !!tenant?.owner && (!tenant.onboarded || asked));
+  const account = window.location.pathname.replace(/\/$/, '') === consoleHref('account');
+  const [setup, setSetup] = useState(() => !!tenant?.needs_org && !account);
   if (setup && tenant) {
     const done = (page: string) => { window.history.replaceState(null, '', routeHref(page)); setSetup(false); };
-    return <Suspense fallback={<Loading />}><Onboarding tenant={tenant} onDone={done} /></Suspense>;
+    const leave = (page: string, id?: string) => window.location.assign(routeHref(page, id));  // the account page
+    return <Navigation.Provider value={leave}><Suspense fallback={<Loading />}><Onboarding onDone={done} /></Suspense></Navigation.Provider>;
   }
   return <Console />;
 }
@@ -132,7 +133,8 @@ function useMediaQuery(query: string) {
 
 function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const pages = useMemo(() => PAGES.filter((p) => session.can(p.needs) && !(p.unless && session.can(p.unless))), []);
+  const pages = useMemo(() => PAGES.filter((p) => session.can(p.needs) && !(p.unless && session.can(p.unless))
+    && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
   const [route, setRoute] = useState<Route>(() => readRoute(pages));
   const byLink = useRef(false);
   useEffect(() => {

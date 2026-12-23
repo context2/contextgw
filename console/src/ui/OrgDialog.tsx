@@ -10,9 +10,9 @@ export interface Org {
   managed: boolean; declared: boolean; spaces: number; document_count?: number; children: string[]; plan: { name?: string; id?: string };
   depth?: number; logo_url?: string; billing?: { status?: string; renews_at?: string | null; cancel_at?: string | null };
 }
-export interface OrgLimit { orgs: number | null; used: number; plan?: string | null }
+export interface OrgLimit { orgs: number | null; used: number }
 export interface Orgs {
-  orgs: Org[]; tree?: Org[]; current: string; default: string; managed: boolean; control_plane: string | null; platform: boolean;
+  orgs: Org[]; tree?: Org[]; current: string | null; default: string; managed: boolean; control_plane: string | null; platform: boolean;
   editable?: boolean; limit?: OrgLimit;
 }
 export interface Draft { org_id: string; name: string; description: string; parent: string | null; editing: boolean }
@@ -28,17 +28,16 @@ export const ORGS_PATH = '/admin/console/orgs';
 
 /** Every organization the caller reaches, parents first; an older gateway lists only the top ones. */
 export const treeOf = (view: Orgs) => view.tree ?? view.orgs;
-/** Whether one more organization would pass the plan's cap. */
+/** Whether one more organization would pass the cap. */
 export const atCap = (limit?: OrgLimit) => !!limit && limit.orgs !== null && limit.used >= limit.orgs;
-/** "2 of 3 organizations", or nothing when the plan sets no cap. */
+/** "2 of 3 organizations", or nothing when there is no cap. */
 export const limitText = (limit?: OrgLimit) => (limit && limit.orgs !== null ? `${limit.used} of ${limit.orgs} organizations` : '');
-export const capText = (limit?: OrgLimit) => (limit && limit.orgs !== null
-  ? `Your main organization's plan${limit.plan ? ` (${limit.plan})` : ''} allows ${limit.orgs} organizations, itself included.` : '');
+export const capText = (limit?: OrgLimit) => (limit && limit.orgs !== null ? `You can create up to ${limit.orgs} organizations.` : '');
 
 /** A handle from a name: lower case, digits and hyphens. */
 export const handleOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
-/** Save a draft; the plan's cap comes back as a warning, a taken handle as a hint to choose another. */
+/** Save a draft; the organization cap comes back as a warning, a taken handle as a hint to choose another. */
 export async function saveOrg(draft: Draft): Promise<boolean> {
   const name = draft.name.trim();
   try {

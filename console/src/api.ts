@@ -4,9 +4,9 @@ import { consoleHref } from './ui/context';
 
 const CLAIMS = 'contextgw.console.claims';
 
-// The organization a person's sign-in made for them: its top one, whether they own it, and its organization cap
-export interface Tenant { org_id: string; name: string; owner: boolean; onboarded: boolean; limit_orgs: number | null }
-// An organization a person may work in: one of their own tenant's, or one they joined
+// A person's own account: whether they own it, how many organizations it has and may have, and whether it has none yet
+export interface Tenant { owner: boolean; onboarded: boolean; limit_orgs: number | null; orgs: number; needs_org: boolean }
+// An organization a person may work in: one they created, or one they joined
 export interface Membership { org_id: string; tenant: string; name: string; relation: 'owner' | 'member'; role: string; joined_at: string | null }
 export interface Invitation { org_id: string; name: string; tenant: string | null; tenant_name: string | null; role: string; invited_by: string | null; expires_at: number }
 interface Claims {
@@ -63,14 +63,15 @@ const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:cre
   'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'settings:view', 'memories:manage', 'events:view'];
 
 const PLATFORM_ONLY = ['models:edit', 'runtime:edit', 'modules:manage', 'settings:view', 'guardrails:edit', 'users:view', 'users:manage', 'quality:view', 'traces:view', 'events:view'];
+const DEMO_NEW = DEMO_TENANT === 'new';
 const demoClaims = (): Claims => (DEMO_TENANT ? {
-  sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: 'u-3f9a1c2b7d4e',
-  tenant: { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s organization', owner: true, onboarded: DEMO_TENANT !== 'new', limit_orgs: 3 },
-  home: 'u-3f9a1c2b7d4e', invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Au-3f9a1c2b7d4e',
-  memberships: [
-    { org_id: 'u-3f9a1c2b7d4e', tenant: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s organization', relation: 'owner', role: 'admin', joined_at: null },
-    { org_id: 'ada-research', tenant: 'u-3f9a1c2b7d4e', name: 'Research', relation: 'owner', role: 'admin', joined_at: null },
-    { org_id: 'acme-ops', tenant: 'u-5c1d2e3f4a5b', name: 'Acme Ops', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00' },
+  sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: DEMO_NEW ? null : 'ada-labs',
+  tenant: { owner: true, onboarded: !DEMO_NEW, limit_orgs: 3, orgs: DEMO_NEW ? 0 : 2, needs_org: DEMO_NEW },
+  home: DEMO_NEW ? null : 'ada-labs', invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
+  memberships: DEMO_NEW ? [] : [
+    { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null },
+    { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null },
+    { org_id: 'acme-ops', tenant: '', name: 'Acme Ops', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00' },
   ],
   permissions: DEMO_PERMISSIONS.filter((x) => !PLATFORM_ONLY.includes(x)),
 } : { sub: 'admin', role: 'admin', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS });

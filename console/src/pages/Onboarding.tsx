@@ -1,10 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// A new owner's first screen: a welcome, the organization's name, then the Overview with its checklist.
+// A person's first screen until they have an organization: step one names and creates it, then the Overview opens.
 import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
 import { type FormEvent, useState } from 'react';
-import { type Tenant, consoleCall, session } from '../api';
+import { consoleCall, session } from '../api';
 import { useTitle } from '../ui';
-import { IdChip } from '../ui/IdChip';
 import { Logo } from '../ui/Logo';
 import { Orb } from '../ui/Orb';
 import { AccountMenu, ThemeToggle } from '../ui/Shell';
@@ -14,9 +13,9 @@ const firstName = () => {
   return (claims.name ?? '').trim().split(/\s+/)[0] || (claims.email ?? '').split('@')[0];
 };
 
-export default function Onboarding({ tenant, onDone }: { tenant: Tenant; onDone: (page: string) => void }) {
+export default function Onboarding({ onDone }: { onDone: (page: string) => void }) {
   useTitle('Welcome');
-  const [name, setName] = useState(tenant.name);
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const who = firstName();
@@ -32,7 +31,7 @@ export default function Onboarding({ tenant, onDone }: { tenant: Tenant; onDone:
       await session.load();
       onDone('overview');
     } catch (err) {
-      setError((err as Error).message || 'Could not save. Try again.');
+      setError((err as Error).message || 'Could not create it. Try again.');
       setBusy(false);
     }
   };
@@ -47,21 +46,18 @@ export default function Onboarding({ tenant, onDone }: { tenant: Tenant; onDone:
         <form className="signin-form" onSubmit={(e) => void save(e)} noValidate aria-busy={busy}>
           <Stack gap="lg">
             <div>
-              <Title order={1} fz={24} fw={600} lts={-0.3}>{who ? `Welcome, ${who}` : 'Welcome'}</Title>
-              <Text size="sm" c="dimmed" mt={6}>Name your organization to get started.</Text>
+              <Text size="xs" c="dimmed" fw={600} tt="uppercase">Step 1</Text>
+              <Title order={1} fz={24} fw={600} lts={-0.3} mt={4}>Create your first organization</Title>
+              <Text size="sm" c="dimmed" mt={6}>{who ? `Welcome, ${who}. ` : ''}Your spaces, agents and members live in it.</Text>
             </div>
             {error && <Alert color="red" variant="light" role="alert">{error}</Alert>}
             <Group gap="md" wrap="nowrap" align="flex-end">
-              <Orb name={trimmed || tenant.name} size={40} />
+              <Orb name={trimmed || who || 'Organization'} size={40} />
               <TextInput label="Organization name" value={name} maxLength={80} required style={{ flex: 1 }}
-                data-autofocus autoFocus disabled={busy} error={!trimmed && error ? ' ' : undefined}
+                placeholder="Acme Research" data-autofocus autoFocus disabled={busy} error={!trimmed && error ? ' ' : undefined}
                 onChange={(e) => { setName(e.currentTarget.value); setError(''); }} />
             </Group>
-            <Group gap={8}>
-              <Text size="xs" c="dimmed">Handle</Text>
-              <IdChip value={tenant.org_id} label="handle" />
-            </Group>
-            <Button type="submit" fullWidth loading={busy} disabled={!trimmed}>Continue</Button>
+            <Button type="submit" fullWidth loading={busy} disabled={!trimmed}>Create organization</Button>
           </Stack>
         </form>
       </main>

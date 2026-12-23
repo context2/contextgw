@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Console copy: short empty states with one action, the product title, the Organizations table and its words."""
+"""Console copy: empty states with one action, the product title, the Organizations table; no workspace or Main."""
 import re
 import sys
 from pathlib import Path
@@ -22,6 +22,7 @@ TENANT_PAGES = ("pages/Overview.tsx", "pages/Spaces.tsx", "pages/SpaceView.tsx",
                 "pages/agents/", "pages/spaces/", "pages/guardrails/", "pages/me/", "ui/")  # what a customer can open
 OPERATOR_PAGES = ("ui/moduleDialog.tsx", "ui/moduleActions.tsx", "ui/PluginIcon.tsx",
                   "pages/guardrails/LayerForm.tsx")  # opened only by someone who installs modules or edits settings
+MAIN = re.compile(r"""(['"`]|>)\s*Main(?: organization)?\s*(['"`]|<)""")  # a 'Main' badge or label
 ATTRIBUTE = re.compile(r"""\b(description|info|hint)(?:=|:\s*)(['"])((?:(?!\2).)*)\2""")
 
 
@@ -153,13 +154,17 @@ def main() -> int:
     index = (ROOT / "console" / "index.html").read_text(encoding="utf-8")
     if "<title>Context Gateway</title>" not in index:
         problems.append("console/index.html: the title is Context Gateway")
-    for p in [*files, ROOT / "console" / "index.html"]:
+    for p in [*SRC.rglob("*.ts*"), ROOT / "console" / "index.html"]:  # the sign-in pages and onboarding too
         for n, row in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             where = f"{p.relative_to(ROOT)}:{n}"
             if "Context Gateway ·" in row or "Context Gateway &middot;" in row:
                 problems.append(f"{where}: the product name stands alone, never `Context Gateway ·`")
-            if re.search(r"\bworkspaces?\b", row, re.IGNORECASE) and not row.lstrip().startswith(("//", "/*", "*")):
-                problems.append(f"{where}: say organization, not workspace")
+            if row.lstrip().startswith(("//", "/*", "*")):
+                continue
+            if re.search(r"\bworkspaces?\b", row, re.IGNORECASE):
+                problems.append(f"{where}: say organization, not workspace; the account is never one")
+            if MAIN.search(row):
+                problems.append(f"{where}: no organization is the main one; the account is never shown as one")
     for problem in problems:
         print(problem)
     print(f"{checked} empty states, {len(problems)} problems")

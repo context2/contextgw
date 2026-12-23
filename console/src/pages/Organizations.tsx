@@ -12,7 +12,7 @@ import { StatusBadge } from '../ui/status';
 
 const OrgView = lazy(() => import('./OrgView'));
 
-/** How many organizations the tenant has of what its plan allows, as a small meter. */
+/** How many organizations the person has created of the ones they may, as a small meter. */
 function LimitMeter({ view }: { view: Orgs }) {
   const text = limitText(view.limit);
   if (!text || !view.limit?.orgs) return null;
@@ -59,7 +59,6 @@ function OrgList() {
     { key: 'name', title: 'Organization', render: (o) => (
       <div style={{ paddingLeft: depth(o) * 16 }}>
         <Group gap={8} wrap="nowrap"><Text size="sm" fw={600} truncate>{o.name}</Text>
-          {o.parent === null && !data?.platform && <Badge variant="light" color="gray" size="xs">Main</Badge>}
           {o.org_id === data?.current && <Badge variant="light" size="xs">Current</Badge>}
           {members.get(o.org_id)?.relation === 'member' && <Badge variant="light" color="teal" size="xs">Member</Badge>}
           {o.org_id === data?.default && data?.platform && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
@@ -71,14 +70,15 @@ function OrgList() {
 
   const canCreate = !!data && (!data.managed || !!data.editable);
   const full = atCap(data?.limit);
-  const start = () => setDraft({ org_id: '', name: '', description: '', parent: data?.platform ? null : data?.current ?? null, editing: false });
+  const beside = !!data?.platform || !!tenant;  // a person's new organization sits beside their others
+  const start = () => setDraft({ org_id: '', name: '', description: '', parent: beside ? null : data?.current ?? null, editing: false });
   const create = () => (
     <Tooltip label={capText(data?.limit)} disabled={!full} multiline maw={260}>
       <Button leftSection={<Plus size={14} />} disabled={full} data-disabled={full || undefined} onClick={start}>New organization</Button>
     </Tooltip>
   );
   const parents = all.filter((o) => o.org_id !== draft?.org_id).map((o) => ({ value: o.org_id, label: `${' '.repeat(depth(o))}${o.name}` }));
-  const alone = !!tenant && all.length <= 1;  // only the main one: nothing to list yet
+  const alone = all.length === 0;  // nothing to list yet
   const empty = { art: 'orgs', title: 'No organizations yet', description: 'Keep each team’s work apart.', action: canCreate ? create() : undefined };
   const pending = invites.data?.invites ?? [];
   const inviteButton = <Button variant="default" leftSection={<UserPlus size={14} />} onClick={() => setInviting(true)}>Invite people</Button>;
@@ -111,7 +111,7 @@ function OrgList() {
         </Section>
       )}
       <OrgDialog draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); view.reload(); }}
-        parents={parents} topLevel={!!data?.platform} />
+        parents={parents} topLevel={beside} />
       <InviteDialog opened={inviting} orgs={all.map((o) => ({ value: o.org_id, label: o.name }))} onClose={() => setInviting(false)} onSent={invites.reload} />
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
