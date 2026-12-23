@@ -10,6 +10,7 @@ import { A2AMark } from '../ui/A2AMark';
 import { useGroupChoices } from './groups';
 import { LifetimeField } from '../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
+import { Loading } from '../ui/Loading';
 
 type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null };
 const BELOW = ['label', 'input', 'description', 'error'] as const;
@@ -38,14 +39,16 @@ export default function Connect() {
     <Page title="Connect" description="Give an agent a key to connect."
       actions={
         <>
-          <Button variant="default" component="a" href={`${origin}/cx/v1/docs`} target="_blank" leftSection={<ExternalLink size={14} />}>API docs</Button>
-          <Button variant="default" component="a" href={`${origin}/cx/v1/openapi.json`} target="_blank" leftSection={<Braces size={14} />}>OpenAPI</Button>
-          <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" leftSection={<Globe size={14} />}>Discovery</Button>
+          <Button variant="default" component="a" href={`${origin}/cx/v1/docs`} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>API docs</Button>
+          <Button variant="default" component="a" href={`${origin}/cx/v1/openapi.json`} target="_blank" rel="noreferrer" leftSection={<Braces size={14} />}>OpenAPI</Button>
+          <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" rel="noreferrer" leftSection={<Globe size={14} />}>Discovery</Button>
         </>
       }>
-      <Section title="Issue a Token" description="Name the agent and choose its access.">
-        {info.error ? <ErrorBlock error={info.error} /> : !info.data ? null : info.data.mint ? (
+      <Section title="Issue a token" description="Name the agent and choose its access.">
+        {info.error ? <ErrorBlock error={info.error} onRetry={info.reload} /> : !info.data ? <Loading compact /> : info.data.mint ? (
           <TokenForm onIssued={setIssued} issued={issued} />
+        ) : session.saas() ? (
+          <Text size="sm">Tokens cannot be issued here yet. Contact support to turn this on.</Text>
         ) : (
           <Text size="sm">
             This gateway has no key set of its own to sign tokens with, so it cannot issue them here. Point <Code>identity.jwks</Code> at a
@@ -54,7 +57,7 @@ export default function Connect() {
         )}
       </Section>
 
-      <Section title="Connect an Agent" description={issued ? 'Each example already holds your key.' : 'Get a key above to fill these in.'}>
+      <Section title="Connect an agent" description={issued ? 'Each example already holds your key.' : 'Get a key above to fill these in.'}>
         <Ways origin={origin} token={issued?.token} />
       </Section>
     </Page>

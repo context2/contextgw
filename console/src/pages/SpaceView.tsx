@@ -168,7 +168,7 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
       render: (d) => (
         <RowMenu label={d.title} actions={[
-          { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(d.document_id) },
+          { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(d.document_id), 'Document ID copied') },
           { key: 'source', label: 'Open original', icon: <ExternalLink size={14} />, disabled: !d.source_url?.startsWith('http'),
             onClick: () => window.open(d.source_url!, '_blank', 'noreferrer') },
         ]} />

@@ -233,6 +233,9 @@
   color: var(--app-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .jump button:hover { color: var(--mantine-color-text); }
 .jump button[aria-current] { border-color: var(--mantine-color-text); color: var(--mantine-color-text); font-weight: 500; }
+/* Plain buttons the theme does not style show a ring when reached by keyboard */
+:is(.jump button, .search-trigger, .sort-button, .page-error button):focus-visible {
+  outline: 2px solid var(--mantine-color-blue-6); outline-offset: 2px; }
 
 /* A panel's list spreads its rows over the card's height, so a tall neighbour leaves no empty space below */
 .panel { display: flex; flex-direction: column; }

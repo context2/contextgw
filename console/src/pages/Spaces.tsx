@@ -84,7 +84,7 @@ function SpaceList() {
         <RowMenu label={space.name ?? space.space_id} actions={[
           { key: 'edit', label: 'Edit', icon: <Pencil size={14} />, onClick: () => go('spaces', `edit:${space.space_id}`) },
           { key: 'snapshot', label: 'Save snapshot', icon: <Camera size={14} />, onClick: () => snapshot(space.space_id) },
-          { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(space.space_id) },
+          { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(space.space_id), 'Space ID copied') },
         ]} />
       ),
     },

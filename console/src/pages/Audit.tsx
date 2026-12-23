@@ -4,7 +4,7 @@ import { Anchor, Button, Chip, Group, SegmentedControl, Select, Text, Tooltip } 
 import { Braces, ChevronRight, Copy, Download, Link } from '../icons';
 import { useEffect, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
-import { CodeBlock, type Column, DataTable, ListShell, Page, useGo, useListing } from '../ui';
+import { CodeBlock, type Column, DataTable, ListShell, Page, notify, useGo, useListing } from '../ui';
 import { routeHref } from '../ui/context';
 import { Filter } from '../ui/Filter';
 import { Orb } from '../ui/Orb';
@@ -91,9 +91,9 @@ export default function Audit({ id }: { id?: string }) {
       key: 'actions', title: <span className="sr-only">Actions</span>, width: 96, align: 'right',
       render: (r) => (
         <RowMenu label={`${r.op} by ${r.agent}`} actions={[
-          { key: 'id', label: 'Copy request ID', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.request_id) },
-          { key: 'json', label: 'Copy as JSON', icon: <Braces size={14} />, onClick: () => void navigator.clipboard.writeText(JSON.stringify(r, null, 2)) },
-          { key: 'link', label: 'Copy link', icon: <Link size={14} />, onClick: () => void navigator.clipboard.writeText(`${window.location.origin}${routeHref('audit', r.request_id)}`) },
+          { key: 'id', label: 'Copy request ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(r.request_id), 'Request ID copied') },
+          { key: 'json', label: 'Copy as JSON', icon: <Braces size={14} />, onClick: () => void notify(navigator.clipboard.writeText(JSON.stringify(r, null, 2)), 'Copied as JSON') },
+          { key: 'link', label: 'Copy link', icon: <Link size={14} />, onClick: () => void notify(navigator.clipboard.writeText(`${window.location.origin}${routeHref('audit', r.request_id)}`), 'Link copied') },
         ]} />
       ),
     },
