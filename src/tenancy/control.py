@@ -208,7 +208,7 @@ def seen_agents(ctx: Context, org: str | None, limit: int) -> list[dict]:
     found: dict[str, dict] = {}
     people = identity.people(ctx.cfg)
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
-        agent, where = record.get("agent"), record.get("org") or ctx.cfg.default_org
+        agent, where = record.get("agent"), ctx.tenancy.first_visible(record.get("org") or ctx.cfg.default_org)
         if not identity.is_agent(record, people) or (org and where != org):
             continue
         entry = found.setdefault(agent, {"agent": agent, "orgs": [], "last_seen": record.get("ts")})
@@ -479,7 +479,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         need_connection()
         if org_id not in cfg.orgs:
             raise ContextgwError("not_found", f"organization '{org_id}' not found")
-        reg = identity.registry(cfg)
+        org_id, reg = tenancy.first_visible(org_id), identity.registry(cfg)  # never inside a hidden root
         if reg is None:
             raise ContextgwError("invalid_request", "this gateway does not issue its own tokens")
         token, jti = identity.issue(Path(cfg.jwks).parent, req.subject, groups=req.groups, aud=cfg.audience,

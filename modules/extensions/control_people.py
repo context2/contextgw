@@ -34,7 +34,7 @@ def registered(ctx: Context, org: str | None) -> list[dict]:
     for entry in (tokens(reg).values() if reg is not None else ()):
         if entry.get("kind") in ("session", "personal", "oauth"):
             continue
-        where = entry.get("org") or ctx.cfg.default_org
+        where = ctx.tenancy.first_visible(entry.get("org") or ctx.cfg.default_org)  # never a hidden root
         if org and where != org:
             continue
         row = found.setdefault((entry["subject"], where), {

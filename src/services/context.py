@@ -157,6 +157,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
             with telemetry.span(f"contextgw.{fn.__name__}", agent=p.agent, user=p.user, request_id=rid):
                 decided = DECISIONS.set([])
                 try:
+                    p = self.tenancy.visible(p)  # never a hidden root: its tenant's first organization
                     if not permits(p, fn.__name__):
                         raise ContextgwError("forbidden", "the token's scope does not allow this operation")
                     self.tenancy.admit(p, fn.__name__, limited)

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A token of any kind still bound to a tenant's hidden root (a signed token, or one the control plane minted there) now acts in that tenant's first organization, unchanged and without re-issue, and is refused with the onboarding message while the tenant has none. `/control/agents` and the registered agents list report it under that organization, never the root, and a token minted for a hidden root is issued inside the first organization.
+
 ## [0.13.4] - 2026-12-23
 
 ### Fixed

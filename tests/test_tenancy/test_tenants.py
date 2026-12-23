@@ -194,3 +194,32 @@ def test_one_tenant_never_reaches_another_tenants_organizations(tctx):
         orgs.console_save_org(tctx, ada, {"org_id": "sneaky", "name": "Sneaky", "parent": bob_root})
     assert e.value.code == "forbidden"
     assert orgs.console_orgs(tctx, ada, {})["limit"] == {"orgs": 3, "used": 1}
+
+
+def test_a_token_of_any_kind_bound_to_a_hidden_root_acts_and_is_listed_in_the_first_organization(tctx):
+    from pathlib import Path
+
+    from contextgw.extensions.control_people import registered
+    from contextgw.guardrails import identity
+    root = "u-70b6ca88dc99"
+    tctx.tenancy.put(Org(root, owner="u_" + "70b6ca88dc99" + "0" * 12, origin="signup", hidden=True))
+    tctx.tenancy.put(Org("uygy", "uygy", parent=root, plan={"id": "free", "name": "Basic"}))
+    reg, folder = identity.registry(tctx.cfg), Path(tctx.cfg.jwks).parent
+    for subject, signed in (("jono", True), ("efwe", False)):
+        token, _ = identity.issue(folder, subject, org=root, reg=reg, signed=signed, aud=tctx.cfg.audience,
+                                  iss=tctx.cfg.issuer)
+        p = identity.authenticate(f"Bearer {token}", tctx.cfg)
+        assert p.org == root  # the token itself is unchanged
+        assert tctx.tenancy.visible(p).org == "uygy"
+        assert "results" in tctx.search(p, {"query": "onboarding"})  # never refused as the hidden root
+    rows = registered(tctx, None)
+    assert {(r["subject"], r["org"]) for r in rows if r["subject"] in ("jono", "efwe")} == {("jono", "uygy"),
+                                                                                           ("efwe", "uygy")}
+    assert root not in {r["org"] for r in rows}
+    assert {r["subject"] for r in registered(tctx, "uygy")} >= {"jono", "efwe"}
+    alone = "u-a481472d788d"
+    tctx.tenancy.put(Org(alone, owner="u_" + "a481472d788d" + "0" * 12, origin="signup", hidden=True))
+    token, _ = identity.issue(folder, "lonely", org=alone, reg=reg, aud=tctx.cfg.audience, iss=tctx.cfg.issuer)
+    with pytest.raises(ContextgwError) as e:  # no organization yet: refused with the onboarding message
+        tctx.search(identity.authenticate(f"Bearer {token}", tctx.cfg), {"query": "x"})
+    assert e.value.code == "forbidden" and "first organization" in e.value.message

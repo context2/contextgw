@@ -6,7 +6,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import fields
+from dataclasses import fields, replace
 from datetime import UTC, datetime
 
 from contextgw.core.config import (
@@ -170,6 +170,17 @@ class Tenancy:
         if org is None or org.parent is not None or not org.owner:
             return False
         return org.hidden if org.hidden is not None else not any(s.org == org_id for s in self.cfg.spaces.values())
+
+    def first_visible(self, org_id: str) -> str:
+        """Where a hidden root's callers work: its tenant's first organization; the root itself while it has none."""
+        if not self.hidden(org_id):
+            return org_id
+        kids = [o for o in self.cfg.orgs.values() if o.parent == org_id]
+        return min(kids, key=lambda o: (o.created_at, o.org_id)).org_id if kids else org_id
+
+    def visible(self, p: Principal) -> Principal:
+        """A token of any kind bound to a hidden root acts in the first organization; the token is unchanged."""
+        return replace(p, org=self.first_visible(p.org)) if p.org and self.hidden(p.org) else p
 
     def org_cap(self, top: str | None) -> int | None:
         """How many organizations a tenant may hold: identity.sso.tenants.max_orgs, never a plan; none is no cap."""
