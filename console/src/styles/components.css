@@ -329,3 +329,14 @@
 }
 /* Keyboard hints mean nothing on a touch screen */
 @media (max-width: 600px), (pointer: coarse) { .palette-foot { display: none; } }
+
+/* First run: the wider setup card, its next-step cards, and the checklist on Overview */
+.signin-form.onboarding { max-width: 640px; }
+.onboarding-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .onboarding-next { grid-template-columns: 1fr; } }
+.onboarding-card { display: flex; flex-direction: column; gap: 4px; }
+.onboarding-card .empty-icon { width: 34px; height: 34px; margin-bottom: 4px; }
+.onboarding-card:disabled { opacity: 0.6; cursor: default; }
+.started-step { display: flex; align-items: center; gap: 10px; }
+.started-step svg { flex-shrink: 0; color: rgb(var(--tone)); }
+.started-dot { width: 18px; height: 18px; flex-shrink: 0; border: 1.5px dashed var(--app-muted); border-radius: 50%; }

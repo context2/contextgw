@@ -34,6 +34,7 @@ const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
 const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
+const Onboarding = lazy(() => import('./pages/Onboarding'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 // Who sees a page: whoever holds its permission, and for the personal pages only people without the admin overview
@@ -83,7 +84,19 @@ export default function App() {
   if (screen) return <Status kind={screen} />;
   if (consent) return device ? <Device /> : <Authorize />;
   if (state !== 'in') return null;
-  return <><Console /><Toaster /></>;
+  return <><Workspace /><Toaster /></>;
+}
+
+// A new workspace's owner sets it up first; /onboarding opens the same steps again later
+function Workspace() {
+  const tenant = session.tenant();
+  const asked = window.location.pathname.replace(/\/$/, '') === consoleHref('onboarding');
+  const [setup, setSetup] = useState(() => !!tenant?.owner && (!tenant.onboarded || asked));
+  if (setup && tenant) {
+    const done = (page: string) => { window.history.replaceState(null, '', routeHref(page)); setSetup(false); };
+    return <Suspense fallback={<Loading />}><Onboarding tenant={tenant} onDone={done} /></Suspense>;
+  }
+  return <Console />;
 }
 
 type Route = { page: string; id?: string };

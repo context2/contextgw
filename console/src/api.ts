@@ -4,7 +4,14 @@ import { consoleHref } from './ui/context';
 
 const CLAIMS = 'contextgw.console.claims';
 
-interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[]; act?: { sub?: string }; jti?: string }
+// The workspace a person's sign-in made for them: its top organization, whether they own it, and its organization cap
+export interface Tenant { org_id: string; name: string; owner: boolean; onboarded: boolean; limit_orgs: number | null }
+interface Claims { sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[]; act?: { sub?: string }; jti?: string; org?: string | null; tenant?: Tenant | null }
+
+/** An error from the gateway, with its HTTP status and stable code (quota_exceeded, not_found, ...). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
+}
 
 const MARKER = { 'X-CX-Console': '1' };
 const ORG = 'contextgw.console.org';
@@ -15,16 +22,33 @@ export const chosenOrg = {
 };
 const marked = (): Record<string, string> => { const id = chosenOrg.get(); return id ? { ...MARKER, 'X-CX-Org': id } : MARKER; };
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
+// In the demo, ?tenant shows a workspace's own view and ?tenant=new its first run; kept for the visit
+const DEMO_TENANT: '' | 'yes' | 'new' = !DEMO ? '' : (() => {
+  try {
+    const asked = new URLSearchParams(window.location.search).get('tenant');
+    if (asked !== null) sessionStorage.setItem('contextgw.demo.tenant', asked === 'new' ? 'new' : 'yes');
+    return (sessionStorage.getItem('contextgw.demo.tenant') ?? '') as '' | 'yes' | 'new';
+  } catch { return ''; }
+})();
+export const demoTenant = () => DEMO_TENANT;
 
 // What a signed-in person's role allows; the gateway checks every call again, so this only decides what to show
 const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:create', 'spaces:manage', 'spaces:delete', 'spaces:content', 'spaces:people', 'agents:own', 'agents:view', 'agents:manage', 'agents:impersonate',
   'tokens:issue', 'tokens:manage', 'guardrails:view', 'guardrails:edit', 'access:view', 'users:view', 'users:manage', 'audit:read', 'traces:view', 'quality:view',
   'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'settings:view', 'memories:manage', 'events:view'];
 
+const PLATFORM_ONLY = ['models:edit', 'runtime:edit', 'modules:manage', 'settings:view', 'guardrails:edit', 'users:view', 'users:manage', 'quality:view', 'traces:view', 'events:view'];
+const demoClaims = (): Claims => (DEMO_TENANT ? {
+  sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: 'u-3f9a1c2b7d4e',
+  tenant: { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s workspace', owner: true, onboarded: DEMO_TENANT !== 'new', limit_orgs: 3 },
+  permissions: DEMO_PERMISSIONS.filter((x) => !PLATFORM_ONLY.includes(x)),
+} : { sub: 'admin', role: 'admin', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS });
+
 export const session = {
   can: (permission: string) => (session.claims().permissions ?? []).includes(permission),
+  tenant: (): Tenant | null => session.claims().tenant ?? null,
   active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,
-  claims: (): Claims => (DEMO ? { sub: 'admin', role: 'admin', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS } : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
+  claims: (): Claims => (DEMO ? demoClaims() : JSON.parse(sessionStorage.getItem(CLAIMS) ?? '{}')),
   // Asks the gateway who the session cookie belongs to; the cookie itself is out of reach of scripts
   load: async (): Promise<boolean> => {
     if (DEMO) return true;
@@ -50,16 +74,26 @@ export const session = {
   },
 };
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, headers?: Record<string, string>): Promise<T> {
   if (DEMO) return (await import('./demo')).demoApi<T>(path, method, body);
   const res = await fetch(`/cx/v1${path}`, {
     method,
-    headers: { ...marked(), 'Content-Type': 'application/json' },
+    headers: { ...marked(), 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) session.expired();
-  if (!res.ok) throw new Error(data.detail ?? res.statusText);
+  if (!res.ok) throw new ApiError(data.detail ?? res.statusText, res.status, data.code);
+  return data as T;
+}
+
+/** The signed-in person's own console calls, outside /cx/v1/admin: onboarding a workspace. */
+export async function consoleCall<T>(path: string, body: unknown): Promise<T> {
+  if (DEMO) return body as T;
+  const res = await fetch(`/cx/v1/console/${path}`, { method: 'POST', headers: { ...MARKER, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) session.expired();
+  if (!res.ok) throw new ApiError(data.detail ?? res.statusText, res.status, data.code);
   return data as T;
 }
 

@@ -63,11 +63,12 @@ console:  ## build the web console into console/dist; serve it with console.enab
 console-lint:  ## the console's type check, oxlint and stylelint
 	cd console && pnpm exec tsc --noEmit && pnpm exec oxlint src && pnpm exec stylelint "src/**/*.css"
 
-console-smoke: $(STAMP)  ## every console page, desktop and phone, light and dark, in demo mode: errors, overflow and accessibility
+console-smoke: $(STAMP)  ## every console page, desktop and phone, light and dark, in demo mode, also as a tenant: errors, overflow and accessibility
 	$(BIN)/playwright install $(PWFLAGS) chromium
 	cd console && VITE_DEMO=1 pnpm exec vite build --outDir dist-demo --emptyOutDir
 	(cd console && exec node_modules/.bin/vite preview --outDir dist-demo --port 4173 --strictPort) & pid=$$!; sleep 3; \
-	$(BIN)/python scripts/console_smoke.py http://localhost:4173/; status=$$?; kill $$pid; exit $$status
+	$(BIN)/python scripts/console_smoke.py http://localhost:4173/ && $(BIN)/python scripts/console_smoke.py http://localhost:4173/ --tenant; \
+	status=$$?; kill $$pid; exit $$status
 
 release:  ## cut a release from the CHANGELOG's Unreleased notes: make release VERSION=0.4.8
 	$(PYTHON) scripts/release.py $(VERSION)

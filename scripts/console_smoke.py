@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Smoke-test the console in demo mode: scripts/console_smoke.py URL [--shots DIR] [--only a,b] [--no-axe]."""
+"""Smoke-test the console in demo mode: console_smoke.py URL [--shots DIR] [--only a,b] [--no-axe] [--tenant]."""
 
 import argparse
 import json
@@ -12,7 +12,8 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
 PAGES = ["overview", "spaces", "graph", "connect", "agents", "apps", "search", "guardrails", "guardrails/manage",
-         "access", "users", "audit", "traces", "quality", "marketplace", "models", "runtime", "settings"]
+         "access", "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "settings"]
+TENANT_PAGES = ["onboarding", "overview", "orgs", "spaces", "connect", "search", "settings"]  # an owner's pages
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}
 
 # An element past the right edge that no scrolling ancestor contains makes the page scroll sideways
@@ -36,9 +37,9 @@ AXE_RUN = """() => axe.run({ runOnly: ['wcag2a', 'wcag2aa'] }).then((r) => r.vio
   .map((v) => ({ id: v.id, n: v.nodes.length, first: v.nodes[0].target.join(' ') })))"""
 
 
-def check_page(page, base: str, name: str, where: str, axe: bool, found: list[str]) -> list[str]:
+def check_page(page, base: str, name: str, where: str, axe: bool, found: list[str], query: str = "") -> list[str]:
     found.clear()
-    page.goto(base + name)
+    page.goto(base + name + query)
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1500)
     problems = [f"{where}: {f}" for f in dict.fromkeys(found)]
@@ -57,9 +58,10 @@ def main() -> int:
     parser.add_argument("--shots")
     parser.add_argument("--only")
     parser.add_argument("--no-axe", action="store_true")
+    parser.add_argument("--tenant", action="store_true", help="as a workspace's owner, its first run included")
     args = parser.parse_args()
     base = args.url.rstrip("/") + "/"
-    pages = args.only.split(",") if args.only else PAGES
+    pages = args.only.split(",") if args.only else TENANT_PAGES if args.tenant else PAGES
     shots = Path(args.shots) if args.shots else None
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
@@ -77,7 +79,8 @@ def main() -> int:
                 page.on("requestfailed", lambda r, found=found: found.append(f"request failed: {r.url}"))
                 for name in pages:
                     where = f"{name} {size} {scheme}"
-                    problems += check_page(page, base, name, where, not args.no_axe and scheme == "light", found)
+                    query = ("?tenant=new" if name == "onboarding" else "?tenant") if args.tenant else ""
+                    problems += check_page(page, base, name, where, not args.no_axe and scheme == "light", found, query)
                     if shots:
                         page.screenshot(path=str(shots / f"{name}-{size}-{scheme}.png"), full_page=phone)
                 context.close()

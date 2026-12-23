@@ -4,8 +4,7 @@ import { Button, Group, Loader } from '@mantine/core';
 import { type ReactNode, useCallback, useState } from 'react';
 import { type Modules } from '../api';
 import { Check, X } from '../icons';
-import { toast } from '../ui';
-import { moduleCall } from './moduleDialog';
+import { type Done, moduleCall } from './moduleDialog';
 
 export type Extra = Modules['extras'][number];
 type Path = 'install' | 'update' | 'uninstall';
@@ -32,13 +31,15 @@ export function useModuleActions(reload: () => void) {
     set(x.name, { kind: 'working', path });
     try {
       const body = path === 'install' ? { extra: x.name, version: x.latest ?? undefined } : { extra: x.name };
-      const done = await moduleCall(path, body);
-      if (done.restart_required) setRestart(true);
       const version = path === 'uninstall' ? '' : ` ${x.latest ?? ''}`.trimEnd();
-      const shared = Object.entries(done.shared ?? {}).map(([pkg, mod]) => `${pkg} (with ${mod})`);
+      const said = (done: Done) => {
+        const shared = Object.entries(done.shared ?? {}).map(([pkg, mod]) => `${pkg} (with ${mod})`);
+        return { title: x.title, text: path === 'uninstall' ? 'Uninstalled'
+          : `${path === 'update' ? 'Updated' : 'Installed'}${version}${shared.length ? `, sharing ${shared.join(', ')}` : ''}${done.restart_required ? '. Restart the gateway to finish.' : ''}` };
+      };
+      const done = await moduleCall(path, body, said);
+      if (done.restart_required) setRestart(true);
       set(x.name);  // the result is a toast, so the card goes back to what it was
-      toast('success', path === 'uninstall' ? 'Uninstalled'
-        : `${path === 'update' ? 'Updated' : 'Installed'}${version}${shared.length ? `, sharing ${shared.join(', ')}` : ''}${done.restart_required ? '. Restart the gateway to finish.' : ''}`, x.title);
     } catch (e) {
       const text = e instanceof TypeError ? 'The gateway did not answer. It may be restarting: try again in a moment.' : (e as Error).message;
       set(x.name, { kind: 'error', text, path });
@@ -61,7 +62,7 @@ export function ModuleNote({ x, actions }: { x: Extra; actions: ModuleActions })
   const phase = actions.phases[x.name];
   let text = '';
   let body: ReactNode = null;
-  if (phase?.kind === 'working') { text = `${VERB[phase.path]} ${x.title}. This can take a minute.`; body = <><Loader size={12} /> {text}</>; }
+  if (phase?.kind === 'working') { text = `${VERB[phase.path]} ${x.title}. This can take a few minutes.`; body = <><Loader size={12} /> {text}</>; }
   else if (phase?.kind === 'done') { text = phase.text; body = <><Check size={13} /> {text}</>; }
   else if (phase?.kind === 'error') { text = phase.text; body = <><X size={13} /> {text}</>; }
   else if (phase?.kind === 'confirm') { text = `Uninstall ${x.title}? Its code and packages only it needs are removed.`; body = text; }

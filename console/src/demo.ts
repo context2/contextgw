@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Demo data for the console with no gateway behind it (VITE_DEMO=1): every call answers from here, and changes last until reload.
+import { demoTenant } from './api';
 
 const now = Date.now();
 const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
@@ -348,7 +349,8 @@ const ROUTES: [string, RegExp, Handler][] = [
       ['vector', 'Vector Search', 'Sentence-transformers embeddings and a cross-encoder reranker.', false, null],
       ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
     ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
-  ['GET', /^\/admin\/console\/orgs$/, () => ({ current: 'root', default: 'root', managed: false, control_plane: null, platform: true, orgs: [
+  ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [{ email: 'linus@example.com', org: 'ada-research', role: 'developer', invited_by: 'ada@example.com', created_at: 1766480000, expires_at: Math.floor(Date.now() / 1000) + 12 * 86400 }] : [] })],
+  ['GET', /^\/admin\/console\/orgs$/, () => demoTenant() ? TENANT_ORGS() : ({ current: 'root', default: 'root', managed: false, control_plane: null, platform: true, orgs: [
     { org_id: 'root', name: 'Root', description: '', parent: null, status: 'active', managed: false, declared: true, spaces: 3, children: [], plan: {} },
     { org_id: 'acme', name: 'Acme', description: 'Customer', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Pro' } },
     { org_id: 'globex', name: 'Globex', description: 'Customer', parent: null, status: 'suspended', managed: false, declared: false, spaces: 1, children: [], plan: { id: 'basic', name: 'Basic' } }] })],
@@ -399,6 +401,15 @@ const ROUTES: [string, RegExp, Handler][] = [
     };
   }],
 ];
+
+// A workspace's own view: its top organization and one inside it, of the three its plan allows
+const TENANT_ORGS = () => {
+  const plan = { id: 'free', name: 'Free' };
+  const top = { org_id: 'u-3f9a1c2b7d4e', name: 'Ada\u2019s workspace', description: '', parent: null, status: 'active', managed: true, declared: false, spaces: 1, children: ['ada-research'], plan, depth: 0 };
+  const inner = demoTenant() === 'new' ? [] : [{ org_id: 'ada-research', name: 'Research', description: 'The lab', parent: top.org_id, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan, depth: 1 }];
+  return { current: top.org_id, default: 'root', managed: true, control_plane: 'Control plane', platform: false, editable: true,
+    orgs: [top], tree: [top, ...inner], limit: { orgs: 3, used: 1 + inner.length, plan: 'Free' } };
+};
 
 export async function demoApi<T>(path: string, method: string, body?: unknown): Promise<T> {
   await new Promise((r) => setTimeout(r, 180 + Math.random() * 220));  // a network's pace, so loading states show
