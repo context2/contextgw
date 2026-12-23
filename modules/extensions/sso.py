@@ -90,18 +90,36 @@ def tenant_view(ctx: Context, uid: str | None, record: dict | None) -> dict | No
             "limit_orgs": ctx.tenancy.org_cap(top), "orgs": ctx.tenancy.tenant_size(top), "needs_org": not held}
 
 
-def settle(ctx: Context, top: str | None) -> None:
-    """Once for a tenant made before roots were hidden: a root holding spaces or agents stays an organization."""
+def settle(ctx: Context, top: str | None) -> str | None:
+    """A tenant's root is always hidden; what it holds moves to the person's first organization, made if need be."""
     org = ctx.cfg.orgs.get(top or "")
-    if org is None or org.hidden is not None or org.parent is not None or not org.owner:
-        return
+    if org is None or org.parent is not None or not org.owner:
+        return None
     reg, now = identity.registry(ctx.cfg), time.time()
-    agents = any(e.get("org") == top and e.get("kind") != "session" and not e.get("revoked_at")
-                 and (e.get("expires_at") or now + 1) > now for e in (reg.all().values() if reg else ()))
-    keep = agents or not ctx.tenancy.hidden(top)  # kept reachable, never hidden with data inside
-    name = (org.name or "").replace("workspace", "organization").replace("Workspace", "Organization")
-    ctx.tenancy.put(replace(org, hidden=not keep, name=name if keep else org.name))
-    log.info("tenant %s: root %s", top, "kept as an organization" if keep else "hidden")
+    tokens = [jti for jti, e in (reg.all().items() if reg else ()) if e.get("org") == top
+              and e.get("kind") != "session" and not e.get("revoked_at") and (e.get("expires_at") or now + 1) > now]
+    held = [sid for sid, s in ctx.cfg.spaces.items() if s.org == top]
+    if org.hidden is not True:
+        ctx.tenancy.put(replace(org, hidden=True))  # first, so the root never counts against the cap
+    if not tokens and not held:
+        return None
+    from contextgw.extensions import console_orgs, console_spaces  # imported late: they need the API schemas
+
+    own = sorted((o for o in ctx.cfg.orgs.values() if o.parent == top), key=lambda o: (o.created_at, o.org_id))
+    if own:
+        target = own[0].org_id
+    else:
+        person = table(ctx.cfg, "users").get(org.owner) or {}
+        first = (person.get("name") or "").split(" ")[0] or (person.get("email") or "").split("@")[0]
+        old = (org.name or "").replace(" workspace", " organization").replace(" Workspace", " organization")
+        name = old if old and old != org.org_id else f"{first[:60]}'s organization" if first else "My organization"
+        target = console_orgs.create_first(ctx, Principal(org.owner), top, name)
+    for space_id in held:
+        console_spaces.move_space(ctx, space_id, target)
+    for jti in tokens:
+        reg.update(jti, org=target)  # the same token and secret, now inside the organization
+    log.info("tenant %s: %d spaces and %d tokens moved to %s", top, len(held), len(tokens), target)
+    return target
 
 
 class OrgChoice(BaseModel):

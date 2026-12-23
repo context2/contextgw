@@ -147,33 +147,36 @@ def test_deleting_the_last_organization_returns_the_person_to_onboarding(tctx):
     assert sso.tenant_view(tctx, UID, {"org": root})["needs_org"] is True
 
 
-def test_an_empty_root_made_before_is_hidden_and_one_with_content_stays_an_organization(tctx):
-    empty, full = "u_" + "70b6ca88dc99" + "0" * 12, "u_" + "a481472d788d" + "0" * 12
-    for uid, name in ((empty, "itsthw9's workspace"), (full, "admin's workspace")):
-        tctx.tenancy.put(Org("u-" + uid[2:14], name, owner=uid, origin="signup", plan={"id": "pro"}))
-    tctx.tenancy.put(Org("uygy", "uygy", parent="u-70b6ca88dc99", plan={"id": "free", "name": "Basic"}))
-    tctx.cfg.spaces = {**tctx.cfg.spaces, "kept": replace(tctx.cfg.spaces["acme-wiki"], space_id="kept",
-                                                           org="u-a481472d788d")}
-    assert tctx.tenancy.hidden("u-70b6ca88dc99") and not tctx.tenancy.hidden("u-a481472d788d")  # before settling
-    for uid in (empty, full):
-        sso.settle(tctx, "u-" + uid[2:14])
-    hidden, kept = tctx.cfg.orgs["u-70b6ca88dc99"], tctx.cfg.orgs["u-a481472d788d"]
-    assert hidden.hidden is True and kept.hidden is False and kept.name == "admin's organization"
-    assert [m["org_id"] for m in members.memberships(tctx, empty)] == ["uygy"]
-    assert [m["org_id"] for m in members.memberships(tctx, full)] == ["u-a481472d788d"]
-    assert tctx.tenancy.tenant_size("u-70b6ca88dc99") == 1 and tctx.tenancy.tenant_size("u-a481472d788d") == 1
-    sso.settle(tctx, "u-70b6ca88dc99")
-    assert tctx.cfg.orgs["u-70b6ca88dc99"].hidden is True  # decided once
-
-
-def test_a_root_with_an_agent_token_but_no_space_stays_an_organization(tctx):
+def test_a_root_made_before_is_always_hidden_and_its_content_moves_to_the_first_organization(tctx):
     from pathlib import Path
 
     from contextgw.guardrails import identity
-    tctx.tenancy.put(Org("u-3f9a1c2b7d4e", "Ada's workspace", owner=UID, origin="signup"))
-    identity.issue(Path(tctx.cfg.jwks).parent, "ada-agent", org="u-3f9a1c2b7d4e", reg=identity.registry(tctx.cfg))
-    sso.settle(tctx, "u-3f9a1c2b7d4e")
-    assert tctx.cfg.orgs["u-3f9a1c2b7d4e"].hidden is False and not tctx.tenancy.hidden("u-3f9a1c2b7d4e")
+    from contextgw.providers.users import table
+    empty, full = "u_" + "70b6ca88dc99" + "0" * 12, "u_" + "a481472d788d" + "0" * 12
+    for uid, name in ((empty, "itsthw9's organization"), (full, "admin's workspace")):
+        tctx.tenancy.put(Org("u-" + uid[2:14], name, owner=uid, origin="signup", plan={"id": "pro"}, hidden=False))
+    tctx.tenancy.put(Org("uygy", "uygy", parent="u-70b6ca88dc99", plan={"id": "free", "name": "Basic"}))
+    table(tctx.cfg, "users").put(full, {"email": "admin@example.com", "name": "Admin"})
+    tctx.cfg.spaces = {**tctx.cfg.spaces, "kept": replace(tctx.cfg.spaces["acme-wiki"], space_id="kept",
+                                                           org="u-a481472d788d")}
+    reg, folder = identity.registry(tctx.cfg), Path(tctx.cfg.jwks).parent
+    agents = {s: identity.issue(folder, s, org="u-70b6ca88dc99", reg=reg, aud=tctx.cfg.audience, iss=tctx.cfg.issuer)
+              for s in ("efwe", "jono", "wefwe")}
+    assert sso.settle(tctx, "u-70b6ca88dc99") == "uygy"
+    for token, jti in agents.values():
+        p = identity.authenticate(f"Bearer {token}", tctx.cfg)  # the same token, now inside uygy
+        assert p.org == "uygy" and p.token == jti
+    made = sso.settle(tctx, "u-a481472d788d")
+    assert made == "admin-s-organization" and tctx.cfg.orgs[made].name == "admin's organization"
+    assert tctx.cfg.orgs[made].parent == "u-a481472d788d" and tctx.cfg.orgs[made].plan["name"] == "Basic"
+    assert tctx.cfg.spaces["kept"].org == made  # the same space id, in the new organization
+    for root in ("u-70b6ca88dc99", "u-a481472d788d"):
+        assert tctx.cfg.orgs[root].hidden is True and tctx.tenancy.hidden(root)
+    assert [m["org_id"] for m in members.memberships(tctx, empty)] == ["uygy"]
+    assert [m["org_id"] for m in members.memberships(tctx, full)] == [made]
+    assert tctx.tenancy.tenant_size("u-70b6ca88dc99") == 1 and tctx.tenancy.tenant_size("u-a481472d788d") == 1
+    assert sso.settle(tctx, "u-70b6ca88dc99") is None and sso.settle(tctx, "u-a481472d788d") is None  # once
+    assert [o for o in tctx.cfg.orgs.values() if o.parent == "u-a481472d788d"] == [tctx.cfg.orgs[made]]
 
 
 def test_one_tenant_never_reaches_another_tenants_organizations(tctx):

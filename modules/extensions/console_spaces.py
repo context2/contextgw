@@ -200,9 +200,19 @@ def _save(ctx: Context, data: dict) -> None:
 
 
 def _read(ctx: Context) -> dict[str, dict]:
-    """The spaces the console saved, without the `org` they carried before organizations were removed."""
-    saved = _file(ctx).get("spaces", {})
-    return {sid: {k: v for k, v in config.items() if k != "org"} for sid, config in saved.items()}
+    """The spaces the console saved, each with the organization it belongs to."""
+    return _file(ctx).get("spaces", {})
+
+
+def move_space(ctx: Context, space_id: str, org_id: str) -> None:
+    """Move a space to another organization: its id, grants and documents stay as they are."""
+    from dataclasses import replace
+
+    with _lock:
+        ctx.cfg.spaces = {**ctx.cfg.spaces, space_id: replace(ctx.cfg.spaces[space_id], org=org_id)}
+        stored = _read(ctx)
+        if space_id in stored:
+            _write(ctx, {**stored, space_id: {**stored[space_id], "org": org_id}})
 
 
 def _write(ctx: Context, spaces: dict[str, dict]) -> None:
@@ -342,7 +352,8 @@ def _apply(ctx: Context, config: dict) -> None:
     connectors += [_connector(ctx, s, sid) for s in config.get("sources", [])]
     before = ctx.cfg.spaces.get(sid)
     trust = before.trust if before else "internal"  # set in values.yaml only
-    org = before.org if before else config.get("org") or ctx.cfg.default_org  # a space never changes organization
+    saved = config.get("org") if config.get("org") in ctx.cfg.orgs else None  # one gone since is the default's
+    org = before.org if before else saved or ctx.cfg.default_org  # only move_space changes it
     space = Space(sid, config["name"], config.get("description", ""), list(config["read"]),
                   list(config.get("write", [])), path, connectors, chunker_spec(config),
                   list(config.get("guardrails", [])), list(config.get("guardrails_off", [])), trust,

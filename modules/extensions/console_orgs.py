@@ -198,11 +198,7 @@ def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     own = bool(uid) and ctx.tenancy.tenant_of(req.org_id) == ctx.tenancy.home_of(uid)  # the person's own tenant
     if req.org_id == ctx.tenancy.org_of(p) and not own:
         raise ContextgwError("invalid_request", "you cannot delete the organization you are signed in to")
-    spaces = sum(s.org == req.org_id for s in ctx.cfg.spaces.values())
-    if own and ctx.tenancy.owned(req.org_id) and not spaces:  # a root shown since it held data: hidden again
-        ctx.tenancy.put(replace(ctx.cfg.orgs[req.org_id], hidden=True))
-    else:
-        ctx.tenancy.remove(req.org_id, spaces)
+    ctx.tenancy.remove(req.org_id, sum(s.org == req.org_id for s in ctx.cfg.spaces.values()))
     return {"org_id": req.org_id, "deleted": True}  # deleting the last one sends the person back to onboarding
 
 

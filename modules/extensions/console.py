@@ -1438,6 +1438,12 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     if ctx.tenancy.tenants:
         members.backfill(ctx)  # people an invite placed before memberships existed keep theirs
     spaces.load(ctx)  # the spaces created in the console, kept apart from values.yaml
+    if ctx.tenancy.tenants:
+        for top in [o.org_id for o in ctx.cfg.orgs.values() if o.owner and o.parent is None]:
+            try:
+                sso.settle(ctx, top)  # a root holds nothing: what it held moves to an organization
+            except ContextgwError as e:
+                logging.getLogger("contextgw").warning("tenant %s not settled: %s", top, e.message)
     security.load(ctx)  # identity, authorization and limits as last saved in the console
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")

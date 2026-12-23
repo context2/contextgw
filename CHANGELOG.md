@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A tenant's root is always hidden, never kept as an organization. Whatever a root still holds (spaces with their documents, and live agent and personal tokens) moves to the person's first organization, or to one made for them on the starter plan and named from the old name ("<Name>'s organization"), and their session follows. Tokens keep their secret and subject; only their organization changes. This runs for every tenant at start and again at each sign-in and console load, and does nothing once done. Memories an agent wrote while bound to the root stay under the root.
+- A space made in the console kept its organization only until the gateway restarted; it now keeps it across restarts (a saved organization that no longer exists falls back to the default).
+
 ## [0.13.3] - 2026-12-23
 
 ### Changed
