@@ -29,7 +29,7 @@ export default function MyApps() {
     },
   ];
   return (
-    <Section title="My apps" description="Apps you allowed to use the gateway as you. Remove one to end its access.">
+    <Section title="My apps" description="Apps you let act for you.">
       {view.data.apps.length === 0 ? <Text size="sm" c="dimmed">You have not allowed any app yet.</Text>
         : <DataTable label="My apps" columns={columns} rows={view.data.apps} rowKey={(a) => a.id} />}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

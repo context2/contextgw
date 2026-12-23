@@ -2,7 +2,7 @@
 import { Group, Stack, Switch, Text, TextInput, Tooltip } from '@mantine/core';
 import { Search } from '../../icons';
 import { useEffect, useState } from 'react';
-import { type GuardrailTemplate, type Guardrails as View, useApi } from '../../api';
+import { type GuardrailTemplate, type Guardrails as View, useApi, session } from '../../api';
 import { ErrorBlock, Page, matches } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { displayName } from '../../ui/names';
@@ -28,7 +28,7 @@ export default function ManageGuardrails() {
 
   return (
     <Page title="Manage Guardrails" crumbs={[{ label: 'Guardrails', to: ['guardrails'] }, { label: 'Manage' }]}
-      description="Every response passes the Content Chain in order. Choose the guardrails and set their order.">
+      description="Choose checks for every answer, in order.">
       {view.error && <ErrorBlock error={view.error} />}
       {!view.data ? (!view.error && <Loading />) : (
         <Stack gap="md">
@@ -40,7 +40,7 @@ export default function ManageGuardrails() {
                   <header className="gr-head">
                     <div>
                       <h2>Available Guardrails<span>{available.length}</span></h2>
-                      <p>Switch one on to add it to the end of the chain.</p>
+                      <p>Switch one on to add it.</p>
                     </div>
                   </header>
                   <div className="cat">
@@ -54,15 +54,16 @@ export default function ManageGuardrails() {
                           const blocked = !g.installed || !!g.requires?.length;
                           const locked = LOCKED.has(g.name);
                           const why = locked ? 'Always on: the gateway refuses a chain without it'
-                            : !g.installed ? `Needs the ${g.extra} module, from Plugins`
-                              : g.requires?.length ? `Set ${g.requires.map(settingLabel).join(' and ')} in values.yaml first` : null;
+                            : blocked && session.saas() ? 'Not available yet'
+                              : !g.installed ? `Needs the ${g.extra} module, from Plugins`
+                                : g.requires?.length ? `Set ${g.requires.map(settingLabel).join(' and ')} in values.yaml first` : null;
                           return (
                             <li key={g.name} className="cat-item">
                               <PluginIcon name={g.name} size={32} />
                               <div className="cat-text">
                                 <b>{displayName(g.name)}</b>
                                 <span>{g.description}</span>
-                                {!g.installed && <code className="cat-note">needs the {g.extra} module, from Plugins</code>}
+                                {!g.installed && <code className="cat-note">{session.saas() ? 'Not available yet' : `needs the ${g.extra} module, from Plugins`}</code>}
                               </div>
                               <Group gap={8} wrap="nowrap">
                                 <Tooltip label={why} disabled={!why || !(locked || (blocked && !on))} withArrow>

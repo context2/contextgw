@@ -44,7 +44,7 @@ export default function Account() {
   ];
   return (
     <Page title="Account" description="Your profile, organizations and tokens.">
-      <Section title="Profile" description="As your sign-in provider knows you.">
+      <Section title="Profile" description="Your name and email.">
         <div className="rows">
           <Row label="Name">{who}</Row>
           {claims.email && <Row label="Email">{claims.email}</Row>}

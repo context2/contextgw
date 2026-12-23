@@ -34,7 +34,7 @@ export default function People({ spaceId }: { spaceId: string }) {
   const choices = view.data.known.filter((k) => !named.has(k.id)).map((k) => ({ value: k.id, label: label(k) }));
   return (
     <>
-      <Section title="People" description="Give a person access by name. Everyone listed here can read this space; editors can also change its documents.">
+      <Section title="People" description="People who can read this space.">
         <Group align="flex-end" wrap="wrap" mb="md">
           <Select label="Person" placeholder="Search people who signed in" searchable data={choices} value={who} onChange={setWho}
             nothingFoundMessage="Nobody else has signed in yet" w={300} />
@@ -67,7 +67,7 @@ export default function People({ spaceId }: { spaceId: string }) {
         )}
       </Section>
       {view.data.others.length > 0 && (
-        <Section title="Other grants" description="Groups, agents and anything not tied to a person. Change them with Edit on the Access tab.">
+        <Section title="Other access" description="Groups and agents with access.">
           <Grants value={view.data.others} empty="None" />
         </Section>
       )}

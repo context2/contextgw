@@ -7,7 +7,7 @@ import {
 } from '../icons';
 import SpaceGuardrails from './SpaceGuardrails';
 import { type ReactNode, useState } from 'react';
-import { api, type SourceConfig, type SpaceDetail, useApi, useLive } from '../api';
+import { api, type SourceConfig, type SpaceDetail, useApi, useLive, session } from '../api';
 import {
   type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Page,
   Section, TimeAgo, notify, useGo, useListing,
@@ -47,7 +47,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
 
   const missing = Object.keys(space?.last_sync?.not_installed ?? {}).length;
   const status = !space ? null : (space.last_sync?.failed_connectors?.length ?? 0) > missing
-    ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : missing ? <StatusBadge tone="warning">Needs a module</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
+    ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : missing ? <StatusBadge tone="warning">{session.saas() ? 'Not available yet' : 'Needs a module'}</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
   const count = (n?: number) => (n !== undefined ? ` ${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
@@ -103,7 +103,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
       {!space && !view.error && <Loading />}
       {space && (
         <>
-          {syncing && <Alert color="gray" variant="light">First sync in progress. Documents appear as soon as it finishes.</Alert>}
+          {syncing && <Alert color="gray" variant="light">First sync running. Documents appear soon.</Alert>}
           {space.pinned && (
             <Alert color="yellow" variant="light">
               Pinned to {space.active} after a rollback, so syncs leave it alone. Resume syncs from Versions.
@@ -122,7 +122,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
               ['Chunks', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
               [space.pinned ? 'Serving (pinned)' : 'Serving', <span key="v" className="mono">{space.active ?? '—'}</span>],
               ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
-              ['Managed by', space.managed === 'console' ? 'Console' : 'values.yaml'],
+              ['Managed by', space.managed === 'console' ? 'Console' : session.saas() ? 'Gateway' : 'values.yaml'],
             ]} />
           )}
           {tab === 'documents' && <Documents space={space} onFiles={() => setTab('files')} />}
@@ -203,7 +203,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
   const list = [...space.versions].sort((a, b) => b.created.localeCompare(a.created));
   return (
     <Section title="Versions"
-      description="A version is served only when every source synced. Rolling back pauses syncs. Labelled snapshots are kept."
+      description="Past copies of this space."
       actions={space.pinned && <Button onClick={() => act('resume', 'Syncs resumed')}>Resume syncs</Button>}>
       {list.length === 0 ? (
         <EmptyBlock art="versions" title="No versions yet" description="The next sync makes one."
@@ -291,7 +291,7 @@ function Sources({ space, onChange, onReset }: {
         )) : (
           <div className="table-wrap">
             {space.inherited_sources.map((s) => (
-              <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin="values.yaml"
+              <SourceRow key={`original-${s.index}`} type={s.type} target={s.target ?? '—'} origin={session.saas() ? 'Gateway' : 'values.yaml'}
                 failed={failed.includes(s.type)} disconnected={!s.kept}
                 onDisconnect={() => disconnect(sourceInfo(s.type).label, () =>
                   save({ inherited: kept.filter((i) => i !== s.index) }, 'Disconnected, syncing now'))}
@@ -349,7 +349,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
   return (
     <Stack gap={32}>
       <Section title="Access and indexing"
-        description={original && space.overridden ? 'Changed since startup. You can reset to the original at any time.' : 'Changes apply at once.'}
+        description={original && space.overridden ? 'Changed here. You can reset it.' : 'Changes apply at once.'}
         actions={
           <Group gap={8}>
             {space.overridden && (
@@ -378,7 +378,7 @@ function Access({ space, onEdit, onDelete, onReset }: {
         <Group justify="space-between" gap="md">
           <div>
             <Text size="sm" fw={500}>Delete space</Text>
-            <Text size="sm" c="dimmed">Removes the space and its documents. Agents lose access at once.</Text>
+            <Text size="sm" c="dimmed">Removes the space and its documents.</Text>
           </div>
           <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={() => setConfirm({
             title: `Delete ${space.name}?`, label: 'Delete', run: onDelete, danger: true,
@@ -406,27 +406,29 @@ function Fact(props: { title: string; hint: string; children: ReactNode }) {
 
 
 
-function MissingModules({ missing, onInstalled }: { missing: Record<string, string>; onInstalled: () => void }) {
+// operator-only below: a customer gets the one line at its start
+function MissingModules({ missing, onInstalled }: { missing: Record<string, string>; onInstalled: () => void }) {  // operator-only
   const [installing, setInstalling] = useState<string | null>(null);
-  const modules = [...new Set(Object.values(missing))];
-  const install = async (module: string) => {
-    setInstalling(module);
-    const done = await notify(api('/admin/console/modules/install', 'POST', { extra: module }), `Installed the ${module} module`);
+  const modules = [...new Set(Object.values(missing))];  // operator-only
+  const install = async (module: string) => {  // operator-only
+    setInstalling(module);  // operator-only
+    const done = await notify(api('/admin/console/modules/install', 'POST', { extra: module }), `Installed the ${module} module`);  // operator-only
     setInstalling(null);
     if (done) onInstalled();
   };
+  if (session.saas()) return <Alert color="yellow" variant="light">Some sources are not available yet.</Alert>;
   return (
-    <Alert color="yellow" variant="light" title={`This space needs ${modules.length === 1 ? 'a module' : 'modules'} installed`}>
+    <Alert color="yellow" variant="light" title={`This space needs ${modules.length === 1 ? 'a module' : 'modules'} installed`}>  // operator-only
       <Stack gap={8}>
         <Text size="sm">
-          {Object.entries(missing).map(([source, module]) => `${source} needs the ${module} module`).join('; ')}.
+          {Object.entries(missing).map(([source, module]) => `${source} needs the ${module} module`).join('; ')}.  // operator-only
           Until it is installed, that source does not sync, and the documents it indexed before stay as they were.
         </Text>
         <Group gap={6}>
-          {modules.map((module) => (
-            <Button key={module} variant="default" loading={installing === module}
-              disabled={!!installing && installing !== module} onClick={() => install(module)}>
-              Install {module}
+          {modules.map((module) => (  // operator-only
+            <Button key={module} variant="default" loading={installing === module}  // operator-only
+              disabled={!!installing && installing !== module} onClick={() => install(module)}>  // operator-only
+              Install {module}  // operator-only
             </Button>
           ))}
         </Group>

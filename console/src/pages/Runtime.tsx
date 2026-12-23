@@ -67,7 +67,7 @@ export default function RuntimePage() {
   return (
     <Page title="Runtime" description={description}>
 
-      <Section title="Results" description="How many passages a search returns, and how long answers are cached.">
+      <Section title="Results" description="How many results a search returns.">
         <FormGrid>
           {number('max_top_k', 'Maximum results', 'The most a caller can ask for', { min: 1, max: 500 })}
           {number('default_top_k', 'Default results', 'When a caller does not say', { min: 1, max: 500 })}
@@ -75,7 +75,7 @@ export default function RuntimePage() {
         </FormGrid>
       </Section>
 
-      <Section title="Indexing and ranking" description="Sync cadence, keyword matching and the boost for recent content.">
+      <Section title="Indexing and ranking" description="How often spaces sync, and matching.">
         <FormGrid>
           {number('sync_interval', 'Background sync (seconds)', 'Spaces still sync on webhooks and manual sync. 0 is off', { min: 0 })}
           <Select label="Keyword language" value={d.analyzer} onChange={(v) => v && set('analyzer', v)}
@@ -88,9 +88,9 @@ export default function RuntimePage() {
         </FormGrid>
       </Section>
 
-      <Section title="Memory" description="Who shares an agent's memories, and when they are forgotten.">
+      <Section title="Memory" description="Who shares memories, and for how long.">
         <FormGrid>
-          <Select label="Owner" description="Whose memories an agent sees when acting for a user" value={d.memory_scope}
+          <Select label="Owner" description="Whose memories an agent may see." value={d.memory_scope}
             onChange={(v) => v && set('memory_scope', v as Draft['memory_scope'])}
             data={[{ value: 'agent', label: 'Each agent and user pair' }, { value: 'user', label: 'The user, across agents' }]} />
           {number('memory_ttl_days', 'Forget after (days)', 'Untouched memories are forgotten. 0 keeps them', { min: 0 })}

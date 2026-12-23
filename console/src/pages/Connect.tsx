@@ -35,7 +35,7 @@ export default function Connect() {
   const origin = window.location.origin;
 
   return (
-    <Page title="Connect" description="Issue a token, then connect an agent over MCP, REST, an AI Gateway or A2A."
+    <Page title="Connect" description="Give an agent a key to connect."
       actions={
         <>
           <Button variant="default" component="a" href={`${origin}/cx/v1/docs`} target="_blank" leftSection={<ExternalLink size={14} />}>API docs</Button>
@@ -43,7 +43,7 @@ export default function Connect() {
           <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" leftSection={<Globe size={14} />}>Discovery</Button>
         </>
       }>
-      <Section title="Issue a Token" description="Who the agent is, and what it may do. Its name and groups decide which spaces it may read.">
+      <Section title="Issue a Token" description="Name the agent and choose its access.">
         {info.error ? <ErrorBlock error={info.error} /> : !info.data ? null : info.data.mint ? (
           <TokenForm onIssued={setIssued} issued={issued} />
         ) : (
@@ -54,7 +54,7 @@ export default function Connect() {
         )}
       </Section>
 
-      <Section title="Connect an Agent" description={issued ? 'Every example has your token in it. They all return the same permission-filtered, cited results.' : 'Issue a token above and every example fills it in. They all return the same permission-filtered, cited results.'}>
+      <Section title="Connect an Agent" description={issued ? 'Each example already holds your key.' : 'Get a key above to fill these in.'}>
         <Ways origin={origin} token={issued?.token} />
       </Section>
     </Page>
@@ -118,7 +118,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
     return (
       <Stack gap="sm">
         <Alert color="blue" variant="light" title={`Token for ${issued.subject}`}>
-          Copy it now: it is not stored and won't be shown again. Every example below already has it in place, so each one copies ready to run.
+          Copy it now. It shows only once.
         </Alert>
         <TextInput label="Token" readOnly value={issued.token} className="mono" aria-label="Token"
           description={[lifetime(issued.expires_in), issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(' ')}` : null]
@@ -139,17 +139,17 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
         <Stack gap="md">
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
             <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
-              description="Grant it on a space as agent:<name>" error={tried && problems.subject}
+              description="Its name, as spaces list it." error={tried && problems.subject}
               onChange={(e) => setSubject(e.currentTarget.value.trim())} />
             <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups} data={choices}
-              description={admin ? 'Spaces that grant group:<name> become readable' : 'Only groups you are in. Spaces that grant them become readable.'}
+              description={admin ? 'Spaces shared with these groups.' : 'Only groups you belong to.'}
               error={tried && problems.groups} onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
             {admin && (
               <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
-                description="Optional. The token then reaches only what both the agent and this person may read." error={tried && problems.act}
+                description="Optional. Limits it to this person's spaces." error={tried && problems.act}
                 onChange={(e) => setAct(e.currentTarget.value.trim())} />
             )}
-            <LifetimeField label="Expires after" value={hours} onChange={setHours} description="The token stops working then. Issue a new one before it does." />
+            <LifetimeField label="Expires after" value={hours} onChange={setHours} description="The key stops working after this." />
             <NumberInput label="This token's requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's token limit"
               min={1} value={tokenRate} description="Throttles this token alone, not the agent"
               onChange={(v) => setTokenRate(v === '' ? '' : Number(v))} />
@@ -178,7 +178,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             })}
           </div>
         </Checkbox.Group>
-        {scopes.length === 0 && <Text size="xs" c="dimmed">None chosen: it may search, read and write, as tokens without permissions always have.</Text>}
+        {scopes.length === 0 && <Text size="xs" c="dimmed">Leave empty to search, read and write.</Text>}
         {session.can('agents:manage') && <div className="limits">
           <Text size="sm" fw={500}>Limits</Text>
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
@@ -190,7 +190,7 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
         </div>}
         {session.can('agents:manage') && (
           <Switch label="Auto discovery" checked={discover} onChange={(e) => setDiscover(e.currentTarget.checked)}
-            description="The agent names no space, and the gateway picks where to look among the spaces it may read" />
+            description="The gateway picks the best space." />
         )}
           </Stack>
       </section>
@@ -208,7 +208,9 @@ const SPACE_REST = (base: string, token: string) => `curl -s ${base}/cx/v1/space
 
 curl -s ${base}/cx/v1/spaces/docs/sources -H "Authorization: Bearer ${token}" \\
   -H "Content-Type: application/json" \\
-  -d '{"source": {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}'`;
+  -d '{"source": {"type": "github", "repo": "acme/docs"${secret()}}}'`;
+// operator-only: a token reference is something only the gateway's operator can set up
+const secret = () => (session.saas() ? '' : ', "token": "env:GITHUB_TOKEN"');
 
 function Ways({ origin, token }: { origin: string; token?: string }) {
   const literal = token ?? '<your token>';
@@ -244,7 +246,7 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
   -H "Content-Type: application/json" -d '{"messages": "I deploy with canary releases"}'
 
 curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer ${literal}"`} />
-        {say(<>With the Create spaces permission, create a space and connect a source to it. Secrets are only <Code>env:</Code> references.</>)}
+        {say(session.saas() ? 'Create a space and connect a source:' : <>With the Create spaces permission, create a space and connect a source to it. Secrets are only <Code>env:</Code> references.</>)}
         <CodeBlock code={SPACE_REST(origin, literal)} />
       </>)}
       {pane('gateway', <>
@@ -270,7 +272,7 @@ curl -s ${origin}/a2a -H "Authorization: Bearer ${literal}" -H "Content-Type: ap
   "jsonrpc": "2.0", "id": 2, "method": "message/send",
   "params": {"message": {"role": "user", "messageId": "2", "parts": [{"kind": "data", "data": {
     "action": "connect_source", "space_id": "docs",
-    "source": {"type": "github", "repo": "acme/docs", "token": "env:GITHUB_TOKEN"}}}]}}
+    "source": {"type": "github", "repo": "acme/docs"${secret()}}}}]}}
 }'`} />
       </>)}
     </Tabs>

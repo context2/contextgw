@@ -399,7 +399,23 @@ def console_uninstall(ctx: Context, p, req: ModuleRef) -> dict:
 @operation(rq.Empty)
 def console_guardrails(ctx: Context, p, req) -> dict:
     ctx.require(p, "guardrails:view")
-    return _guardrails(ctx)
+    return for_customer(_guardrails(ctx)) if members.tenant_caller(ctx, p) else _guardrails(ctx)
+
+
+CUSTOMER_WORDS = {"presidio-pii": "Finds and removes personal data with a model."}  # never the library's name
+
+
+def for_customer(found: dict) -> dict:
+    """The guardrails as a customer sees them: what is available, on or off, never how it is set up."""
+    ready = {g["name"] for g in found["available"] if g["installed"] and not g["requires"]}
+    return {"active": found["active"], "settings": {},
+            "available": [{"name": g["name"], "description": CUSTOMER_WORDS.get(g["name"], g["description"]),
+                           "installed": True, "extra": None, "requires": []}
+                          for g in found["available"] if g["name"] in ready],
+            "layers": [{**layer, "guardrails": [{k: v for k, v in g.items() if k not in ("setting", "settings")}
+                                                | {"settings": {}} for g in layer["guardrails"]]}
+                       for layer in found["layers"]],
+            "templates": [t for t in found["templates"] if not t["missing"]]}
 
 
 @operation(GuardrailUpdate)
@@ -628,7 +644,7 @@ def console_space(ctx: Context, p, req: SpaceRef) -> dict:
             "read": space.read, "write": space.write, "chunker": _name(space.chunker), **_chunking(ctx, space),
             "guardrails": [_name(g) for g in space.guardrails], "guardrails_off": list(space.guardrails_off),
             "sources": sources,
-            **ctx.store.versions(space.space_id), "last_sync": ctx.pipeline.status.get(space.space_id),
+            **ctx.store.versions(space.space_id), "last_sync": ctx.sync_shown(p, space.space_id),
             "managed": "console" if space.space_id in spaces.managed(ctx) else "config",
             "overridden": overridden, "editable_sources": spaces.stored_sources(ctx, space.space_id),
             "inherited_sources": [{"index": i, **_source(s), "kept": i in kept} for i, s in enumerate(own)],

@@ -52,7 +52,7 @@ function UserList() {
   ];
 
   return (
-    <Page title="Users" description="People who signed in with single sign-on. Open one to change their role or sign them out.">
+    <Page title="Users" description="Everyone who has signed in.">
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <>
           {!view.data.sso && (

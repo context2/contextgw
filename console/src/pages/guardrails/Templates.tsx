@@ -2,7 +2,7 @@
 import { Button, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { ChevronDown, Plus } from '../../icons';
 import { useState } from 'react';
-import { type GuardrailTemplate, api } from '../../api';
+import { type GuardrailTemplate, api, session } from '../../api';
 import { Confirm, type ConfirmState, notify, useGo } from '../../ui';
 import { displayName } from '../../ui/names';
 
@@ -29,10 +29,10 @@ export function TemplateMenu({ templates, saved, onTry, onChanged }: {
         <Menu.Dropdown>
           <Menu.Label>Start from a ready-made chain</Menu.Label>
           {templates.map((t) => (
-            <Menu.Item key={t.id} onClick={() => (t.missing.length > 0 ? go('marketplace', 'modules') : onTry(t))}>
+            <Menu.Item key={t.id} onClick={() => (t.missing.length > 0 ? (session.saas() ? undefined : go('marketplace', 'modules')) : onTry(t))}>
               <Text size="sm" fw={500}>{t.title}</Text>
               <Text size="xs" c="dimmed">
-                {inUse(t) ? 'In use' : t.missing.length > 0 ? `Needs the ${t.missing.join(' and ')} module` : t.best_for || (t.custom ? 'Your own template' : `${t.guardrails.length} guardrails`)}
+                {inUse(t) ? 'In use' : t.missing.length > 0 ? (session.saas() ? 'Not available yet' : `Needs the ${t.missing.join(' and ')} module`) : t.best_for || (t.custom ? 'Your own template' : `${t.guardrails.length} guardrails`)}
               </Text>
             </Menu.Item>
           ))}

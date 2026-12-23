@@ -9,6 +9,20 @@ SRC = ROOT / "console" / "src"
 ELSEWHERE = ("gate/", "pages/Onboarding.tsx", "ui/GettingStarted.tsx")  # the sign-in pages check their own copy
 STRING = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""")
 OK = "copy-ok:"
+LONGEST = 8  # words in a description, hint or info line, so it never wraps
+JARGON = re.compile(r"\b(principals?|scopes?|tenants?|isolation|embeddings?|retrieval|ACLs?|grants?|namespaces?|TTL|"
+                    r"idle days)\b", re.IGNORECASE)
+OPERATOR = re.compile(r"values\.yaml|\benv:|\bhelm\b|kubectl|cx link|\bpip\b|presidio|\bmodules?\b|typesafe|\bjev\b|"
+                      r"identity\.sso|deploy/", re.IGNORECASE)
+TENANT_PAGES = ("pages/Overview.tsx", "pages/Spaces.tsx", "pages/SpaceView.tsx", "pages/SpaceForm.tsx",
+                "pages/SpaceFiles.tsx", "pages/SpaceGuardrails.tsx", "pages/Graph.tsx", "pages/Agents.tsx",
+                "pages/Connect.tsx", "pages/Search.tsx", "pages/Guardrails.tsx", "pages/Access.tsx",
+                "pages/Organizations.tsx", "pages/OrgView.tsx", "pages/Apps.tsx", "pages/Audit.tsx",
+                "pages/Account.tsx",
+                "pages/agents/", "pages/spaces/", "pages/guardrails/", "pages/me/", "ui/")  # what a customer can open
+OPERATOR_PAGES = ("ui/moduleDialog.tsx", "ui/moduleActions.tsx", "ui/PluginIcon.tsx",
+                  "pages/guardrails/LayerForm.tsx")  # opened only by someone who installs modules or edits settings
+ATTRIBUTE = re.compile(r"""\b(description|info|hint)(?:=|:\s*)(['"])((?:(?!\2).)*)\2""")
 
 
 def block(text: str, start: int, opener: str, closer: str) -> str:
@@ -98,6 +112,24 @@ def empty_states(path: Path, problems: list[str]) -> int:
     return seen
 
 
+def wording(path: Path, problems: list[str]) -> None:
+    """Descriptions stay short and plain; a customer's pages name no setup step unless kept for the operator."""
+    name, rows = str(path.relative_to(SRC)), path.read_text(encoding="utf-8").splitlines()
+    for n, row in enumerate(rows, 1):
+        for m in ATTRIBUTE.finditer(row):
+            text = m.group(3)
+            if len(text.split()) > LONGEST:
+                problems.append(f"{name}:{n}: {m.group(1)} {text!r} is over {LONGEST} words")
+            if JARGON.search(text):
+                problems.append(f"{name}:{n}: {m.group(1)} {text!r} uses a word a customer would not know")
+        customer = name.startswith(TENANT_PAGES) and name not in OPERATOR_PAGES
+        if customer and not row.lstrip().startswith(("//", "import", "*")):
+            near = " ".join(rows[max(0, n - 3):n])
+            literal = " ".join(x.group(2) for x in STRING.finditer(row)) + " " + re.sub(r"[{}<>]", " ", row)
+            if OPERATOR.search(literal) and "saas()" not in near and "operator-only" not in near:
+                problems.append(f"{name}:{n}: operator wording a customer would see; guard it with session.saas()")
+
+
 def columns(path: Path, most: int, problems: list[str]) -> None:
     text = path.read_text(encoding="utf-8")
     found = re.search(r"const columns: Column<Org>\[\] = \[", text)
@@ -114,6 +146,9 @@ def main() -> int:
     files = [p for p in SRC.rglob("*.ts*") if not str(p.relative_to(SRC)).startswith(ELSEWHERE)
              and str(p.relative_to(SRC)) not in ELSEWHERE]
     checked = sum(empty_states(p, problems) for p in files if p.suffix == ".tsx")
+    for p in files:
+        if p.suffix == ".tsx":
+            wording(p, problems)
     columns(SRC / "pages" / "Organizations.tsx", 4, problems)
     index = (ROOT / "console" / "index.html").read_text(encoding="utf-8")
     if "<title>Context Gateway</title>" not in index:

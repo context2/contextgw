@@ -44,7 +44,7 @@ export default function Status({ kind }: { kind: Kind }) {
             <Text size="sm" c="dimmed" mt={6}>{body}</Text>
             {kind === 'pending' && (
               <Text size="xs" c="dimmed" mt={10}>
-                Not what you expected? Ask the person who runs this gateway, and tell them the email address you signed in with.
+                Not expected? Ask your admin for help.
               </Text>
             )}
           </div>

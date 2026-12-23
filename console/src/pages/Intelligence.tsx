@@ -210,22 +210,22 @@ export default function IntelligencePage() {
       {policies.error && <ErrorBlock error={policies.error} />}
       {!policies.data && !policies.error && <Loading />}
       {policies.data && !enabled && (
-        <EmptyBlock art="modules" title="Intelligence is off" description="Retrieval works fine without it."
+        <EmptyBlock art="modules" title="Intelligence is off" description="Search works fine without it."
           action={<Button variant="default" component="a" href={DOCS_URL} target="_blank" rel="noreferrer">How to turn on</Button>} />
       )}
       {enabled && usage.error && <ErrorBlock error={usage.error} />}
       {enabled && u && tab === 'overview' && (
         <Summary items={[
           { label: 'Decisions', info: 'Decisions the gateway kept a record of.', value: u.decisions.toLocaleString() },
-          { label: 'Latency p95', info: 'Nineteen in twenty decisions finish at or under this time.', value: none ? '–' : u.latency_ms.p95, extra: none ? null : <Text size="sm" c="dimmed">ms</Text> },
-          { label: 'Fallback rate', info: 'Decisions a policy replaced with its fallback because confidence was too low.', value: none ? '–' : percent(u.fallback_rate) },
-          { label: 'Error rate', info: 'Provider calls that failed, so rules answered instead.', value: none ? '–' : percent(u.error_rate) },
+          { label: 'Latency p95', info: 'Most decisions finish within this time.', value: none ? '–' : u.latency_ms.p95, extra: none ? null : <Text size="sm" c="dimmed">ms</Text> },
+          { label: 'Fallback rate', info: 'Unsure decisions that used the fallback.', value: none ? '–' : percent(u.fallback_rate) },
+          { label: 'Error rate', info: 'Calls that failed and used rules.', value: none ? '–' : percent(u.error_rate) },
         ]} />
       )}
 
       {enabled && tab === 'overview' && (
         none ? (
-          <Section title="Decisions" description="What the gateway decided, how sure it was, and what awaits review.">
+          <Section title="Decisions" description="What was decided, and how sure.">
             {empty('No decisions yet', 'Decisions appear when agents ask.', playground)}
           </Section>
         ) : (
@@ -238,7 +238,7 @@ export default function IntelligencePage() {
 
       {enabled && tab === 'review' && (
         <>
-          <Section title="Needs review" description="Low-confidence decisions wait here for a person to confirm.">
+          <Section title="Needs review" description="Unsure decisions wait for you here.">
             {reviews.error && <ErrorBlock error={reviews.error} />}
             {!reviews.data && !reviews.error ? <Loading compact /> : waiting.length === 0
               ? empty('Nothing to review', 'Unsure decisions wait here.', <Button variant="default" onClick={() => setTab('decisions')}>View decisions</Button>)
@@ -300,7 +300,7 @@ export default function IntelligencePage() {
 
       {enabled && tab === 'features' && (
         <>
-          <Section title="Features" description="Turn each decision on or off. Changes apply at once and are kept across restarts.">
+          <Section title="Features" description="Turn each decision on or off.">
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
               {featureRows.map(([name, on]) => (
                 <Card key={name} padding="md">

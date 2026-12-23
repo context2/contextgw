@@ -91,7 +91,7 @@ function SpaceList() {
   ];
 
   return (
-    <Page title="Spaces" description="Collections your agents search, each with its own access, sources and versions."
+    <Page title="Spaces" description="Documents your agents can search."
       actions={
         <>
           <Button variant="default" leftSection={<RefreshCw size={14} />}
@@ -104,7 +104,7 @@ function SpaceList() {
       {!!removed.data?.spaces.length && (
         <Alert color="gray" variant="light">
           <Group gap={8}>
-            <Text size="sm">Removed spaces from the startup config can be restored.</Text>
+            <Text size="sm">Removed spaces can be restored.</Text>
             {removed.data.spaces.map((id) => (
               <Button key={id} variant="default" onClick={() => restore(id)}>Restore {id}</Button>
             ))}

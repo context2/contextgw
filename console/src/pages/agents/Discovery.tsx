@@ -37,10 +37,10 @@ export function Discovery({ agent }: { agent: string }) {
     if (done !== undefined) { setDraft({}); view.refresh(); }
   };
   return (
-    <Section title="Auto discovery" description="The agent names no space, and the gateway picks where to look among the spaces it may read.">
+    <Section title="Auto discovery" description="The gateway picks the best space.">
       <Stack gap="md">
-        {!d.enabled && <Alert color="gray" variant="light">Intelligence is off, so this has no effect yet.</Alert>}
-        <Switch label="Auto discovery" description="Searches without spaces are routed first. Naming spaces always works as before."
+        {!d.enabled && <Alert color="gray" variant="light">Intelligence is off, so nothing changes.</Alert>}
+        <Switch label="Auto discovery" description="Searches go to the best space first."
           checked={now.mode === 'auto'} onChange={(e) => setDraft({ ...draft, mode: e.currentTarget.checked ? 'auto' : 'off' })} />
         {now.mode === 'auto' && (
           <>

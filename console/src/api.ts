@@ -61,6 +61,8 @@ export const session = {
   can: (permission: string) => (session.claims().permissions ?? []).includes(permission),
   tenant: (): Tenant | null => session.claims().tenant ?? null,
   memberships: (): Membership[] => session.claims().memberships ?? [],
+  // A customer of a hosted gateway: they see product wording, never setup steps, modules or models
+  saas: () => { const c = session.claims(); return !!c.tenant || (c.memberships ?? []).length > 0 || (!!c.org && c.org !== 'root'); },
   // Whether the person owns the organization they work in now, so they also manage its billing
   owns: () => (session.claims().memberships ?? []).some((m) => m.org_id === session.claims().org && m.relation === 'owner'),
   active: () => DEMO || sessionStorage.getItem(CLAIMS) !== null,

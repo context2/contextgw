@@ -106,7 +106,7 @@ function Trace({ id }: { id: string }) {
       actions={<IdChip value={id} label="trace ID" />}>
       {view.error && <ErrorBlock error={view.error} />}
       {root && (
-        <Section title="Spans" description="Each bar starts and ends where the span did within the trace. Select one to see its attributes.">
+        <Section title="Spans" description="Each step of the request, in time.">
           <div style={{ overflowX: 'auto' }}><div role="list" aria-label="Spans" style={{ minWidth: 440 }}>
             {spans.map((s) => (
               <div key={s.span_id} role="listitem">

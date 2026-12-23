@@ -77,7 +77,7 @@ export function OrgDialog({ draft, onChange, onClose, onSaved, parents, topLevel
               const name = e.currentTarget.value;
               onChange({ ...draft, name, org_id: draft.editing || typed ? draft.org_id : handleOf(name) });
             }} />
-          <TextInput label="Handle" description="Lower case letters, digits and hyphens. It cannot change later." value={draft.org_id} disabled={draft.editing}
+          <TextInput label="Handle" description="Lowercase letters, digits, hyphens. Fixed later." value={draft.org_id} disabled={draft.editing}
             onChange={(e) => { setTyped(true); onChange({ ...draft, org_id: e.currentTarget.value }); }}
             error={draft.org_id && !HANDLE.test(draft.org_id) ? 'Not a valid handle' : undefined} />
           <Select label="Inside" data={parents} value={draft.parent} clearable={topLevel} placeholder="Top level"

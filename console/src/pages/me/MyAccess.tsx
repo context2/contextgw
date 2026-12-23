@@ -21,7 +21,7 @@ export default function MyAccess() {
     { key: 'access', title: 'You can', render: (s) => <Group gap={6}><Badge color="gray" variant="light">Read</Badge>{s.write && <Badge color="gray" variant="light">Write</Badge>}</Group> },
   ];
   return (
-    <Page title="Profile" description="What you may read and write here. It comes from your role at the identity provider.">
+    <Page title="Profile" description="What you can read and change.">
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <>
           <Section title="You">
@@ -34,8 +34,8 @@ export default function MyAccess() {
               <Badge color="gray" variant="light">{ROLE[view.data.role ?? 'member'] ?? 'Member'}</Badge>
             </Group>
           </Section>
-          <Section title="Spaces you can use" description="Search and ask in the Playground. Documents in a space you cannot read never appear.">
-            {view.data.spaces.length === 0 ? <Text size="sm" c="dimmed">No space is readable with your role yet. Ask an administrator.</Text>
+          <Section title="Spaces you can use" description="Try a search with your access.">
+            {view.data.spaces.length === 0 ? <Text size="sm" c="dimmed">No spaces yet. Ask your admin.</Text>
               : <DataTable label="Spaces you can use" columns={columns} rows={view.data.spaces} rowKey={(s) => s.space_id} onRowClick={() => go('search')} />}
           </Section>
         </>

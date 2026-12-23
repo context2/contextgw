@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Console empty states are shorter, and each offers the action that fills it.
+- A customer of a hosted gateway (tenants on, or a control plane connected, and bound to an organization) sees product wording only: no module, library, setting, environment variable, provider or model names, and "Not available yet" where something cannot run. The guardrails, space and Playground calls return the same reduced detail to them, the Playground's Ask tab is gone for them and `POST /cx/v1/admin/console/playground/ask` and `/cx/v1/me/ask` answer 404. The control plane's own identity never shows in their agent, audit or token lists. A plain install keeps its full detail.
+- Console descriptions are plain and at most 8 words; `scripts/check_copy.py` also refuses jargon in them and operator wording on the pages a customer opens.
 - Every organization has its own plan. A new child organization starts on the starter plan (Free) instead of taking its parent's; one saved without a plan still reads its parent's. Only the `orgs` limit is the tenant's, from its top organization.
 - An invite no longer replaces the invited person's own tenant at sign-in: everyone who signs in gets their own, and people an invite placed before keep that organization as a membership. A new tenant's top organization is named "Ada's organization".
 

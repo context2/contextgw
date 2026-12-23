@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, PositiveInt, StringConstraints
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError, Principal
-from contextgw.extensions import console_models
+from contextgw.extensions import console_members, console_models
 from contextgw.guardrails import identity, output
 from contextgw.providers.resilience import CircuitOpen, request
 from contextgw.services.context import Context, operation
@@ -86,7 +86,7 @@ def console_playground(ctx: Context, p, req) -> dict:
             if grant.startswith("agent:"):
                 agents.setdefault(grant[6:], set())
     models, error = [], None
-    if ctx.cfg.llm_upstream:
+    if ctx.cfg.llm_upstream and not console_members.tenant_caller(ctx, p):
         try:
             headers = {"Authorization": f"Bearer {ctx.cfg.llm_api_key}"} if ctx.cfg.llm_api_key else {}
             listed = request("GET", f"{ctx.cfg.llm_upstream.rstrip('/')}/models", headers=headers, timeout=10,
@@ -94,6 +94,9 @@ def console_playground(ctx: Context, p, req) -> dict:
             models = sorted({m["id"] for m in listed.get("data", []) if isinstance(m, dict) and m.get("id")})
         except (httpx.HTTPError, CircuitOpen, ValueError, AttributeError) as e:
             error = f"the provider's model list could not be read ({type(e).__name__})"
+    if console_members.tenant_caller(ctx, p):
+        return {"agents": [{"agent": a, "groups": sorted(g)} for a, g in sorted(agents.items()) if a],
+                "defaults": {}, "llm": {"configured": False, "model": None, "models": [], "error": None}}
     return {"agents": [{"agent": a, "groups": sorted(g)} for a, g in sorted(agents.items()) if a],
             "defaults": console_models.playground(ctx),
             "llm": {"configured": bool(ctx.cfg.llm_upstream), "model": ctx.cfg.llm_model, "models": models,
@@ -126,6 +129,8 @@ class MyAsk(rq.Request):
 @operation(rq.Empty, audit=False)
 def my_playground(ctx: Context, p, req) -> dict:
     """What a signed-in person can ask the model, as the Models page set it up."""
+    if console_members.tenant_caller(ctx, p):  # a customer searches; asking a model is the operator's
+        return {"llm": {"configured": False, "model": None, "models": [], "error": None}, "defaults": {}, "agents": []}
     return {"llm": {"configured": bool(ctx.cfg.llm_upstream), "model": ctx.cfg.llm_model, "models": [], "error": None},
             "defaults": console_models.playground(ctx), "agents": []}
 
@@ -141,6 +146,8 @@ def my_ask(ctx: Context, p, req: MyAsk) -> dict:
 
 def ask(ctx: Context, who: Principal, persona: dict, req: PlaygroundAsk) -> dict:
     """The question put to the model as `who`, with their context, and what came back."""
+    if console_members.tenant_caller(ctx, who):
+        raise ContextgwError("not_found", "nothing is served here")
     if not ctx.cfg.llm_upstream:
         raise ContextgwError("unavailable", "set the language model provider first (Models, Language model)")
     _allowed(who, "augment")

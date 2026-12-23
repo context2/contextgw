@@ -71,10 +71,10 @@ export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: ()
   const VIA: Record<string, string> = { admin: 'as an admin', agent: 'granted by name', everyone: 'open to everyone', group: 'through its groups' };
   return (
     <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
-      <Section title="Permissions" description="What it may do, and the groups that decide its spaces. Saving issues it a new token.">
+      <Section title="Permissions" description="What this agent may do.">
         <Stack gap="md">
           <Checkbox.Group label="Permissions" value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)}
-            description="None chosen: search, read and write. All (*): every permission.">
+            description="Leave empty to search, read and write.">
             <Group gap="lg" mt={8}>
               {PERMISSIONS.map((perm) => (
                 <Checkbox key={perm.value} value={perm.value} label={perm.label} disabled={perm.value !== 'cx:*' && scopes.includes('cx:*')} />
@@ -82,20 +82,20 @@ export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: ()
             </Group>
           </Checkbox.Group>
           <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={choices} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
-            description="Spaces that grant group:<name> become readable" />
+            description="Spaces shared with these groups." />
           <LifetimeField label="New token expires after" value={hours} onChange={setHours} maw={300} description="For a token issued by this gateway" />
           <Group><Button loading={busy} disabled={!changed || !base.editable || Number(hours) > MAX_HOURS} onClick={save}>Save and reissue token</Button></Group>
           {issued?.token && (
             <Stack gap="sm">
               <Alert color="blue" variant="light" title={`New token for ${agent}`}>
-                Copy it now. It is not stored and won't be shown again. Its earlier tokens no longer work.
+                Copy it now. It shows only once.
               </Alert>
               <CodeBlock code={`export GATEWAY_TOKEN="${issued.token}"`} />
             </Stack>
           )}
         </Stack>
       </Section>
-      <Section title="Spaces it can use" description={preview.admin ? 'An admin: it may read and write every space and every document.' : changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
+      <Section title="Spaces it can use" description={preview.admin ? 'An admin: it can use every space.' : changed ? 'With the groups above, once saved.' : 'With its permissions and groups now.'}>
         <Stack gap="md">
           {preview.spaces.length === 0 ? <p className="side-quiet">No space grants it access yet.</p> : (
             <ul className="side-list">

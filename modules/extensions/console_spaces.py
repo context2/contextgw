@@ -565,7 +565,7 @@ def console_list_sources(ctx: Context, p, req: SpaceRef) -> dict:
     if space is None:
         raise ContextgwError("not_found", f"space '{req.space_id}' not found")
     added = {_source_name(s) for s in stored_sources(ctx, req.space_id)}
-    status = ctx.pipeline.status.get(req.space_id) or {}
+    status = ctx.sync_shown(p, req.space_id) or {}
     failed = set(status.get("failed_connectors") or [])
     listed = [{**describe_source(s), "name": _source_name(s), "added_by": "console" if _source_name(s) in added
                else "values.yaml", "failed": _source_name(s) in failed} for s in yaml_sources(space)]

@@ -56,9 +56,9 @@ export default function QualityPage() {
   );
 
   return (
-    <Page title="Quality" description="Check that retrieval finds the right documents and leaks none, and that the gateway meets the CXI standard.">
+    <Page title="Quality" description="Check search finds the right documents.">
       <Section title="Retrieval evaluation"
-        description="Runs every golden question as its own principal: recall, MRR, hit@1, and any document it must never see."
+        description="Runs each test question and scores it."
         actions={
           <Group gap={8}>
             <Select aria-label="Results checked" value={k} onChange={(v) => v && setK(v)} w={110}
@@ -110,7 +110,7 @@ export default function QualityPage() {
       </Section>
 
       <Section title="Conformance"
-        description="Calls this gateway over HTTP as you: discovery, schemas, errors, auth, MCP, and isolation."
+        description="Checks the gateway meets the standard."
         actions={
           <Button onClick={conform} loading={running === 'kit'} leftSection={<Play size={13} />}
             disabled={(!!running && running !== 'kit') || !r?.installed.conformance}>Run</Button>

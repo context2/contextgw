@@ -67,7 +67,7 @@ export default function Authorize() {
                     label={<Group gap={8} wrap="nowrap"><Badge color="gray" variant="light">{s}</Badge><Text size="sm" component="span">{MEANING[s] ?? s}</Text></Group>} />
                 ))}
               </Stack>
-              <Text size="xs" c="dimmed">It sees only what you can see, and you can revoke it later.</Text>
+              <Text size="xs" c="dimmed">It sees only what you see.</Text>
               <Group grow>
                 <Button variant="default" disabled={busy} onClick={() => void answer('deny')}>Deny</Button>
                 <Button loading={busy} disabled={allowed.length === 0} onClick={() => void answer('allow')}>Allow</Button>

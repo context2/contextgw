@@ -33,7 +33,7 @@ export default function Access() {
   };
 
   return (
-    <Page title="Access" description="Check why an agent, or a person, can or cannot read a document.">
+    <Page title="Access" description="See who can read a document.">
       <Section title="Request" description="The document, and who is asking for it.">
         <form onSubmit={(e) => { e.preventDefault(); void explain(); }}>
           <Stack>

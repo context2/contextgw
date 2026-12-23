@@ -63,13 +63,13 @@ export default function SearchPage() {
   const results = run?.results ?? null;
 
   return (
-    <Page title="Playground" description={self ? 'Search and ask, with what you may read.' : 'Search or ask as yourself or as any agent, with its permissions and guardrails applied.'}>
+    <Page title="Playground" description={session.saas() ? 'Try a search as you or an agent.' : self ? 'Search and ask, with what you may read.' : 'Search or ask as any agent.'}>
       <Stack gap="md">
         {!self && <RunAs info={info.data} value={persona} onChange={setPersona} />}
         <Tabs value={tab} onChange={setTab} keepMounted>
           <Tabs.List>
             <Tabs.Tab value="search">Search</Tabs.Tab>
-            <Tabs.Tab value="ask">Ask the model</Tabs.Tab>
+            {!session.saas() && <Tabs.Tab value="ask">Ask the model</Tabs.Tab>}
           </Tabs.List>
 
           <Tabs.Panel value="search" pt="md">
@@ -118,9 +118,11 @@ export default function SearchPage() {
             )}
           </Tabs.Panel>
 
-          <Tabs.Panel value="ask">
-            <Ask info={info.data} persona={persona} spaceNames={spaceNames} self={self} />
-          </Tabs.Panel>
+          {!session.saas() && (
+            <Tabs.Panel value="ask">
+              <Ask info={info.data} persona={persona} spaceNames={spaceNames} self={self} />
+            </Tabs.Panel>
+          )}
         </Tabs>
       </Stack>
     </Page>

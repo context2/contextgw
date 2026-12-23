@@ -32,7 +32,7 @@ export function InviteDialog({ opened, orgs, onClose, onSent }: {
           onChange={(e) => setEmail(e.currentTarget.value)} error={email && !EMAIL.test(email.trim()) ? 'Not an email address' : undefined} />
         <Select label="Organization" data={orgs} value={chosen} allowDeselect={false} onChange={setOrg} />
         <Select label="Role" data={ROLES} value={role} allowDeselect={false} onChange={(v) => v && setRole(v)} />
-        <Text size="xs" c="dimmed">They accept within 14 days after signing in with this email. Share the sign-in link:</Text>
+        <Text size="xs" c="dimmed">They have 14 days to accept. Share:</Text>
         <Group gap={8} wrap="nowrap"><Text size="xs" className="mono" truncate style={{ flex: 1 }}>{link}</Text><CopyButton value={link} label="Copy link" /></Group>
         <Group justify="flex-end" gap={8}>
           <Button variant="default" onClick={onClose}>Cancel</Button>

@@ -241,6 +241,14 @@ class Context:
         reach = self.tenancy.reach(p, is_admin(p))
         return reach is None or (org or self.cfg.default_org) in reach
 
+    def sync_shown(self, p: Principal, space_id: str) -> dict | None:
+        """A space's last sync; a customer is told a source is unavailable, never which module it needs."""
+        found = self.pipeline.status.get(space_id)
+        if found and found.get("not_installed") and p.org not in (None, ROOT) and (self.tenancy.managed
+                                                                                   or self.tenancy.tenants):
+            found = {**found, "not_installed": dict.fromkeys(found["not_installed"], "unavailable")}
+        return found
+
     def tokens_of(self, org_id: str) -> int:
         """Tokens issued here to an organization that are neither revoked nor expired."""
         reg, now = registry(self.cfg), time.time()
@@ -739,7 +747,7 @@ class Context:
             registry = self.store.versions(sid)
             spaces.append({"space_id": sid, "name": space.name, "description": space.description,
                            "document_count": count, "last_updated": updated, "version": registry["active"],
-                           "pinned": registry["pinned"], "last_sync": self.pipeline.status.get(sid)})
+                           "pinned": registry["pinned"], "last_sync": self.sync_shown(p, sid)})
         owners = Counter(c.acl["read"][0] for c in self.store.chunks([memory.SPACE], [])) if everything else {}
         memories = [{"owner": json.loads(grant.split(":", 1)[1]), "count": count} for grant, count in owners.items()]
         reach = self.tenancy.reach(p, True)

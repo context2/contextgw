@@ -35,7 +35,7 @@ function Reply({ reply, asked, spaceNames }: { reply: AskReply; asked: string; s
           <Accordion.Control>Sources {reply.sources.length}</Accordion.Control>
           <Accordion.Panel>
             {reply.sources.length ? <Results compact results={reply.sources} asked={asked} spaceNames={spaceNames} />
-              : <Text size="sm" c="dimmed">Nothing was added: knowledge and memories are off, or nothing readable matched.</Text>}
+              : <Text size="sm" c="dimmed">Nothing matched, so nothing was added.</Text>}
           </Accordion.Panel>
         </Accordion.Item>
         <Accordion.Item value="prompt">

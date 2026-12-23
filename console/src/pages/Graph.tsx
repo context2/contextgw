@@ -70,7 +70,7 @@ export default function GraphPage() {
   };
 
   return (
-    <Page title="Graph" description="Documents, their entities and links, as you may see them.">
+    <Page title="Graph" description="How your documents connect.">
       {view.error && <ErrorBlock error={view.error} />}
       {!g && !view.error && <Loading />}
       {g && docs.length === 0 && (

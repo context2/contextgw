@@ -118,7 +118,7 @@ export default function ModelsPage() {
         </RestartBanner>
       )}
 
-      <Section title="Language model" description="An OpenAI-compatible provider, used by every step marked LLM, text-to-SQL and the chat passthrough.">
+      <Section title="Language model" description="The language model the gateway calls.">
         <FormGrid>
           <TextInput label="Provider URL" placeholder="https://api.openai.com/v1" description="Empty turns LLM steps off"
             error={shown('llm_upstream')} value={d.llm_upstream ?? ''} onChange={(e) => set('llm_upstream', e.currentTarget.value.trim() || null)} />
@@ -131,7 +131,7 @@ export default function ModelsPage() {
         </FormGrid>
       </Section>
 
-      <Section title="Playground" description="How the console Playground asks the language model. It never changes how agents call the gateway.">
+      <Section title="Playground" description="How the Playground asks the model.">
         <FormGrid>
           <Textarea label="Instructions" placeholder="You answer from the context only, and say when it is not enough" autosize minRows={2} maxRows={8}
             description="Sent as the system message" value={d.playground_system ?? ''} style={{ gridColumn: '1 / -1' }}
@@ -143,7 +143,7 @@ export default function ModelsPage() {
           <Select label="Sources" description="Passages of context per question" allowDeselect={false} value={String(d.playground_top_k)}
             onChange={(v) => v && set('playground_top_k', Number(v))} data={['3', '5', '10', '20'].map((n) => ({ value: n, label: n }))} />
           <Group gap="xl" align="flex-start" style={{ gridColumn: '1 / -1' }}>
-            <Switch label="Knowledge" description="Add context from the spaces the agent may read" checked={d.playground_knowledge}
+            <Switch label="Knowledge" description="Add text from the agent's spaces." checked={d.playground_knowledge}
               onChange={(e) => set('playground_knowledge', e.currentTarget.checked)} />
             <Switch label="Memories" description="Add what the agent remembers about the user" checked={d.playground_memory}
               onChange={(e) => set('playground_memory', e.currentTarget.checked)} />
@@ -170,7 +170,7 @@ export default function ModelsPage() {
         </FormGrid>
       </Section>
 
-      <Section title="Indexing" description="Added to documents as they are indexed. A change re-indexes every space.">
+      <Section title="Indexing" description="Added to documents. Changes reindex everything.">
         <FormGrid>
           {choice('contextualizer', 'Passage context', llm ? 'What each passage carries from its document' : NEEDS_LLM + ' for LLM context',
             [['lead', 'Title and opening lines'], ['none', 'Nothing'], ['llm', 'LLM-written context', !llm]])}
@@ -181,7 +181,7 @@ export default function ModelsPage() {
         </FormGrid>
       </Section>
 
-      <Section title="Documents" description="How PDF and Word files are read. A change re-indexes those files.">
+      <Section title="Documents" description="How PDF and Word files are read.">
         <FormGrid>
           {choice('parsing', 'Parsing', d.parsing === 'docling-serve' ? 'Docling runs as its own service; no PyTorch in the gateway'
             : d.parsing === 'docling' ? 'Docling inside the gateway: heavy (PyTorch)' : 'Text layer per page, no models',

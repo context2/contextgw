@@ -11,6 +11,10 @@ const WORDS: Record<string, string> = {
 };
 const MINOR = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 
-export const displayName = (name: string) => name.split(/[-_\s]+/).filter(Boolean)
+// A customer sees what a plugin does, never the library behind it
+const PRODUCT: Record<string, string> = { 'presidio-pii': 'Personal Data Detection', 'injection-classifier': 'Injection Detection' };
+const hosted = () => { try { return !!JSON.parse(sessionStorage.getItem('contextgw.console.claims') ?? '{}').tenant; } catch { return false; } };
+
+export const displayName = (name: string) => (hosted() && PRODUCT[name]) || name.split(/[-_\s]+/).filter(Boolean)
   .map((w, i) => WORDS[w.toLowerCase()] ?? (i > 0 && MINOR.has(w.toLowerCase())
     ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');

@@ -87,7 +87,7 @@ export function LayerForm({ layer, settings, onDone }: {
                 </Group>
                 {text('rate_store', 'Shared counter store', 'valkey://cache:6379/0', 'Optional. Valkey or Redis, so replicas share one count')}
               </FormSection>
-              <FormSection title="Webhook Signatures" description="Accept pushes to /cx/v1/hooks only with a valid signature.">
+              <FormSection title="Webhook Signatures" description="Accept only signed pushes from sources.">
                 <Switch label="Require signatures" checked={d.webhook_on} onChange={(e) => set('webhook_on', e.currentTarget.checked)} />
                 {d.webhook_on && text('webhook_ref', 'Signing secret', 'env:WEBHOOK_SECRET',
                   settings.webhook_secret_set && !settings.webhook_secret

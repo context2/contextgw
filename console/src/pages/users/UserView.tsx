@@ -72,7 +72,7 @@ export default function UserView({ id }: { id: string }) {
         </Section>
       )}
       {p && tab === 'sessions' && (
-        <Section title="Active sessions" description="Where this person is signed in to the console now.">
+        <Section title="Active sessions" description="Where this person is signed in.">
           <Row label="Sessions"><span className="tabular">{p.sessions}</span></Row>
           <Group mt="md">
             <Button variant="default" disabled={p.sessions === 0} onClick={() => void run('sign_out', `Signed ${who(p)} out`)}>Sign out everywhere</Button>

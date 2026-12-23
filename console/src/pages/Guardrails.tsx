@@ -2,7 +2,7 @@
 import { Badge, Button } from '@mantine/core';
 import { Lock, Pencil } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type GuardrailLayer, type Guardrails as View, useApi } from '../api';
+import { type GuardrailLayer, type Guardrails as View, useApi, session } from '../api';
 import { EmptyBlock, ErrorBlock, Page, Summary, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
@@ -33,12 +33,12 @@ function Overview({ id }: { id?: string }) {
   }, [!!view.data]);
 
   return (
-    <Page title="Guardrails" description="Every request passes these layers in order. A check that cannot run denies the request.">
+    <Page title="Guardrails" description="Checks every request passes, in order.">
       {view.error && <ErrorBlock error={view.error} />}
       {!view.data ? (!view.error && <Loading />) : (
         <>
           <Summary items={[
-            { label: 'Checks on', info: 'Guardrails running now, across every layer and the Content Chain.', value: checksOn },
+            { label: 'Checks on', info: 'Checks running now.', value: checksOn },
             { label: 'In the Chain', info: 'Content guardrails that run on every response.', value: saved.length },
             { label: 'Layers', info: 'Stages a request passes before content is checked.', value: layers.length + 1 },
           ]} />
@@ -48,7 +48,7 @@ function Overview({ id }: { id?: string }) {
                 {editing === layer.id ? (
                   <LayerForm layer={layer} settings={view.data!.settings}
                     onDone={(changed) => { setEditing(null); if (changed) view.reload(); }} />
-                ) : <LayerView layer={layer} onEdit={layer.id === 'authorization' || layer.id === 'request'
+                ) : <LayerView layer={layer} onEdit={session.can('guardrails:edit') && (layer.id === 'authorization' || layer.id === 'request')
                   ? () => setEditing(layer.id) : undefined} />}
               </Stage>
             ))}
@@ -119,12 +119,12 @@ function ChainView({ chain, about, onManage }: { chain: string[]; about: (name: 
           <h2>Content Chain<span>{chain.length}</span></h2>
           <p>{CONTENT_DESCRIPTION}</p>
         </div>
-        <Button leftSection={<Pencil size={13} />} onClick={onManage}>Manage Guardrails</Button>
+        {session.can('guardrails:edit') && <Button leftSection={<Pencil size={13} />} onClick={onManage}>Manage Guardrails</Button>}
       </header>
       {chain.length === 0 ? (
         <div className="gr-body">
           <EmptyBlock art="guardrails" title="No guardrails on" description="Responses leave unchecked today."
-            action={<Button variant="default" onClick={onManage}>Manage guardrails</Button>} />
+            action={session.can('guardrails:edit') ? <Button variant="default" onClick={onManage}>Manage guardrails</Button> : undefined} />
         </div>
       ) : (
         <ol className="gr-steps">

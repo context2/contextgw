@@ -5,17 +5,17 @@ import {
 } from '@mantine/core';
 import { FileText, Plus, Search, Trash, X } from '../icons';
 import { type ReactNode, useEffect, useState } from 'react';
-import { api, type ConnectorField, type ConnectorType, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi } from '../api';
+import { api, type ConnectorField, type ConnectorType, type SourceConfig, type SpaceConfig, type SpaceDetail, useApi, session } from '../api';
 import { Page, Section, matches, notify, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
 
 const SOURCES: { type: SourceConfig['type']; label: string; description: string }[] = [
   { type: 'upload', label: 'Uploads', description: 'Files uploaded in the console.' },
-  { type: 'files', label: 'Folder', description: 'Markdown, text, HTML and CSV files on this server.' },
-  { type: 'github', label: 'GitHub', description: 'Files from a repository at a branch or tag.' },
-  { type: 'confluence', label: 'Confluence', description: 'Pages from a Confluence space, with their read restrictions.' },
-  { type: 'gitlab', label: 'GitLab', description: 'Files from a project at a branch or tag.' },
+  { type: 'files', label: 'Folder', description: 'Text files on this server.' },
+  { type: 'github', label: 'GitHub', description: 'Files from a GitHub repository.' },
+  { type: 'confluence', label: 'Confluence', description: 'Pages from a Confluence space.' },
+  { type: 'gitlab', label: 'GitLab', description: 'Files from a GitLab project.' },
   { type: 'jira', label: 'Jira', description: 'Issues of a Jira Cloud project.' },
   { type: 'notion', label: 'Notion', description: 'Pages shared with an integration.' },
   { type: 'slack', label: 'Slack', description: 'Messages of public channels.' },
@@ -30,7 +30,7 @@ export const CHUNKERS = [
 const sizeOf = (value: number | string) => (typeof value === 'number' && !Number.isNaN(value) ? Math.round(value) : null);
 const EMPTY: SpaceConfig = { space_id: '', name: '', description: '', read: [], write: [], chunker: 'headings', sources: [] };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-const ENV = /^env:[A-Za-z_]\w*$/;
+const ENV = /^env:[A-Za-z_]\w*$/;  // operator-only
 
 // The other built-in connectors come from the gateway, which also says what each takes
 const catalog: { list: ConnectorType[] } = { list: [] };
@@ -157,7 +157,7 @@ export default function SpaceForm({ id, name }: { id?: string; name?: string }) 
 
   return (
     <Page title={id ? `Edit ${space?.name ?? id}` : 'New space'} crumbs={crumbs}
-      description={id ? undefined : 'A collection your agents search, with its own access rules and sources.'}>
+      description={id ? undefined : 'Documents your agents can search.'}>
       <Stack gap={24}>
           {error && <Alert color="red" variant="light" withCloseButton onClose={() => setError('')}>{error}</Alert>}
 
@@ -203,7 +203,7 @@ export default function SpaceForm({ id, name }: { id?: string; name?: string }) 
           </Section>
 
           {id && (
-            <Section split title="Connectors" description="External systems this space syncs from. Upload files from the space's Files tab."
+            <Section split title="Connectors" description="Where this space gets its documents."
               actions={<Button variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
               <Stack gap="md">
                 {(inherited.length > 0 || connectors.length > 0) && (
@@ -211,7 +211,7 @@ export default function SpaceForm({ id, name }: { id?: string; name?: string }) 
                     {inherited.map((s) => {
                       const keep = (form.inherited ?? []).includes(s.index);
                       return (
-                        <SourceLine key={`i${s.index}`} type={s.type} target={s.target ?? '—'} note="values.yaml" dim={!keep}
+                        <SourceLine key={`i${s.index}`} type={s.type} target={s.target ?? '—'} note={session.saas() ? 'Gateway' : 'values.yaml'} dim={!keep}
                           action={keep ? (
                             <Tooltip label="Disconnect">
                               <ActionIcon aria-label={`Disconnect ${sourceInfo(s.type).label}`}
@@ -240,7 +240,7 @@ export default function SpaceForm({ id, name }: { id?: string; name?: string }) 
                   </div>
                 )}
                 {!adding && inherited.length === 0 && connectors.length === 0 && (
-                  <Text size="sm" c="dimmed">None. Documents can still arrive from uploads or from agents and events that push them.</Text>
+                  <Text size="sm" c="dimmed">None yet. Uploads still work.</Text>
                 )}
                 <AddSource open={adding} onClose={() => setAdding(false)}
                   onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
@@ -278,7 +278,7 @@ export function Grants(props: {
   return (
     <TagsInput label={props.label} required={props.required} value={props.value} data={data} clearable
       placeholder={props.value.length ? undefined : props.placeholder}
-      description="group:, role:, agent: or user: and a name; * is everyone. A plain name is a group."
+      description="Groups, people or agents. * is everyone."
       error={props.error && 'Add at least one grant'}
       onChange={(value) => props.onChange([...new Set(value.map(normalize).filter(Boolean))])}
       renderOption={({ option }) => (
@@ -298,31 +298,31 @@ const FIELDS: Record<SourceConfig['type'], { key: string; label: string; placeho
     { key: 'repo', label: 'Repository', placeholder: 'acme/platform-docs' },
     { key: 'path', label: 'Folder', placeholder: 'docs', optional: true },
     { key: 'ref', label: 'Branch or tag', placeholder: 'main', optional: true },
-    { key: 'token', label: 'Token', placeholder: 'env:GITHUB_TOKEN', optional: true, secret: true },
+    { key: 'token', label: 'Token', placeholder: 'env:GITHUB_TOKEN', optional: true, secret: true },  // operator-only
   ],
   confluence: [
     { key: 'base_url', label: 'Confluence URL', placeholder: 'https://acme.atlassian.net/wiki' },
     { key: 'space_key', label: 'Space key', placeholder: 'ENG' },
     { key: 'user', label: 'User', placeholder: 'docs-bot@acme.com', optional: true },
-    { key: 'token', label: 'API token', placeholder: 'env:CONFLUENCE_TOKEN', optional: true, secret: true },
+    { key: 'token', label: 'API token', placeholder: 'env:CONFLUENCE_TOKEN', optional: true, secret: true },  // operator-only
   ],
   gitlab: [
     { key: 'project', label: 'Project', placeholder: 'acme/platform-docs' },
     { key: 'path', label: 'Folder', placeholder: 'docs', optional: true },
     { key: 'ref', label: 'Branch or tag', placeholder: 'main', optional: true },
     { key: 'base_url', label: 'GitLab URL', placeholder: 'https://gitlab.com', optional: true },
-    { key: 'token', label: 'Token', placeholder: 'env:GITLAB_TOKEN', optional: true, secret: true },
+    { key: 'token', label: 'Token', placeholder: 'env:GITLAB_TOKEN', optional: true, secret: true },  // operator-only
   ],
   jira: [
     { key: 'base_url', label: 'Jira URL', placeholder: 'https://acme.atlassian.net' },
     { key: 'project', label: 'Project key', placeholder: 'OPS' },
     { key: 'user', label: 'User', placeholder: 'docs-bot@acme.com' },
-    { key: 'token', label: 'API token', placeholder: 'env:JIRA_TOKEN', secret: true },
+    { key: 'token', label: 'API token', placeholder: 'env:JIRA_TOKEN', secret: true },  // operator-only
   ],
-  notion: [{ key: 'token', label: 'Integration token', placeholder: 'env:NOTION_TOKEN', secret: true }],
+  notion: [{ key: 'token', label: 'Integration token', placeholder: 'env:NOTION_TOKEN', secret: true }],  // operator-only
   slack: [
     { key: 'channels', label: 'Channel IDs, comma separated', placeholder: 'C0123ABCD, C0456EFGH' },
-    { key: 'token', label: 'Bot token', placeholder: 'env:SLACK_TOKEN', secret: true },
+    { key: 'token', label: 'Bot token', placeholder: 'env:SLACK_TOKEN', secret: true },  // operator-only
   ],
   sitemap: [
     { key: 'url', label: 'Sitemap URL', placeholder: 'https://docs.acme.com/sitemap.xml' },
@@ -332,7 +332,7 @@ const FIELDS: Record<SourceConfig['type'], { key: string; label: string; placeho
     { key: 'name', label: 'Name', placeholder: 'tickets' },
     { key: 'url', label: 'URL', placeholder: 'https://api.acme.com/tickets' },
     { key: 'items', label: 'Records (JSONPath)', placeholder: '$.data[*]', optional: true },
-    { key: 'authorization', label: 'Authorization header', placeholder: 'env:TICKETS_TOKEN', optional: true, secret: true },
+    { key: 'authorization', label: 'Authorization header', placeholder: 'env:TICKETS_TOKEN', optional: true, secret: true },  // operator-only
   ],
 };
 
@@ -443,8 +443,9 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
             const bad = isSecret(f) && !!draft[f.key]?.trim() && !ENV.test(draft[f.key].trim());
             const badNumber = f.kind === 'number' && !!draft[f.key]?.trim() && Number.isNaN(Number(draft[f.key]));
             return (
-              <TextInput key={f.key} label={f.label} required={!f.optional} placeholder={f.placeholder} value={draft[f.key] ?? ''}
-                description={isSecret(f) ? 'An environment variable, as env:NAME. Secrets are never stored.' : undefined}
+              <TextInput key={f.key} label={f.label} required={!f.optional} placeholder={isSecret(f) && session.saas() ? '' : f.placeholder}
+                value={draft[f.key] ?? ''} disabled={isSecret(f) && session.saas()}
+                description={isSecret(f) ? (session.saas() ? 'Saved tokens are not available yet.' : 'An environment variable, as env:NAME. Secrets are never stored.') : undefined}
                 error={(bad && 'Use env:NAME') || (badNumber && 'A number')} onChange={(e) => setDraft({ ...draft, [f.key]: e.currentTarget.value })} />
             );
           })}

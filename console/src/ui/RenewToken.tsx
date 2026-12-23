@@ -38,13 +38,13 @@ export function useRenewToken(onRenewed: () => void) {
             <Button loading={busy} disabled={Number(hours) > MAX_HOURS} onClick={() => renewing && renew(renewing)}>Renew</Button>
           </>
         )}>
-        <Text size="sm" c="dimmed">A new token with the same agent, user, groups and limits is issued, and this one is revoked.</Text>
+        <Text size="sm" c="dimmed">A new key replaces this one.</Text>
         <LifetimeField label="Expires after" value={hours} onChange={setHours} />
       </Dialog>
 
       <Dialog opened={!!made} onClose={() => setMade(null)} size="lg" icon={<KeyRound size={22} />} title="Copy the new token"
         subtitle={made?.subject} footer={<Button onClick={() => setMade(null)}>Done</Button>}>
-        <Alert color="yellow" variant="light">Shown only once. The old token no longer works.</Alert>
+        <Alert color="yellow" variant="light">Shown once. The old key stops.</Alert>
         {made && <CodeBlock code={made.token} style={{ wordBreak: 'break-all' }} />}
       </Dialog>
     </>

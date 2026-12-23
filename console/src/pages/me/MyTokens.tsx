@@ -61,7 +61,7 @@ export default function MyTokens() {
   return (
     <>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
-        <Section title="My tokens" description="For tools that call the gateway as you, such as an MCP client. Sees what you see, or less. Shown once."
+        <Section title="My tokens" description="Keys for tools that act as you."
           actions={<Button leftSection={<Plus size={13} />} onClick={() => setCreating(true)}>New token</Button>}>
           {view.data.tokens.length === 0 ? <Text size="sm" c="dimmed">You have no tokens yet.</Text>
             : <DataTable label="My tokens" columns={columns} rows={view.data.tokens} rowKey={(t) => t.id} />}
@@ -76,9 +76,9 @@ export default function MyTokens() {
           </>
         )}>
         <TextInput label="Name" placeholder="Claude Desktop" value={label} maxLength={60} data-autofocus
-          description="What it is for, so you can tell your tokens apart" onChange={(e) => setLabel(e.currentTarget.value)} />
+          description="What the key is for." onChange={(e) => setLabel(e.currentTarget.value)} />
         {(may?.groups.length ?? 0) > 0 && (
-          <Checkbox.Group label="Groups" description="It can have fewer groups than you, never more" value={chosen} onChange={setGroups} mt="sm">
+          <Checkbox.Group label="Groups" description="Never more access than you have." value={chosen} onChange={setGroups} mt="sm">
             <Group mt={6}>{may?.groups.map((g) => <Checkbox key={g} value={g} label={g} />)}</Group>
           </Checkbox.Group>
         )}
@@ -87,7 +87,7 @@ export default function MyTokens() {
 
       <Dialog opened={!!made} onClose={() => setMade(null)} size="lg" icon={<KeyRound size={22} />} title="Copy the new token"
         subtitle={made?.label} footer={<Button onClick={() => setMade(null)}>Done</Button>}>
-        <Text size="sm" c="dimmed" mb="xs">It is shown once. Put it in your tool as the bearer token.</Text>
+        <Text size="sm" c="dimmed" mb="xs">Shown once. Paste it into your tool.</Text>
         <CodeBlock code={made?.token ?? ''} />
       </Dialog>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

@@ -2,7 +2,7 @@
 import { ActionIcon, Anchor, Badge, Button, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Pin, PinOff, Trash } from '../icons';
 import { useState } from 'react';
-import { api, useApi, useLive } from '../api';
+import { api, session, useApi, useLive } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo, useListing } from '../ui';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
@@ -77,7 +77,7 @@ function AgentList() {
   ];
 
   return (
-    <Page title="Agents" description="Agents that called this gateway, their daily token use, and what they remember per user.">
+    <Page title="Agents" description="Your agents and what they remember.">
       {view.error && <ErrorBlock error={view.error} />}
       <Summary items={[
         { label: 'Agents', info: 'Agents that have called this gateway.', value: figure(agents.length) },
@@ -87,9 +87,8 @@ function AgentList() {
       <div>
         {data && (
           <Text size="xs" c="dimmed" mb="sm">
-            Memories belong to {data.memory_scope === 'user' ? 'the user, shared across agents' : 'one agent acting for one user'}
-            {data.memory_ttl_days ? ` and expire after ${data.memory_ttl_days} idle days` : ' and are kept until forgotten'}.{' '}
-            <Anchor size="xs" onClick={() => go('runtime')}>Change</Anchor>
+            {data.memory_scope === 'user' ? 'Agents share what they remember about each person.' : 'Each agent remembers people on its own.'}{' '}
+            {session.can('runtime:edit') && <Anchor size="xs" onClick={() => go('runtime')}>Change</Anchor>}
           </Text>
         )}
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
@@ -176,12 +175,12 @@ function AgentView({ id }: { id: string }) {
             <>
               <Summary items={[
                 { label: 'Requests today', info: 'Calls this agent made today.', value: figure(agent?.usage.requests_today ?? 0) },
-                { label: 'Tokens today', info: 'Tokens returned to it today, counted when it has a limit.', value: figure(used) },
+                { label: 'Tokens today', info: 'Text sent to it today.', value: figure(used) },
                 { label: 'Memories', info: 'Memories it holds across users.', value: figure(total) },
                 { label: 'Users', info: 'Users it holds memories for.', value: figure(agent?.owners.length ?? 0) },
               ]} />
               <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
-                <Section title="Tokens" description="Its tokens that still work. Revoking one refuses it from the next request on.">
+                <Section title="Tokens" description="Keys this agent uses to connect.">
                   <AgentTokens agent={id} onRevoked={view.refresh} />
                 </Section>
                 <Section title="Limits" description="What it may use. No limit by default.">
@@ -189,7 +188,7 @@ function AgentView({ id }: { id: string }) {
                     rateDefault={data?.rate_per_minute ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
                 </Section>
               </SimpleGrid>
-              <Section title="Last 7 days" description="Requests it made each day, and how many were refused.">
+              <Section title="Last 7 days" description="Its requests each day, and refusals.">
                 <History agent={id} />
               </Section>
             </>
@@ -199,9 +198,9 @@ function AgentView({ id }: { id: string }) {
           )}
           {tab === 'discovery' && <Discovery agent={id} />}
           {tab === 'memories' && (
-            <Section title="Memories" description="What it remembers, by the user it acted for.">
+            <Section title="Memories" description="What it remembers about each person.">
               {!agent ? <Skeleton height={80} /> : agent.owners.length === 0 ? (
-                <p className="side-quiet">Nothing remembered yet. Memories appear when this agent saves one with remember.</p>
+                <p className="side-quiet">Nothing remembered yet.</p>
               ) : (
                 <Stack gap="lg">
                   {agent.owners.map((o) => (
