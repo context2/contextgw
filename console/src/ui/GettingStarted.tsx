@@ -1,52 +1,103 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Group, SimpleGrid, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { CircleCheck, X } from '../icons';
+import { ActionIcon, Button, Group, Progress, Stack, Text, Tooltip } from '@mantine/core';
 import { useState } from 'react';
 import { type AuditRecord, type Status, session, useApi } from '../api';
+import { CircleCheck, X } from '../icons';
 import { Panel, useGo } from '../ui';
+import { InviteDialog } from './InviteDialog';
 import { Loading } from './Loading';
 
 const ASKED = ['console_playground_ask', 'console_playground_search', 'my_ask', 'search', 'ask'];
 const dismissKey = (org: string) => `contextgw.console.started.${org}`;
-const readDismissed = (org: string) => { try { return localStorage.getItem(dismissKey(org)) === '1'; } catch { return false; } };
+const readDismissed = (org: string) => {
+  try { return localStorage.getItem(dismissKey(org)) === '1'; } catch { return false; }
+};
 
-// A new workspace's first steps, ticked from what the console already knows, until all are done or it is dismissed
+interface Row { id: string; label: string; done: boolean; action: string; go: () => void }
+
+// A new organization's first steps, ticked from what the console already loads, until done or dismissed
 export function GettingStarted({ records }: { records?: AuditRecord[] }) {
   const tenant = session.tenant();
   const go = useGo();
   const [hidden, setHidden] = useState(() => !tenant || readDismissed(tenant.org_id));
+  const [inviting, setInviting] = useState(false);
   const status = useApi<Status>(hidden ? null : '/admin/status');
-  const tokens = useApi<{ tokens: unknown[] }>(hidden || !session.can('tokens:manage') ? null : '/admin/console/tokens');
+  const canTokens = session.can('tokens:manage');
+  const tokens = useApi<{ tokens: unknown[] }>(hidden || !canTokens ? null : '/admin/console/tokens');
   if (hidden || !tenant) return null;
   const spaces = status.data?.spaces ?? [];
   const me = session.claims().sub;
-  const steps = [
-    { label: 'Create a space', done: spaces.length > 0, page: 'spaces' },
-    { label: 'Add documents', done: spaces.some((x) => x.document_count > 0), page: 'spaces' },
-    { label: 'Issue a token for an agent', done: (tokens.data?.tokens.length ?? 0) > 0, page: 'connect' },
-    { label: 'Ask a question in the Playground', done: !!records?.some((r) => r.agent === me && ASKED.includes(r.op)), page: 'search' },
+  const withDocs = spaces.find((x) => x.document_count > 0) ?? spaces[0];
+  const rows: Row[] = [
+    {
+      id: 'space', label: 'Create a space', done: spaces.length > 0, action: 'New space',
+      go: () => go('spaces', 'new'),
+    },
+    {
+      id: 'document', label: 'Add a document', done: spaces.some((x) => x.document_count > 0), action: 'Upload files',
+      go: () => (withDocs ? go('spaces', withDocs.space_id) : go('spaces', 'new')),
+    },
+    {
+      id: 'agent', label: 'Connect an agent', done: (tokens.data?.tokens.length ?? 0) > 0, action: 'Connect',
+      go: () => go('connect'),
+    },
+    {
+      id: 'ask', label: 'Ask a question', done: !!records?.some((r) => r.agent === me && ASKED.includes(r.op)),
+      action: 'Open Playground', go: () => go('search'),
+    },
   ];
-  const left = steps.filter((x) => !x.done).length;
-  if (status.data && left === 0) return null;
-  const dismiss = () => { try { localStorage.setItem(dismissKey(tenant.org_id), '1'); } catch { /* storage may be blocked */ } setHidden(true); };
+  const done = rows.filter((x) => x.done).length;
+  const all = done === rows.length;
+  const dismiss = () => {
+    try { localStorage.setItem(dismissKey(tenant.org_id), '1'); } catch { /* storage may be blocked */ }
+    setHidden(true);
+  };
+  // once the four are done, one optional step stays until it is dismissed
+  const shown: Row[] = all
+    ? [{
+      id: 'invite', label: 'Invite a teammate', done: false, action: 'Invite people',
+      go: () => setInviting(true),
+    }]
+    : rows;
   return (
-    <Panel title="Getting started" aside={(
+    <Panel title={all ? 'You are set up' : 'Get started'} aside={(
       <Group gap={8}>
-        <Text size="xs" c="dimmed" className="tabular">{steps.length - left} of {steps.length} done</Text>
-        <Tooltip label="Dismiss"><ActionIcon variant="subtle" size="sm" aria-label="Dismiss getting started" onClick={dismiss}><X size={14} /></ActionIcon></Tooltip>
+        <Text size="xs" c="dimmed" className="tabular" aria-live="polite">{done} of {rows.length}</Text>
+        <Tooltip label="Dismiss">
+          <ActionIcon variant="subtle" size="sm" aria-label="Dismiss the checklist" onClick={dismiss}>
+            <X size={14} />
+          </ActionIcon>
+        </Tooltip>
       </Group>
     )}>
       {!status.data && !status.error ? <Loading compact /> : (
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
-          {steps.map((x) => (
-            <UnstyledButton key={x.label} className="choice started-step" data-done={x.done || undefined} onClick={() => go(x.page)}>
-              {x.done ? <CircleCheck size={18} className="tone-success" aria-hidden="true" /> : <span className="started-dot" aria-hidden="true" />}
-              <Text size="sm" fw={500} td={x.done ? 'line-through' : undefined} c={x.done ? 'dimmed' : undefined}>{x.label}</Text>
-              <span className="sr-only">{x.done ? ', done' : ', to do'}</span>
-            </UnstyledButton>
-          ))}
-        </SimpleGrid>
+        <Stack gap={0}>
+          <Progress value={(done / rows.length) * 100} size="xs" mb="sm"
+            aria-label={`${done} of ${rows.length} steps done`} />
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {shown.map((x) => (
+              <li key={x.id}>
+                <Group justify="space-between" wrap="nowrap" gap="sm" py={8}>
+                  <Group gap={10} wrap="nowrap" className="started-step" style={{ minWidth: 0 }}>
+                    {x.done
+                      ? <CircleCheck size={18} className="tone-success" aria-hidden="true" />
+                      : <span className="started-dot" aria-hidden="true" />}
+                    <Text size="sm" fw={500} truncate td={x.done ? 'line-through' : undefined}
+                      c={x.done ? 'dimmed' : undefined}>
+                      {x.label}<span className="sr-only">{x.done ? ', done' : ', to do'}</span>
+                    </Text>
+                  </Group>
+                  {!x.done && (
+                    <Button size="xs" variant="default" onClick={x.go} style={{ flexShrink: 0 }}>{x.action}</Button>
+                  )}
+                </Group>
+              </li>
+            ))}
+          </ol>
+        </Stack>
       )}
+      <InviteDialog opened={inviting} orgs={[{ value: tenant.org_id, label: tenant.name }]}
+        onClose={() => setInviting(false)} onSent={dismiss} />
     </Panel>
   );
 }
