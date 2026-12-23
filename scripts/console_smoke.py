@@ -54,6 +54,21 @@ FRAME = """() => {
 TAB = """(value) => [...document.querySelectorAll('[role=tab][aria-selected=true]')]
   .some((t) => t.id.endsWith('-tab-' + value))"""
 
+# The phone menu fills its drawer edge to edge and top to bottom, its footer never cut off
+DRAWER = """() => {
+  const box = document.querySelector('.menu-drawer');
+  const nav = box && box.querySelector('.rail-mobile');
+  const foot = box && box.querySelector('.menu-foot');
+  if (!box || !nav || !foot) return ['the menu did not open'];
+  const b = box.getBoundingClientRect(), n = nav.getBoundingClientRect(), f = foot.getBoundingClientRect();
+  const out = [];
+  if (Math.abs(n.width - b.width) > 1) out.push(`the list fills ${Math.round(n.width)} of ${Math.round(b.width)}px`);
+  if (f.bottom > Math.min(b.bottom, window.innerHeight) + 1) out.push('the menu footer is cut off');
+  if (Math.abs(b.height - window.innerHeight) > 1) out.push('the menu is not the height of the window');
+  return out;
+}"""
+DRAWER_WIDTHS = (360, 390, 768)
+
 AXE_RUN = """() => axe.run({ runOnly: ['wcag2a', 'wcag2aa'] }).then((r) => r.violations
   .filter((v) => v.impact === 'critical' || v.impact === 'serious')
   .map((v) => ({ id: v.id, n: v.nodes.length, first: v.nodes[0].target.join(' ') })))"""
@@ -74,6 +89,22 @@ def check_page(page, base: str, name: str, where: str, axe: bool, found: list[st
         page.add_script_tag(path=str(AXE))
         found_axe = page.evaluate(AXE_RUN)
         problems += [f"{where}: axe {v['id']} on {v['n']} element(s), first {v['first']}" for v in found_axe]
+    return problems
+
+
+def check_drawer(page, base: str, scheme: str, query: str) -> list[str]:
+    """Open the phone menu at each small width and check that it fills the drawer."""
+    problems = []
+    for width in DRAWER_WIDTHS:
+        page.set_viewport_size({"width": width, "height": 800})
+        page.goto(base + "overview" + query)
+        page.wait_for_load_state("networkidle")
+        if not page.locator(".menu-button").count():
+            continue  # onboarding has no menu
+        page.locator(".menu-button").click()
+        page.wait_for_timeout(500)
+        problems += [f"menu {width}px {scheme}: {f}" for f in page.evaluate(DRAWER)]
+        page.keyboard.press("Escape")
     return problems
 
 
@@ -109,6 +140,8 @@ def main() -> int:
                     if shots:
                         shot = name.replace("/", "-").replace("?", "-")
                         page.screenshot(path=str(shots / f"{shot}-{size}-{scheme}.png"), full_page=phone)
+                if phone:
+                    problems += check_drawer(page, base, scheme, "?tenant" if args.tenant else "")
                 context.close()
         browser.close()
     print(json.dumps(problems, indent=2) if problems else "console smoke: no problems")

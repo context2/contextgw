@@ -6,7 +6,7 @@ import { Plus, Trash, UserPlus } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, notify, relativeTime, useGo, useListing } from '../ui';
 import { type Invite, InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
-import { type Draft, type Org, OrgDialog, type Orgs, ORGS_PATH, ROLE, atCap, capText, limitText, treeOf, usageLine } from '../ui/OrgDialog';
+import { type Draft, type Org, OrgDialog, type Orgs, ORGS_PATH, ROLE, atCap, capText, limitText, treeOf } from '../ui/OrgDialog';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
 
@@ -65,8 +65,15 @@ function OrgList() {
         <Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
     { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? 'Standard'}</Text> },
     { key: 'status', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
-    { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed" className="tabular">{usageLine(o)}</Text> },
   ];
+  const claims = session.claims();
+  const owner = claims.email || claims.name || claims.sub;  // the account is its owner, never an organization row
+  const account = tenant && data && (
+    <Group justify="space-between" wrap="wrap" gap="sm" mb="sm" className="org-account">
+      <div><Text size="xs" c="dimmed">Account</Text><Text size="sm" fw={600}>{owner}</Text></div>
+      <LimitMeter view={data} />
+    </Group>
+  );
 
   const canCreate = !!data && (!data.managed || !!data.editable);
   const full = atCap(data?.limit);
@@ -93,9 +100,10 @@ function OrgList() {
   return (
     <Page title="Organizations" description="Each keeps its own spaces and agents."
       actions={canCreate && !alone && all.length > 0 ? create() : undefined}>
+      {account}
       {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !data ? <Loading compact /> : alone ? <EmptyBlock {...empty} /> : (
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-          placeholder="Search organizations" empty={empty} toolbar={<LimitMeter view={data} />}>
+          placeholder="Search organizations" empty={empty} toolbar={tenant ? undefined : <LimitMeter view={data} />}>
           {data.managed && !data.editable && (
             <Text size="sm" c="dimmed" mb="sm">{session.saas() ? 'Your account manages these organizations.'
               : `A control plane manages these organizations${data.control_plane ? `: ${data.control_plane}` : ''}.`}</Text>

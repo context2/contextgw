@@ -2,14 +2,16 @@
 /* The phone menu, small screens, modules, the Marketplace, side panels and dependencies */
 /* Hamburger menu: the desktop rail's own list in a drawer */
 .menu-button { flex-shrink: 0; border-color: var(--nav-border); background: var(--nav-raised); color: var(--nav-text); }
-.menu-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; height: var(--app-topbar); box-sizing: border-box; border-bottom: 1px solid var(--nav-border); }
+.menu-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 0 16px; height: var(--app-topbar); box-sizing: border-box; border-bottom: 1px solid var(--nav-border); }
 .menu-head .logo { color: var(--nav-strong); }
-.menu-drawer { background: var(--nav-bg) !important; color: var(--nav-text); }
-.menu-body { display: flex; flex-direction: column; height: 100%; }
-.rail-mobile { width: 100%; flex: 1; min-height: 0; padding: 10px 12px; transition: none; }
-.rail-mobile .rail-item { height: 44px; font-size: 14px; }
+/* The drawer is one column the full width and height of the window: head, scrolling list, footer */
+.menu-drawer { display: flex; flex-direction: column; height: 100dvh; max-height: 100dvh; overflow: hidden; background: var(--nav-bg) !important; color: var(--nav-text); }
+.menu-body { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: auto; padding: 0; overflow: hidden; }
+.rail.rail-mobile, .rail.rail-mobile[data-wide] { width: 100%; flex: 1; min-height: 0; padding: 10px 12px; overflow: hidden; transition: none; background: transparent; }
+.rail-mobile .rail-list { overflow-y: auto; overscroll-behavior: contain; }
+.rail-mobile .rail-item { width: 100%; height: 44px; font-size: 14px; }
 .rail-mobile .rail-child { padding-left: 20px; }
-.menu-foot { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--nav-border); }
+.menu-foot { flex-shrink: 0; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--nav-border); }
 .menu-foot .rail-item { height: 44px; font-size: 14px; }
 
 /* Small screens */
