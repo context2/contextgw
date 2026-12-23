@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Tabs, Text } from '@mantine/core';
+import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
 import { ChevronRight } from '../icons';
@@ -10,6 +10,7 @@ import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
 import { SaveBar } from '../ui/restart';
 import { Orb } from '../ui/Orb';
+import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { stamp } from '../ui/stamp';
 import { StatusBadge, type Tone } from '../ui/status';
 
@@ -29,7 +30,8 @@ interface Review { review_id: string; decision_type: string; subject: string; ag
 interface Policy { threshold: number; fallback: string; minimum_score: number; enabled: boolean }
 interface Policies { enabled: boolean; provider: string | null; policy_version: string; features: Record<string, boolean>; policies: Record<string, Policy> }
 
-type Tab = 'overview' | 'review' | 'decisions' | 'usage' | 'features' | 'policies';
+const TABS: TabItem[] = ['Overview', 'Needs review', 'Decisions', 'Usage', 'Features', 'Policies']
+  .map((label) => ({ value: label === 'Needs review' ? 'review' : label.toLowerCase(), label }));
 const HOUR = 3_600_000;
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const words = (name: string) => name.replace(/_/g, ' ');
@@ -74,7 +76,7 @@ export default function IntelligencePage() {
   const decisions = useApi<{ decisions: Decision[] }>(enabled ? '/intelligence/decisions?limit=200' : null);
   const reviews = useApi<{ reviews: Review[] }>(enabled ? '/intelligence/review?status=pending' : null);
   const [edits, setEdits] = useState<Record<string, number>>({});
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useTab(TABS);
   const [saving, setSaving] = useState(false);
   const [find, setFind] = useState('');
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
@@ -187,18 +189,9 @@ export default function IntelligencePage() {
     },
   ];
 
-  const tabs = (
-    <Tabs value={tab} onChange={(v) => v && setTab(v as Tab)}>
-      <Tabs.List>
-        <Tabs.Tab value="overview">Overview</Tabs.Tab>
-        <Tabs.Tab value="review">Needs review{waiting.length > 0 && <Badge ml={8} size="sm" color="yellow" variant="light">{waiting.length}</Badge>}</Tabs.Tab>
-        <Tabs.Tab value="decisions">Decisions</Tabs.Tab>
-        <Tabs.Tab value="usage">Usage</Tabs.Tab>
-        <Tabs.Tab value="features">Features</Tabs.Tab>
-        <Tabs.Tab value="policies">Policies</Tabs.Tab>
-      </Tabs.List>
-    </Tabs>
-  );
+  const labels = TABS.map((t) => (t.value === 'review' && waiting.length > 0
+    ? { ...t, label: <>{t.label}<Badge ml={8} size="sm" color="yellow" variant="light">{waiting.length}</Badge></> } : t));
+  const tabs = <PageTabs id="intelligence" tabs={labels} value={tab} onChange={setTab} />;
   const playground = <Button variant="default" onClick={() => go('search')}>Open Playground</Button>;
   // copy-ok: each call below is checked on its own
   const empty = (title: string, description: string, action: ReactNode) => <EmptyBlock art="audit" title={title} description={description} action={action} />;

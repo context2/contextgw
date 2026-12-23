@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Anchor, Button, Card, Group, Spoiler, Tabs, Text, Tooltip } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Group, Spoiler, Text, Tooltip } from '@mantine/core';
 import { Download, ExternalLink, Trash } from '../icons';
 import { Fragment, type ReactNode, useState } from 'react';
 import { api, download, type DocumentDetail, useApi } from '../api';
@@ -9,14 +9,19 @@ import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
 import { StatusBadge } from '../ui/status';
 import { Loading } from '../ui/Loading';
+import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 
 export default function DocumentView({ space, document }: { space: string; document: string }) {
   const path = `/admin/console/spaces/${encodeURIComponent(space)}/documents/${encodeURIComponent(document)}`;
   const view = useApi<DocumentDetail>(path);
   const go = useGo();
-  const [tab, setTab] = useState('content');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const d = view.data;
+  const tabs: TabItem[] = [
+    { value: 'content', label: 'Content' },
+    { value: 'chunks', label: <>Passages<Text span c="dimmed" size="xs">{d ? ` ${d.chunks.length}` : ''}</Text></> },
+  ];
+  const [tab, setTab] = useTab(tabs);
 
   const askRemove = () => setConfirm({
     title: 'Remove document?', label: 'Remove', danger: true,
@@ -36,14 +41,7 @@ export default function DocumentView({ space, document }: { space: string; docum
   return (
     <Page title={title}
       crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: d?.space_name ?? (view.error ? space : ''), to: ['spaces', space] }, { label: title }]}
-      tabs={(
-        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
-          <Tabs.List>
-            <Tabs.Tab value="content">Content</Tabs.Tab>
-            <Tabs.Tab value="chunks">Chunks<Text span c="dimmed" size="xs">{d ? ` ${d.chunks.length}` : ''}</Text></Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-      )}
+      tabs={<PageTabs id="document" tabs={tabs} value={tab} onChange={setTab} />}
       actions={d && (
         <>
           {uploaded && <Button variant="default" leftSection={<Download size={14} />} onClick={save}>Download</Button>}

@@ -1,18 +1,21 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, Tabs, Text } from '@mantine/core';
+import { Badge, Button, Group, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../../api';
 import { Confirm, type ConfirmState, ErrorBlock, Facts, Page, Section, TimeAgo, notify } from '../../ui';
 import { Orb } from '../../ui/Orb';
 import { PersonStatus } from './PersonStatus';
 import { Loading } from '../../ui/Loading';
+import { PageTabs, type TabItem, useTab } from '../../ui/PageTabs';
 import { type Action, type Person, iso, roleLabel, who } from './types';
 
 const when = (seconds: number | null) => (seconds ? <TimeAgo iso={iso(seconds)} /> : 'Never');
 
+const TABS: TabItem[] = [{ value: 'profile', label: 'Profile' }, { value: 'sessions', label: 'Active sessions' }];
+
 export default function UserView({ id }: { id: string }) {
   const view = useApi<{ people: Person[] }>('/admin/console/users');
-  const [tab, setTab] = useState('profile');
+  const [tab, setTab] = useTab(TABS);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const p = view.data?.people.find((x) => x.id === id);
   const name = p ? who(p) : view.error ? id : '';
@@ -28,14 +31,7 @@ export default function UserView({ id }: { id: string }) {
   return (
     <Page title={name} crumbs={[{ label: 'Users', to: ['users'] }, { label: name }]}
       description={p ? (p.name ? p.email ?? p.sub : undefined) : undefined}
-      tabs={(
-        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
-          <Tabs.List>
-            <Tabs.Tab value="profile">Profile</Tabs.Tab>
-            <Tabs.Tab value="sessions">Active sessions</Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-      )}
+      tabs={<PageTabs id="user" tabs={TABS} value={tab} onChange={setTab} />}
       actions={p && (
         <>
           {p.status === 'pending' && <Button onClick={() => void run('approve', `Approved ${who(p)}`)}>Approve</Button>}

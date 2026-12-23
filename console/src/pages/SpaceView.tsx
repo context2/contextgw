@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Menu, Select, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Group, Menu, Select, SimpleGrid, Skeleton, Stack, Text, Tooltip,
 } from '@mantine/core';
 import {
   Camera, ChevronDown, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash, Upload,
@@ -21,13 +21,13 @@ import SpaceFiles from './SpaceFiles';
 import People from './spaces/People';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
+import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 
 type Doc = SpaceDetail['documents'][number];
 
 export default function SpaceView({ id, tab: opened }: { id: string; tab?: string }) {
   const view = useApi<SpaceDetail>(`/admin/console/spaces/${encodeURIComponent(id)}`);
   const go = useGo();
-  const [tab, setTab] = useState(opened || 'documents');
   const space = view.data;
   const syncing = !!space && !space.last_sync;
   useLive(view.refresh);
@@ -52,25 +52,21 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
   const count = (n?: number) => (n !== undefined ? ` ${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
   const name = space?.name ?? (view.error ? id : '');
+  const tabs: TabItem[] = [
+    { value: 'documents', label: <>Documents<Text span c="dimmed" size="xs">{count(space?.documents.length)}</Text></> },
+    { value: 'files', label: 'Files' },
+    { value: 'sources', label: <>Connectors<Text span c="dimmed" size="xs">{count(space?.sources.filter((s) => s.type !== 'upload').length)}</Text></> },
+    { value: 'guardrails', label: <>Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? ` ${space.guardrails.length}` : '' : count()}</Text></> },
+    { value: 'versions', label: <>Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></> },
+    { value: 'people', label: 'People' },
+    { value: 'access', label: 'Access' },
+  ];
+  const [tab, setTab] = useTab(tabs, opened);
   return (
     <Page title={name}
       crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: name }]}
       description={space?.description || undefined}
-      tabs={(
-        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
-          <Tabs.List>
-            <Tabs.Tab value="documents">Documents<Text span c="dimmed" size="xs">{count(space?.documents.length)}</Text></Tabs.Tab>
-            <Tabs.Tab value="files">Files</Tabs.Tab>
-            <Tabs.Tab value="sources">
-              Connectors<Text span c="dimmed" size="xs">{count(space?.sources.filter((s) => s.type !== 'upload').length)}</Text>
-            </Tabs.Tab>
-            <Tabs.Tab value="guardrails">Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? ` ${space.guardrails.length}` : '' : count()}</Text></Tabs.Tab>
-            <Tabs.Tab value="versions">Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></Tabs.Tab>
-            <Tabs.Tab value="people">People</Tabs.Tab>
-            <Tabs.Tab value="access">Access</Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-      )}
+      tabs={<PageTabs id="space" tabs={tabs} value={tab} onChange={setTab} />}
       actions={
         <>
           <Button.Group>
@@ -119,7 +115,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
             <EntityHeader status={status} config={spaceConfig(space)} configTitle={`${space.name} configuration`} facts={[
               ['Space ID', <IdChip key="id" value={space.space_id} label="space ID" />],
               ['Documents', space.documents.length.toLocaleString()],
-              ['Chunks', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
+              ['Passages', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
               [space.pinned ? 'Serving (pinned)' : 'Serving', <span key="v" className="mono">{space.active ?? '—'}</span>],
               ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
               ['Managed by', space.managed === 'console' ? 'Console' : session.saas() ? 'Gateway' : 'values.yaml'],
@@ -166,7 +162,7 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
     },
     { key: 'source', title: 'Source', render: (d) => <Text size="sm" c="dimmed">{d.source ?? 'unknown'}</Text> },
     { key: 'read', title: 'Readable by', render: (d) => <Grants value={d.read} /> },
-    { key: 'chunks', title: 'Chunks', sortable: true, align: 'right', render: (d) => <span className="tabular">{d.chunks}</span> },
+    { key: 'chunks', title: 'Passages', sortable: true, align: 'right', render: (d) => <span className="tabular">{d.chunks}</span> },
     { key: 'updated', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
     {
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,

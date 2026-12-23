@@ -8,16 +8,17 @@ export interface TabItem { value: string; label: ReactNode }
 
 const fromUrl = () => new URLSearchParams(window.location.search).get('tab') ?? '';
 
-// The tab to show: the one in the address when this page has it, else the first
-export function useTab(tabs: TabItem[]): [string, (tab: string | null) => void] {
+// The tab to show: the one in ?tab= when this page has it, else the one its path names, else the first
+export function useTab(tabs: TabItem[], initial?: string): [string, (tab: string | null) => void] {
   const [asked, setAsked] = useState(fromUrl);
   useEffect(() => {
     const sync = () => setAsked(fromUrl());
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
-  const first = tabs[0]?.value ?? '';
-  const open = tabs.some((t) => t.value === asked) ? asked : first;
+  const has = (value?: string) => !!value && tabs.some((t) => t.value === value);
+  const first = has(initial) ? initial! : tabs[0]?.value ?? '';
+  const open = has(asked) ? asked : first;
   const choose = (tab: string | null) => {
     if (!tab || tab === open) return;
     const query = new URLSearchParams(window.location.search);

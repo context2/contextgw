@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Anchor, Badge, Button, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Tabs, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Anchor, Badge, Button, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Pin, PinOff, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi, useLive } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo, useListing } from '../ui';
 import { Orb } from '../ui/Orb';
+import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { RowMenu } from '../ui/RowMenu';
 import { Permissions } from '../ui/status';
 import { Agent, Agents, memories, usedOf } from './agents/types';
@@ -145,25 +146,21 @@ function AgentView({ id }: { id: string }) {
   const view = useApi<Agents>('/admin/console/agents');
   useLive(view.refresh);
   const { ask: askForget, dialog } = useForget(view.refresh);
-  const [tab, setTab] = useState('overview');
   const data = view.data;
   const agent = data?.agents.find((a) => a.agent === id);
   const figure = (n: number) => (agent ? n.toLocaleString() : view.error ? '—' : <Skeleton height={26} width={56} />);
   const used = agent ? usedOf(agent) : 0;
   const total = agent ? memories(agent) : 0;
+  const tabs: TabItem[] = [
+    { value: 'overview', label: 'Overview' }, { value: 'access', label: 'Permissions and access' },
+    { value: 'discovery', label: 'Auto discovery' },
+    { value: 'memories', label: <>Memories<Text span c="dimmed" size="xs">{agent ? ` ${total}` : ''}</Text></> },
+  ];
+  const [tab, setTab] = useTab(tabs);
   return (
     <Page title={id} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
       description={`${data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}`}
-      tabs={(
-        <Tabs value={tab} onChange={(v) => v && setTab(v)}>
-          <Tabs.List>
-            <Tabs.Tab value="overview">Overview</Tabs.Tab>
-            <Tabs.Tab value="access">Permissions and access</Tabs.Tab>
-            <Tabs.Tab value="discovery">Auto discovery</Tabs.Tab>
-            <Tabs.Tab value="memories">Memories<Text span c="dimmed" size="xs">{agent ? ` ${total}` : ''}</Text></Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-      )}
+      tabs={<PageTabs id="agent" tabs={tabs} value={tab} onChange={setTab} />}
       actions={agent && total > 0 && (
         <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />}
           onClick={() => askForget({ agent: id }, `every memory ${id} holds`)}>Forget all memories</Button>
