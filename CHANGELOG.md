@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-23
+
 ### Fixed
 
 - Agents lists showed people. `GET /control/agents` and the console's Agents page counted every caller in the audit log, so a person's console session, sign-in, personal token or app sign-in appeared as an agent. An audit record now carries `kind` (`session`, `personal` or `oauth`) when a person made the call, and both lists skip those records and any caller who is a known person; agent tokens and service callers stay.
@@ -1405,7 +1407,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.2...HEAD
+[0.13.2]: https://github.com/context2/contextgw/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/context2/contextgw/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/context2/contextgw/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/context2/contextgw/compare/v0.11.1...v0.12.0
