@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-23
+
 ### Fixed
 
 - A tenant's root is always hidden, never kept as an organization. Whatever a root still holds (spaces with their documents, and live agent and personal tokens) moves to the person's first organization, or to one made for them on the starter plan and named from the old name ("<Name>'s organization"), and their session follows. Tokens keep their secret and subject; only their organization changes. This runs for every tenant at start and again at each sign-in and console load, and does nothing once done. Memories an agent wrote while bound to the root stay under the root.
@@ -1423,7 +1425,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.4...HEAD
+[0.13.4]: https://github.com/context2/contextgw/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/context2/contextgw/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/context2/contextgw/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/context2/contextgw/compare/v0.13.0...v0.13.1
