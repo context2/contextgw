@@ -26,7 +26,8 @@ from contextgw.tenancy.store import open_keys
 
 RATE = "requests_per_minute"
 REFRESH_SECONDS = 30  # how stale another replica's organizations may be here
-TENANT_PREFIX = "u-"  # a tenant's top organization: this and 12 hex characters of its owner's key
+TENANT_PREFIX = "u-"  # a tenant's hidden root: this and 12 hex characters of its owner's key
+MAX_ORGS = 3  # the organizations a person may create when identity.sso.tenants.max_orgs is not set
 
 
 def counter_of(operation: str) -> str | None:
@@ -160,8 +161,22 @@ class Tenancy:
         return chain[-1] if chain else None
 
     def tenant_size(self, top: str) -> int:
-        """How many organizations a tenant has, its own included."""
-        return 1 + len(self.descendants(top))
+        """How many organizations a tenant has: its root only when that is not hidden."""
+        return sum(not self.hidden(o) for o in (top, *self.descendants(top)))
+
+    def hidden(self, org_id: str) -> bool:
+        """Whether this is a tenant's root that holds nothing: never listed, chosen or counted."""
+        org = self.cfg.orgs.get(org_id)
+        if org is None or org.parent is not None or not org.owner:
+            return False
+        return org.hidden if org.hidden is not None else not any(s.org == org_id for s in self.cfg.spaces.values())
+
+    def org_cap(self, top: str | None) -> int | None:
+        """How many organizations a tenant may hold: identity.sso.tenants.max_orgs, never a plan; none is no cap."""
+        if not top or top == ROOT or not (self.managed or self.owned(top)):
+            return None
+        found = (self.cfg.sso or {}).get("tenants")
+        return int((found if isinstance(found, dict) else {}).get("max_orgs", MAX_ORGS))
 
     def owned(self, top: str) -> bool:
         """Whether a top-level organization is a tenant a person's sign-in made."""
@@ -169,7 +184,7 @@ class Tenancy:
         return bool(org and org.parent is None and org.owner)
 
     def create_tenant(self, uid: str, person: dict, plan: dict) -> Org:
-        """The top-level organization of the person with this key, made at their first sign-in, the same one after."""
+        """The hidden root of the person with this key, made at their first sign-in, the same one after."""
         org_id = TENANT_PREFIX + uid[2:14]
         with self.lock:
             self.refresh(org_id)
@@ -178,9 +193,7 @@ class Tenancy:
                 if existing.owner != uid:
                     raise ContextgwError("invalid_request", f"organization '{org_id}' belongs to someone else")
                 return existing
-            first = (person.get("name") or "").split(" ")[0] or (person.get("email") or "").split("@")[0]
-            name = f"{first[:60]}'s organization" if first else "My organization"
-            return self.put(Org(org_id, name, plan=plan, owner=uid, origin="signup",
+            return self.put(Org(org_id, plan=plan, owner=uid, origin="signup", hidden=True,
                                 created_at=datetime.now(UTC).isoformat(timespec="seconds")))
 
     def home_of(self, uid: str) -> str | None:
@@ -242,6 +255,8 @@ class Tenancy:
         org = self.cfg.orgs.get(org_id)
         if org is not None and org.status != "active":
             raise ContextgwError("org_suspended", f"organization '{org_id}' is suspended")
+        if org is not None and org.hidden is True and org.owner and org.parent is None:
+            raise ContextgwError("forbidden", "Create your first organization to continue.")
         if not self.managed or org is None:
             return
         plan = self.plan_of(org_id)
@@ -272,8 +287,12 @@ class Tenancy:
     def within(self, p: Principal, limit: str, current: Callable[[], int], org_id: str | None = None) -> None:
         """Refuse one more space, token or document than the plan allows; the count is made only when there is a cap."""
         org_id = org_id or self.org_of(p)
-        if not self.managed and not (limit == "orgs" and self.owned(self.tenant_of(org_id) or "")):
-            return  # a tenant's organization limit holds without a control plane too
+        if limit == "orgs":  # a tenant's own cap, with or without a control plane
+            if (cap := self.org_cap(self.tenant_of(org_id))) is not None and current() >= cap:
+                raise ContextgwError("quota_exceeded", f"You can create up to {cap} organizations.")
+            return
+        if not self.managed:
+            return
         plan = self.plan_of(org_id)
         cap = (plan.get("limits") or {}).get(limit)
         if cap is not None and current() >= cap:

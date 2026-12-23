@@ -78,16 +78,30 @@ def tenants(spec: dict | None) -> dict | None:
 
 
 def tenant_view(ctx: Context, uid: str | None, record: dict | None) -> dict | None:
-    """What the console shows of a person's own tenant: its top organization, that they own it, its cap."""
+    """What the console knows of a person's account: that they own it, how many organizations it has and may."""
     if not record or not record.get("org"):
         return None
     top = (ctx.tenancy.home_of(uid) if uid else None) or ctx.tenancy.tenant_of(record["org"])
     org = ctx.cfg.orgs.get(top) if top else None
     if org is None or not org.owner:
         return None
-    cap = (ctx.tenancy.plan_of(top).get("limits") or {}).get("orgs")
-    return {"org_id": top, "name": org.name or top, "owner": org.owner == uid,
-            "onboarded": bool(record.get("onboarded_at")), "limit_orgs": cap}
+    held = members.memberships(ctx, uid) if uid else []
+    return {"owner": org.owner == uid, "onboarded": bool(record.get("onboarded_at")),
+            "limit_orgs": ctx.tenancy.org_cap(top), "orgs": ctx.tenancy.tenant_size(top), "needs_org": not held}
+
+
+def settle(ctx: Context, top: str | None) -> None:
+    """Once for a tenant made before roots were hidden: a root holding spaces or agents stays an organization."""
+    org = ctx.cfg.orgs.get(top or "")
+    if org is None or org.hidden is not None or org.parent is not None or not org.owner:
+        return
+    reg, now = identity.registry(ctx.cfg), time.time()
+    agents = any(e.get("org") == top and e.get("kind") != "session" and not e.get("revoked_at")
+                 and (e.get("expires_at") or now + 1) > now for e in (reg.all().values() if reg else ()))
+    keep = agents or not ctx.tenancy.hidden(top)  # kept reachable, never hidden with data inside
+    name = (org.name or "").replace("workspace", "organization").replace("Workspace", "Organization")
+    ctx.tenancy.put(replace(org, hidden=not keep, name=name if keep else org.name))
+    log.info("tenant %s: root %s", top, "kept as an organization" if keep else "hidden")
 
 
 class OrgChoice(BaseModel):
@@ -274,9 +288,11 @@ def mount(app: FastAPI, ctx: Context) -> None:
             return
         if record.get("org"):
             ctx.tenancy.refresh(record["org"])
-        top = ctx.tenancy.create_tenant(uid, record, tenancy["plan"])  # the same one at every sign-in
+        top = ctx.tenancy.create_tenant(uid, record, tenancy["plan"])  # the same hidden root at every sign-in
+        settle(ctx, top.org_id)
         held = {m["org_id"]: m for m in members.memberships(ctx, uid)}
-        current = held.get(record.get("org") or "") or held[top.org_id]
+        current = held.get(record.get("org") or "") or next(iter(held.values()), None) \
+            or {"org_id": top.org_id, "role": roles_.MEMBER}  # no organization yet: onboarding makes the first
         record.update(org=current["org_id"], org_role=current["role"], role=current["role"], tenant_owner=True,
                       home=top.org_id)
 
@@ -472,19 +488,23 @@ def mount(app: FastAPI, ctx: Context) -> None:
         p, entry = found
         uid = entry.get("user")
         record = users.get(uid) if uid else None
+        root = ctx.tenancy.home_of(uid) if uid and tenancy else None
+        settle(ctx, root)
         held = members.memberships(ctx, uid) if uid and tenancy else []
         renewed = None
-        if held and p.org and p.org not in {m["org_id"] for m in held}:  # removed from it, or it is gone
-            back = held[0]
+        back = held[0] if held else {"org_id": root, "role": roles_.MEMBER} if root and p.org != root else None
+        if back and p.org and p.org not in {m["org_id"] for m in held}:  # removed, gone, or the hidden root
             renewed = reissue(r, p, entry, back["org_id"], back["role"])
             users.update(uid, org=back["org_id"], org_role=back["role"])
             p = identity.authenticate(f"Bearer {renewed[0]}", cfg)
             entry = identity.registry(cfg).get(p.token)
         body = {"sub": p.agent, "uid": uid, "email": entry.get("email"), "name": entry.get("name"),
-                "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token, "org": p.org,
+                "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token,
+                "org": None if ctx.tenancy.hidden(p.org or "") else p.org,  # the hidden root is never named
                 "permissions": sorted(x for x in roles_.permissions(p.role) if identity.has(p, x)),
                 "expires_at": entry["expires_at"], "sso": bool(spec),
-                "tenant": tenant_view(ctx, uid, record), "home": ctx.tenancy.home_of(uid) if uid else None,
+                "tenant": tenant_view(ctx, uid, users.get(uid) if uid else None),
+                "home": next((m["org_id"] for m in held if m["relation"] == "owner"), None),
                 "memberships": held, "invitations": len(members.invitations(ctx, record)) if tenancy else 0,
                 "billing_url": billing_url(p.org) if any(m["org_id"] == p.org and m["relation"] == "owner"
                                                          for m in held) else None}
@@ -568,23 +588,34 @@ def mount(app: FastAPI, ctx: Context) -> None:
 
     @app.post("/cx/v1/console/onboarding", include_in_schema=False)
     def onboarding(r: Request, req: Onboarding):
-        """A tenant's owner names their organization and, when done, the console stops showing the first steps."""
-        if "x-cx-console" not in r.headers:  # a cross-site page cannot send this header
-            return JSONResponse({"detail": "not from the console"}, status_code=403)
-        found = who(r)
-        if not found:
-            return JSONResponse({"detail": "not signed in"}, status_code=401)
-        uid = found[1].get("user")
-        record = users.get(uid) if uid else None
-        view = tenant_view(ctx, uid, record)
-        if not view or not view["owner"]:
-            return JSONResponse({"detail": "only the owner of an organization sets it up"}, status_code=403)
-        if req.name is not None:
-            ctx.tenancy.put(replace(cfg.orgs[view["org_id"]], name=req.name))
+        """Step one makes a person's first organization and binds the session to it; later a name renames it."""
+        got = person_of(r)
+        if isinstance(got, JSONResponse):
+            return got
+        p, entry, uid, record = got
+        view, root = tenant_view(ctx, uid, record), ctx.tenancy.home_of(uid)
+        if not view or not view["owner"] or not root:
+            return JSONResponse({"detail": "only the owner of an account sets it up"}, status_code=403)
+        renewed, made = None, None
+        own = {m["org_id"] for m in members.memberships(ctx, uid) if m["relation"] == "owner"}
+        if req.name is not None and not own:
+            from contextgw.extensions.console_orgs import create_first  # imported late: it needs the API schemas
+
+            try:
+                made = create_first(ctx, p, root, req.name)
+            except ContextgwError as e:
+                return JSONResponse({"detail": e.message, "code": e.code}, status_code=e.status)
+            users.update(uid, org=made, org_role="admin", role="admin")
+            renewed = reissue(r, p, entry, made, "admin")
+        elif req.name is not None and p.org in own:
+            ctx.tenancy.put(replace(cfg.orgs[p.org], name=req.name))
         if req.done:
             users.update(uid, onboarded_at=int(time.time()))
-        audit("sso_onboarding", found[0].agent)
-        return tenant_view(ctx, uid, users.get(uid))
+        audit("sso_onboarding", p.agent)
+        out = JSONResponse({**tenant_view(ctx, uid, users.get(uid)), "org_id": made or p.org})
+        if renewed:
+            cookie(out, r, *renewed)
+        return out
 
     @app.post(f"{prefix}/backchannel-logout", include_in_schema=False)
     async def backchannel(r: Request):

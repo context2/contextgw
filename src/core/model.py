@@ -54,12 +54,13 @@ class Org:
     created_at: str = ""  # when it was made, ISO 8601 UTC; empty for one made before this was kept
     origin: str = ""  # signup | console | control | config: what made it
     billing: dict = field(default_factory=dict)  # its subscription as the control plane last pushed it
+    hidden: bool | None = None  # a tenant's root, never shown or counted; none until its first sign-in decides
 
     def as_dict(self) -> dict:
         return {"org_id": self.org_id, "name": self.name or self.org_id, "description": self.description,
                 "parent": self.parent, "logo_url": self.logo_url, "status": self.status, "managed": self.managed,
                 "plan": self.plan, "owner": self.owner, "created_at": self.created_at, "origin": self.origin,
-                "billing": self.billing}
+                "billing": self.billing, "hidden": self.hidden}
 
 
 def lineage(orgs: dict[str, Org], org_id: str) -> list[str] | None:

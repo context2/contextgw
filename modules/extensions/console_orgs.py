@@ -1,5 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Organizations in the console: a tree of them, each owning spaces, tokens and agents; a control plane's are fixed."""
+import re
+import secrets
 import time
 from copy import deepcopy
 from dataclasses import replace
@@ -106,23 +108,34 @@ def _tree(ctx: Context, inside: list[Org]) -> list[dict]:
 
 
 def _limit(ctx: Context, p) -> dict:
-    """How many organizations the caller's tenant has, and how many its plan allows (none is no cap)."""
-    top = ctx.tenancy.tenant_of(ctx.tenancy.org_of(p))
-    if top is None:
-        return {"orgs": None, "used": 0}
-    plan = ctx.tenancy.plan_of(top)
-    return {"orgs": (plan.get("limits") or {}).get("orgs"), "used": ctx.tenancy.tenant_size(top),
-            "plan": plan.get("name") or plan.get("id")}
+    """How many organizations the caller's own tenant has, and how many it may (none is no cap); never a plan's."""
+    uid = members.uid_of(ctx, p)
+    top = (ctx.tenancy.home_of(uid) if uid else None) or ctx.tenancy.tenant_of(ctx.tenancy.org_of(p))
+    return {"orgs": ctx.tenancy.org_cap(top), "used": ctx.tenancy.tenant_size(top) if top else 0}
+
+
+def create_first(ctx: Context, p, root: str, name: str) -> str:
+    """A person's first organization, made at onboarding inside their hidden root, on the starter plan."""
+    ctx.tenancy.within(p, "orgs", lambda: ctx.tenancy.tenant_size(root), org_id=root)
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:34] or "org"
+    base = f"o-{base}"[:34] if base.startswith("u-") else base  # never a handle shaped like a tenant's root
+    org_id = next(o for o in (base, *(f"{base}-{secrets.token_hex(2)}" for _ in range(50))) if o not in ctx.cfg.orgs)
+    ctx.tenancy.put(Org(org_id, name, parent=root, origin="console", plan=starter(ctx),
+                        created_at=datetime.now(UTC).isoformat(timespec="seconds")))
+    return org_id
 
 
 @operation(rq.Empty)
 def console_orgs(ctx: Context, p, req) -> dict:
     """The organizations the caller reaches, the one it is in, and whether a control plane manages them."""
     ctx.require_admin(p)
-    reach = ctx.tenancy.reach(p, True)
-    inside = [o for o in ctx.cfg.orgs.values() if reach is None or o.org_id in reach]
+    reach = members.managed_reach(ctx, p)
+    inside = [o for o in ctx.cfg.orgs.values() if (reach is None or o.org_id in reach)
+              and not ctx.tenancy.hidden(o.org_id)]  # a tenant's hidden root is never listed
     top = [o for o in inside if o.parent is None or o.parent not in {i.org_id for i in inside}]  # not the inner ones
-    return {"orgs": [_listed(ctx, o) for o in top], "current": ctx.tenancy.org_of(p), "default": ctx.cfg.default_org,
+    current = ctx.tenancy.org_of(p)
+    return {"orgs": [_listed(ctx, o) for o in top], "current": None if ctx.tenancy.hidden(current) else current,
+            "default": ctx.cfg.default_org,
             "managed": ctx.tenancy.managed, "control_plane": ctx.tenancy.connection.get("name"),
             "platform": p.org in (None, ROOT), "tree": _tree(ctx, inside), "limit": _limit(ctx, p),
             "editable": not ctx.tenancy.managed or _tenant_admin(ctx, p)}
@@ -143,8 +156,8 @@ def console_save_org(ctx: Context, p, req: OrgSave) -> dict:
     ctx.require_admin(p)
     _editable(ctx, p, req.org_id)
     existing = ctx.cfg.orgs.get(req.org_id)
-    reach = ctx.tenancy.reach(p, True)
-    if existing and reach is not None and req.org_id not in reach:
+    reach, root = members.managed_reach(ctx, p), members.own_root(ctx, p)
+    if existing and (ctx.tenancy.hidden(req.org_id) or reach is not None and req.org_id not in reach):
         raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
     _tenant_change(ctx, req.org_id, "status" if req.status != (existing.status if existing else "active") else "edit")
     if req.parent is not None:
@@ -152,9 +165,9 @@ def console_save_org(ctx: Context, p, req: OrgSave) -> dict:
     elif existing:
         parent = existing.parent
     else:
-        parent = None if reach is None else ctx.tenancy.org_of(p)  # a new one goes inside the caller's own
+        parent = root or (None if reach is None else ctx.tenancy.org_of(p))  # a person's own go in their tenant
     moved = existing is None or parent != existing.parent  # a top organization keeps its place when renamed
-    if reach is not None and moved and (parent is None or parent not in reach):
+    if reach is not None and moved and (parent is None or parent not in reach and not (root and parent == root)):
         raise ContextgwError("forbidden", "an organization goes inside one you manage")
     if req.status != "active" and req.org_id == ctx.tenancy.org_of(p):
         raise ContextgwError("invalid_request", "you cannot suspend the organization you are signed in to")
@@ -177,25 +190,31 @@ def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     """Delete an organization with no spaces and no children."""
     ctx.require_admin(p)
     _editable(ctx, p, req.org_id)
-    reach = ctx.tenancy.reach(p, True)
-    if reach is not None and req.org_id not in reach:
+    reach = members.managed_reach(ctx, p)
+    if ctx.tenancy.hidden(req.org_id) or reach is not None and req.org_id not in reach:
         raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
     _tenant_change(ctx, req.org_id, "delete")
-    if req.org_id == ctx.tenancy.org_of(p):
+    uid = members.uid_of(ctx, p)
+    own = bool(uid) and ctx.tenancy.tenant_of(req.org_id) == ctx.tenancy.home_of(uid)  # the person's own tenant
+    if req.org_id == ctx.tenancy.org_of(p) and not own:
         raise ContextgwError("invalid_request", "you cannot delete the organization you are signed in to")
-    ctx.tenancy.remove(req.org_id, sum(s.org == req.org_id for s in ctx.cfg.spaces.values()))
-    return {"org_id": req.org_id, "deleted": True}
+    spaces = sum(s.org == req.org_id for s in ctx.cfg.spaces.values())
+    if own and ctx.tenancy.owned(req.org_id) and not spaces:  # a root shown since it held data: hidden again
+        ctx.tenancy.put(replace(ctx.cfg.orgs[req.org_id], hidden=True))
+    else:
+        ctx.tenancy.remove(req.org_id, spaces)
+    return {"org_id": req.org_id, "deleted": True}  # deleting the last one sends the person back to onboarding
 
 
 def _invitable(ctx: Context, p, org_id: str) -> None:
     ctx.require_admin(p)
-    reach = ctx.tenancy.reach(p, True)
-    if org_id not in ctx.cfg.orgs or (reach is not None and org_id not in reach):
+    reach = members.managed_reach(ctx, p)
+    if org_id not in ctx.cfg.orgs or ctx.tenancy.hidden(org_id) or (reach is not None and org_id not in reach):
         raise ContextgwError("not_found", f"organization '{org_id}' not found")
 
 
 def _reached_invites(ctx: Context, p) -> dict[str, dict]:
-    reach = ctx.tenancy.reach(p, True)
+    reach = members.managed_reach(ctx, p)
     return {k: i for k, i in members.invites(ctx).items() if reach is None or i.get("org") in reach}
 
 
@@ -255,5 +274,5 @@ def console_org(ctx: Context, p, req: OrgRef) -> dict:
     return {**_listed(ctx, org), "gauges": gauges(ctx, req.org_id),
             "today": {c: ctx.tenancy.meter.used(req.org_id, c) for c in COUNTS},
             "limits": plan.get("limits") or {}, "billing": org.billing or {"status": "none"},
-            "main": org.parent is None, "tenant": top,
+            "main": org.parent is None and not org.owner, "tenant": None if ctx.tenancy.hidden(top or "") else top,
             "children": [_listed(ctx, o) for o in ctx.cfg.orgs.values() if o.parent == req.org_id]}

@@ -330,36 +330,43 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
                                                          "expires_at": 2})
         time.sleep(2.1)  # an unknown organization is read again after two seconds
         [row] = c.get(f"{BASE}/tenants").json()["tenants"]
-        assert row["org_id"] == top.org_id and row["name"] == "Ada's organization" and row["status"] == "active"
-        assert "plan" not in row and row["limit"] == {"orgs": 3, "used": 2}  # only organizations have a plan
+        assert row["org_id"] == row["name"] == top.org_id and row["status"] == "active"
+        assert row["hidden"] is True and row["kind"] == "root" and row["org_count"] == 1
+        assert "plan" not in row and row["limit"] == {"orgs": 3, "used": 1}  # only visible organizations count
         assert row["owner"] == {"user_id": uid, "iss": "https://idp", "sub": "s-1", "email": "ada@example.com",
                                 "email_verified": True, "name": "Ada"}
         assert [o["org_id"] for o in row["orgs"]] == [top.org_id, "ada-research"]
         assert row["orgs"][1]["parent"] == top.org_id
+        assert [(o["hidden"], o["kind"]) for o in row["orgs"]] == [(True, "root"), (False, "org")]
         assert row["members"] == [{"user_id": uid, "sub": "s-1", "iss": "https://idp", "email": "ada@example.com",
                                    "name": "Ada", "org": top.org_id, "role": "admin", "relation": "owner",
                                    "joined_at": top.created_at, "status": "active"}]
-        assert [o["plan"] for o in row["orgs"]] == [{"id": "free", "name": "Basic"}, {"id": "free", "name": "Basic"}]
+        assert [o["plan"] for o in row["orgs"]] == [{}, {"id": "free", "name": "Basic"}]  # the root has none
+        assert row["orgs"][0]["billing"] == {}
         assert row["invites"][0]["email"] == "linus@example.com" and row["invites"][0]["created_at"].startswith("1970")
         assert c.get(f"{BASE}/tenants", params={"root": "acme"}).json() == {"tenants": []}  # made here, not owned
         rooted = c.get(f"{BASE}/orgs", params={"root": top.org_id}).json()["orgs"]
         assert {o["org_id"] for o in rooted} == {top.org_id, "ada-research"}
         assert rooted[0]["owner"]["user_id"] == uid and rooted[0]["origin"] == "signup"
+        assert (rooted[0]["hidden"], rooted[0]["kind"], rooted[0]["plan"]) == (True, "root", {})
+        assert (rooted[1]["hidden"], rooted[1]["kind"]) == (False, "org")
         everyone = {o["org_id"]: o for o in c.get(f"{BASE}/orgs").json()["orgs"]}
         assert everyone["acme"]["origin"] == "config" and everyone["acme"]["owner"] is None
+        assert (everyone["acme"]["hidden"], everyone["acme"]["kind"]) == (False, "org")
         assert c.get(f"{BASE}/orgs", params={"root": "nowhere"}).status_code == 404
         pushed = c.put(f"{BASE}/orgs/{top.org_id}", json={"status": "active", "plan": {
             "id": "basic", "limits": {"orgs": 3, "spaces": 3}, "features": {}, "models": {}}})
         assert pushed.status_code == 200 and pushed.json()["created"] is False
         kept = c.get(f"{BASE}/orgs/{top.org_id}").json()
-        assert kept["name"] == "Ada's organization" and kept["owner"]["user_id"] == uid and kept["created_at"]
-        assert kept["origin"] == "signup" and kept["plan"]["name"] == "Standard" and kept["managed"] is True
+        assert kept["owner"]["user_id"] == uid and kept["created_at"] and kept["hidden"] is True
+        assert kept["origin"] == "signup" and kept["plan"] == {} and kept["managed"] is True  # never billed
+        assert c.get(f"{BASE}/tenants").json()["tenants"][0]["limit"] == {"orgs": 3, "used": 1}
 
 
 def test_the_manifest_lists_what_adapter_two_adds(plane):
     body = plane.get(f"{BASE}/manifest").json()
     assert body["adapter"] == 3 and body["tenants"] is body["module_jobs"] is body["agents"] is True
-    assert body["limits"]["orgs"] == "organizations, the main one included"
+    assert body["limits"]["orgs"].startswith("organizations a person creates")  # the key stays, a plan never sets it
 
 
 def test_the_agents_a_gateway_saw_come_from_its_audit_records(plane, tcfg):

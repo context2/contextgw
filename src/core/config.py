@@ -84,12 +84,12 @@ TENANCY_LIMITS = {  # what a plan may limit, each optional: an absent limit is u
     "requests_per_minute": "agent calls in a minute", "searches_per_day": "searches in a day",
     "context_tokens_per_day": "context tokens returned in a day",
     "intelligence_calls_per_day": "intelligence operations in a day",
-    "orgs": "organizations, the main one included"}
+    "orgs": "organizations a person creates; identity.sso.tenants.max_orgs sets it, never a plan"}
 TENANCY_PLANS = {"free": "Basic", "basic": "Standard", "pro": "Ultimate"}  # an organization's plans: id -> name
 TENANCY_PLANS_BEFORE = {"free": "Free", "basic": "Basic", "pro": "Pro"}  # their names until 0.13, saved ones read anew
-TENANCY_STARTER = {  # a new tenant's plan when identity.sso.tenants names none, until a control plane sets one
+TENANCY_STARTER = {  # a new organization's plan when identity.sso.tenants names none, until a control plane sets one
     "id": "free", "name": "Basic",
-    "limits": {"orgs": 3, "spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
+    "limits": {"spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
                "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
     "features": {"intelligence": False, "memory": True, "connectors": ["files"]}}
 TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget")}  # -> operations

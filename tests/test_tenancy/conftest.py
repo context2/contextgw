@@ -79,6 +79,24 @@ def agent_headers(cfg, sub: str, org: str | None = None, **claims) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def signed_in(ctx, uid: str, email: str, org: str | None, role: str = "admin") -> Principal:
+    """A person's console session bound to an organization, as their sign-in issues it."""
+    from pathlib import Path
+
+    from contextgw.guardrails import identity
+    _, jti = identity.issue(Path(ctx.cfg.jwks).parent, email, org=org, reg=identity.registry(ctx.cfg),
+                            extra={"kind": "session", "user": uid})
+    return Principal(email, role=role, org=org, token=jti, kind="session")
+
+
+def first_org(ctx, uid: str, email: str, name: str) -> tuple[str, str, Principal]:
+    """A person's hidden root, their first organization made as onboarding makes it, and their session in it."""
+    from contextgw.extensions.console_orgs import create_first, starter
+    root = ctx.tenancy.create_tenant(uid, {"email": email}, starter(ctx)).org_id
+    made = create_first(ctx, Principal(email), root, name)
+    return root, made, signed_in(ctx, uid, email, made)
+
+
 @pytest.fixture
 def plane(tcfg):
     """A client for the control API, with a valid token on every call."""

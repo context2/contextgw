@@ -14,37 +14,41 @@ from contextgw.guardrails import identity
 from contextgw.providers.users import table
 from contextgw.tenancy.control import plan_checked
 
-from .conftest import context, control_token
+from .conftest import context, control_token, signed_in
 
 ADA, LINUS, BOB = "u_" + "a" * 24, "u_" + "1" * 24, "u_" + "b" * 24
 PRO = plan_checked({"id": "pro", "limits": {"orgs": 5, "spaces": 50}})
 BASE = "/cx/v1/control"
 
 
-def someone(ctx, uid: str, email: str, verified: bool = True) -> dict:
+def someone(ctx, uid: str, email: str, verified: bool = True, first: str | None = None) -> dict:
+    """A person after signing in: their hidden root and, when named, the first organization onboarding made."""
     record = {"iss": "https://idp", "sub": uid[2:8], "email": email, "subject": email if verified else uid[2:8],
               "name": email.split("@")[0].title(), "role": "admin", "status": "active", "created_at": 1}
     table(ctx.cfg, "users").put(uid, record)
     top = ctx.tenancy.create_tenant(uid, record, PRO)
-    table(ctx.cfg, "users").update(uid, org=top.org_id, home=top.org_id, tenant_owner=True)
+    org = orgs.create_first(ctx, Principal(email), top.org_id, first) if first else top.org_id
+    table(ctx.cfg, "users").update(uid, org=org, home=top.org_id, tenant_owner=True)
     return table(ctx.cfg, "users").get(uid)
 
 
 @pytest.fixture
 def people(connected):
-    """Ada (with a research organization under her own), Linus and Bob, each with a tenant of their own."""
-    ada = someone(connected, ADA, "ada@example.com")
+    """Ada (with her own organization and research beside it), Linus with none yet, and Bob with his own."""
+    ada = someone(connected, ADA, "ada@example.com", first="Ada")
     someone(connected, LINUS, "linus@example.com")
-    someone(connected, BOB, "bob@example.com")
-    owner = Principal("ada@example.com", role="admin", org=ada["org"])
+    someone(connected, BOB, "bob@example.com", first="Bob")
+    owner = signed_in(connected, ADA, "ada@example.com", ada["org"])
     assert orgs.console_save_org(connected, owner, {"org_id": "research", "name": "Research"})["created"]
+    assert connected.cfg.orgs["research"].parent == connected.tenancy.home_of(ADA)
     return connected, ada["org"], owner
 
 
 def test_a_new_child_starts_on_free_and_never_takes_its_parents_plan(people):
     ctx, top, _ = people
     child = ctx.cfg.orgs["research"]
-    assert ctx.tenancy.plan_of(top)["id"] == "pro"
+    assert ctx.tenancy.plan_of(ctx.tenancy.home_of(ADA))["id"] == "pro"  # the hidden root's, never shown
+    assert ctx.tenancy.plan_of(top)["id"] == "free"
     assert child.plan["id"] == "free" and ctx.tenancy.plan_of("research")["id"] == "free"
     assert ctx.tenancy.plan_of("research")["limits"]["spaces"] == 1  # the starter plan's, not Ultimate's 50
 
@@ -54,13 +58,12 @@ def test_linus_accepts_and_works_in_research_while_keeping_his_own_tenant(people
     orgs.console_invite(ctx, owner, {"email": "linus@example.com", "org_id": "research", "role": "developer"})
     linus = table(ctx.cfg, "users").get(LINUS)
     [waiting] = members.invitations_for(ctx, "linus@example.com")
-    assert waiting["org_id"] == "research" and waiting["tenant"] == top
+    assert waiting["org_id"] == "research" and waiting["tenant_name"] is None
     row = members.accept(ctx, LINUS, linus, "research")
     assert members.accept(ctx, LINUS, linus, "research") == row  # twice is once
     held = members.memberships(ctx, LINUS)
-    assert [(m["org_id"], m["relation"], m["role"]) for m in held] == [
-        (ctx.tenancy.home_of(LINUS), "owner", "admin"), ("research", "member", "developer")]
-    assert ctx.cfg.orgs[ctx.tenancy.home_of(LINUS)].owner == LINUS  # his own tenant is intact
+    assert [(m["org_id"], m["relation"], m["role"]) for m in held] == [("research", "member", "developer")]
+    assert ctx.cfg.orgs[ctx.tenancy.home_of(LINUS)].owner == LINUS  # his own tenant is intact, and hidden
     assert [m["org_id"] for m in members.memberships(ctx, ADA)] == [top, "research"]
 
 
@@ -69,10 +72,11 @@ def test_a_tenant_shows_no_plan_and_only_organizations_are_offered_to_switch_to(
 
     ctx, top, _ = people
     view = tenant_view(ctx, ADA, table(ctx.cfg, "users").get(ADA))
-    assert view["org_id"] == top and view["limit_orgs"] == 5 and not {"plan", "plan_id", "plan_name"} & set(view)
+    assert view["limit_orgs"] == 3 and view["orgs"] == 2  # the tenant's cap, never the root plan's 5
+    assert not {"plan", "plan_id", "plan_name", "org_id", "name"} & set(view)
     held = members.memberships(ctx, ADA)
     assert [m["org_id"] for m in held] == [top, "research"] and all("plan" not in m for m in held)
-    assert held[0]["name"] == ctx.cfg.orgs[top].name != top  # the main organization by its name, not its handle
+    assert held[0]["name"] == "Ada" and ctx.tenancy.home_of(ADA) not in {m["org_id"] for m in held}
 
 
 def test_several_organizations_may_invite_the_same_person(people):
@@ -136,7 +140,7 @@ def test_removing_a_member_ends_their_sessions_in_that_organization(people):
     assert members.console_remove_member(ctx, owner, {"org_id": "research", "uid": LINUS})["removed"]
     assert reg.get(inside)["revoked_at"]
     assert table(ctx.cfg, "users").get(LINUS)["org"] == ctx.tenancy.home_of(LINUS)
-    assert [m["org_id"] for m in members.memberships(ctx, LINUS)] == [ctx.tenancy.home_of(LINUS)]
+    assert members.memberships(ctx, LINUS) == []  # no organization left: onboarding again
 
 
 def test_people_an_invite_placed_before_memberships_keep_their_organization(people):
@@ -163,27 +167,28 @@ def test_the_control_plane_sees_each_persons_memberships_and_deletes_a_person(tc
         c.post(f"{BASE}/connect", json={"name": "plane", "gateway_id": "main"})
         side = context(tcfg)  # another replica on the same tables and organizations
         side.tenancy.connect("plane", None)
-        ada = someone(side, ADA, "ada@example.com")
+        ada = someone(side, ADA, "ada@example.com", first="Ada")
         someone(side, LINUS, "linus@example.com")
-        owner = Principal("ada@example.com", role="admin", org=ada["org"])
+        owner = signed_in(side, ADA, "ada@example.com", ada["org"])
         orgs.console_save_org(side, owner, {"org_id": "research", "name": "Research"})
         orgs.console_invite(side, owner, {"email": "linus@example.com", "org_id": "research", "role": "developer"})
         members.accept(side, LINUS, table(tcfg, "users").get(LINUS), "research")
         orgs.console_invite(side, owner, {"email": "linus@example.com", "org_id": ada["org"]})
         seen = c.get(f"{BASE}/people/{LINUS}").json()
         assert seen["home"] == side.tenancy.home_of(LINUS) and seen["email"] == "linus@example.com"
-        assert [(m["org_id"], m["relation"]) for m in seen["memberships"]] == [(seen["home"], "owner"),
-                                                                               ("research", "member")]
+        assert [(m["org_id"], m["relation"]) for m in seen["memberships"]] == [("research", "member")]
         assert [i["org_id"] for i in seen["invites"]] == [ada["org"]]
         assert c.get(f"{BASE}/people/u_nobody").status_code == 404
+        root = side.tenancy.home_of(ADA)
         tenants = {t["org_id"]: t for t in c.get(f"{BASE}/tenants").json()["tenants"]}
-        roles = [(m["user_id"], m["org"], m["relation"]) for m in tenants[ada["org"]]["members"]]
-        assert roles == [(ADA, ada["org"], "owner"), (LINUS, "research", "member")]
+        assert tenants[root]["hidden"] is True and tenants[root]["org_count"] == 2
+        roles = [(m["user_id"], m["org"], m["relation"]) for m in tenants[root]["members"]]
+        assert roles == [(ADA, root, "owner"), (LINUS, "research", "member")]
         reg = identity.registry(tcfg)
         identity.issue(tcfg.jwks.rsplit("/", 1)[0], "ada-agent", org=ada["org"], reg=reg, extra={"owner": ADA})
         gone = c.delete(f"{BASE}/people/{ADA}", params={"purge": True}).json()
-        assert gone["deleted"] is True and set(gone["orgs"]) == {ada["org"], "research"}
-        assert gone["orgs"][0] == "research" and gone["revoked_tokens"] >= 1  # children before their parents
+        assert gone["deleted"] is True and set(gone["orgs"]) == {root, ada["org"], "research"}
+        assert gone["orgs"][-1] == root and gone["revoked_tokens"] >= 1  # children before their parents
         assert table(tcfg, "users").get(ADA) is None
         assert not [m for m in table(tcfg, "members").all().values() if m["org"] == "research"]
         assert not [k for k in table(tcfg, "invites").all() if k.endswith(ada["org"])]
@@ -234,7 +239,8 @@ def test_registered_agents_are_the_agent_tokens_issued_here(plane, tcfg):
 
 def test_a_childs_plan_is_its_own_even_when_the_parents_changes(connected):
     top = connected.tenancy.create_tenant(ADA, {"name": "Ada"}, PRO)
-    owner = Principal("ada@example.com", role="admin", org=top.org_id)
+    first = orgs.create_first(connected, Principal("ada@example.com"), top.org_id, "Ada")
+    owner = signed_in(connected, ADA, "ada@example.com", first)
     orgs.console_save_org(connected, owner, {"org_id": "ada-team", "name": "Team"})
     connected.tenancy.put(Org(top.org_id, top.name, plan=plan_checked({"id": "basic"}), owner=ADA))
     assert connected.tenancy.plan_of("ada-team")["id"] == "free"

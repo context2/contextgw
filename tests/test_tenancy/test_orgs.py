@@ -169,11 +169,10 @@ def test_an_organization_saved_before_owners_were_kept_still_loads(tcfg):
 
 
 def tenant(connected, uid: str = "u_" + "a" * 24, email: str = "ada@example.com"):
-    """A tenant a person's sign-in made, with the control plane's plan, and its owner's admin token principal."""
-    from contextgw.tenancy.control import plan_checked
-    top = connected.tenancy.create_tenant(uid, {"email": email}, plan_checked(
-        {"id": "basic", "limits": {"orgs": 3}}))
-    return top.org_id, person(email, top.org_id, "admin")
+    """A person's first organization, made in the hidden root their sign-in made, and their session in it."""
+    from .conftest import first_org
+    _, made, owner = first_org(connected, uid, email, "Ada")
+    return made, owner
 
 
 def test_a_tenant_admin_shapes_its_own_tenant_while_a_control_plane_manages_the_gateway(connected):
@@ -181,7 +180,7 @@ def test_a_tenant_admin_shapes_its_own_tenant_while_a_control_plane_manages_the_
     top, owner = tenant(connected)
     assert orgs.console_orgs(connected, owner, {})["editable"] is True
     assert orgs.console_save_org(connected, owner, {"org_id": top, "name": "Ada Labs"})["created"] is False
-    assert connected.cfg.orgs[top].name == "Ada Labs" and connected.cfg.orgs[top].owner  # the owner is kept
+    assert connected.cfg.orgs[top].name == "Ada Labs" and connected.cfg.orgs[top].parent.startswith("u-")
     for n in (1, 2):
         assert orgs.console_save_org(connected, owner, {"org_id": f"ada-{n}", "name": f"Team {n}"})["created"]
     with pytest.raises(ContextgwError) as e:
@@ -211,7 +210,7 @@ def test_a_platform_admin_still_cannot_edit_organizations_while_managed(connecte
 def test_an_unmanaged_install_edits_organizations_as_before(tctx):
     from contextgw.extensions import console_orgs as orgs
     listed = orgs.console_orgs(tctx, PLAIN_ADMIN, {})
-    assert listed["editable"] is True and listed["limit"] == {"orgs": None, "used": 1, "plan": None}
+    assert listed["editable"] is True and listed["limit"] == {"orgs": None, "used": 1}
     assert orgs.console_save_org(tctx, PLAIN_ADMIN, {"org_id": "initech", "name": "Initech"})["created"]
     assert tctx.cfg.orgs["initech"].parent is None  # a plain install's admin still makes top-level ones
     assert orgs.console_save_org(tctx, ACME_ADMIN, {"org_id": "acme-us", "name": "US"})["created"]

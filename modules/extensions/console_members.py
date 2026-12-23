@@ -36,7 +36,7 @@ def memberships(ctx: Context, uid: str, members: dict[str, dict] | None = None) 
     """Where a person may work: every organization of their own tenant, then each one they joined."""
     out: list[dict] = []
     if home := ctx.tenancy.home_of(uid):
-        for oid in [home, *sorted(ctx.tenancy.descendants(home))]:
+        for oid in [o for o in (home, *sorted(ctx.tenancy.descendants(home))) if not ctx.tenancy.hidden(o)]:
             org = ctx.cfg.orgs[oid]
             out.append({"org_id": oid, "tenant": home, "name": org.name or oid, "relation": "owner",
                         "role": "admin", "joined_at": org.created_at or None})
@@ -44,12 +44,31 @@ def memberships(ctx: Context, uid: str, members: dict[str, dict] | None = None) 
     rows = members if members is not None else table(ctx.cfg, "members").all()
     for row in sorted(rows.values(), key=lambda r: str(r.get("joined_at") or "")):
         oid = row.get("org")
-        if row.get("uid") != uid or oid in held or oid not in ctx.cfg.orgs or not (top := ctx.tenancy.tenant_of(oid)):
+        if row.get("uid") != uid or oid in held or oid not in ctx.cfg.orgs or not (top := ctx.tenancy.tenant_of(oid)) \
+                or ctx.tenancy.hidden(oid):
             continue
         held.add(oid)
         out.append({"org_id": oid, "tenant": top, "name": ctx.cfg.orgs[oid].name or oid, "relation": "member",
                     "role": row.get("role") or "member", "joined_at": row.get("joined_at")})
     return out
+
+
+def own_root(ctx: Context, p) -> str | None:
+    """The root of the signed-in person's own tenant, when hidden: where the organizations they create go."""
+    uid = uid_of(ctx, p)
+    home = ctx.tenancy.home_of(uid) if uid else None
+    return home if home and ctx.tenancy.hidden(home) else None
+
+
+def managed_reach(ctx: Context, p) -> frozenset[str] | None:
+    """The organizations an admin manages in the console: those it reaches, and each one of its own tenant."""
+    reach = ctx.tenancy.reach(p, True)
+    uid = uid_of(ctx, p)
+    home = ctx.tenancy.home_of(uid) if uid and reach is not None else None
+    if not home:
+        return reach
+    return reach | {o for o in (home, *ctx.tenancy.descendants(home)) if not ctx.tenancy.hidden(o)}
+
 
 def invites(ctx: Context) -> dict[str, dict]:
     """Every invite by `email|org`; one saved before 0.13 under the email alone reads as the same key."""
@@ -68,8 +87,9 @@ def invitations_for(ctx: Context, email: str | None) -> list[dict]:
         if entry["email"] != email or entry.get("expires_at", 0) <= time.time() or org is None:
             continue
         top = ctx.tenancy.tenant_of(org.org_id)
+        shown = top and not ctx.tenancy.hidden(top)  # a hidden root has no name to show
         out.append({"org_id": org.org_id, "name": org.name or org.org_id, "tenant": top,
-                    "tenant_name": (ctx.cfg.orgs[top].name or top) if top else None, "role": entry.get("role"),
+                    "tenant_name": (ctx.cfg.orgs[top].name or top) if shown else None, "role": entry.get("role"),
                     "invited_by": entry.get("invited_by"), "expires_at": entry.get("expires_at")})
     return sorted(out, key=lambda i: i["org_id"])
 
@@ -201,8 +221,8 @@ class MemberRole(MemberRef, RoleBody):
 
 def _in_reach(ctx: Context, p, org_id: str) -> None:
     ctx.require_admin(p)
-    reach = ctx.tenancy.reach(p, True)
-    if org_id not in ctx.cfg.orgs or (reach is not None and org_id not in reach):
+    reach = managed_reach(ctx, p)
+    if org_id not in ctx.cfg.orgs or ctx.tenancy.hidden(org_id) or (reach is not None and org_id not in reach):
         raise ContextgwError("not_found", f"organization '{org_id}' not found")
 
 

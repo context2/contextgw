@@ -18,8 +18,9 @@
 #     console_link: false  # true lets `cx link` sign an admin in while SSO is on
 #     logout: provider  # provider also signs out at the provider | local
 #     tenants:  # off by default: a plain install is one root organization
-#       enabled: false  # true: a person's first sign-in makes their own workspace (organization u-...), they its admin
-#       plan: {id: free, name: Basic, limits: {orgs: 3, spaces: 1}}  # the starter plan; left out, the built-in starter plan (Basic)
+#       enabled: false  # true: a person's first sign-in makes their tenant, a hidden root; onboarding makes an organization
+#       max_orgs: 3  # organizations a person may create in their tenant; a plan's orgs limit never changes it
+#       plan: {id: free, name: Basic, limits: {spaces: 1}}  # each new organization's starter plan; left out, Basic
 
 storage:  # DB_DSN takes precedence over dsn
   dsn: env:DB_DSN  # PostgreSQL with the pgvector extension: content, grants, versions, keyword search and the vectors

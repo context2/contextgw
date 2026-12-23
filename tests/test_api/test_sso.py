@@ -336,7 +336,7 @@ def test_a_person_sent_back_to_sign_in_is_asked_who_they_are(cfg, dist, spec, pr
         assert "prompt" not in asked("/console/login")
 
 
-TENANTS = {"enabled": True, "plan": {"id": "free", "limits": {"orgs": 3, "spaces": 1}}}
+TENANTS = {"enabled": True, "plan": {"id": "free", "limits": {"spaces": 1}}}
 CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol Shaw",
          "roles": ["staff"]}
 DAN = {"sub": "u-dan", "email": "dan@example.com", "email_verified": True, "name": "Dan", "roles": ["staff"]}
@@ -348,26 +348,54 @@ def session_principal(c, cfg):
     return identity.authenticate(f"Bearer {c.cookies.get('contextgw_console')}", cfg)
 
 
-def test_with_tenants_on_a_first_sign_in_makes_the_persons_own_organization(cfg, dist, spec, provider):
+def onboard(c, name: str) -> str:
+    """Step one of onboarding: the person names their first organization and the session moves into it."""
+    made = c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": name, "done": True})
+    assert made.status_code == 200, made.text
+    return made.json()["org_id"]
+
+
+def test_a_first_sign_in_makes_a_hidden_root_and_no_organization(cfg, dist, spec, provider):
     tenant_spec = {**spec, "tenants": TENANTS}
     with client(cfg, dist, tenant_spec) as c:
         assert sign_in(c, provider, **CAROL).headers["location"] == "/console/audit"
         me = c.get("/cx/v1/console/me").json()
-        top = me["org"]
-        assert top.startswith("u-") and len(top) == 14 and me["role"] == "admin" and me["admin"] is True
-        assert me["tenant"] == {"org_id": top, "name": "Carol's organization", "owner": True, "onboarded": False,
-                                "limit_orgs": 3}
+        assert me["org"] is None and me["memberships"] == [] and me["home"] is None and me["admin"] is False
+        assert me["tenant"] == {"owner": True, "onboarded": False, "limit_orgs": 3, "orgs": 0, "needs_org": True}
         p = session_principal(c, replace(cfg, sso=tenant_spec))
-        assert p.org == top and p.role == "admin"
-        assert not {"users:view", "modules:manage", "settings:view"} & set(me["permissions"])
-        for path in ("users", "modules", "traces", "models"):  # the gateway's own pages are the operator's
+        assert p.org.startswith("u-") and len(p.org) == 14 and p.role == "member"  # inert until onboarding
+        assert c.post("/cx/v1/search", headers=MARK, json={"query": "x"}).status_code == 403
+        for path in ("orgs", "users", "modules", "traces", "models"):
             assert c.get(f"/cx/v1/admin/console/{path}", headers=MARK).status_code == 403, path
-        c.post("/cx/v1/console/logout", headers=MARK)
-        sign_in(c, provider, **CAROL)
-        assert c.get("/cx/v1/console/me").json()["org"] == top  # the same organization every time
+        assert p.org not in c.get("/cx/v1/console/me").text  # the root's id is never shown
     people = table(replace(cfg, sso=tenant_spec), "users").all()
     [carol] = [u for u in people.values() if u["sub"] == "u-carol"]
-    assert carol["org"] == top and carol["tenant_owner"] is True and carol["role"] == "admin"
+    assert carol["org"] == carol["home"] == p.org and carol["tenant_owner"] is True and carol["role"] == "member"
+
+
+def test_onboarding_creates_the_first_organization_and_binds_the_session_to_it(cfg, dist, spec, provider):
+    tenant_spec = {**spec, "tenants": TENANTS}
+    with client(cfg, dist, tenant_spec) as c:
+        sign_in(c, provider, **CAROL)
+        root = session_principal(c, replace(cfg, sso=tenant_spec)).org
+        assert c.post("/cx/v1/console/onboarding", json={"name": "x"}).status_code == 403  # the console's header
+        assert c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "x" * 81}).status_code == 400
+        made = onboard(c, "Carol Labs")
+        assert made == "carol-labs"
+        p = session_principal(c, replace(cfg, sso=tenant_spec))
+        assert p.org == made and p.role == "admin"
+        me = c.get("/cx/v1/console/me").json()
+        assert me["org"] == made and me["home"] == made and me["admin"] is True
+        assert [(m["org_id"], m["relation"], m["role"]) for m in me["memberships"]] == [(made, "owner", "admin")]
+        assert me["tenant"] == {"owner": True, "onboarded": True, "limit_orgs": 3, "orgs": 1, "needs_org": False}
+        listed = c.get("/cx/v1/admin/console/orgs", headers=MARK).json()
+        assert [o["org_id"] for o in listed["tree"]] == [made] and listed["limit"] == {"orgs": 3, "used": 1}
+        assert listed["tree"][0]["plan"]["name"] == "Basic" and listed["tree"][0]["parent"] == root
+        renamed = c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "Carol Works"}).json()
+        assert renamed["org_id"] == made and renamed["orgs"] == 1  # a second time renames, never makes another
+        c.post("/cx/v1/console/logout", headers=MARK)
+        sign_in(c, provider, **CAROL)
+        assert c.get("/cx/v1/console/me").json()["org"] == made  # the next sign-in lands in it
 
 
 def test_a_person_with_a_provider_role_gets_no_tenant(cfg, dist, spec, provider):
@@ -388,35 +416,35 @@ def test_with_tenants_off_nobody_gets_an_organization(cfg, dist, spec, provider)
 
 
 def invite_dan(c, provider, role="developer"):
-    """Carol signs in, makes a child organization and invites Dan to it; returns her top one and the child."""
+    """Carol signs in, makes her first organization and carol-team beside it, invites Dan to it; returns her first."""
     sign_in(c, provider, **CAROL)
-    top = c.get("/cx/v1/console/me").json()["org"]
+    first = onboard(c, "Carol Home")
     assert c.put("/cx/v1/admin/console/orgs", headers=MARK, json={"org_id": "carol-team", "name": "Team"}).json()
     made = c.post("/cx/v1/admin/console/invites", headers=MARK,
                   json={"email": "DAN@example.com", "org_id": "carol-team", "role": role})
     assert made.status_code == 201, made.text
     c.post("/cx/v1/console/logout", headers=MARK)
-    return top
+    return first
 
 
-def test_an_invited_person_keeps_their_own_tenant_and_joins_once_they_accept(cfg, dist, spec, provider):
+def test_an_invited_person_joins_once_they_accept_and_works_there(cfg, dist, spec, provider):
     tenant_spec = {**spec, "tenants": TENANTS}
     with client(cfg, dist, tenant_spec) as c:
-        top = invite_dan(c, provider)
+        invite_dan(c, provider)
         sign_in(c, provider, **DAN)
         me = c.get("/cx/v1/console/me").json()
-        assert me["org"] == me["home"] != top and me["tenant"]["owner"] is True and me["invitations"] == 1
-        assert [m["relation"] for m in me["memberships"]] == ["owner"]
+        assert me["org"] is None and me["tenant"]["needs_org"] is True and me["invitations"] == 1
+        assert me["memberships"] == []
         [waiting] = c.get("/cx/v1/console/invitations").json()["invitations"]
-        assert waiting["org_id"] == "carol-team" and waiting["tenant"] == top and waiting["role"] == "developer"
+        assert waiting["org_id"] == "carol-team" and waiting["tenant_name"] is None and waiting["role"] == "developer"
         assert c.post("/cx/v1/console/invitations/accept", json={"org_id": "carol-team"}).status_code == 403
         joined = c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
         assert joined.status_code == 200 and joined.json()["role"] == "developer"
         again = c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
         assert again.json() == joined.json()  # accepting twice is the same membership
-        me = c.get("/cx/v1/console/me").json()
-        assert [(m["org_id"], m["relation"]) for m in me["memberships"]] == [(me["home"], "owner"),
-                                                                             ("carol-team", "member")]
+        me = c.get("/cx/v1/console/me").json()  # the session leaves the hidden root for the organization joined
+        assert me["org"] == "carol-team" and me["tenant"]["needs_org"] is False and me["home"] is None
+        assert [(m["org_id"], m["relation"]) for m in me["memberships"]] == [("carol-team", "member")]
         assert me["invitations"] == 0 and me["billing_url"] is None  # no control plane, so no billing yet
     assert not table(replace(cfg, sso=tenant_spec), "invites").all()
 
@@ -424,12 +452,12 @@ def test_an_invited_person_keeps_their_own_tenant_and_joins_once_they_accept(cfg
 def test_switching_into_a_membership_reissues_the_session_and_nowhere_else(cfg, dist, spec, provider):
     tenant_spec = {**spec, "tenants": TENANTS}
     with client(cfg, dist, tenant_spec) as c:
-        top = invite_dan(c, provider)
+        carols = invite_dan(c, provider)
         sign_in(c, provider, **DAN)
-        home = c.get("/cx/v1/console/me").json()["home"]
+        home = onboard(c, "Dan Labs")
         c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
         old = c.cookies.get("contextgw_console")
-        refused = c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": top})  # Carol's own, not his
+        refused = c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": carols})  # Carol's own, not his
         assert refused.status_code == 403 and c.cookies.get("contextgw_console") == old
         assert c.post("/cx/v1/console/switch", json={"org_id": "carol-team"}).status_code == 403  # the header
         moved = c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": "carol-team"})
@@ -441,21 +469,20 @@ def test_switching_into_a_membership_reissues_the_session_and_nowhere_else(cfg, 
         c.post("/cx/v1/console/logout", headers=MARK)
         sign_in(c, provider, **DAN)
         assert c.get("/cx/v1/console/me").json()["org"] == "carol-team"  # the next sign-in lands where he was
+        root = table(replace(cfg, sso=tenant_spec), "users").get(c.get("/cx/v1/console/me").json()["uid"])["home"]
+        assert c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": root}).status_code == 403  # hidden
         back = c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": home})
         assert back.json() == {"org_id": home, "role": "admin"}
 
 
-def test_a_removed_member_falls_back_to_their_own_organization(cfg, dist, spec, provider):
+def test_a_removed_member_falls_back_to_their_own_organization_or_to_onboarding(cfg, dist, spec, provider):
     tenant_spec = {**spec, "tenants": TENANTS}
     with client(cfg, dist, tenant_spec) as c:
         invite_dan(c, provider)
         sign_in(c, provider, **DAN)
-        home = c.get("/cx/v1/console/me").json()["home"]
         c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
-        c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": "carol-team"})
+        assert c.get("/cx/v1/console/me").json()["org"] == "carol-team"
         dan_session = c.cookies.get("contextgw_console")
-        uid = c.get("/cx/v1/console/me").json()["memberships"][0]  # his own first
-        assert uid["org_id"] == home
         c.cookies.clear()
         sign_in(c, provider, **CAROL)
         listed = c.get("/cx/v1/admin/console/orgs/carol-team/members", headers=MARK).json()["members"]
@@ -470,7 +497,52 @@ def test_a_removed_member_falls_back_to_their_own_organization(cfg, dist, spec, 
         assert c.get("/cx/v1/admin/status", headers={"Authorization": f"Bearer {dan_session}"}).status_code == 401
         sign_in(c, provider, **DAN)
         me = c.get("/cx/v1/console/me").json()
-        assert me["org"] == home and [m["org_id"] for m in me["memberships"]] == [home]
+        assert me["org"] is None and me["memberships"] == [] and me["tenant"]["needs_org"] is True  # onboarding
+        home = onboard(c, "Dan Labs")
+        assert c.get("/cx/v1/console/me").json()["org"] == home
+
+
+def test_a_session_left_in_the_hidden_root_moves_to_the_first_organization(cfg, dist, spec, provider):
+    tenant_spec = {**spec, "tenants": TENANTS}
+    users = table(replace(cfg, sso=tenant_spec), "users")
+    with client(cfg, dist, tenant_spec) as c:
+        sign_in(c, provider, **CAROL)
+        root = session_principal(c, replace(cfg, sso=tenant_spec)).org
+        first = onboard(c, "Carol Home")
+        [uid] = users.all()
+        users.update(uid, org=root)  # as a session made before roots were hidden left it
+        c.post("/cx/v1/console/logout", headers=MARK)
+        sign_in(c, provider, **CAROL)
+        assert session_principal(c, replace(cfg, sso=tenant_spec)).org == first
+        assert c.get("/cx/v1/console/me").json()["org"] == first
+
+
+def test_deleting_the_last_organization_returns_to_onboarding(cfg, dist, spec, provider):
+    tenant_spec = {**spec, "tenants": TENANTS}
+    with client(cfg, dist, tenant_spec) as c:
+        sign_in(c, provider, **CAROL)
+        first = onboard(c, "Carol Home")
+        assert c.delete(f"/cx/v1/admin/console/orgs/{first}", headers=MARK).status_code == 200
+        me = c.get("/cx/v1/console/me").json()
+        assert me["org"] is None and me["memberships"] == [] and me["tenant"]["needs_org"] is True
+        assert session_principal(c, replace(cfg, sso=tenant_spec)).role == "member"
+        assert onboard(c, "Carol Again") == "carol-again"
+
+
+def test_the_fourth_organization_is_refused(cfg, dist, spec, provider):
+    with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
+        sign_in(c, provider, **CAROL)
+        onboard(c, "Carol Home")
+        for n in (2, 3):
+            made = c.put("/cx/v1/admin/console/orgs", headers=MARK, json={"org_id": f"carol-{n}", "name": f"T{n}"})
+            assert made.status_code == 200, made.text
+        over = c.put("/cx/v1/admin/console/orgs", headers=MARK, json={"org_id": "carol-4", "name": "Four"})
+        assert over.status_code == 429 and over.json()["code"] == "quota_exceeded"
+        assert over.json()["detail"] == "You can create up to 3 organizations."
+        listed = c.get("/cx/v1/admin/console/orgs", headers=MARK).json()
+        assert listed["limit"] == {"orgs": 3, "used": 3} and len(listed["tree"]) == 3
+        assert {m["org_id"] for m in c.get("/cx/v1/console/me").json()["memberships"]} == {
+            "carol-home", "carol-2", "carol-3"}
 
 
 def test_an_unverified_email_cannot_accept_an_invite(cfg, dist, spec, provider):
@@ -500,7 +572,7 @@ def test_the_name_comes_from_given_and_family_names_when_name_is_empty(cfg, dist
     with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
         sign_in(c, provider, **{**DAN, "name": "", "given_name": "Dan", "family_name": "Abramov"})
         me = c.get("/cx/v1/console/me").json()
-        assert me["name"] == "Dan Abramov" and me["tenant"]["name"] == "Dan's organization"
+        assert me["name"] == "Dan Abramov" and "name" not in me["tenant"]  # the account itself has no name
 
 
 def test_the_public_config_names_the_identity_provider(cfg, dist, spec, provider):
@@ -509,41 +581,32 @@ def test_the_public_config_names_the_identity_provider(cfg, dist, spec, provider
     assert out == {"sso": True, "identity_url": provider.url.rstrip("/"), "console_app_id": "console"}
 
 
-def test_the_owner_names_the_organization_and_finishes_onboarding(cfg, dist, spec, provider):
-    with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
-        sign_in(c, provider, **CAROL)
-        assert c.post("/cx/v1/console/onboarding", json={"name": "x"}).status_code == 403  # the console's header
-        assert c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "x" * 81}).status_code == 400
-        named = c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "Carol Labs"}).json()
-        assert named["name"] == "Carol Labs" and named["onboarded"] is False
-        done = c.post("/cx/v1/console/onboarding", headers=MARK, json={"done": True}).json()
-        assert done["onboarded"] is True
-        assert c.get("/cx/v1/console/me").json()["tenant"]["onboarded"] is True
-
-
 def test_a_tenant_admin_works_inside_its_own_organizations_and_never_another_tenants(cfg, dist, spec, provider):
     with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
         sign_in(c, provider, **DAN)
-        other = c.get("/cx/v1/console/me").json()["org"]
+        other = onboard(c, "Dan Labs")
         c.post("/cx/v1/console/logout", headers=MARK)
         sign_in(c, provider, **CAROL)
-        top = c.get("/cx/v1/console/me").json()["org"]
+        first = onboard(c, "Carol Home")
         child = c.put("/cx/v1/admin/console/orgs", headers=MARK, json={"org_id": "carol-team", "name": "Team"})
         assert child.status_code == 200 and child.json()["created"]
-        inside = c.post("/cx/v1/admin/console/spaces", headers={**MARK, "X-CX-Org": "carol-team"},
-                        json={**SPACE, "space_id": "team-notes"})
+        made = c.post("/cx/v1/admin/console/spaces", headers=MARK, json={**SPACE, "space_id": "home"})
+        assert made.status_code == 201
+        moved = c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": "carol-team"})
+        assert moved.status_code == 200 and moved.json()["role"] == "admin"
+        inside = c.post("/cx/v1/admin/console/spaces", headers=MARK, json={**SPACE, "space_id": "team-notes"})
         assert inside.status_code == 201, inside.text
-        listed = c.get("/cx/v1/admin/console/orgs", headers={**MARK, "X-CX-Org": "carol-team"}).json()
-        assert listed["current"] == "carol-team" and {o["org_id"] for o in listed["tree"]} == {top, "carol-team"}
+        listed = c.get("/cx/v1/admin/console/orgs", headers=MARK).json()
+        assert listed["current"] == "carol-team" and {o["org_id"] for o in listed["tree"]} == {first, "carol-team"}
         for header in (other, "root", "nowhere"):
             out = c.get("/cx/v1/admin/console/orgs", headers={**MARK, "X-CX-Org": header}).json()
-            assert out["current"] == top and other not in {o["org_id"] for o in out["tree"]}
+            assert out["current"] == "carol-team" and other not in {o["org_id"] for o in out["tree"]}
         ignored = c.post("/cx/v1/admin/console/spaces", headers={**MARK, "X-CX-Org": other},
                          json={**SPACE, "space_id": "sneaky"})
         assert ignored.status_code == 201
         assert c.delete(f"/cx/v1/admin/console/orgs/{other}", headers=MARK).status_code == 404
         counts = {o["org_id"]: o["spaces"] for o in c.get("/cx/v1/admin/console/orgs", headers=MARK).json()["tree"]}
-        assert counts == {top: 1, "carol-team": 1}  # the ignored header left the space in its own organization
+        assert counts == {first: 1, "carol-team": 2}  # the ignored header left the space where she works
         c.post("/cx/v1/console/logout", headers=MARK)
         sign_in(c, provider, **DAN)
         theirs = c.get("/cx/v1/admin/console/orgs", headers=MARK).json()["tree"]
@@ -555,14 +618,13 @@ def test_me_has_billing_url_for_the_owner_once_a_control_plane_connects(cfg, dis
     tenant_spec = {**spec, "tenants": TENANTS}
     Tenancy(replace(cfg, sso=tenant_spec)).connect("plane", "https://control.example.com/", "main")
     with client(cfg, dist, tenant_spec) as c:
-        top = invite_dan(c, provider)
+        first = invite_dan(c, provider)
         sign_in(c, provider, **CAROL)
         me = c.get("/cx/v1/console/me").json()
-        assert me["billing_url"] == f"https://control.example.com/account?org=main%3A{top}"
+        assert me["org"] == first and me["billing_url"] == f"https://control.example.com/account?org=main%3A{first}"
         c.post("/cx/v1/console/logout", headers=MARK)
         sign_in(c, provider, **DAN)
         c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
-        c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": "carol-team"})
         member = c.get("/cx/v1/console/me").json()
         assert member["org"] == "carol-team" and member["billing_url"] is None  # a member never manages billing
 
@@ -571,12 +633,15 @@ def test_a_member_leaves_on_their_own_and_cannot_remove_others(cfg, dist, spec, 
     with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
         invite_dan(c, provider, role="member")
         sign_in(c, provider, **DAN)
+        home = onboard(c, "Dan Labs")
         c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
         me = c.get("/cx/v1/console/me").json()
+        assert me["org"] == home  # joining keeps him where he works
         detail = c.get("/cx/v1/admin/console/orgs/carol-team", headers=MARK)
         assert detail.status_code == 404  # his own organization's admin, not this one's
         left = c.delete(f"/cx/v1/admin/console/orgs/carol-team/members/{me['uid']}", headers=MARK)
         assert left.status_code == 200 and left.json()["removed"] is True
-        assert [m["org_id"] for m in c.get("/cx/v1/console/me").json()["memberships"]] == [me["home"]]
-        mine = c.get(f"/cx/v1/admin/console/orgs/{me['home']}", headers=MARK).json()
-        assert mine["main"] is True and mine["plan"]["id"] == "free" and mine["billing"] == {"status": "none"}
+        assert [m["org_id"] for m in c.get("/cx/v1/console/me").json()["memberships"]] == [home]
+        mine = c.get(f"/cx/v1/admin/console/orgs/{home}", headers=MARK).json()
+        assert mine["main"] is False and mine["tenant"] is None and mine["plan"]["id"] == "free"
+        assert mine["billing"] == {"status": "none"}

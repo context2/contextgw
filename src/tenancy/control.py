@@ -238,7 +238,9 @@ def mount(app: FastAPI, ctx: Context) -> None:
             raise ContextgwError("invalid_request", "no control plane is connected: call POST /cx/v1/control/connect")
 
     def described(org: Org, people: dict[str, dict] | None = None) -> dict:
-        return {**org.as_dict(), "spaces": sum(s.org == org.org_id for s in ctx.cfg.spaces.values()),
+        root = {"plan": {}, "billing": {}} if tenancy.hidden(org.org_id) else {}  # a hidden root has no plan to bill
+        return {**org.as_dict(), **root, "hidden": bool(root), "kind": "root" if org.owner and not org.parent else
+                "org", "spaces": sum(s.org == org.org_id for s in ctx.cfg.spaces.values()),
                 "owner": owner_of(ctx, org, people), "created_at": org.created_at or None,
                 "origin": org.origin or ("config" if org.org_id in tenancy.declared else "control" if org.managed
                                          else "console")}
@@ -292,15 +294,17 @@ def mount(app: FastAPI, ctx: Context) -> None:
         for top in sorted(tops, key=lambda o: o.created_at):
             tree = [top, *(cfg.orgs[i] for i in sorted(tenancy.descendants(top.org_id)))]
             ids = {o.org_id for o in tree}
-            cap = (tenancy.plan_of(top.org_id).get("limits") or {}).get("orgs")  # a tenant has no plan, only its cap
+            used, hidden = tenancy.tenant_size(top.org_id), tenancy.hidden(top.org_id)  # a tenant has no plan
             out.append({
                 "org_id": top.org_id, "name": top.name or top.org_id, "status": top.status, "managed": top.managed,
-                "created_at": top.created_at or None, "owner": owner_of(ctx, top, people),
-                "limit": {"orgs": cap, "used": tenancy.tenant_size(top.org_id)},
+                "created_at": top.created_at or None, "owner": owner_of(ctx, top, people), "hidden": hidden,
+                "kind": "root", "limit": {"orgs": tenancy.org_cap(top.org_id), "used": used}, "org_count": used,
                 "orgs": [{"org_id": o.org_id, "parent": o.parent, "name": o.name or o.org_id, "status": o.status,
                           "spaces": sum(s.org == o.org_id for s in cfg.spaces.values()), "managed": o.managed,
-                          "created_at": o.created_at or None, "plan": plan_label(o.org_id),
-                          "billing": o.billing or {}} for o in tree],
+                          "created_at": o.created_at or None, "hidden": o is top and hidden,
+                          "kind": "root" if o is top else "org", "plan": {} if o is top and hidden
+                          else plan_label(o.org_id), "billing": {} if o is top and hidden else o.billing or {}}
+                         for o in tree],
                 "members": members_of(top, ids, people, joined),
                 "invites": [{"email": i["email"], "org": i["org"], "role": i.get("role"),
                              "invited_by": i.get("invited_by"), "created_at": _stamp(i.get("created_at")),

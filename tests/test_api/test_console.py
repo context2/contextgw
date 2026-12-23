@@ -995,19 +995,19 @@ def test_a_tenant_admin_switches_into_its_own_child_and_never_into_another_tenan
         c.__exit__(None, None, None)
 
 
-def test_a_tenant_admin_makes_children_up_to_the_plan_while_managed(cfg, dist, auth):
+def test_a_tenant_admin_makes_children_up_to_the_cap_while_managed_and_a_plan_never_raises_it(cfg, dist, auth):
     c = managed_app(cfg, dist)
     try:
         from ..test_tenancy.conftest import control_token
-        c.put("/cx/v1/control/orgs/ada", json={"plan": {"id": "basic", "limits": {"orgs": 3}}},
+        c.put("/cx/v1/control/orgs/ada", json={"plan": {"id": "basic", "limits": {"orgs": 9}}},
               headers={"Authorization": f"Bearer {control_token()}"})
         ada = auth("ada-admin", role="admin", org="ada")
         listed = c.get(f"{BASE}/orgs", headers=ada).json()
-        assert listed["limit"] == {"orgs": 3, "used": 2, "plan": "Standard"} and listed["editable"] is True
+        assert listed["limit"] == {"orgs": 3, "used": 2} and listed["editable"] is True
         assert c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada-two", "name": "Two"}).status_code == 200
         over = c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada-three", "name": "Three"})
         assert over.status_code == 429 and over.json()["code"] == "quota_exceeded"
-        assert "the Standard plan allows 3 organizations, the main one included" in over.json()["detail"]
+        assert over.json()["detail"] == "You can create up to 3 organizations."
         assert c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada", "name": "Ada Labs"}).status_code == 200
         suspend = c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada-two", "name": "Two", "status": "suspended"})
         assert suspend.status_code == 400
