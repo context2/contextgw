@@ -35,6 +35,7 @@ const Users = lazy(() => import('./pages/Users'));
 const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
+const GateApp = lazy(() => import('./gate/GateApp'));
 const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 // Who sees a page: whoever holds its permission, and for the personal pages only people without the admin overview
@@ -67,6 +68,11 @@ const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge'
   { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
 export default function App() {
+  if (window.location.pathname.startsWith('/gate/')) return <Suspense fallback={null}><GateApp /></Suspense>;
+  return <Main />;
+}
+
+function Main() {
   const screen = statusKind(window.location.pathname);
   const consent = new RegExp(`^${BASE}/(authorize|device)/?$`).test(window.location.pathname);
   const device = window.location.pathname.replace(/\/$/, '') === consoleHref('device');  // a signed-in person, outside the console's chrome
