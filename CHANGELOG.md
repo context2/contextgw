@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.5] - 2026-12-24
+
 ### Fixed
 
 - A token of any kind still bound to a tenant's hidden root (a signed token, or one the control plane minted there) now acts in that tenant's first organization, unchanged and without re-issue, and is refused with the onboarding message while the tenant has none. `/control/agents` and the registered agents list report it under that organization, never the root, and a token minted for a hidden root is issued inside the first organization.
@@ -1429,7 +1431,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.5...HEAD
+[0.13.5]: https://github.com/context2/contextgw/compare/v0.13.4...v0.13.5
 [0.13.4]: https://github.com/context2/contextgw/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/context2/contextgw/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/context2/contextgw/compare/v0.13.1...v0.13.2
