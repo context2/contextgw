@@ -33,7 +33,7 @@ export const atCap = (limit?: OrgLimit) => !!limit && limit.orgs !== null && lim
 /** "2 of 3 organizations", or nothing when the plan sets no cap. */
 export const limitText = (limit?: OrgLimit) => (limit && limit.orgs !== null ? `${limit.used} of ${limit.orgs} organizations` : '');
 export const capText = (limit?: OrgLimit) => (limit && limit.orgs !== null
-  ? `The ${limit.plan ?? 'current'} plan allows ${limit.orgs} organizations, your main one included.` : '');
+  ? `Your main organization's plan${limit.plan ? ` (${limit.plan})` : ''} allows ${limit.orgs} organizations, itself included.` : '');
 
 /** A handle from a name: lower case, digits and hyphens. */
 export const handleOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);

@@ -169,7 +169,7 @@ def test_the_console_lists_creates_and_deletes_organizations_inside_the_callers(
     listed = orgs.console_orgs(tctx, ACME_ADMIN, {})
     assert {o["org_id"] for o in listed["orgs"]} == {"acme"} and listed["platform"] is False  # not the inner ones
     assert listed["current"] == "acme" and listed["default"] == "root"
-    assert listed["orgs"][0]["plan"]["name"] == "Basic"  # never "none"
+    assert listed["orgs"][0]["plan"]["name"] == "Standard"  # never "none"
     assert {o["org_id"] for o in orgs.console_orgs(tctx, PLAIN_ADMIN, {})["orgs"]} == {"root", "acme", "globex"}
     made = orgs.console_save_org(tctx, ACME_ADMIN, {"org_id": "acme-us", "name": "Acme US"})
     assert made["created"] and tctx.cfg.orgs["acme-us"].parent == "acme"
@@ -230,7 +230,7 @@ def test_a_plan_may_cap_the_organizations_of_a_tenant():
     from contextgw.tenancy.control import plan_checked
 
     assert plan_checked({"id": "basic", "limits": {"orgs": 3}})["limits"] == {"orgs": 3}
-    assert plan_checked({"id": "free"})["name"] == "Free"
+    assert plan_checked({"id": "free"})["name"] == "Basic"
     with pytest.raises(ContextgwError) as e:
         plan_checked({"id": "basic", "limits": {"orgs": -1}})
     assert e.value.code == "invalid_request"

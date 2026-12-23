@@ -46,7 +46,7 @@ def test_a_new_child_starts_on_free_and_never_takes_its_parents_plan(people):
     child = ctx.cfg.orgs["research"]
     assert ctx.tenancy.plan_of(top)["id"] == "pro"
     assert child.plan["id"] == "free" and ctx.tenancy.plan_of("research")["id"] == "free"
-    assert ctx.tenancy.plan_of("research")["limits"]["spaces"] == 1  # Free's, not Pro's 50
+    assert ctx.tenancy.plan_of("research")["limits"]["spaces"] == 1  # the starter plan's, not Ultimate's 50
 
 
 def test_linus_accepts_and_works_in_research_while_keeping_his_own_tenant(people):
@@ -62,6 +62,17 @@ def test_linus_accepts_and_works_in_research_while_keeping_his_own_tenant(people
         (ctx.tenancy.home_of(LINUS), "owner", "admin"), ("research", "member", "developer")]
     assert ctx.cfg.orgs[ctx.tenancy.home_of(LINUS)].owner == LINUS  # his own tenant is intact
     assert [m["org_id"] for m in members.memberships(ctx, ADA)] == [top, "research"]
+
+
+def test_a_tenant_shows_no_plan_and_only_organizations_are_offered_to_switch_to(people):
+    from contextgw.extensions.sso import tenant_view
+
+    ctx, top, _ = people
+    view = tenant_view(ctx, ADA, table(ctx.cfg, "users").get(ADA))
+    assert view["org_id"] == top and view["limit_orgs"] == 5 and not {"plan", "plan_id", "plan_name"} & set(view)
+    held = members.memberships(ctx, ADA)
+    assert [m["org_id"] for m in held] == [top, "research"] and all("plan" not in m for m in held)
+    assert held[0]["name"] == ctx.cfg.orgs[top].name != top  # the main organization by its name, not its handle
 
 
 def test_several_organizations_may_invite_the_same_person(people):

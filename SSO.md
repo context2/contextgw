@@ -55,7 +55,7 @@ identity:
     logout: provider                              # provider | local
     tenants:
       enabled: false                              # true: a person's first sign-in makes their own workspace
-      plan: {id: free, limits: {orgs: 3}}         # the new workspace's plan; left out, the built-in Free plan
+      plan: {id: free, limits: {orgs: 3}}         # the new workspace's plan; left out, the built-in starter plan (Basic)
 ```
 
 | Setting | Meaning |
@@ -67,7 +67,7 @@ identity:
 | `session_ttl` | How long a session lasts: `8h`, `30m`, `1d`, or a number of hours |
 | `logout` | `provider` also signs the person out at the provider when it has an end session endpoint |
 | `tenants.enabled` | Off by default. On, everyone who signs in without a gateway role at the provider gets a workspace of their own: a top-level organization `u-` plus 12 hex characters, made at their first sign-in with no approval, the same one every time after. They are its admin, bound to it, so the gateway's own pages (models, modules, users, settings, traces) stay closed to them. Someone invited to an organization joins it with the invite's role instead. People with a gateway role at the provider (operators) get none |
-| `tenants.plan` | The plan a new workspace starts on until a control plane sets its own: `id`, `name`, `limits` (including `orgs`, how many organizations the workspace may have, its own included) and `features`. Left out, the built-in Free plan: 3 organizations, 1 space, 3 tokens, 200 documents, 30 requests a minute, 200 searches and 50000 context tokens a day, no intelligence, memory, the files connector |
+| `tenants.plan` | The plan a new workspace starts on until a control plane sets its own: `id`, `name`, `limits` (including `orgs`, how many organizations the workspace may have, its own included) and `features`. Left out, the built-in starter plan (id `free`, named Basic): 3 organizations, 1 space, 3 tokens, 200 documents, 30 requests a minute, 200 searches and 50000 context tokens a day, no intelligence, memory, the files connector |
 
 Roles are read again at every sign-in, so removing a role at the provider takes effect when the session ends. An admin
 can also change a person's role on the **Users** page, which beats the provider's `admin` role until cleared.

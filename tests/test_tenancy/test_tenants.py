@@ -29,9 +29,25 @@ def test_the_same_person_twice_gets_one_organization(tctx):
 
 def test_a_tenant_starts_on_the_starter_plan(tctx):
     top = tctx.tenancy.create_tenant(UID, ADA, PLAN)
-    assert tctx.tenancy.plan_of(top.org_id) == PLAN == {"id": "basic", "name": "Basic",
+    assert tctx.tenancy.plan_of(top.org_id) == PLAN == {"id": "basic", "name": "Standard",
                                                         "limits": {"orgs": 3, "spaces": 3}}
-    assert plan_checked(TENANCY_STARTER)["name"] == "Free" and TENANCY_STARTER["limits"]["orgs"] == 3
+    assert plan_checked(TENANCY_STARTER)["name"] == "Basic" and TENANCY_STARTER["limits"]["orgs"] == 3
+
+
+def test_the_starter_plan_keeps_its_id_free_and_reads_basic():
+    assert TENANCY_STARTER["id"] == "free" and plan_checked(TENANCY_STARTER)["name"] == "Basic"
+    assert plan_checked({"id": "basic"})["name"] == "Standard" and plan_checked({"id": "pro"})["name"] == "Ultimate"
+    assert plan_checked({"id": "pro", "name": "Pro"}) == {"id": "pro", "name": "Ultimate"}  # the id stays pro
+
+
+def test_an_organization_saved_with_a_plans_old_name_reads_its_new_one(tcfg):
+    one = context(replace(tcfg))
+    saved = {"old": {**Org("old", "Old").as_dict(), "plan": {"id": "pro", "name": "Pro", "limits": {"spaces": 5}}},
+             "gold": {**Org("gold", "Gold").as_dict(), "plan": {"id": "gold", "name": "Pro"}}}
+    one.tenancy.keys.put("ORGS", saved)
+    two = context(replace(tcfg))
+    assert two.tenancy.plan_of("old") == {"id": "pro", "name": "Ultimate", "limits": {"spaces": 5}}
+    assert two.tenancy.plan_of("gold")["name"] == "Pro"  # a plan of the control plane's own keeps its name
 
 
 def test_an_organization_of_another_owner_is_never_taken(tctx):
@@ -69,12 +85,12 @@ def test_the_organization_limit_holds_for_a_tenant_even_without_a_control_plane(
     with pytest.raises(ContextgwError) as e:
         orgs.console_save_org(tctx, owner, {"org_id": "ada-3", "name": "Team 3"})
     assert e.value.code == "quota_exceeded" and e.value.status == 429
-    assert "the Basic plan allows 3 organizations in the tenant" in e.value.message
+    assert "the Standard plan allows 3 organizations, the main one included" in e.value.message
     listed = orgs.console_orgs(tctx, owner, {})
-    assert listed["limit"] == {"orgs": 3, "used": 3, "plan": "Basic"}
+    assert listed["limit"] == {"orgs": 3, "used": 3, "plan": "Standard"}
     assert [(o["org_id"], o["depth"]) for o in listed["tree"]] == [(top.org_id, 0), ("ada-1", 1), ("ada-2", 1)]
     made = tctx.cfg.orgs["ada-1"]
-    assert made.origin == "console" and made.created_at and made.plan["id"] == "free"  # its own plan, not Basic
+    assert made.origin == "console" and made.created_at and made.plan["id"] == "free"  # its own plan, not Standard
 
 
 def test_a_plain_install_has_no_organization_limit(tctx):

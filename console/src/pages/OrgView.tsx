@@ -96,7 +96,7 @@ export default function OrgView({ id }: { id: string }) {
             <Card padding="md">
               <Group justify="space-between" wrap="wrap">
                 <Stack gap={2}>
-                  <Text fw={600}>{d.plan?.name ?? 'Basic'}</Text>
+                  <Text fw={600}>{d.plan?.name ?? 'Standard'}</Text>
                   <Text size="sm" c="dimmed">{BILLING[d.billing?.status ?? 'none'] ?? d.billing?.status}{d.billing?.renews_at ? `, renews ${new Date(d.billing.renews_at).toLocaleDateString()}` : ''}</Text>
                 </Stack>
                 {owner && session.claims().billing_url

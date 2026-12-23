@@ -16,6 +16,8 @@ from contextgw.core.config import (
     TENANCY_DAILY,
     TENANCY_FEATURES,
     TENANCY_LIMITS,
+    TENANCY_PLANS,
+    TENANCY_PLANS_BEFORE,
     Config,
 )
 from contextgw.core.model import ROOT, ContextgwError, Org, Principal, lineage
@@ -60,7 +62,9 @@ class Tenancy:
             if org_id in self.declared:
                 continue
             try:
-                out[org_id] = Org(**{k: v for k, v in saved.items() if k in known})
+                org = out[org_id] = Org(**{k: v for k, v in saved.items() if k in known})
+                if (org.plan.get("id"), org.plan.get("name")) in TENANCY_PLANS_BEFORE.items():  # saved before renaming
+                    org.plan = {**org.plan, "name": TENANCY_PLANS[org.plan["id"]]}
             except TypeError as e:
                 logging.getLogger("contextgw").warning("saved organization %s not loaded: %s", org_id, e)
         return out

@@ -87,7 +87,7 @@ def test_connecting_turns_managed_mode_on_and_disconnecting_turns_it_off(plane, 
 
 def test_an_organization_is_created_updated_and_removed_by_the_control_plane(plane):
     plane.post(f"{BASE}/connect", json={"name": "plane"})
-    plan = {"id": "pro", "name": "Pro", "limits": {"spaces": 5, "searches_per_day": 1000},
+    plan = {"id": "pro", "name": "Ultimate", "limits": {"spaces": 5, "searches_per_day": 1000},
             "features": {"memory": True, "connectors": ["files"]}, "models": {"intelligence": "jev-1.16.0"}}
     made = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
     assert made.status_code == 200 and made.json()["created"] is True
@@ -118,17 +118,17 @@ def test_a_plan_the_gateway_cannot_enforce_is_refused_not_ignored(plane, plan, m
     assert reply.status_code == 400 and message in reply.json()["detail"]
 
 
-def test_a_plan_has_any_id_and_basic_and_pro_keep_their_names(plane):
+def test_a_plan_has_any_id_and_the_gateways_own_plans_keep_their_names(plane):
     plane.post(f"{BASE}/connect", json={"name": "plane"})
     for plan in ({"name": "Pro"}, {"id": "Bad Id"}, {"id": "gold", "name": "x" * 81}):
         reply = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": plan})
         assert reply.status_code == 400, plan
     made = plane.put(f"{BASE}/orgs/initech", json={"name": "Initech", "plan": {"id": "basic", "name": "Whatever"}})
-    assert made.json()["plan"] == {"id": "basic", "name": "Basic"}
+    assert made.json()["plan"] == {"id": "basic", "name": "Standard"}
     gold = plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "gold", "name": "Gold", "limits": {"spaces": 9}}})
     assert gold.json()["plan"] == {"id": "gold", "name": "Gold", "limits": {"spaces": 9}}
     assert plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "enterprise"}}).json()["plan"]["name"] == "enterprise"
-    assert plane.get(f"{BASE}/manifest").json()["plans"] == {"free": "Free", "basic": "Basic", "pro": "Pro"}
+    assert plane.get(f"{BASE}/manifest").json()["plans"] == {"free": "Basic", "basic": "Standard", "pro": "Ultimate"}
 
 
 def test_a_change_leaves_out_nothing_it_does_not_name(plane):
@@ -331,7 +331,7 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
         time.sleep(2.1)  # an unknown organization is read again after two seconds
         [row] = c.get(f"{BASE}/tenants").json()["tenants"]
         assert row["org_id"] == top.org_id and row["name"] == "Ada's organization" and row["status"] == "active"
-        assert row["plan"] == {"id": "free", "name": "Free", "limits": {"orgs": 3}}
+        assert "plan" not in row and row["limit"] == {"orgs": 3, "used": 2}  # only organizations have a plan
         assert row["owner"] == {"user_id": uid, "iss": "https://idp", "sub": "s-1", "email": "ada@example.com",
                                 "email_verified": True, "name": "Ada"}
         assert [o["org_id"] for o in row["orgs"]] == [top.org_id, "ada-research"]
@@ -339,7 +339,7 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
         assert row["members"] == [{"user_id": uid, "sub": "s-1", "iss": "https://idp", "email": "ada@example.com",
                                    "name": "Ada", "org": top.org_id, "role": "admin", "relation": "owner",
                                    "joined_at": top.created_at, "status": "active"}]
-        assert [o["plan"] for o in row["orgs"]] == [{"id": "free", "name": "Free"}, {"id": "free", "name": "Free"}]
+        assert [o["plan"] for o in row["orgs"]] == [{"id": "free", "name": "Basic"}, {"id": "free", "name": "Basic"}]
         assert row["invites"][0]["email"] == "linus@example.com" and row["invites"][0]["created_at"].startswith("1970")
         assert c.get(f"{BASE}/tenants", params={"root": "acme"}).json() == {"tenants": []}  # made here, not owned
         rooted = c.get(f"{BASE}/orgs", params={"root": top.org_id}).json()["orgs"]
@@ -353,13 +353,13 @@ def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
         assert pushed.status_code == 200 and pushed.json()["created"] is False
         kept = c.get(f"{BASE}/orgs/{top.org_id}").json()
         assert kept["name"] == "Ada's organization" and kept["owner"]["user_id"] == uid and kept["created_at"]
-        assert kept["origin"] == "signup" and kept["plan"]["name"] == "Basic" and kept["managed"] is True
+        assert kept["origin"] == "signup" and kept["plan"]["name"] == "Standard" and kept["managed"] is True
 
 
 def test_the_manifest_lists_what_adapter_two_adds(plane):
     body = plane.get(f"{BASE}/manifest").json()
     assert body["adapter"] == 3 and body["tenants"] is body["module_jobs"] is body["agents"] is True
-    assert body["limits"]["orgs"] == "organizations in the tenant, its own included"
+    assert body["limits"]["orgs"] == "organizations, the main one included"
 
 
 def test_the_agents_a_gateway_saw_come_from_its_audit_records(plane, tcfg):

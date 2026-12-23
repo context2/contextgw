@@ -136,7 +136,7 @@ def plan_checked(plan: dict) -> dict:
     plan_id = plan.get("id")
     if not isinstance(plan_id, str) or not re.match(ORG_ID, plan_id):
         raise ContextgwError("invalid_request", "plan id is lower case letters, digits and hyphens")
-    name = TENANCY_PLANS.get(plan_id) or plan.get("name") or plan_id  # basic and pro keep their own names
+    name = TENANCY_PLANS.get(plan_id) or plan.get("name") or plan_id  # the gateway's own plans keep their own names
     if not isinstance(name, str) or len(name) > 80:
         raise ContextgwError("invalid_request", "plan name is text of at most 80 characters")
     return {**{k: v for k, v in plan.items() if k in PLAN_KEYS}, "name": name}
@@ -291,11 +291,11 @@ def mount(app: FastAPI, ctx: Context) -> None:
         for top in sorted(tops, key=lambda o: o.created_at):
             tree = [top, *(cfg.orgs[i] for i in sorted(tenancy.descendants(top.org_id)))]
             ids = {o.org_id for o in tree}
-            plan = tenancy.plan_of(top.org_id)
+            cap = (tenancy.plan_of(top.org_id).get("limits") or {}).get("orgs")  # a tenant has no plan, only its cap
             out.append({
                 "org_id": top.org_id, "name": top.name or top.org_id, "status": top.status, "managed": top.managed,
                 "created_at": top.created_at or None, "owner": owner_of(ctx, top, people),
-                "plan": {k: plan[k] for k in ("id", "name", "limits") if k in plan},
+                "limit": {"orgs": cap, "used": tenancy.tenant_size(top.org_id)},
                 "orgs": [{"org_id": o.org_id, "parent": o.parent, "name": o.name or o.org_id, "status": o.status,
                           "spaces": sum(s.org == o.org_id for s in cfg.spaces.values()), "managed": o.managed,
                           "created_at": o.created_at or None, "plan": plan_label(o.org_id),

@@ -64,7 +64,7 @@ function OrgList() {
           {members.get(o.org_id)?.relation === 'member' && <Badge variant="light" color="teal" size="xs">Member</Badge>}
           {o.org_id === data?.default && data?.platform && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
         <Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
-    { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? 'Basic'}</Text> },
+    { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? 'Standard'}</Text> },
     { key: 'status', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
     { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed" className="tabular">{usageLine(o)}</Text> },
   ];
