@@ -91,7 +91,7 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
                 <Text size="sm" c="dimmed">{g?.description || 'A custom content guardrail.'}</Text>
                 {missing && (
                   <Text size="xs" c="dimmed" mt={4}>
-                    {session.saas() ? 'Not available yet.' : <>Needs the {g?.extra} module. <Anchor size="xs" onClick={() => go('marketplace', 'modules')}>Install</Anchor></>}
+                    {session.saas() ? 'Not available yet.' : <>Needs the {g?.extra} module. <Anchor component="button" size="xs" onClick={() => go('marketplace', 'modules')}>Install</Anchor></>}
                   </Text>
                 )}
               </div>

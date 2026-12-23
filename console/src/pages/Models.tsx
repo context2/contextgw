@@ -74,7 +74,7 @@ export default function ModelsPage() {
 
   const description = 'The models the gateway uses to index, search and answer. Changes apply at once, except the embedding model.';
   if (!view.data || !d) {
-    return <Page title="Models" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <Loading />}</Page>;
+    return <Page title="Models" description={description}>{view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : <Loading />}</Page>;
   }
   const m = view.data;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });

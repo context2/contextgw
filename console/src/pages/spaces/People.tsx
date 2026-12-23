@@ -28,7 +28,7 @@ export default function People({ spaceId }: { spaceId: string }) {
       view.reload();
     }
   };
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!view.data) return <Loading compact />;
   const named = new Set(view.data.people.map((p) => p.id));
   const choices = view.data.known.filter((k) => !named.has(k.id)).map((k) => ({ value: k.id, label: label(k) }));

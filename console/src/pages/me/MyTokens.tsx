@@ -60,7 +60,7 @@ export default function MyTokens() {
 
   return (
     <>
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading compact /> : (
         <Section title="My tokens" description="Keys for tools that act as you."
           actions={<Button leftSection={<Plus size={13} />} onClick={() => setCreating(true)}>New token</Button>}>
           {view.data.tokens.length === 0 ? <Text size="sm" c="dimmed">You have no tokens yet.</Text>

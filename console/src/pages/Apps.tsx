@@ -33,7 +33,7 @@ export default function Apps() {
   ];
   return (
     <Page title="Apps" description="Apps people sign in through.">
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search apps" empty={{ art: 'marketplace', title: 'No apps yet', description: 'Apps register when people connect.',
             action: <Button variant="default" onClick={() => go('connect')}>Connect an app</Button> }}>

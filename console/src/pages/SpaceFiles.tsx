@@ -145,7 +145,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
                 <Group key={i} gap={6}>
                   {i > 0 && <Text c="dimmed" size="sm">/</Text>}
                   {last ? <Text size="sm" fw={500}>{part}</Text>
-                    : <Anchor size="sm" c="dimmed" onClick={() => setFolder(path)}>{part}</Anchor>}
+                    : <Anchor component="button" size="sm" c="dimmed" onClick={() => setFolder(path)}>{part}</Anchor>}
                 </Group>
               );
             })}
@@ -181,7 +181,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
         style={{ borderRadius: 8, outline: over ? '2px dashed var(--mantine-color-blue-5)' : 'none', outlineOffset: 2 }}>
-        {view.error ? <ErrorBlock error={view.error} /> : !data ? <Loading compact />
+        {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !data ? <Loading compact />
           : rows.length === 0 ? (
             <EmptyBlock art="files" title={folder ? 'Empty folder' : 'No files yet'}
               description={folder ? 'Drop files here to add.' : 'Upload your first file.'}

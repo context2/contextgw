@@ -20,6 +20,24 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
+// What a person reads when the gateway gave no words of its own, by HTTP status
+const PLAIN: Record<number, string> = {
+  400: 'That request was not valid.', 403: 'You do not have access to this.', 404: 'This no longer exists.',
+  409: 'That clashes with something that already exists.', 413: 'That is too large.',
+  422: 'Some values are not valid.', 429: 'Too many requests. Try again in a moment.',
+};
+export function reason(data: { detail?: unknown }, status: number): string {
+  const said = data.detail;
+  if (typeof said === 'string' && said.trim()) return said;
+  const first = Array.isArray(said) ? said.find((x) => typeof x?.msg === 'string') : undefined;
+  if (first) return String(first.msg).replace(/^Value error, /, '');
+  return PLAIN[status] ?? (status >= 500 ? 'The service had a problem. Try again shortly.' : 'Something went wrong. Try again.');
+}
+// A fetch that never fails with the browser's own words when the network is down
+const reach = (url: string, init?: RequestInit) => fetch(url, init).catch(() => {
+  throw new ApiError('Could not reach the service. Check your connection and try again.', 0);
+});
+
 const MARKER = { 'X-CX-Console': '1' };
 const ORG = 'contextgw.console.org';
 // The organization a platform admin works inside; sent with every call, and ignored by the gateway for anyone else
@@ -94,34 +112,34 @@ export const session = {
 
 export async function api<T>(path: string, method = 'GET', body?: unknown, headers?: Record<string, string>): Promise<T> {
   if (DEMO) return (await import('./demo')).demoApi<T>(path, method, body);
-  const res = await fetch(`/cx/v1${path}`, {
+  const res = await reach(`/cx/v1${path}`, {
     method,
     headers: { ...marked(), 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) session.expired();
-  if (!res.ok) throw new ApiError(data.detail ?? res.statusText, res.status, data.code);
+  if (!res.ok) throw new ApiError(reason(data, res.status), res.status, data.code);
   return data as T;
 }
 
 /** The signed-in person's own console calls, outside /cx/v1/admin: onboarding, invitations and switching. */
 export async function consoleCall<T>(path: string, body: unknown): Promise<T> {
   if (DEMO) return (path === 'switch' ? { ...(body as object), role: 'admin' } : body) as T;
-  const res = await fetch(`/cx/v1/console/${path}`, { method: 'POST', headers: { ...MARKER, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await reach(`/cx/v1/console/${path}`, { method: 'POST', headers: { ...MARKER, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) session.expired();
-  if (!res.ok) throw new ApiError(data.detail ?? res.statusText, res.status, data.code);
+  if (!res.ok) throw new ApiError(reason(data, res.status), res.status, data.code);
   return data as T;
 }
 
 /** Fetch a file from the API and save it under its name; the console's marker header rides along, as with api(). */
 export async function download(path: string, name: string): Promise<void> {
-  const res = await fetch(`/cx/v1${path}`, { headers: marked() });
+  const res = await reach(`/cx/v1${path}`, { headers: marked() });
   if (res.status === 401) session.expired();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.detail ?? res.statusText);
+    throw new ApiError(reason(data, res.status), res.status, data.code);
   }
   const url = URL.createObjectURL(await res.blob());
   const link = Object.assign(document.createElement('a'), { href: url, download: name });

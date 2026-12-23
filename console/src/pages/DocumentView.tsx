@@ -55,7 +55,7 @@ export default function DocumentView({ space, document }: { space: string; docum
           </Tooltip>
         </>
       )}>
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!d && !view.error && <Loading />}
       {d && (
         <>

@@ -104,7 +104,7 @@ function Trace({ id }: { id: string }) {
     <Page title={root ? label(root.name) : 'Trace'} crumbs={[{ label: 'Traces', to: ['traces'] }, { label: id.slice(0, 12) }]}
       description={root && <>{when(root.start)}, {ms(total)}, {spans.length} spans</>}
       actions={<IdChip value={id} label="trace ID" />}>
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {root && (
         <Section title="Spans" description="Each step of the request, in time.">
           <div style={{ overflowX: 'auto' }}><div role="list" aria-label="Spans" style={{ minWidth: 440 }}>

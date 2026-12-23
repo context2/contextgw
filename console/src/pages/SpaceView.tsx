@@ -95,7 +95,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
           <Button leftSection={<Pencil size={14} />} disabled={!space} onClick={() => go('spaces', `edit:${id}`)}>Edit</Button>
         </>
       }>
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!space && !view.error && <Loading />}
       {space && (
         <>

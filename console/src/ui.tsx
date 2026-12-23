@@ -212,8 +212,13 @@ export function EmptyBlock({ icon, art, title, description, action }: EmptyState
   );
 }
 
-export function ErrorBlock({ error }: { error: string }) {
-  return <Alert color="red" variant="light" title="Something went wrong">{error}</Alert>;
+export function ErrorBlock({ error, onRetry }: { error: string; onRetry?: () => void }) {
+  return (
+    <Alert color="red" variant="light" title="Something went wrong">
+      {error}
+      {onRetry && <div style={{ marginTop: 8 }}><Button size="xs" variant="default" onClick={onRetry}>Try again</Button></div>}
+    </Alert>
+  );
 }
 
 

@@ -36,7 +36,7 @@ export default function RuntimePage() {
 
   const description = 'Result limits, caching, sync, memory retention and versions. Infrastructure and tracing are set before startup.';
   if (!view.data || !d) {
-    return <Page title="Runtime" description={description}>{view.error ? <ErrorBlock error={view.error} /> : <Loading />}</Page>;
+    return <Page title="Runtime" description={description}>{view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : <Loading />}</Page>;
   }
   const r = view.data;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });

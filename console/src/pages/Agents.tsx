@@ -79,7 +79,7 @@ function AgentList() {
 
   return (
     <Page title="Agents" description="Your agents and what they remember.">
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       <Summary items={[
         { label: 'Agents', info: 'Agents that have called this gateway.', value: figure(agents.length) },
         { label: 'Memories', info: 'Memories held across all agents.', value: figure(agents.reduce((n, a) => n + memories(a), 0)) },
@@ -165,7 +165,7 @@ function AgentView({ id }: { id: string }) {
         <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />}
           onClick={() => askForget({ agent: id }, `every memory ${id} holds`)}>Forget all memories</Button>
       )}>
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {data && !agent ? <ErrorBlock error={`No agent named ${id} has called this gateway.`} /> : (
         <>
           {tab === 'overview' && (

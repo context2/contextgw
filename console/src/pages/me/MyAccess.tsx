@@ -22,7 +22,7 @@ export default function MyAccess() {
   ];
   return (
     <Page title="Profile" description="What you can read and change.">
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading compact /> : (
         <>
           <Section title="You">
             <Group gap="md" wrap="nowrap">

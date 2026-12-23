@@ -44,7 +44,7 @@ export default function UserView({ id }: { id: string }) {
           )}
         </>
       )}>
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!view.error && !view.data && <Loading compact />}
       {view.data && !p && <ErrorBlock error="This person is not in the list." />}
       {p && tab === 'profile' && (

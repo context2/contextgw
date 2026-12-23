@@ -71,7 +71,7 @@ export default function GraphPage() {
 
   return (
     <Page title="Graph" description="How your documents connect.">
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!g && !view.error && <Loading />}
       {g && docs.length === 0 && (
         <EmptyBlock art="graph" title="Nothing to map" description="Add documents to a space."

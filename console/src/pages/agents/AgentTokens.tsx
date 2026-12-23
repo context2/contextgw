@@ -26,7 +26,7 @@ export function AgentTokens({ agent, onRevoked }: { agent: string; onRevoked: ()
       else { view.reload(); onRevoked(); }
     },
   });
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!view.data) return <Skeleton height={80} />;
   if (!view.data.managed) return <p className="side-quiet">This gateway cannot issue keys.</p>;
   if (!mine.length) return <p className="side-quiet">No working token was issued here for {agent}. Issue one on the Connect page.</p>;

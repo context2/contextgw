@@ -52,7 +52,7 @@ export default function QualityPage() {
   };
   const r = runtime.data;
   const needs = (text: string, page: string, label: string, id?: string) => (
-    <Alert color="gray" variant="light">{text} <Anchor size="sm" onClick={() => go(page, id)}>{label}</Anchor></Alert>
+    <Alert color="gray" variant="light">{text} <Anchor component="button" size="sm" onClick={() => go(page, id)}>{label}</Anchor></Alert>
   );
 
   return (

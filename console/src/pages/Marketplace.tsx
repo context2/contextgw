@@ -118,7 +118,7 @@ export default function Marketplace({ id }: { id?: string }) {
     if (!plugin) {
       return (
         <Page title="Plugins" crumbs={[{ label: 'Plugins', to: ['marketplace'] }, { label: view.data || view.error ? id : '' }]}>
-          {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading />
+          {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading />
             : <ErrorBlock error={`There is no plugin called ${id}.`} />}
         </Page>
       );

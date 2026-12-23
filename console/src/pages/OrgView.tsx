@@ -79,7 +79,7 @@ export default function OrgView({ id }: { id: string }) {
       actions={actions || undefined}
       tabs={<PageTabs id="org" tabs={TABS} value={tab} onChange={setTab} />}>
       <TabPanel id="org" value={tab}>
-        {detail.error ? <ErrorBlock error={detail.error} /> : !d ? <Loading /> : tab === 'overview' ? (
+        {detail.error ? <ErrorBlock error={detail.error} onRetry={detail.reload} /> : !d ? <Loading /> : tab === 'overview' ? (
           <>
             <Group gap={8}>
               <IdChip value={d.org_id} label="handle" />
@@ -141,7 +141,7 @@ function Members({ org }: { org: Detail }) {
   ];
   return (
     <Section title="Members" description="People who work in this organization." actions={invite}>
-      {list.error ? <ErrorBlock error={list.error} /> : !list.data ? <Loading compact /> : people.length <= 1
+      {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} /> : !list.data ? <Loading compact /> : people.length <= 1
         ? <EmptyBlock art="users" title="Only you here" description="Invite people to this organization." action={invite} />
         : <DataTable label="Members" columns={columns} rows={people} rowKey={(m) => m.uid} />}
       <InviteDialog opened={inviting} orgs={[{ value: org.org_id, label: org.name }]} onClose={() => setInviting(false)} onSent={list.reload} />

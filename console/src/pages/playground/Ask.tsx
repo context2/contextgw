@@ -60,7 +60,7 @@ function Setup({ info }: { info: PlaygroundInfo }) {
         {d.playground_system && <Badge color="gray" variant="light">Instructions set</Badge>}
         {d.playground_temperature !== null && <Badge color="gray" variant="light">Temperature {d.playground_temperature}</Badge>}
       </Group>
-      <Anchor size="sm" onClick={() => go('models')}>Change in Models</Anchor>
+      <Anchor component="button" size="sm" onClick={() => go('models')}>Change in Models</Anchor>
     </Group>
   );
 }
@@ -102,7 +102,7 @@ export function Ask({ info, persona, spaceNames, self }: { info?: PlaygroundInfo
       {info && !self && <Setup info={info} />}
       {llm && !llm.configured && (
         <Alert color="gray" variant="light">
-          No language model provider is set. {self ? 'Ask an administrator to set one up.' : <Anchor size="sm" onClick={() => go('models')}>Add one under Models to ask questions here.</Anchor>}
+          No language model provider is set. {self ? 'Ask an administrator to set one up.' : <Anchor component="button" size="sm" onClick={() => go('models')}>Add one under Models to ask questions here.</Anchor>}
         </Alert>
       )}
       {turns.length === 0 && (

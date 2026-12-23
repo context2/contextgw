@@ -47,9 +47,9 @@ function OrgList() {
   const list = useListing(all, { search: (o) => [o.name, o.org_id], sorts: {}, sort: ['tree', 'asc'] });  // parents stay above their children
   const named = (org: string) => all.find((o) => o.org_id === org)?.name ?? org;
   const revoke = (i: Invite) => setConfirm({
-    title: 'Withdraw this invite?', label: 'Withdraw', danger: true, body: `${i.email} will not join ${named(i.org)}.`,
+    title: 'Withdraw this invitation?', label: 'Withdraw', danger: true, body: `${i.email} will not join ${named(i.org)}.`,
     run: async () => {
-      await notify(api(`/admin/console/invites/${encodeURIComponent(i.email)}?org=${encodeURIComponent(i.org)}`, 'DELETE'), `Withdrew the invite for ${i.email}`);
+      await notify(api(`/admin/console/invites/${encodeURIComponent(i.email)}?org=${encodeURIComponent(i.org)}`, 'DELETE'), `Withdrew the invitation for ${i.email}`);
       invites.reload();
     },
   });
@@ -93,18 +93,21 @@ function OrgList() {
   return (
     <Page title="Organizations" description="Each keeps its own spaces and agents."
       actions={canCreate && !alone && all.length > 0 ? create() : undefined}>
-      {view.error ? <ErrorBlock error={view.error} /> : !data ? <Loading compact /> : alone ? <EmptyBlock {...empty} /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !data ? <Loading compact /> : alone ? <EmptyBlock {...empty} /> : (
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search organizations" empty={empty} toolbar={<LimitMeter view={data} />}>
-          {data.managed && !data.editable && <Text size="sm" c="dimmed" mb="sm">A control plane manages these organizations{data.control_plane ? `: ${data.control_plane}` : ''}.</Text>}
+          {data.managed && !data.editable && (
+            <Text size="sm" c="dimmed" mb="sm">{session.saas() ? 'Your account manages these organizations.'
+              : `A control plane manages these organizations${data.control_plane ? `: ${data.control_plane}` : ''}.`}</Text>
+          )}
           <DataTable label="Organizations" columns={columns} rows={all} listing={list} rowKey={(o) => o.org_id} onRowClick={(o) => go('orgs', o.org_id)} />
         </ListShell>
       )}
       {tenant && data && (
-        <Section title="Invites" description="People join once they accept." actions={inviteButton}>
-          {invites.error ? <ErrorBlock error={invites.error} /> : !invites.data ? <Loading compact /> : pending.length === 0
-            ? <EmptyBlock art="users" title="No invites waiting" description="Invite a teammate to join." action={inviteButton} />
-            : <DataTable label="Invites" columns={inviteColumns} rows={pending} rowKey={(i) => `${i.email}|${i.org}`} />}
+        <Section title="Invitations" description="People join once they accept." actions={inviteButton}>
+          {invites.error ? <ErrorBlock error={invites.error} onRetry={invites.reload} /> : !invites.data ? <Loading compact /> : pending.length === 0
+            ? <EmptyBlock art="users" title="No invitations waiting" description="Invite a teammate to join." action={inviteButton} />
+            : <DataTable label="Invitations" columns={inviteColumns} rows={pending} rowKey={(i) => `${i.email}|${i.org}`} />}
         </Section>
       )}
       <OrgDialog draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); view.reload(); }}

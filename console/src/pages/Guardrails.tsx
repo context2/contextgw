@@ -34,7 +34,7 @@ function Overview({ id }: { id?: string }) {
 
   return (
     <Page title="Guardrails" description="Checks every request passes, in order.">
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!view.data ? (!view.error && <Loading />) : (
         <>
           <Summary items={[

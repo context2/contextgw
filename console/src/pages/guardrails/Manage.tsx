@@ -29,7 +29,7 @@ export default function ManageGuardrails() {
   return (
     <Page title="Manage Guardrails" crumbs={[{ label: 'Guardrails', to: ['guardrails'] }, { label: 'Manage' }]}
       description="Choose checks for every answer, in order.">
-      {view.error && <ErrorBlock error={view.error} />}
+      {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!view.data ? (!view.error && <Loading />) : (
         <Stack gap="md">
           {trying && <Preview template={trying} saved={saved} onApplied={() => { setTrying(null); view.reload(); }} onClose={() => setTrying(null)} />}

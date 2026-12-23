@@ -12,7 +12,7 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 export default function MyApps() {
   const view = useApi<{ apps: Allowed[] }>('/me/apps');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!view.data) return null;  // My tokens above shows the one loading mark for the page
   const revoke = (a: Allowed) => setConfirm({
     title: `Remove ${a.name}?`, label: 'Remove', danger: true, body: 'It stops working at once. It must ask you again to come back.',

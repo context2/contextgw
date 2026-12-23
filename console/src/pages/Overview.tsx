@@ -2,7 +2,7 @@
 import { Anchor, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
 import { ArrowDown, ArrowUp } from '../icons';
 import { useMemo, useState } from 'react';
-import { type AuditRecord, useApi, useLive } from '../api';
+import { type AuditRecord, session, useApi, useLive } from '../api';
 import { ErrorBlock, Page, Panel, Quiet, Summary, TimeAgo, useGo } from '../ui';
 import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
@@ -86,11 +86,11 @@ export default function Overview() {
       <GettingStarted records={records} />
       <Summary items={([
         ['Requests', 'Every call to the gateway in this period, including denied ones.', stats?.requests, false, 'audit'],
-        ['Denied', 'Calls refused by identity, grants or limits.', stats?.denied, true, 'audit'],
+        ['Denied', 'Calls refused for access or limits.', stats?.denied, true, 'audit'],
         ['Failed', 'Calls that ended in an error.', stats?.failed, true, 'audit'],
         ['Active agents', 'Different agents that called in this period.', stats?.agents, false, 'agents'],
       ] as const).map(([label, info, metric, worse, page]) => ({
-        label, info, onClick: () => go(page),
+        label, info, onClick: session.can(page === 'audit' ? 'audit:read' : 'agents:own') ? () => go(page) : undefined,
         value: metric ? metric.total.toLocaleString() : audit.error ? '—' : <Skeleton height={26} width={40} />,
         extra: metric && stats?.covered && <Change metric={metric} range={range} worse={worse} />,
       }))} />
@@ -100,7 +100,8 @@ export default function Overview() {
           {!stats ? <Loading compact /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
             : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
         </Panel>
-        <Panel title="Recent activity" aside={<Anchor size="xs" onClick={() => go('audit')}>Audit Log</Anchor>}>
+        <Panel title="Recent activity"
+          aside={session.can('audit:read') && <Anchor component="button" size="xs" onClick={() => go('audit')}>Audit Log</Anchor>}>
           {audit.loading && !records ? <Loading compact /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
             <Stack gap={14} className="panel-fill">
               {records.slice(0, 5).map((r) => (

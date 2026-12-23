@@ -5,7 +5,7 @@ import { ErrorBlock } from '../../ui';
 
 export function History({ agent }: { agent: string }) {
   const view = useApi<{ days: { day: string; requests: number; refused: number }[] }>(`/admin/console/agents/${encodeURIComponent(agent)}/history`);
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!view.data) return <Skeleton height={120} />;
   const peak = Math.max(1, ...view.data.days.map((d) => d.requests));
   return (

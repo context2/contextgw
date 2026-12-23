@@ -26,7 +26,7 @@ export function Discovery({ agent }: { agent: string }) {
   const [draft, setDraft] = useState<Partial<Discovery>>({});
   const [busy, setBusy] = useState(false);
   const d = view.data;
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!d) return <Loading />;
   const now = { ...d, ...draft, features: { ...d.features, ...draft.features } };
   const changed = Object.keys(draft).length > 0;

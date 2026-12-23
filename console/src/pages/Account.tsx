@@ -160,7 +160,7 @@ function Invitations() {
   return (
     <Section title="Invitations" description="Organizations that invited you.">
       <div id="invitations" />
-      {list.error ? <ErrorBlock error={list.error} /> : !list.data ? <Loading compact /> : rows.length === 0
+      {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} /> : !list.data ? <Loading compact /> : rows.length === 0
         // copy-ok: nothing to do until someone invites you
         ? <EmptyBlock art="users" title="No invitations" description="Invitations to organizations appear here." />
         : <DataTable label="Invitations" columns={columns} rows={rows} rowKey={(i) => i.org_id} />}

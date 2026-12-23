@@ -53,7 +53,7 @@ function UserList() {
 
   return (
     <Page title="Users" description="Everyone who has signed in.">
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading compact /> : (
         <>
           {!view.data.sso && (
             <Alert color="gray" variant="light" mb="md">Single sign-on is not set up (<code>identity.sso</code> in values.yaml), so nobody can sign in with it yet.</Alert>
