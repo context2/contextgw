@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// What the sign-in pages decide from a flow step; run with: node --test src/gate/
+// What the sign-in pages decide from a flow step; run with: pnpm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
