@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-23
+
 ### Changed
 
 - Plan names: the plan `free` is named Basic, `basic` Standard and `pro` Ultimate. Plan ids, limits and stored data are unchanged; an organization saved with a plan's old name reads its new one. The console, `GET /control/manifest`, `/control/tenants`, `/control/orgs` and `quota_exceeded` messages show the new names.
@@ -1399,7 +1401,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/context2/contextgw/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/context2/contextgw/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/context2/contextgw/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/context2/contextgw/compare/v0.11.0...v0.11.1
