@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 
 - `identity.sso.tenants` (off by default, so a plain install is unchanged). On, a person's first sign-in makes their own workspace: a top-level organization `u-` plus 12 hex characters of their key, with no approval step, the same one at every later sign-in. They are its admin and their session, personal and app tokens are bound to it, so the gateway's own pages stay closed to them. `identity.sso.tenants.plan` is its starter plan until a control plane sets one; left out, the built-in Free plan. People with a gateway role at the provider get no workspace, as before.
@@ -1367,7 +1369,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/context2/contextgw/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/context2/contextgw/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/context2/contextgw/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/context2/contextgw/compare/v0.9.5...v0.10.0
