@@ -202,13 +202,14 @@ def owner_of(ctx: Context, org: Org, people: dict[str, dict] | None = None) -> d
 
 
 def seen_agents(ctx: Context, org: str | None, limit: int) -> list[dict]:
-    """Agents in the newest audit records, with the organizations they called in and when they were last seen."""
+    """Agents, never people, in the newest audit records, with the organizations they called in and when last seen."""
     from contextgw.guardrails import audit as audit_log
 
     found: dict[str, dict] = {}
+    people = identity.people(ctx.cfg)
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
         agent, where = record.get("agent"), record.get("org") or ctx.cfg.default_org
-        if not agent or agent.startswith("control:") or (org and where != org):
+        if not identity.is_agent(record, people) or (org and where != org):
             continue
         entry = found.setdefault(agent, {"agent": agent, "orgs": [], "last_seen": record.get("ts")})
         if where not in entry["orgs"]:

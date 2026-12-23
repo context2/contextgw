@@ -284,7 +284,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         return (cfg.resource or str(r.base_url)).rstrip("/")
 
     def audit(op: str, who: str, error: str | None = None) -> None:
-        ctx._audit(request_id(), Principal(who), op, [], error=error)
+        ctx._audit(request_id(), Principal(who, kind="session"), op, [], error=error)  # a person signing in or out
 
     def stop(where: str, reason: str) -> RedirectResponse:
         out = RedirectResponse(f"{prefix}/{where}?reason={urllib.parse.quote(reason)}", status_code=303)

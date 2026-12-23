@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Agents lists showed people. `GET /control/agents` and the console's Agents page counted every caller in the audit log, so a person's console session, sign-in, personal token or app sign-in appeared as an agent. An audit record now carries `kind` (`session`, `personal` or `oauth`) when a person made the call, and both lists skip those records and any caller who is a known person; agent tokens and service callers stay.
+
 ## [0.13.1] - 2026-12-23
 
 ### Changed

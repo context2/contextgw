@@ -57,7 +57,7 @@ def _console():
 def _persona(ctx: Context, p: Principal, req: Persona) -> tuple[Principal, dict]:
     """Who the run is for: the signed-in admin, or an agent with the groups and permissions its newest token carries."""
     if not req.agent:
-        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, role=p.role, org=p.org)
+        who = Principal(p.agent, req.user or p.user, p.groups, p.scopes, role=p.role, org=p.org, kind=p.kind)
     else:
         console = _console()
         tokens = sorted(console._working(ctx, req.agent, p), key=lambda e: e.get("issued_at", 0), reverse=True)
@@ -138,7 +138,7 @@ def my_playground(ctx: Context, p, req) -> dict:
 @operation(MyAsk)
 def my_ask(ctx: Context, p, req: MyAsk) -> dict:
     """A person asks the model, given what they may read and remember. They cannot change how it is asked."""
-    who = Principal(p.agent, p.user, p.groups, p.scopes, role=p.role, org=p.org)
+    who = Principal(p.agent, p.user, p.groups, p.scopes, role=p.role, org=p.org, kind=p.kind)
     persona = {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
                "admin": identity.is_admin(who), "self": True}
     return ask(ctx, who, persona, PlaygroundAsk(messages=req.messages))

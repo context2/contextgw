@@ -710,7 +710,7 @@ def _working(ctx: Context, agent: str, p=None) -> list[dict]:
     return found
 
 
-PERSON_KINDS = ("session", "personal", "oauth")  # tokens that are a person, never an agent
+PERSON_KINDS = identity.PERSON_KINDS  # tokens that are a person, never an agent
 
 
 def _all_working(ctx: Context, p=None) -> list[dict]:

@@ -201,11 +201,10 @@ def require_agent(ctx: Context, p, agent: str, permission: str) -> None:
 
 def _seen_agents(ctx: Context, p, limit: int = 5000) -> set[str]:
     """Agents in the newest audit records, of the organizations the caller reaches."""
-    agents = set()
+    agents, people = set(), identity.people(ctx.cfg)
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
-        agent = record.get("agent")
-        if agent and not agent.startswith("control:") and ctx.reaches(p, record.get("org")):  # never the plane
-            agents.add(agent)
+        if identity.is_agent(record, people) and ctx.reaches(p, record.get("org")):  # never the plane or a person
+            agents.add(record["agent"])
     return agents
 
 

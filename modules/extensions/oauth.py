@@ -96,7 +96,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
                consent: str | None = None) -> None:
         """One audit line for an OAuth step the operations do not cover, with the app, scopes and consent."""
         extra = {k: v for k, v in {"client_id": client, "scopes": scope, "consent": consent}.items() if v}
-        ctx._audit("req_oauth", Principal(who or "unknown"), op, [], error=error, extra=extra)
+        ctx._audit("req_oauth", Principal(who or "unknown", kind="oauth"), op, [], error=error, extra=extra)
 
     async def json_body(r: Request) -> dict:
         try:

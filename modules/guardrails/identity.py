@@ -25,6 +25,7 @@ from contextgw.providers.tokens import revoke as revoke_token
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # asymmetric only: no `none`, no HMAC confusion
 PREFIX = "cx_"  # tokens issued here; anything else is a JWT from an identity provider
+PERSON_KINDS = ("session", "personal", "oauth")  # tokens issued to a person, never to an agent
 USED_EVERY = 60  # seconds between writes of a token's last use
 GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and roles, never agents, users or owners
 
@@ -246,7 +247,7 @@ def _opaque(token: str, cfg: Config, client: str | None = None) -> Principal:
     _used(reg, jti, entry, client)
     return Principal(entry["subject"], entry["act"], _grants({"groups": entry["groups"]}),
                      tuple(scope for scope in entry["scopes"] if scope.startswith("cx:")), jti, entry.get("rate"), role,
-                     entry.get("org"))
+                     entry.get("org"), entry.get("kind") if entry.get("kind") in PERSON_KINDS else None)
 
 
 def _used(reg, jti: str, entry: dict, client: str | None) -> None:
@@ -323,6 +324,24 @@ def mint(directory: str | Path, sub: str, **options) -> str:
 
 def tokens(where) -> dict[str, dict]:
     return _source(where).all()
+
+
+def people(cfg: Config) -> set[str]:
+    """Names people go by: signed-in users and the subjects of person tokens, less any agent token's subject."""
+    from contextgw.providers.users import table  # imported late: the users table is a provider module
+
+    known = {v for u in table(cfg, "users").all().values() for v in (u.get("subject"), u.get("email")) if v}
+    reg = registry(cfg)
+    entries = list(tokens(reg).values()) if reg is not None else []
+    known |= {e["subject"] for e in entries if e.get("kind") in PERSON_KINDS}
+    return known - {e["subject"] for e in entries if e.get("kind") not in PERSON_KINDS}
+
+
+def is_agent(record: dict, known: set[str]) -> bool:
+    """Whether an audit record's caller is an agent: not the control plane, a person's token or a known person."""
+    agent = record.get("agent")
+    return bool(agent) and not agent.startswith("control:") and record.get("kind") not in PERSON_KINDS \
+        and agent not in known
 
 
 def record(where, claims: dict, renews: str | None = None, secret: str | None = None, rate: int | None = None,

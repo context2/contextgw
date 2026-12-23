@@ -948,7 +948,7 @@ class Context:
                     documents.add(record["document_id"])
         line = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "request_id": rid,
                 "agent": p.agent, "user": p.user, "role": normal(p.role), "op": op,
-                "spaces": sorted(spaces), "document_ids": sorted(documents)}
+                "spaces": sorted(spaces), "document_ids": sorted(documents)} | ({"kind": p.kind} if p.kind else {})
         if p.org or self.tenancy.managed or len(self.cfg.orgs) > 1:  # a plain install's records are as they were
             line["org"] = self.tenancy.org_of(p)
         if decisions:
