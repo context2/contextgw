@@ -62,7 +62,8 @@ DRAWER = """() => {
   if (!box || !nav || !foot) return ['the menu did not open'];
   const b = box.getBoundingClientRect(), n = nav.getBoundingClientRect(), f = foot.getBoundingClientRect();
   const out = [];
-  if (Math.abs(n.width - b.width) > 1) out.push(`the list fills ${Math.round(n.width)} of ${Math.round(b.width)}px`);
+  const inner = box.clientWidth;  // inside the drawer's own border
+  if (Math.abs(n.width - inner) > 1) out.push(`the list fills ${Math.round(n.width)} of ${inner}px`);
   if (f.bottom > Math.min(b.bottom, window.innerHeight) + 1) out.push('the menu footer is cut off');
   if (Math.abs(b.height - window.innerHeight) > 1) out.push('the menu is not the height of the window');
   return out;
