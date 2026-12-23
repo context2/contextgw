@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `console.base` sets the path the console is served under: `/console` by default, unchanged, or `/` to serve the same build at the root of the host (`/`, `/login`, `/callback`, `/authorize`, `/device`, `/assets/...`). Sign-in redirects, the default SSO redirect URI (`{origin}{base}/callback`, register it at the provider), the login cookie's path, OAuth consent and device URLs follow it. The page learns its base when served, so one build works under either. At the root, an old `/console/...` address redirects to the same page without the prefix, and an unknown path under `/cx/`, `/.well-known/`, `/mcp`, `/a2a`, `/oauth/` or `/v1/` is still a JSON 404.
+
 ## [0.10.0] - 2026-12-22
 
 ### Added

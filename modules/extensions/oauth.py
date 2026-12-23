@@ -17,6 +17,7 @@ from limits import RateLimitItemPerMinute
 from pydantic import Field
 
 from contextgw.api.v1 import schemas as rq
+from contextgw.core.config import console_url
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import sso
 from contextgw.guardrails import identity
@@ -188,7 +189,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     # Authorization: the person signs in (SSO), then agrees on a consent screen
 
     def stop(reason: str) -> RedirectResponse:
-        return RedirectResponse(f"/console/denied?reason={reason}", status_code=303)
+        return RedirectResponse(f"{console_url(cfg, 'denied')}?reason={reason}", status_code=303)
 
     def back(uri: str, **query) -> str:
         parts = urllib.parse.urlsplit(uri)
@@ -219,11 +220,12 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
                                             "redirect_uri": redirect_uri, "scope": scope, "state": state,
                                             "code_challenge": code_challenge, "code_challenge_method": "S256"})
             here = urllib.parse.quote(f"/cx/v1/oauth/authorize?{query}", safe="")
-            return RedirectResponse(f"/console/login?next={here}", status_code=303)
+            return RedirectResponse(f"{console_url(cfg, 'login')}?next={here}", status_code=303)
         pending = sso.seal(cfg, {"client": client_id, "redirect": redirect_uri, "scope": wanted, "state": state,
                                  "challenge": code_challenge, "user": found[1]["user"],
                                  "exp": time.time() + REQUEST_SECONDS})
-        return RedirectResponse(f"/console/authorize?request={urllib.parse.quote(pending, safe='')}", status_code=303)
+        asking = urllib.parse.quote(pending, safe="")
+        return RedirectResponse(f"{console_url(cfg, 'authorize')}?request={asking}", status_code=303)
 
     def pending_for(r: Request, token: str):
         found, asked = sso.signed_in(cfg, r), sso.unseal(cfg, token)
@@ -321,9 +323,9 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         devices.put(digest(device), {"client": form["client_id"], "scope": wanted, "status": "pending",
                                      "user_code": shown, "expires_at": until, "last_poll": 0})
         devices.put("code:" + shown.replace("-", ""), {"device": digest(device), "expires_at": until})
-        root = base(r)
-        return JSONResponse({"device_code": device, "user_code": shown, "verification_uri": f"{root}/console/device",
-                             "verification_uri_complete": f"{root}/console/device?user_code={shown}",
+        page = base(r) + console_url(cfg, "device")
+        return JSONResponse({"device_code": device, "user_code": shown, "verification_uri": page,
+                             "verification_uri_complete": f"{page}?user_code={shown}",
                              "expires_in": DEVICE_SECONDS, "interval": DEVICE_INTERVAL},
                             headers={**CORS, "Cache-Control": "no-store"})
 

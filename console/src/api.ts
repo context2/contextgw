@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { consoleHref } from './ui/context';
 
 const CLAIMS = 'contextgw.console.claims';
 
@@ -40,7 +41,7 @@ export const session = {
     sessionStorage.removeItem(CLAIMS);
     const res = await fetch('/cx/v1/console/logout', { method: 'POST', headers: MARKER }).catch(() => null);
     const out = res?.ok ? await res.json().catch(() => ({})) : {};
-    window.location.assign(out.redirect ?? '/console/');
+    window.location.assign(out.redirect ?? consoleHref());
   },
   // The gateway answered 401: the session ended, so the person signs in again
   expired: () => {

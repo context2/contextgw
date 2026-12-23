@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
+from contextgw.api.openapi import problem
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
-from contextgw.core.config import ORG_ID, Config
+from contextgw.core.config import ORG_ID, Config, console_prefix
 from contextgw.core.model import ContextgwError, Principal
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
@@ -871,13 +872,14 @@ SAFE_HEADERS = {
 class SecurityHeaders:
     """Safe default headers on every response, and a Content-Security-Policy on the console's pages."""
 
-    def __init__(self, app):
-        self.app = app
+    def __init__(self, app, prefix: str = "/console"):
+        self.app, self.prefix = app, prefix
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        console = scope["path"] == "/console" or scope["path"].startswith("/console/")
+        path = scope["path"]
+        console = (path == self.prefix or path.startswith(f"{self.prefix}/")) if self.prefix else not sso.reserved(path)
         forwarded = dict(scope["headers"]).get(b"x-forwarded-proto", b"")
         https = scope.get("scheme") == "https" or forwarded.split(b",")[0].strip() == b"https"
 
@@ -949,16 +951,56 @@ class Immutable(StaticFiles):
 
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        response.headers["Cache-Control"] = IMMUTABLE
         return response
 
 
+IMMUTABLE = "public, max-age=31536000, immutable"
+PLACEHOLDER = "__CONSOLE_BASE__"  # in the built index.html: the console's base, filled in as the page is served
+
+
+def page(dist: Path, prefix: str) -> HTMLResponse:
+    """The console's index.html with its base filled in, so one build serves under any console.base."""
+    html = (dist / "index.html").read_text(encoding="utf-8").replace(PLACEHOLDER, f"{prefix}/")
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+class ConsoleRoot:
+    """The console at the root of the host, behind every route: the API keeps its paths and answers a JSON 404."""
+
+    def __init__(self, app, dist: Path):
+        self.app, self.root = app, dist.resolve()
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or path.rstrip("/") == "/mcp":
+            return await self.app(scope, receive, send)
+        if sso.reserved(path):
+            return await problem(Request(scope), ContextgwError("not_found", f"nothing is served at {path}"))(
+                scope, receive, send)
+        if scope["method"] not in ("GET", "HEAD"):
+            return await self.app(scope, receive, send)
+        if path == "/console" or path.startswith("/console/"):  # the old address: a bookmark lands on the same page
+            query = scope.get("query_string", b"").decode("latin-1")
+            moved = (path.removeprefix("/console") or "/") + (f"?{query}" if query else "")
+            return await RedirectResponse(moved, status_code=308)(scope, receive, send)
+        name = path.lstrip("/")
+        file = (self.root / name).resolve()
+        if name and name != "index.html" and file.is_file() and file.is_relative_to(self.root):
+            cached = {"Cache-Control": IMMUTABLE} if name.startswith("assets/") else None
+            return await FileResponse(file, headers=cached)(scope, receive, send)
+        if name.startswith("assets/"):
+            return await problem(Request(scope), ContextgwError("not_found", f"no such file: {path}"))(
+                scope, receive, send)
+        return await page(self.root, "")(scope, receive, send)
+
+
 def mount(app: FastAPI, ctx: Context, P) -> None:
-    """Add the console's endpoints, and serve its build at /console when there is one."""
+    """Add the console's endpoints, and serve its build at console.base when there is one."""
     api = APIRouter(prefix="/cx/v1/admin/console")
     changes = Changes(ctx)
     app.add_middleware(CookieAuth)
-    app.add_middleware(SecurityHeaders)
+    app.add_middleware(SecurityHeaders, prefix=console_prefix(ctx.cfg))
 
     sso.mount(app, ctx)
     people.mount(app, ctx, P)
@@ -1309,20 +1351,23 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         except (ImportError, ValueError) as e:
             log.warning("saved guardrails not loaded, keeping the starting chain: %s", e)
     dist = Path(ctx.cfg.console_path)
-    if (dist / "index.html").exists():
-        @app.get("/console", include_in_schema=False)
-        def console_without_slash():  # the UI is served under /console/, so a typed /console lands there too
-            return RedirectResponse("/console/", status_code=308)
+    prefix = console_prefix(ctx.cfg)
+    if (dist / "index.html").exists() and not prefix:
+        app.state.console_root = lambda inner: ConsoleRoot(inner, dist)  # the gateway mounts it last, at /
+    elif (dist / "index.html").exists():
+        @app.get(prefix, include_in_schema=False)
+        def console_without_slash():  # the UI is served under the base with a slash, so a typed base lands there too
+            return RedirectResponse(f"{prefix}/", status_code=308)
 
-        app.mount("/console/assets", Immutable(directory=dist / "assets", check_dir=False), name="console-assets")
+        app.mount(f"{prefix}/assets", Immutable(directory=dist / "assets", check_dir=False), name="console-assets")
         root = dist.resolve()
 
-        @app.get("/console/{path:path}", include_in_schema=False)
+        @app.get(f"{prefix}/{{path:path}}", include_in_schema=False)
         def console_page(path: str):  # real files as they are; every other path is a console route, so it gets the app
             file = (root / path).resolve()
-            if path and file.is_file() and file.is_relative_to(root):
+            if path and path != "index.html" and file.is_file() and file.is_relative_to(root):
                 return FileResponse(file)
-            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+            return page(root, prefix)
     else:
         log.warning("console.enabled is set, but %s has no build; run `make console`", dist)
 
