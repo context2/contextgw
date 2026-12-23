@@ -17,10 +17,12 @@ def caller(cfg: Config, ctx: Any = None) -> Any:
     def who(request: Request, cred: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]):
         p = authenticate(f"Bearer {cred.credentials}" if cred else None, cfg, request.client and request.client.host)
         chosen = request.headers.get("x-cx-org")
-        # only a plain install's admin with no organization of its own may work inside another one
-        if (chosen and ctx and p.org is None and is_admin(p) and not ctx.tenancy.managed and chosen in cfg.orgs
-                and not request.url.path.startswith("/cx/v1/admin/console/orgs")):  # the list is of every organization
-            return replace(p, org=chosen)
-        return p
+        listing = request.url.path.startswith("/cx/v1/admin/console/orgs")  # the list is of every organization
+        if not chosen or not ctx or not is_admin(p) or listing:
+            return p
+        if p.org is None and not ctx.tenancy.managed:  # a plain install's admin may work inside any one
+            return replace(p, org=chosen) if chosen in cfg.orgs else p
+        inner = ctx.tenancy.switch(p, chosen)  # a tenant's admin, inside one of its own; another tenant's is ignored
+        return replace(p, org=inner) if inner else p
 
     return Annotated[Any, Security(who)]

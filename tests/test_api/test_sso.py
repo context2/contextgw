@@ -334,3 +334,112 @@ def test_a_person_sent_back_to_sign_in_is_asked_who_they_are(cfg, dist, spec, pr
     with client(cfg, dist, spec) as c:
         assert asked("/console/login?retry=1")["prompt"] == ["login"]
         assert "prompt" not in asked("/console/login")
+
+
+TENANTS = {"enabled": True, "plan": {"id": "free", "limits": {"orgs": 3, "spaces": 1}}}
+CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol Shaw",
+         "roles": ["staff"]}
+DAN = {"sub": "u-dan", "email": "dan@example.com", "email_verified": True, "name": "Dan", "roles": ["staff"]}
+SPACE = {"name": "Notes", "read": ["*"]}
+
+
+def session_principal(c, cfg):
+    from contextgw.guardrails import identity
+    return identity.authenticate(f"Bearer {c.cookies.get('contextgw_console')}", cfg)
+
+
+def test_with_tenants_on_a_first_sign_in_makes_the_persons_own_workspace(cfg, dist, spec, provider):
+    tenant_spec = {**spec, "tenants": TENANTS}
+    with client(cfg, dist, tenant_spec) as c:
+        assert sign_in(c, provider, **CAROL).headers["location"] == "/console/audit"
+        me = c.get("/cx/v1/console/me").json()
+        top = me["org"]
+        assert top.startswith("u-") and len(top) == 14 and me["role"] == "admin" and me["admin"] is True
+        assert me["tenant"] == {"org_id": top, "name": "Carol's workspace", "owner": True, "onboarded": False,
+                                "limit_orgs": 3}
+        p = session_principal(c, replace(cfg, sso=tenant_spec))
+        assert p.org == top and p.role == "admin"
+        assert not {"users:view", "modules:manage", "settings:view"} & set(me["permissions"])
+        for path in ("users", "modules", "traces", "models"):  # the gateway's own pages are the operator's
+            assert c.get(f"/cx/v1/admin/console/{path}", headers=MARK).status_code == 403, path
+        c.post("/cx/v1/console/logout", headers=MARK)
+        sign_in(c, provider, **CAROL)
+        assert c.get("/cx/v1/console/me").json()["org"] == top  # the same workspace every time
+    people = table(replace(cfg, sso=tenant_spec), "users").all()
+    [carol] = [u for u in people.values() if u["sub"] == "u-carol"]
+    assert carol["org"] == top and carol["tenant_owner"] is True and carol["role"] == "admin"
+
+
+def test_a_person_with_a_provider_role_gets_no_tenant(cfg, dist, spec, provider):
+    with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
+        sign_in(c, provider, **ALICE)
+        me = c.get("/cx/v1/console/me").json()
+        assert me["org"] is None and me["tenant"] is None and me["admin"] is True
+
+
+def test_with_tenants_off_nobody_gets_an_organization(cfg, dist, spec, provider):
+    with client(cfg, dist, {**spec, "access": {"mode": "approval"}}) as c:
+        assert sign_in(c, provider, **CAROL).headers["location"] == "/console/pending?reason=pending"
+    with client(cfg, dist, spec) as c:
+        sign_in(c, provider, **DAN)
+        me = c.get("/cx/v1/console/me").json()
+        assert me["org"] is None and me["tenant"] is None and me["role"] == "member"
+    assert not [o for o in cfg.orgs if o.startswith("u-")]
+
+
+def test_an_invited_person_joins_the_invites_organization_with_its_role(cfg, dist, spec, provider):
+    tenant_spec = {**spec, "tenants": TENANTS}
+    with client(cfg, dist, tenant_spec) as c:
+        sign_in(c, provider, **CAROL)
+        top = c.get("/cx/v1/console/me").json()["org"]
+        made = c.post("/cx/v1/admin/console/invites", headers=MARK,
+                      json={"email": "DAN@example.com", "org_id": top, "role": "developer"})
+        assert made.status_code == 201, made.text
+        c.post("/cx/v1/console/logout", headers=MARK)
+        sign_in(c, provider, **DAN)
+        me = c.get("/cx/v1/console/me").json()
+        assert me["org"] == top and me["role"] == "developer" and me["tenant"]["owner"] is False
+        refused = c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "Mine now"})
+        assert refused.status_code == 403  # only the owner sets the workspace up
+    assert not table(replace(cfg, sso=tenant_spec), "invites").all()  # an invite is used once
+
+
+def test_the_owner_names_the_workspace_and_finishes_onboarding(cfg, dist, spec, provider):
+    with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
+        sign_in(c, provider, **CAROL)
+        assert c.post("/cx/v1/console/onboarding", json={"name": "x"}).status_code == 403  # the console's header
+        assert c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "x" * 81}).status_code == 400
+        named = c.post("/cx/v1/console/onboarding", headers=MARK, json={"name": "Carol Labs"}).json()
+        assert named["name"] == "Carol Labs" and named["onboarded"] is False
+        done = c.post("/cx/v1/console/onboarding", headers=MARK, json={"done": True}).json()
+        assert done["onboarded"] is True
+        assert c.get("/cx/v1/console/me").json()["tenant"]["onboarded"] is True
+
+
+def test_a_tenant_admin_works_inside_its_own_organizations_and_never_another_tenants(cfg, dist, spec, provider):
+    with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
+        sign_in(c, provider, **DAN)
+        other = c.get("/cx/v1/console/me").json()["org"]
+        c.post("/cx/v1/console/logout", headers=MARK)
+        sign_in(c, provider, **CAROL)
+        top = c.get("/cx/v1/console/me").json()["org"]
+        child = c.put("/cx/v1/admin/console/orgs", headers=MARK, json={"org_id": "carol-team", "name": "Team"})
+        assert child.status_code == 200 and child.json()["created"]
+        inside = c.post("/cx/v1/admin/console/spaces", headers={**MARK, "X-CX-Org": "carol-team"},
+                        json={**SPACE, "space_id": "team-notes"})
+        assert inside.status_code == 201, inside.text
+        listed = c.get("/cx/v1/admin/console/orgs", headers={**MARK, "X-CX-Org": "carol-team"}).json()
+        assert listed["current"] == "carol-team" and {o["org_id"] for o in listed["tree"]} == {top, "carol-team"}
+        for header in (other, "root", "nowhere"):
+            out = c.get("/cx/v1/admin/console/orgs", headers={**MARK, "X-CX-Org": header}).json()
+            assert out["current"] == top and other not in {o["org_id"] for o in out["tree"]}
+        ignored = c.post("/cx/v1/admin/console/spaces", headers={**MARK, "X-CX-Org": other},
+                         json={**SPACE, "space_id": "sneaky"})
+        assert ignored.status_code == 201
+        assert c.delete(f"/cx/v1/admin/console/orgs/{other}", headers=MARK).status_code == 404
+        counts = {o["org_id"]: o["spaces"] for o in c.get("/cx/v1/admin/console/orgs", headers=MARK).json()["tree"]}
+        assert counts == {top: 1, "carol-team": 1}  # the ignored header left the space in its own organization
+        c.post("/cx/v1/console/logout", headers=MARK)
+        sign_in(c, provider, **DAN)
+        theirs = c.get("/cx/v1/admin/console/orgs", headers=MARK).json()["tree"]
+        assert [(o["org_id"], o["spaces"]) for o in theirs] == [(other, 0)]

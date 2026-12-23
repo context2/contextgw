@@ -61,7 +61,7 @@ def test_the_control_token_cannot_be_used_as_an_agent_token(plane):
 
 def test_the_manifest_tells_the_control_plane_what_it_can_set(plane):
     body = plane.get(f"{BASE}/manifest").json()
-    assert body["adapter"] == 1 and body["connected"] is False
+    assert body["adapter"] == 2 and body["connected"] is False
     assert {"spaces", "tokens", "documents", "requests_per_minute", "searches_per_day"} <= set(body["limits"])
     assert set(body["features"]) == {"intelligence", "memory", "connectors"}
     assert "searches" in body["counters"] and body["org_statuses"] == ["active", "suspended"]
@@ -128,7 +128,7 @@ def test_a_plan_has_any_id_and_basic_and_pro_keep_their_names(plane):
     gold = plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "gold", "name": "Gold", "limits": {"spaces": 9}}})
     assert gold.json()["plan"] == {"id": "gold", "name": "Gold", "limits": {"spaces": 9}}
     assert plane.put(f"{BASE}/orgs/initech", json={"plan": {"id": "enterprise"}}).json()["plan"]["name"] == "enterprise"
-    assert plane.get(f"{BASE}/manifest").json()["plans"] == {"basic": "Basic", "pro": "Pro"}
+    assert plane.get(f"{BASE}/manifest").json()["plans"] == {"free": "Free", "basic": "Basic", "pro": "Pro"}
 
 
 def test_a_change_leaves_out_nothing_it_does_not_name(plane):
@@ -310,3 +310,63 @@ def test_an_organization_admin_is_not_shown_which_models_its_plan_names(plane, t
     assert shown["plan"]["id"] == "pro" and "models" not in shown["plan"]
     assert "some-embedder" not in plane.get("/cx/v1/capabilities", headers=admin).text
     assert plane.get(f"{BASE}/models").json()["orgs"]["initech"]["embedder"] == "some-embedder"
+
+
+def test_the_control_plane_adopts_the_tenants_people_made_by_signing_in(tcfg):
+    from contextgw.providers.users import table
+    from contextgw.tenancy.control import plan_checked
+    with TestClient(build_app(tcfg)) as c:
+        c.headers["Authorization"] = f"Bearer {forged(now_claims())}"
+        c.post(f"{BASE}/connect", json={"name": "plane"})
+        uid = "u_" + "b" * 24
+        table(tcfg, "users").put(uid, {"iss": "https://idp", "sub": "s-1", "email": "ada@example.com",
+                                       "subject": "ada@example.com", "name": "Ada", "role": "admin",
+                                       "org": "u-bbbbbbbbbbbb", "org_role": "admin", "status": "active"})
+        tenancy = Tenancy(tcfg)  # the same store the gateway reads, as another replica would
+        top = tenancy.create_tenant(uid, {"name": "Ada"}, plan_checked({"id": "free", "limits": {"orgs": 3}}))
+        tenancy.put(Org("ada-research", "Research", parent=top.org_id, origin="console", created_at="2026-12-23"))
+        table(tcfg, "invites").put("linus@example.com", {"org": "ada-research", "role": "developer",
+                                                         "invited_by": "ada@example.com", "created_at": 1,
+                                                         "expires_at": 2})
+        time.sleep(2.1)  # an unknown organization is read again after two seconds
+        [row] = c.get(f"{BASE}/tenants").json()["tenants"]
+        assert row["org_id"] == top.org_id and row["name"] == "Ada's workspace" and row["status"] == "active"
+        assert row["plan"] == {"id": "free", "name": "Free", "limits": {"orgs": 3}}
+        assert row["owner"] == {"user_id": uid, "iss": "https://idp", "sub": "s-1", "email": "ada@example.com",
+                                "email_verified": True, "name": "Ada"}
+        assert [o["org_id"] for o in row["orgs"]] == [top.org_id, "ada-research"]
+        assert row["orgs"][1]["parent"] == top.org_id
+        assert row["members"] == [{"user_id": uid, "email": "ada@example.com", "role": "admin", "org": top.org_id,
+                                   "status": "active"}]
+        assert row["invites"][0]["email"] == "linus@example.com" and row["invites"][0]["created_at"].startswith("1970")
+        assert c.get(f"{BASE}/tenants", params={"root": "acme"}).json() == {"tenants": []}  # made here, not owned
+        rooted = c.get(f"{BASE}/orgs", params={"root": top.org_id}).json()["orgs"]
+        assert {o["org_id"] for o in rooted} == {top.org_id, "ada-research"}
+        assert rooted[0]["owner"]["user_id"] == uid and rooted[0]["origin"] == "signup"
+        everyone = {o["org_id"]: o for o in c.get(f"{BASE}/orgs").json()["orgs"]}
+        assert everyone["acme"]["origin"] == "config" and everyone["acme"]["owner"] is None
+        assert c.get(f"{BASE}/orgs", params={"root": "nowhere"}).status_code == 404
+        pushed = c.put(f"{BASE}/orgs/{top.org_id}", json={"status": "active", "plan": {
+            "id": "basic", "limits": {"orgs": 3, "spaces": 3}, "features": {}, "models": {}}})
+        assert pushed.status_code == 200 and pushed.json()["created"] is False
+        kept = c.get(f"{BASE}/orgs/{top.org_id}").json()
+        assert kept["name"] == "Ada's workspace" and kept["owner"]["user_id"] == uid and kept["created_at"]
+        assert kept["origin"] == "signup" and kept["plan"]["name"] == "Basic" and kept["managed"] is True
+
+
+def test_the_manifest_lists_what_adapter_two_adds(plane):
+    body = plane.get(f"{BASE}/manifest").json()
+    assert body["adapter"] == 2 and body["tenants"] is body["module_jobs"] is body["agents"] is True
+    assert body["limits"]["orgs"] == "organizations in the tenant, its own included"
+
+
+def test_the_agents_a_gateway_saw_come_from_its_audit_records(plane, tcfg):
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    for who, org in (("calendar-agent", "acme"), ("calendar-agent", "acme-eu"), ("mail-agent", "globex")):
+        plane.post("/cx/v1/search", json={"query": "onboarding"}, headers=agent_headers(tcfg, who, org))
+    found = {a["agent"]: a for a in plane.get(f"{BASE}/agents").json()["agents"]}
+    assert set(found["calendar-agent"]["orgs"]) == {"acme", "acme-eu"} and found["calendar-agent"]["last_seen"]
+    assert not any(a.startswith("control:") for a in found)
+    only = plane.get(f"{BASE}/agents", params={"org": "globex"}).json()["agents"]
+    assert [a["agent"] for a in only] == ["mail-agent"]
+    assert plane.get(f"{BASE}/agents", params={"limit": 0}).status_code == 400

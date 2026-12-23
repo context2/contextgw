@@ -83,8 +83,14 @@ TENANCY_LIMITS = {  # what a plan may limit, each optional: an absent limit is u
     "documents": "documents across its spaces",
     "requests_per_minute": "agent calls in a minute", "searches_per_day": "searches in a day",
     "context_tokens_per_day": "context tokens returned in a day",
-    "intelligence_calls_per_day": "intelligence operations in a day"}
-TENANCY_PLANS = {"basic": "Basic", "pro": "Pro"}  # the plans an organization may have: id -> name
+    "intelligence_calls_per_day": "intelligence operations in a day",
+    "orgs": "organizations in the tenant, its own included"}
+TENANCY_PLANS = {"free": "Free", "basic": "Basic", "pro": "Pro"}  # the plans an organization may have: id -> name
+TENANCY_STARTER = {  # a new tenant's plan when identity.sso.tenants names none, until a control plane sets one
+    "id": "free", "name": "Free",
+    "limits": {"orgs": 3, "spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
+               "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
+    "features": {"intelligence": False, "memory": True, "connectors": ["files"]}}
 TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget")}  # -> operations
 TENANCY_COUNTERS = {  # usage counter -> the operations that add one to it; every call also counts as a request
     "searches": ("search", "augment", "ask_table", "query_table", "my_ask"),

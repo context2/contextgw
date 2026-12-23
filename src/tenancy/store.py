@@ -16,21 +16,32 @@ class FileKeys:
         self.file = folder / "tenancy.json"
         folder.mkdir(parents=True, exist_ok=True)
         self.data: dict[str, dict] = {name: {} for name in TENANCY_COLLECTIONS}
-        if self.file.exists():
-            with suppress(OSError, ValueError):  # a damaged file starts empty rather than stopping the gateway
-                self.data |= json.loads(self.file.read_text())
+        self.read_at: float | None = None
+        self._fresh()
+
+    def _fresh(self) -> None:
+        """Read the file again when another process wrote it since."""
+        with suppress(OSError):
+            changed = self.file.stat().st_mtime_ns
+            if changed != self.read_at:
+                with suppress(ValueError):  # a damaged file starts empty rather than stopping the gateway
+                    self.data = {name: {} for name in TENANCY_COLLECTIONS} | json.loads(self.file.read_text())
+                self.read_at = changed
 
     def load(self, name: str) -> dict[str, dict]:
         with self.lock:
+            self._fresh()
             return dict(self.data[name])
 
     def put(self, name: str, entries: dict[str, dict]) -> None:
         with self.lock:
+            self._fresh()
             self.data[name] |= entries
             self._save()
 
     def drop(self, name: str, keys: list[str]) -> None:
         with self.lock:
+            self._fresh()
             for key in keys:
                 self.data[name].pop(key, None)
             self._save()
@@ -39,6 +50,7 @@ class FileKeys:
         tmp = self.file.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data))
         tmp.replace(self.file)
+        self.read_at = self.file.stat().st_mtime_ns
 
 
 class SqlKeys:

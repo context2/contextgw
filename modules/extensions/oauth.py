@@ -282,7 +282,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         access, _ = identity.issue(
             Path(cfg.jwks).parent, subject, groups=[g.removeprefix("group:") for g in person.get("roles", [])],
             aud=cfg.audience, iss=cfg.issuer, ttl=ACCESS_SECONDS, scopes=scopes, reg=identity.registry(cfg),
-            extra={"kind": "oauth", "user": uid, "client": client, "family": family, "role": "user"})
+            extra={"kind": "oauth", "user": uid, "client": client, "family": family, "role": "user"},
+            org=person.get("org"))  # a tenant's person acts inside their own organization
         renewal = secrets.token_urlsafe(32)
         refresh.put(digest(renewal), {"client": client, "user": uid, "scope": scopes, "family": family,
                                       "expires_at": time.time() + REFRESH_SECONDS})

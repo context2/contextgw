@@ -147,7 +147,7 @@ def my_token_create(ctx: Context, p, req: MyToken) -> dict:
     token, jti = identity.issue(
         Path(ctx.cfg.jwks).parent, p.agent, groups=sorted(wanted), aud=ctx.cfg.audience, iss=ctx.cfg.issuer,
         ttl=req.ttl_hours * 3600, scopes=scopes, reg=identity.registry(ctx.cfg),
-        extra={"kind": "personal", "user": uid, "label": req.label})
+        extra={"kind": "personal", "user": uid, "label": req.label}, org=p.org)  # in the session's organization
     return {"token": token, "id": jti, "label": req.label, "groups": sorted(wanted), "scopes": scopes,
             "expires_in": req.ttl_hours * 3600}
 

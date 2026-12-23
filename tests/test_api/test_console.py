@@ -927,3 +927,108 @@ def test_traces_show_each_request_span_by_span(cfg, dist, admin, auth):
         assert all(s["offset_ms"] >= 0 and s["duration_ms"] >= 0 for s in spans)
         assert c.get(f"{BASE}/traces/{'0' * 32}", headers=admin).status_code == 404
         assert c.get(f"{BASE}/traces/not-a-trace", headers=admin).status_code == 400
+
+
+def managed_app(cfg, dist):
+    """The console on a gateway a control plane manages, with two tenants it made: ada (and a child) and bob."""
+    from ..test_tenancy.conftest import ISSUER, SECRET, control_token
+    c = app_for(replace(cfg, control_issuer=ISSUER, control_secret=SECRET), dist)
+    c.__enter__()
+    plane = {"Authorization": f"Bearer {control_token()}"}
+    c.post("/cx/v1/control/connect", json={"name": "plane"}, headers=plane)
+    for org, parent in (("ada", None), ("ada-team", "ada"), ("bob", None)):
+        made = c.put(f"/cx/v1/control/orgs/{org}", json={"name": org, "parent": parent, "plan": {"id": "basic"}},
+                     headers=plane)
+        assert made.status_code == 200, made.text
+    return c
+
+
+SPACE = {"name": "Notes", "read": ["*"]}
+
+
+def test_a_tenant_admin_switches_into_its_own_child_and_never_into_another_tenant(cfg, dist, auth):
+    c = managed_app(cfg, dist)
+    try:
+        ada = auth("ada-admin", role="admin", org="ada")
+        made = c.post(f"{BASE}/spaces", headers={**ada, "X-CX-Org": "ada-team"}, json={**SPACE, "space_id": "inner"})
+        assert made.status_code == 201, made.text
+        moved = c.post(f"{BASE}/spaces", headers={**ada, "X-CX-Org": "bob"}, json={**SPACE, "space_id": "outer"})
+        assert moved.status_code == 201
+        tree = {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=ada).json()["tree"]}
+        assert tree == {"ada": 1, "ada-team": 1}  # the space went to ada's own, not bob's
+        bob = auth("bob-admin", role="admin", org="bob")
+        assert [(o["org_id"], o["spaces"]) for o in c.get(f"{BASE}/orgs", headers=bob).json()["tree"]] == [("bob", 0)]
+        inner = auth("team-admin", role="admin", org="ada-team")  # a child's admin cannot climb to its parent
+        upward = c.post(f"{BASE}/spaces", headers={**inner, "X-CX-Org": "ada"}, json={**SPACE, "space_id": "up"})
+        assert upward.status_code == 201
+        assert {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=inner).json()["tree"]} == {
+            "ada-team": 2}
+        for path in ("users", "modules", "traces", "models"):
+            assert c.get(f"{BASE}/{path}", headers={**ada, "X-CX-Org": "root"}).status_code == 403, path
+        member = auth("ada-member", role="member", org="ada")  # only an admin switches
+        assert c.get(f"{BASE}/orgs", headers={**member, "X-CX-Org": "ada-team"}).status_code == 403
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_a_tenant_admin_makes_children_up_to_the_plan_while_managed(cfg, dist, auth):
+    c = managed_app(cfg, dist)
+    try:
+        from ..test_tenancy.conftest import control_token
+        c.put("/cx/v1/control/orgs/ada", json={"plan": {"id": "basic", "limits": {"orgs": 3}}},
+              headers={"Authorization": f"Bearer {control_token()}"})
+        ada = auth("ada-admin", role="admin", org="ada")
+        listed = c.get(f"{BASE}/orgs", headers=ada).json()
+        assert listed["limit"] == {"orgs": 3, "used": 2, "plan": "Basic"} and listed["editable"] is True
+        assert c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada-two", "name": "Two"}).status_code == 200
+        over = c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada-three", "name": "Three"})
+        assert over.status_code == 429 and over.json()["code"] == "quota_exceeded"
+        assert "the Basic plan allows 3 organizations in the tenant" in over.json()["detail"]
+        assert c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada", "name": "Ada Labs"}).status_code == 200
+        suspend = c.put(f"{BASE}/orgs", headers=ada, json={"org_id": "ada-two", "name": "Two", "status": "suspended"})
+        assert suspend.status_code == 400
+        assert c.delete(f"{BASE}/orgs/bob", headers=ada).status_code == 404
+        assert c.delete(f"{BASE}/orgs/ada-two", headers=ada).status_code == 200
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_on_a_plain_install_an_organization_admins_header_is_ignored_as_before(cfg, dist, auth):
+    from contextgw.core.model import Org
+    orgs = {**cfg.orgs, "acme": Org("acme", "Acme"), "acme-eu": Org("acme-eu", "EU", parent="acme")}
+    with app_for(replace(cfg, orgs=orgs), dist) as c:
+        acme = auth("acme-admin", role="admin", org="acme")
+        made = c.post(f"{BASE}/spaces", headers={**acme, "X-CX-Org": "acme-eu"}, json={**SPACE, "space_id": "s1"})
+        assert made.status_code == 201
+        tree = {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=acme).json()["tree"]}
+        assert tree == {"acme": 1, "acme-eu": 0}
+        plain = auth("ops-bot", role="admin")  # a plain install's admin still works inside any one
+        assert c.post(f"{BASE}/spaces", headers={**plain, "X-CX-Org": "acme-eu"},
+                      json={**SPACE, "space_id": "s2"}).status_code == 201
+        assert {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=acme).json()["tree"]}["acme-eu"] == 1
+
+
+def test_the_console_installs_a_module_in_the_background_and_polls_the_job(cfg, dist, admin, auth, monkeypatch,
+                                                                           tmp_path):
+    import time
+
+    from contextgw.core import plugins
+    from contextgw.tenancy import jobs
+    monkeypatch.setattr(jobs, "lock_file", lambda: tmp_path / ".module-job.lock")
+    monkeypatch.setattr(market, "install", lambda cfg, name, version=None: {"extra": name, "installed": True,
+                                                                             "restart_required": False})
+    name = next(iter(plugins.MODULES))
+    with app_for(cfg, dist, console_allow_install=True) as c:
+        reply = c.post(f"{BASE}/modules/install", json={"extra": name}, headers={**admin, "Prefer": "respond-async"})
+        assert reply.status_code == 202 and reply.headers["location"].startswith(f"{BASE}/modules/jobs/")
+        job_id = reply.json()["job_id"]
+        for _ in range(100):
+            job = c.get(f"{BASE}/modules/jobs/{job_id}", headers=admin).json()
+            if job["state"] == "succeeded":
+                break
+            time.sleep(0.02)
+        assert job["state"] == "succeeded" and job["result"]["installed"] is True
+        assert c.get(f"{BASE}/modules/jobs/{job_id}", headers=auth("dev", role="developer")).status_code == 403
+        assert c.post(f"{BASE}/modules/install", json={"extra": "no-such-module"},
+                      headers={**admin, "Prefer": "respond-async"}).status_code == 404
+        assert c.post(f"{BASE}/modules/install", json={"extra": name}, headers=admin).json()["installed"] is True

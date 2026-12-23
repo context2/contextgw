@@ -23,6 +23,8 @@ from contextgw.tenancy.meter import Meter
 from contextgw.tenancy.store import open_keys
 
 RATE = "requests_per_minute"
+REFRESH_SECONDS = 30  # how stale another replica's organizations may be here
+TENANT_PREFIX = "u-"  # a tenant's top organization: this and 12 hex characters of its owner's key
 
 
 def counter_of(operation: str) -> str | None:
@@ -36,23 +38,54 @@ class Tenancy:
         self.keys = open_keys(cfg)
         self.lock = threading.RLock()
         self.declared = set(cfg.orgs)  # the organizations values.yaml names: the console cannot change them
+        sso = cfg.sso or {}
+        self.tenants = bool(sso.get("enabled", True) and isinstance(sso.get("tenants"), dict)
+                            and sso["tenants"].get("enabled"))  # identity.sso.tenants: a sign-in makes a tenant
         self.connection: dict = self.keys.load("CONTROL").get("connection") or {}
         self.meter = Meter(self.keys, cfg.control_meter_flush)
         self.minute: dict[str, deque] = {}
         self._tree: tuple[dict, dict[str, set[str]]] = ({}, {})
-        known = {f.name for f in fields(Org)}
-        for org_id, saved in self.keys.load("ORGS").items():
-            if org_id in self.declared:
-                continue
-            try:
-                self.cfg.orgs = {**self.cfg.orgs, org_id: Org(**{k: v for k, v in saved.items() if k in known})}
-            except TypeError as e:
-                logging.getLogger("contextgw").warning("saved organization %s not loaded: %s", org_id, e)
+        self._loaded = time.monotonic()
+        self.cfg.orgs = self._saved(self.cfg.orgs)
         chosen = self.keys.load("CONTROL").get("default_org", {}).get("org_id")
         if chosen in self.cfg.orgs and self.cfg.orgs[chosen].parent is None:
             self.cfg.default_org = chosen  # the one picked in the console wins over values.yaml
         for org_id in [o for o in self.cfg.orgs if lineage(self.cfg.orgs, o) is None]:
             logging.getLogger("contextgw").warning("organization %s has a missing or looping parent", org_id)
+
+    def _saved(self, orgs: dict[str, Org]) -> dict[str, Org]:
+        """The organizations with the saved ones read again; the declared ones never change."""
+        known, out = {f.name for f in fields(Org)}, dict(orgs)
+        for org_id, saved in self.keys.load("ORGS").items():
+            if org_id in self.declared:
+                continue
+            try:
+                out[org_id] = Org(**{k: v for k, v in saved.items() if k in known})
+            except TypeError as e:
+                logging.getLogger("contextgw").warning("saved organization %s not loaded: %s", org_id, e)
+        return out
+
+    def refresh(self, missing: str | None = None) -> None:
+        """Read what another replica saved: every 30 s, or sooner for an organization this one does not know yet."""
+        age = time.monotonic() - self._loaded
+        if age < (2 if missing and missing not in self.cfg.orgs else REFRESH_SECONDS):
+            return
+        with self.lock:
+            self._loaded = time.monotonic()
+            saved = self.keys.load("ORGS")
+            kept = {k: v for k, v in self.cfg.orgs.items() if k in self.declared or k in saved}
+            fresh = self._saved(kept)
+            if all(lineage(fresh, o) is not None for o in fresh):
+                self.cfg.orgs = fresh
+
+    @property
+    def jobs(self):
+        """The background module jobs, kept beside the connection so every replica reads the same ones."""
+        if getattr(self, "_jobs", None) is None:
+            from contextgw.tenancy.jobs import ModuleJobs  # imported late: only module installs need it
+
+            self._jobs = ModuleJobs(self.keys)
+        return self._jobs
 
     # State
 
@@ -108,6 +141,7 @@ class Tenancy:
     def reach(self, p: Principal, admin: bool) -> frozenset[str] | None:
         """The organizations a caller may use: its own, and an admin's descendants; none means every one."""
         org = p.org
+        self.refresh(org)
         if org is None:
             if admin and not self.managed:
                 return None  # a plain install's admin, who names no organization, reaches them all
@@ -115,6 +149,41 @@ class Tenancy:
         if lineage(self.cfg.orgs, org) is None:
             return frozenset()  # an organization this gateway does not have, or a broken chain: nothing, never more
         return frozenset({org, *self.descendants(org)}) if admin else frozenset({org})
+
+    def tenant_of(self, org_id: str) -> str | None:
+        """The top-level organization an organization sits in; none when it is unknown or its chain is broken."""
+        chain = lineage(self.cfg.orgs, org_id)
+        return chain[-1] if chain else None
+
+    def tenant_size(self, top: str) -> int:
+        """How many organizations a tenant has, its own included."""
+        return 1 + len(self.descendants(top))
+
+    def owned(self, top: str) -> bool:
+        """Whether a top-level organization is a tenant a person's sign-in made."""
+        org = self.cfg.orgs.get(top)
+        return bool(org and org.parent is None and org.owner)
+
+    def create_tenant(self, uid: str, person: dict, plan: dict) -> Org:
+        """The top-level organization of the person with this key, made at their first sign-in, the same one after."""
+        org_id = TENANT_PREFIX + uid[2:14]
+        with self.lock:
+            self.refresh(org_id)
+            existing = self.cfg.orgs.get(org_id)
+            if existing is not None:
+                if existing.owner != uid:
+                    raise ContextgwError("invalid_request", f"organization '{org_id}' belongs to someone else")
+                return existing
+            first = (person.get("name") or "").split(" ")[0] or (person.get("email") or "").split("@")[0]
+            name = f"{first[:60]}'s workspace" if first else "My workspace"
+            return self.put(Org(org_id, name, plan=plan, owner=uid, origin="signup",
+                                created_at=datetime.now(UTC).isoformat(timespec="seconds")))
+
+    def switch(self, p: Principal, chosen: str) -> str | None:
+        """The organization an admin bound to its own may work inside instead: one it reaches, else none."""
+        if p.org in (None, ROOT) or not (self.managed or self.tenants):
+            return None
+        return chosen if chosen in (self.reach(p, True) or ()) else None
 
     def plan_of(self, org_id: str) -> dict:
         """The organization's plan, else its nearest ancestor's."""
@@ -191,11 +260,12 @@ class Tenancy:
                                  {"Retry-After": str(max(1, int(60 - (now - window[0]))))})
         window.append(now)
 
-    def within(self, p: Principal, limit: str, current: Callable[[], int]) -> None:
+    def within(self, p: Principal, limit: str, current: Callable[[], int], org_id: str | None = None) -> None:
         """Refuse one more space, token or document than the plan allows; the count is made only when there is a cap."""
-        if not self.managed:
-            return
-        plan = self.plan_of(self.org_of(p))
+        org_id = org_id or self.org_of(p)
+        if not self.managed and not (limit == "orgs" and self.owned(self.tenant_of(org_id) or "")):
+            return  # a tenant's organization limit holds without a control plane too
+        plan = self.plan_of(org_id)
         cap = (plan.get("limits") or {}).get(limit)
         if cap is not None and current() >= cap:
             label = plan.get("name") or plan.get("id") or "current"

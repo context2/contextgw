@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `identity.sso.tenants` (off by default, so a plain install is unchanged). On, a person's first sign-in makes their own workspace: a top-level organization `u-` plus 12 hex characters of their key, with no approval step, the same one at every later sign-in. They are its admin and their session, personal and app tokens are bound to it, so the gateway's own pages stay closed to them. `identity.sso.tenants.plan` is its starter plan until a control plane sets one; left out, the built-in Free plan. People with a gateway role at the provider get no workspace, as before.
+- The plan limit `orgs`: how many organizations a tenant may have, its own included. The console's Organizations page creates child organizations up to it, and one more is refused with `quota_exceeded` (429). The plan `free` (named Free) joins `basic` and `pro`.
+- Invites: a tenant's admin invites an email into one of its organizations as developer or member (`GET|POST|DELETE /cx/v1/admin/console/invites`, 14 days). At their first sign-in the person joins it instead of getting a workspace.
+- A first-run onboarding in the console for a new workspace: name it, add organizations, then the next steps; Overview then shows a Getting started checklist. `GET /cx/v1/console/me` has `tenant`, and `POST /cx/v1/console/onboarding` names the workspace and finishes it.
+- Control adapter 2. `GET /control/manifest` says `adapter: 2`, `tenants`, `module_jobs` and `agents`, and lists `orgs` among the limits. `GET /control/tenants` lists the workspaces people made by signing in, with their owner, organizations, members and invites, for a control plane to adopt. `GET /control/orgs?root=` lists one organization and what is inside it, and every organization says its `owner`, `created_at` and `origin`. `GET /control/agents` lists the agents seen in the audit records, by organization.
+- Module installs in the background: with `Prefer: respond-async` (and an optional `Idempotency-Key`), `POST /control/modules/{install,update,uninstall}` and the console's module routes answer 202 with a job, polled at `GET /control/modules/jobs/{id}` (or `GET /cx/v1/admin/console/modules/jobs/{id}`), and `GET /control/modules/jobs?state=running` lists them. Jobs are kept with the organizations, so any replica answers; a file lock beside the installed modules lets only one pod run pip at a time; a job whose pod stops for 60 s reads as failed with `lost`. A second module while one runs is refused with 409. Without the header the call is synchronous, as before. The console installs this way and no longer waits on one long request.
+
+### Changed
+
+- A tenant's admin, bound to its own organization, may work inside one of its own children with `X-CX-Org` when a control plane is connected or tenants are on; an organization outside its own is ignored. A platform admin is unchanged, and so is an organization admin on a plain install.
+- While a control plane is connected, a tenant's admin may rename its own organizations and add or delete child organizations in the console; statuses and top-level organizations stay the control plane's. A control plane's `PUT /control/orgs/{id}` keeps an organization's owner, creation time and origin.
+- The Organizations page shows each organization's real plan, inherited from its parent, instead of always Basic.
+- Organizations another replica saved are read again within 30 s, and at once when a token names one this replica does not know yet.
+
 ## [0.11.1] - 2026-12-23
 
 ### Changed

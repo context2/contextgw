@@ -17,6 +17,9 @@
 #       mode: auto  # auto | approval | deny
 #     console_link: false  # true lets `cx link` sign an admin in while SSO is on
 #     logout: provider  # provider also signs out at the provider | local
+#     tenants:  # off by default: a plain install is one root organization
+#       enabled: false  # true: a person's first sign-in makes their own workspace (organization u-...), they its admin
+#       plan: {id: free, name: Free, limits: {orgs: 3, spaces: 1}}  # the starter plan; left out, the built-in Free plan
 
 storage:  # DB_DSN takes precedence over dsn
   dsn: env:DB_DSN  # PostgreSQL with the pgvector extension: content, grants, versions, keyword search and the vectors

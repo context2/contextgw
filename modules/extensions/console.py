@@ -15,7 +15,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Header, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
@@ -24,7 +24,7 @@ from contextgw.api.openapi import problem
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import ORG_ID, Config, console_prefix
-from contextgw.core.model import ContextgwError, Principal
+from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as orgs
@@ -1020,23 +1020,54 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def modules(p: P):
         return console_modules(ctx, p)
 
+    def in_background(p, op: str, req, prefer: str | None, key: str | None):
+        """A module change now, or with Prefer: respond-async as a job the console polls (202)."""
+        from contextgw.tenancy.control import accepted, asynchronous, busy, job_key
+        from contextgw.tenancy.jobs import Busy
+
+        run = {"install": console_install, "update": console_update, "uninstall": console_uninstall}[op]
+        if not asynchronous(prefer):
+            return run(ctx, p, req)
+        _allowed(ctx, p, req.extra)  # refused now, not later in the job
+        body = req.model_dump(exclude_none=True)
+
+        def told(job: dict) -> None:
+            ctx._audit(request_id(), p, f"console_{op}_job", [], error=(job.get("error") or {}).get("code"),
+                       extra={"detail": f"{req.extra} job {job['job_id']} {job['state']}"})
+
+        try:
+            job = ctx.tenancy.jobs.start(op, req.extra, body.get("version"), job_key(key),
+                                         lambda: run(ctx, p, body), told)
+        except Busy as e:
+            return busy(e)
+        return accepted(job, f"/cx/v1/admin/console/modules/jobs/{job['job_id']}")
+
+    Prefer = Annotated[str | None, Header()]
+    Key = Annotated[str | None, Header(alias="Idempotency-Key")]
+
     @api.post("/modules/install")
-    def install(p: P, req: Install):
-        return console_install(ctx, p, req)
+    def install(p: P, req: Install, prefer: Prefer = None, key: Key = None):
+        return in_background(p, "install", req, prefer, key)
 
     @api.post("/modules/update")
-    def update(p: P, req: ModuleRef):
-        return console_update(ctx, p, req)
+    def update(p: P, req: ModuleRef, prefer: Prefer = None, key: Key = None):
+        return in_background(p, "update", req, prefer, key)
 
     @api.post("/modules/uninstall")
-    def uninstall(p: P, req: ModuleRef):
-        return console_uninstall(ctx, p, req)
+    def uninstall(p: P, req: ModuleRef, prefer: Prefer = None, key: Key = None):
+        return in_background(p, "uninstall", req, prefer, key)
+
+    @api.get("/modules/jobs/{job_id}")
+    def module_job(p: P, job_id: str):
+        ctx.require(p, "modules:manage")
+        return ctx.tenancy.jobs.get(job_id)
 
     @api.get("/orgs")
     def get_orgs(p: P, request: Request):
         out = orgs.console_orgs(ctx, p, {})
         chosen = request.headers.get("x-cx-org")  # the one a platform admin works inside is the current one
-        if out["platform"] and not out["managed"] and any(o["org_id"] == chosen for o in out["orgs"]):
+        plain = out["platform"] and not out["managed"] and any(o["org_id"] == chosen for o in out["orgs"])
+        if plain or (chosen and ctx.tenancy.switch(p, chosen)):  # or a tenant's admin, inside one of its own
             out["current"] = chosen
         return out
 
@@ -1051,6 +1082,18 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.delete("/orgs/{org_id}")
     def delete_org(p: P, org_id: str):
         return orgs.console_delete_org(ctx, p, {"org_id": org_id})
+
+    @api.get("/invites")
+    def invites(p: P):
+        return orgs.console_invites(ctx, p, {})
+
+    @api.post("/invites", status_code=201)
+    def invite(p: P, req: orgs.OrgInvite):
+        return orgs.console_invite(ctx, p, req)
+
+    @api.delete("/invites/{email}")
+    def revoke_invite(p: P, email: str):
+        return orgs.console_revoke_invite(ctx, p, {"email": email})
 
     @api.get("/connect")
     def connect(p: P):

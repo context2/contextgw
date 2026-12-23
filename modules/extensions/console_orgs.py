@@ -1,5 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Organizations in the console: a tree of them, each owning spaces, tokens and agents; a control plane's are fixed."""
+import time
+from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import StringConstraints
@@ -7,9 +10,13 @@ from pydantic import StringConstraints
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import ORG_ID, TENANCY_PLANS
 from contextgw.core.model import ROOT, ContextgwError, Org
+from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
 
+INVITE_DAYS = 14  # how long an invite waits for the person's first sign-in
+
 OrgId = Annotated[str, StringConstraints(pattern=ORG_ID)]
+Email = Annotated[str, StringConstraints(strip_whitespace=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
 
 
 class OrgSave(rq.Request):
@@ -25,20 +32,74 @@ class OrgRef(rq.Request):
     org_id: OrgId
 
 
+class OrgInvite(rq.Request):
+    email: Email
+    org_id: OrgId
+    role: Literal["developer", "member"] = "member"
+
+
+class InviteRef(rq.Request):
+    email: Email
+
+
 def _listed(ctx: Context, org: Org) -> dict:
     spaces = sum(s.org == org.org_id for s in ctx.cfg.spaces.values())
-    plan = org.plan or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # an organization is on Basic until it is on Pro
+    plan = ctx.tenancy.plan_of(org.org_id) or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # its own or inherited
     plan = {k: v for k, v in plan.items() if k != "models"}  # the models a plan names are the operator's
     return {**org.as_dict(), "plan": plan, "spaces": spaces, "declared": org.org_id in ctx.tenancy.declared,
             "children": sorted(o.org_id for o in ctx.cfg.orgs.values() if o.parent == org.org_id)}
 
 
-def _editable(ctx: Context, org_id: str) -> None:
-    """Refuse a change the console may not make: with a control plane, to anything; to what values.yaml declares."""
-    if ctx.tenancy.managed:
+def _tenant_admin(ctx: Context, p) -> bool:
+    """Whether the caller is bound to an organization of its own, not the platform: it may shape its own tenant."""
+    return p.org not in (None, ROOT) and ctx.tenancy.reach(p, True) is not None
+
+
+def _editable(ctx: Context, p, org_id: str) -> None:
+    """Refuse what values.yaml declares and, with a control plane, a change by anyone but a tenant's admin."""
+    if ctx.tenancy.managed and not _tenant_admin(ctx, p):
         raise ContextgwError("invalid_request", "organizations are managed by the control plane that is connected")
+    if org_id in ctx.tenancy.declared and not ctx.tenancy.managed:  # a tenant's admin learns it only once in reach
+        raise ContextgwError("invalid_request", f"organization '{org_id}' is declared in values.yaml")
+
+
+def _tenant_change(ctx: Context, org_id: str, change: str) -> None:
+    """With a control plane, a tenant's admin changes names, logos and children: never a status or a top one."""
+    if not ctx.tenancy.managed:
+        return
     if org_id in ctx.tenancy.declared:
         raise ContextgwError("invalid_request", f"organization '{org_id}' is declared in values.yaml")
+    if change == "status":
+        raise ContextgwError("invalid_request", "organizations are managed by the control plane that is connected")
+    org = ctx.cfg.orgs.get(org_id)
+    if change == "delete" and org is not None and org.parent is None:
+        raise ContextgwError("invalid_request", "a top-level organization is the control plane's to delete")
+
+
+def _tree(ctx: Context, inside: list[Org]) -> list[dict]:
+    """The organizations as a tree, each parent before its children, with how deep each one sits."""
+    ids, out = {o.org_id for o in inside}, []
+    kids: dict[str | None, list[Org]] = {}
+    for o in inside:
+        kids.setdefault(o.parent if o.parent in ids else None, []).append(o)
+
+    def walk(parent: str | None, depth: int) -> None:
+        for o in sorted(kids.get(parent, []), key=lambda x: (x.org_id != ROOT, (x.name or x.org_id).lower())):
+            out.append({**_listed(ctx, o), "depth": depth})
+            walk(o.org_id, depth + 1)
+
+    walk(None, 0)
+    return out
+
+
+def _limit(ctx: Context, p) -> dict:
+    """How many organizations the caller's tenant has, and how many its plan allows (none is no cap)."""
+    top = ctx.tenancy.tenant_of(ctx.tenancy.org_of(p))
+    if top is None:
+        return {"orgs": None, "used": 0}
+    plan = ctx.tenancy.plan_of(top)
+    return {"orgs": (plan.get("limits") or {}).get("orgs"), "used": ctx.tenancy.tenant_size(top),
+            "plan": plan.get("name") or plan.get("id")}
 
 
 @operation(rq.Empty)
@@ -50,7 +111,8 @@ def console_orgs(ctx: Context, p, req) -> dict:
     top = [o for o in inside if o.parent is None or o.parent not in {i.org_id for i in inside}]  # not the inner ones
     return {"orgs": [_listed(ctx, o) for o in top], "current": ctx.tenancy.org_of(p), "default": ctx.cfg.default_org,
             "managed": ctx.tenancy.managed, "control_plane": ctx.tenancy.connection.get("name"),
-            "platform": p.org in (None, ROOT)}
+            "platform": p.org in (None, ROOT), "tree": _tree(ctx, inside), "limit": _limit(ctx, p),
+            "editable": not ctx.tenancy.managed or _tenant_admin(ctx, p)}
 
 
 @operation(OrgRef)
@@ -66,35 +128,93 @@ def console_default_org(ctx: Context, p, req: OrgRef) -> dict:
 def console_save_org(ctx: Context, p, req: OrgSave) -> dict:
     """Create an organization, or change one: its name, description, parent, logo and whether it is suspended."""
     ctx.require_admin(p)
-    _editable(ctx, req.org_id)
-    reach = ctx.tenancy.reach(p, True)
+    _editable(ctx, p, req.org_id)
     existing = ctx.cfg.orgs.get(req.org_id)
+    reach = ctx.tenancy.reach(p, True)
     if existing and reach is not None and req.org_id not in reach:
         raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
+    _tenant_change(ctx, req.org_id, "status" if req.status != (existing.status if existing else "active") else "edit")
     if req.parent is not None:
         parent = req.parent
     elif existing:
         parent = existing.parent
     else:
         parent = None if reach is None else ctx.tenancy.org_of(p)  # a new one goes inside the caller's own
-    if reach is not None and (parent is None or parent not in reach):
+    moved = existing is None or parent != existing.parent  # a top organization keeps its place when renamed
+    if reach is not None and moved and (parent is None or parent not in reach):
         raise ContextgwError("forbidden", "an organization goes inside one you manage")
     if req.status != "active" and req.org_id == ctx.tenancy.org_of(p):
         raise ContextgwError("invalid_request", "you cannot suspend the organization you are signed in to")
-    ctx.tenancy.put(Org(req.org_id, req.name, req.description, parent, req.logo_url, req.status,
-                        plan=existing.plan if existing else {}))
-    return {"org_id": req.org_id, "created": existing is None}
+    if existing:
+        ctx.tenancy.put(replace(existing, name=req.name, description=req.description, parent=parent,
+                                logo_url=req.logo_url, status=req.status))
+        return {"org_id": req.org_id, "created": False}
+    if parent is not None and (top := ctx.tenancy.tenant_of(parent)):
+        ctx.tenancy.within(p, "orgs", lambda: ctx.tenancy.tenant_size(top), org_id=top)
+    ctx.tenancy.put(Org(req.org_id, req.name, req.description, parent, req.logo_url, req.status, origin="console",
+                        created_at=datetime.now(UTC).isoformat(timespec="seconds")))
+    return {"org_id": req.org_id, "created": True}
 
 
 @operation(OrgRef)
 def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     """Delete an organization with no spaces and no children."""
     ctx.require_admin(p)
-    _editable(ctx, req.org_id)
+    _editable(ctx, p, req.org_id)
     reach = ctx.tenancy.reach(p, True)
     if reach is not None and req.org_id not in reach:
         raise ContextgwError("not_found", f"organization '{req.org_id}' not found")
+    _tenant_change(ctx, req.org_id, "delete")
     if req.org_id == ctx.tenancy.org_of(p):
         raise ContextgwError("invalid_request", "you cannot delete the organization you are signed in to")
     ctx.tenancy.remove(req.org_id, sum(s.org == req.org_id for s in ctx.cfg.spaces.values()))
     return {"org_id": req.org_id, "deleted": True}
+
+
+def _invitable(ctx: Context, p, org_id: str) -> None:
+    ctx.require_admin(p)
+    reach = ctx.tenancy.reach(p, True)
+    if org_id not in ctx.cfg.orgs or (reach is not None and org_id not in reach):
+        raise ContextgwError("not_found", f"organization '{org_id}' not found")
+
+
+def _reached_invites(ctx: Context, p) -> dict[str, dict]:
+    reach = ctx.tenancy.reach(p, True)
+    return {email: i for email, i in table(ctx.cfg, "invites").all().items()
+            if reach is None or i.get("org") in reach}
+
+
+@operation(OrgInvite)
+def console_invite(ctx: Context, p, req: OrgInvite) -> dict:
+    """Invite a person into an organization: at their first sign-in they join it with this role."""
+    ctx.require_admin(p)
+    _invitable(ctx, p, req.org_id)
+    email, now = req.email.lower(), int(time.time())
+    held = table(ctx.cfg, "invites").get(email)
+    reach = ctx.tenancy.reach(p, True)
+    if held and held.get("expires_at", 0) > now and reach is not None and held.get("org") not in reach:
+        raise ContextgwError("invalid_request", "this person has an invite already")  # never another tenant's
+    entry = {"org": req.org_id, "role": req.role, "invited_by": p.agent, "created_at": now,
+             "expires_at": now + INVITE_DAYS * 86400}
+    table(ctx.cfg, "invites").put(email, entry)
+    return {"email": email, **entry}
+
+
+@operation(rq.Empty)
+def console_invites(ctx: Context, p, req) -> dict:
+    """The invites of the organizations the caller manages that are still waiting, newest first."""
+    ctx.require_admin(p)
+    now = time.time()
+    waiting = [{"email": e, **i} for e, i in _reached_invites(ctx, p).items() if i.get("expires_at", 0) > now]
+    return {"invites": sorted(waiting, key=lambda i: i.get("created_at", 0), reverse=True)}
+
+
+@operation(InviteRef)
+def console_revoke_invite(ctx: Context, p, req: InviteRef) -> dict:
+    """Withdraw an invite to an organization the caller manages."""
+    ctx.require_admin(p)
+    email = req.email.lower()
+    if email not in _reached_invites(ctx, p):
+        raise ContextgwError("not_found", "no such invite")
+    table(ctx.cfg, "invites").take(email)
+    return {"email": email, "revoked": True}

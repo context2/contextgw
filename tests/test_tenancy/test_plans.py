@@ -224,3 +224,13 @@ def test_the_default_organization_is_chosen_by_a_platform_admin_and_kept(tctx):
     refused(orgs.console_default_org, "invalid_request", tctx, PLAIN_ADMIN, {"org_id": "acme-eu"})
     refused(orgs.console_default_org, "invalid_request", tctx, PLAIN_ADMIN, {"org_id": "nowhere"})
     refused(orgs.console_default_org, "forbidden", tctx, ACME_ADMIN, {"org_id": "acme"})
+
+
+def test_a_plan_may_cap_the_organizations_of_a_tenant():
+    from contextgw.tenancy.control import plan_checked
+
+    assert plan_checked({"id": "basic", "limits": {"orgs": 3}})["limits"] == {"orgs": 3}
+    assert plan_checked({"id": "free"})["name"] == "Free"
+    with pytest.raises(ContextgwError) as e:
+        plan_checked({"id": "basic", "limits": {"orgs": -1}})
+    assert e.value.code == "invalid_request"

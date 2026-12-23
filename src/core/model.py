@@ -50,11 +50,14 @@ class Org:
     status: str = "active"  # active | suspended: a suspended organization refuses every call and keeps its data
     managed: bool = False  # declared by a control plane, so the console cannot edit or delete it
     plan: dict = field(default_factory=dict)  # what a control plane lets it use: id, name, limits, features, models
+    owner: str = ""  # the person whose sign-in made this tenant's top organization: their users-table key
+    created_at: str = ""  # when it was made, ISO 8601 UTC; empty for one made before this was kept
+    origin: str = ""  # signup | console | control | config: what made it
 
     def as_dict(self) -> dict:
         return {"org_id": self.org_id, "name": self.name or self.org_id, "description": self.description,
                 "parent": self.parent, "logo_url": self.logo_url, "status": self.status, "managed": self.managed,
-                "plan": self.plan}
+                "plan": self.plan, "owner": self.owner, "created_at": self.created_at, "origin": self.origin}
 
 
 def lineage(orgs: dict[str, Org], org_id: str) -> list[str] | None:

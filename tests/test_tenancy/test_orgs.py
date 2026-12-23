@@ -155,3 +155,84 @@ def test_what_spans_every_organization_is_not_an_organization_admins(tctx):
         with pytest.raises(ContextgwError) as e:
             getattr(tctx, operation)(ACME_ADMIN, {})
         assert e.value.code == "forbidden"
+
+
+def test_an_organization_saved_before_owners_were_kept_still_loads(tcfg):
+    from dataclasses import replace
+
+    from contextgw.tenancy.store import open_keys
+    open_keys(tcfg).put("ORGS", {"old": {"org_id": "old", "name": "Old", "parent": None, "status": "active"}})
+    ctx = context(replace(tcfg))
+    old = ctx.cfg.orgs["old"]
+    assert (old.owner, old.created_at, old.origin) == ("", "", "")
+    assert {"owner", "created_at", "origin"} <= set(old.as_dict())
+
+
+def tenant(connected, uid: str = "u_" + "a" * 24, email: str = "ada@example.com"):
+    """A tenant a person's sign-in made, with the control plane's plan, and its owner's admin token principal."""
+    from contextgw.tenancy.control import plan_checked
+    top = connected.tenancy.create_tenant(uid, {"email": email}, plan_checked(
+        {"id": "basic", "limits": {"orgs": 3}}))
+    return top.org_id, person(email, top.org_id, "admin")
+
+
+def test_a_tenant_admin_shapes_its_own_tenant_while_a_control_plane_manages_the_gateway(connected):
+    from contextgw.extensions import console_orgs as orgs
+    top, owner = tenant(connected)
+    assert orgs.console_orgs(connected, owner, {})["editable"] is True
+    assert orgs.console_save_org(connected, owner, {"org_id": top, "name": "Ada Labs"})["created"] is False
+    assert connected.cfg.orgs[top].name == "Ada Labs" and connected.cfg.orgs[top].owner  # the owner is kept
+    for n in (1, 2):
+        assert orgs.console_save_org(connected, owner, {"org_id": f"ada-{n}", "name": f"Team {n}"})["created"]
+    with pytest.raises(ContextgwError) as e:
+        orgs.console_save_org(connected, owner, {"org_id": "ada-3", "name": "Team 3"})
+    assert e.value.code == "quota_exceeded" and e.value.status == 429
+    for call, body, code in (
+            (orgs.console_save_org, {"org_id": "ada-1", "name": "Team 1", "status": "suspended"}, "invalid_request"),
+            (orgs.console_save_org, {"org_id": "new-top", "name": "Top", "parent": "root"}, "forbidden"),
+            (orgs.console_save_org, {"org_id": "acme", "name": "Taken"}, "not_found"),
+            (orgs.console_delete_org, {"org_id": "acme"}, "not_found"),
+            (orgs.console_delete_org, {"org_id": "globex"}, "not_found")):
+        with pytest.raises(ContextgwError) as e:
+            call(connected, owner, body)
+        assert e.value.code == code, body
+    assert connected.cfg.orgs["acme"].name == "Acme"
+    assert orgs.console_delete_org(connected, owner, {"org_id": "ada-2"})["deleted"]
+
+
+def test_a_platform_admin_still_cannot_edit_organizations_while_managed(connected):
+    from contextgw.extensions import console_orgs as orgs
+    assert orgs.console_orgs(connected, PLAIN_ADMIN, {})["editable"] is False
+    with pytest.raises(ContextgwError) as e:
+        orgs.console_save_org(connected, PLAIN_ADMIN, {"org_id": "acme", "name": "Renamed"})
+    assert e.value.code == "invalid_request" and "control plane" in e.value.message
+
+
+def test_an_unmanaged_install_edits_organizations_as_before(tctx):
+    from contextgw.extensions import console_orgs as orgs
+    listed = orgs.console_orgs(tctx, PLAIN_ADMIN, {})
+    assert listed["editable"] is True and listed["limit"] == {"orgs": None, "used": 1, "plan": None}
+    assert orgs.console_save_org(tctx, PLAIN_ADMIN, {"org_id": "initech", "name": "Initech"})["created"]
+    assert tctx.cfg.orgs["initech"].parent is None  # a plain install's admin still makes top-level ones
+    assert orgs.console_save_org(tctx, ACME_ADMIN, {"org_id": "acme-us", "name": "US"})["created"]
+    assert orgs.console_save_org(tctx, ACME_ADMIN, {"org_id": "acme-us", "name": "US", "status": "suspended"})
+    assert tctx.cfg.orgs["acme-us"].status == "suspended"
+
+
+def test_an_invite_round_trips_and_stays_inside_the_tenant(connected):
+    from contextgw.extensions import console_orgs as orgs
+    top, owner = tenant(connected)
+    made = orgs.console_invite(connected, owner, {"email": "Linus@Example.com", "org_id": top, "role": "developer"})
+    assert made["email"] == "linus@example.com" and made["org"] == top and made["expires_at"] > made["created_at"]
+    assert [i["email"] for i in orgs.console_invites(connected, owner, {})["invites"]] == ["linus@example.com"]
+    assert orgs.console_invites(connected, ACME_ADMIN, {})["invites"] == []  # another tenant sees none of it
+    for call, body in ((orgs.console_invite, {"email": "x@example.com", "org_id": top}),
+                       (orgs.console_revoke_invite, {"email": "linus@example.com"})):
+        with pytest.raises(ContextgwError) as e:
+            call(connected, ACME_ADMIN, body)
+        assert e.value.code == "not_found"
+    with pytest.raises(ContextgwError) as e:
+        orgs.console_invite(connected, owner, {"email": "linus@example.com", "org_id": top, "role": "admin"})
+    assert e.value.code == "invalid_request"  # an invite never makes another admin
+    assert orgs.console_revoke_invite(connected, owner, {"email": "linus@example.com"})["revoked"]
+    assert orgs.console_invites(connected, owner, {})["invites"] == []
