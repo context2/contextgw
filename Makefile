@@ -60,8 +60,8 @@ smoke:  ## a gateway stack end to end: make smoke GATEWAY=kong
 console:  ## build the web console into console/dist; serve it with console.enabled in values.yaml
 	cd console && pnpm install --frozen-lockfile && pnpm build
 
-console-lint:  ## the console's type check, oxlint and stylelint
-	cd console && pnpm exec tsc --noEmit && pnpm exec oxlint src && pnpm exec stylelint "src/**/*.css"
+console-lint:  ## the console's type check, oxlint, stylelint and the sign-in page tests
+	cd console && pnpm exec tsc --noEmit && pnpm exec oxlint src && pnpm exec stylelint "src/**/*.css" && pnpm test
 
 console-smoke: $(STAMP)  ## every console page, desktop and phone, light and dark, in demo mode, also as a tenant: errors, overflow and accessibility
 	$(BIN)/playwright install $(PWFLAGS) chromium
