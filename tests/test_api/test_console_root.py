@@ -166,3 +166,11 @@ def test_the_real_build_resolves_its_script_and_assets_under_either_base(cfg, ba
             assert ref.startswith(f"{prefix}/"), ref
             got = c.get(ref)
             assert got.status_code == 200 and "<!doctype" not in got.text[:20].lower(), ref
+
+
+@pytest.mark.parametrize("base", ["/console", "/"])
+def test_the_sign_in_pages_under_gate_are_the_console_with_its_policy(cfg, dist, base):
+    with app_for(replace(cfg, console_base=base), dist) as c:
+        page = c.get("/gate/signin", params={"authId": "a", "executionId": "e"})
+        assert page.status_code == 200 and "Context Gateway console" in page.text
+        assert "frame-ancestors 'none'" in page.headers["content-security-policy"]

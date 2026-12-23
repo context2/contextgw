@@ -565,3 +565,18 @@ def test_me_has_billing_url_for_the_owner_once_a_control_plane_connects(cfg, dis
         c.post("/cx/v1/console/switch", headers=MARK, json={"org_id": "carol-team"})
         member = c.get("/cx/v1/console/me").json()
         assert member["org"] == "carol-team" and member["billing_url"] is None  # a member never manages billing
+
+
+def test_a_member_leaves_on_their_own_and_cannot_remove_others(cfg, dist, spec, provider):
+    with client(cfg, dist, {**spec, "tenants": TENANTS}) as c:
+        invite_dan(c, provider, role="member")
+        sign_in(c, provider, **DAN)
+        c.post("/cx/v1/console/invitations/accept", headers=MARK, json={"org_id": "carol-team"})
+        me = c.get("/cx/v1/console/me").json()
+        detail = c.get("/cx/v1/admin/console/orgs/carol-team", headers=MARK)
+        assert detail.status_code == 404  # his own organization's admin, not this one's
+        left = c.delete(f"/cx/v1/admin/console/orgs/carol-team/members/{me['uid']}", headers=MARK)
+        assert left.status_code == 200 and left.json()["removed"] is True
+        assert [m["org_id"] for m in c.get("/cx/v1/console/me").json()["memberships"]] == [me["home"]]
+        mine = c.get(f"/cx/v1/admin/console/orgs/{me['home']}", headers=MARK).json()
+        assert mine["main"] is True and mine["plan"]["id"] == "free" and mine["billing"] == {"status": "none"}

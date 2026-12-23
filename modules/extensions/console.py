@@ -538,7 +538,8 @@ def console_tokens(ctx: Context, p, req) -> dict:
     if not local_keys(ctx.cfg):
         return {"managed": False, "tokens": []}
     now = time.time()
-    listed = [{"id": jti, **{k: v for k, v in entry.items() if k not in ("hash", "org")},
+    plane = lambda v: isinstance(v, str) and v.startswith("control:")  # noqa: E731
+    listed = [{"id": jti, **{k: (None if plane(v) else v) for k, v in entry.items() if k not in ("hash", "org")},
                "status": "revoked" if entry["revoked_at"] else "expired" if entry["expires_at"] <= now else "active"}
               for jti, entry in identity.tokens(_issued(ctx)).items()
               if entry.get("kind") != "session" and ctx.reaches(p, entry.get("org"))]
@@ -890,7 +891,8 @@ class SecurityHeaders:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope["path"]
-        console = (path == self.prefix or path.startswith(f"{self.prefix}/")) if self.prefix else not sso.reserved(path)
+        console = (path == self.prefix or path.startswith((f"{self.prefix}/", "/gate/"))) if self.prefix \
+            else not sso.reserved(path)
         forwarded = dict(scope["headers"]).get(b"x-forwarded-proto", b"")
         https = scope.get("scheme") == "https" or forwarded.split(b",")[0].strip() == b"https"
 
@@ -1322,6 +1324,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         seen = {a["agent"] for a in out["agents"]}
         working = [e for e in _all_working(ctx, p) if e.get("kind") not in PERSON_KINDS]
         issued = {e.get("subject") or e.get("agent") for e in working} - seen - {None}
+        issued = {a for a in issued if not a.startswith("control:")}  # the control plane is not an agent here
         if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
             issued &= runtime.owned_agents(ctx, p)
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
@@ -1437,6 +1440,10 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
 
         app.mount(f"{prefix}/assets", Immutable(directory=dist / "assets", check_dir=False), name="console-assets")
         root = dist.resolve()
+
+        @app.get("/gate/{path:path}", include_in_schema=False)
+        def gate_page(path: str):  # the sign-in pages the identity provider sends people to, served by the console
+            return page(root, prefix)
 
         @app.get(f"{prefix}/{{path:path}}", include_in_schema=False)
         def console_page(path: str):  # real files as they are; every other path is a console route, so it gets the app

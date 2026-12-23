@@ -9,7 +9,6 @@ from contextgw.core.model import ContextgwError
 from contextgw.guardrails import identity
 from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
-from contextgw.tenancy.service import invite_key, verified_email
 
 MEMBER_ROLES = ("admin", "developer", "member")
 
@@ -18,9 +17,56 @@ def member_key(org_id: str, uid: str) -> str:
     return f"{org_id}|{uid}"
 
 
-def invites(ctx: Context) -> dict[str, dict]:
-    return ctx.tenancy.invites()
+def invite_key(email: str, org_id: str) -> str:
+    return f"{email.lower()}|{org_id}"
 
+
+def verified_email(record: dict | None) -> str | None:
+    """A person's email only when the provider vouched for it at their last sign-in."""
+    email = (record or {}).get("email")
+    return email.lower() if email and (record or {}).get("subject") == email else None
+
+
+def memberships(ctx: Context, uid: str, members: dict[str, dict] | None = None) -> list[dict]:
+    """Where a person may work: every organization of their own tenant, then each one they joined."""
+    out: list[dict] = []
+    if home := ctx.tenancy.home_of(uid):
+        for oid in [home, *sorted(ctx.tenancy.descendants(home))]:
+            org = ctx.cfg.orgs[oid]
+            out.append({"org_id": oid, "tenant": home, "name": org.name or oid, "relation": "owner",
+                        "role": "admin", "joined_at": org.created_at or None})
+    held = {m["org_id"] for m in out}
+    rows = members if members is not None else table(ctx.cfg, "members").all()
+    for row in sorted(rows.values(), key=lambda r: str(r.get("joined_at") or "")):
+        oid = row.get("org")
+        if row.get("uid") != uid or oid in held or oid not in ctx.cfg.orgs or not (top := ctx.tenancy.tenant_of(oid)):
+            continue
+        held.add(oid)
+        out.append({"org_id": oid, "tenant": top, "name": ctx.cfg.orgs[oid].name or oid, "relation": "member",
+                    "role": row.get("role") or "member", "joined_at": row.get("joined_at")})
+    return out
+
+def invites(ctx: Context) -> dict[str, dict]:
+    """Every invite by `email|org`; one saved before 0.13 under the email alone reads as the same key."""
+    out: dict[str, dict] = {}
+    for key, entry in table(ctx.cfg, "invites").all().items():
+        email, _, org = key.rpartition("|") if "|" in key else (key, "", entry.get("org") or "")
+        if org:
+            out[invite_key(email, org)] = {**entry, "email": email.lower(), "org": org, "key": key}
+    return out
+
+def invitations_for(ctx: Context, email: str | None) -> list[dict]:
+    """The invites still waiting for this email, with the organizations and tenants they name."""
+    out = []
+    for entry in invites(ctx).values() if email else ():
+        org = ctx.cfg.orgs.get(entry["org"])
+        if entry["email"] != email or entry.get("expires_at", 0) <= time.time() or org is None:
+            continue
+        top = ctx.tenancy.tenant_of(org.org_id)
+        out.append({"org_id": org.org_id, "name": org.name or org.org_id, "tenant": top,
+                    "tenant_name": (ctx.cfg.orgs[top].name or top) if top else None, "role": entry.get("role"),
+                    "invited_by": entry.get("invited_by"), "expires_at": entry.get("expires_at")})
+    return sorted(out, key=lambda i: i["org_id"])
 
 def rewrite_legacy(ctx: Context, email: str) -> None:
     """Move an invite kept under the email alone to its `email|org` key, the next time that email is written."""
@@ -103,7 +149,7 @@ def backfill(ctx: Context) -> int:
 
 def invitations(ctx: Context, record: dict | None) -> list[dict]:
     """The invites waiting for a person's verified email, with the organizations they name."""
-    return ctx.tenancy.invitations(verified_email(record))
+    return invitations_for(ctx, verified_email(record))
 
 
 def accept(ctx: Context, uid: str, record: dict | None, org_id: str) -> dict:

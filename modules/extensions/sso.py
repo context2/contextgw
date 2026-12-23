@@ -275,7 +275,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if record.get("org"):
             ctx.tenancy.refresh(record["org"])
         top = ctx.tenancy.create_tenant(uid, record, tenancy["plan"])  # the same one at every sign-in
-        held = {m["org_id"]: m for m in ctx.tenancy.memberships(uid)}
+        held = {m["org_id"]: m for m in members.memberships(ctx, uid)}
         current = held.get(record.get("org") or "") or held[top.org_id]
         record.update(org=current["org_id"], org_role=current["role"], role=current["role"], tenant_owner=True,
                       home=top.org_id)
@@ -472,7 +472,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         p, entry = found
         uid = entry.get("user")
         record = users.get(uid) if uid else None
-        held = ctx.tenancy.memberships(uid) if uid and tenancy else []
+        held = members.memberships(ctx, uid) if uid and tenancy else []
         renewed = None
         if held and p.org and p.org not in {m["org_id"] for m in held}:  # removed from it, or it is gone
             back = held[0]
@@ -480,7 +480,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             users.update(uid, org=back["org_id"], org_role=back["role"])
             p = identity.authenticate(f"Bearer {renewed[0]}", cfg)
             entry = identity.registry(cfg).get(p.token)
-        body = {"sub": p.agent, "email": entry.get("email"), "name": entry.get("name"),
+        body = {"sub": p.agent, "uid": uid, "email": entry.get("email"), "name": entry.get("name"),
                 "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token, "org": p.org,
                 "permissions": sorted(x for x in roles_.permissions(p.role) if identity.has(p, x)),
                 "expires_at": entry["expires_at"], "sso": bool(spec),
@@ -510,7 +510,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if isinstance(got, JSONResponse):
             return got
         p, entry, uid, _ = got
-        chosen = next((m for m in ctx.tenancy.memberships(uid) if m["org_id"] == req.org_id), None) \
+        chosen = next((m for m in members.memberships(ctx, uid) if m["org_id"] == req.org_id), None) \
             if tenancy else None
         if chosen is None:
             audit("sso_switch", p.agent, "forbidden")

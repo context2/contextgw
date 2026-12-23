@@ -58,7 +58,7 @@ def _listed(ctx: Context, org: Org) -> dict:
     spaces = sum(s.org == org.org_id for s in ctx.cfg.spaces.values())
     plan = ctx.tenancy.plan_of(org.org_id) or {"id": "basic", "name": TENANCY_PLANS["basic"]}  # own, else a parent's
     plan = {k: v for k, v in plan.items() if k != "models"}  # the models a plan names are the operator's
-    return {**org.as_dict(), "plan": plan, "spaces": spaces, "documents": ctx.documents_of(org.org_id),
+    return {**org.as_dict(), "plan": plan, "spaces": spaces, "document_count": ctx.documents_of(org.org_id),
             "declared": org.org_id in ctx.tenancy.declared,
             "children": sorted(o.org_id for o in ctx.cfg.orgs.values() if o.parent == org.org_id)}
 

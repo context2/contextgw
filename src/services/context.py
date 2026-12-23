@@ -123,7 +123,7 @@ def _by_score(hits: Hits) -> Hits:
 def _audited_items(out: dict) -> list[dict]:
     """What an audit record lists spaces and documents from: the first non-empty collection, else the response."""
     for key in ("results", "spaces", "tables", "sources"):
-        if out.get(key) and isinstance(out[key][0], dict):  # a list of ids is a setting, not records
+        if isinstance(out.get(key), list) and out[key] and isinstance(out[key][0], dict):  # ids are a setting
             return out[key]
     return [out]
 
@@ -708,8 +708,9 @@ class Context:
         reach = self.tenancy.reach(p, is_admin(p))
 
         def matches(record: dict) -> bool:
-            if reach is not None and record.get("org", self.cfg.default_org) not in reach:
-                return False  # an organization's admin reads its own records, never another's
+            if reach is not None and (record.get("org", self.cfg.default_org) not in reach
+                                      or str(record.get("agent")).startswith("control:")):
+                return False  # an organization's admin reads its own records, never another's or the plane's
             when = datetime.fromisoformat(record["ts"])
             if (req.since and when < req.since) or (req.until and when > req.until):
                 return False

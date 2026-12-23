@@ -53,33 +53,33 @@ def test_linus_accepts_and_works_in_research_while_keeping_his_own_tenant(people
     ctx, top, owner = people
     orgs.console_invite(ctx, owner, {"email": "linus@example.com", "org_id": "research", "role": "developer"})
     linus = table(ctx.cfg, "users").get(LINUS)
-    [waiting] = ctx.tenancy.invitations("linus@example.com")
+    [waiting] = members.invitations_for(ctx, "linus@example.com")
     assert waiting["org_id"] == "research" and waiting["tenant"] == top
     row = members.accept(ctx, LINUS, linus, "research")
     assert members.accept(ctx, LINUS, linus, "research") == row  # twice is once
-    held = ctx.tenancy.memberships(LINUS)
+    held = members.memberships(ctx, LINUS)
     assert [(m["org_id"], m["relation"], m["role"]) for m in held] == [
         (ctx.tenancy.home_of(LINUS), "owner", "admin"), ("research", "member", "developer")]
     assert ctx.cfg.orgs[ctx.tenancy.home_of(LINUS)].owner == LINUS  # his own tenant is intact
-    assert [m["org_id"] for m in ctx.tenancy.memberships(ADA)] == [top, "research"]
+    assert [m["org_id"] for m in members.memberships(ctx, ADA)] == [top, "research"]
 
 
 def test_several_organizations_may_invite_the_same_person(people):
     ctx, top, owner = people
     for org in ("research", top):
         orgs.console_invite(ctx, owner, {"email": "linus@example.com", "org_id": org})
-    assert {i["org_id"] for i in ctx.tenancy.invitations("linus@example.com")} == {"research", top}
+    assert {i["org_id"] for i in members.invitations_for(ctx, "linus@example.com")} == {"research", top}
     with pytest.raises(ContextgwError) as e:
         orgs.console_invite(ctx, owner, {"email": "linus@example.com", "org_id": "research"})
     assert e.value.code == "conflict"
     orgs.console_revoke_invite(ctx, owner, {"email": "linus@example.com", "org_id": "research"})
-    assert [i["org_id"] for i in ctx.tenancy.invitations("linus@example.com")] == [top]
+    assert [i["org_id"] for i in members.invitations_for(ctx, "linus@example.com")] == [top]
 
 
 def test_an_invite_is_seen_only_by_the_email_it_names(people):
     ctx, _, owner = people
     orgs.console_invite(ctx, owner, {"email": "linus@example.com", "org_id": "research"})
-    assert ctx.tenancy.invitations("bob@example.com") == []
+    assert members.invitations_for(ctx, "bob@example.com") == []
     bob = table(ctx.cfg, "users").get(BOB)
     with pytest.raises(ContextgwError) as e:
         members.accept(ctx, BOB, bob, "research")
@@ -125,7 +125,7 @@ def test_removing_a_member_ends_their_sessions_in_that_organization(people):
     assert members.console_remove_member(ctx, owner, {"org_id": "research", "uid": LINUS})["removed"]
     assert reg.get(inside)["revoked_at"]
     assert table(ctx.cfg, "users").get(LINUS)["org"] == ctx.tenancy.home_of(LINUS)
-    assert [m["org_id"] for m in ctx.tenancy.memberships(LINUS)] == [ctx.tenancy.home_of(LINUS)]
+    assert [m["org_id"] for m in members.memberships(ctx, LINUS)] == [ctx.tenancy.home_of(LINUS)]
 
 
 def test_people_an_invite_placed_before_memberships_keep_their_organization(people):
@@ -141,7 +141,7 @@ def test_an_invite_kept_under_the_email_alone_still_reads_and_moves_on_the_next_
     ctx, top, owner = people
     table(ctx.cfg, "invites").put("linus@example.com", {"org": "research", "role": "member",
                                                         "expires_at": time.time() + 60})
-    assert [i["org_id"] for i in ctx.tenancy.invitations("linus@example.com")] == ["research"]
+    assert [i["org_id"] for i in members.invitations_for(ctx, "linus@example.com")] == ["research"]
     orgs.console_invite(ctx, owner, {"email": "linus@example.com", "org_id": top})
     assert set(table(ctx.cfg, "invites").all()) == {"linus@example.com|research", f"linus@example.com|{top}"}
 
@@ -227,3 +227,18 @@ def test_a_childs_plan_is_its_own_even_when_the_parents_changes(connected):
     orgs.console_save_org(connected, owner, {"org_id": "ada-team", "name": "Team"})
     connected.tenancy.put(Org(top.org_id, top.name, plan=plan_checked({"id": "basic"}), owner=ADA))
     assert connected.tenancy.plan_of("ada-team")["id"] == "free"
+
+
+def test_a_tenant_never_sees_the_control_planes_own_identity(plane, tcfg):
+    from .conftest import agent_headers
+    plane.post(f"{BASE}/connect", json={"name": "plane"})
+    plane.put(f"{BASE}/orgs/acme", json={"name": "Acme", "plan": {"id": "pro"}})
+    plane.post(f"{BASE}/orgs/acme/tokens", json={"subject": "acme-bot", "role": "admin"})
+    plane.delete(f"{BASE}/orgs/acme-eu", params={"purge": False})
+    admin = agent_headers(tcfg, "acme-admin", "acme", role="admin")
+    plane.post("/cx/v1/search", json={"query": "onboarding"}, headers=admin)
+    for path in ("/cx/v1/admin/console/agents", "/cx/v1/admin/audit?limit=500", "/cx/v1/admin/console/orgs/acme",
+                 "/cx/v1/admin/console/orgs", "/cx/v1/admin/console/tokens"):
+        shown = plane.get(path, headers=admin)
+        assert shown.status_code == 200, (path, shown.text)
+        assert "control:" not in shown.text, path

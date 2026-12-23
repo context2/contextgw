@@ -204,7 +204,7 @@ def _seen_agents(ctx: Context, p, limit: int = 5000) -> set[str]:
     agents = set()
     for record in islice(audit_log.newest(ctx.cfg.audit), limit):
         agent = record.get("agent")
-        if agent and ctx.reaches(p, record.get("org")):
+        if agent and not agent.startswith("control:") and ctx.reaches(p, record.get("org")):  # never the plane
             agents.add(agent)
     return agents
 
