@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-23
+
 ### Changed
 
 - The container image is `ghcr.io/context2/cxt2/gateway` (it was `ghcr.io/context2/contextgw`). The old name keeps its existing tags and gets no new ones. Update `docker pull`, Kubernetes and containerd references.
@@ -1349,7 +1351,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/context2/contextgw/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/context2/contextgw/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/context2/contextgw/compare/v0.9.5...v0.10.0
 [0.9.3]: https://github.com/context2/contextgw/compare/v0.9.2...v0.9.3
