@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
 ### Added
 
 - `console.base` sets the path the console is served under: `/console` by default, unchanged, or `/` to serve the same build at the root of the host (`/`, `/login`, `/callback`, `/authorize`, `/device`, `/assets/...`). Sign-in redirects, the default SSO redirect URI (`{origin}{base}/callback`, register it at the provider), the login cookie's path, OAuth consent and device URLs follow it. The page learns its base when served, so one build works under either. At the root, an old `/console/...` address redirects to the same page without the prefix, and an unknown path under `/cx/`, `/.well-known/`, `/mcp`, `/a2a`, `/oauth/` or `/v1/` is still a JSON 404.
@@ -1343,7 +1345,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/context2/contextgw/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/context2/contextgw/compare/v0.9.5...v0.10.0
 [0.9.3]: https://github.com/context2/contextgw/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/context2/contextgw/compare/v0.9.1...v0.9.2
