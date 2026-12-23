@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-23
+
 ### Changed
 
 - A tenant is the account, not an organization. A person's first sign-in makes a hidden root (`u-` and 12 hex characters) that holds their organizations and nothing else: it is never listed, chosen, counted or billed, and a session bound to it can do nothing but create the first organization. The console opens on onboarding until the person has an organization, and again after they delete their last one. `POST /cx/v1/console/onboarding` with a name makes that first organization on the starter plan (Basic, id `free`) and moves the session into it; later a name renames the current one. `GET /cx/v1/console/me` no longer names the root: `tenant` is `{owner, onboarded, limit_orgs, orgs, needs_org}`, `memberships` lists only organizations, `home` is the person's first own organization and `org` is null while they have none.
@@ -1415,7 +1417,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.3...HEAD
+[0.13.3]: https://github.com/context2/contextgw/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/context2/contextgw/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/context2/contextgw/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/context2/contextgw/compare/v0.12.0...v0.13.0
