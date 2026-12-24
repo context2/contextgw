@@ -12,7 +12,12 @@ export interface PlaygroundInfo {
   llm: { configured: boolean; model: string; models: string[]; error: string | null };
 }
 interface Ran { agent: string; user: string | null; groups: string[]; scopes: string[]; admin: boolean; self: boolean }
-export interface SearchRun { results: Result[]; as: Ran; ms: number }
+export interface Insights {
+  available: boolean; title: string; message?: string; held_back?: number;
+  routing?: { space: string; name: string; fit: string; reason: string; searched: boolean }[];
+  decisions?: { policy: string; confidence: 'High' | 'Medium' | 'Low'; summary: string }[];
+}
+export interface SearchRun { results: Result[]; as: Ran; ms: number; insights?: Insights }
 interface Usage { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
 export interface AskReply {
   answer: string; model: string; flags: string[]; sources: Result[]; prompt: { role: string; content: unknown }[];

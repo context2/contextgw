@@ -179,6 +179,30 @@ const playgroundResults = (q: string, agent: string | null, top: number) => {
   return RESULTS(q).filter((r) => readable.some((s) => s.space_id === r.space_id)).slice(0, top);
 };
 
+// What the playground explains under a search: where it went and why, each check, and what access rules held back
+const playgroundInsights = (q: string, agent: string | null, found: { space_id: string }[]) => {
+  const groups = AGENTS.find((a) => a.agent === agent)?.groups;
+  const readable = SPACES.filter((s) => !groups || s.read.includes('*') || s.read.some((g) => g === `agent:${agent}` || groups.some((x) => g === `group:${x}`)));
+  const asked = q.toLowerCase().split(/\W+/).filter((w) => w.length > 3);
+  const routing = readable.slice(0, 3).map((s, i) => {
+    const shared = asked.filter((w) => `${s.name} ${s.description}`.toLowerCase().includes(w)).slice(0, 3);
+    return { space: s.space_id, name: s.name, fit: i === 0 ? 'High' : 'Medium', searched: found.some((r) => r.space_id === s.space_id),
+      reason: shared.length ? `Its description mentions ${shared.join(', ')}.` : i === 0 ? 'It holds the closest passages for this question.' : 'It is the nearest match among the spaces you can read.' };
+  });
+  return {
+    available: true, title: 'Insights', routing,
+    decisions: [
+      { policy: 'Where to search', confidence: 'High', summary: routing[0] ? `Best fit is ${routing[0].name}.` : 'No space clearly fits this question.' },
+      ...(found.length ? [
+        { policy: 'Passage relevance', confidence: 'Medium', summary: `${Math.max(1, found.length - 1)} of ${found.length} passages answer the question directly. ${found.length > 1 ? '1 looks unrelated.' : ''}`.trim() },
+        { policy: 'Enough evidence', confidence: 'High', summary: 'The passages hold enough to answer.' },
+      ] : []),
+      { policy: 'Request safety', confidence: 'High', summary: 'Nothing unusual here.' },
+    ],
+    held_back: groups ? SPACES.length - readable.length : 0,
+  };
+};
+
 const POLICY_BASE: Record<string, { threshold: number; fallback: string; minimum_score: number; enabled: boolean }> = {
   context_routing: { threshold: 0.85, fallback: 'manual_selection', minimum_score: 0.25, enabled: true },
   document_classification: { threshold: 0.9, fallback: 'human_review', minimum_score: 0.25, enabled: true },
@@ -465,7 +489,8 @@ const ROUTES: [string, RegExp, Handler][] = [
   })],
   ['POST', /^\/admin\/console\/playground\/search$/, (b) => {
     const t0 = performance.now();
-    return { results: playgroundResults(String(b.query ?? ''), b.agent as string | null, Number(b.top_k ?? 10)), as: persona(b), ms: Math.round(performance.now() - t0) + 38 };
+    const results = playgroundResults(String(b.query ?? ''), b.agent as string | null, Number(b.top_k ?? 10));
+    return { results, as: persona(b), ms: Math.round(performance.now() - t0) + 38, insights: playgroundInsights(String(b.query ?? ''), b.agent as string | null, results) };
   }],
   ['POST', /^\/admin\/console\/playground\/ask$/, (b) => {
     const turns = (b.messages as { role: string; content: string }[]);

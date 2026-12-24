@@ -19,7 +19,7 @@ INTELLIGENCE_FEATURES = ("context_discovery", "document_classification", "retrie
                          "agent_routing", "security_assessment", "lifecycle", "federation", "knowledge_gaps",
                          "contradictions", "query_expansion", "content_budget", "freshness", "source_trust",
                          "tool_gate", "guard_opinion", "judge", "consistency", "tuning", "skill_review",
-                         "skill_recommendation", "skill_quality", "skill_describe")
+                         "skill_recommendation", "skill_quality", "skill_describe", "playground_insights")
 INTELLIGENCE_EXPLICIT = frozenset({"skill_review", "skill_recommendation", "skill_quality", "skill_describe"})
 INTELLIGENCE_OPT_IN = ("rerank", "query_intent", "memory_curation", "personalization")  # a provider call per request
 INTELLIGENCE_FALLBACKS = ("manual_selection", "human_review", "return_unfiltered_candidates", "all_sources", "abstain",
