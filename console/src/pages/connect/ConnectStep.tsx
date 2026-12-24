@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, SegmentedControl, Stack, Tabs, Text } from '@mantine/core';
+import { Badge, Button, Group, SegmentedControl, Stack, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { ApiError, readableSpaces } from '../../api';
 import { Check, ExternalLink } from '../../icons';
-import { CodeBlock, Facts, Section } from '../../ui';
+import { CodeBlock, Section } from '../../ui';
 import { stamp } from '../../ui/stamp';
-import { KeyStrip } from './KeyCard';
+import { KeyField } from './KeyCard';
 import { APPS, CLIENTS, SIGN_IN, clientById, snippets } from './clients';
 import { TryIt } from './TryIt';
 
@@ -36,8 +36,8 @@ function SignIn({ address, onCopied }: { address: string; onCopied: () => void }
 }
 
 // What the chosen option builds from the key: the setup, three steps, a check and what the key can do
-export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, footer }: {
-  choice: string; onChoice: (id: string) => void; made: Made | null; origin: string; onCopied: () => void; hints: Hints; footer: ReactNode;
+export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, footer, onAnother }: {
+  choice: string; onChoice: (id: string) => void; made: Made | null; origin: string; onCopied: () => void; hints: Hints; footer: ReactNode; onAnother: () => void;
 }) {
   const client = clientById(choice) ?? CLIENTS[0];
   const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
@@ -64,10 +64,23 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
     </div>
   );
 
-  const can = issued && made;
-  const foot = (which: 'check' | 'try' | 'can') => (which === (can ? 'can' : 'try') ? footer : undefined);
   return (
     <>
+      {issued && made && (
+        <Section title="Your key" description="Shown once. Copy it before you leave."
+          footer={<Button variant="subtle" onClick={onAnother}>Make another key</Button>}>
+          <Stack gap="lg">
+            <KeyField token={issued.token} onCopied={onCopied} />
+            <dl className="facts key-facts">
+              {([
+                ['Agent', issued.subject], ['Access', made.access], ['Expires', expiry(issued.expires_in)], ['Acts for', issued.act ?? 'No user'],
+                ['Groups', issued.groups.length ? <span className="skill-chips">{issued.groups.map((g) => <Badge key={g} color="gray" variant="light">{g}</Badge>)}</span> : 'None'],
+              ] as [string, React.ReactNode][]).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+          </Stack>
+        </Section>
+      )}
+
       <Section title={client.keyless ? 'Connect an app that signs in' : `Connect ${client.name}`} description={client.keyless ? 'No key needed for these apps.' : 'Copy this into your client.'}
         actions={(
           <div className="client-switch">
@@ -76,7 +89,6 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
           </div>
         )}>
         <Stack gap="lg">
-          {issued && <KeyStrip token={issued.token} onCopied={onCopied} />}
           {client.keyless ? <SignIn address={`${origin}/mcp`} onCopied={onCopied} /> : (
             <>
               {list.length === 1 ? snip(list[0]) : (
@@ -102,16 +114,7 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
         </Section>
       )}
 
-      <TryIt skills={hints.skills} first={hints.forSkills} footer={foot('try')} />
-
-      {can && (
-        <Section title="What this key can do" description="Name, access, expiry and groups." footer={foot('can')}>
-          <Facts items={[
-            ['Name', issued.subject], ['Access', made.access], ['Expires', expiry(issued.expires_in)],
-            ['Groups', issued.groups.length ? issued.groups.join(', ') : 'None'], ...(issued.act ? [['Acts for', issued.act] as [string, string]] : []),
-          ]} />
-        </Section>
-      )}
+      <TryIt skills={hints.skills} first={hints.forSkills} footer={footer} />
     </>
   );
 }

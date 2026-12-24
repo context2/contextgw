@@ -47,6 +47,7 @@ import {
   PiCopy,
   PiDotsSixVertical,
   PiEye,
+  PiEyeSlash,
   PiCornersOut,
   PiMinus,
   PiDownloadSimple,
@@ -109,6 +110,7 @@ export const Copy = icon(PiCopy);
 export const Database = icon(PiDatabaseFill);
 export const Download = icon(PiDownloadSimple);
 export const Eye = icon(PiEye);
+export const EyeOff = icon(PiEyeSlash);
 export const Fit = icon(PiCornersOut);
 export const Minus = icon(PiMinus);
 export const ExternalLink = icon(PiArrowSquareOut);

@@ -31,10 +31,6 @@
 .more > summary:focus-visible { outline: 2px solid var(--btn-text); outline-offset: 2px; }
 .more[open] { padding-bottom: 20px; }
 
-.key-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.key-code { flex: 1 1 280px; min-width: 0; }
-.key-code .code { white-space: nowrap; overflow-x: auto; }
-.key-code .code-copy { display: none; }
 .key-hint { display: block; margin-top: 8px; font-size: 13px; color: var(--app-muted); }
 .panel-block { display: flex; flex-direction: column; gap: 4px; }
 .panel-block h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
@@ -52,12 +48,13 @@
 .prompt-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .prompt-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--app-border);
   border-radius: var(--radius-control); font-size: 14px; }
-.key-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px 10px 16px; border: 1px solid var(--app-border); border-radius: var(--radius-control); background: var(--card-bg); }
-.key-strip b { font-size: 13px; }
-.key-strip-value { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--app-muted); }
 button.pick { text-align: left; font: inherit; color: inherit; width: 100%; }
 .sub-title { margin: 8px 0 -8px; font-size: 16px; font-weight: 600; }
 .prompt-row { padding: 8px 8px 8px 14px; border: 1px solid var(--app-border); border-radius: var(--radius-control); }
 @media (max-width: 600px) { .step-tabs .mantine-Tabs-tab { padding: 12px 8px; font-size: 13px; } .step-tabs .tab-num { display: none; } }
 .connect .section-actions { min-width: 0; max-width: 100%; }
 .client-switch { max-width: 100%; }
+.key-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.key-facts > div { grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); }
+.key-facts > div:nth-child(2) { border-top: 0; }
+@media (max-width: 760px) { .key-facts { grid-template-columns: minmax(0, 1fr); } .key-facts > div:nth-child(2) { border-top: 1px solid var(--app-border); } }

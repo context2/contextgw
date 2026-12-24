@@ -139,7 +139,6 @@ export default function Connect() {
   const back = <Button variant="default" onClick={() => to(step - 1)}>Back</Button>;
   const done = (
     <Group gap="sm">
-      {made && <Button variant="default" onClick={another}>Make another key</Button>}
       <Button onClick={() => leave(() => go('agents'))}>Done</Button>
     </Group>
   );
@@ -181,7 +180,7 @@ export default function Connect() {
         {step === 3 && (
           <ConnectStep choice={client?.id ?? ''} onChoice={(id) => move({ ...where, client: id }, true)} made={made} origin={origin}
             onCopied={() => setCopied(true)} hints={{ skills: !!skills.data, forSkills }}
-            footer={<>{back}{done}</>} />
+            footer={<>{back}{done}</>} onAnother={another} />
         )}
         {leaving && (
           <Alert className="leave" variant="light" color="gray" role="alert" title="You have not copied the key. Leave anyway?">
