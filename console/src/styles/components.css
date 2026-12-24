@@ -378,20 +378,8 @@
 /* The Overview: a greeting, a hero for the next step, figures, and quick links */
 .greet h1 { font-size: 44px; }
 .greet-name { color: var(--mantine-color-anchor); }
-.hero { position: relative; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 32px; padding: 28px 32px;
-  border: 1px solid var(--app-border); border-radius: var(--radius-card, 12px); background: var(--app-surface); }
 .hero-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mantine-color-anchor); }
-.hero h2 { margin: 12px 0 8px; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; color: var(--app-title); }
-.hero p { margin: 0 0 20px; font-size: 14px; color: var(--app-muted); }
-.hero-side { padding-left: 32px; border-left: 1px solid var(--app-border); }
-.hero-steps { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.hero-steps li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-.hero-steps li[data-done] { color: var(--app-muted); text-decoration: line-through; }
-.hero-close { position: absolute; top: 10px; right: 10px; }
-@media (max-width: 900px) {
-  .hero { grid-template-columns: minmax(0, 1fr); padding: 20px; }
-  .hero-side { padding: 16px 0 0; margin-top: 16px; border-left: 0; border-top: 1px solid var(--app-border); }
-}
+.hero-link { display: inline-flex; align-items: center; gap: 6px; }
 .overview-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 24px; align-items: start; }
 @media (max-width: 1100px) { .overview-row { grid-template-columns: minmax(0, 1fr); } }
 .quick-title { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--app-title); }
@@ -407,25 +395,6 @@
 .quick b { font-size: 16px; font-weight: 500; color: var(--app-title); }
 .quick span.quick-text { flex: 1; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--app-muted); }
 .quick-go { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 500; color: var(--mantine-color-anchor); }
-
-/* The wide hero: a soft brand ground, the task on the left and starting points on the right */
-.hero-wide { background: linear-gradient(135deg, color-mix(in srgb, var(--mantine-color-anchor) 9%, var(--app-surface)), var(--app-surface) 70%); }
-.hero-wide .hero-side { display: flex; flex-direction: column; justify-content: center; }
-.hero-muted { color: var(--app-muted); }
-.hero-link { display: inline-flex; align-items: center; gap: 6px; }
-.hero-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
-@media (max-width: 560px) { .hero-tiles { grid-template-columns: minmax(0, 1fr); } }
-.hero-tile { display: flex; align-items: center; gap: 10px; padding: 14px; font: inherit; font-size: 14px; color: var(--app-title); text-align: left; cursor: pointer;
-  border: 1px solid var(--app-border); border-radius: var(--radius-control); background: color-mix(in srgb, var(--app-surface) 70%, transparent);
-  transition: border-color 150ms ease, transform 150ms ease; }
-.hero-tile:hover, .hero-tile:focus-visible { border-color: var(--mantine-color-anchor); transform: translateY(-1px); }
-@media (prefers-reduced-motion: reduce) { .hero-tile { transition: none; } .hero-tile:hover { transform: none; } }
-.hero-tile-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; }
-.summary-row[data-cols] .summary-label { align-items: flex-start; }
-.summary-row[data-cols] .summary-value { margin-top: auto; }
-.hero-tile { min-height: 64px; }
-.hero-tile-label { flex: 1; white-space: nowrap; }
-.hero-tile-done { flex: none; }
 
 /* The slider hero: steps side by side in a clipped track; only the open one can be reached */
 .hs { position: relative; overflow: hidden; border: 1px solid var(--app-border); border-radius: var(--radius-card, 12px);
@@ -449,6 +418,5 @@
   .hs-controls { left: 20px; }
   .hs-main h2 { font-size: 22px; }
 }
-.hero-tile-label { overflow: hidden; text-overflow: ellipsis; }
 .hs-dot[data-done] { background: var(--app-muted); }
 .hs-dot[aria-current][data-done] { background: var(--mantine-color-anchor); }
