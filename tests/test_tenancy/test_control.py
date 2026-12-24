@@ -63,7 +63,7 @@ def test_the_manifest_tells_the_control_plane_what_it_can_set(plane):
     body = plane.get(f"{BASE}/manifest").json()
     assert body["adapter"] == 3 and body["connected"] is False
     assert {"spaces", "tokens", "documents", "requests_per_minute", "searches_per_day"} <= set(body["limits"])
-    assert set(body["features"]) == {"intelligence", "memory", "connectors"}
+    assert set(body["features"]) == {"intelligence", "memory", "skills", "connectors"}
     assert "searches" in body["counters"] and body["org_statuses"] == ["active", "suspended"]
 
 

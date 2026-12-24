@@ -284,7 +284,8 @@ class Tenancy:
         label = plan.get("name") or TENANCY_PLANS.get(plan.get("id")) or "current"
         features = plan.get("features") or {}
         for feature, ops in TENANCY_FEATURES.items():
-            on = features.get(feature, plan.get("id") in TENANCY_FEATURE_DEFAULTS.get(feature, (plan.get("id"),)))
+            ids = TENANCY_FEATURE_DEFAULTS.get(feature, (plan.get("id"),))
+            on = features.get(feature, not plan or plan.get("id") in ids)
             if operation.startswith(ops) and on is False:
                 raise ContextgwError("plan_required", TENANCY_FEATURE_REFUSALS.get(feature)
                                      or f"Your {label} plan does not include {feature}.")

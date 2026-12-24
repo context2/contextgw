@@ -11,7 +11,7 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import Response
 from pydantic import AfterValidator, Field, StringConstraints
 
@@ -39,6 +39,7 @@ READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": Fals
 LOADS = ("skills_get", "skills_bundle")  # what usage counts: a skill loaded, one at a time or as a bundle
 BLOCKED = "This version is blocked by a security check."
 LINK_SECONDS = 600
+BUNDLE = "/cx/v1/skills/bundle"
 MAX_IMPORT = 50
 RESERVED = {"usage", "import", "quality"}  # console paths that sit beside a skill's own
 _locks: dict[str, threading.Lock] = {}
@@ -73,9 +74,12 @@ class SkillIn(Content):
     write: Mine = []
 
 
-class VersionIn(Content):
-    name: SkillName
+class NewVersion(Content):
     based_on: int | None = Field(None, ge=1)
+
+
+class VersionIn(NewVersion):
+    name: SkillName
 
 
 class ImportIn(rq.Request):
@@ -767,7 +771,7 @@ def skills_sync(ctx: Context, p, req: Names) -> dict:
             "agent": p.agent, "user": p.user, "groups": list(p.groups), "scopes": list(p.scopes), "role": p.role,
             "org": p.org, "kind": p.kind}})
     query = urlencode(({"names": names} if names else {}) | link)
-    return {"lock": _lock_of(pairs), "download_url": "/cx/v1/skills/bundle" + (f"?{query}" if query else ""),
+    return {"lock": _lock_of(pairs), "download_url": BUNDLE + (f"?{query}" if query else ""),
             "expires_at": datetime.fromtimestamp(expires, UTC).strftime(ISO)}
 
 
@@ -852,31 +856,37 @@ def mcp_tools(tool, call, mcp, ctx: Context) -> None:
         listing = "\n".join(f"- {f['path']} ({f['uri']})" for f in found["files"])
         return f"Follow this skill.\n\n{found['instructions']}\n\nFiles:\n{listing}"
 
-    @mcp.custom_route("/cx/v1/skills/bundle", methods=["GET"])
-    async def bundle(request):
-        import anyio
+    async def serve(request):
+        return await bundle(ctx, request)
 
-        from contextgw.api.openapi import problem
-        from contextgw.extensions import sso
+    mcp.custom_route(BUNDLE, methods=["GET"])(serve)
 
-        try:
-            sealed = request.query_params.get("t")
-            if sealed:
-                found = sso.unseal(ctx.cfg, sealed)
-                if not found or found.get("k") != "skills":
-                    raise ContextgwError("unauthenticated", "This link has expired; ask for a new one.")
-                who = {**found["p"], "groups": tuple(found["p"]["groups"]), "scopes": tuple(found["p"]["scopes"])}
-                p, names = Principal(**who), found.get("names", "")
-            else:
-                p = await anyio.to_thread.run_sync(identity.authenticate, request.headers.get("authorization"),
-                                                   ctx.cfg, request.client and request.client.host)
-                names = request.query_params.get("names", "")
-            wanted = [n for n in names.split(",") if n] or None
-            out = await anyio.to_thread.run_sync(skills_bundle, ctx, p, {"names": wanted})
-        except ContextgwError as e:
-            return problem(request, e)
-        return Response(out["zip"], media_type="application/zip",
-                        headers={"Content-Disposition": 'attachment; filename="skills.zip"'})
+
+async def bundle(ctx: Context, request) -> Response:
+    """GET /cx/v1/skills/bundle: one zip of the caller's skills, with the lock, by signed link or bearer token."""
+    import anyio
+
+    from contextgw.api.openapi import problem
+    from contextgw.extensions import sso
+
+    try:
+        sealed = request.query_params.get("t")
+        if sealed:
+            found = sso.unseal(ctx.cfg, sealed)
+            if not found or found.get("k") != "skills":
+                raise ContextgwError("unauthenticated", "This link has expired; ask for a new one.")
+            who = {**found["p"], "groups": tuple(found["p"]["groups"]), "scopes": tuple(found["p"]["scopes"])}
+            p, names = Principal(**who), found.get("names", "")
+        else:
+            p = await anyio.to_thread.run_sync(identity.authenticate, request.headers.get("authorization"),
+                                               ctx.cfg, request.client and request.client.host)
+            names = request.query_params.get("names", "")
+        wanted = [n for n in names.split(",") if n] or None
+        out = await anyio.to_thread.run_sync(skills_bundle, ctx, p, {"names": wanted})
+    except ContextgwError as e:
+        return problem(request, e)
+    return Response(out["zip"], media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="skills.zip"'})
 
 
 # Routes
@@ -910,8 +920,8 @@ def mount(app, ctx: Context, P) -> None:
         return console_skills_delete(ctx, p, {"name": name, "purge": purge})
 
     @api.post("/skills/{name}/versions")
-    def add_version(p: P, name: str, req: VersionIn, key: Key = None):
-        body = req.model_copy(update={"name": name})
+    def add_version(p: P, name: str, req: NewVersion, key: Key = None):
+        body = {"name": name, **req.model_dump()}
         return once(ctx, _org(ctx, p), key, lambda: console_skills_publish(ctx, p, body))
 
     @api.get("/skills/{name}/versions/{n}")
@@ -945,6 +955,11 @@ def mount(app, ctx: Context, P) -> None:
                         headers={"Content-Disposition": f'attachment; filename="{name}-v{out["version"]}.zip"'})
 
     app.include_router(api)
+
+    @app.get(BUNDLE, include_in_schema=False)
+    async def serve(request: Request):
+        return await bundle(ctx, request)
+
     for module in (skill_policy, insights):
         if module is not None and hasattr(module, "start_rescans"):
             module.start_rescans(ctx)

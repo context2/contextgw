@@ -45,6 +45,10 @@ def _bad(message: str) -> ContextgwError:
     return ContextgwError("invalid_request", message)
 
 
+def _mb(size: int) -> str:
+    return f"{size / (1 << 20):g} MB"
+
+
 def _text(value, key: str, limit: int, required: bool = False) -> str | None:
     if value is None:
         if required:
@@ -141,11 +145,11 @@ def checked(files: list[SkillFile], cfg) -> list[SkillFile]:
         raise _bad("Two files have the same path.")
     for f in files:
         if len(f.data) > cfg.skills_max_file_bytes:
-            raise _bad(f"{f.path} is larger than {cfg.skills_max_file_bytes >> 20} MB.")
+            raise _bad(f"{f.path} is larger than {_mb(cfg.skills_max_file_bytes)}.")
         if f.path == "SKILL.md" and len(f.data) > MAX_SKILL_MD:
             raise _bad("SKILL.md is larger than 64 KB.")
     if sum(len(f.data) for f in files) > cfg.skills_max_version_bytes:
-        raise _bad(f"A skill version holds up to {cfg.skills_max_version_bytes >> 20} MB.")
+        raise _bad(f"A skill version holds up to {_mb(cfg.skills_max_version_bytes)}.")
     return sorted(files, key=lambda f: f.path)
 
 
@@ -182,7 +186,7 @@ def from_zip(data: bytes, cfg) -> dict[str, list[SkillFile]]:
     if total > RATIO * max(len(data), 1) and total > 65536:
         raise _bad("The zip expands too much to accept.")
     if total > cfg.skills_max_version_bytes * 4:
-        raise _bad(f"The zip holds more than {cfg.skills_max_version_bytes * 4 >> 20} MB.")
+        raise _bad(f"The zip holds more than {_mb(cfg.skills_max_version_bytes * 4)}.")
     found: dict[str, bytes] = {}
     for info in infos:
         if stat.S_ISLNK(info.external_attr >> 16):
@@ -191,7 +195,7 @@ def from_zip(data: bytes, cfg) -> dict[str, list[SkillFile]]:
         if path is None:
             continue
         if info.file_size > cfg.skills_max_file_bytes:
-            raise _bad(f"{path} is larger than {cfg.skills_max_file_bytes >> 20} MB.")
+            raise _bad(f"{path} is larger than {_mb(cfg.skills_max_file_bytes)}.")
         with archive.open(info) as handle:
             body = handle.read(info.file_size + 1)
         if len(body) != info.file_size:
