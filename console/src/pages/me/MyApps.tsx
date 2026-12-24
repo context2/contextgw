@@ -3,6 +3,7 @@ import { Button, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { ChevronRight, Trash } from '../../icons';
+import { Loading } from '../../ui/Loading';
 import { stamp } from '../../ui/stamp';
 import { type Column, type ConfirmState, Confirm, DataTable, ErrorBlock, Grants, Section, notify } from '../../ui';
 
@@ -15,7 +16,7 @@ export default function MyApps() {
   const view = useApi<{ apps: Allowed[] }>('/me/apps');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
-  if (!view.data) return null;  // My tokens above shows the one loading mark for the page
+  if (!view.data) return <Loading compact />;
   const revoke = (a: Allowed) => setConfirm({
     title: `Remove ${a.name}?`, label: 'Remove', danger: true, body: 'It stops working at once. It must ask you again to come back.',
     run: async () => { await notify(api(`/me/apps/${a.id}`, 'DELETE'), 'Removed'); view.reload(); },
