@@ -1,8 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button } from '@mantine/core';
-import { ArrowRight, ArrowsLeftRight } from '../icons';
-import { Orb } from '../ui/Orb';
-import { PlanBadge } from '../ui/PlanBadge';
+import { ArrowRight } from '../icons';
 import { type AuditRecord, session, useApi, useLive } from '../api';
 import { ErrorBlock, Page, useGo } from '../ui';
 import { GettingStarted } from '../ui/GettingStarted';
@@ -27,8 +24,6 @@ export default function Overview() {
   useLive(() => { audit.refresh(); });
   const records = audit.data?.records;
   const hosted = session.saas();
-  const held = session.memberships();
-  const current = held.find((m) => m.org_id === session.claims().org);  // none on a plain install without organizations
   const hasSkills = !!skills.data;
   const quick: Quick[] = [
     { id: 'spaces', title: 'Spaces', text: 'Documents your agents can search.', go: 'Open spaces', icon: 'spaces', show: session.can('spaces:view') },
@@ -41,20 +36,9 @@ export default function Overview() {
   ].filter((q) => q.show);
 
   return (
-    <Page title="Overview" jump={false} centered
+    <Page title="Overview" jump={false}
       heading={<span className="greet">Hello, <span className="greet-name">{firstName()}</span></span>}
-      description="What do you want to ask today?"
-      actions={current && (
-            <span className="org-chip">
-              <Orb name={current.name} size={24} />
-              <span className="org-chip-name"><b title={current.name}>{current.name}</b>{current.relation && <span>{current.relation === 'owner' ? 'Owner' : 'Member'}</span>}</span>
-              {current.plan && <PlanBadge name={current.plan} />}
-              {held.length > 1 && (
-                <Button size="compact-sm" variant="default" leftSection={<ArrowsLeftRight size={14} />}
-                  onClick={() => document.querySelector<HTMLElement>('.org-switch')?.click()}>Switch</Button>
-              )}
-            </span>
-          )}>
+      description="What do you want to ask today?">
       {audit.error && <ErrorBlock error={audit.error} />}
       <GettingStarted records={records} skills={skills.data ? skills.data.skills.length : null} />
       {quick.length > 0 && (
