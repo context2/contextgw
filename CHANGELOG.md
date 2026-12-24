@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Request Limits saves a changed value by itself, so the save bar is gone, and the limits of single agents are one table with a row for each agent.
+
 ## [0.14.7] - 2026-12-24
 
 ### Changed

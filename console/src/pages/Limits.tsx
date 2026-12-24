@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { ActionIcon, Anchor, Button, Group, NumberInput, Select, Text } from '@mantine/core';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExternalLink, Plus, RotateCcw, Trash } from '../icons';
 import { api, session, useApi } from '../api';
-import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../ui';
+import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, toast, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
 import { StatRow } from '../ui/Stat';
@@ -13,6 +13,7 @@ interface Figure { key: string; label: string; used: number | null; limit: numbe
 interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null }
 type Draft = { limits: Record<LimitKey, number | null>; agents: [string, AgentLimit][] };
 
+const payloadOf = (d: Draft) => JSON.stringify({ limits: d.limits, agents: Object.fromEntries(d.agents.filter(([name]) => name)) });
 const draftOf = (data: OrgGuardrails): Draft => ({ limits: { ...data.limits }, agents: Object.entries(data.agents) });
 const inForce = (own: number | null | undefined, plan: number | null) => own ?? plan;
 const num = (v: string | number) => (v === '' ? null : Number(v));
@@ -66,33 +67,38 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
   const agentDefault = (key: 'agent_requests_per_minute' | 'agent_tokens_per_day') => inForce(draft.limits[key], caps[key]);
   const custom = LIMITS.filter((l) => data.limits[l.key] != null).length;
 
+  const invalid = LIMITS.some((l) => overCeiling(draft.limits[l.key], caps[l.key])) || draft.agents.some(([, own]) =>
+    overCeiling(own.requests_per_minute, caps.agent_requests_per_minute) || overCeiling(own.tokens_per_day, caps.agent_tokens_per_day));
+  const changed = payloadOf(draft) !== payloadOf(draftOf(data));
+  // Each change is saved a moment after the last keystroke; a value over the plan waits until it is fixed
+  const sent = useRef('');  // what was last sent, so a change that failed is not sent again until it changes
   const save = async () => {
-    if (errors.length) return;
+    sent.current = payloadOf(draft);
     setSaving(true);
-    const agents = Object.fromEntries(draft.agents.filter(([name]) => name));
-    const done = await notify(api(`${ORG_PATH}/limits`, 'PUT', { ...draft.limits, agents }), 'Request limits saved');
+    try {
+      await api(`${ORG_PATH}/limits`, 'PUT', { ...draft.limits, agents: Object.fromEntries(draft.agents.filter(([name]) => name)) });
+      onSaved();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    }
     setSaving(false);
-    if (done !== undefined) onSaved();
   };
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  const sending = payloadOf(draft);
+  useEffect(() => {
+    if (!edit || !changed || invalid || saving || sending === sent.current) return;
+    const timer = window.setTimeout(() => void saveNow.current(), 700);
+    return () => window.clearTimeout(timer);
+  }, [edit, changed, invalid, saving, sending, saved]);
   const reset = async () => {
     const done = await notify(api<OrgGuardrails>(`${ORG_PATH}/reset`, 'POST', { part: 'limits' }), 'Request limits reset');
     if (done !== undefined) { setDraft(draftOf(done)); onSaved(); }
   };
-  const bar = edit && (tab === 'limits' || tab === 'agents') && (
-    <div className="limit-footer" role="status">
-      <Text size="sm" c={errors.length ? 'red.8' : 'dimmed'}>
-        {errors.length ? 'Fix the fields marked in red.' : dirty ? 'Unsaved changes' : 'All changes saved'}
-      </Text>
-      <Group gap={8}>
-        {data.custom.limits && (
-          <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} disabled={saving} onClick={() => setConfirm({
-            title: 'Reset to plan values?', label: 'Reset', run: reset, body: 'Your own limits go away. Your plan limits stay.',
-          })}>Reset to plan values</Button>
-        )}
-        <Button variant="default" disabled={saving || !dirty} onClick={() => setDraft(draftOf(data))}>Discard</Button>
-        <Button type="submit" loading={saving} disabled={!dirty || errors.length > 0}>Save</Button>
-      </Group>
-    </div>
+  const resetAction = edit && data.custom.limits && (
+    <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} disabled={saving} onClick={() => setConfirm({
+      title: 'Reset to plan values?', label: 'Reset', run: reset, body: 'Your own limits go away. Your plan limits stay.',
+    })}>Reset to plan values</Button>
   );
 
   const plan = usage?.plan ?? data.plan ?? 'Current';
@@ -102,15 +108,15 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
     <Page title="Request Limits" description="How much your agents may ask for."
       tabs={<PageTabs id="limits" tabs={tabs} value={tab} onChange={setTab} />}>
       <TabPanel id="limits" value={tab}>
-        <form className="limits-page" onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label="Request limits">
+        <form className="limits-page" onSubmit={(e) => e.preventDefault()} aria-label="Request limits">
           {tab === 'limits' && (
-            <Section title="Limits" description={`Plan ${plan}, ${origin}.`} actions={<Upgrade usage={usage} />}>
+            <Section title="Limits" description={`Plan ${plan}, ${origin}.`} actions={<Group gap="md">{resetAction}<Upgrade usage={usage} /></Group>}>
               {LIMITS.map((l) => (
                 <LimitRow key={l.key} id={`limit-${l.key}`} label={l.label} help={l.hint} value={draft.limits[l.key]} plan={caps[l.key]}
                   fallback={caps[l.key]} disabled={!edit} error={check(l.key, draft.limits[l.key])} onChange={(v) => setLimit(l.key, v)} />
               ))}
               <Text size="sm" c="dimmed" className="limit-note">
-                {edit ? 'Leave a field empty to use the plan value. ' : `${ADMIN_ONLY} `}At a limit, calls are refused until the minute or the day is over.
+                {edit ? 'Changes save by themselves. Leave a field empty to use the plan value. ' : `${ADMIN_ONLY} `}At a limit, calls are refused until the minute or the day is over.
               </Text>
             </Section>
           )}
@@ -123,28 +129,50 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
               {draft.agents.length === 0 && (
                 <Text size="sm" c="dimmed" className="limit-note">{data.agent_choices.length ? 'No agent has its own limits.' : 'Connect an agent first.'}</Text>
               )}
-              {draft.agents.map(([name, own], index) => (
-                <div key={index} className="limit-agent-edit">
-                  <Group justify="space-between" gap="sm" className="limit-agent-head">
-                    <Select aria-label="Agent" data={[...(name ? [name] : []), ...unused]} value={name || null} placeholder="Pick an agent"
-                      allowDeselect={false} w={260} disabled={!edit} onChange={(v) => setAgent(index, [v ?? '', own])} />
-                    {edit && (
-                      <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Remove limits for ${name || 'this agent'}`}
-                        onClick={() => setDraft({ ...draft, agents: draft.agents.filter((_, i) => i !== index) })}>
-                        <Trash size={14} />
-                      </ActionIcon>
-                    )}
-                  </Group>
-                  <LimitRow id={`agent-${index}-rpm`} label="Requests per minute" value={own.requests_per_minute}
-                    plan={caps.agent_requests_per_minute} fallback={agentDefault('agent_requests_per_minute')} disabled={!edit}
-                    error={check('agent_requests_per_minute', own.requests_per_minute)}
-                    onChange={(v) => setAgent(index, [name, { ...own, requests_per_minute: v }])} />
-                  <LimitRow id={`agent-${index}-tokens`} label="Tokens per day" value={own.tokens_per_day}
-                    plan={caps.agent_tokens_per_day} fallback={agentDefault('agent_tokens_per_day')} disabled={!edit}
-                    error={check('agent_tokens_per_day', own.tokens_per_day)}
-                    onChange={(v) => setAgent(index, [name, { ...own, tokens_per_day: v }])} />
+              {draft.agents.length > 0 && (
+                <div className="agent-table-wrap">
+                  <table className="agent-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Agent</th>
+                        <th scope="col">Requests per minute<small>{caps.agent_requests_per_minute == null ? 'No plan limit' : `Plan allows ${caps.agent_requests_per_minute.toLocaleString()}`}</small></th>
+                        <th scope="col">Tokens per day<small>{caps.agent_tokens_per_day == null ? 'No plan limit' : `Plan allows ${caps.agent_tokens_per_day.toLocaleString()}`}</small></th>
+                        <th scope="col"><span className="sr-only">Remove</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {draft.agents.map(([name, own], index) => (
+                        <tr key={index}>
+                          <th scope="row">
+                            {name
+                              ? <Text size="sm" fw={600}>{name}</Text>
+                              : <Select aria-label="Agent" data={unused} value={null} placeholder="Pick an agent" allowDeselect={false} w={200}
+                                  disabled={!edit} onChange={(v) => setAgent(index, [v ?? '', own])} />}
+                          </th>
+                          <td>
+                            <AgentCell label={`${name || 'Agent'} requests per minute`} value={own.requests_per_minute} disabled={!edit || !name}
+                              fallback={agentDefault('agent_requests_per_minute')} error={check('agent_requests_per_minute', own.requests_per_minute)}
+                              onChange={(v) => setAgent(index, [name, { ...own, requests_per_minute: v }])} />
+                          </td>
+                          <td>
+                            <AgentCell label={`${name || 'Agent'} tokens per day`} value={own.tokens_per_day} disabled={!edit || !name}
+                              fallback={agentDefault('agent_tokens_per_day')} error={check('agent_tokens_per_day', own.tokens_per_day)}
+                              onChange={(v) => setAgent(index, [name, { ...own, tokens_per_day: v }])} />
+                          </td>
+                          <td className="agent-remove">
+                            {edit && (
+                              <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Remove limits for ${name || 'this agent'}`}
+                                onClick={() => setDraft({ ...draft, agents: draft.agents.filter((_, i) => i !== index) })}>
+                                <Trash size={14} />
+                              </ActionIcon>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
+              )}
             </Section>
           )}
           {tab === 'usage' && usage && (
@@ -152,7 +180,6 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
               <UsageRows usage={usage} data={data} />
             </Section>
           )}
-          {bar}
         </form>
       </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
@@ -181,6 +208,19 @@ function UsageRows({ usage, data }: { usage: Usage; data: OrgGuardrails }) {
           <Text size="xs" c="dimmed">{f.at_limit}</Text>
         </div>
       ))}
+    </div>
+  );
+}
+
+// One number in the agents table: right aligned, the value in force as its placeholder, a problem beneath it
+function AgentCell({ label, value, fallback, disabled, error, onChange }: {
+  label: string; value: number | null | undefined; fallback: number | null; disabled: boolean; error?: string; onChange: (value: number | null) => void;
+}) {
+  return (
+    <div className="agent-cell">
+      <NumberInput aria-label={label} hideControls min={1} allowDecimal={false} allowNegative={false} thousandSeparator disabled={disabled}
+        placeholder={placeholderOf(fallback)} value={value ?? ''} error={!!error} aria-invalid={!!error} onChange={(v) => onChange(num(v))} />
+      {error && <span className="limit-error">{error}</span>}
     </div>
   );
 }
