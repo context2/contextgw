@@ -250,7 +250,7 @@ def test_a_console_write_publishes_and_the_route_is_for_signed_in_people(cfg, tm
         before = live.LOCAL.last
         made = c.post(f"{BASE}/guardrails/templates", headers=admin,
                       json={"title": "Live", "guardrails": ["secrets-redaction"]})
-        assert made.status_code == 200
+        assert made.status_code == 201
         assert any(e["topic"] == "guardrails" for e in live.LOCAL.ring if e["id"] > (before or 0))
         assert c.get(f"{BASE}/events", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         monkeypatch.setattr(live, "PER_USER", 0)
