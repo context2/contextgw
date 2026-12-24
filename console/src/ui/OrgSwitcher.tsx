@@ -7,6 +7,7 @@ import { notify } from '../ui';
 import { type Orgs, ORGS_PATH, treeOf } from './OrgDialog';
 
 export function OrgSwitcher() {
+  if (session.tenant()?.needs_org) return null;  // no organization yet: nothing to show or switch
   const held = session.memberships();
   if (held.length > 0) return <Memberships />;
   return <AdminSwitcher />;

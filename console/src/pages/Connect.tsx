@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Switch, Tabs, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Switch, Tabs, Text, TextInput } from '@mantine/core';
 import { Braces, ExternalLink, Globe, Network } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
@@ -7,7 +7,7 @@ import { TbApi } from 'react-icons/tb';
 import { api, session, useApi } from '../api';
 import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify } from '../ui';
 import { A2AMark } from '../ui/A2AMark';
-import { useGroupChoices } from './groups';
+import { GroupsInput, useGroupChoices } from './groupPicker';
 import { LifetimeField } from '../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 import { Loading } from '../ui/Loading';
@@ -144,9 +144,9 @@ function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued
             <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
               description="Its name, as spaces list it." error={tried && problems.subject}
               onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-            <TagsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups} data={choices}
+            <GroupsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups} data={choices}
               description={admin ? 'Spaces shared with these groups.' : 'Only groups you belong to.'}
-              error={tried && problems.groups} onChange={(v) => setGroups(v.map((g) => g.trim()).filter(Boolean))} />
+              error={tried && problems.groups} onChange={setGroups} />
             {admin && (
               <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
                 description="Optional. Limits it to this person's spaces." error={tried && problems.act}

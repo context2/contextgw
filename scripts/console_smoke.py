@@ -12,9 +12,11 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
 PAGES = ["overview", "spaces", "graph", "connect", "agents", "apps", "search", "guardrails", "guardrails/manage",
-         "access", "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
+         "access", "groups", "groups/new", "groups/engineering",
+         "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
          "account?tab=access", "account?tab=security", "orgs/acme", "orgs/acme?tab=members"]
-TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "connect", "search",
+TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "connect", "search",
+                "groups",
                 "account", "account?tab=organizations", "account?tab=security"]  # an owner's pages
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}
 
@@ -109,6 +111,19 @@ def check_drawer(page, base: str, scheme: str, query: str) -> list[str]:
     return problems
 
 
+def check_no_org(page, base: str) -> list[str]:
+    """Before a first organization: no organization switcher in the top bar and no empty organization section."""
+    page.goto(base + "account?tenant=new&tab=organizations")
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(1000)
+    problems = []
+    if page.locator(".org-switch").count():
+        problems.append("no organization yet: the top bar shows an organization switcher")
+    if page.get_by_text("No organization yet").count():
+        problems.append("no organization yet: an empty organization section shows")
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("url")
@@ -141,6 +156,8 @@ def main() -> int:
                     if shots:
                         shot = name.replace("/", "-").replace("?", "-")
                         page.screenshot(path=str(shots / f"{shot}-{size}-{scheme}.png"), full_page=phone)
+                if args.tenant and not phone and scheme == "light":
+                    problems += check_no_org(page, base)
                 if phone:
                     problems += check_drawer(page, base, scheme, "?tenant" if args.tenant else "")
                 context.close()

@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Button, Card, Checkbox, Group, NumberInput, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput,
+  ActionIcon, Alert, Button, Card, Checkbox, Group, MultiSelect, NumberInput, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text, TextInput,
   Textarea, Tooltip, UnstyledButton,
 } from '@mantine/core';
 import { FileText, Plus, Search, Trash, X } from '../icons';
@@ -9,6 +9,7 @@ import { api, type ConnectorField, type ConnectorType, type SourceConfig, type S
 import { Page, Section, matches, notify, useGo } from '../ui';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
+import { type Choices, NO_CHOICES, shownGrants, storedGrants, useChoices } from '../ui/principals';
 
 const SOURCES: { type: SourceConfig['type']; label: string; description: string }[] = [
   { type: 'upload', label: 'Uploads', description: 'Files uploaded in the console.' },
@@ -266,9 +267,41 @@ const normalize = (v: string) => {
   return !t || t === '*' || /^(group|role|agent|user):/.test(t) ? t : `group:${t}`;
 };
 
-export function Grants(props: {
+type GrantProps = {
   label: string; value: string[]; onChange: (v: string[]) => void; placeholder: string; required?: boolean; error?: boolean;
-}) {
+};
+
+export function Grants(props: GrantProps) {
+  const choices = useChoices();
+  if (session.saas() && choices === undefined) return <Skeleton height={60} />;
+  if (choices?.tenant || session.saas()) return <OrgGrants {...props} choices={choices ?? NO_CHOICES} />;
+  return <AnyGrants {...props} people={new Set(choices?.people ?? [])} />;
+}
+
+// A customer picks only its own groups, people and agents: nothing typed, no wildcard
+function OrgGrants(props: GrantProps & { choices: Choices }) {
+  const { choices } = props;
+  const people = new Set(choices.people);
+  const value = shownGrants(props.value, people);
+  const known = [
+    { group: 'Groups', items: choices.groups.map((g) => ({ value: `group:${g}`, label: g })) },
+    { group: 'Users', items: choices.users.map((u) => ({ value: `user:${u.subject}`, label: u.email || u.subject })) },
+    { group: 'Agents', items: choices.agents.map((a) => ({ value: `agent:${a}`, label: a })) },
+  ];
+  const listed = new Set(known.flatMap((g) => g.items.map((i) => i.value)));
+  const older = value.filter((v) => !listed.has(v)).map((v) => ({ value: v, label: v === '*' ? 'Everyone' : v }));
+  const data = [...known, ...(older.length ? [{ group: 'Earlier', items: older }] : [])].filter((g) => g.items.length);
+  return (
+    <MultiSelect label={props.label} required={props.required} value={value} data={data} searchable clearable
+      placeholder={value.length ? undefined : 'Pick groups, users or agents'}
+      description="Groups, users or agents of this organization."
+      nothingFoundMessage="Nothing matches. Create a group first."
+      error={props.error && 'Add at least one'}
+      onChange={(v) => props.onChange(storedGrants(v, people))} />
+  );
+}
+
+function AnyGrants(props: GrantProps & { people: Set<string> }) {
   const known = useApi<{ grants: { grant: string; from: string }[] }>('/admin/console/grants');
   const seen = new Map((known.data?.grants ?? []).map((g) => [g.grant, g.from]));
   const order = ['Everyone', ...KINDS.map(([, k]) => k), 'Other'];
@@ -276,11 +309,11 @@ export function Grants(props: {
   const data = order.map((kind) => ({ group: kind, items: options.filter((o) => kindOf(o) === kind).sort() }))
     .filter((g) => g.items.length);
   return (
-    <TagsInput label={props.label} required={props.required} value={props.value} data={data} clearable
+    <TagsInput label={props.label} required={props.required} value={shownGrants(props.value, props.people)} data={data} clearable
       placeholder={props.value.length ? undefined : props.placeholder}
       description="Groups, people or agents. * is everyone."
       error={props.error && 'Add at least one grant'}
-      onChange={(value) => props.onChange([...new Set(value.map(normalize).filter(Boolean))])}
+      onChange={(value) => props.onChange(storedGrants([...new Set(value.map(normalize).filter(Boolean))], props.people))}
       renderOption={({ option }) => (
         <div>
           <Text size="sm">{option.value === '*' ? 'Everyone (*)' : option.value}</Text>

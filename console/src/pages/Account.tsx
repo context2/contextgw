@@ -5,7 +5,6 @@ import { type ReactNode, useState } from 'react';
 import { type Invitation, type Membership, api, consoleCall, session, switchTo, useApi } from '../api';
 import { ExternalLink, LogOut } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../ui';
-import { consoleHref } from '../ui/context';
 import { IdChip } from '../ui/IdChip';
 import { Loading } from '../ui/Loading';
 import { ORGS_PATH, ROLE } from '../ui/OrgDialog';
@@ -48,10 +47,9 @@ export default function Account() {
   ];
   const orgs = held.length > 0 || !!tenant;
   const none = !!tenant?.needs_org;  // no organization yet: tokens wait for the first one
-  const create = <Button onClick={() => window.location.assign(consoleHref('onboarding'))}>Create organization</Button>;
   const tabs: TabItem[] = [
     { value: 'profile', label: 'Profile' },
-    ...(orgs ? [{ value: 'organizations', label: 'Organizations' }] : []),
+    ...(orgs ? [{ value: 'organizations', label: none ? 'Invitations' : 'Organizations' }] : []),
     ...(none ? [] : [{ value: 'access', label: 'Access' }]),
     { value: 'security', label: 'Security' },
   ];
@@ -73,11 +71,6 @@ export default function Account() {
         {tab === 'organizations' && (
           <>
             {current && <OrgSection membership={current} />}
-            {none && (
-              <Section title="Organization" description="Where your spaces and agents live.">
-                <EmptyBlock art="orgs" title="No organization yet" description="Create one to get started." action={create} />
-              </Section>
-            )}
             {tenant && <Invitations />}
             {held.length > 0 && (
               <Section title="Your organizations" description="Where you may work.">

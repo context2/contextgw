@@ -16,6 +16,7 @@ import { Toaster } from './ui/Toaster';
 // Each page loads when first opened, so the console's first load carries only the shell and the page it shows
 const Access = lazy(() => import('./pages/Access'));
 const Agents = lazy(() => import('./pages/Agents'));
+const Groups = lazy(() => import('./pages/Groups'));
 const Audit = lazy(() => import('./pages/Audit'));
 const Connect = lazy(() => import('./pages/Connect'));
 const GraphPage = lazy(() => import('./pages/Graph'));
@@ -51,6 +52,7 @@ const PAGES: {
   { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
+  { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
   { id: 'orgs', label: 'Organizations', page: Organizations, group: 'security', needs: 'tokens:manage' },
   { id: 'apps', label: 'Apps', page: Apps, group: 'agents', needs: 'apps:manage' },

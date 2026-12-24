@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Checkbox, Group, Select, SimpleGrid, Skeleton, Stack, TagsInput, Text } from '@mantine/core';
+import { Alert, Button, Checkbox, Group, Select, SimpleGrid, Skeleton, Stack, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, session } from '../../api';
 import { CodeBlock, Confirm, type ConfirmState, ErrorBlock, Section, notify } from '../../ui';
@@ -7,7 +7,7 @@ import { PERMISSIONS, StatusBadge } from '../../ui/status';
 import { LifetimeField } from '../../ui/LifetimeField';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../../ui/lifetimes';
 import { Access, Granted } from './types';
-import { useGroupChoices } from '../groups';
+import { GroupsInput, useGroupChoices } from '../groupPicker';
 
 export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: () => void }) {
   const choices = useGroupChoices();
@@ -81,7 +81,7 @@ export function AgentAccess({ agent, onChanged }: { agent: string; onChanged: ()
               ))}
             </Group>
           </Checkbox.Group>
-          <TagsInput label="Groups" placeholder="Type and press Enter" value={groups} data={choices} onChange={(v) => editGroups(v.map((g) => g.trim()).filter(Boolean))}
+          <GroupsInput label="Groups" placeholder="Type and press Enter" value={groups} data={choices} onChange={editGroups}
             description="Spaces shared with these groups." />
           <LifetimeField label="New token expires after" value={hours} onChange={setHours} maw={300} description="For a token issued by this gateway" />
           <Group><Button loading={busy} disabled={!changed || !base.editable || Number(hours) > MAX_HOURS} onClick={save}>Save and reissue token</Button></Group>

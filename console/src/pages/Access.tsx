@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Autocomplete, Button, Card, Group, Stack, TagsInput, Text, TextInput } from '@mantine/core';
+import { Autocomplete, Button, Card, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section } from '../ui';
 import { Orb } from '../ui/Orb';
-import { useGroupChoices } from './groups';
+import { GroupsInput, useGroupChoices } from './groupPicker';
 import { StatusBadge } from '../ui/status';
 import { Loading } from '../ui/Loading';
 
@@ -42,7 +42,7 @@ export default function Access() {
                 onChange={(document_id) => set({ document_id })} />
               <Autocomplete label="Agent" required placeholder="support-bot" data={agents.data?.agents.map((a) => a.agent) ?? []} value={form.subject}
                 onChange={(subject) => set({ subject })} />
-              <TagsInput label="Groups" placeholder="engineering" description="Press Enter after each one" value={form.groups} data={choices}
+              <GroupsInput label="Groups" placeholder="engineering" description="Press Enter after each one" value={form.groups} data={choices}
                 onChange={(groups) => set({ groups })} />
               <TextInput label="Acting for" placeholder="alice" description="Optional user" value={form.act}
                 onChange={(e) => set({ act: e.currentTarget.value })} />

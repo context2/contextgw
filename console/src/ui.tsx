@@ -8,6 +8,7 @@ import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
 import { Loading } from './ui/Loading';
+import { shownGrants, useChoices } from './ui/principals';
 
 export const useGo = () => useContext(Navigation);
 
@@ -467,8 +468,10 @@ export function Confirm({ state, onClose }: { state: ConfirmState | null; onClos
 const grantLabel = (g: string) => (g === '*' ? 'Everyone' : g);
 
 export function Grants({ value, empty = 'No one' }: { value: string[]; empty?: string }) {
-  if (!value.length) return <Text size="sm" c="dimmed" component="span">{empty}</Text>;
-  return <Group gap={4} component="span">{value.map((g) => <Badge key={g} color="gray" variant="light">{grantLabel(g)}</Badge>)}</Group>;
+  const choices = useChoices();
+  const shown = shownGrants(value, new Set(choices?.people ?? []));
+  if (!shown.length) return <Text size="sm" c="dimmed" component="span">{empty}</Text>;
+  return <Group gap={4} component="span">{shown.map((g) => <Badge key={g} color="gray" variant="light">{grantLabel(g)}</Badge>)}</Group>;
 }
 
 export function FormGrid({ children }: { children: ReactNode }) {
