@@ -22,6 +22,7 @@ const Audit = lazy(() => import('./pages/Audit'));
 const Connect = lazy(() => import('./pages/Connect'));
 const GraphPage = lazy(() => import('./pages/Graph'));
 const Guardrails = lazy(() => import('./pages/Guardrails'));
+const Limits = lazy(() => import('./pages/Limits'));
 const ModelsPage = lazy(() => import('./pages/Models'));
 const Marketplace = lazy(() => import('./pages/Marketplace'));
 const Overview = lazy(() => import('./pages/Overview'));
@@ -52,6 +53,7 @@ const PAGES: {
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
+  { id: 'limits', label: 'Request limits', page: Limits, group: 'security', needs: 'org:limits' },  // hosted organizations only
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
@@ -134,12 +136,12 @@ function useMediaQuery(query: string) {
   return match;
 }
 
-// A customer's members read its guardrails, though only its admins change them
+// A customer's members read its guardrails and limits, though only its admins change them
 const hosted = () => !!session.tenant() || session.memberships().length > 0;
 
 function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (p.id === 'guardrails' && hosted()))
+  const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (['guardrails', 'limits'].includes(p.id) && hosted()))
     && !(p.unless && session.can(p.unless))
     && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
   const [route, setRoute] = useState<Route>(() => readRoute(pages));

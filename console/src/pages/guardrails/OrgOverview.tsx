@@ -1,11 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Lock, Pencil } from '../../icons';
 import { Page, Summary, useGo } from '../../ui';
 import { PluginIcon } from '../../ui/PluginIcon';
-import { Stat, StatGrid, short } from '../../ui/Stat';
-import { ADMIN_ONLY, LIMITS, type OrgGuardrails } from './org';
+import { ADMIN_ONLY, type OrgGuardrails } from './org';
 
 // What always runs, whatever an organization chooses: who may read what, and secret masking
 const ALWAYS = [
@@ -21,16 +20,16 @@ export function OrgOverview({ data }: { data: OrgGuardrails }) {
   const about = (id: string) => data.catalog.find((c) => c.id === id)?.description ?? '';
   const on = data.chain.filter((c) => c.on);
   const locked = data.catalog.filter((c) => c.locked);
-  const own = LIMITS.filter((l) => data.limits[l.key] != null).length + Object.keys(data.agents).length;
 
   return (
     <Page title="Guardrails" description="Checks every request passes, in order.">
       <Summary items={[
         { label: 'Checks on', info: 'Checks that run on every answer.', value: on.length },
-        { label: 'Your limits', info: 'Limits your organization set itself.', value: own },
-        { label: 'Plan', info: 'Your limits stay at or under it.', value: data.plan ?? 'Current' },
-      ]} />
-      {!data.can_edit && <Text size="sm" c="dimmed">{ADMIN_ONLY}</Text>}
+        { label: 'Always on', info: 'Checks no one can turn off.', value: ALWAYS.length + locked.length },
+              ]} />
+      <Text size="sm" c="dimmed">
+        {!data.can_edit && `${ADMIN_ONLY} `}Request limits are on <Anchor component="button" type="button" size="sm" onClick={() => go('limits')}>their own page</Anchor>.
+      </Text>
       <ol className="stages">
         <Stage n={1}>
           <section className="gr-card beam" aria-label="Always on">
@@ -54,29 +53,7 @@ export function OrgOverview({ data }: { data: OrgGuardrails }) {
             </ul>
           </section>
         </Stage>
-        <Stage n={2}>
-          <section className="gr-card beam" aria-label="Request limits">
-            <header className="gr-head">
-              <div>
-                <h2>Request limits</h2>
-                <p>How much your agents may ask for.</p>
-              </div>
-              {data.can_edit && <Button variant="default" leftSection={<Pencil size={13} />} onClick={() => go('guardrails', 'limits')}>Edit limits</Button>}
-            </header>
-            <div className="gr-body">
-              <StatGrid>
-                {LIMITS.map((l) => (
-                  <Stat key={l.key} label={l.label} used={data.limits[l.key] != null ? short(data.limits[l.key]!) : 'Plan limit'}
-                    cap={data.ceilings[l.key]} unlimited={data.ceilings[l.key] == null} />
-                ))}
-              </StatGrid>
-              {Object.keys(data.agents).length > 0 && (
-                <Text size="sm" c="dimmed" mt="md">{Object.keys(data.agents).length} agents have their own limits.</Text>
-              )}
-            </div>
-          </section>
-        </Stage>
-        <Stage n={3} last>
+        <Stage n={2} last>
           <section className="gr-card beam" aria-label="Content chain">
             <header className="gr-head">
               <div>
