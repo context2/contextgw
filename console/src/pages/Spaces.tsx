@@ -54,7 +54,7 @@ function SpaceList() {
 
   const columns: Column<SpaceRow>[] = [
     {
-      key: 'name', title: 'Name', sortable: true, width: '38%',
+      key: 'name', title: 'Name', sortable: true, width: '42%',
       render: (space) => (
         <div style={{ minWidth: 0 }}>
           <Text size="sm" fw={500} truncate>{space.name ?? space.space_id}</Text>
@@ -62,9 +62,9 @@ function SpaceList() {
         </div>
       ),
     },
-    { key: 'documents', title: 'Documents', sortable: true, align: 'right', render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
+    { key: 'documents', title: 'Documents', sortable: true, align: 'right', width: 130, render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
     {
-      key: 'version', title: 'Version',
+      key: 'version', title: 'Version', width: 130,
       render: (space) => (
         <Group gap={6} wrap="nowrap">
           <span className="mono">{space.version ?? '—'}</span>
@@ -73,7 +73,7 @@ function SpaceList() {
       ),
     },
     {
-      key: 'synced', title: 'Last sync', sortable: true,
+      key: 'synced', title: 'Last sync', sortable: true, width: 190,
       render: (space) => (space.last_sync?.failed_connectors?.length
         ? <Tooltip label={space.last_sync.failed_connectors.join(', ')}><span><StatusBadge tone="danger">Sync failed</StatusBadge></span></Tooltip>
         : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={space.last_sync?.synced_at} /></Text>),
@@ -118,7 +118,7 @@ function SpaceList() {
           description: 'Spaces hold what agents read.',
           action: <Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button> }}>
         {view === 'table' ? (
-          <DataTable label="Spaces" columns={columns} rows={all} listing={list} rowKey={(s) => s.space_id}
+          <DataTable label="Spaces" columns={columns.filter((c) => c.key !== 'version' || all.some((x) => x.version || x.pinned))} rows={all} listing={list} rowKey={(s) => s.space_id}
             onRowClick={(s) => go('spaces', s.space_id)} />
         ) : (
           <div className="cards">
