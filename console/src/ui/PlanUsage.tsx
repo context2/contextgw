@@ -46,7 +46,7 @@ export function PlanUsage({ compact = false, org }: { compact?: boolean; org?: s
           : <Stat key={f.key} label={f.label} used={f.used ?? 0} cap={f.limit} unlimited={f.limit === null} />))}
         {!compact && <Stat label="Memory" used={usage.memory ? 'On' : 'Off'} />}
       </StatGrid>
-      {warnings.map((f) => <Text key={f.key} size="sm" c={f.used! >= f.limit! ? 'red' : 'yellow.8'}>{f.label}: {f.at_limit}</Text>)}
+      {warnings.map((f) => <p key={f.key} className="stat-note" data-tone={f.used! >= f.limit! ? 'danger' : 'warning'} style={{ margin: 0 }}>{f.label}: {f.at_limit}</p>)}
       {!compact && (
         <Text size="sm"><Text span c="dimmed">Connectors </Text>{usage.connectors === '*' ? 'All' : usage.connectors.map(name).join(', ') || 'None'}</Text>
       )}
