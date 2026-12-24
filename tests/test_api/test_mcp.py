@@ -107,7 +107,7 @@ async def test_documents_are_mcp_resources(server_url, auth):
         doc = (await c.read_resource("cx://engineering/service-deployment"))[0].text
         with pytest.raises(Exception, match="not_found"):
             await c.read_resource("cx://company/service-deployment")
-    assert templates == ["cx://{space_id}/{document_id*}"] and "Rollback" in doc
+    assert set(templates) == {"cx://{space_id}/{document_id*}", "skill://{org}/{name}/{path*}"} and "Rollback" in doc
 
 
 async def test_resources_respect_permissions(server_url, auth):

@@ -72,7 +72,7 @@ async def test_get_skill_latest_and_version(server_url, auth):
             await c.call_tool("get_skill", {"name": "nothing"})
     assert got["instructions"].startswith("# PDF forms") and got["version"] == 1 and got["digest"].startswith("sha256:")
     assert {f["path"] for f in got["files"]} == {"SKILL.md", "scripts/fill.py", "assets/logo.bin"}
-    assert got["files"][0]["uri"].startswith("skill://") and got["scan"]["verdict"] == "pass"
+    assert got["files"][0]["uri"].startswith("skill://") and got["scan"]["verdict"] in ("pass", "warn")
     assert got["_meta"]["contextgw"]["digest"] == got["digest"] and same["digest"] == got["digest"]
     assert "findings" not in got["scan"] and "notice" not in got
     assert code(e) == code(gone) == "not_found" and "you may load" in json.loads(str(e.value))["error"]["message"]

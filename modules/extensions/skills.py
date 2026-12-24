@@ -457,6 +457,7 @@ def _latest_served(rows: list[dict]) -> int | None:
 
 @operation(VersionRef)
 def console_skills_rollback(ctx: Context, p, req: VersionRef) -> dict:
+    ctx.require(p, "me:view")
     skill = _find(ctx, p, req.name, write=True)
     row = of(ctx).version(skill["org"], req.name, req.version)
     if row is None or row["state"] != "served":
@@ -468,6 +469,7 @@ def console_skills_rollback(ctx: Context, p, req: VersionRef) -> dict:
 
 @operation(Ref)
 def console_skills_resume(ctx: Context, p, req: Ref) -> dict:
+    ctx.require(p, "me:view")
     skill = _find(ctx, p, req.name, write=True)
     latest = _latest_served(of(ctx).versions(skill["org"], req.name))
     of(ctx).set_skill(skill["org"], req.name, latest=latest, pinned=False)
@@ -477,6 +479,7 @@ def console_skills_resume(ctx: Context, p, req: Ref) -> dict:
 
 @operation(AccessIn)
 def console_skills_access(ctx: Context, p, req: AccessIn) -> dict:
+    ctx.require(p, "me:view")
     skill = _find(ctx, p, req.name, write=True)
     groups.check_grants(ctx, p, skill["org"], [*req.read, *req.write], [*skill["read"], *skill["write"]])
     skill = of(ctx).set_skill(skill["org"], req.name, read=list(req.read), write=list(req.write))
