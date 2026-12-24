@@ -11,11 +11,15 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
-PAGES = ["overview", "spaces", "graph", "connect", "agents", "apps", "search", "guardrails", "guardrails/manage",
+PAGES = ["overview", "spaces", "skills", "skills/pdf-forms", "skills/pdf-forms?tab=security",
+         "skills/pdf-forms?tab=versions", "skills/new", "guardrails/skills", "graph", "connect", "agents", "apps", "search",
+         "guardrails", "guardrails/manage",
          "access", "groups", "groups/new", "groups/engineering",
          "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
          "account?tab=access", "account?tab=security", "orgs/acme", "orgs/acme?tab=members"]
-TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "connect", "search",
+TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "skills",
+                "skills/pdf-forms", "skills/pdf-forms?tab=security", "skills/pdf-forms?tab=versions", "skills/new",
+                "guardrails/skills", "connect", "search",
                 "groups", "guardrails", "guardrails/chain", "limits", "limits?tab=usage",
                 "account", "account?tab=organizations", "account?tab=security"]  # an owner's pages
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}

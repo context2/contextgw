@@ -1,0 +1,16 @@
+/* Skills: the rendered SKILL.md, the file list and the scan findings */
+.skill-md { max-width: 78ch; }
+.skill-md .code { margin: 0 0 12px; }
+.skill-files { display: grid; grid-template-columns: minmax(200px, 280px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 720px) { .skill-files { grid-template-columns: 1fr; } }
+.skill-file { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: 13px; }
+.skill-file:hover, .skill-file[aria-current='true'] { background: var(--btn-hover); }
+.skill-file span:first-of-type { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finding { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--app-border); }
+.finding:first-child { border-top: 0; }
+.finding pre { margin: 0; padding: 6px 10px; border-radius: var(--radius-control); background: var(--inset-bg); font-size: 12px;
+  font-family: var(--mantine-font-family-monospace); overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+/* A yellow notice keeps a dark title on its tint, so it reads at the contrast the checks need */
+:root[data-mantine-color-scheme='light'] .mantine-Alert-root[style*='yellow-light'] .mantine-Alert-label { color: #6b4a00; }

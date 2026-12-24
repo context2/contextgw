@@ -10,6 +10,7 @@ import './styles/terminal.css';
 import './styles/guardrails.css';
 import './styles/controls.css';
 import './styles/notices.css';
+import './styles/skills.css';
 import { MantineProvider, localStorageColorSchemeManager } from '@mantine/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

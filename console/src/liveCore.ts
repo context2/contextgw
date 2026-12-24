@@ -2,17 +2,20 @@
 // Live updates without the browser: which topics a call depends on, the event-stream parser, backoff and the debounced hub.
 
 export type Topic = 'spaces' | 'documents' | 'sync' | 'agents' | 'tokens' | 'orgs' | 'members' | 'invites' | 'groups' | 'jobs'
-  | 'modules' | 'usage' | 'plan' | 'guardrails' | 'settings' | 'users' | '*';
+  | 'modules' | 'usage' | 'plan' | 'guardrails' | 'settings' | 'users' | 'skills' | '*';
 
 const SPACES: Topic[] = ['spaces', 'documents', 'sync'];
 // Whatever a write can be: the audit log lists every one
-const ANY_WRITE: Topic[] = ['usage', 'spaces', 'documents', 'agents', 'tokens', 'orgs', 'members', 'invites', 'groups', 'guardrails', 'settings', 'users'];
+const ANY_WRITE: Topic[] = ['usage', 'spaces', 'documents', 'agents', 'tokens', 'orgs', 'members', 'invites', 'groups', 'guardrails', 'settings', 'users', 'skills'];
 
 // The first match wins, so the narrower paths come first; a path that matches none never refetches by itself
 const ROUTES: [RegExp, Topic[]][] = [
   [/^\/admin\/status\b/, SPACES],
   [/^\/admin\/audit\b/, ANY_WRITE],
   [/^\/admin\/console\/spaces/, SPACES],
+  [/^\/admin\/console\/skills\/usage\b/, ['skills', 'usage']],
+  [/^\/admin\/console\/skills\b/, ['skills']],
+  [/^\/admin\/console\/guardrails\/org\/skills\b/, ['guardrails', 'skills']],
   [/^\/admin\/console\/orgs\/[^/]+\/members/, ['members', 'invites']],
   [/^\/admin\/console\/orgs/, ['orgs', 'plan', 'members', 'spaces', 'documents']],
   [/^\/admin\/console\/usage\b/, ['usage', 'plan']],

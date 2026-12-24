@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Database, Plus, Search } from '../icons';
-import { type Status, useApi } from '../api';
+import { Database, Lightning, Plus, Search } from '../icons';
+import { type Status, session, useApi } from '../api';
 import { IS_MAC } from './context';
 
 interface PaletteEntry { id: string; group: string; label: string; hint?: string; icon: ReactNode; run: () => void }
@@ -23,6 +23,8 @@ export function CommandPalette({ pages, go, onClose }: {
   pages: { id: string; label: string; group: string; icon: ReactNode }[]; go: (page: string, id?: string) => void; onClose: () => void;
 }) {
   const spaces = useApi<Status>('/admin/status');
+  const hasSkills = pages.some((p) => p.id === 'skills');
+  const skills = useApi<{ skills: { name: string; description: string }[] }>(hasSkills ? '/admin/console/skills' : null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -36,6 +38,10 @@ export function CommandPalette({ pages, go, onClose }: {
         id: `space-${s.space_id}`, group: 'Spaces', label: s.name ?? s.space_id, hint: s.space_id, icon: <Database size={16} />,
         run: () => go('spaces', s.space_id),
       })),
+      ...(hasSkills && session.can('skills:publish') ? [{ id: 'create-skill', group: 'Actions', label: 'Create skill', icon: <Plus size={16} />, run: () => go('skills', 'new') }] : []),
+      ...(skills.data?.skills ?? []).map((s) => ({
+        id: `skill-${s.name}`, group: 'Skills', label: s.name, hint: s.description, icon: <Lightning size={16} />, run: () => go('skills', s.name),
+      })),
     ];
     const q = query.trim().toLowerCase();
     return all
@@ -43,7 +49,7 @@ export function CommandPalette({ pages, go, onClose }: {
       .filter(({ r }) => r < 9)
       .sort((a, b) => a.r - b.r)
       .map(({ e }) => e);
-  }, [pages, spaces.data, query, go]);
+  }, [pages, spaces.data, skills.data, hasSkills, query, go]);
   const groups = [...new Set(entries.map((e) => e.group))];
   const ordered = groups.flatMap((g) => entries.filter((e) => e.group === g));
   const current = Math.min(active, ordered.length - 1);
@@ -86,13 +92,13 @@ export function CommandPalette({ pages, go, onClose }: {
           <Search size={16} />
           <input autoFocus role="combobox" aria-expanded="true" aria-controls={`${base}-list`} aria-autocomplete="list"
             aria-activedescendant={ordered[current] ? `${base}-${ordered[current].id}` : undefined}
-            aria-label="Search pages and spaces" placeholder="Jump to a page or space" value={query}
+            aria-label="Search pages, spaces and skills" placeholder="Jump to a page, space or skill" value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }} />
         </div>
         <div className="palette-list" id={`${base}-list`} role="listbox" aria-label="Results" ref={list}>
           {ordered.length === 0 && (
             <div className="palette-group" role="presentation">
-              {spaces.loading ? 'Searching...' : 'No pages or spaces match'}
+              {spaces.loading ? 'Searching...' : 'No pages, spaces or skills match'}
             </div>
           )}
           {groups.map((group) => (

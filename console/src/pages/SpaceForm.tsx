@@ -295,7 +295,7 @@ function OrgGrants(props: GrantProps & { choices: Choices }) {
   return (
     <MultiSelect label={props.label} required={props.required} value={value} data={data} searchable clearable
       placeholder={value.length ? undefined : 'Pick everyone, groups, users or agents'}
-      description="Everyone, or groups, users and agents of this organization."
+      description="Everyone, or your groups, users and agents."
       nothingFoundMessage="Nothing matches. Create a group first."
       error={props.error && 'Add at least one'}
       onChange={(v) => props.onChange(storedGrants(v, people))} />

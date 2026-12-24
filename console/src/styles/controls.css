@@ -66,6 +66,7 @@
 /* destructive: a hairline pill in red; a red button on its own is the solid confirmation */
 .mantine-Button-root.btn-danger:is(:not(:disabled):not([data-disabled]), [data-loading]) { background: transparent; color: var(--mantine-color-red-7); border: 1px solid color-mix(in srgb, var(--mantine-color-red-6) 35%, transparent); }
 .mantine-Button-root.btn-danger:hover:not(:disabled):not([data-loading]) { background: color-mix(in srgb, var(--mantine-color-red-6) 8%, transparent); border-color: var(--mantine-color-red-6); }
+[data-mantine-color-scheme='light'] .mantine-Button-root.btn-danger:is(:not(:disabled):not([data-disabled]), [data-loading]) { color: #c92a2a; }
 [data-mantine-color-scheme='dark'] .mantine-Button-root.btn-danger:is(:not(:disabled):not([data-disabled]), [data-loading]) { color: var(--mantine-color-red-4); }
 .mantine-Button-root[data-variant='filled'][style*='red']:is(:not(:disabled):not([data-disabled]), [data-loading]) { border: 1px solid transparent; }
 

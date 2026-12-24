@@ -17,6 +17,8 @@ import {
   PiFolderOpenDuotone,
   PiGitBranchDuotone,
   PiGraphDuotone,
+  PiLightning,
+  PiLightningDuotone,
   PiMagnifyingGlassDuotone,
   PiPlugsConnectedDuotone,
   PiPulseDuotone,
@@ -111,6 +113,7 @@ export const Info = icon(PiInfoFill);
 export const AlertCircle = icon(PiWarningCircle);
 export const Menu2 = icon(PiList);
 export const KeyRound = icon(PiKeyFill);
+export const Lightning = icon(PiLightning);
 export const Link = icon(PiLink);
 export const Lock = icon(PiLockFill);
 export const LogOut = icon(PiSignOut);
@@ -131,7 +134,7 @@ export const EMPTY_ICON: Record<string, ReturnType<typeof icon>> = {
   agents: icon(PiRobotDuotone), audit: icon(PiClipboardTextDuotone), connectors: icon(PiPlugsConnectedDuotone),
   documents: icon(PiFilesDuotone), files: icon(PiFolderOpenDuotone), graph: icon(PiGraphDuotone),
   guardrails: icon(PiShieldCheckDuotone), marketplace: icon(PiStorefrontDuotone), modules: icon(PiPuzzlePieceDuotone),
-  noMatches: icon(PiMagnifyingGlassDuotone), orgs: icon(PiBuildingsDuotone), search: icon(PiMagnifyingGlassDuotone), spaces: icon(PiStackDuotone),
+  noMatches: icon(PiMagnifyingGlassDuotone), skills: icon(PiLightningDuotone), orgs: icon(PiBuildingsDuotone), search: icon(PiMagnifyingGlassDuotone), spaces: icon(PiStackDuotone),
   traces: icon(PiPulseDuotone), uploadsOff: icon(PiCloudSlashDuotone), users: icon(PiUsersDuotone),
   versions: icon(PiGitBranchDuotone),
 };

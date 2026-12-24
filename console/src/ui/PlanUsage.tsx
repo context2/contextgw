@@ -9,13 +9,13 @@ import { goToTab } from './PageTabs';
 import { Stat, StatGrid } from './Stat';
 
 interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string; daily: boolean }
-interface Usage { plan: string; stats: Figure[]; memory: boolean; intelligence: boolean; connectors: string[] | '*'; owner: boolean; owner_name: string | null }
+export interface Usage { plan: string; stats: Figure[]; memory: boolean; intelligence: boolean; connectors: string[] | '*'; owner: boolean; owner_name: string | null }
 
 const SUMMARY = ['spaces', 'documents', 'tokens', 'searches_per_day'];
 const near = (f: Figure) => f.limit !== null && f.used !== null && f.used >= f.limit * 0.8;
 const name = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]/g, ' ');
 
-function Upgrade({ usage }: { usage: Usage }) {
+export function Upgrade({ usage }: { usage: Pick<Usage, 'owner' | 'owner_name'> }) {
   const url = session.claims().billing_url;
   if (usage.owner && url) return <Anchor href={url} size="sm" fw={600}>Upgrade plan <ExternalLink size={12} /></Anchor>;
   if (usage.owner) return null;
