@@ -52,8 +52,6 @@
 .steps .mantine-InputWrapper-label { margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--app-title); }
 .steps .mantine-InputWrapper-description { margin-top: 6px; font-size: 12px; line-height: 1.45; }
 .steps .mantine-Input-input { height: 38px; font-size: 14px; }
-.step-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--app-border); }
-.step-foot > span { font-family: var(--mantine-font-family-monospace); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-muted); }
 
 
 /* The token's permissions: one checkbox to a line, what it lets the agent do beneath */
@@ -63,13 +61,6 @@
 .perm-row[data-disabled] { opacity: 0.5; }
 .perm-row .mantine-Checkbox-label { font-size: 14px; font-weight: 600; color: var(--app-title); }
 .perm-row .mantine-Checkbox-description { margin-top: 2px; font-size: 13px; line-height: 1.5; }
-
-/* The token form on one page: two blocks, each headed by its number and name, and the action in a footer */
-.token-form { display: flex; flex-direction: column; gap: 28px; }
-.form-block { display: flex; flex-direction: column; gap: 16px; }
-.form-block + .form-block { padding-top: 24px; border-top: 1px solid var(--app-border); }
-.form-block-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--app-title); }
-.token-form .step-foot { margin-top: 0; }
 
 /* Loading: the classic | / - \ spinner, 28 px wherever it appears, centred in its area. A page's area is the whole content; a card's is its own. */
 .loading { display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
