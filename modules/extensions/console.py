@@ -28,6 +28,7 @@ from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.extensions import console_documents as documents
 from contextgw.extensions import console_events, console_playground, oauth, sso
 from contextgw.extensions import console_groups as org_groups
+from contextgw.extensions import console_guardrails as org_guardrails
 from contextgw.extensions import console_members as members
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as orgs
@@ -1006,6 +1007,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     people.mount(app, ctx, P)
     oauth.mount(app, ctx, P)
     org_groups.mount(app, ctx, P)
+    org_guardrails.mount(app, ctx, P)  # an organization's own limits and content chain
     org_usage.mount(app, ctx, P)
 
     @api.post("/explain")
