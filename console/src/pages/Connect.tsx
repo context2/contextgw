@@ -1,18 +1,18 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Code, Group, Menu, Text } from '@mantine/core';
+import { Alert, Button, Code, Group, Menu, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Braces, ChevronDown, ExternalLink, Globe, Info } from '../icons';
-import { ErrorBlock, Page, notify, useGo } from '../ui';
+import { ErrorBlock, Page, Section, notify, useGo } from '../ui';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 import { Loading } from '../ui/Loading';
 import { SKILLS } from './skills/types';
 import { ClientStep } from './connect/ClientStep';
 import { SIGN_IN, PRESETS, clientById, presetFor } from './connect/clients';
 import { ConnectStep, type Issued, type Made } from './connect/ConnectStep';
-import { KeyCard } from './connect/KeyCard';
+import { KeyNotice } from './connect/KeyCard';
 import { type Access, KeyStep, problems } from './connect/KeyStep';
-import { Stepper } from './connect/Stepper';
+import { StepTabs } from './connect/Stepper';
 
 const FIRST = PRESETS[0];
 const fresh = (name = 'my-agent'): Access => ({ name, scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '', discover: false });
@@ -63,7 +63,11 @@ export default function Connect() {
   const step = where.step >= 3 ? (!client ? 2 : ready ? 3 : 1) : where.step === 2 ? 2 : 1;
   const unsaved = !!made && !copied;
 
-  useEffect(() => { body.current?.querySelector<HTMLElement>('#step-title')?.focus(); }, [step]);
+  useEffect(() => {  // a new step starts at its card title, for keyboard and screen reader users
+    const title = body.current?.querySelector<HTMLElement>('.section-head h2');
+    title?.setAttribute('tabindex', '-1');
+    title?.focus({ preventScroll: true });
+  }, [step]);
   useEffect(() => {
     if (!unsaved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -73,7 +77,7 @@ export default function Connect() {
 
   // Leaving with the key uncopied asks first
   const leave = (action: () => void) => { if (unsaved) setLeaving(() => action); else action(); };
-  const to = (n: number) => leave(() => move({ ...where, step: n }));
+  const to = (n: number) => { if (n !== step) leave(() => move({ ...where, step: n })); };
   const choose = (id: string) => {
     const c = clientById(id)!;
     if (!named && !made) setAccess((a) => ({ ...a, name: c.suggest === 'agent' ? a.name : c.suggest }));
@@ -131,40 +135,54 @@ export default function Connect() {
     </Menu>
   );
 
-  return (
-    <Page title="Connect" description="Make a key, then connect an app." actions={links} jump={false}>
-      <div className="connect">
-        <Stepper step={step} skipped={!made && step > 1 ? 1 : 0} onGo={to} />
-        <div className="connect-body" ref={body}>
-          {step === 1 && (
-            <>
-              <h2 id="step-title" tabIndex={-1}>Create a key</h2>
-              {forSkills && (
-                <Alert variant="light" color="gray" icon={<Info size={18} />} title="Connect an agent to use your skills">
-                  Skills load through the same connection.
-                </Alert>
-              )}
-              <Text size="sm" c="dimmed">One address gives your agent your spaces and skills.</Text>
-              {gate ?? blocked ?? <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />}
-              {!gate && !blocked && (
-                <Text size="sm">Only using an app that signs in? <button type="button" className="link-btn" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Skip the key, connect an app that signs in</button></Text>
-              )}
-            </>
-          )}
-          {step === 2 && (
-            <>
-              {made ? <KeyCard token={made.issued.token} name={made.issued.subject} onCopied={() => setCopied(true)} />
-                : <h2 id="step-title" tabIndex={-1}>Choose a client</h2>}
-              {!made && <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
-              <ClientStep value={client?.id ?? ''} onChoose={choose} />
-            </>
-          )}
-          {step === 3 && (
-            <ConnectStep choice={client?.id ?? ''} onChoice={(id) => move({ ...where, client: id }, true)} made={made} origin={origin}
-              onCopied={() => setCopied(true)} hints={{ skills: !!skills.data, forSkills }} />
-          )}
-        </div>
+  // Each card ends with its own actions: the secondary on the left, the main one on the right
+  const back = <Button variant="default" onClick={() => to(step - 1)}>Back</Button>;
+  const done = (
+    <Group gap="sm">
+      {made && <Button variant="default" onClick={another}>Make another key</Button>}
+      <Button onClick={() => leave(() => go('agents'))}>Done</Button>
+    </Group>
+  );
+  const reach = (n: number) => n === 1 || (n === 2 && (!!made || client?.id === SIGN_IN)) || (n === 3 && ready);
+  const tabs = <StepTabs step={step} reach={reach} onGo={to} />;
+  const intro = forSkills && step === 1 && (
+    <Alert variant="light" color="gray" icon={<Info size={18} />} title="Connect an agent to use your skills">
+      Skills load through the same connection.
+    </Alert>
+  );
 
+  return (
+    <Page title="Connect" description="Make a key, then connect an app." actions={links} tabs={tabs} jump={false}>
+      <div ref={body} className="connect">
+        {intro}
+        {step === 1 && (gate ?? blocked ?? (
+          <Section title="Create a key" description="Name it and choose its access." footer={(
+            <>
+              <Button variant="subtle" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Skip the key, connect an app that signs in</Button>
+              <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
+            </>
+          )}>
+            <Stack gap="lg">
+              <Text size="sm" c="dimmed">One address gives your agent your spaces and skills.</Text>
+              <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />
+            </Stack>
+          </Section>
+        ))}
+        {step === 1 && (gate || blocked) && <Section title="Create a key" description="Name it and choose its access.">{gate ?? blocked}</Section>}
+        {step === 2 && (
+          <Section title="Choose a client" description="Pick where it will connect." footer={<>{back}<Button disabled={!ready} onClick={() => to(3)}>Next</Button></>}>
+            <Stack gap="lg">
+              {made ? <KeyNotice token={made.issued.token} name={made.issued.subject} onCopied={() => setCopied(true)} />
+                : <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
+              <ClientStep value={client?.id ?? ''} onChoose={choose} />
+            </Stack>
+          </Section>
+        )}
+        {step === 3 && (
+          <ConnectStep choice={client?.id ?? ''} onChoice={(id) => move({ ...where, client: id }, true)} made={made} origin={origin}
+            onCopied={() => setCopied(true)} hints={{ skills: !!skills.data, forSkills }}
+            footer={<>{back}{done}</>} />
+        )}
         {leaving && (
           <Alert className="leave" variant="light" color="gray" role="alert" title="You have not copied the key. Leave anyway?">
             <Group gap="sm" mt="xs">
@@ -173,20 +191,6 @@ export default function Connect() {
             </Group>
           </Alert>
         )}
-
-        <div className="step-foot">
-          {step > 1 ? <Button variant="default" onClick={() => to(step - 1)}>Back</Button> : <span />}
-          {step === 1 && !gate && !blocked && (
-            <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
-          )}
-          {step === 2 && <Button disabled={!ready} onClick={() => to(3)}>Next</Button>}
-          {step === 3 && (
-            <Group gap="sm">
-              {made && <Button variant="default" onClick={another}>Make another key</Button>}
-              <Button onClick={() => leave(() => go('agents'))}>Done</Button>
-            </Group>
-          )}
-        </div>
       </div>
     </Page>
   );

@@ -111,8 +111,8 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
   );
 }
 
-export function Section({ title, description, actions, children, split }: {
-  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; split?: boolean;
+export function Section({ title, description, actions, children, split, footer }: {
+  title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; split?: boolean; footer?: ReactNode;
 }) {
   const head = (title || actions) && (
     <div className="section-head">
@@ -124,7 +124,7 @@ export function Section({ title, description, actions, children, split }: {
     </div>
   );
   // `split` joins a surrounding .split-form; a card section draws its own frame
-  if (!split) return <section className="boxed">{head}<div className="section-body">{children}</div></section>;
+  if (!split) return <section className="boxed">{head}<div className="section-body">{children}</div>{footer && <div className="section-foot">{footer}</div>}</section>;
   return (
     <section className="split-box">
       <div className="split">{head || <div />}<div style={{ minWidth: 0 }}>{children}</div></div>
@@ -195,11 +195,11 @@ export function CopyButton({ value, label = 'Copy', onCopy }: { value: string; l
   );
 }
 
-export function CodeBlock({ code, style, onCopy }: { code: string; style?: CSSProperties; onCopy?: () => void }) {
+export function CodeBlock({ code, style, onCopy, copy }: { code: string; style?: CSSProperties; onCopy?: () => void; copy?: string }) {
   return (
     <div className="code-wrap" style={style}>
       <pre className="code" tabIndex={0}>{code}</pre>
-      <span className="code-copy"><CopyButton value={code} onCopy={onCopy} /></span>
+      <span className="code-copy"><CopyButton value={copy ?? code} onCopy={onCopy} /></span>
     </div>
   );
 }

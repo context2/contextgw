@@ -1,7 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Alert, Button, VisuallyHidden } from '@mantine/core';
 import { useState } from 'react';
-import { Check, Copy, Eye, Info } from '../../icons';
+import { Check, Copy, Eye } from '../../icons';
+import { CodeBlock } from '../../ui';
 import { useCopy } from '../../ui/copy';
 
 // The big copy button: says Copied with a check, and tells screen readers
@@ -18,30 +19,18 @@ export function CopyBig({ value, label = 'Copy', onCopied, size = 'md' }: { valu
 
 const hide = (token: string) => '•'.repeat(Math.min(token.length, 36));
 
-// The moment a key exists: shown once, large, and easy to copy
-export function KeyCard({ token, name, onCopied }: { token: string; name: string; onCopied: () => void }) {
+// The moment a key exists: a neutral notice with the key, shown once
+export function KeyNotice({ token, name, onCopied }: { token: string; name: string; onCopied: () => void }) {
   const [shown, setShown] = useState(true);
   return (
-    <>
-      <div className="ready">
-        <span className="ready-mark" aria-hidden="true"><Check size={20} /></span>
-        <div>
-          <h2 tabIndex={-1} id="step-title">Your key is ready</h2>
-          <p>For {name}. Now pick where to use it.</p>
-        </div>
+    <Alert variant="light" color="gray" icon={<Check size={18} />} title="Your key is ready. Copy it now. It is shown once." role="note">
+      <div className="key-row">
+        <div className="key-code"><CodeBlock code={shown ? token : hide(token)} copy={token} onCopy={onCopied} /></div>
+        <Button variant="default" leftSection={<Eye size={16} />} aria-pressed={!shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</Button>
+        <CopyBig value={token} label="Copy key" onCopied={onCopied} />
       </div>
-      <Alert variant="light" color="blue" icon={<Info size={18} />} title="Copy it now. It is shown once." role="note">
-        Keep it somewhere safe. You can make a new one at any time.
-      </Alert>
-      <div className="key-card">
-        <label htmlFor="new-key" className="key-label">Key</label>
-        <div className="key-row">
-          <input id="new-key" className="key-field mono" readOnly value={shown ? token : hide(token)} onFocus={(e) => { if (shown) e.currentTarget.select(); }} />
-          <Button size="md" variant="default" leftSection={<Eye size={16} />} aria-pressed={!shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</Button>
-          <CopyBig value={token} label="Copy key" onCopied={onCopied} />
-        </div>
-      </div>
-    </>
+      <span className="key-hint">For {name}. Anyone with it can use its access.</span>
+    </Alert>
   );
 }
 

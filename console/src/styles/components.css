@@ -92,6 +92,9 @@
   border: 1px solid var(--app-border); border-radius: var(--radius-card); background: var(--card-bg); }
 .boxed > .section-head { flex-wrap: wrap; margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--app-border); }
 .boxed > .section-body { padding: 20px; min-width: 0; }
+/* Actions under a card's body: the secondary on the left, the main one on the right, as the guardrail cards end */
+.boxed > .section-foot:last-child { border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px); }
+.boxed > .section-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--app-border); background: var(--inset-bg); }
 .section-body :is(.table-wrap, .list-box:has(> .table-wrap), .mlist) { background: transparent; }
 .section-body > .mantine-Card-root:has(> .empty), .section-body > .list-box > .mantine-Card-root:has(> .empty) { border: 0; background: transparent; }
 .section-head h2, .summary h2, .panel-title { font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }

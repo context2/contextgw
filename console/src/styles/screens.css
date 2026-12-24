@@ -34,7 +34,7 @@
   .mantine-Stepper-stepDescription { display: none; }
   .mantine-Stepper-separator { min-width: 16px; margin-inline: 8px; }
   .mantine-Drawer-content { max-width: 100vw; }
-  .boxed > .section-head, .boxed > .section-body { padding-inline: 16px; }
+  .boxed > .section-head, .boxed > .section-body, .boxed > .section-foot { padding-inline: 16px; }
   .split-form { padding: 4px 16px 16px; }
   .net { height: 360px; }
   .summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

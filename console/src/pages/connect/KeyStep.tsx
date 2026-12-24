@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Checkbox, SimpleGrid, Stack, Switch, Text, TextInput, NumberInput } from '@mantine/core';
 import { session } from '../../api';
+import { FormGrid } from '../../ui';
 import { UserPicker } from '../../ui/UserPicker';
 import { LifetimeField } from '../../ui/LifetimeField';
 import { GroupsInput, useGroupChoices } from '../groupPicker';
@@ -40,9 +41,11 @@ export function KeyStep({ value, onChange, tried, onName }: { value: Access; onC
 
   return (
     <Stack gap="xl">
-      <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={value.name} maw={420}
-        description="Its name, as spaces list it." error={tried && bad.name}
-        onChange={(e) => { onName(); set({ name: e.currentTarget.value.trim() }); }} />
+      <FormGrid>
+        <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={value.name}
+          description="Its name, as spaces list it." error={tried && bad.name}
+          onChange={(e) => { onName(); set({ name: e.currentTarget.value.trim() }); }} />
+      </FormGrid>
 
       <fieldset className="plain-set">
         <legend>Access</legend>
@@ -59,7 +62,7 @@ export function KeyStep({ value, onChange, tried, onName }: { value: Access; onC
       <details className="more">
         <summary>More options</summary>
         <Stack gap="lg" pt="md">
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg" style={{ alignItems: 'start' }}>
             <GroupsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={value.groups} data={choices}
               description={admin ? 'Spaces shared with these groups.' : 'Only groups you belong to.'}
               error={tried && bad.groups} onChange={(groups) => set({ groups })} />
@@ -90,7 +93,7 @@ export function KeyStep({ value, onChange, tried, onName }: { value: Access; onC
           {session.can('agents:manage') && (
             <Stack gap="md">
               <Text size="sm" fw={500}>Limits</Text>
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
+              <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg" style={{ alignItems: 'start' }}>
                 <NumberInput label="Tokens per day" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} thousandSeparator
                   value={value.tokens} description="Most it may use in a day" onChange={(v) => set({ tokens: v === '' ? '' : Number(v) })} />
                 <NumberInput label="Agent requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1}
