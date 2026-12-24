@@ -75,7 +75,8 @@ def test_a_tenant_shows_no_plan_and_only_organizations_are_offered_to_switch_to(
     assert view["limit_orgs"] == 3 and view["orgs"] == 2  # the tenant's cap, never the root plan's 5
     assert not {"plan", "plan_id", "plan_name", "org_id", "name"} & set(view)
     held = members.memberships(ctx, ADA)
-    assert [m["org_id"] for m in held] == [top, "research"] and all("plan" not in m for m in held)
+    assert [m["org_id"] for m in held] == [top, "research"]
+    assert all(m["plan"] for m in held)  # each organization names its own plan, the tenant has none
     assert held[0]["name"] == "Ada" and ctx.tenancy.home_of(ADA) not in {m["org_id"] for m in held}
 
 
