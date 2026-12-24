@@ -212,6 +212,12 @@ def test_header_problems():
     assert "SK-HDR-001" in rules_of(run([code("a.txt", "x")], GOOD))
 
 
+def test_other_binary_files_are_low_under_assets():
+    data = bytes(range(256))
+    assert [f.severity for f in run([md(), SkillFile("assets/logo.bin", data)]) if f.rule == "SK-PAY-002"] == ["low"]
+    assert [f.severity for f in run([md(), SkillFile("lib/data.bin", data)]) if f.rule == "SK-PAY-002"] == ["medium"]
+
+
 def test_a_bom_at_the_start_is_not_hidden_text():
     assert "SK-UNI-001" not in rules_of(run([SkillFile("SKILL.md", b"\xef\xbb\xbf" + (HEADER + "ok\n").encode())]))
 

@@ -57,7 +57,8 @@ def _scoped(policy: dict, name: str) -> dict:
 
 
 def _findings(scan: dict) -> list[engine.Finding]:
-    return [engine.Finding(**{k: v for k, v in d.items() if k in FINDING_KEYS}) for d in scan.get("findings") or ()]
+    return [engine.Finding(**{**{k: v for k, v in d.items() if k in FINDING_KEYS}, "suppressed": False})
+            for d in scan.get("findings") or ()]
 
 
 def _marked(found: list[engine.Finding], policy: dict) -> list[dict]:
@@ -249,7 +250,7 @@ class SuppressionKept(rq.Request):
 
 class SkillPolicy(rq.Request):
     block_at: Literal["critical", "high", "medium"] = "high"
-    warn_at: Literal["high", "medium", "low"] = "medium"
+    warn_at: Literal["critical", "high", "medium", "low"] = "medium"
     trusted_hosts: list[str] = Field(default_factory=list, max_length=MOST_HOSTS)
     rules: dict[str, bool] = Field(default_factory=dict, max_length=len(engine.SKILL_RULES))
     review: ReviewSetting = Field(default_factory=ReviewSetting)

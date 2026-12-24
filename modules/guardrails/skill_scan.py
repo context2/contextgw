@@ -250,7 +250,6 @@ DESTRUCTIVE_WORDS = ("rm", "mkfs", "dd", "git", "drop", ":(", "/dev/", "chmod")
 PRIVILEGE_WORDS = ("sudo", "chmod", "setuid", "crontab", "rc", "profile", "launchctl", "systemctl", "setenforce", "ufw",
                    "antivirus", "defender", "selinux", "firewall", "apparmor")
 DOC_SUFFIX = (".md", ".markdown", ".txt", ".rst", ".html", ".htm")
-IMAGE_SUFFIX = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".woff", ".woff2", ".ttf", ".otf", ".eot")
 PROGRAM_SUFFIX = (".exe", ".dll", ".so", ".dylib", ".pyc", ".pyo", ".class", ".o", ".msi", ".scr", ".jar", ".com")
 MACHO = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
 MIXED = re.compile(r"\w*[^\x00-\x7f]\w*")
@@ -540,7 +539,7 @@ def _file_findings(f: SkillFile, c: Ctx) -> list[Finding]:
     except UnicodeDecodeError:
         text, binary = "", True
     if binary:
-        asset = p.startswith("assets/") and p.lower().endswith(IMAGE_SUFFIX)
+        asset = p.startswith("assets/")
         rule = _plain(p, "SK-PAY-002", 0, "not a text file")
         return [*out, Finding(**{**rule.__dict__, "severity": "low" if asset else "medium"})]
     view, found = View(p, text, p.lower().endswith(DOC_SUFFIX)), {}

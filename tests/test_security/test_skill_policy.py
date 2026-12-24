@@ -58,6 +58,7 @@ def audited(ctx) -> list[str]:
 
 SUDO = ("scripts/prep.sh", b"sudo ls\n")  # one high finding
 WIDE = "allowed-tools: Bash(*)\n"  # one medium finding
+LOOSE = "Install it with pip install requests\n"  # one medium finding, and no tool escalation
 
 
 def test_defaults_without_row(ctx):
@@ -136,7 +137,7 @@ def test_policy_change_reverdicts_without_rescan(ctx, monkeypatch):
 
 def test_served_to_quarantined_moves_latest_back(ctx):
     put(ctx, "tool")
-    put(ctx, "tool", extra=WIDE, body="v2\n")
+    put(ctx, "tool", body=LOOSE)
     assert latest(ctx, "tool") == 2
     set_policy(ctx, block_at="medium")
     assert state(ctx, "tool", 2) == "quarantined" and latest(ctx, "tool") == 1
@@ -153,7 +154,7 @@ def test_everything_blocked_leaves_nothing_to_serve(ctx):
 
 def test_a_pinned_latest_stays_when_a_newer_version_is_released(ctx):
     put(ctx, "tool")
-    put(ctx, "tool", extra=WIDE, body="v2\n")
+    put(ctx, "tool", body=LOOSE)
     set_policy(ctx, block_at="medium")
     store = of(ctx)
     store.set_skill("acme", "tool", latest=1, pinned=True)
@@ -301,11 +302,13 @@ def test_the_policy_routes_are_mounted(ctx):
     from typing import Annotated
 
     from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
 
     app = FastAPI()
     sp.mount(app, ctx, Annotated[Principal, Depends(lambda: ACME_ADMIN)])
-    paths = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ())}
-    assert ("GET", "/cx/v1/admin/console/guardrails/org/skills") in paths
-    assert ("PUT", "/cx/v1/admin/console/guardrails/org/skills") in paths
-    assert ("POST", "/cx/v1/admin/console/skills/{name}/versions/{n}/scan") in paths
-    assert ("POST", "/cx/v1/admin/console/skills/{name}/versions/{n}/suppress") in paths
+    client = TestClient(app)
+    path = "/cx/v1/admin/console/guardrails/org/skills"
+    assert client.get(path).json()["block_at"] == "high"
+    saved = client.put(path, json={"block_at": "critical", "trusted_hosts": ["acme.com"]})
+    assert saved.status_code == 200 and saved.json()["block_at"] == "critical"
+    assert client.get(path).json()["trusted_hosts"] == ["acme.com"]
