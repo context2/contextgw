@@ -692,7 +692,7 @@ def inherited(ctx: Context, space_id: str) -> tuple[list[dict], list[int], bool]
 
 def mcp_tools(mcp, call) -> None:
     """Tools to create spaces and connect sources to them, as the console does."""
-    Grants = Annotated[list[str], Field(description='"*", agent:<sub>, user:<sub>, group:<name> or role:<name>')]
+    Grants = Annotated[list[str], Field(description='"*" for everyone, or agent:<name>, user:<email> or group:<name>')]
     Source = Annotated[AnySource, Field(description="The source; secrets only as env:NAME references")]
 
     @mcp.tool(annotations={"openWorldHint": True})

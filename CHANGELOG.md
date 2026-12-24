@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A customer can make a space readable by everyone (`*`) again, in the console and over MCP.
+- The access description in the MCP tools no longer lists a `role:` reader.
+- The status beside an organization's handle is a badge, and the plan figures draw the same borders in every cell with the last row filling the width.
+
 ## [0.14.9] - 2026-12-24
 
 ### Changed

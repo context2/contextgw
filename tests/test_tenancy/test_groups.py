@@ -137,11 +137,10 @@ def test_a_customer_picks_only_its_own_groups_people_and_agents(two):
     assert sorted(u["subject"] for u in found["users"]) == ["ada@example.com", "linus@example.com"]
     groups.check_grants(ctx, ada, org, ["group:eng", "user:linus@example.com", "agent:linus@example.com",
                                         "agent:cal"])
-    for bad in (["*"], ["role:admin"], ["group:ops"], ["user:bob@example.com"], ["agent:dot"]):
+    groups.check_grants(ctx, ada, org, ["*"])  # everyone is allowed in a customer's own organization
+    for bad in (["role:admin"], ["group:ops"], ["user:bob@example.com"], ["agent:dot"]):
         with pytest.raises(ContextgwError):
             groups.check_grants(ctx, ada, org, bad)
-    with pytest.raises(ContextgwError):
-        spaces.console_create_space(ctx, ada, {"space_id": "open", "name": "Open", "read": ["*"]})
     with pytest.raises(ContextgwError):
         console_ext.console_create_token(ctx, ada, {"subject": "bot", "groups": ["ops"]})
 

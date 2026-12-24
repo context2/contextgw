@@ -12,7 +12,6 @@ import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
 import { type Org, ORGS_PATH, ROLE, saveOrg, usageLine } from '../ui/OrgDialog';
 import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
-import { StatusBadge } from '../ui/status';
 
 interface Detail extends Omit<Org, 'children'> {
   gauges: { spaces: number; documents: number; tokens: number };
@@ -76,7 +75,7 @@ export default function OrgView({ id }: { id: string }) {
           <>
             <Group gap={8}>
               <IdChip value={d.org_id} label="handle" />
-              <StatusBadge tone={d.status === 'active' ? 'success' : 'warning'} upper>{d.status}</StatusBadge>
+              <Badge variant="light" color={d.status === 'active' ? 'green' : 'yellow'}>{d.status}</Badge>
             </Group>
             <StatGrid>
               {GAUGES.map(([key, label, used]) => <Stat key={key} label={label} used={used(d)} cap={d.limits[key]} unlimited={!d.limits[key]} />)}

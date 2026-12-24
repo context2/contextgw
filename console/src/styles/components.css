@@ -340,9 +340,12 @@
 .started-dot { width: 18px; height: 18px; flex-shrink: 0; border: 1.5px dashed var(--app-muted); border-radius: 50%; }
 
 /* Usage as figures, never bars: label, the amount large, its limit quiet */
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1px solid var(--mantine-color-default-border); border-radius: 8px; overflow: hidden; }
-.stat-grid > .stat { padding: 14px 16px; box-shadow: -1px 0 0 var(--mantine-color-default-border), 0 -1px 0 var(--mantine-color-default-border); }
-@media (min-width: 1100px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+.stat-grid { display: flex; flex-wrap: wrap; border: 1px solid var(--mantine-color-default-border); border-radius: 8px; overflow: hidden; }
+/* Each cell draws its right and bottom line; the negative margin hides the outer ones behind the frame */
+.stat-grid > .stat { flex: 1 1 22%; min-width: 160px; margin: 0 -1px -1px 0; padding: 14px 16px;
+  border-right: 1px solid var(--mantine-color-default-border); border-bottom: 1px solid var(--mantine-color-default-border); }
+@media (max-width: 900px) { .stat-grid > .stat { flex-basis: 45%; } }
+@media (max-width: 520px) { .stat-grid > .stat { flex-basis: 100%; } }
 .stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
 .stat-label { font-size: 12px; line-height: 16px; color: var(--mantine-color-dimmed); }
 .stat-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }

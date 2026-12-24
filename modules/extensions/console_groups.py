@@ -146,9 +146,7 @@ def check_grants(ctx: Context, p, org: str, given: list[str], before: list[str] 
     """For a customer, refuse a new grant that is not one of its own groups, people or agents."""
     if not tenant(ctx, p):
         return
-    new = set(given) - set(before)
-    if "*" in new:
-        raise ContextgwError("invalid_request", "pick groups, people or agents; everyone is not available here")
+    new = set(given) - set(before) - {"*"}  # everyone stays allowed: the organization's boundary still holds
     own = {f"agent:{p.agent}", f"user:{p.agent}", *([f"user:{p.user}"] if p.user else [])}  # the caller itself
     bad = sorted(new - allowed_grants(ctx, p, org) - own)
     if bad:
