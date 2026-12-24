@@ -12,7 +12,7 @@ import typer
 from contextgw.core import config
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
-from contextgw.extensions import key_commands, login_commands
+from contextgw.extensions import key_commands, login_commands, skill_commands
 from contextgw.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
@@ -171,6 +171,7 @@ def link(name: Annotated[str, typer.Option(help="who it signs in, as shown in th
 
 
 app.add_typer(key_commands.build(state), name="keys")
+app.add_typer(skill_commands.build(state), name="skills")
 login_commands.register(app, state)
 
 
