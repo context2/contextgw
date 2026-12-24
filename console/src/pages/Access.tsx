@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Autocomplete, Button, Card, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Autocomplete, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
+import { UserPicker } from '../ui/UserPicker';
 import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section } from '../ui';
 import { Orb } from '../ui/Orb';
@@ -44,8 +45,7 @@ export default function Access() {
                 onChange={(subject) => set({ subject })} />
               <GroupsInput label="Groups" placeholder="engineering" description="Press Enter after each one" value={form.groups} data={choices}
                 onChange={(groups) => set({ groups })} />
-              <TextInput label="Acting for" placeholder="alice" description="Optional user" value={form.act}
-                onChange={(e) => set({ act: e.currentTarget.value })} />
+              <UserPicker label="Acting for" description="Optional user" value={form.act} onChange={(act) => set({ act })} />
             </FormGrid>
             <Group>
               <Button type="submit" loading={state.busy} disabled={!form.document_id.trim() || !form.subject.trim()}>Check access</Button>

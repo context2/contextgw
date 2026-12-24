@@ -184,22 +184,22 @@ export function TimeAgo({ iso, action }: { iso?: string | null; action?: ReactNo
     : <span style={{ color: 'var(--app-muted)' }}>{text}</span>;
 }
 
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyButton({ value, label = 'Copy', onCopy }: { value: string; label?: string; onCopy?: () => void }) {
   const [copied, copy] = useCopy();
   return (
     <Tooltip label={copied ? 'Copied' : label}>
-      <ActionIcon aria-label={label} onClick={() => copy(value)}>
+      <ActionIcon aria-label={label} onClick={() => { copy(value); onCopy?.(); }}>
         {copied ? <Check size={14} /> : <Copy size={14} />}
       </ActionIcon>
     </Tooltip>
   );
 }
 
-export function CodeBlock({ code, style }: { code: string; style?: CSSProperties }) {
+export function CodeBlock({ code, style, onCopy }: { code: string; style?: CSSProperties; onCopy?: () => void }) {
   return (
     <div className="code-wrap" style={style}>
       <pre className="code" tabIndex={0}>{code}</pre>
-      <span className="code-copy"><CopyButton value={code} /></span>
+      <span className="code-copy"><CopyButton value={code} onCopy={onCopy} /></span>
     </div>
   );
 }

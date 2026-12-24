@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge } from '@mantine/core';
+import { Alert, Anchor, Badge, Group, Text } from '@mantine/core';
 import { CopyButton, Section, useGo } from '../../ui';
 import { IdChip } from '../../ui/IdChip';
 import { goToTab } from '../../ui/PageTabs';
 import { stamp } from '../../ui/stamp';
+import { goConnect } from '../connect/link';
 import { Markdown } from './Markdown';
 import { type SkillDetailData } from './types';
 
@@ -47,6 +48,15 @@ export function SkillOverview({ data }: { data: SkillDetailData }) {
           <dl className="skill-facts">
             {facts.map((f) => <div key={f.k}><dt>{f.k}</dt><dd>{f.v}</dd></div>)}
           </dl>
+        </Section>
+        <Section title="Use this skill" description="Agents load it over MCP.">
+          <Group gap="xs" wrap="nowrap" justify="space-between" className="prompt-row">
+            <Text size="sm" className="mono">Use the skill {skill.name}.</Text>
+            <CopyButton value={`Use the skill ${skill.name}.`} label="Copy prompt" />
+          </Group>
+          <Text size="sm" c="dimmed" mt="xs">
+            Ask a connected agent to use {skill.name}.{skill.loads_7d > 0 ? '' : <> No agent has loaded it yet. <Anchor component="button" type="button" size="sm" onClick={() => goConnect(go)}>Connect an agent</Anchor></>}
+          </Text>
         </Section>
       </div>
     </div>

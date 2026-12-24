@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Badge, Button, Group, SegmentedControl, SimpleGrid, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, SegmentedControl, SimpleGrid, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
-import { ChevronRight, Plus } from '../icons';
+import { ChevronRight, Info, Plus } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
+import { goConnect } from './connect/link';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { SkillInsights } from './skills/Insights';
 import NewSkill from './skills/NewSkill';
@@ -37,6 +38,7 @@ function SkillsList() {
   const [tab, setTab] = useTab(TABS);
   const view = useApi<SkillList>(`${SKILLS}?state=${shown}`);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [noted, setNoted] = useState(true);  // the MCP note closes for this visit only
   const [open, setOpen] = useState<Set<string>>(new Set());
   const usage = useApi<Usage>(`${SKILLS}/usage?days=7`);
   const toggle = (name: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n; });
@@ -83,6 +85,7 @@ function SkillsList() {
     }] : []),
   ];
   const limits = view.data?.limits;
+  const connected = all.some((s) => s.loads_7d > 0);  // an agent that loaded a skill is already connected
   const attention = all.filter((s) => s.verdict !== 'pass' || s.quarantined > 0).length;
   return (
     <Page title="Skills" description="Instructions your agents can load."
@@ -95,6 +98,14 @@ function SkillsList() {
       )}>
       {tab === 'insights' ? (view.data ? <SkillInsights on={view.data.insights} admin={admin} /> : <Loading />) : (
         <>
+          {all.length > 0 && !connected && noted && (
+            <Alert variant="light" color="gray" icon={<Info size={18} />} withCloseButton closeButtonLabel="Dismiss" onClose={() => setNoted(false)}>
+              <Group gap="sm" justify="space-between" wrap="wrap">
+                <Text size="sm">Skills reach agents through MCP.</Text>
+                <Button size="compact-sm" onClick={() => goConnect(go)}>Connect an agent</Button>
+              </Group>
+            </Alert>
+          )}
           {view.data && (
             <Summary items={[
               { label: 'Skills', info: 'Skills your organization holds.', value: limits?.skills?.used ?? all.length,
@@ -110,7 +121,7 @@ function SkillsList() {
             toolbar={<SegmentedControl value={shown} onChange={setShown} aria-label="Show"
               data={[{ value: 'active', label: 'Active' }, { value: 'deleted', label: 'Removed' }]} />}
             empty={shown === 'deleted' ? { art: 'skills', title: 'Nothing removed', description: 'Removed skills wait here.' }
-              : { art: 'skills', title: 'No skills yet', description: 'Publish one for your agents.',
+              : { art: 'skills', title: 'No skills yet', description: 'Agents load skills over MCP.',
                 action: publisher ? <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined }}>
             <DataTable label="Skills" columns={columns} rows={all} listing={list} rowKey={(s) => s.name}
               onRowClick={(s) => toggle(s.name)}

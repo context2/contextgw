@@ -10,7 +10,6 @@ import { Loading } from '../ui/Loading';
 import { ORGS_PATH, ROLE } from '../ui/OrgDialog';
 import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
 import MyApps from './me/MyApps';
-import MyTokens from './me/MyTokens';
 
 const CONTROL_ACCOUNT = 'https://control.cxt2.xyz/account/profile#delete';
 const RECOVERY = '/gate/recovery?app=console';
@@ -81,7 +80,6 @@ export default function Account() {
         )}
         {tab === 'access' && (
           <>
-            <MyTokens />
             {session.can('tokens:issue') && (
               <Group><Button variant="default" onClick={() => go('connect')}>Connect an agent</Button></Group>
             )}
