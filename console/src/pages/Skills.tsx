@@ -55,10 +55,10 @@ function SkillsList() {
     run: async () => { await api(skillPath(s.name, '/restore'), 'POST', {}); view.refresh(); },
   });
   const columns: Column<SkillSummary>[] = [
-    { key: 'caret', title: <span className="sr-only">Details</span>, width: 32,
+    { key: 'caret', title: <span className="sr-only">Details</span>, width: '4%',
       render: (s) => <span className="row-caret" data-open={open.has(s.name) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     {
-      key: 'name', title: 'Name', sortable: true, width: '34%',
+      key: 'name', title: 'Name', sortable: true, width: '42%',
       render: (s) => (
         <div style={{ minWidth: 0 }}>
           <Anchor component="button" type="button" size="sm" fw={500} onClick={(e) => { e.stopPropagation(); go('skills', s.name); }}>{s.name}</Anchor>
@@ -66,9 +66,9 @@ function SkillsList() {
         </div>
       ),
     },
-    { key: 'scan', title: 'Scan', width: 130, render: (s) => <VerdictBadge verdict={s.verdict} state={s.latest === null ? 'quarantined' : undefined} /> },
+    { key: 'scan', title: 'Scan', width: '18%', render: (s) => <VerdictBadge verdict={s.verdict} state={s.latest === null ? 'quarantined' : undefined} /> },
     {
-      key: 'version', title: 'Version', sortable: true, width: 130,
+      key: 'version', title: 'Version', sortable: true, width: '18%',
       render: (s) => (
         <Group gap={6} wrap="nowrap">
           <span className="mono">{s.latest === null ? 'None' : `v${s.latest}`}</span>
@@ -76,9 +76,9 @@ function SkillsList() {
         </Group>
       ),
     },
-    { key: 'updated', title: 'Updated', sortable: true, render: (s) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={s.updated_at} /></Text> },
+    { key: 'updated', title: 'Updated', sortable: true, width: '18%', render: (s) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={s.updated_at} /></Text> },
     ...(shown === 'deleted' && admin ? [{
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right' as const,
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right' as const, width: '12%',
       render: (s: SkillSummary) => <Button variant="default" onClick={() => restore(s)}>Restore</Button>,
     }] : []),
   ];

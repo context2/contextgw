@@ -40,15 +40,15 @@ function AgentList() {
   const figure = (n: number | string) => (data ? n : view.error ? '—' : <Skeleton height={26} width={56} />);
 
   const columns: Column<Agent>[] = [
-    { key: 'agent', title: 'Agent', sortable: true, render: (a) => (
+    { key: 'agent', title: 'Agent', sortable: true, width: '20%', render: (a) => (
       <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}</Group>
     ) },
-    { key: 'requests', title: 'Requests today', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
-    { key: 'permissions', title: 'Permissions', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
-    { key: 'memories', title: 'Memories', sortable: true, align: 'right', render: (a) => <span className="tabular">{memories(a)}</span> },
-    { key: 'users', title: 'Users', sortable: true, align: 'right', render: (a) => <span className="tabular">{a.owners.length}</span> },
+    { key: 'permissions', title: 'Permissions', width: '24%', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
+    { key: 'requests', title: 'Requests today', sortable: true, align: 'right', width: '12%', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
+    { key: 'memories', title: 'Memories', sortable: true, align: 'right', width: '10%', render: (a) => <span className="tabular">{memories(a)}</span> },
+    { key: 'users', title: 'Users', sortable: true, align: 'right', width: '8%', render: (a) => <span className="tabular">{a.owners.length}</span> },
     {
-      key: 'used', title: 'Tokens today', sortable: true, width: 240,
+      key: 'used', title: 'Tokens today', sortable: true, width: '18%',
       render: (a) => {
         const q = a.usage.tokens_per_day;
         if (!q) return <Text size="sm" c="dimmed">No quota</Text>;
@@ -60,7 +60,7 @@ function AgentList() {
       },
     },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64,
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: '8%',
       render: (a) => (
         <RowMenu label={a.agent} actions={[
           { key: 'forget', label: 'Forget all memories', icon: <Trash size={14} />, danger: true, disabled: memories(a) === 0,
@@ -108,11 +108,11 @@ function AgentList() {
                         {!!q && <Stat label="Tokens today" used={usedOf(a)} cap={q} />}
                       </Group>
                       <Permissions value={a.permissions} unknown="Permissions issued elsewhere" />
-                      <Group gap={24}>
+                      <div className="card-figures">
                         {([['Requests today', a.usage.requests_today ?? 0], ['Memories', memories(a)], ['Users', a.owners.length]] as const).map(([label, n]) => (
                           <div key={label}><b className="card-figure">{n.toLocaleString()}</b><Text size="xs" c="dimmed">{label}</Text></div>
                         ))}
-                      </Group>
+                      </div>
                     </UnstyledButton>
                   </article>
                 );

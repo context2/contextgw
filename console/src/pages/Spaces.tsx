@@ -54,7 +54,7 @@ function SpaceList() {
 
   const columns: Column<SpaceRow>[] = [
     {
-      key: 'name', title: 'Name', sortable: true, width: '42%',
+      key: 'name', title: 'Name', sortable: true, width: '44%',
       render: (space) => (
         <div style={{ minWidth: 0 }}>
           <Text size="sm" fw={500} truncate>{space.name ?? space.space_id}</Text>
@@ -62,9 +62,9 @@ function SpaceList() {
         </div>
       ),
     },
-    { key: 'documents', title: 'Documents', sortable: true, align: 'right', width: 130, render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
+    { key: 'documents', title: 'Documents', sortable: true, align: 'right', width: '16%', render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
     {
-      key: 'version', title: 'Version', width: 130,
+      key: 'version', title: 'Version', width: '16%',
       render: (space) => (
         <Group gap={6} wrap="nowrap">
           <span className="mono">{space.version ?? '—'}</span>
@@ -73,13 +73,13 @@ function SpaceList() {
       ),
     },
     {
-      key: 'synced', title: 'Last sync', sortable: true, width: 190,
+      key: 'synced', title: 'Last sync', sortable: true, width: '24%',
       render: (space) => (space.last_sync?.failed_connectors?.length
         ? <Tooltip label={space.last_sync.failed_connectors.join(', ')}><span><StatusBadge tone="danger">Sync failed</StatusBadge></span></Tooltip>
         : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={space.last_sync?.synced_at} /></Text>),
     },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 120,
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: '16%',
       render: (space) => (
         <RowMenu label={space.name ?? space.space_id} actions={[
           { key: 'edit', label: 'Edit', icon: <Pencil size={14} />, onClick: () => go('spaces', `edit:${space.space_id}`) },
