@@ -34,6 +34,7 @@ const SearchPage = lazy(() => import('./pages/Search'));
 const Account = lazy(() => import('./pages/Account'));
 const Spaces = lazy(() => import('./pages/Spaces'));
 const Skills = lazy(() => import('./pages/Skills'));
+const SkillSecurity = lazy(() => import('./pages/SkillSecurity'));
 const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
 const Apps = lazy(() => import('./pages/Apps'));
@@ -55,6 +56,7 @@ const PAGES: {
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
+  { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'security', needs: 'guardrails:view' },
   { id: 'limits', label: 'Request Limits', page: Limits, group: 'security', needs: 'org:limits' },  // hosted organizations only
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
@@ -140,7 +142,7 @@ function useMediaQuery(query: string) {
 
 // A customer's members read its guardrails and limits, though only its admins change them
 const hosted = () => !!session.tenant() || session.memberships().length > 0;
-const CONTROLS = ['guardrails', 'limits'];
+const CONTROLS = ['guardrails', 'skill-security', 'limits'];
 
 function Console() {
   const small = useMediaQuery('(max-width:900px)');

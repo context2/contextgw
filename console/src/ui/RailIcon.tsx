@@ -3,14 +3,14 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   AppWindow, Brain, Buildings, ChartLineUp, ClipboardText, Cpu, Database, Eye, Faders, Folders, Gear, HardDrives, Link, LockKey,
-  Gauge, Lightning, MagnifyingGlass, Moon, PlugsConnected, Pulse, Robot, ShieldCheck, SlidersHorizontal, SquaresFour, Storefront, Sun,
+  Gauge, Lightning, ShieldWarning, MagnifyingGlass, Moon, PlugsConnected, Pulse, Robot, ShieldCheck, SlidersHorizontal, SquaresFour, Storefront, Sun,
   TreeStructure, User, UserCircle, Users, UsersThree,
 } from '@phosphor-icons/react';
 
 // A page or section id to the icon that stands for it
 const ART: Record<string, Icon> = {
   overview: SquaresFour, spaces: Database, skills: Lightning, graph: TreeStructure, connect: PlugsConnected, agents: Robot, search: MagnifyingGlass,
-  guardrails: ShieldCheck, limits: Gauge, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
+  guardrails: ShieldCheck, 'skill-security': ShieldWarning, limits: Gauge, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
   marketplace: Storefront, models: Cpu, settings: Gear, account: UserCircle, users: Users, groups: UsersThree, apps: AppWindow, orgs: Buildings, mine: User,
   memories: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey, 'section-controls': Faders,
   'section-observe': Eye, 'section-system': HardDrives,

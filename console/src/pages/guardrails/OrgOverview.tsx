@@ -29,7 +29,7 @@ export function OrgOverview({ data }: { data: OrgGuardrails }) {
               ]} />
       <Text size="sm" c="dimmed">
         {!data.can_edit && `${ADMIN_ONLY} `}Request limits are on <Anchor component="button" type="button" size="sm" onClick={() => go('limits')}>their own page</Anchor>.
-        {' '}<Anchor component="button" type="button" size="sm" onClick={() => go('guardrails', 'skills')}>Skill scanning</Anchor> has its own page too.
+        {' '}<Anchor component="button" type="button" size="sm" onClick={() => go('skill-security')}>Skill Security</Anchor> has its own page too.
       </Text>
       <ol className="stages">
         <Stage n={1}>
