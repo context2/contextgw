@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-12-24
+
 ### Changed
 
 - Console: for a hosted organization, Guardrails and Request limits sit in a new Controls group of the navigation; self-hosted installs keep Guardrails under Security. Request limits is one page with tabs (Overview, Edit, Agents, Usage): the limits in force with where each comes from, the plan and an Upgrade plan link for the owner, the form in fixed columns, single agents with their own limits, and today's use against each limit. `limits/edit` and `guardrails/limits` lead there. Demo: `?persona=customer` or `VITE_DEMO_TENANT=1` opens the console as a customer's admin, with custom limits, agent overrides, a content chain and usage near and at its limits.
@@ -1476,7 +1478,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.4...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.5...HEAD
+[0.14.5]: https://github.com/context2/contextgw/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/context2/contextgw/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/context2/contextgw/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/context2/contextgw/compare/v0.14.1...v0.14.2
