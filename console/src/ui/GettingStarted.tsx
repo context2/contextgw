@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { useState } from 'react';
 import { type AuditRecord, type Status, session, useApi } from '../api';
 import { useGo } from '../ui';
 import { HeroSlider, type Slide } from './HeroSlider';
@@ -11,10 +10,9 @@ const art = (name: string) => <RailIcon name={name} size={72} />;
 // The Overview's slider: one slide for each first step, opening on the first one not done; once all are done, quick starts
 export function GettingStarted({ records, skills }: { records?: AuditRecord[]; skills: number | null }) {
   const go = useGo();
-  const [hidden, setHidden] = useState(false);  // hides it for this visit only
   const status = useApi<Status>('/admin/status');
   const tokens = useApi<{ tokens: unknown[] }>(session.can('tokens:manage') ? '/admin/console/tokens' : null);
-  if (hidden || !status.data) return null;
+  if (!status.data) return null;
   const spaces = status.data.spaces;
   const me = session.claims().sub;
   const withDocs = spaces.find((x) => x.document_count > 0) ?? spaces[0];
@@ -42,9 +40,9 @@ export function GettingStarted({ records, skills }: { records?: AuditRecord[]; s
         action: { label: 'Open skills', onClick: () => go('skills') } }] : []),
       { id: 'search', title: 'Ask the Playground', text: 'Test what your agents will find and quote.', art: art('search'), action: { label: 'Open Playground', onClick: () => go('search') } },
     ];
-    return <HeroSlider label="You are all set" name="Quick starts" slides={starts} onDismiss={() => setHidden(true)} />;
+    return <HeroSlider label="You are all set" name="Quick starts" slides={starts} />;
   }
   const first = steps.findIndex((x) => !x.done);
   const slides = steps.map((x, i) => ({ ...x, status: x.done ? 'done' as const : i === first ? 'next' as const : undefined }));
-  return <HeroSlider name="Get started" slides={slides} start={first} onDismiss={() => setHidden(true)} />;
+  return <HeroSlider name="Get started" slides={slides} start={first} />;
 }

@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { ActionIcon, Anchor, Button, Group } from '@mantine/core';
 import { type KeyboardEvent, type ReactNode, type TouchEvent, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, X } from '../icons';
+import { ArrowRight, ChevronLeft, ChevronRight } from '../icons';
 
 export interface Slide {
   id: string; title: string; text: string; action: { label: string; onClick: () => void }; link?: { label: string; onClick: () => void };
@@ -9,8 +9,8 @@ export interface Slide {
 }
 
 // One step at a time: a title, a sentence and a button on the left, a large picture on the right; arrows, dots, swipe and keys move on
-export function HeroSlider({ label = 'Get started', name, slides, start = 0, onDismiss }: {
-  label?: string; name: string; slides: Slide[]; start?: number; onDismiss?: () => void;
+export function HeroSlider({ label = 'Get started', name, slides, start = 0 }: {
+  label?: string; name: string; slides: Slide[]; start?: number;
 }) {
   const [at, setAt] = useState(Math.min(start, slides.length - 1));
   const touch = useRef(0);
@@ -58,7 +58,6 @@ export function HeroSlider({ label = 'Get started', name, slides, start = 0, onD
         </div>
         <ActionIcon variant="default" size="sm" aria-label="Next step" disabled={at === slides.length - 1} onClick={() => go(at + 1)}><ChevronRight size={14} /></ActionIcon>
       </div>
-      {onDismiss && <ActionIcon className="hero-close" variant="subtle" size="sm" aria-label="Hide for now" onClick={onDismiss}><X size={14} /></ActionIcon>}
     </section>
   );
 }
