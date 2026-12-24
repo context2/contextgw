@@ -16,8 +16,8 @@ PLAIN = {
 }
 FALLBACK = "Processing"
 COUNTS = {"limit": "Limit", "chunks": "Passages", "count": "Count", "results": "Results", "hits": "Results"}
-_SECRET = re.compile(r"control:\S*|\bu-[0-9a-f]{6,}\b|(?:[A-Za-z]:)?(?:/[\w.\-]+){2,}|\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}\b"
-                     r"|values\.ya?ml|\bhelm\b|\bsetup\b", re.IGNORECASE)
+_SECRET = re.compile(r"control:\S*|\bu-[0-9a-f]{6,}\b|(?:[A-Za-z]:)?(?:/[\w.\-]+){2,}"
+                     r"|(?-i:\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}\b)|values\.ya?ml|\bhelm\b|\bsetup\b", re.IGNORECASE)
 _MODEL = re.compile(r"\b(?:gpt|claude|gemini|llama|mistral|cohere|voyage|bge|e5|minilm|openai|anthropic|ollama|"
                     r"bedrock|vertex|sentence[-_ ]transformers?|cross[-_ ]encoder|faiss|pgvector|qdrant|"
                     r"opensearch|postgres(?:ql)?|sqlalchemy|opentelemetry)\b[\w.\-:/]*", re.IGNORECASE)
@@ -29,17 +29,18 @@ def plain_name(name: str) -> str:
 
 
 def clean(value) -> str | None:
-    """A text without internal identities, paths, settings or model and library names; none if empty."""
-    text = _MODEL.sub("", _SECRET.sub("", str(value))).strip(" -:/,")
-    return text or None
+    """A text as it is, or none when it holds any internal identity, path, setting, or model or library name."""
+    text = str(value).strip()
+    return None if not text or _SECRET.search(text) or _MODEL.search(text) else text
 
 
 def _attributes(attributes: dict) -> dict:
     out = {}
-    for key in ("agent", "user"):
-        value = clean(attributes[key]) if attributes.get(key) is not None else None
-        if value:
-            out[key] = value
+    if attributes.get("agent") is not None:
+        out["agent"] = clean(attributes["agent"]) or "An agent"  # never a partly stripped name
+    user = clean(attributes["user"]) if attributes.get("user") is not None else None
+    if user:
+        out["user"] = user
     for key, label in COUNTS.items():
         if isinstance(attributes.get(key), int) and not isinstance(attributes.get(key), bool):
             out[label] = attributes[key]

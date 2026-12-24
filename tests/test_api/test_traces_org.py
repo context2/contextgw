@@ -3,12 +3,27 @@
 
 import json
 
+import pytest
+
 from contextgw.extensions import telemetry, trace_view
 
 from .test_console import BASE, managed_app
 
 FORBIDDEN = ("control:", "u-0a1b2c3d4e5f", "/srv/contextgw", "CONTEXTGW_", "values.yaml", "helm", "gpt-4o", "bge-large",
              "claude", "openai", "sentence-transformers", "postgres", "pgvector", "opentelemetry")
+
+
+@pytest.fixture
+def dist(tmp_path):
+    folder = tmp_path / "dist"
+    folder.mkdir()
+    (folder / "index.html").write_text("<!doctype html><title>Context Gateway console</title>")
+    return folder
+
+
+@pytest.fixture
+def admin(auth):
+    return auth("ops-bot", role="admin")
 
 
 def spans_of(org: str) -> list[dict]:
@@ -81,10 +96,17 @@ def test_the_sanitiser_strips_every_internal_detail():
         assert word.lower() not in out, word
     names = [s["name"] for s in trace_view.spans(INTERNAL)]
     assert names == ["Search", "Retrieve passages", "Processing"]
-    kept = trace_view.spans(INTERNAL)[2]["attributes"]
-    assert kept == {"agent": "dev-assistant"}
-    assert trace_view.spans(INTERNAL)[0]["attributes"] == {"Limit": 5}
-    assert trace_view.spans(INTERNAL)[1]["attributes"] == {"Passages": 3}
+    shown = trace_view.spans(INTERNAL)
+    assert shown[2]["attributes"] == {"agent": "dev-assistant"}
+    assert shown[0]["attributes"] == {"agent": "An agent", "Limit": 5}  # a value with an internal identity is dropped
+    assert shown[1]["attributes"] == {"agent": "An agent", "Passages": 3}
     row = trace_view.summary({"trace_id": "a" * 32, "name": "contextgw.augment", "start": "t", "duration_ms": 9,
                               "spans": 3, "error": False, "attributes": INTERNAL[0]["attributes"]})
     assert row["name"] == "Ask" and not any(w.lower() in json.dumps(row).lower() for w in FORBIDDEN)
+
+
+def test_a_clean_agent_and_user_are_kept_as_they_are():
+    span = {**INTERNAL[2], "attributes": {"agent": "support-bot", "user": "ada@example.com"}}
+    assert trace_view.spans([span])[0]["attributes"] == {"agent": "support-bot", "user": "ada@example.com"}
+    plane = {**INTERNAL[2], "attributes": {"agent": "control:cp", "user": "u-0a1b2c3d4e5f"}}
+    assert trace_view.spans([plane])[0]["attributes"] == {"agent": "An agent"}
