@@ -14,11 +14,6 @@ import { type Persona, type PlaygroundInfo, type SearchRun, ranAs } from './play
 
 const TOP_K = ['5', '10', '20', '50'];
 const EXAMPLES = ['How do I roll back a deployment?', 'What happens in my first week?', 'Which vendors do we integrate with?'];
-const HISTORY = 'contextgw.playground.history';
-
-const remembered = (): string[] => {
-  try { return JSON.parse(sessionStorage.getItem(HISTORY) ?? '[]'); } catch { return []; }
-};
 
 export default function SearchPage() {
   const caps = useApi<{ search: { modes: string[] } }>('/capabilities');
@@ -36,7 +31,6 @@ export default function SearchPage() {
   const [asked, setAsked] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [history, setHistory] = useState<string[]>(remembered);
 
   const search = async (e?: FormEvent, text = query) => {
     e?.preventDefault();
@@ -49,9 +43,6 @@ export default function SearchPage() {
       setRun(self ? await api<SearchRun>('/search', 'POST', body)
         : await api<SearchRun>('/admin/console/playground/search', 'POST', { ...body, agent: persona.agent || null, user: persona.user || null }));
       setAsked(text.trim());
-      const next = [text.trim(), ...history.filter((h) => h !== text.trim())].slice(0, 6);
-      setHistory(next);
-      try { sessionStorage.setItem(HISTORY, JSON.stringify(next)); } catch { /* history is a convenience */ }
     } catch (err) {
       setError((err as Error).message);
       setRun(null);
@@ -88,12 +79,6 @@ export default function SearchPage() {
                   <Select value={topK} onChange={(v) => v && setTopK(v)} aria-label="Results" w={{ base: 'auto', sm: 130 }} flex={{ base: '1 1 120px', sm: '0 0 auto' }}
                     data={TOP_K.map((n) => ({ value: n, label: `${n} results` }))} />
                 </Group>
-                {history.length > 0 && (
-                  <Group gap={6}>
-                    <Text size="xs" c="dimmed">Recent</Text>
-                    {history.map((h) => <button key={h} type="button" className="chip-button" onClick={() => void search(undefined, h)}>{h}</button>)}
-                  </Group>
-                )}
               </Stack>
             </form>
 
