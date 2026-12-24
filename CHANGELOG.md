@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The console's top bar no longer shows a live dot; live updates keep running without it.
+- The Organizations list shows an organization's handle only when it differs from its name.
+- Warning and off states in the usage view and the guardrail chain read clearly on light backgrounds, and every organization guardrail change checks for an admin first.
+
 ## [0.14.1] - 2026-12-24
 
 ### Added
