@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Code, Text } from '@mantine/core';
-import { Trash } from '../icons';
+import { Button, Text } from '@mantine/core';
+import { ChevronRight, Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Page, TimeAgo, notify, useGo, useListing } from '../ui';
-import { RowMenu } from '../ui/RowMenu';
+import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ErrorBlock, ListShell, Page, notify, useGo, useListing } from '../ui';
+import { stamp } from '../ui/stamp';
 import { Loading } from '../ui/Loading';
 
 interface App { id: string; name: string; redirect_uris: string[]; created_at: number; last_used_at: number | null; tokens: number }
@@ -15,6 +15,8 @@ export default function Apps() {
   const go = useGo();
   const view = useApi<{ apps: App[] }>('/admin/console/oauth/apps');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
   const all = view.data?.apps ?? [];
   const list = useListing(all, { search: (a) => [a.name, a.id], sorts: { created_at: (a) => a.created_at, name: (a) => a.name.toLowerCase() }, sort: ['created_at', 'desc'] });
   const remove = (a: App) => setConfirm({
@@ -23,21 +25,34 @@ export default function Apps() {
     run: async () => { await notify(api(`/admin/console/oauth/apps/${a.id}`, 'DELETE'), `Removed ${a.name}`); view.reload(); },
   });
   const columns: Column<App>[] = [
-    { key: 'name', title: 'App', sortable: true, render: (a) => <div><Text size="sm" fw={500}>{a.name}</Text><Code>{a.id}</Code></div> },
-    { key: 'redirect', title: 'Returns to', render: (a) => <Text size="sm" c="dimmed" truncate maw={260}>{a.redirect_uris.map((u) => new URL(u).host).join(', ')}</Text> },
-    { key: 'tokens', title: 'Live tokens', align: 'right', render: (a) => <span className="tabular">{a.tokens}</span> },
-    { key: 'last', title: 'Last used', render: (a) => (a.last_used_at ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(a.last_used_at)} /></Text> : <Text size="sm" c="dimmed">Never</Text>) },
-    { key: 'created_at', title: 'Registered', sortable: true, render: (a) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(a.created_at)} /></Text> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64,
-      render: (a) => <RowMenu label={a.name} actions={[{ key: 'remove', label: 'Remove', icon: <Trash size={14} />, danger: true, onClick: () => remove(a) }]} /> },
+    { key: 'caret', width: '4%', title: <span className="sr-only">Details</span>,
+      render: (a) => <span className="row-caret" data-open={open.has(a.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
+    { key: 'name', width: '46%', title: 'App', sortable: true,
+      render: (a) => <div style={{ minWidth: 0 }}><Text size="sm" fw={500}>{a.name}</Text><Text size="xs" c="dimmed" className="mono">{a.id}</Text></div> },
+    { key: 'tokens', width: '18%', align: 'right' as const, title: 'Live tokens', render: (a) => <span className="tabular">{a.tokens}</span> },
+    { key: 'last', width: '32%', title: 'Last used',
+      render: (a) => (a.last_used_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso(a.last_used_at), 'local')}</span> : <Text size="sm" c="dimmed">Never</Text>) },
   ];
+  const details = (a: App) => (
+    <dl className="kv" style={{ padding: '12px 0 0' }}>
+      <dt>App ID</dt>
+      <dd><span className="mono">{a.id}</span> <CopyButton value={a.id} label="Copy app ID" /></dd>
+      <dt>Redirect addresses</dt>
+      <dd>{a.redirect_uris.map((u) => <div key={u} className="mono">{u}</div>)}</dd>
+      <dt>Registered</dt>
+      <dd className="mono">{stamp(iso(a.created_at), 'local')}</dd>
+      <dt />
+      <dd><Button variant="outline" color="red" size="compact-sm" leftSection={<Trash size={13} />} onClick={() => remove(a)}>Remove</Button></dd>
+    </dl>
+  );
   return (
     <Page title="Apps" description="Apps people sign in through.">
       {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search apps" empty={{ art: 'marketplace', title: 'No apps yet', description: 'Apps register when people connect.',
             action: <Button variant="default" onClick={() => go('connect')}>Connect an app</Button> }}>
-          <DataTable label="Apps" columns={columns} rows={all} listing={list} rowKey={(a) => a.id} />
+          <DataTable label="Apps" columns={columns} rows={all} listing={list} rowKey={(a) => a.id} onRowClick={(a) => toggle(a.id)}
+            expanded={(a) => (open.has(a.id) ? details(a) : null)} />
         </ListShell>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
