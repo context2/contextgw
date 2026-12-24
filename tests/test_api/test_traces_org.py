@@ -55,8 +55,9 @@ def test_a_tenant_never_sees_the_platforms_traces_and_the_operator_sees_all(cfg,
         ada = auth("ada-admin", role="admin", org="ada")
         c.get("/cx/v1/spaces", headers=ada)
         c.get("/cx/v1/spaces", headers=admin)  # the platform's own call
-        platform = next(s for s in telemetry.RECENT.snapshot() if s["attributes"].get("org") == "root"
-                        and s["parent_id"] is None and s["name"] == "contextgw.list_spaces")
+        platform = max((s for s in telemetry.RECENT.snapshot() if s["attributes"].get("org") == "root"
+                        and s["parent_id"] is None and s["name"] == "contextgw.list_spaces"),
+                       key=lambda s: s["start"])  # the call just made, not an older one from another test
         assert c.get(f"{BASE}/traces/{platform['trace_id']}", headers=ada).status_code == 404
         everything = {t["trace_id"] for t in c.get(f"{BASE}/traces", headers=admin).json()["traces"]}
         own = c.get(f"{BASE}/traces", headers=ada).json()["traces"]
