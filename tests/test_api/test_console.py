@@ -557,36 +557,6 @@ def test_guardrail_templates_name_real_guardrails_and_the_modules_they_need(cfg,
     assert "presidio" in {t["id"]: t for t in templates}["regulated"]["missing"] or market.installed("presidio")
 
 
-def test_the_event_stream_is_admin_only(cfg, dist, auth):
-    with app_for(cfg, dist) as c:
-        engineer = c.get(f"{BASE}/events", headers=auth("dev-assistant", groups=["engineering"]))
-    assert engineer.status_code == 403
-
-
-def test_the_event_stream_announces_writes_and_syncs():
-    import asyncio
-    from types import SimpleNamespace
-
-    pipeline = SimpleNamespace(changed=lambda: None, status={})
-    changes = console.Changes(SimpleNamespace(pipeline=pipeline))
-    ticks = iter([False, False, False, True])
-
-    class Browser:
-        async def is_disconnected(self):
-            disconnected = next(ticks)
-            if not disconnected:
-                pipeline.changed() if pipeline.status else pipeline.status.update(a={"synced_at": "now"})
-            return disconnected
-
-    async def collect():
-        return [event async for event in console.stream(changes, Browser(), every=0, keepalive=99)]
-
-    events = asyncio.run(collect())
-    assert events[0].startswith("retry:") and "event: ready" in events[0]
-    assert [e.split("\n")[0] for e in events[1:]] == ["event: changed"] * 3
-    assert json.loads(events[-1].split("data: ")[1]) == {"version": 2}
-
-
 def test_values_yaml_spaces_are_edited_as_overrides_and_can_be_reset(cfg, dist, docs_root, admin, auth):
     from copy import deepcopy
     original = yaml.safe_load(Path(ROOT / "tests" / "sample_values.yaml").read_text())

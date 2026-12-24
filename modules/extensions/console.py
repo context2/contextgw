@@ -1,12 +1,10 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The web console (`console.enabled` in values.yaml)."""
 
-import asyncio
 import functools
 import importlib
 import importlib.metadata
 import importlib.util
-import json
 import logging
 import re
 import threading
@@ -18,7 +16,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, FastAPI, Header, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
@@ -28,11 +26,11 @@ from contextgw.core import plugins
 from contextgw.core.config import ORG_ID, Config, console_prefix
 from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.extensions import console_documents as documents
+from contextgw.extensions import console_events, console_playground, oauth, sso
 from contextgw.extensions import console_groups as org_groups
 from contextgw.extensions import console_members as members
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as orgs
-from contextgw.extensions import console_playground, oauth, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
@@ -940,45 +938,6 @@ class SecurityHeaders:
         await self.app(scope, receive, add)
 
 
-# Live updates
-
-class Changes:
-    """Counts writes to the store, so the console's event stream can tell when anything it shows is out of date."""
-
-    def __init__(self, ctx: Context):
-        self.ctx = ctx
-        self.count = 0
-        previous = ctx.pipeline.changed
-
-        def changed() -> None:
-            previous()
-            self.count += 1
-
-        ctx.pipeline.changed = changed
-
-    def fingerprint(self) -> str:
-        """Changes whenever a write lands or a sync finishes, whether or not the sync wrote anything."""
-        return json.dumps([self.count, self.ctx.pipeline.status], sort_keys=True, default=str)
-
-
-async def stream(changes: Changes, request: Request, every: float = 1.0, keepalive: float = 15.0):
-    """Server-sent events: `changed` each time the store or sync state moves."""
-    seen = changes.fingerprint()
-    yield "retry: 3000\nevent: ready\ndata: {}\n\n"
-    quiet = 0.0
-    while not await request.is_disconnected():
-        await asyncio.sleep(every)
-        now = changes.fingerprint()
-        if now != seen:
-            seen, quiet = now, 0.0
-            yield f"event: changed\ndata: {json.dumps({'version': changes.count})}\n\n"
-        else:
-            quiet += every
-            if quiet >= keepalive:
-                quiet = 0.0
-                yield ": keepalive\n\n"
-
-
 # Wiring
 
 def preload(cfg: Config) -> None:
@@ -1039,10 +998,10 @@ class ConsoleRoot:
 def mount(app: FastAPI, ctx: Context, P) -> None:
     """Add the console's endpoints, and serve its build at console.base when there is one."""
     api = APIRouter(prefix="/cx/v1/admin/console")
-    changes = Changes(ctx)
     app.add_middleware(CookieAuth)
     app.add_middleware(SecurityHeaders, prefix=console_prefix(ctx.cfg), csp=console_csp(ctx.cfg))
 
+    console_events.mount(app, ctx, P)  # live updates: GET /cx/v1/admin/console/events
     sso.mount(app, ctx)
     people.mount(app, ctx, P)
     oauth.mount(app, ctx, P)
@@ -1052,12 +1011,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.post("/explain")
     def explain(p: P, req: ExplainAccess):
         return console_explain(ctx, p, req)
-
-    @api.get("/events")
-    def events(p: P, request: Request):
-        ctx.require(p, "events:view")
-        return StreamingResponse(stream(changes, request), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @api.get("/modules")
     def modules(p: P):
