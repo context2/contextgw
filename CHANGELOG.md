@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A customer can make a space readable by everyone (`*`) again, in the console and over MCP.
 - The access description in the MCP tools no longer lists a `role:` reader.
+- MCP: a customer can no longer connect a folder on the gateway or a source that reads one of the gateway's environment variables; testing a source checks the plan's connectors too.
+- MCP: the space and source tools run under the tool deadline, describe what they take and return, and are offered to `recommend`; a hosted gateway words them for customers (no `env:` secrets, its plan).
+- MCP: plain errors: a wrong reader names the forms it takes, a plan limit says `Your plan allows up to N spaces.`, a suspended organization is not named by id, and a missing permission says to ask an admin.
+- MCP: a customer no longer sees the control plane in `capabilities`, the operator's agent catalog in `recommend`, or `values.yaml` in `list_sources` and its errors.
 - The status beside an organization's handle is a badge, and the plan figures draw the same borders in every cell with the last row filling the width.
 
 ## [0.14.9] - 2026-12-24
