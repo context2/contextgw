@@ -54,7 +54,7 @@ function TraceList() {
   const all = view.data?.traces ?? [];
   const from = Date.now() - Number(range) * 60_000;
   const chosen = all.filter((t) => new Date(t.start).getTime() >= from && (ops.length === 0 || ops.includes(label(t.name)))
-    && (outcome.length === 0 || outcome.includes(t.error ? 'Error' : 'OK'))
+    && (outcome.length === 0 || outcome.includes(t.error ? 'ERROR' : 'OK'))
     && (orgs.length === 0 || orgs.includes(String(t.attributes.org ?? ''))));
   const list = useListing(chosen, {
     search: (t) => [t.name, String(t.attributes.agent ?? ''), String(t.attributes.user ?? ''), String(t.attributes.org ?? '')],
@@ -72,7 +72,7 @@ function TraceList() {
         ? <Group gap={8} wrap="nowrap"><Orb name={String(t.attributes.agent)} size={22} /><Text size="sm">{String(t.attributes.agent)}</Text></Group>
         : <Text size="sm" c="dimmed">System</Text>),
     },
-    { key: 'status', title: 'Status', width: '12%', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'OK'}</StatusBadge> },
+    { key: 'status', title: 'Status', width: '12%', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'ERROR' : 'OK'}</StatusBadge> },
     { key: 'duration', title: 'Duration (ms)', sortable: true, align: 'right', width: '12%', render: (t) => <span className="mono">{t.duration_ms.toFixed(t.duration_ms < 10 ? 2 : 1)}</span> },
     { key: 'spans', title: 'Spans', sortable: true, align: 'right', width: '10%', render: (t) => t.spans },
   ];
@@ -86,7 +86,7 @@ function TraceList() {
         toolbar={
           <>
             <Filter label="Operation" options={[...new Set(all.map((t) => label(t.name)))].sort()} value={ops} onChange={(v) => { setOps(v); list.setPage(1); }} />
-            <Filter label="Status" options={['OK', 'Error']} value={outcome} onChange={(v) => { setOutcome(v); list.setPage(1); }} />
+            <Filter label="Status" options={['OK', 'ERROR']} value={outcome} onChange={(v) => { setOutcome(v); list.setPage(1); }} />
             {organizations.length > 1 && <Filter label="Organization" options={organizations} value={orgs} onChange={(v) => { setOrgs(v); list.setPage(1); }} />}
             <SegmentedControl size="xs" aria-label="Time range" data={RANGES} value={range} onChange={(v) => { setRange(v); list.setPage(1); }} />
           </>
@@ -153,7 +153,7 @@ function Trace({ id }: { id: string }) {
       {selected && (
         <Section title={label(selected.name)} description={selected.error ? 'This step ended in an error.' : 'This step finished normally.'}>
           <dl className="kv">
-            {[['Status', selected.error ? 'Error' : 'OK'], ['Starts at', `+${ms(selected.offset_ms)}`], ['Duration', ms(selected.duration_ms)],
+            {[['Status', selected.error ? 'ERROR' : 'OK'], ['Starts at', `+${ms(selected.offset_ms)}`], ['Duration', ms(selected.duration_ms)],
               ...Object.entries(selected.attributes).map(([k, v]) => [key(k), typeof v === 'object' ? JSON.stringify(v) : String(v)])]
               .map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd className="mono">{v}</dd></Fragment>)}
           </dl>
