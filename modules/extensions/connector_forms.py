@@ -11,23 +11,13 @@ def text(key: str, label: str, placeholder: str = "", optional: bool = False) ->
 
 
 def secret(key: str, label: str, placeholder: str = "", optional: bool = False) -> dict:
-    return {
-        "key": key,
-        "label": label,
-        "kind": "secret",
-        "placeholder": placeholder or "env:NAME",
-        "optional": optional,
-    }
+    return {"key": key, "label": label, "kind": "secret", "placeholder": placeholder or "env:NAME",
+            "optional": optional}
 
 
 def items(key: str, label: str, placeholder: str = "", optional: bool = False) -> dict:
-    return {
-        "key": key,
-        "label": label + ", comma separated",
-        "kind": "list",
-        "placeholder": placeholder,
-        "optional": optional,
-    }
+    return {"key": key, "label": label + ", comma separated", "kind": "list", "placeholder": placeholder,
+            "optional": optional}
 
 
 def number(key: str, label: str, placeholder: str = "", optional: bool = True) -> dict:

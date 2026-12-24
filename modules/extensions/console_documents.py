@@ -86,6 +86,22 @@ def _within(root: Path, relative: str) -> Path:
     return target
 
 
+def _folder(root: Path, folder: str) -> Path:
+    """An existing folder inside the uploads folder."""
+    here = _within(root, folder)
+    if not here.is_dir():
+        raise ContextgwError("not_found", f"no folder '{folder}'")
+    return here
+
+
+def _chunks(ctx: Context, req: DocumentAt) -> list:
+    """A document's chunks, every one of them: admins see every document."""
+    chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)
+    if not chunks:
+        raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
+    return chunks
+
+
 def _resync(ctx: Context, space_id: str) -> None:
     """Index the change in the background; the console's event stream shows it land."""
     threading.Thread(target=ctx.pipeline.sync, kwargs={"spaces": [space_id]}, daemon=True).start()
@@ -105,9 +121,7 @@ def console_files(ctx: Context, p, req: Listing) -> dict:
     if not _has_uploads(ctx, req.space_id):
         return {"space_id": req.space_id, "connected": False, "folder": "", "folders": [], "files": []}
     root = _root(ctx, req.space_id)
-    here = _within(root, req.folder)
-    if not here.is_dir():
-        raise ContextgwError("not_found", f"no folder '{req.folder}'")
+    here = _folder(root, req.folder)
     indexed = ctx.store.documents(req.space_id, "upload")
     folders, files = [], []
     for entry in sorted(here.iterdir(), key=lambda e: e.name.lower()):
@@ -131,9 +145,7 @@ def console_new_folder(ctx: Context, p, req: NewFolder) -> dict:
     ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
-    parent = _within(root, req.folder)
-    if not parent.is_dir():
-        raise ContextgwError("not_found", f"no folder '{req.folder}'")
+    _folder(root, req.folder)
     folder = _within(root, f"{req.folder}/{req.name}")
     if folder.exists():
         raise ContextgwError("invalid_request", f"'{req.name}' already exists here")
@@ -147,9 +159,7 @@ def console_upload(ctx: Context, p, req: Upload) -> dict:
     ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
     root = _root(ctx, req.space_id)
-    folder = _within(root, req.folder)
-    if not folder.is_dir():
-        raise ContextgwError("not_found", f"no folder '{req.folder}'")
+    _folder(root, req.folder)
     results = []
     for file in req.files:
         try:
@@ -212,9 +222,7 @@ def console_document(ctx: Context, p, req: DocumentAt) -> dict:
     """One document for admins: its content (through the guardrails), metadata, access list and chunks."""
     ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
-    chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)  # admins see every document
-    if not chunks:
-        raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
+    chunks = _chunks(ctx, req)
     content, flags = guard("\n\n".join(c.text for c in chunks), ctx.guardrails)
     meta = chunks[0].metadata
     parts = [{"chunk_id": c.chunk_id, "heading_path": c.metadata.get("heading_path", []),
@@ -232,10 +240,7 @@ def console_remove_document(ctx: Context, p, req: DocumentAt) -> dict:
     """Remove an uploaded document (its file too) or a pushed one."""
     ctx.require_space(p, "spaces:content", req.space_id)
     ctx.space(p, req.space_id)
-    chunks = ctx.store.chunks([req.space_id], [], document_id=req.document_id)
-    if not chunks:
-        raise ContextgwError("not_found", f"document '{req.document_id}' not found in '{req.space_id}'")
-    meta = chunks[0].metadata
+    meta = _chunks(ctx, req)[0].metadata
     source = meta.get("source")
     if source not in ("upload", "push"):
         raise ContextgwError("invalid_request", f"this document comes from the {source} source; a sync would bring it "

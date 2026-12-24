@@ -157,7 +157,8 @@ PLUGIN_INFO = {
     ("quality", "eval-and-train"): "`cx eval` and `cx train`.",
     ("conformance", "conformance-kit"): "`cx conformance` against any provider.",
 }
-# One import per extra that tells whether it is installed.
+
+
 class GuardrailUpdate(rq.Request):
     guardrails: list[str]
 
@@ -254,9 +255,6 @@ def _name(spec) -> str | None:
     return spec
 
 
-in_use = market.in_use
-
-
 def _guard(name: str, title: str, description: str, on: bool, setting: str, always: bool = False, **shown) -> dict:
     """A guardrail as the console shows it: on or off, where it is set, and its settings (never secrets)."""
     return {"name": name, "title": title, "description": description, "on": on, "always": always, "setting": setting,
@@ -324,8 +322,8 @@ def _templates(ctx: Context) -> list[dict]:
     """Each template, ready-made then your own, with the modules it still needs here."""
     found = []
     for template in [*TEMPLATES, *({**t, "custom": True} for t in spaces.setting(ctx, CUSTOM, []))]:
-        missing = sorted({needs("guardrail", g) for g in template["guardrails"]
-                          if needs("guardrail", g) and not market.listed(needs("guardrail", g))})
+        missing = sorted({extra for g in template["guardrails"]
+                          if (extra := needs("guardrail", g)) and not market.listed(extra)})
         found.append({**template, "missing": missing})
     return found
 
@@ -345,7 +343,7 @@ def _guardrails(ctx: Context) -> dict:
 def console_modules(ctx: Context, p, req) -> dict:
     """Every plugin and every marketplace module."""
     ctx.require(p, "modules:manage")
-    used = in_use(ctx.cfg)
+    used = market.in_use(ctx.cfg)
     found = []
     for kind, names in plugins.BUILTIN.items():
         for name, target in names.items():
@@ -711,23 +709,16 @@ DEFAULT_PERMISSIONS = ["cx:search", "cx:read", "cx:write"]  # what a token with 
 
 def _working(ctx: Context, agent: str, p=None) -> list[dict]:
     """The agent's tokens that still work: their groups and scopes; with the caller, only those it reaches."""
-    now, found = time.time(), []
-    if local_keys(ctx.cfg):
-        found += [e for e in identity.tokens(_issued(ctx)).values() if e["subject"] == agent
-                  and not e["revoked_at"] and e["expires_at"] > now and (p is None or ctx.reaches(p, e.get("org")))]
-    return found
+    return _all_working(ctx, p, agent)
 
 
-PERSON_KINDS = identity.PERSON_KINDS  # tokens that are a person, never an agent
-
-
-def _all_working(ctx: Context, p=None) -> list[dict]:
-    """Every token that still works; with the caller, only those it reaches."""
-    now, found = time.time(), []
-    if local_keys(ctx.cfg):
-        found += [e for e in identity.tokens(_issued(ctx)).values() if not e["revoked_at"] and e["expires_at"] > now
-                  and (p is None or ctx.reaches(p, e.get("org")))]
-    return found
+def _all_working(ctx: Context, p=None, agent: str | None = None) -> list[dict]:
+    """Every token that still works, or one agent's; with the caller, only those it reaches."""
+    if not local_keys(ctx.cfg):
+        return []
+    now = time.time()
+    return [e for e in identity.tokens(_issued(ctx)).values() if (agent is None or e["subject"] == agent)
+            and not e["revoked_at"] and e["expires_at"] > now and (p is None or ctx.reaches(p, e.get("org")))]
 
 
 def _agent_groups(ctx: Context, agent: str, p=None) -> list[str]:
@@ -893,6 +884,8 @@ CONSOLE_CSP = "; ".join((
     "font-src 'self' data:", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
     "frame-ancestors 'none'",
 ))
+
+
 def console_csp(cfg: Config) -> str:
     """The console's policy; with single sign-on its pages may also call the identity provider's flow API."""
     issuer = (cfg.sso or {}).get("issuer") if (cfg.sso or {}).get("enabled", True) else None
@@ -1303,11 +1296,11 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def agents(p: P):
         out = runtime.console_agents(ctx, p, {})
         entries = [e for e in identity.tokens(identity.registry(ctx.cfg)).values() if ctx.reaches(p, e.get("org"))]
-        agent_tokens = {e["subject"] for e in entries if e.get("kind") not in PERSON_KINDS}
-        people = {e["subject"] for e in entries if e.get("kind") in PERSON_KINDS} - agent_tokens
+        agent_tokens = {e["subject"] for e in entries if e.get("kind") not in identity.PERSON_KINDS}
+        people = {e["subject"] for e in entries if e.get("kind") in identity.PERSON_KINDS} - agent_tokens
         out["agents"] = [a for a in out["agents"] if a["agent"] not in people]
         seen = {a["agent"] for a in out["agents"]}
-        working = [e for e in _all_working(ctx, p) if e.get("kind") not in PERSON_KINDS]
+        working = [e for e in _all_working(ctx, p) if e.get("kind") not in identity.PERSON_KINDS]
         issued = {e.get("subject") or e.get("agent") for e in working} - seen - {None}
         issued = {a for a in issued if not a.startswith("control:")}  # the control plane is not an agent here
         if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
@@ -1412,7 +1405,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             try:
                 sso.settle(ctx, top)  # a root holds nothing: what it held moves to an organization
             except ContextgwError as e:
-                logging.getLogger("contextgw").warning("tenant %s not settled: %s", top, e.message)
+                log.warning("tenant %s not settled: %s", top, e.message)
     security.load(ctx)  # identity, authorization and limits as last saved in the console
     threading.Thread(target=models.reembed, args=(ctx,), daemon=True).start()  # after a new embedding model
     saved = spaces.setting(ctx, "guardrails")

@@ -58,12 +58,20 @@ def handle(ctx: Context, p: Principal, rpc: dict) -> dict:
     try:
         found = ctx.search(p, {"query": question, "spaces": options.get("spaces"), "top_k": options.get("top_k", 5)})
     except ContextgwError as e:
-        return reply | {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
-                                  "data": e.body()}}
-    text = cite(found["results"]) or "No accessible knowledge matched."
-    return reply | {"result": {"kind": "message", "role": "agent", "messageId": uuid4().hex,
-                               "contextId": message.get("contextId"),
-                               "parts": [{"kind": "text", "text": text}, {"kind": "data", "data": found}]}}
+        return reply | _failed(e)
+    return reply | _answer(message, cite(found["results"]) or "No accessible knowledge matched.", found)
+
+
+def _failed(e: ContextgwError) -> dict:
+    return {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
+                      "data": e.body()}}
+
+
+def _answer(message: dict, text: str, data) -> dict:
+    """An agent message: the text, then the data it came from."""
+    return {"result": {"kind": "message", "role": "agent", "messageId": uuid4().hex,
+                       "contextId": message.get("contextId"),
+                       "parts": [{"kind": "text", "text": text}, {"kind": "data", "data": data}]}}
 
 
 ACTIONS = {"create_space": "console_create_space", "connect_source": "console_connect_source",
@@ -82,8 +90,5 @@ def _act(ctx: Context, p: Principal, asked: dict, message: dict) -> dict:
     try:
         done = getattr(spaces, operation)(ctx, p, {k: v for k, v in asked.items() if k != "action"})
     except ContextgwError as e:
-        return {"error": {"code": -32602 if e.code == "invalid_request" else -32000, "message": e.message,
-                          "data": e.body()}}
-    return {"result": {"kind": "message", "role": "agent", "messageId": uuid4().hex,
-                       "contextId": message.get("contextId"),
-                       "parts": [{"kind": "text", "text": f"{asked['action']} done."}, {"kind": "data", "data": done}]}}
+        return _failed(e)
+    return _answer(message, f"{asked['action']} done.", done)

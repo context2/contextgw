@@ -38,6 +38,7 @@ CONSENT_DAYS = 90
 SWEEP_SECONDS = 300
 CHALLENGE = re.compile(r"[A-Za-z0-9_\-]{43,128}")
 CORS = {"Access-Control-Allow-Origin": "*"}  # browser-based MCP clients read the metadata and use these endpoints
+NO_STORE = {**CORS, "Cache-Control": "no-store"}
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
 DEVICE = "urn:ietf:params:oauth:grant-type:device_code"
 DEVICE_SECONDS = 600
@@ -69,8 +70,7 @@ def redirect_matches(registered: list[str], uri: str) -> bool:
 
 
 def error(code: str, description: str, status: int = 400) -> JSONResponse:
-    return JSONResponse({"error": code, "error_description": description}, status_code=status,
-                        headers={**CORS, "Cache-Control": "no-store"})
+    return JSONResponse({"error": code, "error_description": description}, status_code=status, headers=NO_STORE)
 
 
 def digest(secret: str) -> str:
@@ -97,6 +97,9 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         """One audit line for an OAuth step the operations do not cover, with the app, scopes and consent."""
         extra = {k: v for k, v in {"client_id": client, "scopes": scope, "consent": consent}.items() if v}
         ctx._audit("req_oauth", Principal(who or "unknown", kind="oauth"), op, [], error=error, extra=extra)
+
+    async def form_body(r: Request) -> dict:
+        return {k: v[0] for k, v in urllib.parse.parse_qs((await r.body()).decode(errors="replace")).items()}
 
     async def json_body(r: Request) -> dict:
         try:
@@ -184,7 +187,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return JSONResponse({"client_id": client_id, "client_id_issued_at": int(time.time()), "client_name": name,
                              "redirect_uris": uris, "grant_types": ["authorization_code", "refresh_token"],
                              "response_types": ["code"], "token_endpoint_auth_method": "none"},
-                            status_code=201, headers={**CORS, "Cache-Control": "no-store"})
+                            status_code=201, headers=NO_STORE)
 
     # Authorization: the person signs in (SSO), then agrees on a consent screen
 
@@ -309,7 +312,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     async def device_authorization(r: Request):
         if limited(r, "device", 20):
             return error("temporarily_unavailable", "too many requests from this address", 429)
-        form = {k: v[0] for k, v in urllib.parse.parse_qs((await r.body()).decode(errors="replace")).items()}
+        form = await form_body(r)
         known = client_of(form.get("client_id", ""))
         if not known or not known.get("device"):
             return error("invalid_client", "this client cannot use a device code", 401)
@@ -328,7 +331,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         return JSONResponse({"device_code": device, "user_code": shown, "verification_uri": page,
                              "verification_uri_complete": f"{page}?user_code={shown}",
                              "expires_in": DEVICE_SECONDS, "interval": DEVICE_INTERVAL},
-                            headers={**CORS, "Cache-Control": "no-store"})
+                            headers=NO_STORE)
 
     def device_of(shown: str):
         found = devices.get("code:" + shown.upper().replace("-", "").replace(" ", ""))
@@ -383,13 +386,13 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         if not person:
             return error("invalid_grant", "this person cannot sign in")
         return JSONResponse(tokens_for(entry["user"], person, client_id, entry["scope"], secrets.token_hex(8)),
-                            headers={**CORS, "Cache-Control": "no-store"})
+                            headers=NO_STORE)
 
     @app.post("/oauth/token", include_in_schema=False)
     async def token(r: Request):
         if limited(r, "token", 60):
             return error("temporarily_unavailable", "too many requests from this address", 429)
-        form = {k: v[0] for k, v in urllib.parse.parse_qs((await r.body()).decode(errors="replace")).items()}
+        form = await form_body(r)
         client_id, kind = form.get("client_id", ""), form.get("grant_type")
         known = client_of(client_id)
         if not known:
@@ -407,7 +410,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
                 return error("invalid_grant", "this person cannot sign in")
             record("oauth_token", person.get("email") or person["sub"], client_id, made["scope"])
             return JSONResponse(tokens_for(made["user"], person, client_id, made["scope"], secrets.token_hex(8)),
-                                headers={**CORS, "Cache-Control": "no-store"})
+                                headers=NO_STORE)
         if kind == "refresh_token":
             sweep()
             key, now = digest(form.get("refresh_token", "")), time.time()
@@ -433,14 +436,14 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
                 return error("invalid_scope", "a refresh cannot widen what the person allowed")
             record("oauth_refresh", person.get("email") or person["sub"], client_id, narrower)
             return JSONResponse(tokens_for(held["user"], person, client_id, narrower, held["family"]),
-                                headers={**CORS, "Cache-Control": "no-store"})
+                                headers=NO_STORE)
         if kind == DEVICE:
             return device_token(client_id, form.get("device_code", ""))
         return error("unsupported_grant_type", "use authorization_code, refresh_token or a device code")
 
     @app.post("/oauth/revoke", include_in_schema=False)
     async def revoke(r: Request):
-        form = {k: v[0] for k, v in urllib.parse.parse_qs((await r.body()).decode(errors="replace")).items()}
+        form = await form_body(r)
         secret = form.get("token", "")
         held = refresh.get(digest(secret)) if secret else None
         client_id, done = form.get("client_id", ""), False
@@ -456,8 +459,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         record("oauth_revoke", f"client:{client_id}", client_id, error=None if done else "no_match")
         return Response(status_code=200, headers=CORS)
 
-    # Administration: the apps registered here
 
+# Administration: the apps registered here
 
 class AppRef(rq.Request):
     id: str = Field(pattern=r"^client_[\w\-]{10,40}$")
@@ -483,17 +486,21 @@ def console_oauth_app_remove(ctx: Context, p, req: AppRef) -> dict:
     ctx.require(p, "apps:manage")
     if table(ctx.cfg, "oauth_clients").take(req.id) is None:
         raise ContextgwError("not_found", "no such app")
+    return {"id": req.id, "tokens_ended": _end_app(ctx, req.id)}
+
+
+def _end_app(ctx: Context, client: str, uid: str | None = None) -> int:
+    """Revoke an app's tokens and drop its refresh tokens: everyone's, or one person's. Returns how many ended."""
     registry, ended = identity.registry(ctx.cfg), 0
     for jti, entry in registry.all().items():
-        if entry.get("client") == req.id and not entry["revoked_at"]:
+        if entry.get("client") == client and (uid is None or entry.get("user") == uid) and not entry["revoked_at"]:
             identity.revoke(registry, jti)
             ended += 1
     renewals = table(ctx.cfg, "oauth_refresh")
     for key, entry in renewals.all().items():
-        if entry.get("client") == req.id:
+        if entry.get("client") == client and (uid is None or entry.get("user") == uid):
             renewals.take(key)
-    return {"id": req.id, "tokens_ended": ended}
-
+    return ended
 
 
 def _person(ctx: Context, p) -> str | None:
@@ -526,13 +533,4 @@ def console_my_app_revoke(ctx: Context, p, req: AppRef) -> dict:
     uid = _person(ctx, p)
     if not uid or table(ctx.cfg, "oauth_consents").take(f"{uid}:{req.id}") is None:
         raise ContextgwError("not_found", "you have not allowed that app")
-    registry, ended = identity.registry(ctx.cfg), 0
-    for jti, entry in registry.all().items():
-        if entry.get("client") == req.id and entry.get("user") == uid and not entry["revoked_at"]:
-            identity.revoke(registry, jti)
-            ended += 1
-    renewals = table(ctx.cfg, "oauth_refresh")
-    for key, entry in renewals.all().items():
-        if entry.get("client") == req.id and entry.get("user") == uid:
-            renewals.take(key)
-    return {"id": req.id, "tokens_ended": ended}
+    return {"id": req.id, "tokens_ended": _end_app(ctx, req.id, uid)}

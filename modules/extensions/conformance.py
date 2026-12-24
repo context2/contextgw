@@ -448,6 +448,10 @@ class Kit:
     def rest(self, method: str, path: str, token: str | None = "", **kw) -> httpx.Response:
         return self.call(method, f"{self.caps.get('rest_base', '')}{path}", token, **kw)
 
+    def spaces(self, token: str | None = "") -> set[str]:
+        """The ids of the spaces a token may list."""
+        return {s["space_id"] for s in self.rest("GET", "/spaces", token).json()["spaces"]}
+
     def check(self, name: str, level: str, test: Callable[[], str | None]) -> None:
         try:
             problem = test()
@@ -546,7 +550,7 @@ class Kit:
             None if 'error="invalid_token"' in r.headers.get("www-authenticate", "") else "no invalid_token error")
 
     def _search(self) -> str | None:
-        readable = {s["space_id"] for s in self.rest("GET", "/spaces").json()["spaces"]}
+        readable = self.spaces()
         r = self.rest("POST", "/search", json={"query": "policy guide overview", "top_k": 5})
         if problem := self.valid(r, 200, "Results"):
             return problem
@@ -598,13 +602,11 @@ class Kit:
         return None if expected <= names else f"missing tools {sorted(expected - names)}"
 
     def _isolation_spaces(self) -> str | None:
-        mine = {s["space_id"] for s in self.rest("GET", "/spaces").json()["spaces"]}
-        theirs = {s["space_id"] for s in self.rest("GET", "/spaces", self.restricted).json()["spaces"]}
+        mine, theirs = self.spaces(), self.spaces(self.restricted)
         return f"restricted sees {sorted(theirs - mine)} beyond the full token" if theirs - mine else None
 
     def _isolation_content(self) -> str | None:
-        mine = {s["space_id"] for s in self.rest("GET", "/spaces").json()["spaces"]}
-        theirs = {s["space_id"] for s in self.rest("GET", "/spaces", self.restricted).json()["spaces"]}
+        mine, theirs = self.spaces(), self.spaces(self.restricted)
         for space in sorted(mine - theirs):
             r = self.rest("POST", "/search", self.restricted, json={"query": "policy", "spaces": [space]})
             if r.status_code != 403:

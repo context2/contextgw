@@ -141,8 +141,6 @@ def console_sync(ctx: Context, p, req: SyncNow) -> dict:
 # Agents: their memories and token usage
 
 LIMITS = "agent_limits"
-
-
 RATES = "agent_rates"
 
 
@@ -170,13 +168,18 @@ def console_set_agent_limit(ctx: Context, p, req: AgentLimit) -> dict:
     return {"agent": req.agent, "tokens_per_day": req.tokens_per_day, "rate_per_minute": req.rate_per_minute,
             "usage": ctx.limiter.usage(req.agent)}
 
+
 def _owner(chunk) -> list:
     return json.loads(chunk.acl["read"][0].split(":", 1)[1])  # one owner grant: [agent, user], and the org if not root
 
 
+def _org(owner: list) -> str | None:
+    return owner[2] if len(owner) > 2 else None
+
+
 def _held(ctx: Context, p, chunks: list) -> list:
     """The memories among these that belong to an organization the caller reaches."""
-    return [c for c in chunks if ctx.reaches(p, _owner(c)[2] if len(_owner(c)) > 2 else None)]
+    return [c for c in chunks if ctx.reaches(p, _org(_owner(c)))]
 
 
 def who(p) -> str:
@@ -216,7 +219,7 @@ def console_agents(ctx: Context, p, req) -> dict:
     held: dict[tuple, list] = {}
     for chunk in ctx.store.chunks([memory.SPACE], []):
         owner = _owner(chunk)
-        if not ctx.reaches(p, owner[2] if len(owner) > 2 else None):
+        if not ctx.reaches(p, _org(owner)):
             continue  # another organization's agent and its memories
         held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
     agents = seen | {agent for agent, _ in held}

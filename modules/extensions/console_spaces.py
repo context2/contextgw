@@ -392,11 +392,10 @@ def _require_spaces(ctx: Context, p, space_id: str | None = None) -> None:
     """Creating spaces and connecting sources: admins, and agents whose token has cx:spaces or cx:*."""
     if not identity.manages_spaces(p):
         raise ContextgwError("forbidden", "creating spaces needs an admin, or a token with the cx:spaces permission")
-    is_admin = identity.is_admin(p)
     if space_id and space_id in ctx.cfg.spaces:
         ctx.space(p, space_id)
-    if space_id and not is_admin and space_id in ctx.cfg.spaces and not ctx.policy.allows(p, space_id, "write"):
-        raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
+        if not identity.is_admin(p) and not ctx.policy.allows(p, space_id, "write"):
+            raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
 
 
 @operation(SpaceConfig)
@@ -452,8 +451,8 @@ def console_space_people(ctx: Context, p, req: SpaceRef) -> dict:
     """Who is given a space by name, with the role each has, and every grant that is not a known person."""
     ctx.require_space(p, "spaces:people", req.space_id)
     space = ctx.space(p, req.space_id)
-    named, matched = [], set()
-    for uid, person in table(ctx.cfg, "users").all().items():
+    named, matched, everyone = [], set(), table(ctx.cfg, "users").all()
+    for uid, person in everyone.items():
         direct, _ = _person_grants(person)
         role = "editor" if direct in space.write else "reader" if direct in space.read else None
         if role:
@@ -461,7 +460,7 @@ def console_space_people(ctx: Context, p, req: SpaceRef) -> dict:
             named.append({"id": uid, "email": person.get("email"), "name": person.get("name"), "role": role,
                           "status": person.get("status")})
     known = [{"id": uid, "email": u.get("email"), "name": u.get("name"), "status": u.get("status")}
-             for uid, u in table(ctx.cfg, "users").all().items() if u.get("status") == "active"]
+             for uid, u in everyone.items() if u.get("status") == "active"]
     by_name = lambda x: (x["email"] or x["name"] or x["id"]).lower()  # noqa: E731
     return {"space_id": req.space_id, "people": sorted(named, key=by_name),
             "others": sorted({g for g in (*space.read, *space.write) if g not in matched}),
@@ -543,8 +542,6 @@ def _connect(ctx: Context, space_id: str, added: dict) -> str:
     """Connect a source, replacing the one of the same name, once its connector loads here. Returns its name."""
     try:  # loaded now, so a connector whose module is missing fails here instead of in a later sync
         plugins.load("connector", _connector(ctx, added, space_id))
-    except ContextgwError:
-        raise
     except (ImportError, ValueError, TypeError) as e:
         raise ContextgwError("invalid_request", f"the {added['type']} source cannot run here: {e}") from None
     config = _current(ctx, space_id)

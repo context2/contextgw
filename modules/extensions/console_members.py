@@ -79,6 +79,7 @@ def invites(ctx: Context) -> dict[str, dict]:
             out[invite_key(email, org)] = {**entry, "email": email.lower(), "org": org, "key": key}
     return out
 
+
 def invitations_for(ctx: Context, email: str | None) -> list[dict]:
     """The invites still waiting for this email, with the organizations and tenants they name."""
     out = []
@@ -92,6 +93,7 @@ def invitations_for(ctx: Context, email: str | None) -> list[dict]:
                     "tenant_name": (ctx.cfg.orgs[top].name or top) if shown else None, "role": entry.get("role"),
                     "invited_by": entry.get("invited_by"), "expires_at": entry.get("expires_at")})
     return sorted(out, key=lambda i: i["org_id"])
+
 
 def rewrite_legacy(ctx: Context, email: str) -> None:
     """Move an invite kept under the email alone to its `email|org` key, the next time that email is written."""
@@ -155,13 +157,12 @@ def end_org_sessions(ctx: Context, uid: str, org_ids: set[str]) -> int:
 
 def backfill(ctx: Context) -> int:
     """Once: a person an invite placed before 0.13 gets a members row for that organization; safe to run again."""
-    made = 0
+    made, joined = 0, table(ctx.cfg, "members")
     for uid, record in table(ctx.cfg, "users").all().items():
         org = record.get("org")
-        if org and not record.get("tenant_owner") and org in ctx.cfg.orgs \
-                and not table(ctx.cfg, "members").get(member_key(org, uid)):
+        if org and not record.get("tenant_owner") and org in ctx.cfg.orgs and not joined.get(member_key(org, uid)):
             created = record.get("created_at")
-            table(ctx.cfg, "members").put(member_key(org, uid), {
+            joined.put(member_key(org, uid), {
                 "org": org, "uid": uid, "role": record.get("org_role") or "member",
                 "invited_by": record.get("invited_by"),
                 "joined_at": datetime.fromtimestamp(created, UTC).isoformat(timespec="seconds")
