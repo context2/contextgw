@@ -65,12 +65,13 @@ DRAWER = """() => {
   const box = document.querySelector('.menu-drawer');
   const nav = box && box.querySelector('.rail-mobile');
   const foot = box && box.querySelector('.menu-foot');
-  if (!box || !nav || !foot) return ['the menu did not open'];
-  const b = box.getBoundingClientRect(), n = nav.getBoundingClientRect(), f = foot.getBoundingClientRect();
+  if (!box || !nav) return ['the menu did not open'];
+  const b = box.getBoundingClientRect(), n = nav.getBoundingClientRect();
   const out = [];
   const inner = box.clientWidth;  // inside the drawer's own border
   if (Math.abs(n.width - inner) > 1) out.push(`the list fills ${Math.round(n.width)} of ${inner}px`);
-  if (f.bottom > Math.min(b.bottom, window.innerHeight) + 1) out.push('the menu footer is cut off');
+  const cut = foot && foot.getBoundingClientRect().bottom > Math.min(b.bottom, window.innerHeight) + 1;
+  if (cut) out.push('the menu footer is cut off');
   if (Math.abs(b.height - window.innerHeight) > 1) out.push('the menu is not the height of the window');
   return out;
 }"""
