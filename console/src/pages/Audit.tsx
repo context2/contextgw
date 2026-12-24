@@ -80,15 +80,14 @@ export default function Audit({ id }: { id?: string }) {
   const time = (iso: string) => stamp(iso, zone);
 
   const columns: Column<AuditRecord>[] = [
-    { key: 'open', width: '4%', title: <span className="sr-only">Open</span>,
+    { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
       render: (r) => <span className="row-caret" data-open={open.has(r.request_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
-    { key: 'when', width: '14%', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
-    { key: 'status', width: '10%', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
-    { key: 'agent', width: '24%', title: 'Agent', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
-    { key: 'op', width: '22%', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
-    { key: 'spaces', width: '20%', title: 'Spaces', render: (r) => <Text size="sm" c="dimmed" truncate maw={200}>{r.spaces.join(', ') || 'No space'}</Text> },
+    { key: 'when', width: '18%', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
+    { key: 'status', width: '14%', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
+    { key: 'agent', width: '28%', title: 'Agent', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
+    { key: 'op', width: '23%', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
     {
-      key: 'actions', width: '6%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
+      key: 'actions', width: '12%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (r) => (
         <RowMenu label={`${r.op} by ${r.agent}`} actions={[
           { key: 'id', label: 'Copy request ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(r.request_id), 'Request ID copied') },
@@ -148,7 +147,7 @@ export default function Audit({ id }: { id?: string }) {
         <Text size="xs" c="dimmed" my={8}>
           {list.filtered.length.toLocaleString()} of {all.length.toLocaleString()}{all.length === LIMIT ? '+' : ''} events
         </Text>
-        <DataTable label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.request_id} onRowClick={toggle}
+        <DataTable minWidth={840} label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.request_id} onRowClick={toggle}
           expanded={(r) => (open.has(r.request_id) ? <Expanded record={r} /> : null)} />
         </div>
       </ListShell>

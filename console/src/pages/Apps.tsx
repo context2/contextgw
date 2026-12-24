@@ -25,9 +25,9 @@ export default function Apps() {
     run: async () => { await notify(api(`/admin/console/oauth/apps/${a.id}`, 'DELETE'), `Removed ${a.name}`); view.reload(); },
   });
   const columns: Column<App>[] = [
-    { key: 'caret', width: '4%', title: <span className="sr-only">Details</span>,
+    { key: 'caret', width: '5%', title: <span className="sr-only">Details</span>,
       render: (a) => <span className="row-caret" data-open={open.has(a.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
-    { key: 'name', width: '46%', title: 'App', sortable: true,
+    { key: 'name', width: '45%', title: 'App', sortable: true,
       render: (a) => <div style={{ minWidth: 0 }}><Text size="sm" fw={500}>{a.name}</Text><Text size="xs" c="dimmed" className="mono">{a.id}</Text></div> },
     { key: 'tokens', width: '18%', align: 'right' as const, title: 'Live tokens', render: (a) => <span className="tabular">{a.tokens}</span> },
     { key: 'last', width: '32%', title: 'Last used',

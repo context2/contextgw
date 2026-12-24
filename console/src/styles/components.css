@@ -43,6 +43,8 @@
 .table-wrap table { width: 100%; table-layout: fixed; }
 .table-wrap :is(th, td) { overflow-wrap: anywhere; }
 .table-wrap td[data-align='right'] { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-wrap td:has(> .row-caret) { padding-right: 0; }
+.table-wrap td:has(.row-actions) { white-space: nowrap; }
 .table-wrap td:has(.mantine-Badge-root, time, .badge) { white-space: nowrap; }
 .sort-button:hover, .sort-button[data-active] { color: var(--mantine-color-text); }
 .table-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
@@ -333,7 +335,7 @@
 .mantine-Button-root[data-size='compact-xs'], .mantine-Button-root[data-size='compact-sm'] { --button-height: 28px; --button-padding-x: 10px; }
 
 /* Tables: a minimum width where there is room, one stacked card per row on a phone so no column hides off screen */
-@media (min-width: 601px) { .table-stack { min-width: 560px; } }
+@media (min-width: 601px) { .table-stack { min-width: var(--table-min, 560px); } }
 @media (max-width: 600px) {
   .table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: auto !important; }

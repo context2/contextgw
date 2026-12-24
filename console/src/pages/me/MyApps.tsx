@@ -22,9 +22,9 @@ export default function MyApps() {
   });
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
   const columns: Column<Allowed>[] = [
-    { key: 'caret', width: '4%', title: <span className="sr-only">Details</span>,
+    { key: 'caret', width: '5%', title: <span className="sr-only">Details</span>,
       render: (a) => <span className="row-caret" data-open={open.has(a.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
-    { key: 'name', width: '56%', title: 'App', render: (a) => <Text size="sm" fw={500}>{a.name}</Text> },
+    { key: 'name', width: '55%', title: 'App', render: (a) => <Text size="sm" fw={500}>{a.name}</Text> },
     { key: 'used', width: '40%', title: 'Last used',
       render: (a) => (a.last_used_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso(a.last_used_at), 'local')}</span> : <Text size="sm" c="dimmed">Never used</Text>) },
   ];

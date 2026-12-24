@@ -148,12 +148,12 @@ export default function IntelligencePage() {
   };
 
   const decisionColumns: Column<Decision>[] = [
-    { key: 'open', width: '4%', title: <span className="sr-only">Open</span>,
+    { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
       render: (d) => <span className="row-caret" data-open={openDecisions.has(d.decision_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     { key: 'at', width: '18%', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
     { key: 'outcome', width: '14%', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
     { key: 'agent', width: '28%', title: 'Agent', render: (d) => who(d.agent) },
-    { key: 'type', width: '36%', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
+    { key: 'type', width: '35%', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
   ];
   const kindColumns: Column<[string, Usage['by_type'][string]]>[] = [
     { key: 'type', width: '34%', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },

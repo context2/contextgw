@@ -299,16 +299,18 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded }: {
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded, minWidth }: {
   columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
   label: string; expanded?: (row: T) => ReactNode | null;
+  /** Width in px below which the table scrolls sideways instead of squeezing its nowrap cells. */
+  minWidth?: number;
 }) {
   const shown = listing ? listing.rows : rows;
   const total = listing ? listing.filtered.length : rows.length;
   return (
     <div className="table-wrap">
       <Table.ScrollContainer minWidth={0} type="native">
-        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table" w="100%">
+        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table" w="100%" style={minWidth ? { '--table-min': `${minWidth}px` } as CSSProperties : undefined}>
           <Table.Thead>
             <Table.Tr role="row">
               {columns.map((c) => {

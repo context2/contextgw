@@ -165,7 +165,7 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
     { key: 'chunks', width: '10%', align: 'right' as const, title: 'Passages', sortable: true, render: (d) => <span className="tabular">{d.chunks}</span> },
     { key: 'updated', width: '16%', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
     {
-      key: 'actions', width: '8%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
+      key: 'actions', width: '10%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (d) => (
         <RowMenu label={d.title} actions={[
           { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(d.document_id), 'Document ID copied') },

@@ -55,10 +55,10 @@ function SkillsList() {
     run: async () => { await api(skillPath(s.name, '/restore'), 'POST', {}); view.refresh(); },
   });
   const columns: Column<SkillSummary>[] = [
-    { key: 'caret', title: <span className="sr-only">Details</span>, width: '4%',
+    { key: 'caret', title: <span className="sr-only">Details</span>, width: '5%',
       render: (s) => <span className="row-caret" data-open={open.has(s.name) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     {
-      key: 'name', title: 'Name', sortable: true, width: '42%',
+      key: 'name', title: 'Name', sortable: true, width: '41%',
       render: (s) => (
         <div style={{ minWidth: 0 }}>
           <Anchor component="button" type="button" size="sm" fw={500} onClick={(e) => { e.stopPropagation(); go('skills', s.name); }}>{s.name}</Anchor>
