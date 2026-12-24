@@ -298,12 +298,10 @@ class OrgChain(rq.Request):
     chain: list[ChainItem] = Field(min_length=1, max_length=len(CATALOG))
 
 
-def _org(ctx: Context, p, edit: bool) -> str:
-    """The caller's organization; only a customer has one here, and only its admins change it."""
+def _org(ctx: Context, p) -> str:
+    """The caller's organization; only a customer has one here."""
     if not active(ctx) or not members.tenant_caller(ctx, p):
         raise ContextgwError("forbidden", "this gateway's guardrails are set for the whole gateway")
-    if edit:
-        ctx.require_admin(p)
     return ctx.tenancy.org_of(p)
 
 
@@ -413,7 +411,8 @@ def console_org_guardrails(ctx: Context, p, req) -> dict:
 @operation(OrgLimits)
 def console_set_org_guardrails_limits(ctx: Context, p, req: OrgLimits) -> dict:
     """Save the organization's request limits, each at or under its plan."""
-    org = _org(ctx, p, edit=True)
+    ctx.require_admin(p)
+    org = _org(ctx, p)
     caps = ceilings(ctx, org)
     for name, (_, unit) in LIMITS.items():
         _within(getattr(req, name), caps[name], unit)
@@ -434,7 +433,8 @@ def console_set_org_guardrails_limits(ctx: Context, p, req: OrgLimits) -> dict:
 @operation(OrgChain)
 def console_set_org_guardrails_chain(ctx: Context, p, req: OrgChain) -> dict:
     """Save which checks run on the organization's answers, in order, with their settings."""
-    org = _org(ctx, p, edit=True)
+    ctx.require_admin(p)
+    org = _org(ctx, p)
     chain = _checked_chain(req.chain)
     try:
         for item in chain:
@@ -453,7 +453,8 @@ class ResetBody(rq.Request):
 @operation(ResetBody)
 def console_reset_org_guardrails(ctx: Context, p, req: ResetBody) -> dict:
     """Go back to the platform's guardrails: the limits, the chain, or both."""
-    org = _org(ctx, p, edit=True)
+    ctx.require_admin(p)
+    org = _org(ctx, p)
     parts = ("limits", "chain") if req.part == "all" else (req.part,)
     _save(ctx, p, org, **dict.fromkeys(parts))
     return _view(ctx, p, org)

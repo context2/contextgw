@@ -86,7 +86,7 @@ export function OrgChain({ data, onSaved }: { data: OrgGuardrails; onSaved: () =
             const about = catalog(item.id);
             if (!about) return null;
             return (
-              <li key={item.id} className="gr-step" draggable style={{ opacity: dragging === index ? 0.4 : item.on ? 1 : 0.7, alignItems: 'flex-start' }}
+              <li key={item.id} className="gr-step" draggable style={{ opacity: dragging === index ? 0.4 : 1, alignItems: 'flex-start' }}
                 data-over={(over === index && dragging !== null && dragging !== index) || undefined}
                 onDragStart={(e) => (edit ? setDragging(index) : e.preventDefault())} onDragOver={(e) => { e.preventDefault(); setOver(index); }}
                 onDrop={drop(index)} onDragEnd={() => { setDragging(null); setOver(null); }}>
