@@ -102,6 +102,11 @@ export function notice(o: ToastOptions): string {
   return id;
 }
 
+/** Keep a notice in the bell only, with no toast: for what changed elsewhere, such as an invitation. */
+export function remember(o: ToastOptions) {
+  keep(o);
+}
+
 /** Turn a toast into its result: a loading toast becomes the success or the error. */
 export function updateToast(id: string, o: ToastOptions) {
   if (!toasts.some((t) => t.id === id)) { notice(o); return; }

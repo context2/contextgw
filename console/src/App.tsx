@@ -9,6 +9,7 @@ import { BASE, IS_MAC, Navigation, SectionContext, consoleHref, routeHref } from
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { NotificationBell } from './ui/NotificationBell';
+import { LiveStatus } from './ui/Live';
 import { AccountMenu, Brand, DocsLink, InvitationBanner, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
 import { OrgSwitcher } from './ui/OrgSwitcher';
 import { Toaster } from './ui/Toaster';
@@ -233,6 +234,7 @@ function Console() {
             <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
           </button>
           <DocsLink />
+          <LiveStatus />
           <NotificationBell onGo={go} />
           <ThemeToggle />
           <AccountMenu compact={small} />

@@ -4,6 +4,7 @@ import { ActionIcon, Alert, Anchor, Badge, Drawer, Group, Menu, Text, Tooltip, U
 import { type MouseEvent, type ReactNode, useContext, useState } from 'react';
 import { type Invitation, consoleCall, session, useApi } from '../api';
 import { ChevronDown, ExternalLink, LogOut, Menu2, X } from '../icons';
+import { useClaims } from '../live';
 import { DOCS_URL, Navigation, routeHref } from './context';
 import { notify } from '../ui';
 import { Logo } from './Logo';
@@ -178,6 +179,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
 
 // Shown on every page while someone has invitations to answer
 export function InvitationBanner({ onGo }: { onGo: (page: string) => void }) {
+  useClaims();  // shown again when an invitation arrives or is answered elsewhere
   const waiting = (session.claims().invitations ?? 0) > 0;
   const list = useApi<{ invitations: Invitation[] }>(waiting ? '/console/invitations' : null);
   const [gone, setGone] = useState<string[]>([]);

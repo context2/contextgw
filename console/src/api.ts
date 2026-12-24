@@ -1,6 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { consoleHref } from './ui/context';
+import { useLive as useLiveTopics } from './live';
+import { topicsFor } from './liveCore';
 
 const CLAIMS = 'contextgw.console.claims';
 
@@ -176,54 +178,13 @@ export function useApi<T>(path: string | null) {
     quiet.current = true;
     setVersion((v) => v + 1);
   }, []);
+  useLiveTopics(path === null ? [] : topicsFor(path), refresh);  // refetched when the data behind it changes
   return { ...state, reload, refresh };
 }
 
-type Listener = () => void;
-const listeners = new Set<Listener>();
-let stream: AbortController | null = null;
-
-function connect() {
-  const controller = new AbortController();
-  stream = controller;
-  const retry = () => {
-    if (stream === controller && listeners.size) setTimeout(() => stream === controller && connect(), 3000);
-  };
-  fetch('/cx/v1/admin/console/events', {
-    headers: { ...marked(), Accept: 'text/event-stream' },
-    signal: controller.signal,
-  }).then(async (res) => {
-    if (res.status === 401) return session.expired();
-    if (!res.ok || !res.body) return retry();
-    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = '';
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += value;
-      const events = buffer.split('\n\n');
-      buffer = events.pop() ?? '';
-      if (events.some((e) => e.split('\n').includes('event: changed'))) listeners.forEach((l) => l());
-    }
-    retry();
-  }).catch(() => retry());
-}
-
+/** Refetch when the store or a sync moves on; pages name their own topics with `useLive` from live.ts. */
 export function useLive(onChange: () => void) {
-  const latest = useRef(onChange);
-  latest.current = onChange;  // the newest handler runs, not the one from the first render
-  useEffect(() => {
-    const listener = () => latest.current();
-    listeners.add(listener);
-    if (!stream && !DEMO) connect();
-    return () => {
-      listeners.delete(listener);
-      if (!listeners.size && stream) {
-        stream.abort();
-        stream = null;
-      }
-    };
-  }, []);
+  useLiveTopics(['spaces', 'documents', 'sync'], onChange);
 }
 
 interface SpaceStatus {
