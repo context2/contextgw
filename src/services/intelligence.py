@@ -2,6 +2,7 @@
 """Intelligence beside retrieval: what each caller may see is decided first, the provider only ranks within it."""
 import json
 from collections import Counter
+from contextlib import suppress
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError, Principal
@@ -90,19 +91,28 @@ class Intelligence:
         whole = sum(total.values())
         return {sid: score / whole for sid, score in total.items()} if whole else {}
 
+    def _chain(self, space_id: str | None):
+        return self.ctx.chain(space_id) if space_id in self.ctx.cfg.spaces else self.ctx.guardrails
+
     def _redact(self, text: str, space_id: str | None = None) -> str:
         """Content leaves the gateway only after the space's guardrails, secrets redaction included."""
-        chain = self.ctx.chain(space_id) if space_id in self.ctx.cfg.spaces else self.ctx.guardrails
-        return guard(text, chain)[0]
+        return guard(text, self._chain(space_id))[0]
+
+    def _passage(self, result: dict) -> dict:
+        return {"id": result["chunk_id"], "text": self._redact(result["content"], result["space_id"])}
+
+    def _document(self, p: Principal, doc: str) -> dict:
+        """A readable document's first passages, redacted, and when it was last updated."""
+        chunks = self.ctx.store.chunks(self.ctx.readable(p), self.ctx.grants(p), document_id=doc)
+        if not chunks:
+            raise ContextgwError("not_found", f"document '{doc}' not found")
+        body = "\n".join(c.text for c in chunks[:self.ctx.cfg.intelligence_document_passages])
+        return {"id": doc, "updated": chunks[0].metadata.get("last_updated"),
+                "text": self._redact(body, chunks[0].space_id)}
 
     def _candidates(self, p: Principal, req: rq.ScoreRequest) -> list[dict]:
         found = [{"id": c.id, "text": self._redact(c.text, req.space)} for c in req.candidates]
-        for doc in dict.fromkeys(req.document_ids):
-            chunks = self.ctx.store.chunks(self.ctx.readable(p), self.ctx.grants(p), document_id=doc)
-            if not chunks:
-                raise ContextgwError("not_found", f"document '{doc}' not found")
-            body = "\n".join(c.text for c in chunks[:self.ctx.cfg.intelligence_document_passages])
-            found.append({"id": doc, "text": self._redact(body, chunks[0].space_id)})
+        found += [{"id": doc, "text": self._document(p, doc)["text"]} for doc in dict.fromkeys(req.document_ids)]
         if not found:
             raise ContextgwError("invalid_request", "send candidates or document_ids")
         return found
@@ -208,34 +218,43 @@ class Intelligence:
             out["reason"] = ("no registered space matches this query" if routed["outcome"] == "no_match"
                              else "not sure where this belongs: pick a space from the candidates and call search")
             return out
-        plan, top_k = {}, req.top_k
+        plan, top_k = ({}, req.top_k)
         if e.on("query_intent", p):
-            try:
-                intent = self.insights.intent(p, self._redact(req.query))
-                plan = intent["result"]["plan"]
-                out["intent"] = {k: intent["result"][k] for k in ("intent", "band", "complexity", "plan")}
-                top_k = top_k or plan.get("top_k")
-            except ContextgwError:
-                plan = {}  # a decision that cannot be made never stops a search
+            plan, top_k = self._plan(p, self._redact(req.query), out, top_k)
         found = self.ctx._search(p, rq.SearchRequest(query=req.query, spaces=routed["selected_spaces"], top_k=top_k,
                                                      token_budget=req.token_budget))
         results = found["results"]
         if results and e.on("retrieval_scoring", p):
             prefs = self._preferences(p, req) if req.personalize and e.on("personalization", p) else []
-            scored = e.score(p, req.query, [{"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}
-                                            for r in results], preferences=prefs)
-            keep = set(scored["result"]["kept"])
-            out["relevance"] = {"decision_id": scored["decision_id"], "dropped": scored["result"]["dropped"],
-                                "outcome": scored["policy"]["outcome"]}
-            results = [r for r in results if r["chunk_id"] in keep] or results
+            results = self._relevance(p, req.query, results, prefs, out)
         if results and e.on("evidence_validation", p) and plan.get("evidence", True):
-            checked = e.evaluate(p, req.query, [{"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}
-                                                for r in results])
-            out["evidence"] = {k: checked["result"][k] for k in ("evidence_sufficient", "conflict_detected",
-                                                                 "recommended_action", "possible_injection")}
-            out["evidence"]["decision_id"] = checked["decision_id"]
+            self._evidence(p, req.query, results, out)
         out["results"], out["usage"] = results, found["usage"]
         return out
+
+    def _plan(self, p: Principal, query: str, out: dict, top_k: int | None) -> tuple[dict, int | None]:
+        """The query's retrieval plan and the top_k it suggests; a decision that cannot be made never stops a search."""
+        try:
+            intent = self.insights.intent(p, query)
+        except ContextgwError:
+            return {}, top_k
+        plan = intent["result"]["plan"]
+        out["intent"] = {k: intent["result"][k] for k in ("intent", "band", "complexity", "plan")}
+        return plan, top_k or plan.get("top_k")
+
+    def _relevance(self, p: Principal, query: str, results: list[dict], prefs: list[str], out: dict) -> list[dict]:
+        """The results the provider rates relevant, or all of them when it would drop every one."""
+        scored = self.engine.score(p, query, [self._passage(r) for r in results], preferences=prefs)
+        keep = set(scored["result"]["kept"])
+        out["relevance"] = {"decision_id": scored["decision_id"], "dropped": scored["result"]["dropped"],
+                            "outcome": scored["policy"]["outcome"]}
+        return [r for r in results if r["chunk_id"] in keep] or results
+
+    def _evidence(self, p: Principal, query: str, results: list[dict], out: dict) -> None:
+        checked = self.engine.evaluate(p, query, [self._passage(r) for r in results])
+        out["evidence"] = {k: checked["result"][k] for k in (
+            "evidence_sufficient", "conflict_detected", "recommended_action", "possible_injection")}
+        out["evidence"]["decision_id"] = checked["decision_id"]
 
     # Auto discovery: an agent that searches without naming a space is routed first
 
@@ -279,15 +298,7 @@ class Intelligence:
                              else "not sure where this belongs: pick a space and call search with `spaces`")
             self.retrieved(req.query, [], [])  # nothing was searched, so the search that found nothing is noted here
             return self._after(p, req, out, on, retry=routed["outcome"] == "no_match", limit=limit)
-        top_k, plan = req.top_k, {}
-        if on["query_intent"]:
-            try:
-                intent = self.insights.intent(p, query)
-                plan = intent["result"]["plan"]
-                out["intent"] = {k: intent["result"][k] for k in ("intent", "band", "complexity", "plan")}
-                top_k = top_k or plan.get("top_k")
-            except ContextgwError:
-                plan = {}
+        plan, top_k = self._plan(p, query, out, req.top_k) if on["query_intent"] else ({}, req.top_k)
         found = self.ctx._search(p, req.model_copy(update={"spaces": spaces, "top_k": top_k}))
         out["results"], out["usage"] = found["results"], found["usage"]
         return self._after(p, req, out, on, plan=plan, limit=limit)
@@ -308,31 +319,17 @@ class Intelligence:
                 out["results"], out["usage"], out["expanded_with"] = found["results"], found["usage"], terms
                 out.pop("reason", None)
         results = out["results"]
-        text = lambda r: {"id": r["chunk_id"], "text": self._redact(r["content"], r["space_id"])}  # noqa: E731
         if results and on["retrieval_scoring"]:
             prefs = self._preferences(p, req) if on["personalization"] else []
-            try:
-                scored = e.score(p, req.query, [text(r) for r in results], preferences=prefs)
-                keep = set(scored["result"]["kept"])
-                out["relevance"] = {"decision_id": scored["decision_id"], "dropped": scored["result"]["dropped"],
-                                    "outcome": scored["policy"]["outcome"]}
-                results = [r for r in results if r["chunk_id"] in keep] or results
-            except ContextgwError:
-                pass
+            with suppress(ContextgwError):
+                results = self._relevance(p, req.query, results, prefs, out)
         if results and on["evidence_validation"] and (plan or {}).get("evidence", True):
-            try:
-                checked = e.evaluate(p, req.query, [text(r) for r in results])
-                out["evidence"] = {k: checked["result"][k] for k in (
-                    "evidence_sufficient", "conflict_detected", "recommended_action", "possible_injection")}
-                out["evidence"]["decision_id"] = checked["decision_id"]
-            except ContextgwError:
-                pass
+            with suppress(ContextgwError):
+                self._evidence(p, req.query, results, out)
         if on["security_assessment"]:
-            try:
+            with suppress(ContextgwError):
                 risk = e.assess(p, self._redact(req.query), list(out["routing"]["spaces"] or []))
                 out["risk"] = {k: risk["result"][k] for k in ("risk", "signals", "advisory")}
-            except ContextgwError:
-                pass
         if on["next_steps"]:
             thin = out.get("evidence", {}).get("evidence_sufficient") is False
             hints = cfg.intelligence_discovery_hints.get("empty" if not results else "thin" if thin else "", [])
@@ -364,15 +361,7 @@ class Intelligence:
         return self.insights.budget(p, self._redact(req.query), self._candidates(p, req), req.token_budget)
 
     def freshness(self, p: Principal, req: rq.FreshnessRequest) -> dict:
-        docs = []
-        for doc in dict.fromkeys(req.document_ids):
-            chunks = self.ctx.store.chunks(self.ctx.readable(p), self.ctx.grants(p), document_id=doc)
-            if not chunks:
-                raise ContextgwError("not_found", f"document '{doc}' not found")
-            body = "\n".join(c.text for c in chunks[:self.ctx.cfg.intelligence_document_passages])
-            docs.append({"id": doc, "updated": chunks[0].metadata.get("last_updated"),
-                         "text": self._redact(body, chunks[0].space_id)})
-        return self.insights.freshness(p, docs)
+        return self.insights.freshness(p, [self._document(p, doc) for doc in dict.fromkeys(req.document_ids)])
 
     def trust(self, p: Principal) -> dict:
         self.ctx.require_admin(p)
@@ -385,8 +374,7 @@ class Intelligence:
         return self.insights.gate(p, req.tool, self._redact(json.dumps(req.arguments, default=str)))
 
     def guard(self, p: Principal, req: rq.GuardRequest) -> dict:
-        chain = self.ctx.chain(req.space) if req.space in self.ctx.cfg.spaces else self.ctx.guardrails
-        text, flags = guard(req.text, chain)
+        text, flags = guard(req.text, self._chain(req.space))
         return self.insights.opinion(p, text, list(flags))
 
     def judge(self, p: Principal, req: rq.JudgeRequest) -> dict:

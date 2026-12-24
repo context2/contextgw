@@ -66,9 +66,7 @@ Hits = list[tuple[Chunk, float]]
 # Small helpers
 
 def _flag(result: dict) -> str:
-    if "possible_prompt_injection" in result["flags"]:
-        return " [flagged: possible prompt injection]"
-    return ""
+    return " [flagged: possible prompt injection]" if "possible_prompt_injection" in result["flags"] else ""
 
 
 def cite(results: list[dict]) -> str:
@@ -91,23 +89,13 @@ def _text(content) -> str:
 
 def _user_turns(messages: list[dict]) -> list[str]:
     """The text of each non-empty user message, oldest first."""
-    turns = []
-    for message in messages:
-        if message.get("role") != "user":
-            continue
-        text = _text(message.get("content")).strip()
-        if text:
-            turns.append(text)
-    return turns
+    turns = (_text(message.get("content")).strip() for message in messages if message.get("role") == "user")
+    return [text for text in turns if text]
 
 
 def _insert_context(messages: list[dict], content: str) -> None:
     """Add a system message after the leading system messages, so the caller's own instructions stay first."""
-    at = len(messages)
-    for i, message in enumerate(messages):
-        if message.get("role") != "system":
-            at = i
-            break
+    at = next((i for i, message in enumerate(messages) if message.get("role") != "system"), len(messages))
     messages.insert(at, {"role": "system", "content": content})
 
 
@@ -135,10 +123,7 @@ def _validate(schema: type[BaseModel], req) -> BaseModel:
     try:
         return schema.model_validate(given)
     except ValidationError as e:
-        problems = []
-        for error in e.errors():
-            where = ".".join(map(str, error["loc"])) or "body"
-            problems.append(f"{where}: {error['msg']}")
+        problems = [f"{'.'.join(map(str, error['loc'])) or 'body'}: {error['msg']}" for error in e.errors()]
         raise ContextgwError("invalid_request", "; ".join(problems)) from None
 
 
@@ -182,6 +167,19 @@ def operation(schema: type[BaseModel], audit: bool = True):
                 return out
         return run
     return deco
+
+
+def _intelligence(name: str, schema: type[BaseModel], method: str = "", audit: bool = True, platform: bool = False):
+    """The operation intelligence_<name>: `operation` checks, then `Intelligence.<method>` (default: `name`) answers."""
+    op = f"intelligence_{name}"
+
+    def run(self: "Context", p: Principal, req) -> dict:
+        if platform:
+            self.require_platform(p)
+        call = getattr(self.intelligence, method or name)
+        return call(p) if schema is rq.Empty else call(p, req)
+    run.__name__, run.__qualname__ = op, f"Context.{op}"
+    return operation(schema, audit)(run)
 
 
 LOCKED_GUARDRAILS = {"secrets-redaction"}  # no space may turn these off
@@ -320,10 +318,7 @@ class Context:
     def require_space(self, p: Principal, permission: str, space_id: str) -> None:
         """The permission, and for anyone but an admin, write access to that space: a role never opens a space."""
         self.require(p, permission)
-        if self._beyond(p, space_id):
-            self._record((f"write:{space_id}", False))
-            raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
-        if not is_admin(p) and not self.policy.allows(p, space_id, "write"):
+        if self._beyond(p, space_id) or (not is_admin(p) and not self.policy.allows(p, space_id, "write")):
             self._record((f"write:{space_id}", False))
             raise ContextgwError("forbidden", f"no write access to space '{space_id}'")
 
@@ -545,133 +540,37 @@ class Context:
         sql = re.sub(r"^```(?:sql)?|```$", "", sql.strip(), flags=re.MULTILINE).strip()
         return {"sql": sql, **self._rows(self.tables.query(visible, sql))}
 
-    @operation(rq.ClassifyRequest)
-    def intelligence_classify(self, p, req: rq.ClassifyRequest) -> dict:
-        return self.intelligence.classify(p, req)
-
-    @operation(rq.RouteRequest)
-    def intelligence_route(self, p, req: rq.RouteRequest) -> dict:
-        return self.intelligence.route(p, req)
-
-    @operation(rq.ScoreRequest)
-    def intelligence_score(self, p, req: rq.ScoreRequest) -> dict:
-        return self.intelligence.score(p, req)
-
-    @operation(rq.ScoreRequest)
-    def intelligence_evaluate(self, p, req: rq.ScoreRequest) -> dict:
-        return self.intelligence.evaluate(p, req)
-
-    @operation(rq.RiskRequest)
-    def intelligence_risk(self, p, req: rq.RiskRequest) -> dict:
-        return self.intelligence.risk(p, req)
-
-    @operation(rq.DiscoverRequest)
-    def intelligence_discover(self, p, req: rq.DiscoverRequest) -> dict:
-        return self.intelligence.discover(p, req)
-
-    @operation(rq.DecisionQuery, audit=False)
-    def intelligence_decisions(self, p, req: rq.DecisionQuery) -> dict:
-        self.require_platform(p)
-        return self.intelligence.decisions(p, req)
-
-    @operation(rq.Empty, audit=False)
-    def intelligence_usage(self, p, req) -> dict:
-        self.require_platform(p)
-        return self.intelligence.usage(p)
-
-    @operation(rq.Empty, audit=False)
-    def intelligence_policies(self, p, req) -> dict:
-        self.require_platform(p)
-        return self.intelligence.policies(p)
-
-    @operation(rq.PolicyUpdate)
-    def intelligence_policy_update(self, p, req: rq.PolicyUpdate) -> dict:
-        self.require_platform(p)
-        return self.intelligence.update_policies(p, req)
-
-    @operation(rq.AgentRef, audit=False)
-    def intelligence_discovery(self, p, req: rq.AgentRef) -> dict:
-        self.require_platform(p)
-        return self.intelligence.discovery(p, req)
-
-    @operation(rq.DiscoveryUpdate)
-    def intelligence_discovery_update(self, p, req: rq.DiscoveryUpdate) -> dict:
-        self.require_platform(p)
-        return self.intelligence.update_discovery(p, req)
-
-    @operation(rq.FeatureUpdate)
-    def intelligence_feature_update(self, p, req: rq.FeatureUpdate) -> dict:
-        self.require_platform(p)
-        return self.intelligence.update_features(p, req)
-
-    @operation(rq.PolicyCompare, audit=False)
-    def intelligence_compare(self, p, req: rq.PolicyCompare) -> dict:
-        self.require_platform(p)
-        return self.intelligence.compare(p, req)
-
-    @operation(rq.ReviewQuery, audit=False)
-    def intelligence_reviews(self, p, req: rq.ReviewQuery) -> dict:
-        self.require_platform(p)
-        return self.intelligence.reviews(p, req)
-
-    @operation(rq.ReviewAction)
-    def intelligence_review(self, p, req: rq.ReviewAction) -> dict:
-        self.require_platform(p)
-        return self.intelligence.review(p, req)
-
-    @operation(rq.LifecycleRequest)
-    def intelligence_lifecycle(self, p, req: rq.LifecycleRequest) -> dict:
-        return self.intelligence.lifecycle(p, req)
-
-    @operation(rq.IntentRequest)
-    def intelligence_intent(self, p, req: rq.IntentRequest) -> dict:
-        return self.intelligence.intent(p, req)
-
-    @operation(rq.ExpandRequest)
-    def intelligence_expand(self, p, req: rq.ExpandRequest) -> dict:
-        return self.intelligence.expand(p, req)
-
-    @operation(rq.BudgetRequest)
-    def intelligence_budget(self, p, req: rq.BudgetRequest) -> dict:
-        return self.intelligence.budget(p, req)
-
-    @operation(rq.FreshnessRequest)
-    def intelligence_freshness(self, p, req: rq.FreshnessRequest) -> dict:
-        return self.intelligence.freshness(p, req)
-
-    @operation(rq.Empty)
-    def intelligence_trust(self, p, req) -> dict:
-        return self.intelligence.trust(p)
-
-    @operation(rq.GateRequest)
-    def intelligence_gate(self, p, req: rq.GateRequest) -> dict:
-        return self.intelligence.gate(p, req)
-
-    @operation(rq.GuardRequest)
-    def intelligence_guard(self, p, req: rq.GuardRequest) -> dict:
-        return self.intelligence.guard(p, req)
-
-    @operation(rq.JudgeRequest)
-    def intelligence_judge(self, p, req: rq.JudgeRequest) -> dict:
-        return self.intelligence.judge(p, req)
-
-    @operation(rq.ConsistencyRequest)
-    def intelligence_consistency(self, p, req: rq.ConsistencyRequest) -> dict:
-        return self.intelligence.consistency(p, req)
-
-    @operation(rq.TuneRequest, audit=False)
-    def intelligence_tune(self, p, req: rq.TuneRequest) -> dict:
-        self.require_platform(p)
-        return self.intelligence.tune(p, req)
-
-    @operation(rq.GapQuery, audit=False)
-    def intelligence_gaps(self, p, req: rq.GapQuery) -> dict:
-        self.require_platform(p)
-        return self.intelligence.gaps(p, req)
-
-    @operation(rq.LifecycleRequest)
-    def intelligence_contradictions(self, p, req: rq.LifecycleRequest) -> dict:
-        return self.intelligence.contradictions(p, req)
+    # Intelligence: each passes its request straight to `Intelligence`; platform ones are the operator's alone
+    intelligence_classify = _intelligence("classify", rq.ClassifyRequest)
+    intelligence_route = _intelligence("route", rq.RouteRequest)
+    intelligence_score = _intelligence("score", rq.ScoreRequest)
+    intelligence_evaluate = _intelligence("evaluate", rq.ScoreRequest)
+    intelligence_risk = _intelligence("risk", rq.RiskRequest)
+    intelligence_discover = _intelligence("discover", rq.DiscoverRequest)
+    intelligence_decisions = _intelligence("decisions", rq.DecisionQuery, audit=False, platform=True)
+    intelligence_usage = _intelligence("usage", rq.Empty, audit=False, platform=True)
+    intelligence_policies = _intelligence("policies", rq.Empty, audit=False, platform=True)
+    intelligence_policy_update = _intelligence("policy_update", rq.PolicyUpdate, "update_policies", platform=True)
+    intelligence_discovery = _intelligence("discovery", rq.AgentRef, audit=False, platform=True)
+    intelligence_discovery_update = _intelligence("discovery_update", rq.DiscoveryUpdate, "update_discovery",
+                                                  platform=True)
+    intelligence_feature_update = _intelligence("feature_update", rq.FeatureUpdate, "update_features", platform=True)
+    intelligence_compare = _intelligence("compare", rq.PolicyCompare, audit=False, platform=True)
+    intelligence_reviews = _intelligence("reviews", rq.ReviewQuery, audit=False, platform=True)
+    intelligence_review = _intelligence("review", rq.ReviewAction, platform=True)
+    intelligence_lifecycle = _intelligence("lifecycle", rq.LifecycleRequest)
+    intelligence_intent = _intelligence("intent", rq.IntentRequest)
+    intelligence_expand = _intelligence("expand", rq.ExpandRequest)
+    intelligence_budget = _intelligence("budget", rq.BudgetRequest)
+    intelligence_freshness = _intelligence("freshness", rq.FreshnessRequest)
+    intelligence_trust = _intelligence("trust", rq.Empty)
+    intelligence_gate = _intelligence("gate", rq.GateRequest)
+    intelligence_guard = _intelligence("guard", rq.GuardRequest)
+    intelligence_judge = _intelligence("judge", rq.JudgeRequest)
+    intelligence_consistency = _intelligence("consistency", rq.ConsistencyRequest)
+    intelligence_tune = _intelligence("tune", rq.TuneRequest, audit=False, platform=True)
+    intelligence_gaps = _intelligence("gaps", rq.GapQuery, audit=False, platform=True)
+    intelligence_contradictions = _intelligence("contradictions", rq.LifecycleRequest)
 
     @operation(rq.IngestRequest)
     def ingest(self, p, req: rq.IngestRequest) -> dict:
@@ -883,9 +782,7 @@ class Context:
 
     def _results(self, hits: Hits, budget: int | None, query: str | None = None) -> dict:
         """Shape hits as results: guardrailed, scored relative to the best hit, and cut to the token budget."""
-        top = 1.0
-        if hits and hits[0][1] > 0:
-            top = hits[0][1]
+        top = hits[0][1] if hits and hits[0][1] > 0 else 1.0
         results, used = [], 0
         for chunk, raw in hits:
             remaining = None if budget is None else budget - used
