@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Playground Insights: under the search results the Playground shows which spaces the question was routed to and why, how confident each decision is, and how many passages access rules held back. It is on every plan with no daily cap, and falls back to the built-in rules when the insight service cannot answer.
+- The Overview opens with a greeting and a Get started slider that follows the next step to take, then quick links.
+- Skill Security page under Controls: block and warn levels, trusted sites, a table of all 33 checks with switches, and accepted findings.
+- The skill page has a summary, one row of tabs (Overview, Files, Versions, Access, Security, Usage, Insights), a file browser with a tree and a viewer that marks flagged lines, and findings that link to their file and line.
+- The Skills list opens each row in place to show who may use it and its loads for the week.
+- Organizations: the organization page has Members, Agents and Settings tabs, and a person can make an organization their default, which opens at sign-in. The switcher shows each organization's plan.
+- The Playground can run as an agent with no user, or for a specific user.
+
+### Changed
+
+- The Plan section left the Overview; limits are on the Request Limits page.
+- Figures are never coloured; Near limit and Limit reached show as badges beside the label.
+- "Context tokens today" is now "Tokens today" and "Tokens" is now "Access tokens".
+
+
 ## [0.15.0] - 2026-12-24
 
 ### Added
