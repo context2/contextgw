@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.9] - 2026-12-24
+
 ### Changed
 
 - Request Limits no longer shows limits for single agents; the page is the limits form and today's usage.
@@ -1500,7 +1502,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.8...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.9...HEAD
+[0.14.9]: https://github.com/context2/contextgw/compare/v0.14.8...v0.14.9
 [0.14.8]: https://github.com/context2/contextgw/compare/v0.14.7...v0.14.8
 [0.14.7]: https://github.com/context2/contextgw/compare/v0.14.6...v0.14.7
 [0.14.6]: https://github.com/context2/contextgw/compare/v0.14.5...v0.14.6
