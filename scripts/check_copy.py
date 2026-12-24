@@ -19,7 +19,8 @@ TENANT_PAGES = ("pages/Overview.tsx", "pages/Spaces.tsx", "pages/SpaceView.tsx",
                 "pages/Connect.tsx", "pages/Search.tsx", "pages/Guardrails.tsx", "pages/Access.tsx",
                 "pages/Organizations.tsx", "pages/OrgView.tsx", "pages/Apps.tsx", "pages/Audit.tsx",
                 "pages/Account.tsx", "pages/Groups.tsx", "pages/Limits.tsx", "pages/Skills.tsx", "pages/skills/",
-                "pages/agents/", "pages/playground/", "pages/spaces/", "pages/guardrails/", "pages/me/", "ui/")  # what a customer can open
+                "pages/agents/", "pages/playground/", "pages/spaces/", "pages/guardrails/", "pages/me/",
+                "ui/")  # what a customer can open
 OPERATOR_PAGES = ("ui/moduleDialog.tsx", "ui/moduleActions.tsx", "ui/PluginIcon.tsx",
                   "pages/guardrails/LayerForm.tsx")  # opened only by someone who installs modules or edits settings
 DOT = re.compile(r"\u00b7|\\u00b7|&middot;|&#183;|&#xb7;", re.IGNORECASE)  # the middle dot, in any spelling
