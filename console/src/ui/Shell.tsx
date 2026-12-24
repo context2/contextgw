@@ -18,7 +18,7 @@ interface NavGroup { id: string; label: string }
 // Top-level pages stand alone; each section opens and closes. Collapsed, the rail is one column of icons.
 const OPEN = 'contextgw-menu-sections';
 const WIDE = 'contextgw-menu-open';
-const SECTION_ICON: Record<string, string> = { knowledge: 'section-knowledge', agents: 'section-agents', security: 'section-security', observe: 'section-observe', system: 'section-system' };
+const SECTION_ICON: Record<string, string> = { knowledge: 'section-knowledge', agents: 'section-agents', security: 'section-security', controls: 'section-controls', observe: 'section-observe', system: 'section-system' };
 
 export function useRail() {
   const [wide, setWide] = useState(() => localStorage.getItem(WIDE) !== '0');

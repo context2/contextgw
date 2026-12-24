@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The sidebar shows Organizations with a buildings icon and the Controls group with a sliders icon, so no two entries share one.
+
 ## [0.14.6] - 2026-12-24
 
 ### Changed
