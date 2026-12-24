@@ -278,23 +278,24 @@ export function Grants(props: GrantProps) {
   return <AnyGrants {...props} people={new Set(choices?.people ?? [])} />;
 }
 
-// A customer picks only its own groups, people and agents: nothing typed, no wildcard
+// A customer picks everyone or its own groups, people and agents: nothing typed
 function OrgGrants(props: GrantProps & { choices: Choices }) {
   const { choices } = props;
   const people = new Set(choices.people);
   const value = shownGrants(props.value, people);
   const known = [
+    { group: 'Everyone', items: [{ value: '*', label: 'Everyone (*)' }] },
     { group: 'Groups', items: choices.groups.map((g) => ({ value: `group:${g}`, label: g })) },
     { group: 'Users', items: choices.users.map((u) => ({ value: `user:${u.subject}`, label: u.email || u.subject })) },
     { group: 'Agents', items: choices.agents.map((a) => ({ value: `agent:${a}`, label: a })) },
   ];
   const listed = new Set(known.flatMap((g) => g.items.map((i) => i.value)));
-  const older = value.filter((v) => !listed.has(v)).map((v) => ({ value: v, label: v === '*' ? 'Everyone' : v }));
+  const older = value.filter((v) => !listed.has(v)).map((v) => ({ value: v, label: v }));
   const data = [...known, ...(older.length ? [{ group: 'Earlier', items: older }] : [])].filter((g) => g.items.length);
   return (
     <MultiSelect label={props.label} required={props.required} value={value} data={data} searchable clearable
-      placeholder={value.length ? undefined : 'Pick groups, users or agents'}
-      description="Groups, users or agents of this organization."
+      placeholder={value.length ? undefined : 'Pick everyone, groups, users or agents'}
+      description="Everyone, or groups, users and agents of this organization."
       nothingFoundMessage="Nothing matches. Create a group first."
       error={props.error && 'Add at least one'}
       onChange={(v) => props.onChange(storedGrants(v, people))} />

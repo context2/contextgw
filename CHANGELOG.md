@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The access picker of a hosted organization offers Everyone (*), for both who may read and who may write a space.
+
 ## [0.14.11] - 2026-12-24
 
 ### Fixed
