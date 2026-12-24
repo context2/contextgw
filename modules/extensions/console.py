@@ -137,6 +137,7 @@ PLUGIN_INFO = {
     ("guardrail", "injection-classifier"): "Flags prompt injection with a small ONNX model on the CPU.",
     ("guardrail", "safety-classifier"): "Flags harmful content with a safety model you host.",
     ("guardrail", "remote"): "Calls a guardrail service of your own, or an adapter to a managed one.",
+    ("guardrail", "skill-scan"): "Flags risky patterns in skill files with fixed checks, and never changes the text.",
     ("embedder", "sentence-transformers"): "Embeds text for vector and hybrid search.",
     ("embedder", "onnx"): "bge-small as int8 ONNX: 34 MB, CPU only, no PyTorch. The default.",
     ("embedder", "openai"): "OpenAI-compatible embeddings API, by default llm.upstream; optional HyDE.",

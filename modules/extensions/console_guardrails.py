@@ -381,6 +381,7 @@ def _view(ctx: Context, p, org: str) -> dict:
         "custom": {"limits": bool(limits), "chain": chain is not None},
         "catalog": [{"id": n, "title": c.title, "description": c.description, "locked": n in BASELINE,
                      "params": [vars(s) for s in c.params]} for n, c in CATALOG.items()],
+        "skills": {"title": "Skill scan", "description": "Checks every skill before agents can load it."},
         "platform_checks": extra, "updated_at": entry.get("updated_at"), "updated_by": entry.get("updated_by")}
 
 
@@ -482,3 +483,6 @@ def mount(app, ctx: Context, P) -> None:
         return console_reset_org_guardrails(ctx, p, req or ResetBody())
 
     app.include_router(api)
+    from contextgw.extensions import skill_policy  # imports this module, so it loads here
+
+    skill_policy.mount(app, ctx, P)
