@@ -408,6 +408,7 @@
 .hs-art { display: grid; place-items: center; }
 .hs-art > span { display: grid; place-items: center; width: 168px; height: 168px; border: 1px solid var(--app-border); border-radius: 36px; color: var(--mantine-color-anchor);
   background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--mantine-color-anchor) 18%, var(--app-surface)), var(--app-surface) 75%); }
+.hs-wait { min-height: 232px; }
 .hs-controls { position: absolute; left: 40px; bottom: 18px; display: flex; align-items: center; gap: 10px; }
 .hs-dots { display: flex; gap: 8px; }
 .hs-dot { width: 10px; height: 10px; padding: 0; border: 1px solid var(--app-muted); border-radius: 50%; background: transparent; cursor: pointer; }

@@ -40,7 +40,8 @@ export default function Overview() {
       heading={<span className="greet">Hello, <span className="greet-name">{firstName()}</span></span>}
       description="What do you want to ask today?">
       {audit.error && <ErrorBlock error={audit.error} />}
-      <GettingStarted records={records} skills={skills.data ? skills.data.skills.length : null} />
+      <GettingStarted records={records} skills={skills.data ? skills.data.skills.length : null}
+        ready={(!!records || !!audit.error) && !skills.loading} />
       {quick.length > 0 && (
         <section aria-labelledby="quick-links">
           <h2 className="quick-title" id="quick-links">Quick links</h2>

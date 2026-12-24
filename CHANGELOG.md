@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Overview holds a placeholder for the Get started slider until its data is in, so it no longer appears late or pushes the quick links down, and it opens on the right step.
+
 ## [0.15.2] - 2026-12-24
 
 ### Changed

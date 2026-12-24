@@ -1,4 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Skeleton } from '@mantine/core';
 import { type AuditRecord, type Status, session, useApi } from '../api';
 import { useGo } from '../ui';
 import { HeroSlider, type Slide } from './HeroSlider';
@@ -8,11 +9,22 @@ const ASKED = ['console_playground_ask', 'console_playground_search', 'my_ask', 
 const art = (name: string) => <RailIcon name={name} size={72} />;
 
 // The Overview's slider: one slide for each first step, opening on the first one not done; once all are done, quick starts
-export function GettingStarted({ records, skills }: { records?: AuditRecord[]; skills: number | null }) {
+export function GettingStarted({ records, skills, ready }: { records?: AuditRecord[]; skills: number | null; ready: boolean }) {
   const go = useGo();
   const status = useApi<Status>('/admin/status');
   const tokens = useApi<{ tokens: unknown[] }>(session.can('tokens:manage') ? '/admin/console/tokens' : null);
-  if (!status.data) return null;
+  // Hold the place at the final size until every answer is in, so the slider opens on the right step and nothing jumps
+  if (!status.data || !ready || (session.can('tokens:manage') && tokens.loading)) {
+    return (
+      <section className="hs hs-wait" aria-busy="true" aria-label="Get started">
+        <div className="hs-slide">
+          <div className="hs-main"><Skeleton height={12} width={90} /><Skeleton height={28} width="70%" mt={14} />
+            <Skeleton height={14} width="55%" mt={12} /><Skeleton height={36} width={150} radius="xl" mt={22} /></div>
+          <div className="hs-art"><Skeleton height={168} width={168} radius={36} /></div>
+        </div>
+      </section>
+    );
+  }
   const spaces = status.data.spaces;
   const me = session.claims().sub;
   const withDocs = spaces.find((x) => x.document_count > 0) ?? spaces[0];
