@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, SegmentedControl, Stack, Tabs, Text } from '@mantine/core';
+import { Button, Group, SegmentedControl, Stack, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { ApiError, readableSpaces } from '../../api';
 import { Check, ExternalLink } from '../../icons';
 import { CodeBlock, Section } from '../../ui';
 import { stamp } from '../../ui/stamp';
-import { KeyField } from './KeyCard';
+import { KeyBlock } from './KeyCard';
 import { APPS, CLIENTS, SIGN_IN, clientById, snippets } from './clients';
 import { TryIt } from './TryIt';
 
@@ -66,29 +66,20 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
 
   return (
     <>
-      {issued && made && (
-        <Section title="Your key" description="Shown once. Copy it before you leave."
-          footer={<Button variant="subtle" onClick={onAnother}>Make another key</Button>}>
-          <Stack gap="lg">
-            <KeyField token={issued.token} onCopied={onCopied} />
-            <dl className="facts key-facts">
-              {([
-                ['Agent', issued.subject], ['Access', made.access], ['Expires', expiry(issued.expires_in)], ['Acts for', issued.act ?? 'No user'],
-                ['Groups', issued.groups.length ? <span className="skill-chips">{issued.groups.map((g) => <Badge key={g} color="gray" variant="light">{g}</Badge>)}</span> : 'None'],
-              ] as [string, React.ReactNode][]).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            </dl>
-          </Stack>
-        </Section>
-      )}
-
       <Section title={client.keyless ? 'Connect an app that signs in' : `Connect ${client.name}`} description={client.keyless ? 'No key needed for these apps.' : 'Copy this into your client.'}
         actions={(
           <div className="client-switch">
             <SegmentedControl size="xs" aria-label="Client" value={client.id} onChange={(v) => { setCheck(null); onChoice(v); }}
               data={CLIENTS.filter((c) => issued || c.keyless).map((c) => ({ value: c.id, label: c.keyless ? 'Sign in' : c.name }))} />
           </div>
-        )}>
+        )} footer={issued ? <Button variant="subtle" onClick={onAnother}>Make another key</Button> : undefined}>
         <Stack gap="lg">
+          {issued && made && (
+            <div>
+              <KeyBlock token={issued.token} onCopied={onCopied} />
+              <Text size="sm" c="dimmed" mt={8}>{[issued.subject, made.access.toLowerCase(), `expires ${expiry(issued.expires_in).toLowerCase()}`, issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(' ')}` : null].filter(Boolean).join(', ')}</Text>
+            </div>
+          )}
           {client.keyless ? <SignIn address={`${origin}/mcp`} onCopied={onCopied} /> : (
             <>
               {list.length === 1 ? snip(list[0]) : (

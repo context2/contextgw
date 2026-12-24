@@ -10,7 +10,7 @@ import { SKILLS } from './skills/types';
 import { ClientStep } from './connect/ClientStep';
 import { SIGN_IN, PRESETS, clientById, presetFor } from './connect/clients';
 import { ConnectStep, type Issued, type Made } from './connect/ConnectStep';
-import { KeyNotice } from './connect/KeyCard';
+import { KeyBlock } from './connect/KeyCard';
 import { type Access, KeyStep, problems } from './connect/KeyStep';
 import { StepTabs } from './connect/Stepper';
 
@@ -171,7 +171,7 @@ export default function Connect() {
         {step === 2 && (
           <Section title="Choose a client" description="Pick where it will connect." footer={<>{back}<Button disabled={!ready} onClick={() => to(3)}>Next</Button></>}>
             <Stack gap="lg">
-              {made ? <KeyNotice token={made.issued.token} name={made.issued.subject} onCopied={() => setCopied(true)} />
+              {made ? <div><KeyBlock token={made.issued.token} onCopied={() => setCopied(true)} /><Text size="sm" c="dimmed" mt={8}>Copy it now.</Text></div>
                 : <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
               <ClientStep value={client?.id ?? ''} onChoose={choose} />
             </Stack>

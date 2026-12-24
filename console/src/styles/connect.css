@@ -22,7 +22,8 @@
 .pick-text b { font-size: 15px; font-weight: 600; }
 .pick-text small { font-size: 13px; line-height: 1.4; color: var(--app-muted); }
 .pick-text .mantine-Badge-root { align-self: flex-start; margin-top: auto; }
-.connect .code { white-space: pre-wrap; word-break: break-all; padding-right: 48px; }
+.connect .code { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 48px; }
+.key-block .key-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; }
 
 .plain-set { margin: 0; padding: 0; border: 0; min-width: 0; }
 .plain-set legend { padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 500; }
@@ -31,7 +32,6 @@
 .more > summary:focus-visible { outline: 2px solid var(--btn-text); outline-offset: 2px; }
 .more[open] { padding-bottom: 20px; }
 
-.key-hint { display: block; margin-top: 8px; font-size: 13px; color: var(--app-muted); }
 .panel-block { display: flex; flex-direction: column; gap: 4px; }
 .panel-block h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
 .check-result { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mantine-color-text); }
@@ -54,7 +54,3 @@ button.pick { text-align: left; font: inherit; color: inherit; width: 100%; }
 @media (max-width: 600px) { .step-tabs .mantine-Tabs-tab { padding: 12px 8px; font-size: 13px; } .step-tabs .tab-num { display: none; } }
 .connect .section-actions { min-width: 0; max-width: 100%; }
 .client-switch { max-width: 100%; }
-.key-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-.key-facts > div { grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); }
-.key-facts > div:nth-child(2) { border-top: 0; }
-@media (max-width: 760px) { .key-facts { grid-template-columns: minmax(0, 1fr); } .key-facts > div:nth-child(2) { border-top: 1px solid var(--app-border); } }

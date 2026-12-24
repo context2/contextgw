@@ -45,7 +45,7 @@ export function snippets(client: string, origin: string, token: string): Snippet
   const headers = { Authorization: `Bearer ${token}` };
   const json = (root: string, server: object) => JSON.stringify({ [root]: { contextgw: server } }, null, 2);
   if (client === 'claude-code') {
-    return [{ label: 'Command', note: 'Run this in your terminal.', code: `claude mcp add --transport http contextgw ${mcp} --header "Authorization: Bearer ${token}"` }];
+    return [{ label: 'Command', note: 'Run this in your terminal.', code: `claude mcp add --transport http contextgw \\\n  ${mcp} \\\n  --header "Authorization: Bearer ${token}"` }];
   }
   if (client === 'cursor') {
     const link = `cursor://anysphere.cursor-deeplink/mcp/install?name=contextgw&config=${encodeURIComponent(b64(JSON.stringify({ url: mcp, headers })))}`;
