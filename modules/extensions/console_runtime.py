@@ -16,7 +16,7 @@ from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
 from contextgw.db.models import configure
-from contextgw.extensions import telemetry
+from contextgw.extensions import telemetry, trace_view
 from contextgw.extensions.console_spaces import read_file, save_setting
 from contextgw.guardrails import audit as audit_log
 from contextgw.guardrails import identity
@@ -303,19 +303,27 @@ class TraceRef(rq.Request):
 
 @operation(TraceList)
 def console_traces(ctx: Context, p, req: TraceList) -> dict:
-    """Recent traces this gateway handled, newest first; the console's own calls are left out."""
+    """Recent traces of the caller's organizations, newest first; the console's own calls are left out."""
     ctx.require(p, "traces:view")
-    return {"traces": telemetry.traces(req.limit, hidden=("contextgw.console_", "contextgw.admin_"))}
+    admin = identity.is_admin(p)
+    everything = trace_view.sees_all(p, admin)
+    reach = None if everything else ctx.tenancy.reach(p, admin)
+    found = telemetry.traces(1000, hidden=("contextgw.console_", "contextgw.admin_"))
+    mine = [t for t in found if trace_view.held(t, reach, ctx.cfg.default_org)][:req.limit]
+    return {"traces": mine if everything else [trace_view.summary(t) for t in mine]}
 
 
 @operation(TraceRef)
 def console_trace(ctx: Context, p, req: TraceRef) -> dict:
-    """One trace's spans, timed from its start."""
+    """One trace's spans, timed from its start; a trace of another organization is not found."""
     ctx.require(p, "traces:view")
+    admin = identity.is_admin(p)
+    everything = trace_view.sees_all(p, admin)
+    reach = None if everything else ctx.tenancy.reach(p, admin)
     found = telemetry.trace_spans(req.trace_id)
-    if not found:
+    if not found or not trace_view.held(telemetry.root_of(found), reach, ctx.cfg.default_org):
         raise ContextgwError("not_found", f"trace '{req.trace_id}' is not held by this gateway")
-    return {"trace_id": req.trace_id, "spans": found}
+    return {"trace_id": req.trace_id, "spans": found if everything else trace_view.spans(found)}
 
 
 class EvaluateRequest(rq.Request):

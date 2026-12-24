@@ -2,6 +2,7 @@
 // Demo data for the console with no gateway behind it (VITE_DEMO=1): every call answers from here, and changes last until reload.
 import { demoTenant } from './api';
 import { skillRoutes } from './demoSkills';
+import { demoOrgSpans, demoOrgTraces } from './demoTraces';
 
 const now = Date.now();
 const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
@@ -424,8 +425,8 @@ const ROUTES: [string, RegExp, Handler][] = [
     const ok = canRead(String(b.subject), s.space_id) || ((b.groups as string[]) ?? []).some((g) => s.read.includes(`group:${g}`));
     return { space_id: s.space_id, allowed: ok, reason: ok ? 'allowed' : 'no read grant on the space', space_read: s.read, document_read: s.read };
   }) })],
-  ['GET', /^\/admin\/console\/traces\?/, () => ({ traces: AUDIT.filter((r) => r.trace_id).slice(0, 60).map((r, i) => ({ trace_id: r.trace_id, name: `contextgw.${r.op}`, start: r.ts, duration_ms: 90 + (i * 37) % 260, spans: 6 + (i % 4), error: !!r.error, attributes: { 'contextgw.agent': r.agent } })) })],
-  ['GET', /^\/admin\/console\/traces\/(.+)$/, (_, m) => spans(decodeURIComponent(m[1]))],
+  ['GET', /^\/admin\/console\/traces\?/, () => (demoTenant() ? { traces: demoOrgTraces(AUDIT) } : { traces: AUDIT.filter((r) => r.trace_id).slice(0, 60).map((r, i) => ({ trace_id: r.trace_id, name: `contextgw.${r.op}`, start: r.ts, duration_ms: 90 + (i * 37) % 260, spans: 6 + (i % 4), error: !!r.error, attributes: { agent: r.agent, org: ['root', 'ada-labs', 'ada-research', 'acme-ops'][i % 4] } })) })],
+  ['GET', /^\/admin\/console\/traces\/(.+)$/, (_, m) => (demoTenant() ? demoOrgSpans(AUDIT, decodeURIComponent(m[1])) : spans(decodeURIComponent(m[1])))],
   ['GET', /^\/admin\/console\/modules$/, () => ({ install_enabled: true, marketplace: 'built in', modules: ([
     ['store', 'postgres', null, true], ['connector', 'files', null, true], ['connector', 'upload', null, true],
     ['connector', 'github', null, true], ['connector', 'notion', null, true], ['parser', 'pdf', 'documents', true],

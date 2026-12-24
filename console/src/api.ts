@@ -67,7 +67,7 @@ const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:cre
   'tokens:issue', 'tokens:manage', 'guardrails:view', 'guardrails:edit', 'access:view', 'users:view', 'users:manage', 'audit:read', 'traces:view', 'quality:view',
   'models:edit', 'runtime:edit', 'modules:manage', 'apps:manage', 'settings:view', 'memories:manage', 'events:view', 'skills:publish'];
 
-const PLATFORM_ONLY = ['models:edit', 'runtime:edit', 'modules:manage', 'settings:view', 'guardrails:edit', 'users:view', 'users:manage', 'quality:view', 'traces:view', 'events:view'];
+const PLATFORM_ONLY = ['models:edit', 'runtime:edit', 'modules:manage', 'settings:view', 'guardrails:edit', 'users:view', 'users:manage', 'quality:view', 'events:view'];
 const DEMO_NEW = DEMO_TENANT === 'new';
 const demoClaims = (): Claims => (DEMO_TENANT ? {
   sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: DEMO_NEW ? null : 'ada-labs',
