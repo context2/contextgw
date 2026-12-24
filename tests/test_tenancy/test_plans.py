@@ -82,7 +82,7 @@ def test_a_new_space_counts_against_the_plan_and_belongs_to_its_creator(connecte
     assert "acme-two" not in connected.spaces_of(GLOBEX_ADMIN)
     error = refused(spaces.console_create_space, "quota_exceeded", connected, ACME_ADMIN,
                     {**base, "space_id": "acme-3"})
-    assert "spaces the organization owns" in error.message
+    assert error.message == "Your plan allows up to 2 spaces."
     assert spaces.console_create_space(connected, GLOBEX_ADMIN, {**base, "space_id": "globex-two",
                                                                  "read": ["agent:globex-admin"]})["created"]
 

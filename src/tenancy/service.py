@@ -99,6 +99,10 @@ class Tenancy:
         """Whether a control plane is connected: plans are enforced, usage is metered, a missing org claim is root."""
         return bool(self.connection.get("connected"))
 
+    def customer(self, p: Principal) -> bool:
+        """Whether the caller is a customer: bound to an organization of a hosted gateway, not the operator."""
+        return p.org not in (None, ROOT) and bool(self.managed or self.tenants)
+
     def connect(self, name: str, console_url: str | None, gateway: str | None = None) -> dict:
         self.connection = {"connected": True, "name": name, "console_url": console_url, "gateway": gateway,
                            "since": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -269,33 +273,33 @@ class Tenancy:
         org_id = self.org_of(p)
         org = self.cfg.orgs.get(org_id)
         if org is not None and org.status != "active":
-            raise ContextgwError("org_suspended", f"organization '{org_id}' is suspended")
+            raise ContextgwError("org_suspended", "this organization is suspended")
         if org is not None and org.hidden is True and org.owner and org.parent is None:
             raise ContextgwError("forbidden", "Create your first organization to continue.")
         if not self.managed or org is None:
             return
         plan = self.plan_of(org_id)
-        label = plan.get("name") or plan.get("id") or "current"
+        label = plan.get("name") or TENANCY_PLANS.get(plan.get("id")) or "current"
         for feature, ops in TENANCY_FEATURES.items():
             if operation.startswith(ops) and (plan.get("features") or {}).get(feature) is False:
-                raise ContextgwError("plan_required", f"the {label} plan does not include {feature}")
+                raise ContextgwError("plan_required", f"Your {label} plan does not include {feature}.")
         limits = plan.get("limits") or {}
         if rate and (cap := limits.get(RATE)) is not None:
-            self._per_minute(org_id, cap, label)
+            self._per_minute(org_id, cap)
         counter = counter_of(operation)
         for limit, spent in TENANCY_DAILY.items():
             cap = limits.get(limit)
             applies = counter == spent or (spent == "context_tokens" and counter == "searches")
             if cap is not None and applies and self.meter.used(org_id, spent) >= cap:
-                raise ContextgwError("quota_exceeded", f"the {label} plan allows {cap} {TENANCY_LIMITS[limit]}",
+                raise ContextgwError("quota_exceeded", f"Your plan allows up to {cap} {TENANCY_LIMITS[limit]}.",
                                      {"Retry-After": str(_until_midnight())})
 
-    def _per_minute(self, org_id: str, cap: int, label: str) -> None:
+    def _per_minute(self, org_id: str, cap: int) -> None:
         window, now = self.minute.setdefault(org_id, deque()), time.monotonic()
         while window and now - window[0] > 60:
             window.popleft()
         if len(window) >= cap:
-            raise ContextgwError("quota_exceeded", f"the {label} plan allows {cap} {TENANCY_LIMITS[RATE]}",
+            raise ContextgwError("quota_exceeded", f"Your plan allows up to {cap} {TENANCY_LIMITS[RATE]}.",
                                  {"Retry-After": str(max(1, int(60 - (now - window[0]))))})
         window.append(now)
 
@@ -311,8 +315,8 @@ class Tenancy:
         plan = self.plan_of(org_id)
         cap = (plan.get("limits") or {}).get(limit)
         if cap is not None and current() >= cap:
-            label = plan.get("name") or plan.get("id") or "current"
-            raise ContextgwError("quota_exceeded", f"the {label} plan allows {cap} {TENANCY_LIMITS[limit]}")
+            noun = "access tokens" if limit == "tokens" else limit  # spaces, tokens or documents
+            raise ContextgwError("quota_exceeded", f"Your plan allows up to {cap} {noun}.")
 
     def connector(self, p: Principal, kind: str) -> None:
         """Refuse a connector type the plan does not list; `*`, or no list at all, allows every one."""
@@ -321,8 +325,7 @@ class Tenancy:
         plan = self.plan_of(self.org_of(p))
         allowed = (plan.get("features") or {}).get("connectors", "*")
         if allowed != "*" and kind not in allowed:
-            raise ContextgwError("plan_required", f"the {plan.get('name') or plan.get('id') or 'current'} plan "
-                                                  f"does not include the {kind} connector")
+            raise ContextgwError("plan_required", f"Your plan does not include the {kind} connector.")
 
     def record(self, p: Principal, operation: str, out: dict | None, failed: bool) -> None:
         if not self.managed:

@@ -150,7 +150,8 @@ def check_grants(ctx: Context, p, org: str, given: list[str], before: list[str] 
     own = {f"agent:{p.agent}", f"user:{p.agent}", *([f"user:{p.user}"] if p.user else [])}  # the caller itself
     bad = sorted(new - allowed_grants(ctx, p, org) - own)
     if bad:
-        raise ContextgwError("invalid_request", f"not a group, person or agent of this organization: {', '.join(bad)}")
+        raise ContextgwError("invalid_request", f"not a group, person or agent of this organization: {', '.join(bad)}"
+                             '; use "*" for everyone, or one of its groups, people or registered agents')
 
 
 def check_token_groups(ctx: Context, p, names: list[str]) -> None:

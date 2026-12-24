@@ -50,8 +50,9 @@ class Intelligence:
         return out
 
     def _agents(self, p: Principal) -> dict[str, str]:
-        out, listed = {}, {a["name"] for a in self.ctx.cfg.intelligence_agents}
-        for agent in self.ctx.cfg.intelligence_agents:
+        catalog = [] if self.ctx.tenancy.customer(p) else self.ctx.cfg.intelligence_agents  # the operator's own agents
+        out, listed = {}, {a["name"] for a in catalog}
+        for agent in catalog:
             if agent.get("available", True) is False or not p.can(list(agent.get("visible_to") or ["*"])):
                 continue
             out[agent["name"]] = " ".join([agent.get("description", ""), *agent.get("capabilities", [])]).strip()

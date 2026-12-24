@@ -15,7 +15,7 @@ MEMBER_ROLES = ("admin", "developer", "member")
 
 def tenant_caller(ctx: Context, p) -> bool:
     """Whether the caller is a customer: bound to an organization of a hosted gateway, not the operator."""
-    return p.org not in (None, "root") and (ctx.tenancy.managed or ctx.tenancy.tenants)
+    return ctx.tenancy.customer(p)
 
 
 def member_key(org_id: str, uid: str) -> str:
