@@ -53,7 +53,7 @@ const PAGES: {
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
-  { id: 'limits', label: 'Request limits', page: Limits, group: 'security', needs: 'org:limits' },  // hosted organizations only
+  { id: 'limits', label: 'Request Limits', page: Limits, group: 'security', needs: 'org:limits' },  // hosted organizations only
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },

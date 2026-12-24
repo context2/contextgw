@@ -3,10 +3,10 @@ import { ActionIcon, Anchor, Button, Group, NumberInput, Select, Text } from '@m
 import { type ReactNode, useEffect, useState } from 'react';
 import { ExternalLink, Plus, RotateCcw, Trash } from '../icons';
 import { api, session, useApi } from '../api';
-import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, notify, useGo } from '../ui';
+import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
-import { Stat, StatRow, short } from '../ui/Stat';
+import { StatRow } from '../ui/Stat';
 import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgGuardrails, overCeiling } from './guardrails/org';
 
 interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string }
@@ -15,10 +15,9 @@ type Draft = { limits: Record<LimitKey, number | null>; agents: [string, AgentLi
 
 const draftOf = (data: OrgGuardrails): Draft => ({ limits: { ...data.limits }, agents: Object.entries(data.agents) });
 const inForce = (own: number | null | undefined, plan: number | null) => own ?? plan;
-const figure = (n: number | null | undefined) => (n == null ? 'No limit' : short(n));
 const num = (v: string | number) => (v === '' ? null : Number(v));
 const placeholderOf = (n: number | null) => (n == null ? 'No limit' : n.toLocaleString());
-const TABS: TabItem[] = [{ value: 'overview', label: 'Overview' }, { value: 'edit', label: 'Edit' }, { value: 'agents', label: 'Agents' }];
+const TABS: TabItem[] = [{ value: 'limits', label: 'Limits' }, { value: 'agents', label: 'Agents' }];
 const USAGE_TAB: TabItem = { value: 'usage', label: 'Usage' };
 
 // Request limits on one page: what is in force, the form, single agents, and what today used
@@ -26,7 +25,7 @@ export default function Limits({ id }: { id?: string }) {
   const view = useApi<OrgGuardrails>(ORG_PATH);
   const usage = useApi<Usage>('/admin/console/usage');
   const go = useGo();
-  useEffect(() => { if (id === 'edit') goToTab(go, 'limits', 'edit'); }, [id, go]);  // the old address of the form
+  useEffect(() => { if (id) goToTab(go, 'limits', 'limits'); }, [id, go]);  // the old address of the form
   const tabs = usage.data?.stats.length ? [...TABS, USAGE_TAB] : TABS;
   const [tab, setTab] = useTab(tabs);
   if (view.error) return <Page title="Request Limits"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
@@ -79,7 +78,7 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
     const done = await notify(api<OrgGuardrails>(`${ORG_PATH}/reset`, 'POST', { part: 'limits' }), 'Request limits reset');
     if (done !== undefined) { setDraft(draftOf(done)); onSaved(); }
   };
-  const bar = edit && (tab === 'edit' || tab === 'agents') && (
+  const bar = edit && (tab === 'limits' || tab === 'agents') && (
     <div className="limit-footer" role="status">
       <Text size="sm" c={errors.length ? 'red.8' : 'dimmed'}>
         {errors.length ? 'Fix the fields marked in red.' : dirty ? 'Unsaved changes' : 'All changes saved'}
@@ -96,82 +95,63 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
     </div>
   );
 
+  const plan = usage?.plan ?? data.plan ?? 'Current';
+  const origin = custom === 0 ? 'all limits from your plan' : `${custom} of ${LIMITS.length} set by you`;
+
   return (
     <Page title="Request Limits" description="How much your agents may ask for."
       tabs={<PageTabs id="limits" tabs={tabs} value={tab} onChange={setTab} />}>
       <TabPanel id="limits" value={tab}>
         <form className="limits-page" onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label="Request limits">
-          {tab === 'overview' && (
-            <>
-              <div className="limit-summary">
-                <Text size="sm"><Text span c="dimmed">Plan </Text><b>{usage?.plan ?? data.plan ?? 'Current'}</b></Text>
-                <Text size="sm" c="dimmed">{custom === 0 ? 'All limits from your plan' : `${custom} of ${LIMITS.length} limits set by you`}</Text>
-                <Upgrade usage={usage} />
-              </div>
-              <div className="limit-grid">
-                {LIMITS.map((l) => <LimitStat key={l.key} label={l.label} own={data.limits[l.key]} plan={caps[l.key]} />)}
-                <Stat label="Agents with own limits" used={String(Object.keys(data.agents).length)}
-                  extra={<span className="limit-caption"><span>{Object.keys(data.agents).length ? 'See Agents' : 'None yet'}</span></span>} />
-              </div>
-              <Text size="sm" c="dimmed">At a limit, calls are refused until the minute or the day is over.</Text>
-            </>
-          )}
-          {tab === 'edit' && (
-            <>
-              <Text size="sm" c="dimmed">{edit ? 'Leave a field empty to use the plan value.' : ADMIN_ONLY}</Text>
-              <section className="gr-card" aria-label="Your organization">
-                {LIMITS.map((l) => (
-                  <LimitRow key={l.key} id={`limit-${l.key}`} label={l.label} help={l.hint} value={draft.limits[l.key]} plan={caps[l.key]}
-                    fallback={caps[l.key]} disabled={!edit} error={check(l.key, draft.limits[l.key])} onChange={(v) => setLimit(l.key, v)} />
-                ))}
-              </section>
-            </>
+          {tab === 'limits' && (
+            <Section title="Limits" description={`Plan ${plan}, ${origin}.`} actions={<Upgrade usage={usage} />}>
+              {LIMITS.map((l) => (
+                <LimitRow key={l.key} id={`limit-${l.key}`} label={l.label} help={l.hint} value={draft.limits[l.key]} plan={caps[l.key]}
+                  fallback={caps[l.key]} disabled={!edit} error={check(l.key, draft.limits[l.key])} onChange={(v) => setLimit(l.key, v)} />
+              ))}
+              <Text size="sm" c="dimmed" className="limit-note">
+                {edit ? 'Leave a field empty to use the plan value. ' : `${ADMIN_ONLY} `}At a limit, calls are refused until the minute or the day is over.
+              </Text>
+            </Section>
           )}
           {tab === 'agents' && (
-            <>
-              {!edit && <Text size="sm" c="dimmed">{ADMIN_ONLY}</Text>}
-              <section className="gr-card" aria-label="Single agents">
-                <header className="gr-head">
-                  <div>
-                    <h2>Single agents<span>{draft.agents.length}</span></h2>
-                    <p>Give one agent its own limits.</p>
-                  </div>
-                  {edit && (
-                    <Group gap={8}>
-                      <Button variant="default" leftSection={<Plus size={13} />} disabled={unused.length === 0}
-                        onClick={() => setDraft({ ...draft, agents: [...draft.agents, [unused[0] ?? '', {}]] })}>Add agent</Button>
-                    </Group>
-                  )}
-                </header>
-                {draft.agents.length === 0 && (
-                  <Text size="sm" c="dimmed" px={20} py={16}>{data.agent_choices.length ? 'No agent has its own limits.' : 'Connect an agent first.'}</Text>
-                )}
-                {draft.agents.map(([name, own], index) => (
-                  <div key={index} className="limit-agent-edit">
-                    <Group justify="space-between" gap="sm" className="limit-agent-head">
-                      <Select aria-label="Agent" data={[...(name ? [name] : []), ...unused]} value={name || null} placeholder="Pick an agent"
-                        allowDeselect={false} w={260} disabled={!edit} onChange={(v) => setAgent(index, [v ?? '', own])} />
-                      {edit && (
-                        <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Remove limits for ${name || 'this agent'}`}
-                          onClick={() => setDraft({ ...draft, agents: draft.agents.filter((_, i) => i !== index) })}>
-                          <Trash size={14} />
-                        </ActionIcon>
-                      )}
-                    </Group>
-                    <LimitRow id={`agent-${index}-rpm`} label="Requests per minute" value={own.requests_per_minute}
-                      plan={caps.agent_requests_per_minute} fallback={agentDefault('agent_requests_per_minute')} disabled={!edit}
-                      error={check('agent_requests_per_minute', own.requests_per_minute)}
-                      onChange={(v) => setAgent(index, [name, { ...own, requests_per_minute: v }])} />
-                    <LimitRow id={`agent-${index}-tokens`} label="Tokens per day" value={own.tokens_per_day}
-                      plan={caps.agent_tokens_per_day} fallback={agentDefault('agent_tokens_per_day')} disabled={!edit}
-                      error={check('agent_tokens_per_day', own.tokens_per_day)}
-                      onChange={(v) => setAgent(index, [name, { ...own, tokens_per_day: v }])} />
-                  </div>
-                ))}
-              </section>
-            </>
+            <Section title="Single agents" description="Give one agent its own limits." actions={edit && (
+              <Button variant="default" leftSection={<Plus size={13} />} disabled={unused.length === 0}
+                onClick={() => setDraft({ ...draft, agents: [...draft.agents, [unused[0] ?? '', {}]] })}>Add agent</Button>
+            )}>
+              {!edit && <Text size="sm" c="dimmed" className="limit-note">{ADMIN_ONLY}</Text>}
+              {draft.agents.length === 0 && (
+                <Text size="sm" c="dimmed" className="limit-note">{data.agent_choices.length ? 'No agent has its own limits.' : 'Connect an agent first.'}</Text>
+              )}
+              {draft.agents.map(([name, own], index) => (
+                <div key={index} className="limit-agent-edit">
+                  <Group justify="space-between" gap="sm" className="limit-agent-head">
+                    <Select aria-label="Agent" data={[...(name ? [name] : []), ...unused]} value={name || null} placeholder="Pick an agent"
+                      allowDeselect={false} w={260} disabled={!edit} onChange={(v) => setAgent(index, [v ?? '', own])} />
+                    {edit && (
+                      <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Remove limits for ${name || 'this agent'}`}
+                        onClick={() => setDraft({ ...draft, agents: draft.agents.filter((_, i) => i !== index) })}>
+                        <Trash size={14} />
+                      </ActionIcon>
+                    )}
+                  </Group>
+                  <LimitRow id={`agent-${index}-rpm`} label="Requests per minute" value={own.requests_per_minute}
+                    plan={caps.agent_requests_per_minute} fallback={agentDefault('agent_requests_per_minute')} disabled={!edit}
+                    error={check('agent_requests_per_minute', own.requests_per_minute)}
+                    onChange={(v) => setAgent(index, [name, { ...own, requests_per_minute: v }])} />
+                  <LimitRow id={`agent-${index}-tokens`} label="Tokens per day" value={own.tokens_per_day}
+                    plan={caps.agent_tokens_per_day} fallback={agentDefault('agent_tokens_per_day')} disabled={!edit}
+                    error={check('agent_tokens_per_day', own.tokens_per_day)}
+                    onChange={(v) => setAgent(index, [name, { ...own, tokens_per_day: v }])} />
+                </div>
+              ))}
+            </Section>
           )}
-          {tab === 'usage' && usage && <UsageRows usage={usage} data={data} />}
+          {tab === 'usage' && usage && (
+            <Section title="Today" description="Use so far against each limit.">
+              <UsageRows usage={usage} data={data} />
+            </Section>
+          )}
           {bar}
         </form>
       </TabPanel>
@@ -188,34 +168,20 @@ function Upgrade({ usage }: { usage?: Usage }) {
   return <Text size="sm" c="dimmed">Ask {usage.owner_name ?? 'the owner'} to upgrade.</Text>;
 }
 
-// One figure: the limit in force large, where it comes from beneath, and the plan only when it differs
-function LimitStat({ label, own, plan }: { label: string; own: number | null | undefined; plan: number | null }) {
-  return (
-    <Stat label={label} used={figure(inForce(own, plan))} extra={
-      <span className="limit-caption">
-        <span>{own != null ? 'Set by you' : 'From your plan'}</span>
-        {own != null && own !== plan && <span>{plan == null ? 'Plan has no limit' : `Plan allows ${short(plan)}`}</span>}
-      </span>
-    } />
-  );
-}
-
 // Today's use against the limit in force, for the limits that are counted
 function UsageRows({ usage, data }: { usage: Usage; data: OrgGuardrails }) {
   const own: Record<string, number | null> = { searches_per_day: data.limits.searches_per_day, requests_per_minute: data.limits.requests_per_minute };
   const rows = usage.stats.filter((f) => ['searches_per_day', 'context_tokens_per_day', 'requests_per_minute'].includes(f.key) && f.used !== null);
   if (!rows.length) return <Text size="sm" c="dimmed">Nothing used today yet.</Text>;
   return (
-    <section className="gr-card" aria-label="Usage today">
-      <div className="gr-body">
-        {rows.map((f) => (
-          <div key={f.key} className="limit-usage">
-            <StatRow label={f.label} used={f.used ?? 0} cap={inForce(own[f.key], f.limit)} unlimited={inForce(own[f.key], f.limit) == null} />
-            <Text size="xs" c="dimmed">{f.at_limit}</Text>
-          </div>
-        ))}
-      </div>
-    </section>
+    <div aria-label="Usage today">
+      {rows.map((f) => (
+        <div key={f.key} className="limit-usage">
+          <StatRow label={f.label} used={f.used ?? 0} cap={inForce(own[f.key], f.limit)} unlimited={inForce(own[f.key], f.limit) == null} />
+          <Text size="xs" c="dimmed">{f.at_limit}</Text>
+        </div>
+      ))}
+    </div>
   );
 }
 

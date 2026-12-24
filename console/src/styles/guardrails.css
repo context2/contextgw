@@ -87,15 +87,8 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
 :root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='yellow-light'] { color: #6b4a00; }
 :root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='red-light'] { color: #9a1c1c; }
 
-/* Request limits: a centred column, an even grid of figures, and a form in fixed columns */
-.limits-page { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 880px; margin-inline: auto; }
-.limit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--app-border); border-radius: var(--radius-card);
-  background: var(--app-border); overflow: hidden; }
-.limit-grid > .stat { min-height: 112px; padding: 16px 18px; background: var(--card-bg); }
-.limit-caption { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--app-muted); }
-@media (max-width: 900px) { .limit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .limit-grid { grid-template-columns: minmax(0, 1fr); } .limit-grid > .stat { min-height: 0; } }
-.limit-agent { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 24px; padding: 14px 20px; font-size: 13.5px; color: var(--app-muted); }
+/* Request limits: full width like every page, and rows in fixed columns */
+.limits-page { display: flex; flex-direction: column; gap: 20px; width: 100%; }
 .limit-agent + .limit-agent { border-top: 1px solid var(--app-border); }
 .limit-agent b { overflow-wrap: anywhere; font-weight: 600; color: var(--app-title); }
 .limit-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 140px; align-items: start; gap: 8px 20px; padding: 14px 20px; }
@@ -117,8 +110,8 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
   .limit-agent { grid-template-columns: minmax(0, 1fr); padding-inline: 16px; }
   .limit-agent-head { padding-inline: 16px; }
 }
-.limit-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
-.limit-summary > :last-child { margin-left: auto; }
 .limit-usage { padding: 6px 0 10px; }
 .limit-usage + .limit-usage { border-top: 1px solid var(--app-border); }
 .limit-usage .stat-row { padding-bottom: 2px; border-bottom: 0; }
+
+.limit-note { padding: 12px 20px; }

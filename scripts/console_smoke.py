@@ -16,8 +16,7 @@ PAGES = ["overview", "spaces", "graph", "connect", "agents", "apps", "search", "
          "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
          "account?tab=access", "account?tab=security", "orgs/acme", "orgs/acme?tab=members"]
 TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "connect", "search",
-                "groups", "guardrails", "guardrails/chain", "limits", "limits?tab=edit", "limits?tab=agents",
-                "limits?tab=usage",
+                "groups", "guardrails", "guardrails/chain", "limits", "limits?tab=agents", "limits?tab=usage",
                 "account", "account?tab=organizations", "account?tab=security"]  # an owner's pages
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}
 
