@@ -121,10 +121,6 @@ def test_a_lock_is_refused_when_the_module_needs_another_version_of_the_gateways
         modules.lock(["docling>=2"], PLATFORMS, resolver, lambda package, version: ["0" * 64])
 
 
-def pinned_first(requires):
-    return dict.fromkeys(requires, "1")
-
-
 def test_platforms_expand_to_every_tag_they_accept(modules):
     linux = modules.tags("manylinux_2_28_x86_64")
     assert linux[0] == "manylinux_2_28_x86_64" and "manylinux_2_17_x86_64" in linux

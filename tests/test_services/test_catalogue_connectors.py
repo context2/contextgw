@@ -14,8 +14,6 @@ from contextgw.connectors.cloudfiles import readable
 from contextgw.core import plugins
 from contextgw.extensions.console import PLUGIN_INFO
 
-AUTH = {"Authorization": "Bearer t"}
-
 
 class Answer:
     def __init__(self, payload):
