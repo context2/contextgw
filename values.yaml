@@ -172,7 +172,7 @@ intelligence:  # decisions beside retrieval; off by default, see the documentati
   freshness_levels: [outdated, somewhat dated, current]
   trust_levels: {internal: 1.0, external: 0.6, public: 0.3}  # rules: a space's trust setting -> its trust score
   trust_criteria: [unclear origin and not reviewed, some signs of review, clearly maintained by its owners]
-  sensitivity_levels: {public: safe to share anywhere, internal: for the organisation only, confidential: restricted to named people}
+  sensitivity_levels: {public: safe to share anywhere, internal: for the organization only, confidential: restricted to named people}
   sensitivity_trust: {public: public, internal: internal, confidential: internal}  # level -> suggested space trust
   # teams: {platform: kubernetes deploy rollback, finance: budget payroll}  # suggest an owning team; unset is off
   gate_actions: {pass: low risk go ahead, review: a person should look first, block: must not run, escalate: needs a security owner}

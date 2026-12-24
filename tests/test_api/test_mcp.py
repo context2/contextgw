@@ -158,3 +158,22 @@ async def test_a_slow_tool_gives_a_timeout_error_instead_of_hanging(cfg, auth, m
             with pytest.raises(ToolError, match="took longer"):
                 await c.call_tool("search", {"query": "roll back a deployment"})
             assert time.monotonic() - started < 2.5
+
+
+async def test_no_tool_advertises_roles_or_gateway_internals(server_url, auth):
+    async with mcp(server_url, auth("ops-bot", role="admin")) as c:
+        tools = await c.list_tools()
+    text = json.dumps([t.model_dump(mode="json") for t in tools])
+    for word in ("role:", "<sub>", "values.yaml", "control plane", "provider", "connector_forms", "·"):
+        assert word not in text, word
+    read = next(t for t in tools if t.name == "create_space").inputSchema["properties"]["read"]["description"]
+    assert '"*" for everyone' in read
+
+
+async def test_space_tools_run_under_the_tool_deadline(cfg, auth, monkeypatch):
+    from contextgw.extensions import console_spaces
+    monkeypatch.setattr(console_spaces, "console_list_sources", lambda *a, **k: time.sleep(3))
+    with serving(replace(cfg, mcp_tool_timeout=1)) as url:
+        async with mcp(url, auth("ops-bot", role="admin")) as c:
+            with pytest.raises(ToolError, match="took longer"):
+                await c.call_tool("list_sources", {"space_id": "engineering"})

@@ -232,7 +232,7 @@ class Config:
     intelligence_trust_criteria: list = field(default_factory=lambda: [
         "unclear origin and not reviewed", "some signs of review", "clearly maintained by its owners"])
     intelligence_sensitivity_levels: dict = field(default_factory=lambda: {
-        "public": "safe to share anywhere", "internal": "for the organisation only",
+        "public": "safe to share anywhere", "internal": "for the organization only",
         "confidential": "restricted to named people"})  # least to most sensitive
     intelligence_sensitivity_trust: dict = field(default_factory=lambda: {
         "public": "public", "internal": "internal", "confidential": "internal"})  # level -> suggested space trust

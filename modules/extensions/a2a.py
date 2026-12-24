@@ -11,7 +11,7 @@ from contextgw.services.context import Context, cite
 def card(base_url: str) -> dict:
     return {
         "protocolVersion": "0.3.0", "name": "Context Gateway", "version": VERSION, "url": f"{base_url}/a2a",
-        "description": "Finds permission-filtered, cited knowledge from the organisation's knowledge spaces.",
+        "description": "Finds permission-filtered, cited knowledge from the organization's knowledge spaces.",
         "preferredTransport": "JSONRPC", "capabilities": {"streaming": False},
         "defaultInputModes": ["text/plain"], "defaultOutputModes": ["text/plain", "application/json"],
         "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}},
