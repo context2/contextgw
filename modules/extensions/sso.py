@@ -37,7 +37,7 @@ LINK_SECONDS = 300
 USER_SCOPES = ("cx:search", "cx:read", "cx:write")
 SESSION = 8 * 3600  # how long a console session lasts
 KEPT = ("created_at", "org", "org_role", "tenant_owner", "onboarded_at", "invited_by", "home",
-        "terms_accepted_at")  # kept across sign-ins
+        "terms_accepted_at", "default_org")  # kept across sign-ins
 API = {"cx", ".well-known", "mcp", "a2a", "oauth", "v1"}  # first path segments that are never console pages
 
 
@@ -306,7 +306,8 @@ def mount(app: FastAPI, ctx: Context) -> None:
         top = ctx.tenancy.create_tenant(uid, record, tenancy["plan"])  # the same hidden root at every sign-in
         settle(ctx, top.org_id)
         held = {m["org_id"]: m for m in members.memberships(ctx, uid)}
-        current = held.get(record.get("org") or "") or next(iter(held.values()), None) \
+        current = held.get(record.get("default_org") or "") or held.get(record.get("org") or "") \
+            or next(iter(held.values()), None) \
             or {"org_id": top.org_id, "role": roles_.MEMBER}  # no organization yet: onboarding makes the first
         record.update(org=current["org_id"], org_role=current["role"], role=current["role"], tenant_owner=True,
                       home=top.org_id)
@@ -504,6 +505,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             users.update(uid, org=back["org_id"], org_role=back["role"])
             p = identity.authenticate(f"Bearer {renewed[0]}", cfg)
             entry = identity.registry(cfg).get(p.token)
+        chosen = (record or {}).get("default_org")
         body = {"sub": p.agent, "uid": uid, "email": entry.get("email"), "name": entry.get("name"),
                 "role": roles_.normal(p.role), "admin": identity.is_admin(p), "jti": p.token,
                 "org": None if ctx.tenancy.hidden(p.org or "") else p.org,  # the hidden root is never named
@@ -511,6 +513,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 "expires_at": entry["expires_at"], "sso": bool(spec),
                 "tenant": tenant_view(ctx, uid, users.get(uid) if uid else None),
                 "home": next((m["org_id"] for m in held if m["relation"] == "owner"), None),
+                "default_org": chosen if chosen in {m["org_id"] for m in held} else None,
                 "memberships": held, "invitations": len(members.invitations(ctx, record)) if tenancy else 0,
                 "billing_url": billing_url(p.org) if any(m["org_id"] == p.org and m["relation"] == "owner"
                                                          for m in held) else None}
@@ -547,6 +550,20 @@ def mount(app: FastAPI, ctx: Context) -> None:
         out = JSONResponse({"org_id": chosen["org_id"], "role": chosen["role"]})
         cookie(out, r, token, ttl)
         return out
+
+    @app.post("/cx/v1/console/default-org", include_in_schema=False)
+    def default_org(r: Request, req: OrgChoice):
+        """The organization the console opens at sign-in, for this person only; switching does not change it."""
+        got = person_of(r)
+        if isinstance(got, JSONResponse):
+            return got
+        p, _, uid, _ = got
+        if tenancy is None or not any(m["org_id"] == req.org_id for m in members.memberships(ctx, uid)):
+            audit("sso_default_org", p.agent, "forbidden")
+            return JSONResponse({"detail": "you are not a member of this organization"}, status_code=403)
+        users.update(uid, default_org=req.org_id)
+        audit("sso_default_org", p.agent)
+        return {"default_org": req.org_id}
 
     @app.get("/cx/v1/console/invitations", include_in_schema=False)
     def invitations(r: Request):

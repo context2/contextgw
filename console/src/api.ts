@@ -14,7 +14,7 @@ export interface Invitation { org_id: string; name: string; tenant: string | nul
 interface Claims {
   sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[];
   act?: { sub?: string }; jti?: string; org?: string | null; tenant?: Tenant | null; home?: string | null; memberships?: Membership[];
-  invitations?: number; billing_url?: string | null; sso?: boolean; uid?: string | null;
+  invitations?: number; default_org?: string | null; billing_url?: string | null; sso?: boolean; uid?: string | null;
 }
 
 /** An error from the gateway, with its HTTP status and stable code (quota_exceeded, not_found, ...). */
@@ -72,7 +72,7 @@ const DEMO_NEW = DEMO_TENANT === 'new';
 const demoClaims = (): Claims => (DEMO_TENANT ? {
   sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: DEMO_NEW ? null : 'ada-labs',
   tenant: { owner: true, onboarded: !DEMO_NEW, limit_orgs: 3, orgs: DEMO_NEW ? 0 : 2, needs_org: DEMO_NEW },
-  home: DEMO_NEW ? null : 'ada-labs', invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
+  home: DEMO_NEW ? null : 'ada-labs', default_org: DEMO_NEW ? null : (sessionStorage.getItem('contextgw.demo.default') ?? 'ada-labs'), invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
   memberships: DEMO_NEW ? [] : [
     { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null, plan: 'Basic' },
     { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null, plan: 'Standard' },
@@ -352,6 +352,16 @@ export interface SpaceDetail extends Versions {
 }
 
 /** Work inside another organization of one's own: the session is issued again for it, then the console starts over. */
+/** The organization the console opens at sign-in, for this person; the gateway keeps it with their record. */
+export async function makeDefault(org: string, name: string) {
+  const { notify } = await import('./ui');
+  if (await notify(consoleCall('default-org', { org_id: org }), `${name} opens at sign-in`)) {
+    if (DEMO) sessionStorage.setItem('contextgw.demo.default', org);
+    else await session.load();
+    window.dispatchEvent(new Event('contextgw:default'));
+  }
+}
+
 export async function switchTo(org: string, name: string) {
   const { notify } = await import('./ui');
   if (await notify(consoleCall('switch', { org_id: org }), `Working in ${name}`)) {

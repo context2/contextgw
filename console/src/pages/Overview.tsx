@@ -1,4 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Anchor, Badge, Text } from '@mantine/core';
 import { ArrowRight } from '../icons';
 import { type AuditRecord, session, useApi, useLive } from '../api';
 import { ErrorBlock, Page, useGo } from '../ui';
@@ -24,6 +25,8 @@ export default function Overview() {
   useLive(() => { audit.refresh(); });
   const records = audit.data?.records;
   const hosted = session.saas();
+  const held = session.memberships();
+  const current = held.find((m) => m.org_id === session.claims().org);  // none on a plain install without organizations
   const hasSkills = !!skills.data;
   const quick: Quick[] = [
     { id: 'spaces', title: 'Spaces', text: 'Documents your agents can search.', go: 'Open spaces', icon: 'spaces', show: session.can('spaces:view') },
@@ -38,7 +41,21 @@ export default function Overview() {
   return (
     <Page title="Overview" jump={false}
       heading={<span className="greet">Hello, <span className="greet-name">{firstName()}</span></span>}
-      description="What do you want to ask today?">
+      description={(
+        <>
+          What do you want to ask today?
+          {current && (
+            <span className="org-meta">
+              <Text span size="sm" fw={600} c="var(--app-title)">{current.name}</Text>
+              {current.plan && <Badge component="span" color="gray" variant="light">{current.plan}</Badge>}
+              <Text span size="sm" c="dimmed">{current.relation === 'owner' ? 'Owner' : 'Member'}</Text>
+              {held.length > 1 && (
+                <Anchor component="button" type="button" size="sm" onClick={() => document.querySelector<HTMLElement>('.org-switch')?.click()}>Switch</Anchor>
+              )}
+            </span>
+          )}
+        </>
+      )}>
       {audit.error && <ErrorBlock error={audit.error} />}
       <GettingStarted records={records} skills={skills.data ? skills.data.skills.length : null} />
       {quick.length > 0 && (

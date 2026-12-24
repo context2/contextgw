@@ -1,8 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The organization in the top bar: the one you work inside, the ones you may switch to, and which is the default.
-import { Badge, Group, Menu, UnstyledButton } from '@mantine/core';
-import { api, chosenOrg, session, switchTo, useApi } from '../api';
-import { CheckBold, ChevronDown } from '../icons';
+import { Badge, Group, Menu, Tooltip, UnstyledButton } from '@mantine/core';
+import { useEffect, useState } from 'react';
+import { api, chosenOrg, makeDefault, session, switchTo, useApi } from '../api';
+import { CheckBold, ChevronDown, Star, StarFilled } from '../icons';
 import { notify } from '../ui';
 import { type Orgs, ORGS_PATH, treeOf } from './OrgDialog';
 
@@ -20,6 +21,8 @@ export function OrgSwitcher() {
 function Memberships() {
   const held = session.memberships();
   const current = held.find((m) => m.org_id === session.claims().org) ?? held[0];
+  const [chosen, setChosen] = useState(session.claims().default_org);  // follows the star at once
+  useEffect(() => { const on = () => setChosen(session.claims().default_org); window.addEventListener('contextgw:default', on); return () => window.removeEventListener('contextgw:default', on); }, []);
   if (held.length < 2) return null;
   return (
     <Menu position="bottom-end" width={300} withinPortal>
@@ -32,13 +35,22 @@ function Memberships() {
       <Menu.Dropdown ref={quiet}>
         {held.map((m) => {
           const on = m.org_id === current.org_id;
+          const starred = chosen === m.org_id;
           return (
-            <Menu.Item key={m.org_id} className="org-row" data-selected={on || undefined} onClick={() => !on && switchTo(m.org_id, m.name)}
-              leftSection={<span className="org-check">{on && <CheckBold size={12} />}</span>}
-              rightSection={m.plan ? <Badge variant="light" color="gray" className="org-plan">{m.plan}</Badge> : undefined}>
-              <span className="org-name" title={m.name}>{m.name}</span>
-              <span className="org-role">{m.relation === 'owner' ? 'Owner' : 'Member'}</span>
-            </Menu.Item>
+            <div key={m.org_id} className="org-line" role="none">
+              <Menu.Item className="org-row" data-selected={on || undefined} onClick={() => !on && switchTo(m.org_id, m.name)}
+                leftSection={<span className="org-check">{on && <CheckBold size={12} />}</span>}
+                rightSection={m.plan ? <Badge variant="light" color="gray" className="org-plan">{m.plan}</Badge> : undefined}>
+                <span className="org-name" title={m.name}>{m.name}</span>
+                <span className="org-role">{m.relation === 'owner' ? 'Owner' : 'Member'}</span>
+              </Menu.Item>
+              <Tooltip label={starred ? 'Opens at sign-in' : 'Open this at sign-in'} position="left">
+                <Menu.Item className="org-star" closeMenuOnClick={false} disabled={starred} aria-label={starred ? `${m.name} is the default organization` : `Make ${m.name} the default organization`}
+                  onClick={() => void makeDefault(m.org_id, m.name)}>
+                  {starred ? <StarFilled size={16} /> : <Star size={16} />}
+                </Menu.Item>
+              </Tooltip>
+            </div>
           );
         })}
       </Menu.Dropdown>

@@ -131,7 +131,7 @@ def org_members(ctx: Context, org_id: str) -> list[dict]:
     if owner:
         who = people.get(owner) or {}
         out.append({"uid": owner, "email": who.get("email"), "name": who.get("name"), "role": "admin",
-                    "relation": "owner", "joined_at": ctx.cfg.orgs[top].created_at or None})
+                    "relation": "owner", "joined_at": ctx.cfg.orgs[top].created_at or who.get("created_at") or None})
     for row in table(ctx.cfg, "members").all().values():
         if row.get("org") == org_id and row.get("uid") != owner:
             who = people.get(row["uid"]) or {}

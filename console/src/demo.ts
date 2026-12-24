@@ -421,7 +421,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
   ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [{ email: 'linus@example.com', org: 'ada-research', role: 'developer', invited_by: 'ada@example.com', created_at: 1766480000, expires_at: Math.floor(Date.now() / 1000) + 12 * 86400 }] : [] })],
   ['GET', /^\/admin\/console\/orgs\/([^/]+)\/members$/, () => ({ members: [
-    { uid: 'u_a1', email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin', relation: 'owner', joined_at: null },
+    { uid: 'u_a1', email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin', relation: 'owner', joined_at: '2026-10-02T09:00:00+00:00' },
     { uid: 'u_l2', email: 'linus@example.com', name: 'Linus Perera', role: 'developer', relation: 'member', joined_at: '2026-12-20T10:00:00+00:00' },
     { uid: 'u_g3', email: 'grace@example.com', name: 'Grace Hopper', role: 'admin', relation: 'member', joined_at: '2026-12-12T09:30:00+00:00' },
     { uid: 'u_k4', email: 'katherine@example.com', name: 'Katherine Johnson', role: 'member', relation: 'member', joined_at: '2026-12-05T14:10:00+00:00' },

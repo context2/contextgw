@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One organization: its name, people, agents and plan, and its settings, where it is renamed, suspended or deleted.
 import { Anchor, Badge, Button, Group, Menu, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
-import { api, session, switchTo, useApi } from '../api';
-import { ChevronDown, ExternalLink, Lock, Pencil, Play, Trash, UserPlus } from '../icons';
+import { useEffect, useState } from 'react';
+import { api, makeDefault, session, switchTo, useApi } from '../api';
+import { ArrowRight, ChevronDown, ExternalLink, Lock, Pencil, Play, Star, StarFilled, Trash, UserPlus } from '../icons';
 import {
   type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, notify, useGo,
 } from '../ui';
@@ -12,8 +12,7 @@ import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
 import { type Org, ORGS_PATH, ROLE, saveOrg } from '../ui/OrgDialog';
-import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
-import { PlanLimits, PlanUsage } from '../ui/PlanUsage';
+import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
 import { stamp } from '../ui/stamp';
 
 interface Detail extends Omit<Org, 'children'> {
@@ -28,10 +27,6 @@ interface Detail extends Omit<Org, 'children'> {
 interface Member { uid: string; email: string | null; name: string | null; role: string; relation: 'owner' | 'member'; joined_at: string | null }
 interface AgentRow { agent: string; idle?: boolean; usage: { requests_today?: number | null } }
 
-const GAUGES: [string, string, (d: Detail) => number][] = [
-  ['spaces', 'Spaces', (d) => d.gauges.spaces], ['documents', 'Documents', (d) => d.gauges.documents],
-  ['tokens', 'Access tokens', (d) => d.gauges.tokens], ['searches_per_day', 'Searches today', (d) => d.today.searches ?? 0],
-];
 const BILLING: Record<string, string> = { active: 'Active', trialing: 'Trial', past_due: 'Payment due', canceled: 'Canceled', unpaid: 'Unpaid', none: 'No subscription' };
 
 export default function OrgView({ id }: { id: string }) {
@@ -40,7 +35,7 @@ export default function OrgView({ id }: { id: string }) {
   const members = useApi<{ members: Member[] }>(`${ORGS_PATH}/${encodeURIComponent(id)}/members`);
   const agents = useApi<{ agents: AgentRow[] }>(mine ? '/admin/console/agents' : null);
   const count = (n?: number) => (n === undefined ? null : <Text span size="xs" c="dimmed" ml={8}>{n}</Text>);
-  const tabs: TabItem[] = [{ value: 'overview', label: 'Overview' }, { value: 'members', label: <>Members{count(members.data?.members.length)}</> },
+  const tabs: TabItem[] = [{ value: 'members', label: <>Members{count(members.data?.members.length)}</> },
     ...(mine ? [{ value: 'agents', label: <>Agents{count(agents.data?.agents.length)}</> }] : []), { value: 'settings', label: 'Settings' }];
   const [tab, setTab] = useTab(tabs);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -49,6 +44,9 @@ export default function OrgView({ id }: { id: string }) {
   const d = detail.data;
   const membership = session.memberships().find((m) => m.org_id === id);
   const owner = membership?.relation === 'owner';
+  const [chosen, setChosen] = useState(session.claims().default_org);  // the star changes at once, before the session reloads
+  useEffect(() => { const on = () => setChosen(session.claims().default_org); window.addEventListener('contextgw:default', on); return () => window.removeEventListener('contextgw:default', on); }, []);
+  const isDefault = chosen === id;
   const platform = !session.tenant() && !session.claims().org;  // the operator, who works across organizations
   const people = members.data?.members ?? [];
   const head = people.find((m) => m.relation === 'owner');
@@ -76,6 +74,11 @@ export default function OrgView({ id }: { id: string }) {
       <Menu position="bottom-end" width={220}>
         <Menu.Target><Button variant="default" rightSection={<ChevronDown size={14} />}>Organization actions</Button></Menu.Target>
         <Menu.Dropdown>
+          {membership && (
+            <Menu.Item leftSection={isDefault ? <StarFilled size={14} /> : <Star size={14} />} disabled={isDefault} onClick={() => void makeDefault(id, d.name)}>
+              {isDefault ? 'Default organization' : 'Make default'}
+            </Menu.Item>
+          )}
           <Menu.Item leftSection={<Pencil size={14} />} onClick={() => setTab('settings')}>Rename</Menu.Item>
           {platform && <Menu.Item leftSection={d.status === 'active' ? <Lock size={14} /> : <Play size={14} />} onClick={suspend}>{d.status === 'active' ? 'Suspend' : 'Reactivate'}</Menu.Item>}
           {canDelete && <Menu.Item color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Menu.Item>}
@@ -92,6 +95,12 @@ export default function OrgView({ id }: { id: string }) {
             <Badge component="span" color="gray" variant="light">{d.plan?.name ?? 'Standard'}</Badge>
             <Badge component="span" color={d.status === 'active' ? 'green' : 'yellow'} variant="light">{d.status === 'active' ? 'Active' : 'Suspended'}</Badge>
             <IdChip value={d.org_id} label="handle" />
+            {head && (
+              <Group gap={6} wrap="nowrap" component="span">
+                <Orb name={head.email ?? head.name ?? head.uid} size={18} />
+                <Text span size="sm" c="dimmed">{head.name ?? head.email}</Text>
+              </Group>
+            )}
           </span>
         </>
       ) : undefined}
@@ -100,39 +109,9 @@ export default function OrgView({ id }: { id: string }) {
       tabs={<PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />}>
       {detail.error ? <ErrorBlock error={detail.error} onRetry={detail.reload} /> : !d ? <Loading /> : (
         <TabPanel id="org" value={tab}>
-          {tab === 'overview' && (
-            <div className="skill-cols">
-              <div>
-                {mine ? <PlanUsage /> : (
-                  <PlanLimits plan={d.plan?.name ?? 'Standard'}
-                    rows={GAUGES.map(([key, label, used]) => ({ key, label, info: `Your plan allows ${label.toLowerCase()} up to this limit.`, used: used(d), cap: d.limits[key] || null }))} />
-                )}
-              </div>
-              <div>
-                <Section title="Details">
-                  <dl className="skill-facts">
-                    {head && (
-                      <div><dt>Owner</dt><dd><Group gap={8} wrap="nowrap"><Orb name={head.email ?? head.name ?? head.uid} size={20} />{head.name ?? head.email}</Group></dd></div>
-                    )}
-                    <div><dt>Handle</dt><dd><IdChip value={d.org_id} label="handle" /></dd></div>
-                    <div><dt>Documents</dt><dd>{(d.document_count ?? d.gauges.documents).toLocaleString()}</dd></div>
-                    <div><dt>Spaces</dt><dd>{d.spaces}</dd></div>
-                    {d.parent && <div><dt>Parent</dt><dd>{d.parent}</dd></div>}
-                  </dl>
-                </Section>
-                {d.children.length > 0 && (
-                  <Section title="Organizations inside">
-                    <div className="skill-chips">
-                      {d.children.map((c) => <Anchor key={c.org_id} size="sm" component="button" ta="left" onClick={() => go('orgs', c.org_id)}>{c.name}</Anchor>)}
-                    </div>
-                  </Section>
-                )}
-              </div>
-            </div>
-          )}
           {tab === 'members' && <Members org={d} list={members} people={people} onInvite={() => setInviting(true)} setConfirm={setConfirm} />}
           {tab === 'agents' && <Agents rows={agents.data?.agents} error={agents.error} reload={agents.reload} />}
-          {tab === 'settings' && <OrgSettings org={d} onSaved={detail.reload} owner={owner} canDelete={canDelete} onDelete={remove} />}
+          {tab === 'settings' && <OrgSettings org={d} onSaved={detail.reload} canDelete={canDelete} onDelete={remove} />}
         </TabPanel>
       )}
       {d && <InviteDialog opened={inviting} orgs={[{ value: d.org_id, label: d.name }]} onClose={() => setInviting(false)} onSent={members.reload} />}
@@ -205,7 +184,8 @@ function Agents({ rows, error, reload }: { rows?: AgentRow[]; error?: string; re
   );
 }
 
-function OrgSettings({ org, onSaved, owner, canDelete, onDelete }: { org: Detail; onSaved: () => void; owner: boolean; canDelete: boolean; onDelete: () => void }) {
+function OrgSettings({ org, onSaved, canDelete, onDelete }: { org: Detail; onSaved: () => void; canDelete: boolean; onDelete: () => void }) {
+  const go = useGo();
   const [name, setName] = useState(org.name);
   const [description, setDescription] = useState(org.description);
   const [saving, setSaving] = useState(false);
@@ -224,17 +204,16 @@ function OrgSettings({ org, onSaved, owner, canDelete, onDelete }: { org: Detail
         </FormGrid>
         <Group mt="md"><Button loading={saving} disabled={fixed || !name.trim()} onClick={save}>Save</Button></Group>
       </Section>
-      {owner && (
-        <Section title="Plan and billing" description="Change the plan or see invoices.">
-          <Group justify="space-between" wrap="wrap">
-            <Text size="sm">{org.plan?.name ?? 'Standard'}, {BILLING[org.billing?.status ?? 'none'] ?? org.billing?.status}
-              {org.billing?.renews_at ? `, renews ${stamp(org.billing.renews_at, 'local').slice(0, 10)}` : ''}</Text>
-            {session.claims().billing_url && (
-              <Button component="a" href={session.claims().billing_url ?? undefined} variant="default" rightSection={<ExternalLink size={14} />}>Manage billing</Button>
-            )}
-          </Group>
-        </Section>
-      )}
+      <Section title="Plan">
+        <Group justify="space-between" wrap="wrap" gap="md">
+          <Text size="sm">{org.plan?.name ?? 'Standard'}{org.billing?.status && BILLING[org.billing.status] ? `, ${BILLING[org.billing.status]}` : ''}</Text>
+          {(session.can('org:limits') || session.saas()) && (
+            <Anchor component="button" type="button" size="sm" onClick={() => goToTab(go, 'limits', 'usage')} className="hero-link">
+              See all limits and usage<ArrowRight size={14} />
+            </Anchor>
+          )}
+        </Group>
+      </Section>
       {canDelete && (
         <Section title="Danger zone" description="This cannot be undone.">
           <Group justify="space-between" wrap="wrap">

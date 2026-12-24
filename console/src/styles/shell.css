@@ -93,3 +93,8 @@
 .org-row .mantine-Menu-itemSection[data-position='right'] { width: 84px; justify-content: flex-end; margin-inline-start: 8px; }
 .org-plan { min-width: 72px; }
 .org-row[data-selected] .org-plan { background: var(--app-surface); border: 1px solid var(--app-border); }
+/* A row of the switcher is the organization and, beside it, a star that makes it the one opened at sign-in */
+.org-line { display: flex; align-items: stretch; }
+.org-line .org-row { flex: 1; min-width: 0; }
+.org-line .org-star { flex: none; width: 40px; justify-content: center; color: var(--app-muted); }
+.org-line .org-star[data-disabled] { color: var(--mantine-color-anchor); opacity: 1; }
