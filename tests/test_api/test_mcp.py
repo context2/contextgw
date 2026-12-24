@@ -101,6 +101,21 @@ def test_missing_token_is_rejected_over_mcp(server_url):
         assert meta["resource"] == server_url and meta["authorization_servers"] == [base]  # the gateway is its own
 
 
+def test_the_challenge_uses_the_public_address_not_the_proxy_request(monkeypatch):
+    """Behind a TLS proxy the request URL says http; the challenge must carry the configured https address."""
+    from starlette.requests import Request
+
+    from contextgw.api import openapi
+    from contextgw.core.model import ContextgwError
+
+    monkeypatch.setitem(openapi.PUBLIC, "resource", "https://gw.example.com")
+    request = Request({"type": "http", "method": "POST", "path": "/mcp", "headers": [], "query_string": b"",
+                       "scheme": "http", "server": ("gw.example.com", 80)})
+    answer = openapi.problem(request, ContextgwError("unauthenticated", "sign in"))
+    assert answer.headers["www-authenticate"] == (
+        'Bearer resource_metadata="https://gw.example.com/.well-known/oauth-protected-resource/mcp"')
+
+
 async def test_documents_are_mcp_resources(server_url, auth):
     async with mcp(server_url, auth("dev-assistant", groups=["engineering"])) as c:
         templates = [t.uriTemplate for t in await c.list_resource_templates()]

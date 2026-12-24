@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MCP: the sign-in challenge of a refused request names the gateway's public https address, not the plain address a proxy hands over, so an MCP client such as Claude can find where to sign in and the connection appears in Apps.
+
+### Fixed
+
 - The Overview holds a placeholder for the Get started slider until its data is in, so it no longer appears late or pushes the quick links down, and it opens on the right step.
 
 ## [0.15.2] - 2026-12-24
