@@ -422,7 +422,10 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [{ email: 'linus@example.com', org: 'ada-research', role: 'developer', invited_by: 'ada@example.com', created_at: 1766480000, expires_at: Math.floor(Date.now() / 1000) + 12 * 86400 }] : [] })],
   ['GET', /^\/admin\/console\/orgs\/([^/]+)\/members$/, () => ({ members: [
     { uid: 'u_a1', email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin', relation: 'owner', joined_at: null },
-    { uid: 'u_l2', email: 'linus@example.com', name: 'Linus Perera', role: 'developer', relation: 'member', joined_at: '2026-12-20T10:00:00+00:00' }] })],
+    { uid: 'u_l2', email: 'linus@example.com', name: 'Linus Perera', role: 'developer', relation: 'member', joined_at: '2026-12-20T10:00:00+00:00' },
+    { uid: 'u_g3', email: 'grace@example.com', name: 'Grace Hopper', role: 'admin', relation: 'member', joined_at: '2026-12-12T09:30:00+00:00' },
+    { uid: 'u_k4', email: 'katherine@example.com', name: 'Katherine Johnson', role: 'member', relation: 'member', joined_at: '2026-12-05T14:10:00+00:00' },
+    { uid: 'u_a5', email: 'alan@example.com', name: 'Alan Turing', role: 'developer', relation: 'member', joined_at: '2026-11-28T08:00:00+00:00' }] })],
   ['GET', /^\/admin\/console\/orgs\/([^/]+)$/, (_, m) => {
     const id = decodeURIComponent(m[1]);
     const view = demoTenant() ? TENANT_ORGS() : null;
