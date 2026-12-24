@@ -1,13 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Tooltip } from '@mantine/core';
+import { Anchor, Group, SegmentedControl, Skeleton, Text, Tooltip } from '@mantine/core';
 import { ArrowDown, ArrowUp } from '../icons';
 import { useMemo, useState } from 'react';
 import { type AuditRecord, session, useApi, useLive } from '../api';
-import { ErrorBlock, Page, Panel, Quiet, Section, Summary, TimeAgo, useGo } from '../ui';
+import { ErrorBlock, Page, Quiet, Section, Summary, useGo } from '../ui';
 import { PlanUsage } from '../ui/PlanUsage';
 import { StackedBars } from '../ui/charts';
-import { Orb } from '../ui/Orb';
-import { OUTCOME_TONE, outcome } from '../ui/outcome';
+import { outcome } from '../ui/outcome';
 import { Loading } from '../ui/Loading';
 import { GettingStarted } from '../ui/GettingStarted';
 
@@ -101,29 +100,11 @@ export default function Overview() {
         extra: metric && stats?.covered && <Change metric={metric} range={range} worse={worse} />,
       }))} />
 
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md">
-        <Panel title="Requests by operation" span={2}>
-          {!stats ? <Loading compact /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
-            : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
-        </Panel>
-        <Panel title="Recent activity"
-          aside={session.can('audit:read') && <Anchor component="button" size="xs" onClick={() => go('audit')}>Audit Log</Anchor>}>
-          {audit.loading && !records ? <Loading compact /> : !records?.length ? <Quiet text="Nothing has happened yet." /> : (
-            <Stack gap={14} className="panel-fill">
-              {records.slice(0, 5).map((r) => (
-                <Group key={r.request_id} gap={10} wrap="nowrap">
-                  <Orb name={r.agent} size={30} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <Text size="sm" className="mono" truncate>{r.op}</Text>
-                    <Text size="xs" c="dimmed" truncate>{r.agent}{r.spaces.length > 0 && ` on ${r.spaces.join(', ')}`}, <TimeAgo iso={r.ts} /></Text>
-                  </div>
-                  <Tooltip label={outcome(r)}><i className={`dot tone-${OUTCOME_TONE[outcome(r)]}`} role="img" aria-label={outcome(r)} /></Tooltip>
-                </Group>
-              ))}
-            </Stack>
-          )}
-        </Panel>
-      </SimpleGrid>
+      <Section title="Requests by operation" description={`Calls over the last ${range.name}.`}
+        actions={session.can('audit:read') ? <Anchor component="button" size="sm" onClick={() => go('audit')}>Audit Log</Anchor> : undefined}>
+        {!stats ? <Loading compact /> : stats.empty ? <Quiet text={`No requests in the last ${range.name}.`} />
+          : <StackedBars title={`Requests over the last ${range.name}, by operation`} buckets={stats.buckets} series={stats.series} />}
+      </Section>
       {stats && !stats.covered && (
         <Text size="xs" c="dimmed">Based on the latest {LIMIT.toLocaleString()} audit events, so earlier periods are partial.</Text>
       )}
