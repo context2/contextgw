@@ -117,3 +117,8 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
   .limit-agent { grid-template-columns: minmax(0, 1fr); padding-inline: 16px; }
   .limit-agent-head { padding-inline: 16px; }
 }
+.limit-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+.limit-summary > :last-child { margin-left: auto; }
+.limit-usage { padding: 6px 0 10px; }
+.limit-usage + .limit-usage { border-top: 1px solid var(--app-border); }
+.limit-usage .stat-row { padding-bottom: 2px; border-bottom: 0; }

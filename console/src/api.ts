@@ -49,13 +49,16 @@ export const chosenOrg = {
 };
 const marked = (): Record<string, string> => { const id = chosenOrg.get(); return id ? { ...MARKER, 'X-CX-Org': id } : MARKER; };
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
-// In the demo, ?tenant shows a tenant's own view and ?tenant=new its first run; kept for the visit
+// Demo persona, kept for the visit: ?persona=customer (or ?tenant, VITE_DEMO_TENANT=1), ?tenant=new, ?persona=operator
 const DEMO_TENANT: '' | 'yes' | 'new' = !DEMO ? '' : (() => {
+  const fallback = import.meta.env.VITE_DEMO_TENANT === '1' ? 'yes' : '';
   try {
-    const asked = new URLSearchParams(window.location.search).get('tenant');
-    if (asked !== null) sessionStorage.setItem('contextgw.demo.tenant', asked === 'new' ? 'new' : 'yes');
-    return (sessionStorage.getItem('contextgw.demo.tenant') ?? '') as '' | 'yes' | 'new';
-  } catch { return ''; }
+    const query = new URLSearchParams(window.location.search);
+    const persona = query.get('persona');
+    const asked = query.get('tenant') ?? (persona === 'customer' ? 'yes' : persona === 'operator' ? 'no' : null);
+    if (asked !== null) sessionStorage.setItem('contextgw.demo.tenant', asked === 'new' ? 'new' : asked === 'no' ? '' : 'yes');
+    return (sessionStorage.getItem('contextgw.demo.tenant') ?? fallback) as '' | 'yes' | 'new';
+  } catch { return fallback; }
 })();
 export const demoTenant = () => DEMO_TENANT;
 

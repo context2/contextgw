@@ -69,7 +69,7 @@ const PAGES: {
   { id: 'account', label: 'Account', page: Account, group: 'settings', needs: 'me:view' },
 ];
 const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Clients' },
-  { id: 'security', label: 'Security' }, { id: 'observe', label: 'Observability' },
+  { id: 'security', label: 'Security' }, { id: 'controls', label: 'Controls' }, { id: 'observe', label: 'Observability' },
   { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
 export default function App() {
@@ -138,10 +138,11 @@ function useMediaQuery(query: string) {
 
 // A customer's members read its guardrails and limits, though only its admins change them
 const hosted = () => !!session.tenant() || session.memberships().length > 0;
+const CONTROLS = ['guardrails', 'limits'];
 
 function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (['guardrails', 'limits'].includes(p.id) && hosted()))
+  const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (CONTROLS.includes(p.id) && hosted()))
     && !(p.unless && session.can(p.unless))
     && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
   const [route, setRoute] = useState<Route>(() => readRoute(pages));
@@ -223,7 +224,8 @@ function Console() {
   const entry = pages.find((p) => p.id === route.page)!;
   const Current = entry.page;
   const rail = useRail();
-  const nav = pages.map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> }));
+  const nav = pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />,
+    group: CONTROLS.includes(id) && hosted() ? 'controls' : group }));  // a customer's own controls, apart from access
   return (
     <Navigation.Provider value={go}>
       <div className="shell">

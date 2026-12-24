@@ -253,12 +253,26 @@ const ORG_CATALOG = [
   { id: 'length-limit', title: 'Length limit', description: 'Cuts each result to a maximum length.', locked: false, params: [{ key: 'max_characters', label: 'Most characters', kind: 'number', default: 4000, description: 'Longer results are cut here.', low: 100, high: 100000, choices: [] }] },
 ];
 const ORG_DEFAULT_CHAIN = () => ORG_CATALOG.map((c) => ({ id: c.id, on: state.chain.includes(c.id), params: Object.fromEntries(c.params.map((p) => [p.key, p.default])) }));
-const orgGuardrails = { limits: {} as Record<string, unknown>, agents: {} as Record<string, unknown>, chain: null as unknown[] | null };
+const orgGuardrails = {  // a mix of the plan's values and the organization's own, with two agents of their own
+  limits: { requests_per_minute: 20, agent_requests_per_minute: 10, tokens_per_response: 4000 } as Record<string, unknown>,
+  agents: { claude: { requests_per_minute: 25 }, 'support-bot': { tokens_per_day: 20000 } } as Record<string, unknown>,
+  chain: [
+    { id: 'secrets-redaction', on: true, params: {} },
+    { id: 'pii-redaction', on: true, params: { kinds: ['email', 'phone', 'card'] } },
+    { id: 'invisible-text', on: true, params: {} },
+    { id: 'denylist', on: true, params: { terms: ['Project Falcon', 'internal only'] } },
+    { id: 'prompt-injection-scan', on: true, params: {} },
+    { id: 'length-limit', on: true, params: { max_characters: 6000 } },
+    { id: 'exfiltration-links', on: false, params: { allow_hosts: ['docs.example.com'] } },
+    { id: 'network-pii', on: false, params: {} },
+    { id: 'markup-sanitizer', on: false, params: {} },
+  ] as unknown[] | null,
+};
 const orgView = () => ({
-  enabled: true, org_id: 'ada-labs', can_edit: true, plan: 'Standard',
+  enabled: true, org_id: 'ada-labs', can_edit: true, plan: 'Basic',
   limits: { requests_per_minute: null, agent_requests_per_minute: null, agent_tokens_per_day: null, tokens_per_response: null, searches_per_day: null, ...orgGuardrails.limits },
-  ceilings: { requests_per_minute: 120, agent_requests_per_minute: 120, agent_tokens_per_day: 500000, tokens_per_response: 500000, searches_per_day: 5000 },
-  agents: orgGuardrails.agents, agent_choices: ['claude', 'support-bot'], chain: orgGuardrails.chain ?? ORG_DEFAULT_CHAIN(),
+  ceilings: { requests_per_minute: 30, agent_requests_per_minute: 30, agent_tokens_per_day: 50000, tokens_per_response: 50000, searches_per_day: 200 },
+  agents: orgGuardrails.agents, agent_choices: ['claude', 'dev-assistant', 'support-bot'], chain: orgGuardrails.chain ?? ORG_DEFAULT_CHAIN(),
   custom: { limits: Object.keys(orgGuardrails.limits).length > 0, chain: orgGuardrails.chain !== null },
   catalog: ORG_CATALOG, platform_checks: false, updated_at: null,
 });
@@ -365,9 +379,9 @@ const ROUTES: [string, RegExp, Handler][] = [
     { key: 'spaces', label: 'Spaces', used: 1, limit: 1, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
     { key: 'documents', label: 'Documents', used: 164, limit: 200, at_limit: 'New documents are refused until you upgrade.', daily: false },
     { key: 'tokens', label: 'Tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },
-    { key: 'searches_per_day', label: 'Searches today', used: 12, limit: 200, at_limit: 'Searches are refused until tomorrow or upgrade.', daily: true },
-    { key: 'requests_per_minute', label: 'Requests per minute', used: null, limit: 30, at_limit: 'Calls slow down for the rest of the minute.', daily: false },
-    { key: 'context_tokens_per_day', label: 'Context tokens today', used: 12400, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
+    { key: 'searches_per_day', label: 'Searches today', used: 172, limit: 200, at_limit: 'Searches are refused until tomorrow or upgrade.', daily: true },
+    { key: 'requests_per_minute', label: 'Requests per minute', used: 20, limit: 30, at_limit: 'Calls slow down for the rest of the minute.', daily: false },
+    { key: 'context_tokens_per_day', label: 'Context tokens today', used: 41200, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
   ['GET', /^\/admin\/console\/groups$/, () => ({ limit: 50, groups: GROUPS })],
   ['GET', /^\/admin\/console\/groups\/choices$/, () => ({ tenant: !!demoTenant(), groups: GROUPS.map((g) => g.name), people: ['alice@example.com', 'bob@example.com'],
     users: [{ subject: 'alice@example.com', email: 'alice@example.com', name: 'Alice Perera' }, { subject: 'bob@example.com', email: 'bob@example.com', name: 'Bob Silva' }],
