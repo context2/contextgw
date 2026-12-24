@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-24
+
 ### Added
 
 - Guardrails for each organization on a hosted gateway: an organization's admin edits its own request limits (requests per minute for the organization and per agent, tokens per day per agent, tokens per answer, searches per day, and limits for single registered agents), each at or under the plan, which is shown beside every field; a value above it is refused with "Your plan allows up to N.". The admin also picks which checks run on answers, in what order and with which settings (personal data masking, IP address masking, hidden text and markup removal, link safety with trusted sites, prompt injection check, blocked terms, length limit). Secret masking, space and document access and the boundary between organizations always run and cannot be removed; checks that need models or outside services are not offered. Settings apply only to the organization's own requests and content, are cached per organization and cleared on change, and a setting that cannot run falls back to the platform's chain. API under `/cx/v1/admin/console/guardrails/org` (read, `PUT /limits`, `PUT /chain`, `POST /reset`), each change audited. Console: the Guardrails page, a Request limits page and a Content chain page with reordering, Save, Discard and Reset to defaults; members see the settings read-only. Self-hosted installs keep their gateway-wide guardrails unchanged.
@@ -1450,7 +1452,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/context2/contextgw/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/context2/contextgw/compare/v0.13.5...v0.14.0
 [0.13.5]: https://github.com/context2/contextgw/compare/v0.13.4...v0.13.5
 [0.13.4]: https://github.com/context2/contextgw/compare/v0.13.3...v0.13.4
