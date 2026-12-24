@@ -12,8 +12,8 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
 PAGES = ["overview", "spaces", "skills", "skills/pdf-forms", "skills/pdf-forms?tab=security",
-         "skills/pdf-forms?tab=versions", "skills/new", "guardrails/skills", "graph", "connect", "agents", "apps", "search",
-         "guardrails", "guardrails/manage",
+         "skills/pdf-forms?tab=versions", "skills/new", "guardrails/skills", "graph", "connect", "agents", "apps",
+         "search", "guardrails", "guardrails/manage",
          "access", "groups", "groups/new", "groups/engineering",
          "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
          "account?tab=access", "account?tab=security", "orgs/acme", "orgs/acme?tab=members"]
