@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Internal clean-up: unused code, helpers, console components and styles are removed and repeated logic is shared. Behaviour is unchanged.
+
 ## [0.14.3] - 2026-12-24
 
 ### Changed
