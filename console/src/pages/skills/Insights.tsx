@@ -2,8 +2,7 @@
 import { Anchor, Badge, Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api } from '../../api';
-import { EmptyBlock, Section, notify, useGo } from '../../ui';
-import { StatGrid, Stat } from '../../ui/Stat';
+import { EmptyBlock, Section, Summary, notify, useGo } from '../../ui';
 import { type Insights, type QualityReport, type Recommendation, SKILLS, issueText } from './types';
 import { Teaser } from './Teaser';
 
@@ -53,6 +52,12 @@ export function SkillInsights({ on, admin }: { on?: Insights; admin: boolean }) 
           )}
         </Section>
       )}
+      {on.quality && report && (
+        <Summary items={[
+          { label: 'Skills checked', info: 'Skills in the last check.', value: report.checked },
+          { label: 'Issues', info: 'Problems the check found.', value: report.items.length },
+        ]} />
+      )}
       {on.quality && (
         <Section title="Skill health" description="Finds copies, clashes and stale skills."
           actions={admin ? <Button variant="default" loading={busy === 'health'} onClick={check}>Run health check</Button> : undefined}>
@@ -61,10 +66,7 @@ export function SkillInsights({ on, admin }: { on?: Insights; admin: boolean }) 
             <EmptyBlock art="skills" title="No check yet" description="Run one to see issues." />
           ) : (
             <Stack gap="md">
-              <StatGrid>
-                <Stat label="Skills checked" used={report.checked} />
-                <Stat label="Issues" used={report.items.length} />
-              </StatGrid>
+
               {report.items.length === 0 && <Text size="sm" c="dimmed">Every skill looks healthy.</Text>}
               {report.items.map((item, i) => (
                 <Group key={`${item.name}-${i}`} gap={8} wrap="nowrap" align="flex-start">

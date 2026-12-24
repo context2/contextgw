@@ -4,19 +4,18 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { api, download, session, useApi } from '../../api';
 import { Download, Plus, RotateCcw, Trash } from '../../icons';
 import {
-  type Column, CodeBlock, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Facts, Grants, Page, Section, notify, toast, useGo,
+  type Column, CodeBlock, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Facts, Grants, Page, Section, Summary, notify, toast, useGo,
 } from '../../ui';
 import { IdChip } from '../../ui/IdChip';
 import { Loading } from '../../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../../ui/PageTabs';
-import { Stat, StatGrid } from '../../ui/Stat';
 import { stamp } from '../../ui/stamp';
 import { Grants as GrantPicker } from '../SpaceForm';
 import { Markdown } from './Markdown';
 import { ScanFindings } from './ScanFindings';
 import { Teaser } from './Teaser';
 import {
-  type Insights, type Policy, POLICY, type ReviewResult, SKILLS, type SkillDetailData, type SkillList, type SkillVersion, type Usage,
+  SEVERITY_LABEL, type Insights, type Policy, POLICY, type ReviewResult, SKILLS, type SkillDetailData, type SkillList, type SkillVersion, type Usage,
   type VersionRow, isAdmin, needsPlan, sizeLabel, skillPath,
 } from './types';
 import { StateBadge, VerdictBadge } from './Verdict';
@@ -224,6 +223,8 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
           Agents never receive this version. Fix the findings, accept them, or change your scan policy.
         </Alert>
       )}
+      {v && <Summary items={(['critical', 'high', 'medium', 'low'] as const).map((k) => (
+              { label: SEVERITY_LABEL[k], info: `Findings of ${k} severity.`, value: v.scan.counts[k] ?? 0 }))} />}
       <Section title="Scan results" description="Checked on publish, and again when rules change."
         actions={(
           <Group gap={8}>
@@ -234,12 +235,6 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
         )}>
         {version.error ? <ErrorBlock error={version.error} onRetry={version.reload} /> : !v ? <Loading compact /> : (
           <Stack gap="md">
-            <StatGrid>
-              <Stat label="Critical" used={v.scan.counts.critical ?? 0} />
-              <Stat label="High" used={v.scan.counts.high ?? 0} />
-              <Stat label="Medium" used={v.scan.counts.medium ?? 0} />
-              <Stat label="Low" used={v.scan.counts.low ?? 0} />
-            </StatGrid>
             <Group gap={12} wrap="wrap">
               <VerdictBadge verdict={v.scan.verdict} state={v.state} />
               {v.scan.review && insights?.review && <Group gap={6}><Text size="sm" c="dimmed">Review</Text><VerdictBadge verdict={v.scan.review.verdict} /></Group>}
@@ -274,21 +269,24 @@ function UsageTab({ name }: { name: string }) {
     { key: 'last', title: 'Last load', render: (r) => <span className="mono">{stamp(r.last_at, 'local')}</span> },
   ];
   return (
+    <>
+      {rows.length > 0 && <Summary items={[
+            { label: 'Loads', info: 'Times agents loaded it.', value: total },
+            { label: 'Agents', info: 'Agents that loaded it.', value: agents },
+            { label: 'Last load', info: 'The most recent load.', value: last ? stamp(last, 'local') : 'Never' },
+          ]} />}
     <Section title="Usage" description="Loads by agents in the last 30 days.">
       {rows.length === 0 ? (
         <EmptyBlock art="skills" title="No loads yet" description="No agent has loaded it."
           action={session.can('tokens:issue') ? <Button variant="default" onClick={() => go('connect')}>Connect an agent</Button> : undefined} />
       ) : (
         <Stack gap="md">
-          <StatGrid>
-            <Stat label="Loads" used={total} />
-            <Stat label="Agents" used={agents} />
-            <Stat label="Last load" used={last ? stamp(last, 'local') : 'Never'} />
-          </StatGrid>
+
           <DataTable label="Usage by agent" columns={columns} rows={rows} rowKey={(r) => `${r.agent}-${r.version}`} />
         </Stack>
       )}
     </Section>
+    </>
   );
 }
 

@@ -3,10 +3,9 @@ import { Button, Group, Select, SimpleGrid, Stack, Switch, TagsInput, Text } fro
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Lock } from '../icons';
 import { api, useApi } from '../api';
-import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, notify, toast, useListing } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, Summary, notify, toast, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
-import { Stat, StatGrid } from '../ui/Stat';
 import { stamp } from '../ui/stamp';
 import { Teaser } from './skills/Teaser';
 import { type Policy, POLICY, RANK, type Rule, SEVERITY_LABEL, type Severity, type Suppression, ULTIMATE_MESSAGE, needsPlan } from './skills/types';
@@ -156,12 +155,12 @@ function Rules({ data, draft, edit, set, action }: {
   const catData = [{ value: 'all', label: 'Every kind' }, ...[...new Set(all.map(categoryOf))].sort().map((c) => ({ value: c, label: c }))];
   return (
     <>
-      <StatGrid>
-        <Stat label="Rules" used={all.length} />
-        <Stat label="Rules on" used={all.length - off} />
-        <Stat label="Always on" used={all.filter((r) => r.locked).length} />
-        <Stat label="Turned off" used={off} />
-      </StatGrid>
+      <Summary items={[
+        { label: 'Rules', info: 'Every check a skill passes.', value: all.length },
+        { label: 'Rules on', info: 'Checks running now.', value: all.length - off },
+        { label: 'Always on', info: 'Checks no one can turn off.', value: all.filter((r) => r.locked).length },
+        { label: 'Turned off', info: 'Checks your admins switched off.', value: off },
+      ]} />
       <Section title="Rules" description="Turn checks off. Locked ones always run." actions={action}>
         <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search rules" onClear={() => { setSeverity('all'); setCategory('all'); }}
@@ -189,7 +188,7 @@ function Accepted({ rows }: { rows: Suppression[] }) {
   ];
   return (
     <>
-      <StatGrid><Stat label="Accepted findings" used={rows.length} /></StatGrid>
+      <Summary items={[{ label: 'Accepted findings', info: 'Findings an admin chose to allow.', value: rows.length }]} />
       <Section title="Accepted findings" description="Findings an admin chose to allow.">
         {rows.length === 0
           // copy-ok: findings are accepted from a skill's scan results

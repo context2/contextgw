@@ -3,10 +3,9 @@ import { Anchor, Badge, Button, Group, SegmentedControl, SimpleGrid, Text } from
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import { ChevronRight, Plus } from '../icons';
-import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, TimeAgo, useGo, useListing } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
-import { Stat, StatGrid } from '../ui/Stat';
 import { SkillInsights } from './skills/Insights';
 import NewSkill from './skills/NewSkill';
 import SkillDetail from './skills/SkillDetail';
@@ -97,13 +96,14 @@ function SkillsList() {
       {tab === 'insights' ? (view.data ? <SkillInsights on={view.data.insights} admin={admin} /> : <Loading />) : (
         <>
           {view.data && (
-            <StatGrid>
-              <Stat label="Skills" used={limits?.skills?.used ?? all.length} cap={limits?.skills?.cap} unlimited={!limits?.skills?.cap} />
-              <Stat label="Storage, MB" used={mb(limits?.skill_bytes?.used)} cap={limits?.skill_bytes?.cap ? mb(limits.skill_bytes.cap) : null}
-                unlimited={!limits?.skill_bytes?.cap} />
-              <Stat label="Loads, 7 days" used={all.reduce((n, s) => n + s.loads_7d, 0)} />
-              <Stat label="Need a look" used={attention} />
-            </StatGrid>
+            <Summary items={[
+              { label: 'Skills', info: 'Skills your organization holds.', value: limits?.skills?.used ?? all.length,
+                extra: limits?.skills?.cap ? <span className="stat-of">of {limits.skills.cap}</span> : undefined },
+              { label: 'Storage, MB', info: 'Space the skills take.', value: mb(limits?.skill_bytes?.used),
+                extra: limits?.skill_bytes?.cap ? <span className="stat-of">of {mb(limits.skill_bytes.cap)}</span> : undefined },
+              { label: 'Loads, 7 days', info: 'Times agents loaded a skill.', value: all.reduce((n, s) => n + s.loads_7d, 0) },
+              { label: 'Need a look', info: 'Skills with warnings or held versions.', value: attention },
+            ]} />
           )}
           <ListShell state={{ loading: view.loading, error: view.error, count: all.length, filtered: list.filtered.length }}
             search={list.search} onSearch={list.setSearch} placeholder="Search skills"
