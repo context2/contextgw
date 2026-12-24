@@ -18,7 +18,9 @@ GUARDRAILS = ("secrets-redaction", *UNTRUSTED)  # the gateway's chain when the f
 INTELLIGENCE_FEATURES = ("context_discovery", "document_classification", "retrieval_scoring", "evidence_validation",
                          "agent_routing", "security_assessment", "lifecycle", "federation", "knowledge_gaps",
                          "contradictions", "query_expansion", "content_budget", "freshness", "source_trust",
-                         "tool_gate", "guard_opinion", "judge", "consistency", "tuning")
+                         "tool_gate", "guard_opinion", "judge", "consistency", "tuning", "skill_review",
+                         "skill_recommendation", "skill_quality", "skill_describe")
+INTELLIGENCE_EXPLICIT = frozenset({"skill_review", "skill_recommendation", "skill_quality", "skill_describe"})
 INTELLIGENCE_OPT_IN = ("rerank", "query_intent", "memory_curation", "personalization")  # a provider call per request
 INTELLIGENCE_FALLBACKS = ("manual_selection", "human_review", "return_unfiltered_candidates", "all_sources", "abstain",
                           "require_approval", "deny_sensitive_operation", "none")
@@ -84,18 +86,22 @@ TENANCY_LIMITS = {  # what a plan may limit, each optional: an absent limit is u
     "requests_per_minute": "agent calls in a minute", "searches_per_day": "searches in a day",
     "context_tokens_per_day": "context tokens returned in a day",
     "intelligence_calls_per_day": "intelligence operations in a day",
-    "orgs": "organizations a person creates; identity.sso.tenants.max_orgs sets it, never a plan"}
+    "orgs": "organizations a person creates; identity.sso.tenants.max_orgs sets it, never a plan",
+    "skills": "skills the organization holds", "skill_bytes": "bytes of skills it stores"}
 TENANCY_PLANS = {"free": "Basic", "basic": "Standard", "pro": "Ultimate"}  # an organization's plans: id -> name
 TENANCY_PLANS_BEFORE = {"free": "Free", "basic": "Basic", "pro": "Pro"}  # their names until 0.13, saved ones read anew
 TENANCY_STARTER = {  # a new organization's plan when identity.sso.tenants names none, until a control plane sets one
     "id": "free", "name": "Basic",
     "limits": {"spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
                "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
-    "features": {"intelligence": False, "memory": True, "connectors": ["files"]}}
-TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget")}  # -> operations
+    "features": {"intelligence": False, "memory": True, "skills": False, "connectors": ["files"]}}
+TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget"),
+                    "skills": ("skills_", "console_skills_")}  # -> operations
+TENANCY_FEATURE_REFUSALS = {"skills": "Skills are on the Standard plan and above."}  # plain words per feature
+TENANCY_FEATURE_DEFAULTS = {"skills": ("basic", "pro")}  # plan ids with the feature on when a plan predates it
 TENANCY_COUNTERS = {  # usage counter -> the operations that add one to it; every call also counts as a request
     "searches": ("search", "augment", "ask_table", "query_table", "my_ask"),
-    "reads": ("fetch_document", "get_related", "graph", "list_tables", "list_spaces", "recall"),
+    "reads": ("fetch_document", "get_related", "graph", "list_tables", "list_spaces", "recall", "skills_"),
     "writes": ("ingest", "delete_document", "remember", "forget"),
     "intelligence_calls": ("intelligence_",)}
 TENANCY_DAILY = {"searches_per_day": "searches", "intelligence_calls_per_day": "intelligence_calls",
@@ -197,6 +203,10 @@ class Config:
     console_spaces_file: str = ".contextgw/spaces.yaml"  # spaces created in the console; values.yaml is never rewritten
     console_files_root: str = "."  # folders the console may index as sources must be inside this one
     console_uploads_dir: str = ".contextgw/uploads"  # files uploaded in the console, a folder per space
+    skills_enabled: bool = True  # the skills registry
+    skills_max_file_bytes: int = 1 << 20  # largest file in a skill version
+    skills_max_version_bytes: int = 8 << 20  # largest skill version, all files together
+    skills_rescan_hours: int = 24  # hours between checks for skills last scanned with older rules
     intelligence_enabled: bool = False  # decisions (route, classify, score, evaluate) beside retrieval; off by default
     intelligence_provider: Spec = "rules"  # rules | typesafe | {type: typesafe, api_key, model, base_url, timeout}
     intelligence_features: dict = field(default_factory=lambda: dict.fromkeys(INTELLIGENCE_FEATURES, True))  # on or off
@@ -287,6 +297,7 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                         "memory_token_budget summarizer webhook_secret memory_on_flag ingest_on_flag",
             "versions": "keep",
             "console": "enabled allow_install base",
+            "skills": "enabled max_file_bytes max_version_bytes rescan_hours",
             "expose": "docs discovery",
             "metrics": "enabled",
             "intelligence": "enabled provider features policies agents cache_ttl snippet_chars price_per_million "
@@ -436,7 +447,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
         values = (raw.get(section) or {}) if section else raw
-        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control", "expose")
+        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control", "expose", "skills")
         prefix = f"{section}_" if section in prefixed else ""
         for key in keys.split():
             if values.get(key) is not None:

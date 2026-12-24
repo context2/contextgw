@@ -14,6 +14,8 @@ from contextgw.core.config import (
     ORG_STATUSES,
     TENANCY_COUNTERS,
     TENANCY_DAILY,
+    TENANCY_FEATURE_DEFAULTS,
+    TENANCY_FEATURE_REFUSALS,
     TENANCY_FEATURES,
     TENANCY_LIMITS,
     TENANCY_PLANS,
@@ -280,9 +282,12 @@ class Tenancy:
             return
         plan = self.plan_of(org_id)
         label = plan.get("name") or TENANCY_PLANS.get(plan.get("id")) or "current"
+        features = plan.get("features") or {}
         for feature, ops in TENANCY_FEATURES.items():
-            if operation.startswith(ops) and (plan.get("features") or {}).get(feature) is False:
-                raise ContextgwError("plan_required", f"Your {label} plan does not include {feature}.")
+            on = features.get(feature, plan.get("id") in TENANCY_FEATURE_DEFAULTS.get(feature, (plan.get("id"),)))
+            if operation.startswith(ops) and on is False:
+                raise ContextgwError("plan_required", TENANCY_FEATURE_REFUSALS.get(feature)
+                                     or f"Your {label} plan does not include {feature}.")
         limits = plan.get("limits") or {}
         if rate and (cap := limits.get(RATE)) is not None:
             self._per_minute(org_id, cap)
@@ -317,6 +322,12 @@ class Tenancy:
         if cap is not None and current() >= cap:
             noun = "access tokens" if limit == "tokens" else limit  # spaces, tokens or documents
             raise ContextgwError("quota_exceeded", f"Your plan allows up to {cap} {noun}.")
+
+    def within_bytes(self, p: Principal, limit: str, used: Callable[[], int], adding: int) -> None:
+        """Refuse stored bytes past the plan's cap; the count is made only when there is a cap."""
+        cap = (self.plan_of(self.org_of(p)).get("limits") or {}).get(limit) if self.managed else None
+        if cap is not None and used() + adding > cap:
+            raise ContextgwError("quota_exceeded", f"Your plan allows up to {cap // 1_000_000} MB of skills.")
 
     def connector(self, p: Principal, kind: str) -> None:
         """Refuse a connector type the plan does not list; `*`, or no list at all, allows every one."""

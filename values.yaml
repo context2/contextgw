@@ -198,6 +198,12 @@ console:
   base: /console  # the path the console is served under; / serves it at the root (/login, /callback, /assets)
   allow_install: true  # let admins install and uninstall modules from the console (runs pip)
 
+skills:  # the skills registry: folders of instructions that agents load over MCP
+  enabled: true  # serve the skills tools, resources and routes
+  max_file_bytes: 1048576  # largest file in a skill version
+  max_version_bytes: 8388608  # largest skill version, all files together
+  rescan_hours: 24  # hours between checks for skills last scanned with older rules
+
 expose:  # a managed deployment turns both off: its callers are given what they need, not a map of the service
   docs: true  # the OpenAPI document and its page, /cx/v1/openapi.json and /cx/v1/docs
   discovery: true  # /.well-known/context-provider and the agent card

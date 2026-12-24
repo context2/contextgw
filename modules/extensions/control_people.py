@@ -11,7 +11,7 @@ from contextgw.extensions import console_members as members
 from contextgw.guardrails import identity
 from contextgw.providers.users import table as users_table
 from contextgw.services.context import Context
-from contextgw.tenancy.control import _stamp, extension
+from contextgw.tenancy.control import _stamp, extension, skills_of
 
 PERSON = r"^u_[0-9a-f]{24}$"  # a person's key in the users table
 
@@ -90,6 +90,7 @@ def mount(api, ctx: Context, C, audited, need_connection) -> None:
             for space_id in [sid for sid, s in cfg.spaces.items() if s.org == org_id]:
                 extension("console_spaces").console_delete_space(ctx, replace(owner, org=org_id),
                                                                  {"space_id": space_id})
+            skills_of(ctx, "purge_org", org_id)
             tenancy.remove(org_id, 0)
         gone = set(tree)
         joined = users_table(cfg, "members")

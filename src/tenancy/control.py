@@ -159,10 +159,19 @@ def extension(name: str):
         raise ContextgwError("unavailable", f"the {name} extension is not installed on this gateway") from None
 
 
+def skills_of(ctx: Context, call: str, org_id: str):
+    """What the skills extension answers for an organization (gauges, purge_org); nothing without it."""
+    try:
+        return getattr(extension("skills"), call)(ctx, org_id)
+    except ContextgwError:
+        return {}
+
+
 def gauges(ctx: Context, org_id: str) -> dict:
-    """What an organization holds now: spaces, documents and live tokens."""
+    """What an organization holds now: spaces, documents, live tokens, skills and the bytes they take."""
     spaces = [sid for sid, s in ctx.cfg.spaces.items() if s.org == org_id]
-    return {"spaces": len(spaces), "documents": ctx.documents_of(org_id), "tokens": ctx.tokens_of(org_id)}
+    return {"spaces": len(spaces), "documents": ctx.documents_of(org_id), "tokens": ctx.tokens_of(org_id),
+            **skills_of(ctx, "gauges", org_id)}
 
 
 def asynchronous(prefer: str | None) -> bool:
@@ -302,7 +311,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
                 "max_orgs": tenancy.org_cap(top.org_id),
                 "orgs": [{"org_id": o.org_id, "parent": o.parent, "name": o.name or o.org_id, "status": o.status,
                           "spaces": sum(s.org == o.org_id for s in cfg.spaces.values()), "managed": o.managed,
-                          "documents": ctx.documents_of(o.org_id),
+                          "documents": ctx.documents_of(o.org_id), **skills_of(ctx, "gauges", o.org_id),
                           "created_at": o.created_at or None, "hidden": o is top and hidden,
                           "kind": "root" if o is top else "org", "plan": {} if o is top and hidden
                           else plan_label(o.org_id), "billing": {} if o is top and hidden else o.billing or {}}
@@ -386,6 +395,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             owner = Principal(f"control:{claims['sub']}", role="admin", org=org_id)
             for space_id in purged:
                 extension("console_spaces").console_delete_space(ctx, owner, {"space_id": space_id})
+            skills_of(ctx, "purge_org", org_id)
         tenancy.remove(org_id, sum(s.org == org_id for s in cfg.spaces.values()))
         audited(claims, "delete_org", org_id, detail=f"purged {len(purged)} spaces" if purge else None)
         return {"org_id": org_id, "deleted": True, "purged_spaces": purged}

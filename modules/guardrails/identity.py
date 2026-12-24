@@ -148,12 +148,13 @@ INTELLIGENCE = {"intelligence_classify", "intelligence_route", "intelligence_sco
                 "intelligence_risk", "intelligence_discover", "intelligence_decisions", "intelligence_usage",
                 "intelligence_policies", "intelligence_intent", "intelligence_expand", "intelligence_budget",
                 "intelligence_freshness", "intelligence_gate", "intelligence_guard", "intelligence_discovery"}
+SKILL_READS = {"skills_list", "skills_search", "skills_get", "skills_read_file", "skills_sync", "skills_recommend"}
 SPACE_OPERATIONS = {"console_create_space", "console_connect_source", "console_disconnect_source",
                     "console_test_source", "console_list_sources", "console_sync_space", "console_update_source"}
 SCOPES = {
-    "cx:search": SEARCH,
+    "cx:search": SEARCH | {"skills_list", "skills_search"},
     "cx:read": SEARCH | {"fetch_document", "get_related", "graph", "list_tables", "query_table", "ask_table", "recall",
-                         *INTELLIGENCE},
+                         *INTELLIGENCE, *SKILL_READS},
     "cx:write": {"capabilities", "ingest", "delete_document", "remember", "forget"},
     "cx:spaces": {"capabilities", "list_spaces", *SPACE_OPERATIONS},
 }

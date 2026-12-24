@@ -383,8 +383,10 @@ async def stream(bus: Bus, live: Stream, request: Request, last: str | None, res
 WRITES = frozenset({"create", "delete", "save", "set", "remove", "revoke", "renew", "update", "upload", "new",
                     "reset", "sync", "install", "uninstall", "invite", "leave", "grant", "pin", "forget", "restart",
                     "accept", "decline", "disconnect", "end", "action", "default", "put", "push", "ingest", "limit",
-                    "join", "job", "snapshot", "rename", "move", "add"})
-ALSO_WRITES = ("console_connect_source", "console_agent_access", "console_agent_space", "console_space_person")
+                    "join", "job", "snapshot", "rename", "move", "add", "publish", "import", "rollback", "restore",
+                    "resume", "suppress", "rescan", "state"})
+ALSO_WRITES = ("console_connect_source", "console_agent_access", "console_agent_space", "console_space_person",
+              "console_skills_access")
 RULES = (  # an operation's words, and the topics a change through it touches
     ({"group", "groups"}, ("groups",)),
     ({"invite", "accept", "decline"}, ("invites", "members")),
@@ -394,6 +396,7 @@ RULES = (  # an operation's words, and the topics a change through it touches
     ({"agent", "agents", "memory", "memories", "forget", "pin", "discovery", "limit"}, ("agents",)),
     ({"space", "spaces", "source", "upload", "file", "folder", "document", "sync", "snapshot"},
      ("spaces", "documents")),
+    ({"skill", "skills"}, ("skills",)),
     ({"install", "uninstall", "job", "module", "modules"}, ("jobs", "modules")),
     ({"guardrails", "guardrail", "template", "security"}, ("guardrails",)),
     ({"models", "runtime", "restart"}, ("settings",)),

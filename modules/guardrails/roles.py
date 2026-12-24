@@ -9,7 +9,7 @@ MEMBER_CAN = frozenset({"me:view", "tokens:issue", "agents:own"})  # a member is
 DEVELOPER_CAN = MEMBER_CAN | {
     "spaces:create", "spaces:view", "spaces:manage", "spaces:content", "spaces:people",  # only where they may write
     "agents:view", "agents:manage", "memories:manage",  # every agent and what it remembers, not only their own
-    "apps:manage",
+    "apps:manage", "skills:publish",
 }
 ADMIN_CAN = DEVELOPER_CAN | {
     "overview:view", "spaces:view", "spaces:manage", "spaces:delete", "spaces:content", "spaces:people",
