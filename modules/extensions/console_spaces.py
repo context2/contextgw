@@ -15,6 +15,7 @@ from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
 from contextgw.core.config import Space, resolve_env
 from contextgw.core.model import ContextgwError
+from contextgw.extensions import console_groups as groups
 from contextgw.extensions.connector_forms import FORMS, problems
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
@@ -404,6 +405,7 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
     req = req.model_copy(update={"inherited": []})  # a new space has no values.yaml sources to keep
     _check(ctx, req)
     org = ctx.tenancy.org_of(p)
+    groups.check_grants(ctx, p, org, [*req.read, *req.write])
     ctx.tenancy.within(p, "spaces", lambda: sum(s.org == org for s in ctx.cfg.spaces.values()))
     for source in req.sources:
         ctx.tenancy.connector(p, source.type)
@@ -424,7 +426,8 @@ def console_create_space(ctx: Context, p, req: SpaceConfig) -> dict:
 def console_update_space(ctx: Context, p, req: SpaceConfig) -> dict:
     """Change a space. For a values.yaml space the change is saved as an override; values.yaml is left as it is."""
     ctx.require_space(p, "spaces:manage", req.space_id)
-    ctx.space(p, req.space_id)
+    space = ctx.space(p, req.space_id)
+    groups.check_grants(ctx, p, space.org, [*req.read, *req.write], [*space.read, *space.write])
     _update(ctx, req)
     return {"space_id": req.space_id, "updated": True}
 

@@ -76,14 +76,15 @@ def test_no_limit_in_a_plan_means_unlimited(connected):
 
 def test_a_new_space_counts_against_the_plan_and_belongs_to_its_creator(connected):
     plan(connected, limits={"spaces": 2})
-    base = {"name": "New", "read": ["*"], "sources": []}
+    base = {"name": "New", "read": ["agent:acme-admin"], "sources": []}  # a customer names its own, never everyone
     assert spaces.console_create_space(connected, ACME_ADMIN, {**base, "space_id": "acme-two"})["created"]
     assert connected.cfg.spaces["acme-two"].org == "acme"
     assert "acme-two" not in connected.spaces_of(GLOBEX_ADMIN)
     error = refused(spaces.console_create_space, "quota_exceeded", connected, ACME_ADMIN,
                     {**base, "space_id": "acme-3"})
     assert "spaces the organization owns" in error.message
-    assert spaces.console_create_space(connected, GLOBEX_ADMIN, {**base, "space_id": "globex-two"})["created"]
+    assert spaces.console_create_space(connected, GLOBEX_ADMIN, {**base, "space_id": "globex-two",
+                                                                 "read": ["agent:globex-admin"]})["created"]
 
 
 def test_a_space_is_never_moved_to_another_organization_by_an_update(connected):

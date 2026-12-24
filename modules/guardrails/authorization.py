@@ -22,9 +22,19 @@ class GrantsPolicy:
 
     def allows(self, p: Principal, space_id: str, action: str) -> bool:
         space = self.cfg.spaces.get(space_id)
-        if not space or not p.can(space.read):
+        if not space or not p.can(self._open(space, space.read)):
             return False
-        return action == "read" or (action == "write" and p.can(space.write))
+        return action == "read" or (action == "write" and p.can(self._open(space, space.write)))
+
+    def _open(self, space, listed: list[str]) -> list[str]:
+        """The list with each group its organization made opened into its members, sub-groups included."""
+        if not any(g.startswith("group:") for g in listed):
+            return listed
+        try:
+            from contextgw.extensions.console_groups import expand  # imported late: an optional module
+        except ImportError:
+            return listed
+        return expand(self.cfg, space.org or self.cfg.default_org, listed)
 
 
 class OpaPolicy:

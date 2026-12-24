@@ -28,6 +28,7 @@ from contextgw.core import plugins
 from contextgw.core.config import ORG_ID, Config, console_prefix
 from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.extensions import console_documents as documents
+from contextgw.extensions import console_groups as org_groups
 from contextgw.extensions import console_members as members
 from contextgw.extensions import console_models as models
 from contextgw.extensions import console_orgs as orgs
@@ -35,6 +36,7 @@ from contextgw.extensions import console_playground, oauth, sso
 from contextgw.extensions import console_runtime as runtime
 from contextgw.extensions import console_security as security
 from contextgw.extensions import console_spaces as spaces
+from contextgw.extensions import console_usage as org_usage
 from contextgw.extensions import console_users as people
 from contextgw.extensions import marketplace as market
 from contextgw.guardrails import audit as audit_log
@@ -466,6 +468,8 @@ def console_connect(ctx: Context, p, req) -> dict:
 
 def _known_groups(ctx: Context, p) -> list[str]:
     """Groups to suggest: your own, and for an admin every group a space grants or a person holds."""
+    if org_groups.tenant(ctx, p):  # a customer picks only the groups its organization made
+        return sorted(org_groups.of_org(ctx.cfg, ctx.tenancy.org_of(p)))
     found = {g.removeprefix("group:") for g in p.groups}
     if identity.has(p, "access:view"):
         for space in ctx.spaces_of(p).values():
@@ -483,10 +487,14 @@ def console_grants(ctx: Context, p, req) -> dict:
     for space in ctx.spaces_of(p).values():
         for grant in (*space.read, *space.write):
             found.setdefault(grant, "space")
-    for record in islice(audit_log.newest(ctx.cfg.audit), 2000):
-        if record["op"].startswith(("admin_", "console_")):  # the console's own calls are not agents at work
-            continue
-        found.setdefault(f"agent:{record['agent']}", "activity")
+    known = identity.people(ctx.cfg)
+    for grant in [g for g in found if g.startswith("agent:") and g[6:] in known]:  # a person is a user, never an agent
+        found.setdefault(f"user:{grant[6:]}", found.pop(grant))
+    for record in [] if org_groups.tenant(ctx, p) else islice(audit_log.newest(ctx.cfg.audit), 2000):
+        if record["op"].startswith(("admin_", "console_")) or record["agent"].startswith("control:"):
+            continue  # the console's own calls and the control plane's are not agents at work
+        person = not identity.is_agent(record, known)
+        found.setdefault(f"{'user' if person else 'agent'}:{record['agent']}", "activity")
         if record.get("user"):
             found.setdefault(f"user:{record['user']}", "activity")
     found.pop("*", None)  # the console offers "everyone" itself
@@ -498,6 +506,7 @@ def console_create_token(ctx: Context, p, req: TokenRequest) -> dict:
     """An agent token, issued and signed by this gateway."""
     ctx.require(p, "tokens:issue")
     _issued(ctx)
+    org_groups.check_token_groups(ctx, p, req.groups)
     if not identity.has(p, "tokens:manage"):  # anyone else issues tokens for agents, never wider than their own access
         _within_own_access(p, req.groups, req.scopes)
         if req.act:
@@ -843,6 +852,7 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
 def console_agent_grant(ctx: Context, p, req: AgentGrant) -> dict:
     """Change what an agent may do: its tokens are replaced by one with the new groups and permissions."""
     runtime.require_agent(ctx, p, req.agent, "agents:manage")
+    org_groups.check_token_groups(ctx, p, req.groups)
     if not identity.has(p, "tokens:manage"):
         _within_own_access(p, req.groups, req.scopes, set(_agent_groups(ctx, req.agent, p)))
     local = {jti: e for jti, e in identity.tokens(_issued(ctx)).items() if e["subject"] == req.agent
@@ -1036,6 +1046,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     sso.mount(app, ctx)
     people.mount(app, ctx, P)
     oauth.mount(app, ctx, P)
+    org_groups.mount(app, ctx, P)
+    org_usage.mount(app, ctx, P)
 
     @api.post("/explain")
     def explain(p: P, req: ExplainAccess):
@@ -1345,6 +1357,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         issued = {a for a in issued if not a.startswith("control:")}  # the control plane is not an agent here
         if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
             issued &= runtime.owned_agents(ctx, p)
+        if org_groups.tenant(ctx, p):  # a customer sees the agents it registered, never ones only seen calling
+            out["agents"] = [a for a in out["agents"] if a["agent"] in agent_tokens]
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
                            "token_limit": ctx.cfg.agent_tokens_per_day.get(name),
                            "rate_limit": ctx.cfg.agent_rate_per_minute.get(name)} for name in sorted(issued)]

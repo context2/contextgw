@@ -340,7 +340,7 @@ TENANTS = {"enabled": True, "plan": {"id": "free", "limits": {"spaces": 1}}}
 CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol Shaw",
          "roles": ["staff"]}
 DAN = {"sub": "u-dan", "email": "dan@example.com", "email_verified": True, "name": "Dan", "roles": ["staff"]}
-SPACE = {"name": "Notes", "read": ["*"]}
+SPACE = {"name": "Notes", "read": ["user:carol@example.com"]}  # a customer names its own people
 
 
 def session_principal(c, cfg):
