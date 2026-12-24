@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.13] - 2026-12-24
+
 ### Changed
 
 - The console's top bar and menu no longer link to the documentation.
@@ -1530,7 +1532,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.12...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.13...HEAD
+[0.14.13]: https://github.com/context2/contextgw/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/context2/contextgw/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/context2/contextgw/compare/v0.14.10...v0.14.11
 [0.14.10]: https://github.com/context2/contextgw/compare/v0.14.9...v0.14.10
