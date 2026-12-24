@@ -32,7 +32,7 @@ export const CLIENTS: Client[] = [
     steps: ['Choose Add to VS Code', 'Or paste the JSON into mcp.json', 'Start the server from that file'] },
   { id: 'rest', name: 'REST API', text: 'Services, scripts and backends', icon: TbApi, keyless: false, suggest: 'rest-agent',
     steps: ['Copy the command', 'Run it in a terminal', 'Use the same header in your code'] },
-  { id: SIGN_IN, name: 'Claude and sign-in apps', text: 'Claude, Cursor and VS Code, no key', icon: SiClaude, keyless: true, suggest: 'agent',
+  { id: SIGN_IN, name: 'Claude and sign-in apps', text: 'Claude, Cursor, VS Code', icon: SiClaude, keyless: true, suggest: 'agent',
     steps: [] },
 ];
 export const clientById = (id: string | null) => CLIENTS.find((c) => c.id === id);

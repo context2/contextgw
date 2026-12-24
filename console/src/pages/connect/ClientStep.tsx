@@ -12,7 +12,7 @@ export function ClientStep({ value, onChoose }: { value: string; onChoose: (id: 
           <span className="pick-text">
             <b>{c.name}</b>
             <small>{c.text}</small>
-            <Badge mt={6} color={c.keyless ? 'blue' : 'gray'} variant={c.keyless ? 'light' : 'outline'}>{c.keyless ? 'Sign in, no key' : 'Uses your key'}</Badge>
+            <Badge mt={8} color={c.keyless ? 'blue' : 'gray'} variant={c.keyless ? 'light' : 'outline'}>{c.keyless ? 'Sign in, no key' : 'Uses your key'}</Badge>
           </span>
         </button>
       ))}

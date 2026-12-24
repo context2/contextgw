@@ -156,7 +156,6 @@ export default function Connect() {
               {made ? <KeyCard token={made.issued.token} name={made.issued.subject} onCopied={() => setCopied(true)} />
                 : <h2 id="step-title" tabIndex={-1}>Choose a client</h2>}
               {!made && <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
-              <h3 className="sub-title">Choose how to connect</h3>
               <ClientStep value={client?.id ?? ''} onChoose={choose} />
             </>
           )}
