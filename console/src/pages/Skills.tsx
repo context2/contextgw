@@ -2,8 +2,8 @@
 import { Alert, Anchor, Badge, Button, Group, SegmentedControl, SimpleGrid, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
-import { ChevronRight, Info, Plus } from '../icons';
-import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
+import { Info, Plus } from '../icons';
+import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, RowCaret, Summary, TimeAgo, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { goConnect } from './connect/link';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
@@ -58,7 +58,7 @@ function SkillsList() {
   });
   const columns: Column<SkillSummary>[] = [
     { key: 'caret', title: <span className="sr-only">Details</span>, width: '5%',
-      render: (s) => <span className="row-caret" data-open={open.has(s.name) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
+      render: (s) => <RowCaret rowKey={s.name} name={s.name} open={open.has(s.name)} onToggle={() => toggle(s.name)} /> },
     {
       key: 'name', title: 'Name', sortable: true, width: '41%',
       render: (s) => (

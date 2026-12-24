@@ -2,10 +2,10 @@
 import { Button, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
-import { ChevronRight, Trash } from '../../icons';
+import { Trash } from '../../icons';
 import { Loading } from '../../ui/Loading';
 import { stamp } from '../../ui/stamp';
-import { type Column, type ConfirmState, Confirm, DataTable, ErrorBlock, Grants, Section, notify } from '../../ui';
+import { type Column, type ConfirmState, Confirm, DataTable, ErrorBlock, RowCaret, Grants, Section, notify } from '../../ui';
 
 interface Allowed { id: string; name: string; scopes: string[]; granted_at: number; expires_at: number; last_used_at: number | null }
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
@@ -24,7 +24,7 @@ export default function MyApps() {
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
   const columns: Column<Allowed>[] = [
     { key: 'caret', width: '5%', title: <span className="sr-only">Details</span>,
-      render: (a) => <span className="row-caret" data-open={open.has(a.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
+      render: (a) => <RowCaret rowKey={a.id} name={a.name} open={open.has(a.id)} onToggle={() => toggle(a.id)} /> },
     { key: 'name', width: '55%', title: 'App', render: (a) => <Text size="sm" fw={500}>{a.name}</Text> },
     { key: 'used', width: '40%', title: 'Last used',
       render: (a) => (a.last_used_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso(a.last_used_at), 'local')}</span> : <Text size="sm" c="dimmed">Never used</Text>) },

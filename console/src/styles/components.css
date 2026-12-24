@@ -11,7 +11,7 @@
   font-family: var(--mantine-font-family-monospace); font-size: 12px; line-height: 1.6; overflow: auto;
 }
 .code-wrap { position: relative; }
-.row-caret { display: inline-flex; color: var(--app-muted); transition: transform 120ms ease; }
+.row-caret { display: inline-flex; padding: 4px; margin: -4px; border: 0; background: none; border-radius: 4px; cursor: pointer; color: var(--app-muted); transition: transform 120ms ease; }
 .row-caret[data-open] { transform: rotate(90deg); }
 .row-expanded > td { padding: 4px 16px 16px !important; background: var(--btn-hover); }
 .audit-json .code { max-height: 420px; overflow: auto; margin: 0; }
@@ -243,7 +243,7 @@
 .jump button:hover { color: var(--mantine-color-text); }
 .jump button[aria-current] { border-color: var(--mantine-color-text); color: var(--mantine-color-text); font-weight: 500; }
 /* Plain buttons the theme does not style show a ring when reached by keyboard */
-:is(.jump button, .search-trigger, .sort-button):focus-visible {
+:is(.jump button, .search-trigger, .sort-button, .row-caret):focus-visible {
   outline: 2px solid var(--mantine-color-blue-6); outline-offset: 2px; }
 
 /* A panel's list spreads its rows over the card's height, so a tall neighbour leaves no empty space below */

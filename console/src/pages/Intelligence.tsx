@@ -2,8 +2,7 @@
 import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
-import { ChevronRight } from '../icons';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, Section, Summary, notify, useGo, useListing } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, RowCaret, Section, Summary, notify, useGo, useListing } from '../ui';
 import { DOCS_URL } from '../ui/context';
 import { StackedBars } from '../ui/charts';
 import { Filter } from '../ui/Filter';
@@ -149,7 +148,7 @@ export default function IntelligencePage() {
 
   const decisionColumns: Column<Decision>[] = [
     { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
-      render: (d) => <span className="row-caret" data-open={openDecisions.has(d.decision_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
+      render: (d) => <RowCaret rowKey={d.decision_id} name={label(d.decision_type)} open={openDecisions.has(d.decision_id)} onToggle={() => toggleDecision(d)} /> },
     { key: 'at', width: '18%', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
     { key: 'outcome', width: '14%', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
     { key: 'agent', width: '28%', title: 'Agent', render: (d) => who(d.agent) },

@@ -3,7 +3,7 @@ import {
   ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Copy, EMPTY_ICON, Info, Search } from './icons';
+import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, EMPTY_ICON, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
@@ -299,6 +299,19 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
+/** The id of a row's opened details, which its caret button controls. */
+export const detailsId = (key: string) => `details-${key.replace(/[^\w-]/g, '_')}`;
+
+/** The one way into a row's details: a real button, so a keyboard and a screen reader can open it as well as the row click. */
+export function RowCaret({ rowKey, name, open, onToggle }: { rowKey: string; name: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="row-caret" data-open={open || undefined} aria-expanded={open} aria-controls={open ? detailsId(rowKey) : undefined}
+      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+      <ChevronRight size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
 export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded, minWidth }: {
   columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
   label: string; expanded?: (row: T) => ReactNode | null;
@@ -336,7 +349,6 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
               return (
                 <Fragment key={rowKey(row)}>
                   <Table.Tr role="row" data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
-                    aria-expanded={expanded ? !!below : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={onRowClick ? (e) => {
@@ -346,7 +358,7 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
                       <Table.Td key={c.key} role="cell" data-label={typeof c.title === 'string' ? c.title : undefined} style={{ textAlign: c.align }} data-align={c.align}>{c.render(row)}</Table.Td>
                     ))}
                   </Table.Tr>
-                  {below && <Table.Tr className="row-expanded"><Table.Td colSpan={columns.length}>{below}</Table.Td></Table.Tr>}
+                  {below && <Table.Tr className="row-expanded"><Table.Td colSpan={columns.length}><div id={detailsId(rowKey(row))} role="region" aria-label="Details">{below}</div></Table.Td></Table.Tr>}
                 </Fragment>
               );
             })}

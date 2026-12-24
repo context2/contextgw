@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { stamp } from '../ui/stamp';
 import { Anchor, Button, Chip, Group, SegmentedControl, Select, Text, Tooltip } from '@mantine/core';
-import { Braces, ChevronRight, Copy, Download, Link } from '../icons';
+import { Braces, Copy, Download, Link } from '../icons';
 import { useEffect, useState } from 'react';
 import { type AuditRecord, useApi } from '../api';
-import { CodeBlock, type Column, DataTable, ListShell, Page, notify, useGo, useListing } from '../ui';
+import { CodeBlock, type Column, DataTable, ListShell, RowCaret, Page, notify, useGo, useListing } from '../ui';
 import { routeHref } from '../ui/context';
 import { Filter } from '../ui/Filter';
 import { Orb } from '../ui/Orb';
@@ -81,7 +81,7 @@ export default function Audit({ id }: { id?: string }) {
 
   const columns: Column<AuditRecord>[] = [
     { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
-      render: (r) => <span className="row-caret" data-open={open.has(r.request_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
+      render: (r) => <RowCaret rowKey={r.request_id} name={`${r.op} by ${r.agent}`} open={open.has(r.request_id)} onToggle={() => toggle(r)} /> },
     { key: 'when', width: '18%', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
     { key: 'status', width: '14%', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
     { key: 'agent', width: '28%', title: 'Agent', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },

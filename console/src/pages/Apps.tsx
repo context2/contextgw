@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Text } from '@mantine/core';
-import { ChevronRight, Trash } from '../icons';
+import { Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ErrorBlock, ListShell, Page, notify, useGo, useListing } from '../ui';
+import { type Column, Confirm, type ConfirmState, CopyButton, DataTable, ErrorBlock, RowCaret, ListShell, Page, notify, useGo, useListing } from '../ui';
 import { stamp } from '../ui/stamp';
 import { Loading } from '../ui/Loading';
 
@@ -26,7 +26,7 @@ export default function Apps() {
   });
   const columns: Column<App>[] = [
     { key: 'caret', width: '5%', title: <span className="sr-only">Details</span>,
-      render: (a) => <span className="row-caret" data-open={open.has(a.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
+      render: (a) => <RowCaret rowKey={a.id} name={a.name} open={open.has(a.id)} onToggle={() => toggle(a.id)} /> },
     { key: 'name', width: '45%', title: 'App', sortable: true,
       render: (a) => <div style={{ minWidth: 0 }}><Text size="sm" fw={500}>{a.name}</Text><Text size="xs" c="dimmed" className="mono">{a.id}</Text></div> },
     { key: 'tokens', width: '18%', align: 'right' as const, title: 'Live tokens', render: (a) => <span className="tabular">{a.tokens}</span> },
