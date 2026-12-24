@@ -33,7 +33,8 @@ class Intelligence:
         features = plan.get("features") or {}
         switches = features.get("intelligence_features") or {}
         explicit = feature in INTELLIGENCE_EXPLICIT and switches.get(feature) is not True  # fails closed
-        if features.get("intelligence") is False or switches.get(feature) is False or explicit:
+        master = features.get("intelligence") is False and feature != "playground_insights"  # on for every plan
+        if master or switches.get(feature) is False or explicit:
             return plan.get("name") or plan.get("id") or "current"
         return None
 

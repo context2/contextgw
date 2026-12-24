@@ -265,9 +265,10 @@ class Engine:
         return self._log("retrieval_relevance", p, run, [s["id"] for s in kept], kept[0]["score"] if kept else None,
                          outcome, [c["id"] for c in batch], space, extra)
 
-    def evaluate(self, p: Principal, query: str, passages: list[dict], space: str | None = None) -> dict:
+    def evaluate(self, p: Principal, query: str, passages: list[dict], space: str | None = None,
+                 feature: str = "evidence_validation") -> dict:
         """Whether the passages hold enough consistent evidence to answer; a signal, not proof of truth."""
-        self.require("evidence_validation", p)
+        self.require(feature, p)
         batch = passages[:self.limit]
         texts = [c["text"] for c in batch]
         cap = self.cfg.intelligence_snippet_chars
@@ -306,8 +307,8 @@ class Engine:
             self.spread[p.agent] = seen[-self.cfg.intelligence_risk_memory:]
         return sorted({s for _, s in seen})
 
-    def assess(self, p: Principal, text: str, spaces: list[str] = ()) -> dict:
-        self.require("security_assessment", p)
+    def assess(self, p: Principal, text: str, spaces: list[str] = (), feature: str = "security_assessment") -> dict:
+        self.require(feature, p)
         cap = self.cfg.intelligence_snippet_chars
         hi, mid, lo = self.cfg.intelligence_risk_scores
         broad = hi if h.INJECTION.search(text) else mid if h.BREADTH.search(text) else lo

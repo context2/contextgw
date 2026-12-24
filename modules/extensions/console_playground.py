@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, PositiveInt, StringConstraints
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError, Principal
-from contextgw.extensions import console_members, console_models
+from contextgw.extensions import console_insights, console_members, console_models
 from contextgw.guardrails import identity, output
 from contextgw.providers.resilience import CircuitOpen, request
 from contextgw.services.context import Context, operation
@@ -119,7 +119,9 @@ def console_playground_search(ctx: Context, p, req: PlaygroundSearch) -> dict:
     _allowed(who, "search")
     started = time.perf_counter()
     out = ctx._search(who, rq.SearchRequest(query=req.query, spaces=req.spaces, mode=req.mode, top_k=req.top_k))
-    return {**out, "as": persona, "ms": round((time.perf_counter() - started) * 1000)}
+    ms = round((time.perf_counter() - started) * 1000)
+    return {**out, "as": persona, "ms": ms,
+            "insights": console_insights.insights(ctx, who, req.query, out["results"], req.spaces)}
 
 
 @operation(PlaygroundAsk)
