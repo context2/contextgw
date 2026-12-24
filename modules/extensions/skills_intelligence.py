@@ -415,6 +415,7 @@ class RecommendReq(rq.Request):
 @operation(ReviewReq)
 def console_skills_review(ctx: Context, p, req: ReviewReq) -> dict:
     """Review one version of a skill for risks; admins and writers may ask."""
+    ctx.require(p, "skills:publish")
     org = ctx.tenancy.org_of(p)
     skill, _ = _latest(ctx, org, req.name, req.version)
     if not _may_write(ctx, p, skill):
@@ -426,12 +427,14 @@ def console_skills_review(ctx: Context, p, req: ReviewReq) -> dict:
 @operation(rq.Empty)
 def console_skills_quality(ctx: Context, p, req) -> dict:
     """The health check across the organization's skills; admin only."""
+    ctx.require_admin(p)
     return quality(ctx, p, ctx.tenancy.org_of(p))
 
 
 @operation(NameReq)
 def console_skills_describe(ctx: Context, p, req: NameReq) -> dict:
     """A suggested description for a skill the caller may change."""
+    ctx.require(p, "skills:publish")
     return describe(ctx, p, ctx.tenancy.org_of(p), req.name)
 
 
