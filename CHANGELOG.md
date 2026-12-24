@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
 ### Added
 
 - Groups: an organization's admin makes groups of its users, its registered agents and other groups (sub-groups), up to 5 deep, 200 direct members each and 50 per organization; a cycle is refused. API under `/cx/v1/admin/console/groups` (list, create, read, change, delete, and `/choices`), each change audited. A space whose read or write list names `group:<name>` lets in every member of that organization's group and of its sub-groups. Deleting a group takes it off the spaces and groups that name it, and is refused when a space would keep no reader. Console: a Groups page under Security, with members picked by tab (Users, Agents, Groups).
@@ -1444,7 +1446,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.13.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/context2/contextgw/compare/v0.13.5...v0.14.0
 [0.13.5]: https://github.com/context2/contextgw/compare/v0.13.4...v0.13.5
 [0.13.4]: https://github.com/context2/contextgw/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/context2/contextgw/compare/v0.13.2...v0.13.3
