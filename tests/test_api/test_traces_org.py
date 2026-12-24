@@ -83,7 +83,7 @@ INTERNAL = [
                     "model": "gpt-4o", "embedder": "bge-large", "path": "/srv/contextgw/data", "env": "CONTEXTGW_KEY"}},
     {"trace_id": "a" * 32, "span_id": "2" * 16, "parent_id": "1" * 16, "name": "contextgw.store.vectors", "start": "t",
      "offset_ms": 1, "duration_ms": 4, "error": True,
-     "attributes": {"agent": "openai gpt-4o via pgvector", "user": "see values.yaml then helm upgrade",
+     "attributes": {"agent": "values.yaml via helm", "user": "see values.yaml then helm upgrade", "model": "gpt-4o",
                     "chunks": 3, "reranker": "cross-encoder"}},
     {"trace_id": "a" * 32, "span_id": "3" * 16, "parent_id": "1" * 16, "name": "contextgw.secret_module.sbert",
      "start": "t", "offset_ms": 2, "duration_ms": 1, "error": False, "attributes": {"agent": "dev-assistant"}},
@@ -110,3 +110,8 @@ def test_a_clean_agent_and_user_are_kept_as_they_are():
     assert trace_view.spans([span])[0]["attributes"] == {"agent": "support-bot", "user": "ada@example.com"}
     plane = {**INTERNAL[2], "attributes": {"agent": "control:cp", "user": "u-0a1b2c3d4e5f"}}
     assert trace_view.spans([plane])[0]["attributes"] == {"agent": "An agent"}
+
+
+def test_a_customers_own_labels_survive_even_when_they_name_a_product():
+    span = {**INTERNAL[2], "attributes": {"agent": "claude", "user": "claude for alice", "model": "bge-large"}}
+    assert trace_view.spans([span])[0]["attributes"] == {"agent": "claude", "user": "claude for alice"}

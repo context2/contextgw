@@ -16,11 +16,10 @@ PLAIN = {
 }
 FALLBACK = "Processing"
 COUNTS = {"limit": "Limit", "chunks": "Passages", "count": "Count", "results": "Results", "hits": "Results"}
-_SECRET = re.compile(r"control:\S*|\bu-[0-9a-f]{6,}\b|(?:[A-Za-z]:)?(?:/[\w.\-]+){2,}"
-                     r"|(?-i:\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}\b)|values\.ya?ml|\bhelm\b|\bsetup\b", re.IGNORECASE)
-_MODEL = re.compile(r"\b(?:gpt|claude|gemini|llama|mistral|cohere|voyage|bge|e5|minilm|openai|anthropic|ollama|"
-                    r"bedrock|vertex|sentence[-_ ]transformers?|cross[-_ ]encoder|faiss|pgvector|qdrant|"
-                    r"opensearch|postgres(?:ql)?|sqlalchemy|opentelemetry)\b[\w.\-:/]*", re.IGNORECASE)
+_INTERNAL = re.compile(r"control:\S*|\bu-[0-9a-f]{6,}\b|(?:[A-Za-z]:)?(?:/[\w.\-]+){2,}"
+                       r"|(?-i:\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}\b)|values\.ya?ml|\bhelm\b|\bsetup\b|\bcx link\b"
+                       r"|\b(?:sentence[-_ ]transformers?|cross[-_ ]encoder|pgvector|sqlalchemy|opentelemetry|faiss)\b",
+                       re.IGNORECASE)
 
 
 def plain_name(name: str) -> str:
@@ -29,9 +28,9 @@ def plain_name(name: str) -> str:
 
 
 def clean(value) -> str | None:
-    """A text as it is, or none when it holds any internal identity, path, setting, or model or library name."""
+    """A customer's own label as it is, or none when it holds an internal identity, path, setting or library name."""
     text = str(value).strip()
-    return None if not text or _SECRET.search(text) or _MODEL.search(text) else text
+    return None if not text or _INTERNAL.search(text) else text
 
 
 def _attributes(attributes: dict) -> dict:
