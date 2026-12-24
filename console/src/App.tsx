@@ -10,7 +10,7 @@ import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { NotificationBell } from './ui/NotificationBell';
 import { LiveStart } from './ui/Live';
-import { AccountMenu, Brand, DocsLink, InvitationBanner, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { AccountMenu, Brand, InvitationBanner, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
 import { OrgSwitcher } from './ui/OrgSwitcher';
 import { Toaster } from './ui/Toaster';
 
@@ -241,7 +241,6 @@ function Console() {
             <span>Search pages and spaces</span>
             <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
           </button>
-          <DocsLink />
           <LiveStart />
           <NotificationBell onGo={go} />
           <ThemeToggle />

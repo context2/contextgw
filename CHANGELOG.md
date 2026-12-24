@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The console's top bar and menu no longer link to the documentation.
+- A green status badge is dark enough to read on a light background.
+
 ## [0.14.12] - 2026-12-24
 
 ### Fixed

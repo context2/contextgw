@@ -86,6 +86,7 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
 /* Coloured status badges keep a dark label on their tint, so they read at the contrast the checks need */
 :root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='yellow-light'] { color: #6b4a00; }
 :root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='red-light'] { color: #9a1c1c; }
+:root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='green-light'] { color: #14532d; }
 
 /* Request limits: full width like every page, and rows in fixed columns */
 .limits-page { display: flex; flex-direction: column; gap: 20px; width: 100%; }

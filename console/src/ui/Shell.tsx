@@ -5,7 +5,7 @@ import { type MouseEvent, type ReactNode, useContext, useState } from 'react';
 import { type Invitation, consoleCall, session, useApi } from '../api';
 import { ChevronDown, ExternalLink, LogOut, Menu2, X } from '../icons';
 import { useClaims } from '../live';
-import { DOCS_URL, Navigation, routeHref } from './context';
+import { Navigation, routeHref } from './context';
 import { notify } from '../ui';
 import { Logo } from './Logo';
 import { Orb } from './Orb';
@@ -102,9 +102,6 @@ export function MobileMenu(props: Omit<NavProps, 'wide'>) {
         <nav className="rail rail-mobile" data-wide aria-label="Console">
           <NavItems {...props} wide onGo={(page) => { setOpen(false); props.onGo(page); }} />
         </nav>
-        <div className="menu-foot">
-          <a className="rail-item" href={DOCS_URL} target="_blank" rel="noreferrer"><RailIcon name="docs" size={18} /><span>Documentation</span></a>
-        </div>
       </Drawer>
     </>
   );
@@ -126,17 +123,6 @@ export function ThemeToggle() {
     <Tooltip label={label}>
       <ActionIcon aria-label={label} onClick={() => setColorScheme(scheme === 'dark' ? 'light' : 'dark')}>
         <RailIcon name={scheme === 'dark' ? 'sun' : 'moon'} size={18} />
-      </ActionIcon>
-    </Tooltip>
-  );
-}
-
-export function DocsLink() {
-  return (
-    <Tooltip label="Documentation">
-      <ActionIcon component="a" href={DOCS_URL} target="_blank"
-        rel="noreferrer" aria-label="Documentation">
-        <RailIcon name="docs" size={18} />
       </ActionIcon>
     </Tooltip>
   );
