@@ -41,7 +41,7 @@ BLOCKED = "This version is blocked by a security check."
 LINK_SECONDS = 600
 BUNDLE = "/cx/v1/skills/bundle"
 MAX_IMPORT = 50
-RESERVED = {"usage", "import", "quality"}  # console paths that sit beside a skill's own
+RESERVED = {"usage", "import", "quality", "recommend"}  # console paths that sit beside a skill's own
 _locks: dict[str, threading.Lock] = {}
 _recent: dict[tuple, tuple[float, list]] = {}
 

@@ -295,7 +295,9 @@ def recommend(ctx: Context, p: Principal, task: str, top_k: int = 3) -> dict:
         best = sorted(options, key=lambda k: -h.overlap(task, f"{k} {options[k]}"))[:MOST_OPTIONS]
         options = {k: options[k] for k in best}
     got = ctx.intelligence.engine.choose("skill_routing", p, task, options)
-    picked = [{"name": k, "confidence": round(v, 2)} for k, v in got["ranked"] if v > 0][:max(1, min(top_k, 5))]
+    picked = [{"name": k, "confidence": round(v, 2), "description": (store.skill(org, k) or {}).get("description", ""),
+               "reason": "Closely matches the task." if v >= WARN_AT else "May help with the task."}
+              for k, v in got["ranked"] if v > 0][:max(1, min(top_k, 5))]
     outcome = "no_match" if got["selected"] is None or not options else \
         "accepted" if got["outcome"] == "accepted" else "low_confidence"
     return {"skills": picked if outcome != "no_match" else [], "outcome": outcome}
@@ -460,6 +462,10 @@ def mount(app, ctx: Context, P) -> None:
     @api.post("/quality")
     def run_quality(p: P):
         return console_skills_quality(ctx, p, {})
+
+    @api.post("/recommend")
+    def run_recommend(p: P, req: dict):
+        return skills_recommend(ctx, p, req)
 
     @api.post("/{name}/review")
     def run_review(name: str, p: P, req: dict | None = None):
