@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.6] - 2026-12-24
+
 ### Changed
 
 - The plan summary shows what happens at a limit in an information icon beside the figure, instead of a line of text below it.
@@ -1482,7 +1484,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.5...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.6...HEAD
+[0.14.6]: https://github.com/context2/contextgw/compare/v0.14.5...v0.14.6
 [0.14.5]: https://github.com/context2/contextgw/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/context2/contextgw/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/context2/contextgw/compare/v0.14.2...v0.14.3
