@@ -944,16 +944,18 @@ def test_a_tenant_admin_switches_into_its_own_child_and_never_into_another_tenan
     c = managed_app(cfg, dist)
     try:
         ada = auth("ada-admin", role="admin", org="ada")
-        made = c.post(f"{BASE}/spaces", headers={**ada, "X-CX-Org": "ada-team"}, json={**SPACE, "space_id": "inner"})
+        own = {**SPACE, "read": ["agent:ada-admin"]}  # a customer names its own, never everyone
+        made = c.post(f"{BASE}/spaces", headers={**ada, "X-CX-Org": "ada-team"}, json={**own, "space_id": "inner"})
         assert made.status_code == 201, made.text
-        moved = c.post(f"{BASE}/spaces", headers={**ada, "X-CX-Org": "bob"}, json={**SPACE, "space_id": "outer"})
+        moved = c.post(f"{BASE}/spaces", headers={**ada, "X-CX-Org": "bob"}, json={**own, "space_id": "outer"})
         assert moved.status_code == 201
         tree = {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=ada).json()["tree"]}
         assert tree == {"ada": 1, "ada-team": 1}  # the space went to ada's own, not bob's
         bob = auth("bob-admin", role="admin", org="bob")
         assert [(o["org_id"], o["spaces"]) for o in c.get(f"{BASE}/orgs", headers=bob).json()["tree"]] == [("bob", 0)]
         inner = auth("team-admin", role="admin", org="ada-team")  # a child's admin cannot climb to its parent
-        upward = c.post(f"{BASE}/spaces", headers={**inner, "X-CX-Org": "ada"}, json={**SPACE, "space_id": "up"})
+        upward = c.post(f"{BASE}/spaces", headers={**inner, "X-CX-Org": "ada"},
+                        json={**SPACE, "space_id": "up", "read": ["agent:team-admin"]})
         assert upward.status_code == 201
         assert {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=inner).json()["tree"]} == {
             "ada-team": 2}

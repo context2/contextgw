@@ -102,7 +102,7 @@ function GroupEdit({ name }: { name: string | null }) {
   return (
     <Page title={name ?? 'New group'} crumbs={[{ label: 'Groups', to: ['groups'] }, { label: name ?? 'New group' }]}
       description="Members get what the group is given."
-      actions={name && admin && <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={askDelete}>Delete group</Button>}>
+      actions={name && admin && <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={askDelete}>Delete group</Button>}>
       <Section split title="Group" description="A short name and what it is for.">
         <Stack gap="md">
           <TextInput label="Name" required value={form.name} disabled={!!name || !admin} placeholder="engineering" maxLength={40}
