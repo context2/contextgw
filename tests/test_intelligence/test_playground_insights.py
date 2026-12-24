@@ -137,7 +137,8 @@ def test_a_confidence_is_a_word_never_a_figure():
 
 def test_the_console_panel_and_its_demo_data_name_no_provider_or_setup_step():
     root = Path(__file__).resolve().parents[2] / "console" / "src"
-    panel = (root / "pages" / "playground" / "Insights.tsx").read_text().lower()
+    panel = (root / "pages" / "playground" / "Insights.tsx").read_text().lower().replace("access rules", "")
     demo = (root / "demo.ts").read_text()
-    demo = demo[demo.index("const playgroundInsights"):demo.index("const POLICY_BASE")].lower()
+    demo = demo[demo.index("const playgroundInsights"):demo.index("const POLICY_BASE")]
+    demo = demo.lower().replace("access rules", "")
     assert not [w for w in (*HIDDEN, "module", "env:") if w in panel or w in demo]

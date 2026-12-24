@@ -24,6 +24,9 @@ class _Unrecorded:
     def policy_versions(self) -> list:
         return []
 
+    def add_policy_version(self, policies: dict, by: str) -> dict:
+        return {}
+
     def record(self, decision: dict) -> None:
         return None
 
