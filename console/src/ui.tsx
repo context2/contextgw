@@ -41,7 +41,8 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 }
 
 export function Page(props: {
-  title: string; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode; jump?: boolean;
+  title: string; heading?: ReactNode; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode;
+  jump?: boolean;
 }) {
   useTitle(props.title);
   const section = useContext(SectionContext);
@@ -51,7 +52,7 @@ export function Page(props: {
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
       <header className="page-head">
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1>{props.title || loading(props.title, 26, 220)}</h1>
+          <h1>{props.heading ?? (props.title || loading(props.title, 26, 220))}</h1>
           {props.description && <p>{props.description}</p>}
         </div>
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
@@ -132,25 +133,31 @@ export function Section({ title, description, actions, children, split }: {
 }
 
 // Headline figures in one card, a rule between each; an item with onClick opens what it counts
-export function Summary({ items }: { items: { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void }[] }) {
+export function Summary({ items, title = 'Summary', aside, min, columns }: {
+  min?: number; columns?: number; items: { label: string; info: string; value: ReactNode; extra?: ReactNode; badge?: ReactNode; onClick?: () => void }[]; title?: string; aside?: ReactNode;
+}) {
   return (
     <Card className="summary">
-      <h2>Summary</h2>
-      <div className="summary-row">
-        {items.map((item) => (
-          <div key={item.label} className="summary-item">
-            <span className="summary-label">
-              {item.label}
-              <Tooltip label={item.info} multiline maw={260}>
-                <span tabIndex={0} role="img" aria-label={item.info}><Info size={14} /></span>
-              </Tooltip>
-            </span>
-            <span className="summary-value">
-              {item.onClick ? <button type="button" onClick={item.onClick} aria-label={`Open ${item.label}`}>{item.value}</button> : item.value}
-              {item.extra}
-            </span>
-          </div>
-        ))}
+      <h2>{title}</h2>
+      {aside && <div className="summary-aside">{aside}</div>}
+      <div className="summary-clip">
+        <div className="summary-row" data-cols={columns} style={min ? ({ '--summary-min': `${min}px` } as CSSProperties) : undefined}>
+          {items.map((item) => (
+            <div key={item.label} className="summary-item">
+              <span className="summary-label">
+                {item.label}
+                <Tooltip label={item.info} multiline maw={260}>
+                  <span tabIndex={0} role="img" aria-label={item.info}><Info size={14} /></span>
+                </Tooltip>
+                {item.badge}
+              </span>
+              <span className="summary-value">
+                {item.onClick ? <button type="button" onClick={item.onClick} aria-label={`Open ${item.label}`}>{item.value}</button> : item.value}
+                {item.extra}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     </Card>
   );

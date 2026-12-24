@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Usage as plain figures: the amount used large, its limit quiet beside it, and no bar anywhere.
-import { Tooltip } from '@mantine/core';
+import { Badge, Tooltip } from '@mantine/core';
 import type { CSSProperties, ReactNode } from 'react';
 import { InfoMark } from '../icons';
 
@@ -14,19 +14,20 @@ export function short(n: number): string {
   return n.toLocaleString();
 }
 
-const toneOf = (used: number, cap?: number | null) => (!cap ? undefined : used >= cap ? 'danger' : used >= cap * 0.8 ? 'warning' : undefined);
+// A figure at 80 percent of its limit, or at it, gets a badge beside its label; the numbers keep their colour
+export function LimitBadge({ used, cap }: { used: number | string; cap?: number | null }) {
+  if (typeof used !== 'number' || !cap) return null;
+  if (used >= cap) return <Badge color="red" variant="light">Limit reached</Badge>;
+  return used >= cap * 0.8 ? <Badge color="yellow" variant="light">Near limit</Badge> : null;
+}
 
 function Figure({ used, cap, unlimited }: { used: number | string; cap?: number | null; unlimited?: boolean }) {
-  const n = typeof used === 'number' ? used : NaN;
-  const tone = typeof used === 'number' ? toneOf(n, cap) : undefined;
-  const pct = cap && !Number.isNaN(n) ? Math.floor((n / cap) * 100) : 0;
   return (
     <>
-      <span className="stat-value tabular" data-tone={tone} title={typeof used === 'number' ? used.toLocaleString() : undefined}>
+      <span className="stat-value tabular" title={typeof used === 'number' ? used.toLocaleString() : undefined}>
         {typeof used === 'number' ? short(used) : used}
       </span>
       {cap ? <span className="stat-of" title={cap.toLocaleString()}>of {short(cap)}</span> : unlimited ? <span className="stat-of">Unlimited</span> : null}
-      {tone && <span className="stat-note" data-tone={tone}>{pct}% used</span>}
     </>
   );
 }
@@ -35,14 +36,14 @@ function Figure({ used, cap, unlimited }: { used: number | string; cap?: number 
 export function Stat({ label, used, cap, unlimited, extra, hint }: {
   label: ReactNode; used: number | string; cap?: number | null; unlimited?: boolean; extra?: ReactNode; hint?: string;
 }) {
-  const tone = typeof used === 'number' ? toneOf(used, cap) : undefined;
   return (
     <div className="stat">
       <span className="stat-label">
         {label}
+        <LimitBadge used={used} cap={cap} />
         {hint && (
           <Tooltip label={hint} multiline maw={260} withArrow events={{ hover: true, focus: true, touch: true }}>
-            <button type="button" className="stat-hint" data-tone={tone} aria-label={hint}><InfoMark size={14} /></button>
+            <button type="button" className="stat-hint" aria-label={hint}><InfoMark size={14} /></button>
           </Tooltip>
         )}
       </span>
@@ -66,6 +67,7 @@ export function StatRow({ label, used, cap, unlimited, hint }: {
     <div className="stat-row">
       <span className="stat-label">
         {label}
+        <LimitBadge used={used} cap={cap} />
         {hint && (
           <Tooltip label={hint} multiline maw={260} withArrow events={{ hover: true, focus: true, touch: true }}>
             <button type="button" className="stat-hint" aria-label={hint}><InfoMark size={14} /></button>

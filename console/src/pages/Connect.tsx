@@ -5,7 +5,8 @@ import { type ReactNode, useState } from 'react';
 import { SiModelcontextprotocol } from 'react-icons/si';
 import { TbApi } from 'react-icons/tb';
 import { api, session, useApi } from '../api';
-import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify } from '../ui';
+import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify, useGo } from '../ui';
+import { Hero } from '../ui/Hero';
 import { A2AMark } from '../ui/A2AMark';
 import { GroupsInput, useGroupChoices } from './groupPicker';
 import { LifetimeField } from '../ui/LifetimeField';
@@ -33,6 +34,11 @@ const WAYS = [
 export default function Connect() {
   const info = useApi<{ mint: boolean; issuer: string; audience: string }>('/admin/console/connect');
   const [issued, setIssued] = useState<Issued | null>(null);
+  const [way, setWay] = useState('mcp');
+  const go = useGo();
+  const agents = useApi<{ agents: unknown[] }>('/admin/console/agents');
+  const count = agents.data?.agents.length ?? 0;
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   const origin = window.location.origin;
 
   return (
@@ -44,6 +50,13 @@ export default function Connect() {
           <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" rel="noreferrer" leftSection={<Globe size={14} />}>Discovery</Button>
         </>
       }>
+      <Hero title="Connect an agent" text="Give an agent a token and one address."
+        action={{ label: 'Connect an agent', onClick: () => jump('issue-token') }}
+        link={count > 0 ? { label: `${count} ${count === 1 ? 'agent' : 'agents'}`, onClick: () => go('agents') } : undefined}
+        sideLabel="Start with a client"
+        tiles={WAYS.slice(0, 3).map((w) => ({ id: w.id, label: w.title, icon: <w.icon size={24} />,
+          onClick: () => { setWay(w.id); jump('connect-ways'); } }))} />
+      <div id="issue-token">
       <Section title="Issue a token" description="Name the agent and choose its access.">
         {info.error ? <ErrorBlock error={info.error} onRetry={info.reload} /> : !info.data ? <Loading compact /> : info.data.mint ? (
           <TokenForm onIssued={setIssued} issued={issued} />
@@ -57,9 +70,12 @@ export default function Connect() {
         )}
       </Section>
 
+      </div>
+      <div id="connect-ways">
       <Section title="Connect an agent" description={issued ? 'Each example already holds your key.' : 'Get a key above to fill these in.'}>
-        <Ways origin={origin} token={issued?.token} />
+        <Ways origin={origin} token={issued?.token} way={way} onWay={setWay} />
       </Section>
+      </div>
     </Page>
   );
 }
@@ -218,7 +234,7 @@ const secret = () => (session.saas() ? '' : ', "token": "env:GITHUB_TOKEN"');
 const SKILL_TOOLS = ['list_skills        names the agent may load', 'search_skills      find a skill for a task',
   'get_skill          read its instructions', 'read_skill_file    read one of its files'].join('\n');
 
-function Ways({ origin, token }: { origin: string; token?: string }) {
+function Ways({ origin, token, way, onWay }: { origin: string; token?: string; way: string; onWay: (way: string) => void }) {
   const literal = token ?? '<your token>';
   const mcpConfig = JSON.stringify({
     mcpServers: { 'context-gateway': { type: 'http', url: `${origin}/mcp`, headers: { Authorization: `Bearer ${literal}` } } },
@@ -227,7 +243,7 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
   const say = (text: ReactNode) => <Text size="sm" c="dimmed">{text}</Text>;
 
   return (
-    <Tabs defaultValue="mcp" variant="unstyled">
+    <Tabs value={way} onChange={(v) => v && onWay(v)} variant="unstyled">
       <Tabs.List className="ways">
         {WAYS.map((w) => (
           <Tabs.Tab key={w.id} value={w.id} className="way" leftSection={<span className="way-icon"><w.icon size={22} aria-hidden="true" /></span>}>

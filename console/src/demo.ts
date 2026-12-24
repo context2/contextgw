@@ -240,6 +240,11 @@ const usageData = () => ({
   },
 });
 
+// ?spaces=empty shows an organization with no spaces yet; the choice lasts the session
+const spacesParam = new URLSearchParams(window.location.search).get('spaces');
+if (spacesParam) window.sessionStorage.setItem('demo-spaces', spacesParam);
+const demoSpaces = () => window.sessionStorage.getItem('demo-spaces') ?? 'data';
+
 type Handler = (body: Record<string, unknown>, match: RegExpMatchArray) => unknown;
 // An organization's own guardrails, as a customer's admin edits them
 const ORG_CATALOG = [
@@ -296,7 +301,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   }],
   ['GET', /^\/health$/, () => ({ status: 'ok', version: '0.2.7', components: { store: 'ok', vectors: 'ok', embedder: 'onnx', reranker: 'onnx', policy: 'grants' } })],
   ['GET', /^\/capabilities$/, () => ({ search: { modes: ['hybrid', 'vector', 'keyword'] } })],
-  ['GET', /^\/admin\/status$/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name, description: s.description, document_count: DOCS[s.space_id].length, last_updated: iso(2 * H), last_sync: { synced_at: iso(12 * 60_000) } })), memories: MEMORIES.map((m) => ({ owner: [m.agent, m.user], count: 1 })) })],
+  ['GET', /^\/admin\/status$/, () => ({ spaces: demoSpaces() === 'empty' ? [] : SPACES.map((s) => ({ space_id: s.space_id, name: s.name, description: s.description, document_count: DOCS[s.space_id].length, last_updated: iso(2 * H), last_sync: { synced_at: iso(12 * 60_000) } })), memories: MEMORIES.map((m) => ({ owner: [m.agent, m.user], count: 1 })) })],
   ['GET', /^\/intelligence\/policies$/, () => ({
     enabled: variant() !== 'off', provider: 'typesafe', policy_version: `v${3 + Object.keys(state.thresholds).length}`,
     features: { ...Object.fromEntries(['context_discovery', 'document_classification', 'retrieval_scoring', 'evidence_validation', 'agent_routing', 'security_assessment', 'lifecycle', 'federation', 'knowledge_gaps', 'contradictions', 'query_expansion', 'content_budget', 'freshness', 'source_trust', 'tool_gate', 'guard_opinion', 'judge', 'consistency', 'tuning'].map((k) => [k, true])),
@@ -423,8 +428,8 @@ const ROUTES: [string, RegExp, Handler][] = [
     const view = demoTenant() ? TENANT_ORGS() : null;
     const org = view ? view.tree.find((o) => o.org_id === id) ?? view.tree[0]
       : { org_id: id, name: id === 'acme' ? 'Acme' : id, description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Ultimate' } };
-    return { ...org, document_count: 140, gauges: { spaces: org.spaces, documents: 140, tokens: 2 }, today: { searches: 12, requests: 80 },
-      limits: { spaces: 3, documents: 2000, tokens: 10, searches_per_day: 2000 }, billing: { status: 'none' }, main: !view && org.parent === null,
+    return { ...org, document_count: 140, gauges: { spaces: org.spaces, documents: 164, tokens: 2 }, today: { searches: 172, requests: 80 },
+      limits: { spaces: 3, documents: 200, tokens: 10, searches_per_day: 200 }, billing: { status: 'active', renews_at: new Date(now + 20 * D).toISOString() }, main: !view && org.parent === null,
       tenant: view ? null : org.org_id, children: [] };
   }],
   ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? [{ org_id: 'acme-ops', name: 'Acme Ops', tenant: null, tenant_name: null, role: 'member', invited_by: 'grace@acme.example', expires_at: Math.floor(Date.now() / 1000) + 10 * 86400 }] : [] })],

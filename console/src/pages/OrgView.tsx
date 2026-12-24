@@ -1,12 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One organization: what it holds against its plan, its people, and its settings, where it is suspended or deleted.
-import { Anchor, Badge, Button, Card, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import { ExternalLink, Lock, Play, Trash, UserPlus } from '../icons';
-import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
-import { Stat, StatGrid } from '../ui/Stat';
-import { PlanUsage } from '../ui/PlanUsage';
+import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, Summary, notify, useGo } from '../ui';
+import { PlanUsage, planCell } from '../ui/PlanUsage';
 import { IdChip } from '../ui/IdChip';
 import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
@@ -36,7 +35,7 @@ const BILLING: Record<string, string> = { active: 'Active', trialing: 'Trial', p
 export default function OrgView({ id }: { id: string }) {
   const detail = useApi<Detail>(`${ORGS_PATH}/${encodeURIComponent(id)}`);
   const mine = session.saas() && id === session.claims().org;  // the plan and usage shown are the caller's own
-  const tabs = mine ? [TABS[0], { value: 'usage', label: 'Plan and usage' }, ...TABS.slice(1)] : TABS;
+  const tabs = TABS;
   const [tab, setTab] = useTab(tabs);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const go = useGo();
@@ -77,22 +76,14 @@ export default function OrgView({ id }: { id: string }) {
               <IdChip value={d.org_id} label="handle" />
               <Badge variant="light" color={d.status === 'active' ? 'green' : 'yellow'}>{d.status}</Badge>
             </Group>
-            <StatGrid>
-              {GAUGES.map(([key, label, used]) => <Stat key={key} label={label} used={used(d)} cap={d.limits[key]} unlimited={!d.limits[key]} />)}
-            </StatGrid>
-            <Section title="Plan" description="What this organization may use.">
-              <Card padding="md">
-                <Group justify="space-between" wrap="wrap">
-                  <Stack gap={2}>
-                    <Text fw={600}>{d.plan?.name ?? 'Standard'}</Text>
-                    <Text size="sm" c="dimmed">{BILLING[d.billing?.status ?? 'none'] ?? d.billing?.status}{d.billing?.renews_at ? `, renews ${new Date(d.billing.renews_at).toLocaleDateString()}` : ''}</Text>
-                  </Stack>
-                  {owner && session.claims().billing_url
-                    ? <Button component="a" href={session.claims().billing_url ?? undefined} variant="default" rightSection={<ExternalLink size={14} />}>Manage billing</Button>
-                    : <Text size="sm" c="dimmed">Billing is managed by the owner.</Text>}
-                </Group>
-              </Card>
-            </Section>
+            {mine ? <PlanUsage /> : (
+              <Summary title="Plan" columns={4} aside={(
+                <>
+                  <Text size="sm" c="dimmed">{d.plan?.name ?? 'Standard'}, {BILLING[d.billing?.status ?? 'none'] ?? d.billing?.status}{d.billing?.renews_at ? `, renews ${new Date(d.billing.renews_at).toLocaleDateString()}` : ''}</Text>
+                  {owner && session.claims().billing_url && <Anchor href={session.claims().billing_url ?? undefined} size="sm" fw={600}>Upgrade plan <ExternalLink size={12} /></Anchor>}
+                </>
+              )} items={GAUGES.map(([key, label, used]) => planCell(label, `Your plan allows ${label.toLowerCase()} up to this limit.`, used(d), d.limits[key] || null))} />
+            )}
             {d.children.length > 0 && (
               <Section title="Organizations inside" description="Organizations this one holds.">
                 <Stack gap={6}>
@@ -101,8 +92,6 @@ export default function OrgView({ id }: { id: string }) {
               </Section>
             )}
           </>
-        ) : tab === 'usage' ? (
-          <Section title="Plan and usage" description="What this organization may use, and uses."><PlanUsage /></Section>
         ) : tab === 'members' ? <Members org={d} /> : <OrgSettings org={d} onSaved={detail.reload} />}
       </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

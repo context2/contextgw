@@ -1,20 +1,15 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // An organization's plan and how much of it is used, as figures; the owner may upgrade, anyone else asks them.
-import { Anchor, Group, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { Anchor, Text } from '@mantine/core';
 import { session, useApi } from '../api';
 import { ExternalLink } from '../icons';
-import { useGo } from '../ui';
+import { Summary } from '../ui';
 import { Loading } from './Loading';
-import { goToTab } from './PageTabs';
-import { Stat, StatGrid, StatRow } from './Stat';
+import { type SkillList, SKILLS } from '../pages/skills/types';
+import { LimitBadge, short } from './Stat';
 
 export interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string; daily: boolean }
 export interface Usage { plan: string; stats: Figure[]; memory: boolean; intelligence: boolean; connectors: string[] | '*'; owner: boolean; owner_name: string | null }
-
-const SUMMARY = ['spaces', 'documents', 'tokens', 'searches_per_day'];
-export const near = (f: Figure) => f.limit !== null && f.used !== null && f.used >= f.limit * 0.8;
-const name = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]/g, ' ');
 
 export function Upgrade({ usage }: { usage: Pick<Usage, 'owner' | 'owner_name'> }) {
   const url = session.claims().billing_url;
@@ -23,44 +18,32 @@ export function Upgrade({ usage }: { usage: Pick<Usage, 'owner' | 'owner_name'> 
   return <Text size="sm" c="dimmed">Ask {usage.owner_name ?? 'the owner'} to upgrade.</Text>;
 }
 
-// The full view: every limit of the plan, what is used, and what happens at the limit
-export function PlanUsage({ compact = false, org }: { compact?: boolean; org?: string }) {
+// The cells of a Plan summary: each figure with "of N" beside it, and a badge from 80 percent of the limit
+export const planCell = (label: string, info: string, used: number, cap: number | null, shown: string = short(used), capText?: string) => ({
+  label, info, value: shown, badge: <LimitBadge used={used} cap={cap} />,
+  extra: <span className="stat-of">{cap ? `of ${capText ?? short(cap)}` : 'No limit'}</span>,
+});
+const mb = (bytes: number) => Math.round(bytes / 100_000) / 10;
+
+// The signed-in organization's plan and how much of it is used, as the standard summary card
+export function PlanUsage() {
   const view = useApi<Usage>('/admin/console/usage');
-  const go = useGo();
+  const skills = useApi<SkillList>(SKILLS);  // a plan without skills answers with an error, so no skill cells
   const usage = view.data;
   if (view.error) return null;
   if (!usage) return <Loading compact />;
-  const shown = compact ? usage.stats.filter((f) => SUMMARY.includes(f.key)) : usage.stats;
+  const held = skills.data?.limits;
+  const cells = [
+    ...usage.stats.filter((f) => f.key !== 'requests_per_minute').map((f) => planCell(f.label, f.at_limit, f.used ?? 0, f.limit)),
+    ...(held?.skills ? [planCell('Skills', 'Skills your organization holds.', held.skills.used, held.skills.cap ?? null)] : []),
+    ...(held?.skill_bytes ? [planCell('Skill storage, MB', 'Space the skills take.', mb(held.skill_bytes.used), held.skill_bytes.cap ? mb(held.skill_bytes.cap) : null)] : []),
+  ];
   return (
-    <Stack gap="sm">
-      <Group justify="space-between" wrap="wrap" gap="xs">
-        <Text size="sm"><Text span c="dimmed">Plan </Text><b>{usage.plan}</b></Text>
-        <Group gap="md">
-          {compact && org && session.can('tokens:manage') && <Anchor component="button" size="sm" onClick={() => goToTab(go, 'orgs', 'usage', org)}>See all usage</Anchor>}
-          <Upgrade usage={usage} />
-        </Group>
-      </Group>
-      <StatGrid>
-        {shown.map((f) => (f.key === 'requests_per_minute'
-          ? <Stat key={f.key} label={f.label} used={f.limit ?? 'Unlimited'} />
-          : <Stat key={f.key} label={f.label} used={f.used ?? 0} cap={f.limit} unlimited={f.limit === null} hint={near(f) ? f.at_limit : undefined} />))}
-        {!compact && <Stat label="Memory" used={usage.memory ? 'On' : 'Off'} />}
-      </StatGrid>
-      {!compact && (
-        <Text size="sm"><Text span c="dimmed">Connectors </Text>{usage.connectors === '*' ? 'All' : usage.connectors.map(name).join(', ') || 'None'}</Text>
-      )}
-    </Stack>
-  );
-}
-
-// The plan's figures as rows (name, then use of limit), for a section that already has its own frame; `extra` adds rows
-export function PlanStats({ usage, extra }: { usage: Usage; extra?: ReactNode }) {
-  return (
-    <div className="plan-rows">
-      {usage.stats.map((f) => (f.key === 'requests_per_minute'
-        ? <StatRow key={f.key} label={f.label} used={f.limit ?? 'Unlimited'} />
-        : <StatRow key={f.key} label={f.label} used={f.used ?? 0} cap={f.limit} unlimited={f.limit === null} hint={near(f) ? f.at_limit : undefined} />))}
-      {extra}
-    </div>
+    <Summary title="Plan" columns={4} items={cells} aside={(
+      <>
+        <Text size="sm" c="dimmed">{usage.plan}</Text>
+        <Upgrade usage={usage} />
+      </>
+    )} />
   );
 }
