@@ -1,290 +1,194 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Checkbox, Code, Group, NumberInput, SimpleGrid, Stack, Switch, Tabs, Text, TextInput } from '@mantine/core';
-import { Braces, ExternalLink, Globe, Network } from '../icons';
-import { type ReactNode, useState } from 'react';
-import { SiModelcontextprotocol } from 'react-icons/si';
-import { TbApi } from 'react-icons/tb';
+import { Alert, Button, Code, Group, Menu, Text } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
 import { api, session, useApi } from '../api';
-import { CodeBlock, CopyButton, ErrorBlock, Page, Section, notify } from '../ui';
-import { A2AMark } from '../ui/A2AMark';
-import { GroupsInput, useGroupChoices } from './groupPicker';
-import { LifetimeField } from '../ui/LifetimeField';
+import { Braces, ChevronDown, ExternalLink, Globe, Info } from '../icons';
+import { ErrorBlock, Page, notify, useGo } from '../ui';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 import { Loading } from '../ui/Loading';
+import { SKILLS } from './skills/types';
+import { ClientStep } from './connect/ClientStep';
+import { SIGN_IN, PRESETS, clientById, presetFor } from './connect/clients';
+import { ConnectStep, type Issued, type Made } from './connect/ConnectStep';
+import { KeyCard } from './connect/KeyCard';
+import { type Access, KeyStep, problems } from './connect/KeyStep';
+import { Stepper } from './connect/Stepper';
 
-type Issued = { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null };
-const BELOW = ['label', 'input', 'description', 'error'] as const;
-const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
+const FIRST = PRESETS[0];
+const fresh = (name = 'my-agent'): Access => ({ name, scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '', discover: false });
 
-// How long a token lasts, in the words a person would use
-function lifetime(seconds: number | null): string {
-  if (!seconds || seconds > 5 * 365 * 86400) return 'does not expire';
-  const hours = Math.round(seconds / 3600);
-  if (hours < 48) return `expires in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-  const days = Math.round(hours / 24);
-  return days < 60 ? `expires in ${days} days` : `expires in ${Math.round(days / 30)} months`;
+// The flow lives in the address: ?step=3&client=cursor, so a reload or a shared link lands in the same place
+const read = () => {
+  const q = new URLSearchParams(window.location.search);
+  return { step: Number(q.get('step')) || 1, client: q.get('client') ?? '' };
+};
+type Where = ReturnType<typeof read>;
+
+function useWhere(): [Where, (next: Where, replace?: boolean) => void] {
+  const [where, setWhere] = useState(read);
+  useEffect(() => {
+    const sync = () => setWhere(read());
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const move = (next: Where, replace = false) => {
+    const q = new URLSearchParams(window.location.search);
+    q.set('step', String(next.step));
+    if (next.client) q.set('client', next.client); else q.delete('client');
+    window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', `${window.location.pathname}?${q}`);
+    setWhere(next);
+  };
+  return [where, move];
 }
-
-const WAYS = [
-  { id: 'mcp', icon: SiModelcontextprotocol, title: 'MCP', text: 'Claude, Cursor, VS Code' }, { id: 'rest', icon: TbApi, title: 'REST', text: 'Services and scripts' },
-  { id: 'gateway', icon: Network, title: 'AI Gateway', text: 'Kong, WSO2, agentgateway' }, { id: 'a2a', icon: A2AMark, title: 'A2A', text: 'Agent to agent' },
-];
 
 export default function Connect() {
   const info = useApi<{ mint: boolean; issuer: string; audience: string }>('/admin/console/connect');
-  const [issued, setIssued] = useState<Issued | null>(null);
+  const skills = useApi<unknown>(`${SKILLS}?state=active`);  // the list loads only where the plan has skills
+  const go = useGo();
+  const forSkills = new URLSearchParams(window.location.search).get('for') === 'skills';
   const origin = window.location.origin;
-
-  return (
-    <Page title="Connect" description="Give an agent a key to connect."
-      actions={
-        <>
-          <Button variant="default" component="a" href={`${origin}/cx/v1/docs`} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>API docs</Button>
-          <Button variant="default" component="a" href={`${origin}/cx/v1/openapi.json`} target="_blank" rel="noreferrer" leftSection={<Braces size={14} />}>OpenAPI</Button>
-          <Button variant="default" component="a" href={`${origin}/.well-known/context-provider`} target="_blank" rel="noreferrer" leftSection={<Globe size={14} />}>Discovery</Button>
-        </>
-      }>
-      <Section title="Issue a token" description="Name the agent and choose its access.">
-        {info.error ? <ErrorBlock error={info.error} onRetry={info.reload} /> : !info.data ? <Loading compact /> : info.data.mint ? (
-          <TokenForm onIssued={setIssued} issued={issued} />
-        ) : session.saas() ? (
-          <Text size="sm">Tokens cannot be issued here yet. Contact support to turn this on.</Text>
-        ) : (
-          <Text size="sm">
-            This gateway has no key set of its own to sign tokens with, so it cannot issue them here. Point <Code>identity.jwks</Code> at a
-            key set made by this gateway, or run <Code>cx token</Code> on the host.
-          </Text>
-        )}
-      </Section>
-
-      <Section title="Connect an agent" description={issued ? 'Each example already holds your key.' : 'Get a key above to fill these in.'}>
-        <Ways origin={origin} token={issued?.token} />
-      </Section>
-    </Page>
-  );
-}
-
-// What each permission lets an agent do, shown on the token's permissions step
-const GRANTS: { value: string; label: string; text: string }[] = [
-  { value: 'cx:search', label: 'Search', text: 'Find ranked, cited passages in the spaces it may read.' },
-  { value: 'cx:read', label: 'Read', text: 'Everything Search does, plus whole documents, the graph, tables and its memories.' },
-  { value: 'cx:write', label: 'Write', text: 'Push and delete documents in spaces it may write to, and keep memories.' },
-  { value: 'cx:spaces', label: 'Create spaces', text: 'Create spaces, and connect, change, sync and remove their sources.' },
-  { value: 'cx:*', label: 'All (*)', text: 'Every permission above. It never makes the agent an admin: that is a role, set when the token is made.' },
-];
-const PRESETS: { label: string; scopes: string[] }[] = [
-  { label: 'Read only', scopes: ['cx:search', 'cx:read'] }, { label: 'Read and write', scopes: ['cx:search', 'cx:read', 'cx:write'] },
-  { label: 'Builder', scopes: ['cx:search', 'cx:read', 'cx:write', 'cx:spaces'] }, { label: 'Everything', scopes: ['cx:*'] },
-];
-
-// Issuing a token on one page: who the agent is, what it may do, then the token itself, shown once
-function TokenForm({ onIssued, issued }: { onIssued: (t: Issued) => void; issued: Issued | null }) {
-  const choices = useGroupChoices();
-  const [done, setDone] = useState(false);
-  const [subject, setSubject] = useState('');
-  const [groups, setGroups] = useState<string[]>([]);
-  const [scopes, setScopes] = useState<string[]>(['cx:search', 'cx:read']);
-  const [act, setAct] = useState('');
-  const [hours, setHours] = useState(DEFAULT_LIFETIME);
-  const [tokens, setTokens] = useState<number | ''>('');
-  const [rate, setRate] = useState<number | ''>('');
-  const [tokenRate, setTokenRate] = useState<number | ''>('');
-  const [discover, setDiscover] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [where, move] = useWhere();
+  const [access, setAccess] = useState<Access>(fresh());
+  const [named, setNamed] = useState(false);
   const [tried, setTried] = useState(false);
-  const admin = session.can('tokens:manage');  // acting for a person is an admin's; the gateway refuses it to anyone else
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<Made | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const body = useRef<HTMLDivElement>(null);
 
-  const problems = {
-    subject: !NAME.test(subject) ? 'Letters, numbers, . _ - or @, up to 128' : '',
-    groups: groups.some((g) => !NAME.test(g)) ? 'Plain names, such as engineering' : '',
-    act: act && !NAME.test(act) ? 'A plain user name, such as alice' : '',
+  const client = clientById(where.client);
+  const ready = !!client && (client.id === SIGN_IN || !!made);  // a setup needs a key, unless the app signs in
+  // A step that cannot be shown yet falls back to the one before it
+  const step = where.step >= 3 ? (!client ? 2 : ready ? 3 : 1) : where.step === 2 ? 2 : 1;
+  const unsaved = !!made && !copied;
+
+  useEffect(() => { body.current?.querySelector<HTMLElement>('#step-title')?.focus(); }, [step]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  // Leaving with the key uncopied asks first
+  const leave = (action: () => void) => { if (unsaved) setLeaving(() => action); else action(); };
+  const to = (n: number) => leave(() => move({ ...where, step: n }));
+  const choose = (id: string) => {
+    const c = clientById(id)!;
+    if (!named && !made) setAccess((a) => ({ ...a, name: c.suggest === 'agent' ? a.name : c.suggest }));
+    if (id === SIGN_IN || made) move({ step: 3, client: id });
+    else move({ step: 1, client: id });  // this setup needs a key first
   };
-  const ready = !problems.subject && !problems.groups && !problems.act;
+
+  const bad = problems(access);
   const issue = async () => {
     setTried(true);
-    if (!ready) return;
+    if (bad.name || bad.groups || bad.act) return;
     setBusy(true);
-    const made = await notify(api<Issued>('/admin/console/tokens', 'POST',
-      { subject, groups, act: act || null, ttl_hours: Number(hours), scopes, rate_per_minute: tokenRate === '' ? null : tokenRate }), `Issued a token for ${subject}`);
-    if (made && (tokens !== '' || rate !== '')) {
-      await api('/admin/console/agents/limit', 'PUT', { agent: subject, tokens_per_day: tokens === '' ? null : tokens, rate_per_minute: rate === '' ? null : rate }).catch(() => undefined);
+    const out = await notify(api<Issued>('/admin/console/tokens', 'POST', {
+      subject: access.name, groups: access.groups, act: access.act || null, ttl_hours: Number(access.hours), scopes: access.scopes,
+      rate_per_minute: access.tokenRate === '' ? null : access.tokenRate,
+    }), `Created a key for ${access.name}`);
+    if (out && (access.tokens !== '' || access.rate !== '')) {
+      await api('/admin/console/agents/limit', 'PUT', { agent: access.name, tokens_per_day: access.tokens === '' ? null : access.tokens, rate_per_minute: access.rate === '' ? null : access.rate }).catch(() => undefined);
     }
-    if (made && discover) {
-      await api('/admin/console/agents/discovery', 'PUT', { agent: subject, mode: 'auto' }).catch(() => undefined);
-    }
+    if (out && access.discover) await api('/admin/console/agents/discovery', 'PUT', { agent: access.name, mode: 'auto' }).catch(() => undefined);
     setBusy(false);
-    if (made) { onIssued(made); setDone(true); }
+    if (!out) return;
+    setMade({ issued: out, access: presetFor(access.scopes)?.label ?? 'Custom' });
+    setCopied(false);
+    move({ client: where.client, step: client && client.id !== SIGN_IN ? 3 : 2 });
   };
-  const restart = () => { setDone(false); setSubject(''); setGroups([]); setAct(''); setTokens(''); setRate(''); setTokenRate(''); setDiscover(false); setTried(false); };
+  const another = () => leave(() => {
+    setMade(null); setCopied(false); setTried(false); setNamed(false);
+    setAccess(fresh());
+    move({ step: 1, client: where.client === SIGN_IN ? '' : where.client });
+  });
 
-  if (done && issued) {
-    return (
-      <Stack gap="sm">
-        <Alert color="blue" variant="light" title={`Token for ${issued.subject}`}>
-          Copy it now. It shows only once.
-        </Alert>
-        <TextInput label="Token" readOnly value={issued.token} className="mono" aria-label="Token"
-          description={[lifetime(issued.expires_in), issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(' ')}` : null]
-            .filter(Boolean).join(', ')}
-          rightSection={<CopyButton value={issued.token} />} />
-        {issued.groups.length === 0 && (
-          <Text size="xs" c="dimmed">No groups, so it reads only spaces that grant <Code>agent:{issued.subject}</Code>.</Text>
-        )}
-        <Group><Button variant="default" onClick={restart}>Issue another</Button></Group>
-      </Stack>
-    );
-  }
+  const gate = info.error ? <ErrorBlock error={info.error} onRetry={info.reload} /> : !info.data ? <Loading compact /> : null;
+  const blocked = !gate && step === 1 && (!session.can('tokens:issue') ? (
+    <Text size="sm">Your role cannot create keys. Ask an admin.</Text>
+  ) : info.data && !info.data.mint ? (session.saas() ? (
+    <Text size="sm">Tokens cannot be issued here yet. Contact support to turn this on.</Text>
+  ) : (
+    <Text size="sm">
+      This gateway has no key set of its own to sign tokens with, so it cannot issue them here. Point <Code>identity.jwks</Code> at a
+      key set made by this gateway, or run <Code>cx token</Code> on the host.
+    </Text>
+  )) : null);
 
-  return (
-    <form className="token-form" onSubmit={(e) => { e.preventDefault(); void issue(); }}>
-      <section className="form-block">
-        <h3 className="form-block-title">Token</h3>
-        <Stack gap="md">
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
-            <TextInput label="Agent name" required inputWrapperOrder={[...BELOW]} placeholder="support-bot" value={subject}
-              description="Its name, as spaces list it." error={tried && problems.subject}
-              onChange={(e) => setSubject(e.currentTarget.value.trim())} />
-            <GroupsInput label="Groups" inputWrapperOrder={[...BELOW]} placeholder="Type a group and press Enter" value={groups} data={choices}
-              description={admin ? 'Spaces shared with these groups.' : 'Only groups you belong to.'}
-              error={tried && problems.groups} onChange={setGroups} />
-            {admin && (
-              <TextInput label="Acts for user" inputWrapperOrder={[...BELOW]} placeholder="alice" value={act}
-                description="Optional. Limits it to this person's spaces." error={tried && problems.act}
-                onChange={(e) => setAct(e.currentTarget.value.trim())} />
-            )}
-            <LifetimeField label="Expires after" value={hours} onChange={setHours} description="The key stops working after this." />
-            <NumberInput label="This token's requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's token limit"
-              min={1} value={tokenRate} description="Throttles this token alone, not the agent"
-              onChange={(v) => setTokenRate(v === '' ? '' : Number(v))} />
-          </SimpleGrid>
-        </Stack>
-      </section>
-      <section className="form-block">
-        <h3 className="form-block-title">Permissions</h3>
-          <Stack gap="lg">
-        <Group gap="xs">
-          <Text size="sm" c="dimmed" mr={4}>Start from</Text>
-          {PRESETS.map((pr) => (
-            <Button key={pr.label} size="xs" variant={JSON.stringify(pr.scopes) === JSON.stringify(scopes) ? 'filled' : 'default'}
-              onClick={() => setScopes(pr.scopes)}>{pr.label}</Button>
-          ))}
-        </Group>
-        <Checkbox.Group value={scopes} onChange={(v) => setScopes(v.includes('cx:*') ? ['cx:*'] : v)} aria-label="Permissions">
-          <div className="perm-list">
-            {GRANTS.map((g) => {
-              const off = g.value !== 'cx:*' && scopes.includes('cx:*');
-              return (
-                <div key={g.value} className="perm-row" data-disabled={off || undefined}>
-                  <Checkbox value={g.value} disabled={off} label={g.label} description={g.text} />
-                </div>
-              );
-            })}
-          </div>
-        </Checkbox.Group>
-        {scopes.length === 0 && <Text size="xs" c="dimmed">Leave empty to search, read and write.</Text>}
-        {session.can('agents:manage') && <div className="limits">
-          <Text size="sm" fw={500}>Limits</Text>
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="md" style={{ alignItems: 'start' }}>
-            <NumberInput label="Tokens per day" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} thousandSeparator value={tokens}
-              description="Most it may use in a day" onChange={(v) => setTokens(v === '' ? '' : Number(v))} />
-            <NumberInput label="Requests per minute" inputWrapperOrder={[...BELOW]} placeholder="The gateway's default" min={1} value={rate}
-              description="Most it may call in a minute" onChange={(v) => setRate(v === '' ? '' : Number(v))} />
-          </SimpleGrid>
-        </div>}
-        {session.can('agents:manage') && (
-          <Switch label="Auto discovery" checked={discover} onChange={(e) => setDiscover(e.currentTarget.checked)}
-            description="The gateway picks the best space." />
-        )}
-          </Stack>
-      </section>
-      <div className="step-foot">
-        <span />
-        <Button type="submit" loading={busy} disabled={Number(hours) > MAX_HOURS}>Issue token</Button>
-      </div>
-    </form>
+  const links = (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <Button variant="default" rightSection={<ChevronDown size={14} />}>Developer links</Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item component="a" href={`${origin}/cx/v1/docs`} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>API docs</Menu.Item>
+        <Menu.Item component="a" href={`${origin}/cx/v1/openapi.json`} target="_blank" rel="noreferrer" leftSection={<Braces size={14} />}>OpenAPI</Menu.Item>
+        <Menu.Item component="a" href={`${origin}/.well-known/context-provider`} target="_blank" rel="noreferrer" leftSection={<Globe size={14} />}>Discovery</Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
-}
-
-const SPACE_REST = (base: string, token: string) => `curl -s ${base}/cx/v1/spaces -H "Authorization: Bearer ${token}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"space_id": "docs", "name": "Docs", "read": ["group:engineering"]}'
-
-curl -s ${base}/cx/v1/spaces/docs/sources -H "Authorization: Bearer ${token}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"source": {"type": "github", "repo": "acme/docs"${secret()}}}'`;
-// operator-only: a token reference is something only the gateway's operator can set up
-const secret = () => (session.saas() ? '' : ', "token": "env:GITHUB_TOKEN"');
-
-const SKILL_TOOLS = ['list_skills        names the agent may load', 'search_skills      find a skill for a task',
-  'get_skill          read its instructions', 'read_skill_file    read one of its files'].join('\n');
-
-function Ways({ origin, token }: { origin: string; token?: string }) {
-  const literal = token ?? '<your token>';
-  const mcpConfig = JSON.stringify({
-    mcpServers: { 'context-gateway': { type: 'http', url: `${origin}/mcp`, headers: { Authorization: `Bearer ${literal}` } } },
-  }, null, 2);
-  const pane = (value: string, children: ReactNode) => <Tabs.Panel value={value} pt="md"><Stack gap="sm">{children}</Stack></Tabs.Panel>;
-  const say = (text: ReactNode) => <Text size="sm" c="dimmed">{text}</Text>;
 
   return (
-    <Tabs defaultValue="mcp" variant="unstyled">
-      <Tabs.List className="ways">
-        {WAYS.map((w) => (
-          <Tabs.Tab key={w.id} value={w.id} className="way" leftSection={<span className="way-icon"><w.icon size={22} aria-hidden="true" /></span>}>
-            <b>{w.title}</b><small>{w.text}</small>
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
-      {pane('mcp', <>
-        {say(<>For Claude, Cursor, VS Code and other MCP clients. Add this server to the client's configuration.</>)}
-        <CodeBlock code={mcpConfig} />
-        {say('Or from the command line, for example in Claude Code:')}
-        <CodeBlock code={`claude mcp add --transport http context-gateway ${origin}/mcp \\\n  --header "Authorization: Bearer ${literal}"`} />
-        {say('Skills load over the same connection. Agents call these tools:')}
-        <CodeBlock code={SKILL_TOOLS} />
-        {say('To copy skills into a local folder, download one zip:')}
-        <CodeBlock code={`curl -s "${origin}/cx/v1/skills/bundle?names=pdf-forms" \\\n  -H "Authorization: Bearer ${literal}" -o skills.zip`} />
-      </>)}
-      {pane('rest', <>
-        {say('For services and scripts. Errors are RFC 9457 problem details with a request ID you can find in the audit log.')}
-        <CodeBlock code={`curl -s ${origin}/cx/v1/search \\
-  -H "Authorization: Bearer ${literal}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"query": "how do I roll back a deployment?", "top_k": 5}'`} />
-        {say('Remember something, and recall it later:')}
-        <CodeBlock code={`curl -s ${origin}/cx/v1/memories -H "Authorization: Bearer ${literal}" \\
-  -H "Content-Type: application/json" -d '{"messages": "I deploy with canary releases"}'
+    <Page title="Connect" description="Make a key, then connect an app." actions={links} jump={false}>
+      <div className="connect">
+        <Stepper step={step} skipped={!made && step > 1 ? 1 : 0} onGo={to} />
+        <div className="connect-body" ref={body}>
+          {step === 1 && (
+            <>
+              <h2 id="step-title" tabIndex={-1}>Create a key</h2>
+              {forSkills && (
+                <Alert variant="light" color="gray" icon={<Info size={18} />} title="Connect an agent to use your skills">
+                  Skills load through the same connection.
+                </Alert>
+              )}
+              <Text size="sm" c="dimmed">One address gives your agent your spaces and skills.</Text>
+              {gate ?? blocked ?? <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />}
+              {!gate && !blocked && (
+                <Text size="sm">Only using an app that signs in? <button type="button" className="link-btn" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Skip the key, connect an app that signs in</button></Text>
+              )}
+            </>
+          )}
+          {step === 2 && (
+            <>
+              {made ? <KeyCard token={made.issued.token} name={made.issued.subject} onCopied={() => setCopied(true)} />
+                : <h2 id="step-title" tabIndex={-1}>Choose a client</h2>}
+              {!made && <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
+              <h3 className="sub-title">Choose how to connect</h3>
+              <ClientStep value={client?.id ?? ''} onChoose={choose} />
+            </>
+          )}
+          {step === 3 && (
+            <ConnectStep choice={client?.id ?? ''} onChoice={(id) => move({ ...where, client: id }, true)} made={made} origin={origin}
+              onCopied={() => setCopied(true)} hints={{ skills: !!skills.data, forSkills }} />
+          )}
+        </div>
 
-curl -s "${origin}/cx/v1/memories?query=deploy" -H "Authorization: Bearer ${literal}"`} />
-        {say(session.saas() ? 'Create a space and connect a source:' : <>With the Create spaces permission, create a space and connect a source to it. Secrets are only <Code>env:</Code> references.</>)}
-        <CodeBlock code={SPACE_REST(origin, literal)} />
-      </>)}
-      {pane('gateway', <>
-        {say(<>Behind WSO2 AI Gateway, Kong or agentgateway, point a request callout at <Code>augment</Code>. It returns the chat request with cited context added.</>)}
-        <CodeBlock code={`curl -s ${origin}/cx/v1/augment \\
-  -H "Authorization: Bearer ${literal}" -H "Content-Type: application/json" \\
-  -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "How do we roll back?"}]}'`} />
-        {say('Or, with an upstream LLM set, use Context Gateway as an OpenAI base URL:')}
-        <CodeBlock code={`OPENAI_BASE_URL=${origin}/v1\nOPENAI_API_KEY=${literal}`} />
-        {say(<>Route <Code>/cx/v1/spaces</Code> through the AI Gateway too, forwarding the caller's token, and agents with the Create spaces permission create spaces and connect sources behind it:</>)}
-        <CodeBlock code={SPACE_REST('https://<your AI Gateway>', literal)} />
-      </>)}
-      {pane('a2a', <>
-        {say(<>For agents that delegate over Agent2Agent. Context Gateway publishes an agent card and answers <Code>message/send</Code>.</>)}
-        <CodeBlock code={`curl -s ${origin}/.well-known/agent-card.json
+        {leaving && (
+          <Alert className="leave" variant="light" color="gray" role="alert" title="You have not copied the key. Leave anyway?">
+            <Group gap="sm" mt="xs">
+              <Button size="sm" onClick={() => setLeaving(null)} data-autofocus autoFocus>Stay</Button>
+              <Button size="sm" variant="default" onClick={() => { const run = leaving; setLeaving(null); setCopied(true); run(); }}>Leave</Button>
+            </Group>
+          </Alert>
+        )}
 
-curl -s ${origin}/a2a -H "Authorization: Bearer ${literal}" -H "Content-Type: application/json" -d '{
-  "jsonrpc": "2.0", "id": 1, "method": "message/send",
-  "params": {"message": {"role": "user", "messageId": "1", "parts": [{"kind": "text", "text": "How do we roll back?"}]}}
-}'`} />
-        {say(<>With the Create spaces permission, send a data part with an <Code>action</Code>: <Code>create_space</Code>, <Code>connect_source</Code>, <Code>disconnect_source</Code>, <Code>test_source</Code>, <Code>list_sources</Code> or <Code>sync_space</Code>.</>)}
-        <CodeBlock code={`curl -s ${origin}/a2a -H "Authorization: Bearer ${literal}" -H "Content-Type: application/json" -d '{
-  "jsonrpc": "2.0", "id": 2, "method": "message/send",
-  "params": {"message": {"role": "user", "messageId": "2", "parts": [{"kind": "data", "data": {
-    "action": "connect_source", "space_id": "docs",
-    "source": {"type": "github", "repo": "acme/docs"${secret()}}}}]}}
-}'`} />
-      </>)}
-    </Tabs>
+        <div className="step-foot">
+          {step > 1 ? <Button variant="default" onClick={() => to(step - 1)}>Back</Button> : <span />}
+          {step === 1 && !gate && !blocked && (
+            <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
+          )}
+          {step === 2 && <Button disabled={!ready} onClick={() => to(3)}>Next</Button>}
+          {step === 3 && (
+            <Group gap="sm">
+              {made && <Button variant="default" onClick={another}>Make another key</Button>}
+              <Button onClick={() => leave(() => go('agents'))}>Done</Button>
+            </Group>
+          )}
+        </div>
+      </div>
+    </Page>
   );
 }

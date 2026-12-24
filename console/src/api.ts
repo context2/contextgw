@@ -129,6 +129,15 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, heade
   return data as T;
 }
 
+/** How many spaces a key reads: asks the gateway with the key alone, so a refused key never ends the session. */
+export async function readableSpaces(token: string): Promise<number> {
+  if (DEMO) return ((await import('./demo')).demoApi<{ spaces: unknown[] }>('/spaces', 'GET')).then((r) => r.spaces.length);
+  const res = await fetch('/cx/v1/spaces', { headers: { Authorization: `Bearer ${token}` }, credentials: 'omit' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(reason(data, res.status), res.status, data.code);
+  return (data.spaces ?? []).length;
+}
+
 /** The signed-in person's own console calls, outside /cx/v1/admin: onboarding, invitations and switching. */
 export async function consoleCall<T>(path: string, body: unknown): Promise<T> {
   if (DEMO) return (path === 'switch' ? { ...(body as object), role: 'admin' } : body) as T;
