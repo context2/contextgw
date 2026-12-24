@@ -6,6 +6,9 @@ import { CheckBold, ChevronDown } from '../icons';
 import { notify } from '../ui';
 import { type Orgs, ORGS_PATH, treeOf } from './OrgDialog';
 
+// The menu's focus helper is an empty element with a tabindex inside the list; screen readers need not see it
+const quiet = (el: HTMLDivElement | null) => el?.querySelector('[data-autofocus]')?.setAttribute('aria-hidden', 'true');
+
 export function OrgSwitcher() {
   if (session.tenant()?.needs_org) return null;  // no organization yet: nothing to show or switch
   const held = session.memberships();
@@ -19,23 +22,25 @@ function Memberships() {
   const current = held.find((m) => m.org_id === session.claims().org) ?? held[0];
   if (held.length < 2) return null;
   return (
-    <Menu position="bottom-end" width={280} withinPortal>
+    <Menu position="bottom-end" width={300} withinPortal>
       <Menu.Target>
         <UnstyledButton className="org-switch" aria-label={`Organization: ${current.name}`}>
           <span className="org-switch-label">Organization</span>
           <span className="org-switch-value">{current.name}<ChevronDown size={14} aria-hidden="true" /></span>
         </UnstyledButton>
       </Menu.Target>
-      <Menu.Dropdown>
-        {held.map((m) => (
-          <Menu.Item key={m.org_id} onClick={() => m.org_id !== current.org_id && switchTo(m.org_id, m.name)}
-            rightSection={m.org_id === current.org_id ? <CheckBold size={12} /> : undefined}>
-            <Group gap={8} wrap="nowrap">
-              {m.name}<Badge variant="light" color={m.relation === 'owner' ? 'gray' : 'teal'} size="xs">{m.relation === 'owner' ? 'Owner' : 'Member'}</Badge>
-              {m.plan && <Badge variant="outline" color="gray" size="xs" aria-label={`Plan ${m.plan}`}>{m.plan}</Badge>}
-            </Group>
-          </Menu.Item>
-        ))}
+      <Menu.Dropdown ref={quiet}>
+        {held.map((m) => {
+          const on = m.org_id === current.org_id;
+          return (
+            <Menu.Item key={m.org_id} className="org-row" data-selected={on || undefined} onClick={() => !on && switchTo(m.org_id, m.name)}
+              leftSection={<span className="org-check">{on && <CheckBold size={12} />}</span>}
+              rightSection={m.plan ? <Badge variant="light" color="gray" className="org-plan">{m.plan}</Badge> : undefined}>
+              <span className="org-name" title={m.name}>{m.name}</span>
+              <span className="org-role">{m.relation === 'owner' ? 'Owner' : 'Member'}</span>
+            </Menu.Item>
+          );
+        })}
       </Menu.Dropdown>
     </Menu>
   );
@@ -62,7 +67,7 @@ function AdminSwitcher() {
           <span className="org-switch-value">{current.name}<ChevronDown size={14} aria-hidden="true" /></span>
         </UnstyledButton>
       </Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown ref={quiet}>
         {listed.map((o) => (
           <Menu.Item key={o.org_id} disabled={!switchable && o.org_id !== current.org_id} onClick={() => pick(o.org_id)}
             rightSection={o.org_id === current.org_id ? <CheckBold size={12} /> : undefined}>

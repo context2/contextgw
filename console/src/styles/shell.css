@@ -82,3 +82,14 @@
 .org-switch-label { font-size: 10.5px; line-height: 1.1; color: var(--app-muted); }
 .org-switch-value { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; font-weight: 500; line-height: 1.25; color: var(--app-title); }
 .org-switch-value svg { color: var(--app-muted); }
+
+/* Organization rows: a check column, the name over its role, and the plan badge in a fixed column */
+.org-row { min-height: 52px; }
+.org-row[data-selected] { background: var(--btn-hover); }
+.org-row .mantine-Menu-itemLabel { display: grid; min-width: 0; }
+.org-check { display: grid; place-items: center; width: 16px; color: var(--mantine-color-anchor); }
+.org-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--app-title); }
+.org-role { font-size: 12px; color: var(--app-muted); }
+.org-row .mantine-Menu-itemSection[data-position='right'] { width: 84px; justify-content: flex-end; margin-inline-start: 8px; }
+.org-plan { min-width: 72px; }
+.org-row[data-selected] .org-plan { background: var(--app-surface); border: 1px solid var(--app-border); }
