@@ -344,10 +344,6 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/intelligence\/review/, () => ({ reviews: variant() === 'empty' ? [] : REVIEWS.filter((r) => !state.reviewed.includes(r.review_id)) })],
   ['POST', /^\/intelligence\/review$/, (b) => { state.reviewed.push(String(b.review_id)); return { ok: true }; }],
   ['GET', /^\/admin\/audit/, () => ({ records: AUDIT })],
-  ['GET', /^\/admin\/console\/dependencies$/, () => ({ interval: 30, checked_at: iso(20_000), dependencies: [
-    { id: 'postgres', name: 'PostgreSQL', kind: 'Store', status: 'ok', ms: 3, p95: 7, error: null, slow_ms: 300 },
-    { id: 'opa', name: 'OPA', kind: 'Policy', status: 'slow', ms: 340, p95: 420, error: null, slow_ms: 300 },
-  ] })],
   ['GET', /^\/admin\/console\/agents$/, agentsView],
   ['GET', /^\/admin\/console\/agents\/([^/]+)\/history$/, (_, m) => ({ agent: decodeURIComponent(m[1]), days: Array.from({ length: 7 }, (_, i) => {
     const n = [34, 51, 47, 12, 9, 66, AUDIT.filter((r) => r.agent === decodeURIComponent(m[1])).length][i];

@@ -9,10 +9,8 @@ export interface Slide {
 }
 
 // One step at a time: a title, a sentence and a button on the left, a large picture on the right; arrows, dots, swipe and keys move on
-export function HeroSlider({ label = 'Get started', name, slides, start = 0 }: {
-  label?: string; name: string; slides: Slide[]; start?: number;
-}) {
-  const [at, setAt] = useState(Math.min(start, slides.length - 1));
+export function HeroSlider({ name, slides }: { name: string; slides: Slide[] }) {
+  const [at, setAt] = useState(0);
   const touch = useRef(0);
   const go = (n: number) => setAt(Math.max(0, Math.min(slides.length - 1, n)));
   const key = (e: KeyboardEvent) => {
@@ -34,7 +32,7 @@ export function HeroSlider({ label = 'Get started', name, slides, start = 0 }: {
           <div key={s.id} className="hs-slide" role="group" aria-roledescription="slide" aria-label={`Step ${i + 1} of ${slides.length}`}
             aria-hidden={i !== at || undefined} inert={i !== at}>
             <div className="hs-main">
-              <span className="hero-label">{label}</span>
+              <span className="hero-label">Get started</span>
               <h2>{s.title}</h2>
               <p>{s.text}</p>
               <Group gap={16}>
