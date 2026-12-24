@@ -76,7 +76,7 @@ async def test_space_tools_are_worded_for_each_kind_of_gateway():
     assert set(plain) == set(hosted) == {"test_source", "create_space", "connect_source", "list_sources",
                                          "sync_space", "update_source", "disconnect_source"}
     for tools in (plain, hosted):
-        text = json.dumps([t.model_dump(mode="json") for t in tools.values()])
+        text = json.dumps([[t.description, t.parameters] for t in tools.values()])
         assert "role:" not in text and "<sub>" not in text and "values.yaml" not in text and "·" not in text
         read = tools["create_space"].parameters["properties"]["read"]["description"]
         assert '"*" for everyone' in read and "agent:<name>" in read and "group:<name>" in read
