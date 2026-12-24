@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, SegmentedControl, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Group, SegmentedControl, SimpleGrid, Text } from '@mantine/core';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
-import { Plus } from '../icons';
+import { ChevronRight, Plus } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, TimeAgo, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
@@ -11,7 +11,7 @@ import { SkillInsights } from './skills/Insights';
 import NewSkill from './skills/NewSkill';
 import SkillDetail from './skills/SkillDetail';
 import { Teaser } from './skills/Teaser';
-import { type SkillDetailData, type SkillList, type SkillSummary, SKILLS, isAdmin, needsPlan, skillPath } from './skills/types';
+import { type SkillDetailData, type SkillList, type SkillSummary, type Usage, SKILLS, isAdmin, needsPlan, skillPath } from './skills/types';
 import { VerdictBadge } from './skills/Verdict';
 
 export default function Skills({ id }: { id?: string }) {
@@ -38,6 +38,9 @@ function SkillsList() {
   const [tab, setTab] = useTab(TABS);
   const view = useApi<SkillList>(`${SKILLS}?state=${shown}`);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const usage = useApi<Usage>(`${SKILLS}/usage?days=7`);
+  const toggle = (name: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n; });
   const admin = isAdmin(session.claims());
   const publisher = session.can('skills:publish');
   const all = view.data?.skills ?? [];
@@ -53,11 +56,13 @@ function SkillsList() {
     run: async () => { await api(skillPath(s.name, '/restore'), 'POST', {}); view.refresh(); },
   });
   const columns: Column<SkillSummary>[] = [
+    { key: 'caret', title: <span className="sr-only">Details</span>, width: 32,
+      render: (s) => <span className="row-caret" data-open={open.has(s.name) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     {
       key: 'name', title: 'Name', sortable: true, width: '34%',
       render: (s) => (
         <div style={{ minWidth: 0 }}>
-          <Text size="sm" fw={500} truncate>{s.name}</Text>
+          <Anchor component="button" type="button" size="sm" fw={500} onClick={(e) => { e.stopPropagation(); go('skills', s.name); }}>{s.name}</Anchor>
           <Text size="xs" c="dimmed" truncate>{s.description}</Text>
         </div>
       ),
@@ -72,8 +77,6 @@ function SkillsList() {
         </Group>
       ),
     },
-    { key: 'who', title: 'Who may use it', render: (s) => <Grants value={s.read} /> },
-    { key: 'loads', title: 'Loads, 7 days', sortable: true, align: 'right', render: (s) => <span className="tabular">{s.loads_7d.toLocaleString()}</span> },
     { key: 'updated', title: 'Updated', sortable: true, render: (s) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={s.updated_at} /></Text> },
     ...(shown === 'deleted' && admin ? [{
       key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right' as const,
@@ -110,11 +113,30 @@ function SkillsList() {
               : { art: 'skills', title: 'No skills yet', description: 'Publish one for your agents.',
                 action: publisher ? <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined }}>
             <DataTable label="Skills" columns={columns} rows={all} listing={list} rowKey={(s) => s.name}
-              onRowClick={(s) => go('skills', s.name)} />
+              onRowClick={(s) => toggle(s.name)}
+              expanded={(s) => (open.has(s.name) ? <Details skill={s} usage={usage.data} /> : null)} />
           </ListShell>
         </>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
+  );
+}
+
+// A row opened in place: who may use the skill, and which agents loaded it this week
+function Details({ skill, usage }: { skill: SkillSummary; usage?: Usage }) {
+  const agents = (usage?.rows ?? []).filter((r) => r.name === skill.name).sort((a, b) => b.loads - a.loads);
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" py="xs">
+      <div>
+        <Text size="sm" fw={600} mb={6}>Who may use it</Text>
+        <Grants value={skill.read} />
+      </div>
+      <div>
+        <Text size="sm" fw={600} mb={6}>Loads, 7 days</Text>
+        <Text size="sm" mb={4}><b className="tabular">{skill.loads_7d.toLocaleString()}</b> in all</Text>
+        {agents.map((r) => <Text key={r.agent} size="xs" c="dimmed"><span className="mono">{r.agent}</span>, {r.loads.toLocaleString()}</Text>)}
+      </div>
+    </SimpleGrid>
   );
 }

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Badge, Button, Text } from '@mantine/core';
+import { Badge, Button, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Lock, Pencil } from '../../icons';
 import { Page, Summary, useGo } from '../../ui';
@@ -27,10 +27,7 @@ export function OrgOverview({ data }: { data: OrgGuardrails }) {
         { label: 'Checks on', info: 'Checks that run on every answer.', value: on.length },
         { label: 'Always on', info: 'Checks no one can turn off.', value: ALWAYS.length + locked.length },
               ]} />
-      <Text size="sm" c="dimmed">
-        {!data.can_edit && `${ADMIN_ONLY} `}Request limits are on <Anchor component="button" type="button" size="sm" onClick={() => go('limits')}>their own page</Anchor>.
-        {' '}<Anchor component="button" type="button" size="sm" onClick={() => go('skill-security')}>Skill Security</Anchor> has its own page too.
-      </Text>
+      {!data.can_edit && <Text size="sm" c="dimmed">{ADMIN_ONLY}</Text>}
       <ol className="stages">
         <Stage n={1}>
           <section className="gr-card beam" aria-label="Always on">

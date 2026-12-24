@@ -51,8 +51,7 @@ function Overview({ id }: { id?: string }) {
   }, [!!view.data]);
 
   return (
-    <Page title="Guardrails" description="Checks every request passes, in order."
-      actions={<Button variant="default" onClick={() => go('skill-security')}>Skill Security</Button>}>
+    <Page title="Guardrails" description="Checks every request passes, in order.">
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!view.data ? (!view.error && <Loading />) : (
         <>
