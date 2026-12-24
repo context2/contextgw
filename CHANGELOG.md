@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.4] - 2026-12-24
+
 ### Changed
 
 - Internal clean-up: unused code, helpers, console components and styles are removed and repeated logic is shared. Behaviour is unchanged.
@@ -1470,7 +1472,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.3...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.4...HEAD
+[0.14.4]: https://github.com/context2/contextgw/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/context2/contextgw/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/context2/contextgw/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/context2/contextgw/compare/v0.14.0...v0.14.1
