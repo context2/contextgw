@@ -41,7 +41,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 }
 
 export function Page(props: {
-  title: string; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode;
+  title: string; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode; jump?: boolean;
 }) {
   useTitle(props.title);
   const section = useContext(SectionContext);
@@ -58,7 +58,7 @@ export function Page(props: {
       </header>
       <div className="page-rule" aria-hidden="true" />
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
-      <SectionNav root={root} />
+      {props.jump !== false && <SectionNav root={root} />}
       <Stack gap={32}>{props.children}</Stack>
     </div>
   );

@@ -1,11 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Button, Group, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Group, Text, Tooltip } from '@mantine/core';
 import { useState } from 'react';
 import { type AuditRecord, type Status, session, useApi } from '../api';
-import { CircleCheck, X } from '../icons';
-import { Panel, useGo } from '../ui';
-import { InviteDialog } from './InviteDialog';
-import { Loading } from './Loading';
+import { X } from '../icons';
+import { useGo } from '../ui';
 
 const ASKED = ['console_playground_ask', 'console_playground_search', 'my_ask', 'search', 'ask'];
 const dismissKey = (org: string) => `contextgw.console.started.${org}`;
@@ -21,7 +19,6 @@ export function GettingStarted({ records }: { records?: AuditRecord[] }) {
   const org = session.memberships().find((m) => m.org_id === session.claims().org);  // the organization worked in
   const go = useGo();
   const [hidden, setHidden] = useState(() => !tenant || !org || readDismissed(org.org_id));
-  const [inviting, setInviting] = useState(false);
   const status = useApi<Status>(hidden ? null : '/admin/status');
   const canTokens = session.can('tokens:manage');
   const tokens = useApi<{ tokens: unknown[] }>(hidden || !canTokens ? null : '/admin/console/tokens');
@@ -48,55 +45,25 @@ export function GettingStarted({ records }: { records?: AuditRecord[] }) {
     },
   ];
   const done = rows.filter((x) => x.done).length;
-  const all = done === rows.length;
+  const next = rows.find((x) => !x.done);
   const dismiss = () => {
     try { localStorage.setItem(dismissKey(org.org_id), '1'); } catch { /* storage may be blocked */ }
     setHidden(true);
   };
-  // once the four are done, one optional step stays until it is dismissed
-  const shown: Row[] = all
-    ? [{
-      id: 'invite', label: 'Invite a teammate', done: false, action: 'Invite people',
-      go: () => setInviting(true),
-    }]
-    : rows;
+  if (!status.data || !next) return null;  // nothing to show while loading, or once every step is done
   return (
-    <Panel title={all ? 'You are set up' : 'Get started'} aside={(
+    <div className="started-bar" role="region" aria-label="Get started">
+      <Group gap={12} wrap="wrap">
+        <Text size="sm" fw={600}>Get started</Text>
+        <Text size="sm">Next: {next.label}</Text>
+        <Button size="xs" variant="default" onClick={next.go}>{next.action}</Button>
+      </Group>
       <Group gap={8}>
         <Text size="xs" c="dimmed" className="tabular" aria-live="polite">{done} of {rows.length} done</Text>
         <Tooltip label="Dismiss">
-          <ActionIcon variant="subtle" size="sm" aria-label="Dismiss the checklist" onClick={dismiss}>
-            <X size={14} />
-          </ActionIcon>
+          <ActionIcon variant="subtle" size="sm" aria-label="Dismiss the checklist" onClick={dismiss}><X size={14} /></ActionIcon>
         </Tooltip>
       </Group>
-    )}>
-      {!status.data && !status.error ? <Loading compact /> : (
-        <Stack gap={0}>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {shown.map((x) => (
-              <li key={x.id}>
-                <Group justify="space-between" wrap="nowrap" gap="sm" py={8}>
-                  <Group gap={10} wrap="nowrap" className="started-step" style={{ minWidth: 0 }}>
-                    {x.done
-                      ? <CircleCheck size={18} className="tone-success" aria-hidden="true" />
-                      : <span className="started-dot" aria-hidden="true" />}
-                    <Text size="sm" fw={500} truncate td={x.done ? 'line-through' : undefined}
-                      c={x.done ? 'dimmed' : undefined}>
-                      {x.label}<span className="sr-only">{x.done ? ', done' : ', to do'}</span>
-                    </Text>
-                  </Group>
-                  {!x.done && (
-                    <Button size="xs" variant="default" onClick={x.go} style={{ flexShrink: 0 }}>{x.action}</Button>
-                  )}
-                </Group>
-              </li>
-            ))}
-          </ol>
-        </Stack>
-      )}
-      <InviteDialog opened={inviting} orgs={[{ value: org.org_id, label: org.name }]}
-        onClose={() => setInviting(false)} onSent={dismiss} />
-    </Panel>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Usage as plain figures: the amount used large, its limit quiet beside it, and no bar anywhere.
 import { Tooltip } from '@mantine/core';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { InfoMark } from '../icons';
 
 // 1,234 stays whole; above that 1.2k, 3.4M, so every figure reads the same way
@@ -53,15 +53,25 @@ export function Stat({ label, used, cap, unlimited, extra, hint }: {
 }
 
 // Figures side by side: two to four columns, equal heights, hairlines between them
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="stat-grid">{children}</div>;
+export function StatGrid({ children, flat, columns }: { children: ReactNode; flat?: boolean; columns?: number }) {
+  const cls = ['stat-grid', flat && 'flat', columns && 'cols'].filter(Boolean).join(' ');
+  return <div className={cls} style={columns ? ({ '--cols': columns } as CSSProperties) : undefined}>{children}</div>;
 }
 
 // A list of limits: the label on the left, the figure on the right
-export function StatRow({ label, used, cap, unlimited }: { label: ReactNode; used: number | string; cap?: number | null; unlimited?: boolean }) {
+export function StatRow({ label, used, cap, unlimited, hint }: {
+  label: ReactNode; used: number | string; cap?: number | null; unlimited?: boolean; hint?: string;
+}) {
   return (
     <div className="stat-row">
-      <span className="stat-label">{label}</span>
+      <span className="stat-label">
+        {label}
+        {hint && (
+          <Tooltip label={hint} multiline maw={260} withArrow events={{ hover: true, focus: true, touch: true }}>
+            <button type="button" className="stat-hint" aria-label={hint}><InfoMark size={14} /></button>
+          </Tooltip>
+        )}
+      </span>
       <span className="stat-line"><Figure used={used} cap={cap} unlimited={unlimited} /></span>
     </div>
   );

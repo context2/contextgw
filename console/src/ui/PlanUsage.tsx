@@ -1,18 +1,19 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // An organization's plan and how much of it is used, as figures; the owner may upgrade, anyone else asks them.
 import { Anchor, Group, Stack, Text } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { session, useApi } from '../api';
 import { ExternalLink } from '../icons';
 import { useGo } from '../ui';
 import { Loading } from './Loading';
 import { goToTab } from './PageTabs';
-import { Stat, StatGrid } from './Stat';
+import { Stat, StatGrid, StatRow } from './Stat';
 
-interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string; daily: boolean }
+export interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string; daily: boolean }
 export interface Usage { plan: string; stats: Figure[]; memory: boolean; intelligence: boolean; connectors: string[] | '*'; owner: boolean; owner_name: string | null }
 
 const SUMMARY = ['spaces', 'documents', 'tokens', 'searches_per_day'];
-const near = (f: Figure) => f.limit !== null && f.used !== null && f.used >= f.limit * 0.8;
+export const near = (f: Figure) => f.limit !== null && f.used !== null && f.used >= f.limit * 0.8;
 const name = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]/g, ' ');
 
 export function Upgrade({ usage }: { usage: Pick<Usage, 'owner' | 'owner_name'> }) {
@@ -49,5 +50,17 @@ export function PlanUsage({ compact = false, org }: { compact?: boolean; org?: s
         <Text size="sm"><Text span c="dimmed">Connectors </Text>{usage.connectors === '*' ? 'All' : usage.connectors.map(name).join(', ') || 'None'}</Text>
       )}
     </Stack>
+  );
+}
+
+// The plan's figures as rows (name, then use of limit), for a section that already has its own frame; `extra` adds rows
+export function PlanStats({ usage, extra }: { usage: Usage; extra?: ReactNode }) {
+  return (
+    <div className="plan-rows">
+      {usage.stats.map((f) => (f.key === 'requests_per_minute'
+        ? <StatRow key={f.key} label={f.label} used={f.limit ?? 'Unlimited'} />
+        : <StatRow key={f.key} label={f.label} used={f.used ?? 0} cap={f.limit} unlimited={f.limit === null} hint={near(f) ? f.at_limit : undefined} />))}
+      {extra}
+    </div>
   );
 }

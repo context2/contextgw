@@ -346,6 +346,14 @@
   border-right: 1px solid var(--mantine-color-default-border); border-bottom: 1px solid var(--mantine-color-default-border); }
 @media (max-width: 900px) { .stat-grid > .stat { flex-basis: 45%; } }
 @media (max-width: 520px) { .stat-grid > .stat { flex-basis: 100%; } }
+.stat-grid.cols { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+@media (max-width: 1100px) { .stat-grid.cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .stat-grid.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-grid.cols > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.stat-grid.flat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px 24px; border: 0; border-radius: 0; overflow: visible; }
+.stat-grid.flat > .stat { margin: 0; padding: 0; border: 0; }
 .stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
 .stat-label { font-size: 12px; line-height: 16px; color: var(--mantine-color-dimmed); }
 .stat-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
@@ -362,3 +370,15 @@
 
 .stat-hint { display: inline-flex; margin-left: 6px; padding: 0; border: 0; background: none; vertical-align: -2px; color: var(--app-muted); cursor: help; }
 .stat-hint:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; border-radius: 50%; }
+
+/* The Overview: figures on top, then a wide column beside a narrow one */
+.overview-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.overview-grid > div { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (max-width: 1100px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } }
+.op-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.op-row + .op-row { border-top: 1px solid var(--app-border); }
+.started-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 10px 16px;
+  border: 1px solid var(--app-border); border-radius: var(--radius-control); }
+.attention-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.attention-row + .attention-row { border-top: 1px solid var(--app-border); }
+.plan-rows .stat-row { padding: 8px 0; }
