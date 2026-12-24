@@ -53,17 +53,17 @@ function TraceList() {
     pageSize: 25,
   });
   const columns: Column<TraceSummary>[] = [
-    { key: 'when', title: 'Time', sortable: true, render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
-    { key: 'status', title: 'Status', render: (t) => <StatusBadge upper tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'Ok'}</StatusBadge> },
-    { key: 'op', title: 'Operation', render: (t) => <span className="mono">{label(t.name)}</span> },
+    { key: 'when', width: '16%', title: 'Time', sortable: true, render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
+    { key: 'status', width: '10%', title: 'Status', render: (t) => <StatusBadge upper tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'Ok'}</StatusBadge> },
+    { key: 'op', width: '20%', title: 'Operation', render: (t) => <span className="mono">{label(t.name)}</span> },
     {
-      key: 'agent', title: 'Agent',
+      key: 'agent', width: '26%', title: 'Agent',
       render: (t) => (t.attributes.agent
         ? <Group gap={8} wrap="nowrap"><Orb name={String(t.attributes.agent)} size={22} /><Text size="sm">{String(t.attributes.agent)}</Text></Group>
         : <Text size="sm" c="dimmed">System</Text>),
     },
-    { key: 'spans', title: 'Spans', align: 'right', render: (t) => t.spans },
-    { key: 'duration', title: 'Duration', sortable: true, align: 'right', render: (t) => <span className="mono">{ms(t.duration_ms)}</span> },
+    { key: 'spans', width: '12%', align: 'right' as const, title: 'Spans', render: (t) => t.spans },
+    { key: 'duration', width: '16%', align: 'right' as const, title: 'Duration', sortable: true, render: (t) => <span className="mono">{ms(t.duration_ms)}</span> },
   ];
   return (
     <Page title="Traces" description="Recent requests this gateway handled, span by span.">

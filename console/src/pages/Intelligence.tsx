@@ -148,19 +148,19 @@ export default function IntelligencePage() {
   };
 
   const decisionColumns: Column<Decision>[] = [
-    { key: 'open', title: <span className="sr-only">Open</span>, width: 36,
+    { key: 'open', width: '4%', title: <span className="sr-only">Open</span>,
       render: (d) => <span className="row-caret" data-open={openDecisions.has(d.decision_id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
-    { key: 'at', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
-    { key: 'outcome', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
-    { key: 'agent', title: 'Agent', render: (d) => who(d.agent) },
-    { key: 'type', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
+    { key: 'at', width: '18%', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
+    { key: 'outcome', width: '14%', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
+    { key: 'agent', width: '28%', title: 'Agent', render: (d) => who(d.agent) },
+    { key: 'type', width: '36%', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
   ];
   const kindColumns: Column<[string, Usage['by_type'][string]]>[] = [
-    { key: 'type', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
-    { key: 'count', title: 'Count', render: ([, t]) => t.decisions.toLocaleString() },
-    { key: 'p95', title: 'Latency p95', render: ([, t]) => `${t.latency_p95_ms} ms` },
+    { key: 'type', width: '34%', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
+    { key: 'count', width: '14%', align: 'right', title: 'Count', render: ([, t]) => t.decisions.toLocaleString() },
+    { key: 'p95', width: '18%', align: 'right', title: 'Latency p95', render: ([, t]) => `${t.latency_p95_ms} ms` },
     {
-      key: 'accuracy', title: 'Agreed with a person',
+      key: 'accuracy', width: '34%', align: 'right', title: 'Agreed with a person',
       render: ([name]) => {
         const a = u?.accuracy[name];
         return a ? <>{percent(a.accuracy)} <Text span size="xs" c="dimmed">of {a.reviewed}</Text></> : <Text size="sm" c="dimmed" span>Not reviewed yet</Text>;
@@ -168,18 +168,18 @@ export default function IntelligencePage() {
     },
   ];
   const agentColumns: Column<[string, Usage['by_agent'][string]]>[] = [
-    { key: 'agent', title: 'Agent', render: ([name]) => who(name) },
-    { key: 'decisions', title: 'Decisions', render: ([, a]) => a.decisions.toLocaleString() },
-    { key: 'tokens', title: 'Tokens', render: ([, a]) => thousands(a.tokens) },
-    { key: 'fallbacks', title: 'Fallbacks', render: ([, a]) => a.fallbacks },
-    { key: 'cost', title: 'Cost', render: ([, a]) => money(a.cost_usd) },
+    { key: 'agent', width: '32%', title: 'Agent', render: ([name]) => who(name) },
+    { key: 'decisions', width: '17%', align: 'right', title: 'Decisions', render: ([, a]) => a.decisions.toLocaleString() },
+    { key: 'tokens', width: '17%', align: 'right', title: 'Tokens', render: ([, a]) => thousands(a.tokens) },
+    { key: 'fallbacks', width: '17%', align: 'right', title: 'Fallbacks', render: ([, a]) => a.fallbacks },
+    { key: 'cost', width: '17%', align: 'right', title: 'Cost', render: ([, a]) => money(a.cost_usd) },
   ];
   const policyColumns: Column<[string, Policy]>[] = [
-    { key: 'name', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
-    { key: 'minimum', title: 'Minimum', render: ([, p]) => p.minimum_score },
-    { key: 'fallback', title: 'Otherwise', render: ([, p]) => label(p.fallback) },
+    { key: 'name', width: '34%', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
+    { key: 'fallback', width: '26%', title: 'Otherwise', render: ([, p]) => label(p.fallback) },
+    { key: 'minimum', width: '15%', align: 'right', title: 'Minimum', render: ([, p]) => p.minimum_score },
     {
-      key: 'threshold', title: 'Threshold', align: 'right', width: 220,
+      key: 'threshold', title: 'Threshold', align: 'right', width: '25%',
       render: ([name, p]) => (
         <Group justify="flex-end">
           <NumberInput aria-label={`${label(name)} threshold`} w={84} size="xs" min={0} max={1} step={0.05} decimalScale={2}

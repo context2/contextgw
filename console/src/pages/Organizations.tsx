@@ -56,15 +56,15 @@ function OrgList() {
 
   const data = view.data;
   const columns: Column<Org>[] = [
-    { key: 'name', title: 'Organization', render: (o) => (
+    { key: 'name', width: '52%', title: 'Organization', render: (o) => (
       <div style={{ paddingLeft: depth(o) * 16 }}>
         <Group gap={8} wrap="nowrap"><Text size="sm" fw={600} truncate>{o.name}</Text>
           {o.org_id === data?.current && <Badge variant="light" size="xs">Current</Badge>}
           {members.get(o.org_id)?.relation === 'member' && <Badge variant="light" color="teal" size="xs">Member</Badge>}
           {o.org_id === data?.default && data?.platform && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
         {o.org_id.toLowerCase() !== o.name.trim().toLowerCase() && <Text size="xs" c="dimmed" className="mono">{o.org_id}</Text>}</div>) },
-    { key: 'plan', title: 'Plan', render: (o) => <PlanBadge name={o.plan?.name ?? 'Standard'} /> },
-    { key: 'status', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
+    { key: 'plan', width: '24%', title: 'Plan', render: (o) => <PlanBadge name={o.plan?.name ?? 'Standard'} /> },
+    { key: 'status', width: '24%', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
   ];
   const claims = session.claims();
   const owner = claims.email || claims.name || claims.sub;  // the account is its owner, never an organization row
@@ -90,11 +90,11 @@ function OrgList() {
   const pending = invites.data?.invites ?? [];
   const inviteButton = <Button variant="default" leftSection={<UserPlus size={14} />} onClick={() => setInviting(true)}>Invite people</Button>;
   const inviteColumns: Column<Invite>[] = [
-    { key: 'email', title: 'Email', render: (i) => <Text size="sm" fw={500}>{i.email}</Text> },
-    { key: 'role', title: 'Role', render: (i) => <Text size="sm" c="dimmed">{ROLE[i.role] ?? i.role}</Text> },
-    { key: 'org', title: 'Organization', render: (i) => <Text size="sm" c="dimmed">{named(i.org)}</Text> },
-    { key: 'expires', title: 'Expires', render: (i) => <Text size="sm" c="dimmed">{relativeTime(new Date(i.expires_at * 1000).toISOString())}</Text> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64, render: (i) => (
+    { key: 'email', width: '30%', title: 'Email', render: (i) => <Text size="sm" fw={500}>{i.email}</Text> },
+    { key: 'role', width: '15%', title: 'Role', render: (i) => <Text size="sm" c="dimmed">{ROLE[i.role] ?? i.role}</Text> },
+    { key: 'org', width: '25%', title: 'Organization', render: (i) => <Text size="sm" c="dimmed">{named(i.org)}</Text> },
+    { key: 'expires', width: '18%', title: 'Expires', render: (i) => <Text size="sm" c="dimmed">{relativeTime(new Date(i.expires_at * 1000).toISOString())}</Text> },
+    { key: 'actions', width: '12%', align: 'right' as const, title: <span className="sr-only">Actions</span>, render: (i) => (
       <RowMenu label={i.email} actions={[{ key: 'revoke', label: 'Withdraw', icon: <Trash size={14} />, danger: true, onClick: () => revoke(i) }]} />) },
   ];
   return (

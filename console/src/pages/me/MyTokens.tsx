@@ -47,13 +47,13 @@ export default function MyTokens() {
     run: async () => { await notify(api(`/me/tokens/${t.id}`, 'DELETE'), 'Revoked'); view.reload(); },
   });
   const columns: Column<Mine>[] = [
-    { key: 'label', title: 'Token', render: (t) => <Text size="sm" fw={500}>{t.label}</Text> },
-    { key: 'groups', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
-    { key: 'status', title: 'Status', render: (t) => <StatusBadge tone={TONE[t.status]}>{t.status === 'active' ? 'Active' : t.status === 'expired' ? 'Expired' : 'Revoked'}</StatusBadge> },
-    { key: 'used', title: 'Last used', render: (t) => (t.last_used_at ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.last_used_at)} /></Text> : <Text size="sm" c="dimmed">Never used</Text>) },
-    { key: 'expires', title: 'Expires', render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text> },
+    { key: 'label', width: '24%', title: 'Token', render: (t) => <Text size="sm" fw={500}>{t.label}</Text> },
+    { key: 'groups', width: '26%', title: 'Groups', render: (t) => <Grants value={t.groups} empty="None" /> },
+    { key: 'status', width: '12%', title: 'Status', render: (t) => <StatusBadge tone={TONE[t.status]}>{t.status === 'active' ? 'Active' : t.status === 'expired' ? 'Expired' : 'Revoked'}</StatusBadge> },
+    { key: 'used', width: '15%', title: 'Last used', render: (t) => (t.last_used_at ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.last_used_at)} /></Text> : <Text size="sm" c="dimmed">Never used</Text>) },
+    { key: 'expires', width: '15%', title: 'Expires', render: (t) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(t.expires_at)} /></Text> },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 64,
+      key: 'actions', width: '8%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (t) => <Button variant="subtle" color="red" size="compact-sm" disabled={t.status !== 'active'} leftSection={<Trash size={13} />} onClick={() => revoke(t)}>Revoke</Button>,
     },
   ];

@@ -34,12 +34,12 @@ export default function Account() {
     },
   });
   const columns: Column<Membership>[] = [
-    { key: 'name', title: 'Organization', render: (m) => (
+    { key: 'name', width: '45%', title: 'Organization', render: (m) => (
       <div><Group gap={8}><Text size="sm" fw={600}>{m.name}</Text>
         {m.org_id === claims.org && <Badge variant="light" size="xs">Current</Badge>}</Group>
         <Text size="xs" c="dimmed" className="mono">{m.org_id}</Text></div>) },
-    { key: 'relation', title: 'You are', render: (m) => <Badge variant="light" color={m.relation === 'owner' ? 'blue' : 'teal'}>{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Badge> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 180, render: (m) => (
+    { key: 'relation', width: '30%', title: 'You are', render: (m) => <Badge variant="light" color={m.relation === 'owner' ? 'blue' : 'teal'}>{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Badge> },
+    { key: 'actions', width: '25%', title: <span className="sr-only">Actions</span>, render: (m) => (
       <Group gap={6} justify="flex-end" wrap="nowrap">
         {m.org_id !== claims.org && <Button size="xs" variant="default" onClick={() => switchTo(m.org_id, m.name)}>Switch</Button>}
         {m.relation === 'member' && <Button size="xs" variant="subtle" color="red" onClick={() => leave(m)}>Leave</Button>}
@@ -144,10 +144,10 @@ function Invitations() {
   };
   const rows = list.data?.invitations ?? [];
   const columns: Column<Invitation>[] = [
-    { key: 'org', title: 'Organization', render: (i) => <div><Text size="sm" fw={600}>{i.name}</Text>{i.tenant_name && <Text size="xs" c="dimmed">{i.tenant_name}</Text>}</div> },
-    { key: 'role', title: 'Role', render: (i) => <Text size="sm" c="dimmed">{ROLE[i.role] ?? i.role}</Text> },
-    { key: 'by', title: 'From', render: (i) => <Text size="sm" c="dimmed">{i.invited_by ?? ''}</Text> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 180, render: (i) => (
+    { key: 'org', width: '30%', title: 'Organization', render: (i) => <div><Text size="sm" fw={600}>{i.name}</Text>{i.tenant_name && <Text size="xs" c="dimmed">{i.tenant_name}</Text>}</div> },
+    { key: 'role', width: '20%', title: 'Role', render: (i) => <Text size="sm" c="dimmed">{ROLE[i.role] ?? i.role}</Text> },
+    { key: 'by', width: '30%', title: 'From', render: (i) => <Text size="sm" c="dimmed">{i.invited_by ?? ''}</Text> },
+    { key: 'actions', width: '20%', title: <span className="sr-only">Actions</span>, render: (i) => (
       <Group gap={6} justify="flex-end" wrap="nowrap">
         <Button size="xs" onClick={() => answer(i, 'accept')}>Accept</Button>
         <Button size="xs" variant="subtle" onClick={() => answer(i, 'decline')}>Decline</Button>

@@ -114,14 +114,14 @@ function Versions({ data, writer, onChanged, setConfirm }: {
     run: async () => { await api(skillPath(skill.name, '/rollback'), 'POST', { version: v.version }); toast('success', `Latest is now v${v.version}`); onChanged(); },
   });
   const columns: Column<VersionRow>[] = [
-    { key: 'v', title: 'Version', width: 150, render: (v) => <Group gap={6} wrap="nowrap"><span className="mono">v{v.version}</span>{v.version === skill.latest && <Badge color="gray" variant="light">Serving</Badge>}</Group> },
-    { key: 'scan', title: 'Verdict', width: 140, render: (v) => <VerdictBadge verdict={v.verdict} state={v.state} /> },
-    { key: 'at', title: 'Published', width: 190, render: (v) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(v.published_at, 'local')}</span> },
-    { key: 'by', title: 'By', render: (v) => <Text size="sm" style={{ minWidth: 160 }}>{v.published_by}</Text> },
-    { key: 'size', title: 'Size', align: 'right', width: 90, render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
-    { key: 'state', title: 'State', width: 130, render: (v) => <StateBadge state={v.state} /> },
+    { key: 'v', width: '14%', title: 'Version', render: (v) => <Group gap={6} wrap="nowrap"><span className="mono">v{v.version}</span>{v.version === skill.latest && <Badge color="gray" variant="light">Serving</Badge>}</Group> },
+    { key: 'scan', width: '14%', title: 'Verdict', render: (v) => <VerdictBadge verdict={v.verdict} state={v.state} /> },
+    { key: 'state', width: '12%', title: 'State', render: (v) => <StateBadge state={v.state} /> },
+    { key: 'by', width: '20%', title: 'By', render: (v) => <Text size="sm">{v.published_by}</Text> },
+    { key: 'size', width: '8%', align: 'right' as const, title: 'Size', render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
+    { key: 'at', width: '22%', title: 'Published', render: (v) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(v.published_at, 'local')}</span> },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 100,
+      key: 'actions', width: '10%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (v) => (v.state === 'quarantined'
         ? <RowMenu label={`v${v.version}`} actions={[{ key: 'see', label: 'See findings', icon: <RotateCcw size={14} />, onClick: () => goToTab(go, 'skills', 'security', skill.name) }]} />
         : writer ? (
@@ -243,10 +243,10 @@ function UsageTab({ name }: { name: string }) {
   const agents = new Set(rows.map((r) => r.agent)).size;
   const last = rows.map((r) => r.last_at).sort().pop();
   const columns: Column<(typeof rows)[number]>[] = [
-    { key: 'agent', title: 'Agent', render: (r) => <span className="mono">{r.agent}</span> },
-    { key: 'version', title: 'Version', width: 110, render: (r) => <span className="mono">v{r.version}</span> },
-    { key: 'loads', title: 'Loads', align: 'right', width: 120, render: (r) => <span className="tabular">{r.loads.toLocaleString()}</span> },
-    { key: 'last', title: 'Last load', width: 230, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(r.last_at, 'local')}</span> },
+    { key: 'agent', width: '36%', title: 'Agent', render: (r) => <span className="mono">{r.agent}</span> },
+    { key: 'version', width: '16%', title: 'Version', render: (r) => <span className="mono">v{r.version}</span> },
+    { key: 'loads', width: '16%', align: 'right' as const, title: 'Loads', render: (r) => <span className="tabular">{r.loads.toLocaleString()}</span> },
+    { key: 'last', width: '32%', title: 'Last load', render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(r.last_at, 'local')}</span> },
   ];
   return (
     <>

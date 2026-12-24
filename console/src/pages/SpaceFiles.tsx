@@ -93,7 +93,7 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
   ] : [];
   const columns: Column<Row>[] = [
     {
-      key: 'name', title: 'Name', width: '50%',
+      key: 'name', title: 'Name', width: '40%',
       render: (f) => (
         <Group gap={10} wrap="nowrap">
           <span style={{ color: 'var(--app-muted)', display: 'flex' }}>{f.kind === 'folder' ? <Folder size={16} /> : <FileText size={16} />}</span>
@@ -102,15 +102,15 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
       ),
     },
     {
-      key: 'status', title: 'Status',
+      key: 'status', width: '18%', title: 'Status',
       render: (f) => (f.kind === 'folder' ? <Text size="sm" c="dimmed">{f.files === 1 ? '1 file' : `${f.files} files`}</Text>
         : !f.supported ? <StatusBadge tone="neutral">Unsupported type</StatusBadge>
           : f.indexed ? <StatusBadge tone="success">Indexed</StatusBadge> : <StatusBadge tone="neutral">Indexing</StatusBadge>),
     },
-    { key: 'size', title: 'Size', align: 'right', render: (f) => <span className="tabular" style={{ whiteSpace: 'nowrap' }}>{f.kind === 'folder' ? '—' : size(f.size)}</span> },
-    { key: 'modified', title: 'Modified', render: (f) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={f.modified} /></Text> },
+    { key: 'size', width: '12%', align: 'right' as const, title: 'Size', render: (f) => <span className="tabular" style={{ whiteSpace: 'nowrap' }}>{f.kind === 'folder' ? '—' : size(f.size)}</span> },
+    { key: 'modified', width: '18%', title: 'Modified', render: (f) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={f.modified} /></Text> },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 132,
+      key: 'actions', width: '12%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (f) => (
         <span className="row-actions" role="presentation" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
           {f.kind === 'file' && (

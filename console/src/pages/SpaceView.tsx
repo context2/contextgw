@@ -160,12 +160,12 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
         </div>
       ),
     },
-    { key: 'source', title: 'Source', render: (d) => <Text size="sm" c="dimmed">{d.source ?? 'unknown'}</Text> },
-    { key: 'read', title: 'Readable by', render: (d) => <Grants value={d.read} /> },
-    { key: 'chunks', title: 'Passages', sortable: true, align: 'right', render: (d) => <span className="tabular">{d.chunks}</span> },
-    { key: 'updated', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
+    { key: 'source', width: '12%', title: 'Source', render: (d) => <Text size="sm" c="dimmed">{d.source ?? 'unknown'}</Text> },
+    { key: 'read', width: '18%', title: 'Readable by', render: (d) => <Grants value={d.read} /> },
+    { key: 'chunks', width: '10%', align: 'right' as const, title: 'Passages', sortable: true, render: (d) => <span className="tabular">{d.chunks}</span> },
+    { key: 'updated', width: '16%', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 96,
+      key: 'actions', width: '8%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (d) => (
         <RowMenu label={d.title} actions={[
           { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(d.document_id), 'Document ID copied') },
