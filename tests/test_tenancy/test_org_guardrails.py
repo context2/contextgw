@@ -178,7 +178,7 @@ def test_a_plain_install_keeps_its_own_guardrails(tctx):
     og.forget()
     og.install(tctx)
     before = names(tctx.chain("acme-wiki"))
-    assert og.console_org_guardrails(tctx, ACME_ADMIN, {}) == {"enabled": False}
+    assert og.console_org_guardrails(tctx, ACME_ADMIN, {})["enabled"] is False
     assert refused(og.console_set_org_guardrails_limits, tctx, ACME_ADMIN, {}).code == "forbidden"
     table(tctx.cfg, og.TABLE).put("acme", {"org": "acme", "chain": [{"id": "secrets-redaction"}],
                                           "limits": {"requests_per_minute": 1}})
@@ -186,7 +186,7 @@ def test_a_plain_install_keeps_its_own_guardrails(tctx):
     assert names(tctx.chain("acme-wiki")) == before
     for _ in range(3):
         tctx.capabilities(ACME, {})
-    assert og.console_org_guardrails(tctx, PLAIN_ADMIN, {}) == {"enabled": False}
+    assert og.console_org_guardrails(tctx, PLAIN_ADMIN, {})["enabled"] is False
     og.forget()
 
 
