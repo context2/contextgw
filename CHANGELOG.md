@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.12] - 2026-12-24
+
 ### Fixed
 
 - The access picker of a hosted organization offers Everyone (*), for both who may read and who may write a space.
@@ -1523,7 +1525,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.11...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.12...HEAD
+[0.14.12]: https://github.com/context2/contextgw/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/context2/contextgw/compare/v0.14.10...v0.14.11
 [0.14.10]: https://github.com/context2/contextgw/compare/v0.14.9...v0.14.10
 [0.14.9]: https://github.com/context2/contextgw/compare/v0.14.8...v0.14.9
