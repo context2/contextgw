@@ -107,12 +107,12 @@ function SourceLine({ type, target, note, dim, action }: { type: string; target:
   );
 }
 
-export default function SpaceForm({ id, name, source }: { id?: string; name?: string; source?: string }) {
+export default function SpaceForm({ id, name }: { id?: string; name?: string }) {
   const existing = useApi<SpaceDetail>(id ? `/admin/console/spaces/${encodeURIComponent(id)}` : null);
   const go = useGo();
-  const [form, setForm] = useState<SpaceConfig>(() => ({ ...(name ? { ...EMPTY, name, space_id: slug(name) } : EMPTY), sources: source === 'upload' ? [{ type: 'upload' }] : [] }));
+  const [form, setForm] = useState<SpaceConfig>(() => (name ? { ...EMPTY, name, space_id: slug(name) } : EMPTY));
   const [touchedId, setTouchedId] = useState(false);
-  const [adding, setAdding] = useState(!!source && source !== 'upload');  // a template opens its connector straight away
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
@@ -203,7 +203,7 @@ export default function SpaceForm({ id, name, source }: { id?: string; name?: st
             </SimpleGrid>
           </Section>
 
-          {(
+          {id && (
             <Section split title="Connectors" description="Where this space gets its documents."
               actions={<Button variant="default" leftSection={<Plus size={13} />} onClick={() => setAdding(true)} disabled={adding}>Add</Button>}>
               <Stack gap="md">
@@ -243,7 +243,7 @@ export default function SpaceForm({ id, name, source }: { id?: string; name?: st
                 {!adding && inherited.length === 0 && connectors.length === 0 && (
                   <Text size="sm" c="dimmed">None yet. Uploads still work.</Text>
                 )}
-                <AddSource open={adding} initial={source} onClose={() => setAdding(false)}
+                <AddSource open={adding} onClose={() => setAdding(false)}
                   onAdd={(s) => { set('sources', [...form.sources, s]); setAdding(false); }} />
               </Stack>
             </Section>
@@ -407,9 +407,9 @@ function catalogSource(type: string, fields: ConnectorField[], d: Draft): Source
   return out as unknown as SourceConfig;
 }
 
-export function AddSource(props: { open: boolean; initial?: string; onClose: () => void; onAdd: (s: SourceConfig) => void }) {
+export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s: SourceConfig) => void }) {
   const types = useConnectorTypes();
-  const [type, setType] = useState<string | null>(props.initial ?? null);
+  const [type, setType] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [test, setTest] = useState<{ ok: boolean; error?: string; documents: { document_id: string; title: string }[] } | null>(null);
   const [testing, setTesting] = useState(false);

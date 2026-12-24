@@ -2,11 +2,9 @@
 import { Alert, Badge, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Camera, Copy, Pencil, Plus, RefreshCw } from '../icons';
 import { useState } from 'react';
-import { api, type Status, session, useApi, useLive } from '../api';
+import { api, type Status, useApi, useLive } from '../api';
 import { type Column, DataTable, ListShell, Page, TimeAgo, ViewSwitch, notify, useGo, useListing } from '../ui';
-import { Hero } from '../ui/Hero';
 import { Orb } from '../ui/Orb';
-import { PluginIcon } from '../ui/PluginIcon';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
 import SpaceForm from './SpaceForm';
@@ -20,7 +18,6 @@ export default function Spaces({ id }: { id?: string }) {
   if (id === 'new') return <SpaceForm />;
   if (id.startsWith('new:')) return <SpaceForm name={id.slice(4)} />;  // spaces/new:My first space opens the form named
   if (id.startsWith('edit:')) return <SpaceForm id={id.slice(5)} />;
-  if (id.startsWith('source:')) return <SpaceForm source={id.slice(7)} />;  // a template: the form opens with that connector
   if (id.startsWith('doc:')) {
     const [space, ...rest] = id.slice(4).split('/');
     return <DocumentView space={space} document={rest.join('/')} />;
@@ -30,8 +27,6 @@ export default function Spaces({ id }: { id?: string }) {
 }
 
 type SpaceRow = Status['spaces'][number];
-// Where a new space's documents most often come from; never the server's own folder
-const TEMPLATES = [{ id: 'upload', label: 'Uploads' }, { id: 'github', label: 'GitHub' }, { id: 'sitemap', label: 'Website' }];
 
 function SpaceList() {
   const status = useApi<Status>('/admin/status');
@@ -44,7 +39,6 @@ function SpaceList() {
     status.refresh();
   };
   const all = status.data?.spaces ?? [];
-  const canCreate = session.can('spaces:create');  // with no spaces the hero is the empty state
   const list = useListing(all, {
     search: (s) => [s.space_id, s.name, s.description],
     sorts: { name: (s) => (s.name ?? s.space_id).toLowerCase(), documents: (s) => s.document_count,
@@ -117,17 +111,6 @@ function SpaceList() {
           </Group>
         </Alert>
       )}
-      {canCreate && (
-        <Hero title="Create a space for your agents" text="Add documents agents can search, in minutes."
-          action={{ label: 'Create space', onClick: () => go('spaces', 'new') }}
-          link={all.length > 0 ? { label: `${all.length} ${all.length === 1 ? 'space' : 'spaces'}`,
-            onClick: () => document.getElementById('space-list')?.scrollIntoView({ behavior: 'smooth' }) } : undefined}
-          sideLabel="Start with a template"
-          tiles={TEMPLATES.map((t) => ({ id: t.id, label: t.label, onClick: () => go('spaces', `source:${t.id}`),
-            icon: <PluginIcon name={t.id} kind="connector" size={28} /> }))} />
-      )}
-      {all.length === 0 && canCreate && !status.loading && !status.error ? null : (
-      <div id="space-list">
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         toolbar={<ViewSwitch value={view} onChange={setView} />}
@@ -165,8 +148,6 @@ function SpaceList() {
           </div>
         )}
       </ListShell>
-      </div>
-      )}
     </Page>
   );
 }
