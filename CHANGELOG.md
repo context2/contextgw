@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-24
+
 ### Changed
 
 - The Playground no longer lists recent searches under the search box.
@@ -1582,7 +1584,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/context2/contextgw/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/context2/contextgw/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/context2/contextgw/compare/v0.14.13...v0.15.0
 [0.14.13]: https://github.com/context2/contextgw/compare/v0.14.12...v0.14.13
