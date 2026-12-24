@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, NumberInput, Progress, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Button, Group, NumberInput, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Stat } from '../../ui/Stat';
 import { useState } from 'react';
 import { api } from '../../api';
 import { notify, relativeTime } from '../../ui';
@@ -43,10 +44,8 @@ export function Limits({ agent, tokensDefault, rateDefault, used, onSaved }: {
       <LimitField label="Tokens per day" unit="tokens" own={agent.token_limit} fallback={tokensDefault} value={tokens} onChange={setTokens} />
       {!!quota && (
         <div>
-          <Progress value={Math.min(100, (used / quota) * 100)} size="sm" color={used >= quota ? 'red' : used >= quota * 0.8 ? 'yellow' : 'blue'} />
-          <p className="side-quiet" style={{ marginTop: 6 }}>
-            {used.toLocaleString()} of {quota.toLocaleString()} tokens used today{agent.usage.resets_at ? `, resets ${relativeTime(new Date(agent.usage.resets_at * 1000).toISOString())}` : ''}
-          </p>
+          <Stat label="Tokens used today" used={used} cap={quota} />
+          {agent.usage.resets_at && <p className="side-quiet" style={{ marginTop: 6 }}>Resets {relativeTime(new Date(agent.usage.resets_at * 1000).toISOString())}</p>}
         </div>
       )}
       <LimitField label="Requests per minute" unit="requests" own={agent.rate_limit ?? null} fallback={rateDefault} value={rate} onChange={setRate} />

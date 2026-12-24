@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Anchor, Badge, Button, Card, Group, RingProgress, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Group, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
 import { CircleCheck, CircleX, Play } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
@@ -80,8 +80,7 @@ export default function QualityPage() {
                 {([[`Recall@${report.k}`, Number(report[`recall@${report.k}`])], ['MRR', report.mrr], ['Hit@1', report['hit@1']]] as const).map(([label, value]) => (
                   <Card key={label} padding="md">
                     <Stack gap={4} align="center">
-                      <RingProgress size={96} thickness={9} roundCaps sections={[{ value: value * 100, color: value >= 0.8 ? 'green' : value >= 0.5 ? 'yellow' : 'red' }]}
-                        label={<Text ta="center" fw={600}>{value.toFixed(2)}</Text>} />
+                      <Text fz={32} fw={600} lh="96px" className="tabular" c={value >= 0.8 ? undefined : value >= 0.5 ? 'yellow' : 'red'}>{value.toFixed(2)}</Text>
                       <Text size="xs" c="dimmed">{label}</Text>
                     </Stack>
                   </Card>

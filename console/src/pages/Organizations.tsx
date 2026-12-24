@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, Progress, Text, Tooltip } from '@mantine/core';
+import { Badge, Button, Group, Text, Tooltip } from '@mantine/core';
 import { lazy, useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Plus, Trash, UserPlus } from '../icons';
@@ -8,20 +8,19 @@ import { type Invite, InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
 import { type Draft, type Org, OrgDialog, type Orgs, ORGS_PATH, ROLE, atCap, capText, limitText, treeOf } from '../ui/OrgDialog';
 import { RowMenu } from '../ui/RowMenu';
+import { Stat } from '../ui/Stat';
 import { StatusBadge } from '../ui/status';
 
 const OrgView = lazy(() => import('./OrgView'));
 
-/** How many organizations the person has created of the ones they may, as a small meter. */
+/** How many organizations the person has created of the ones they may, as a figure. */
 function LimitMeter({ view }: { view: Orgs }) {
   const text = limitText(view.limit);
   if (!text || !view.limit?.orgs) return null;
-  const pct = Math.min(100, (view.limit.used / view.limit.orgs) * 100);
   return (
     <Tooltip label={capText(view.limit)} multiline maw={260}>
       <Group gap={8} wrap="nowrap" ml="auto" aria-label={text}>
-        <Progress value={pct} size="sm" w={96} color={pct >= 100 ? 'yellow' : 'blue'} aria-hidden="true" />
-        <Text size="xs" c="dimmed" className="tabular">{text}</Text>
+        <Stat label="Organizations" used={view.limit.used} cap={view.limit.orgs} />
       </Group>
     </Tooltip>
   );

@@ -324,6 +324,18 @@ const ROUTES: [string, RegExp, Handler][] = [
     known: [{ id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera' }, { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair' }, { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka' }] })],
   ['PUT', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (b) => ({ space_id: b.space_id, person: b.person, role: b.role })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)$/, (_, m) => spaceDetail(decodeURIComponent(m[1]))],
+  ['GET', /^\/admin\/console\/usage$/, () => ({ plan: 'Basic', memory: true, intelligence: false, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
+    { key: 'spaces', label: 'Spaces', used: 1, limit: 1, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
+    { key: 'documents', label: 'Documents', used: 164, limit: 200, at_limit: 'New documents are refused until you upgrade.', daily: false },
+    { key: 'tokens', label: 'Tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },
+    { key: 'searches_per_day', label: 'Searches today', used: 12, limit: 200, at_limit: 'Searches are refused until tomorrow or upgrade.', daily: true },
+    { key: 'requests_per_minute', label: 'Requests per minute', used: null, limit: 30, at_limit: 'Calls slow down for the rest of the minute.', daily: false },
+    { key: 'context_tokens_per_day', label: 'Context tokens today', used: 12400, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
+  ['GET', /^\/admin\/console\/groups$/, () => ({ limit: 50, groups: GROUPS })],
+  ['GET', /^\/admin\/console\/groups\/choices$/, () => ({ tenant: !!demoTenant(), groups: GROUPS.map((g) => g.name), people: ['alice@example.com', 'bob@example.com'],
+    users: [{ subject: 'alice@example.com', email: 'alice@example.com', name: 'Alice Perera' }, { subject: 'bob@example.com', email: 'bob@example.com', name: 'Bob Silva' }],
+    agents: ['claude', 'dev-assistant', 'support-bot'] })],
+  ['GET', /^\/admin\/console\/groups\/([^/]+)$/, (_, m) => GROUPS.find((g) => g.name === decodeURIComponent(m[1])) ?? GROUPS[0]],
   ['GET', /^\/admin\/console\/grants$/, () => ({ grants: ['group:engineering', 'group:finance', 'group:support', 'agent:claude', 'agent:dev-assistant', 'user:alice'].map((grant) => ({ grant, from: 'space' })) })],
   ['POST', /^\/admin\/console\/explain$/, (b) => ({ document_id: b.document_id, results: SPACES.filter((s) => DOCS[s.space_id].some((d) => d.document_id === b.document_id)).map((s) => {
     const ok = canRead(String(b.subject), s.space_id) || ((b.groups as string[]) ?? []).some((g) => s.read.includes(`group:${g}`));
@@ -413,6 +425,12 @@ const ROUTES: [string, RegExp, Handler][] = [
       as: who, ms: 1240, retrieval_ms: 46,
     };
   }],
+];
+
+// Groups an organization made, one inside another
+const GROUPS = [
+  { name: 'engineering', description: 'Builds and runs the platform', users: ['alice@example.com'], agents: ['dev-assistant'], groups: ['oncall'], members: 3, reach: 3, spaces: ['engineering'], parents: [] },
+  { name: 'oncall', description: '', users: ['bob@example.com'], agents: [], groups: [], members: 1, reach: 1, spaces: [], parents: ['engineering'] },
 ];
 
 // A person's own view: the two organizations they created, of the three they may

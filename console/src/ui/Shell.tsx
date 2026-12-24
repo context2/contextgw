@@ -191,10 +191,9 @@ export function InvitationBanner({ onGo }: { onGo: (page: string) => void }) {
   };
   return (
     <Alert variant="light" className="invite-banner" m="md" mb={0}>
-      <Group gap={8} wrap="wrap">
+      <Group gap={12} wrap="wrap">
         <Text size="sm">{first.invited_by ?? first.tenant_name ?? 'Someone'} invited you to {first.name}.</Text>
         <Anchor size="sm" fw={600} component="button" onClick={() => answer('accept')}>Accept</Anchor>
-        <Text size="sm" c="dimmed" aria-hidden="true">{'\u00b7'}</Text>
         <Anchor size="sm" component="button" onClick={() => answer('decline')}>Decline</Anchor>
         <Anchor size="sm" c="dimmed" component="button" onClick={() => goToTab(onGo, 'account', 'organizations')}>All invitations</Anchor>
       </Group>

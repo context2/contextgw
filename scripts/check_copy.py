@@ -18,10 +18,12 @@ TENANT_PAGES = ("pages/Overview.tsx", "pages/Spaces.tsx", "pages/SpaceView.tsx",
                 "pages/SpaceFiles.tsx", "pages/SpaceGuardrails.tsx", "pages/Graph.tsx", "pages/Agents.tsx",
                 "pages/Connect.tsx", "pages/Search.tsx", "pages/Guardrails.tsx", "pages/Access.tsx",
                 "pages/Organizations.tsx", "pages/OrgView.tsx", "pages/Apps.tsx", "pages/Audit.tsx",
-                "pages/Account.tsx",
+                "pages/Account.tsx", "pages/Groups.tsx",
                 "pages/agents/", "pages/spaces/", "pages/guardrails/", "pages/me/", "ui/")  # what a customer can open
 OPERATOR_PAGES = ("ui/moduleDialog.tsx", "ui/moduleActions.tsx", "ui/PluginIcon.tsx",
                   "pages/guardrails/LayerForm.tsx")  # opened only by someone who installs modules or edits settings
+DOT = re.compile(r"\u00b7|\\u00b7|&middot;|&#183;|&#xb7;", re.IGNORECASE)  # the middle dot, in any spelling
+BAR = re.compile(r"\b(Ring)?Progress\b|\bmeter\b|progress-bar|usage-bar")  # usage shows as figures, never a bar
 MAIN = re.compile(r"""(['"`]|>)\s*Main(?: organization)?\s*(['"`]|<)""")  # a 'Main' badge or label
 ATTRIBUTE = re.compile(r"""\b(description|info|hint)(?:=|:\s*)(['"])((?:(?!\2).)*)\2""")
 
@@ -154,17 +156,24 @@ def main() -> int:
     index = (ROOT / "console" / "index.html").read_text(encoding="utf-8")
     if "<title>Context Gateway</title>" not in index:
         problems.append("console/index.html: the title is Context Gateway")
-    for p in [*SRC.rglob("*.ts*"), ROOT / "console" / "index.html"]:  # the sign-in pages and onboarding too
+    texts = [p for p in SRC.rglob("*") if p.suffix in (".ts", ".tsx", ".mjs", ".css", ".html", ".json")]
+    for p in [*texts, ROOT / "console" / "index.html"]:  # the sign-in pages and onboarding too
         for n, row in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             where = f"{p.relative_to(ROOT)}:{n}"
-            if "Context Gateway ·" in row or "Context Gateway &middot;" in row:
-                problems.append(f"{where}: the product name stands alone, never `Context Gateway ·`")
+            if DOT.search(row):
+                problems.append(f"{where}: no middle dot as a separator; use a comma, a gap or a new line")
             if row.lstrip().startswith(("//", "/*", "*")):
                 continue
+            if BAR.search(row):
+                problems.append(f"{where}: no progress bar or meter; show usage with the Stat component")
             if re.search(r"\bworkspaces?\b", row, re.IGNORECASE):
                 problems.append(f"{where}: say organization, not workspace; the account is never one")
             if MAIN.search(row):
                 problems.append(f"{where}: no organization is the main one; the account is never shown as one")
+    for p in [*(ROOT / "modules" / "extensions").glob("*.py"), *(ROOT / "src").rglob("*.py")]:  # mail and errors
+        for n, row in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if DOT.search(row):
+                problems.append(f"{p.relative_to(ROOT)}:{n}: no middle dot as a separator")
     for problem in problems:
         print(problem)
     print(f"{checked} empty states, {len(problems)} problems")

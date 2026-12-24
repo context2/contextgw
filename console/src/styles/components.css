@@ -343,3 +343,21 @@
 .started-step { display: flex; align-items: center; gap: 10px; }
 .started-step svg { flex-shrink: 0; color: rgb(var(--tone)); }
 .started-dot { width: 18px; height: 18px; flex-shrink: 0; border: 1.5px dashed var(--app-muted); border-radius: 50%; }
+
+/* Usage as figures, never bars: label, the amount large, its limit quiet */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1px solid var(--mantine-color-default-border); border-radius: 8px; overflow: hidden; }
+.stat-grid > .stat { padding: 14px 16px; box-shadow: -1px 0 0 var(--mantine-color-default-border), 0 -1px 0 var(--mantine-color-default-border); }
+@media (min-width: 1100px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
+.stat-label { font-size: 12px; line-height: 16px; color: var(--mantine-color-dimmed); }
+.stat-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+.stat-value { font-size: 22px; line-height: 28px; font-weight: 600; }
+.stat-of { font-size: 13px; color: var(--mantine-color-dimmed); }
+.stat-note { font-size: 12px; }
+.stat-value[data-tone='warning'], .stat-note[data-tone='warning'] { color: var(--mantine-color-yellow-8); }
+.stat-value[data-tone='danger'], .stat-note[data-tone='danger'] { color: var(--mantine-color-red-7); }
+[data-mantine-color-scheme='dark'] :is(.stat-value, .stat-note)[data-tone='warning'] { color: var(--mantine-color-yellow-4); }
+[data-mantine-color-scheme='dark'] :is(.stat-value, .stat-note)[data-tone='danger'] { color: var(--mantine-color-red-4); }
+.stat-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--mantine-color-default-border); }
+.stat-row:last-child { border-bottom: 0; }
+.stat-row .stat-value { font-size: 15px; line-height: 20px; }

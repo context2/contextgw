@@ -3,7 +3,8 @@ import { Anchor, Group, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Too
 import { ArrowDown, ArrowUp } from '../icons';
 import { useMemo, useState } from 'react';
 import { type AuditRecord, session, useApi, useLive } from '../api';
-import { ErrorBlock, Page, Panel, Quiet, Summary, TimeAgo, useGo } from '../ui';
+import { ErrorBlock, Page, Panel, Quiet, Section, Summary, TimeAgo, useGo } from '../ui';
+import { PlanUsage } from '../ui/PlanUsage';
 import { StackedBars } from '../ui/charts';
 import { Orb } from '../ui/Orb';
 import { OUTCOME_TONE, outcome } from '../ui/outcome';
@@ -84,6 +85,11 @@ export default function Overview() {
       }>
       {audit.error && <ErrorBlock error={audit.error} />}
       <GettingStarted records={records} />
+      {session.saas() && session.claims().org && (
+        <Section title="Plan" description="What this organization uses of its plan.">
+          <PlanUsage compact org={session.claims().org ?? undefined} />
+        </Section>
+      )}
       <Summary items={([
         ['Requests', 'Every call to the gateway in this period, including denied ones.', stats?.requests, false, 'audit'],
         ['Denied', 'Calls refused for access or limits.', stats?.denied, true, 'audit'],

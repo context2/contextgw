@@ -21,7 +21,7 @@ export const ROLE: Record<string, string> = { admin: 'Admin', developer: 'Develo
 
 /** One compact line of what an organization holds. */
 export const usageLine = (o: Org) => [`${o.spaces} ${o.spaces === 1 ? 'space' : 'spaces'}`,
-  ...(o.document_count !== undefined ? [`${o.document_count.toLocaleString()} docs`] : [])].join(' \u00b7 ');
+  ...(o.document_count !== undefined ? [`${o.document_count.toLocaleString()} docs`] : [])].join(', ');
 
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const ORGS_PATH = '/admin/console/orgs';

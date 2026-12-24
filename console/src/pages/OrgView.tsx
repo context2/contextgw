@@ -1,10 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One organization: what it holds against its plan, its people, and its settings, where it is suspended or deleted.
-import { Anchor, Badge, Button, Card, Group, Progress, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import { ExternalLink, Lock, Play, Trash, UserPlus } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
+import { Stat, StatGrid } from '../ui/Stat';
+import { PlanUsage } from '../ui/PlanUsage';
 import { IdChip } from '../ui/IdChip';
 import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
@@ -32,20 +34,11 @@ const TABS: TabItem[] = [
 ];
 const BILLING: Record<string, string> = { active: 'Active', trialing: 'Trial', past_due: 'Payment due', canceled: 'Canceled', unpaid: 'Unpaid', none: 'No subscription' };
 
-function Gauge({ label, used, cap }: { label: string; used: number; cap?: number }) {
-  const pct = cap ? Math.min(100, (used / cap) * 100) : 0;
-  return (
-    <Card padding="md">
-      <Text size="xs" c="dimmed">{label}</Text>
-      <Text size="lg" fw={600} className="tabular">{used.toLocaleString()}{cap !== undefined && <Text span size="sm" c="dimmed"> of {cap.toLocaleString()}</Text>}</Text>
-      {cap !== undefined && <Progress value={pct} size="sm" mt={6} color={pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue'} aria-label={`${label}: ${used} of ${cap}`} />}
-    </Card>
-  );
-}
-
 export default function OrgView({ id }: { id: string }) {
   const detail = useApi<Detail>(`${ORGS_PATH}/${encodeURIComponent(id)}`);
-  const [tab, setTab] = useTab(TABS);
+  const mine = session.saas() && id === session.claims().org;  // the plan and usage shown are the caller's own
+  const tabs = mine ? [TABS[0], { value: 'usage', label: 'Plan and usage' }, ...TABS.slice(1)] : TABS;
+  const [tab, setTab] = useTab(tabs);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const go = useGo();
   const d = detail.data;
@@ -77,7 +70,7 @@ export default function OrgView({ id }: { id: string }) {
   return (
     <Page title={d?.name ?? ''} description={d ? usageLine({ ...d, children: [] }) : undefined} crumbs={[{ label: 'Organizations', to: ['orgs'] }, { label: d?.name ?? '' }]}
       actions={actions || undefined}
-      tabs={<PageTabs id="org" tabs={TABS} value={tab} onChange={setTab} />}>
+      tabs={<PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />}>
       <TabPanel id="org" value={tab}>
         {detail.error ? <ErrorBlock error={detail.error} onRetry={detail.reload} /> : !d ? <Loading /> : tab === 'overview' ? (
           <>
@@ -85,9 +78,9 @@ export default function OrgView({ id }: { id: string }) {
               <IdChip value={d.org_id} label="handle" />
               <StatusBadge tone={d.status === 'active' ? 'success' : 'warning'} upper>{d.status}</StatusBadge>
             </Group>
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
-              {GAUGES.map(([key, label, used]) => <Gauge key={key} label={label} used={used(d)} cap={d.limits[key]} />)}
-            </SimpleGrid>
+            <StatGrid>
+              {GAUGES.map(([key, label, used]) => <Stat key={key} label={label} used={used(d)} cap={d.limits[key]} unlimited={!d.limits[key]} />)}
+            </StatGrid>
             <Section title="Plan" description="What this organization may use.">
               <Card padding="md">
                 <Group justify="space-between" wrap="wrap">
@@ -109,6 +102,8 @@ export default function OrgView({ id }: { id: string }) {
               </Section>
             )}
           </>
+        ) : tab === 'usage' ? (
+          <Section title="Plan and usage" description="What this organization may use, and uses."><PlanUsage /></Section>
         ) : tab === 'members' ? <Members org={d} /> : <OrgSettings org={d} onSaved={detail.reload} />}
       </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

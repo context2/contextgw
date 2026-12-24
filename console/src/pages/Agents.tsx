@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Anchor, Badge, Button, Group, Progress, RingProgress, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Anchor, Badge, Button, Group, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { Pin, PinOff, Trash } from '../icons';
 import { useState } from 'react';
 import { api, session, useApi, useLive } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo, useListing } from '../ui';
 import { Orb } from '../ui/Orb';
+import { Stat, StatRow } from '../ui/Stat';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { RowMenu } from '../ui/RowMenu';
 import { Permissions } from '../ui/status';
@@ -51,17 +52,9 @@ function AgentList() {
       render: (a) => {
         const q = a.usage.tokens_per_day;
         if (!q) return <Text size="sm" c="dimmed">No quota</Text>;
-        const used = usedOf(a);
-        const pct = Math.min(100, (used / q) * 100);
         return (
           <Tooltip label={a.usage.resets_at ? `Resets ${new Date(a.usage.resets_at * 1000).toLocaleTimeString()}` : ''} disabled={!a.usage.resets_at}>
-            <div>
-              <Group justify="space-between" mb={4}>
-                <Text size="xs" className="tabular">{used.toLocaleString()} / {q.toLocaleString()}</Text>
-                <Text size="xs" c="dimmed">{Math.round(pct)}%</Text>
-              </Group>
-              <Progress value={pct} size="sm" color={pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue'} />
-            </div>
+            <div><StatRow label="Used" used={usedOf(a)} cap={q} /></div>
           </Tooltip>
         );
       },
@@ -81,7 +74,7 @@ function AgentList() {
     <Page title="Agents" description="Your agents and what they remember.">
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       <Summary items={[
-        { label: 'Agents', info: 'Agents that have called this gateway.', value: figure(agents.length) },
+        { label: 'Agents', info: session.saas() ? 'Agents registered in this organization.' : 'Agents that have called this gateway.', value: figure(agents.length) },
         { label: 'Memories', info: 'Memories held across all agents.', value: figure(agents.reduce((n, a) => n + memories(a), 0)) },
         { label: 'Users remembered', info: 'Users that agents hold memories for.', value: figure(users.size) },
       ]} />
@@ -103,7 +96,6 @@ function AgentList() {
             <div className="cards">
               {list.filtered.map((a) => {
                 const q = a.usage.tokens_per_day;
-                const pct = q ? Math.min(100, (usedOf(a) / q) * 100) : 0;
                 return (
                   <article key={a.agent} className="card beam">
                     <UnstyledButton className="card-body" onClick={() => open(a.agent)}>
@@ -111,13 +103,9 @@ function AgentList() {
                         <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
                           <Orb name={a.agent} size={44} />
                           <Text fw={600} truncate>{a.agent}</Text>
-                          
                           {a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}
                         </Group>
-                        {!!q && (
-                          <RingProgress size={52} thickness={5} sections={[{ value: pct, color: pct >= 100 ? 'red' : pct >= 80 ? 'yellow' : 'blue' }]}
-                            label={<Text size="10px" ta="center">{Math.round(pct)}%</Text>} />
-                        )}
+                        {!!q && <Stat label="Tokens today" used={usedOf(a)} cap={q} />}
                       </Group>
                       <Permissions value={a.permissions} unknown="Permissions issued elsewhere" />
                       <Group gap={24}>
@@ -166,7 +154,7 @@ function AgentView({ id }: { id: string }) {
           onClick={() => askForget({ agent: id }, `every memory ${id} holds`)}>Forget all memories</Button>
       )}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
-      {data && !agent ? <ErrorBlock error={`No agent named ${id} has called this gateway.`} /> : (
+      {data && !agent ? <ErrorBlock error={session.saas() ? `No agent named ${id} here.` : `No agent named ${id} has called this gateway.`} /> : (
         <>
           {tab === 'overview' && (
             <>
