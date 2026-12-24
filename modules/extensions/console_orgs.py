@@ -199,6 +199,9 @@ def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     if req.org_id == ctx.tenancy.org_of(p) and not own:
         raise ContextgwError("invalid_request", "you cannot delete the organization you are signed in to")
     ctx.tenancy.remove(req.org_id, sum(s.org == req.org_id for s in ctx.cfg.spaces.values()))
+    from contextgw.tenancy.control import skills_of  # imported late: it needs the API schemas
+
+    skills_of(ctx, "purge_org", req.org_id)
     return {"org_id": req.org_id, "deleted": True}  # deleting the last one sends the person back to onboarding
 
 
