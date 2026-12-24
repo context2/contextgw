@@ -7,9 +7,8 @@ import httpx
 import pytest
 
 from contextgw.core.model import ContextgwError
-from contextgw.extensions import skill_policy, skills
+from contextgw.extensions import skill_policy, skills, skills_store
 from contextgw.extensions import skills_intelligence as si
-from contextgw.extensions import skills_store
 from contextgw.tenancy.control import plan_checked
 
 from ..test_tenancy.conftest import ACME, ACME_ADMIN, GLOBEX_ADMIN, customers
