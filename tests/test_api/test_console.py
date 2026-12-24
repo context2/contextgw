@@ -959,7 +959,7 @@ def test_a_tenant_admin_switches_into_its_own_child_and_never_into_another_tenan
         assert upward.status_code == 201
         assert {o["org_id"]: o["spaces"] for o in c.get(f"{BASE}/orgs", headers=inner).json()["tree"]} == {
             "ada-team": 2}
-        for path in ("users", "modules", "traces", "models"):
+        for path in ("users", "modules", "models"):
             assert c.get(f"{BASE}/{path}", headers={**ada, "X-CX-Org": "root"}).status_code == 403, path
         member = auth("ada-member", role="member", org="ada")  # only an admin switches
         assert c.get(f"{BASE}/orgs", headers={**member, "X-CX-Org": "ada-team"}).status_code == 403

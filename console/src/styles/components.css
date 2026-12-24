@@ -428,3 +428,18 @@
 }
 .hs-dot[data-done] { background: var(--app-muted); }
 .hs-dot[aria-current][data-done] { background: var(--mantine-color-anchor); }
+
+/* Trace timeline: a label, a thin segment on its own time scale, and its duration */
+.wf-row { display: grid; grid-template-columns: minmax(150px, 28%) minmax(0, 1fr) 84px; gap: 12px; align-items: center; width: 100%;
+  padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; }
+button.wf-row { cursor: pointer; }
+button.wf-row:hover, button.wf-row[aria-pressed="true"] { background: var(--mantine-color-default-hover); }
+.wf-track { position: relative; display: block; min-width: 0; }
+.wf-axis { padding-bottom: 6px; }
+.wf-axis .wf-track { height: 16px; }
+.wf-tick { position: absolute; top: 0; font-size: 11px; color: var(--app-muted); transform: translateX(-50%); white-space: nowrap; }
+.wf-tick:first-child { transform: none; }
+.wf-tick:last-child { transform: translateX(-100%); }
+.wf-base { stroke: var(--app-border); stroke-width: 1; }
+.wf-seg { fill: var(--mantine-color-blue-6); }
+.wf-seg.wf-error { fill: var(--mantine-color-red-6); }

@@ -143,6 +143,7 @@ def operation(schema: type[BaseModel], audit: bool = True):
                 decided = DECISIONS.set([])
                 try:
                     p = self.tenancy.visible(p)  # never a hidden root: its tenant's first organization
+                    telemetry.tag(org=p.org or self.cfg.default_org)  # the trace belongs to this organization
                     if not permits(p, fn.__name__):
                         raise ContextgwError("forbidden", "the token's scope does not allow this operation")
                     self.tenancy.admit(p, fn.__name__, limited)
