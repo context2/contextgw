@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import type { IconType } from 'react-icons';
 import { SiClaude, SiCursor, SiModelcontextprotocol } from 'react-icons/si';
-import { TbApi, TbBrandVscode, TbKeyOff, TbTerminal2 } from 'react-icons/tb';
+import { TbApi, TbBrandVscode, TbTerminal2 } from 'react-icons/tb';
 
 export const SIGN_IN = 'signin';  // the option that needs no key
 export interface Client {
@@ -24,8 +24,6 @@ export const APPS: App[] = [
 export const CLIENTS: Client[] = [
   { id: 'mcp', name: 'MCP', text: 'Any app that speaks MCP', icon: SiModelcontextprotocol, keyless: false, suggest: 'mcp-agent',
     steps: ['Open the MCP settings of your app', 'Add an HTTP server with this address', 'Add the Authorization header'] },
-  { id: 'claude', name: 'Claude', text: 'Web and desktop apps', icon: SiClaude, keyless: false, suggest: 'claude',
-    steps: ['Open Settings, Connectors', 'Add custom connector, paste the address', 'Add the key as a header'] },
   { id: 'claude-code', name: 'Claude Code', text: 'Command line coding agent', icon: TbTerminal2, keyless: false, suggest: 'claude-code',
     steps: ['Open a terminal', 'Paste the command and press Enter', 'Run /mcp to see it listed'] },
   { id: 'cursor', name: 'Cursor', text: 'AI code editor', icon: SiCursor, keyless: false, suggest: 'cursor',
@@ -34,7 +32,7 @@ export const CLIENTS: Client[] = [
     steps: ['Choose Add to VS Code', 'Or paste the JSON into mcp.json', 'Start the server from that file'] },
   { id: 'rest', name: 'REST API', text: 'Services, scripts and backends', icon: TbApi, keyless: false, suggest: 'rest-agent',
     steps: ['Copy the command', 'Run it in a terminal', 'Use the same header in your code'] },
-  { id: SIGN_IN, name: 'Sign in without a key', text: 'Apps that ask you to sign in', icon: TbKeyOff, keyless: true, suggest: 'agent',
+  { id: SIGN_IN, name: 'Claude and sign-in apps', text: 'Claude, Cursor and VS Code, no key', icon: SiClaude, keyless: true, suggest: 'agent',
     steps: [] },
 ];
 export const clientById = (id: string | null) => CLIENTS.find((c) => c.id === id);
@@ -58,9 +56,6 @@ export function snippets(client: string, origin: string, token: string): Snippet
     const link = `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: 'contextgw', type: 'http', url: mcp, headers }))}`;
     return [{ label: 'mcp.json', note: 'Paste into .vscode/mcp.json in your project.', code: json('servers', { type: 'http', url: mcp, headers }),
       link: { label: 'Add to VS Code', href: link } }];
-  }
-  if (client === 'claude') {
-    return [{ label: 'Connector', note: 'Use this address, and send the key as a header.', code: `Address  ${mcp}\nHeader   Authorization: Bearer ${token}` }];
   }
   if (client === 'mcp') {
     return [
