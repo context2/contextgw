@@ -20,6 +20,17 @@ def span(name: str, **attributes):
     return _tracer.start_as_current_span(name, attributes={k: v for k, v in attributes.items() if v is not None})
 
 
+def tag(**attributes) -> None:
+    """Add attributes to the current span, for example the organization the request runs in."""
+    trace.get_current_span().set_attributes({k: v for k, v in attributes.items() if v is not None})
+
+
+def root_of(members: list[dict]) -> dict:
+    """The span of a trace that has no parent in it; an empty one when there are no spans."""
+    ids = {m["span_id"] for m in members}
+    return next((m for m in members if m["parent_id"] not in ids), members[0] if members else {"attributes": {}})
+
+
 def ids() -> dict:
     """The current span's W3C trace and span ids, in hex; none outside a trace."""
     context = trace.get_current_span().get_span_context()

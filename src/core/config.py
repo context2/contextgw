@@ -109,7 +109,7 @@ TENANCY_DAILY = {"searches_per_day": "searches", "intelligence_calls_per_day": "
 TENANCY_COLLECTIONS = ("ORGS", "USAGE", "CONTROL")  # TENANCY_*: organizations, daily counters, the connection
 TENANCY_PLATFORM_ONLY = frozenset({  # what spans every organization, so an organization-bound token lacks it
     "models:edit", "runtime:edit", "modules:manage", "settings:view", "guardrails:edit", "users:view", "users:manage",
-    "quality:view", "traces:view", "events:view"})
+    "quality:view", "events:view"})
 TENANCY_CONTROL_SCOPE = "control"  # the claim a control plane's token must carry in `scope`
 
 

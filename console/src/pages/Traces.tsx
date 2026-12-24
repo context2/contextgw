@@ -1,9 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { Button, Group, SegmentedControl, Text } from '@mantine/core';
 import { Fragment, useState } from 'react';
+
+import { stamp } from '../ui/stamp';
 
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, useGo, useListing } from '../ui';
+import { Loading } from '../ui/Loading';
 import { Filter } from '../ui/Filter';
 import { IdChip } from '../ui/IdChip';
 import { Orb } from '../ui/Orb';
@@ -32,7 +35,10 @@ interface Span {
 
 const label = (name: string) => name.replace(/^contextgw\./, '');
 const ms = (value: number) => (value < 1 ? `${value.toFixed(2)} ms` : value < 1000 ? `${value.toFixed(1)} ms` : `${(value / 1000).toFixed(2)} s`);
-const when = (iso: string) => new Date(iso).toLocaleString();
+const when = (iso: string) => stamp(iso, 'local');
+const RANGES = [{ value: '60', label: '1h' }, { value: '1440', label: '24h' }, { value: '10080', label: '7d' }];
+const KEYS: Record<string, string> = { agent: 'Agent', user: 'User', org: 'Organization' };
+const key = (k: string) => KEYS[k] ?? k;
 
 export default function Traces({ id }: { id?: string }) {
   return id ? <Trace id={id} /> : <TraceList />;
@@ -43,38 +49,46 @@ function TraceList() {
   const view = useApi<{ traces: TraceSummary[] }>('/admin/console/traces?limit=1000');
   const [ops, setOps] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<string[]>([]);
+  const [orgs, setOrgs] = useState<string[]>([]);
+  const [range, setRange] = useState('1440');
   const all = view.data?.traces ?? [];
-  const chosen = all.filter((t) => (ops.length === 0 || ops.includes(label(t.name)))
-    && (outcome.length === 0 || outcome.includes(t.error ? 'Error' : 'Ok')));
+  const from = Date.now() - Number(range) * 60_000;
+  const chosen = all.filter((t) => new Date(t.start).getTime() >= from && (ops.length === 0 || ops.includes(label(t.name)))
+    && (outcome.length === 0 || outcome.includes(t.error ? 'Error' : 'OK'))
+    && (orgs.length === 0 || orgs.includes(String(t.attributes.org ?? ''))));
   const list = useListing(chosen, {
-    search: (t) => [t.trace_id, t.name, String(t.attributes.agent ?? ''), String(t.attributes.user ?? ''), String(t.attributes.request_id ?? '')],
-    sorts: { when: (t) => t.start, duration: (t) => t.duration_ms },
+    search: (t) => [t.name, String(t.attributes.agent ?? ''), String(t.attributes.user ?? ''), String(t.attributes.org ?? '')],
+    sorts: { when: (t) => t.start, duration: (t) => t.duration_ms, spans: (t) => t.spans },
     sort: ['when', 'desc'],
     pageSize: 25,
   });
+  const organizations = [...new Set(all.map((t) => String(t.attributes.org ?? '')).filter(Boolean))].sort();
   const columns: Column<TraceSummary>[] = [
-    { key: 'when', title: 'Time', sortable: true, render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
-    { key: 'status', title: 'Status', render: (t) => <StatusBadge upper tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'Ok'}</StatusBadge> },
-    { key: 'op', title: 'Operation', render: (t) => <span className="mono">{label(t.name)}</span> },
+    { key: 'when', title: 'Time', sortable: true, width: '20%', render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
+    { key: 'op', title: 'Operation', width: '24%', render: (t) => <Text size="sm">{label(t.name)}</Text> },
     {
-      key: 'agent', title: 'Agent',
+      key: 'agent', title: 'Agent', width: '22%',
       render: (t) => (t.attributes.agent
         ? <Group gap={8} wrap="nowrap"><Orb name={String(t.attributes.agent)} size={22} /><Text size="sm">{String(t.attributes.agent)}</Text></Group>
         : <Text size="sm" c="dimmed">System</Text>),
     },
-    { key: 'spans', title: 'Spans', align: 'right', render: (t) => t.spans },
-    { key: 'duration', title: 'Duration', sortable: true, align: 'right', render: (t) => <span className="mono">{ms(t.duration_ms)}</span> },
+    { key: 'status', title: 'Status', width: '12%', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'OK'}</StatusBadge> },
+    { key: 'duration', title: 'Duration (ms)', sortable: true, align: 'right', width: '12%', render: (t) => <span className="mono">{t.duration_ms.toFixed(t.duration_ms < 10 ? 2 : 1)}</span> },
+    { key: 'spans', title: 'Spans', sortable: true, align: 'right', width: '10%', render: (t) => t.spans },
   ];
   return (
-    <Page title="Traces" description="Recent requests this gateway handled, span by span.">
+    <Page title="Traces" description="What happened inside each request.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search operations, agents, IDs"
+        search={list.search} onSearch={list.setSearch} placeholder="Search operations and agents"
+        onClear={() => { setOps([]); setOutcome([]); setOrgs([]); setRange('10080'); }}
         empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear as agents call.',
           action: <Button variant="default" onClick={() => go('search')}>Open Playground</Button> }}
         toolbar={
           <>
             <Filter label="Operation" options={[...new Set(all.map((t) => label(t.name)))].sort()} value={ops} onChange={(v) => { setOps(v); list.setPage(1); }} />
-            <Filter label="Status" options={['Ok', 'Error']} value={outcome} onChange={(v) => { setOutcome(v); list.setPage(1); }} />
+            <Filter label="Status" options={['OK', 'Error']} value={outcome} onChange={(v) => { setOutcome(v); list.setPage(1); }} />
+            {organizations.length > 1 && <Filter label="Organization" options={organizations} value={orgs} onChange={(v) => { setOrgs(v); list.setPage(1); }} />}
+            <SegmentedControl size="xs" aria-label="Time range" data={RANGES} value={range} onChange={(v) => { setRange(v); list.setPage(1); }} />
           </>
         }>
         <DataTable label="Traces" columns={columns} rows={chosen} listing={list} rowKey={(t) => t.trace_id} onRowClick={(t) => go('traces', t.trace_id)} />
@@ -100,39 +114,47 @@ function Trace({ id }: { id: string }) {
   const total = Math.max(0.001, ...spans.map((s) => s.offset_ms + s.duration_ms));
   const root = spans[0];
   const selected = spans.find((s) => s.span_id === picked) ?? root;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
   return (
-    <Page title={root ? label(root.name) : 'Trace'} crumbs={[{ label: 'Traces', to: ['traces'] }, { label: id.slice(0, 12) }]}
+    <Page title={root ? label(root.name) : 'Trace'} crumbs={[{ label: 'Traces', to: ['traces'] }, { label: root ? when(root.start) : 'Trace' }]}
       description={root && <>{when(root.start)}, {ms(total)}, {spans.length} spans</>}
-      actions={<IdChip value={id} label="trace ID" />}>
+      actions={root && <IdChip value={id} label="trace ID" />}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
+      {view.loading && !view.data && <Loading compact />}
       {root && (
-        <Section title="Spans" description="Each step of the request, in time.">
-          <div style={{ overflowX: 'auto' }}><div role="list" aria-label="Spans" style={{ minWidth: 440 }}>
-            {spans.map((s) => (
-              <div key={s.span_id} role="listitem">
-              <UnstyledButton onClick={() => setPicked(s.span_id)} aria-pressed={selected?.span_id === s.span_id}
-                style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 30%) 1fr 80px', gap: 12, alignItems: 'center', width: '100%',
-                  padding: '6px 8px', borderRadius: 6, background: selected?.span_id === s.span_id ? 'var(--mantine-color-default-hover)' : undefined }}>
-                <Text size="sm" className="mono" truncate style={{ paddingLeft: depth(s) * 14 }}>{label(s.name)}</Text>
-                <Tooltip label={`${ms(s.duration_ms)} at +${ms(s.offset_ms)}`}>
-                  <div style={{ position: 'relative', height: 10, background: 'var(--mantine-color-default-border)', borderRadius: 3 }}>
-                    <div style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 3, minWidth: 2,
-                      left: `${(s.offset_ms / total) * 100}%`, width: `${(s.duration_ms / total) * 100}%`,
-                      background: s.error ? 'var(--mantine-color-red-6)' : 'var(--mantine-color-blue-6)' }} />
-                  </div>
-                </Tooltip>
-                <Text size="xs" c="dimmed" ta="right" className="mono">{ms(s.duration_ms)}</Text>
-              </UnstyledButton>
-              </div>
-            ))}
+        <Section title="Timeline" description="Each step of the request, in time.">
+          <div style={{ overflowX: 'auto' }}><div role="list" aria-label="Spans" style={{ minWidth: 520 }}>
+            <div className="wf-row wf-axis" aria-hidden="true">
+              <span />
+              <div className="wf-track">{ticks.map((t) => <span key={t} className="wf-tick" style={{ left: `${t * 100}%` }}>{ms(total * t)}</span>)}</div>
+              <span />
+            </div>
+            {spans.map((s) => {
+              const left = (s.offset_ms / total) * 100;
+              const width = Math.max((s.duration_ms / total) * 100, 0.6);
+              return (
+                <div key={s.span_id} role="listitem">
+                  <button type="button" className="wf-row" onClick={() => setPicked(s.span_id)} aria-pressed={selected?.span_id === s.span_id}>
+                    <Text size="sm" truncate style={{ paddingLeft: depth(s) * 14 }}>{label(s.name)}</Text>
+                    <svg className="wf-track" role="img" height="18" width="100%" aria-label={`${label(s.name)} starts at ${ms(s.offset_ms)} and lasts ${ms(s.duration_ms)}${s.error ? ', with an error' : ''}`}>
+                      <line className="wf-base" x1="0" x2="100%" y1="9" y2="9" />
+                      <svg x={`${Math.min(left, 100 - width)}%`} width={`${width}%`} height="18" overflow="visible">
+                        <rect className={s.error ? 'wf-seg wf-error' : 'wf-seg'} x="0" y="6" width="100%" height="6" rx="2" />
+                      </svg>
+                    </svg>
+                    <Text size="xs" c="dimmed" ta="right" className="mono">{ms(s.duration_ms)}</Text>
+                  </button>
+                </div>
+              );
+            })}
           </div></div>
         </Section>
       )}
       {selected && (
-        <Section title={label(selected.name)} description={selected.error ? 'This span ended in an error.' : `Started ${when(selected.start)}`}>
+        <Section title={label(selected.name)} description={selected.error ? 'This step ended in an error.' : 'This step finished normally.'}>
           <dl className="kv">
-            {[['Span ID', selected.span_id], ['Parent', selected.parent_id ?? 'Root span'], ['Duration', ms(selected.duration_ms)],
-              ...Object.entries(selected.attributes).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : String(v)])]
+            {[['Status', selected.error ? 'Error' : 'OK'], ['Starts at', `+${ms(selected.offset_ms)}`], ['Duration', ms(selected.duration_ms)],
+              ...Object.entries(selected.attributes).map(([k, v]) => [key(k), typeof v === 'object' ? JSON.stringify(v) : String(v)])]
               .map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd className="mono">{v}</dd></Fragment>)}
           </dl>
         </Section>
