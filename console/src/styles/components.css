@@ -421,3 +421,31 @@
 .summary-row[data-cols] .summary-label { align-items: flex-start; }
 .summary-row[data-cols] .summary-value { margin-top: auto; }
 .hero-tile { min-height: 64px; }
+.hero-tile-label { flex: 1; white-space: nowrap; }
+.hero-tile-done { flex: none; }
+
+/* The slider hero: steps side by side in a clipped track; only the open one can be reached */
+.hs { position: relative; overflow: hidden; border: 1px solid var(--app-border); border-radius: var(--radius-card, 12px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mantine-color-anchor) 9%, var(--app-surface)), var(--app-surface) 70%); }
+.hs-track { display: flex; transition: transform 320ms ease; }
+@media (prefers-reduced-motion: reduce) { .hs-track { transition: none; } }
+.hs-slide { flex: 0 0 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; align-items: center; padding: 32px 40px 60px; }
+.hs-main { min-width: 0; }
+.hs-main h2 { margin: 12px 0 8px; font-size: 26px; font-weight: 500; letter-spacing: -0.02em; color: var(--app-title); overflow-wrap: anywhere; }
+.hs-main p { margin: 0 0 22px; max-width: 46ch; font-size: 14px; color: var(--app-muted); }
+.hs-art { display: grid; place-items: center; }
+.hs-art > span { display: grid; place-items: center; width: 168px; height: 168px; border: 1px solid var(--app-border); border-radius: 36px; color: var(--mantine-color-anchor);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--mantine-color-anchor) 18%, var(--app-surface)), var(--app-surface) 75%); }
+.hs-controls { position: absolute; left: 40px; bottom: 18px; display: flex; align-items: center; gap: 10px; }
+.hs-dots { display: flex; gap: 8px; }
+.hs-dot { width: 10px; height: 10px; padding: 0; border: 1px solid var(--app-muted); border-radius: 50%; background: transparent; cursor: pointer; }
+.hs-dot[aria-current] { background: var(--mantine-color-anchor); border-color: var(--mantine-color-anchor); }
+@media (max-width: 760px) {
+  .hs-slide { grid-template-columns: minmax(0, 1fr); padding: 24px 20px 60px; }
+  .hs-art { display: none; }
+  .hs-controls { left: 20px; }
+  .hs-main h2 { font-size: 22px; }
+}
+.hero-tile-label { overflow: hidden; text-overflow: ellipsis; }
+.hs-dot[data-done] { background: var(--app-muted); }
+.hs-dot[aria-current][data-done] { background: var(--mantine-color-anchor); }
