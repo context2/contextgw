@@ -25,7 +25,7 @@ interface Member { uid: string; email: string | null; name: string | null; role:
 
 const GAUGES: [string, string, (d: Detail) => number][] = [
   ['spaces', 'Spaces', (d) => d.gauges.spaces], ['documents', 'Documents', (d) => d.gauges.documents],
-  ['tokens', 'Tokens', (d) => d.gauges.tokens], ['searches_per_day', 'Searches today', (d) => d.today.searches ?? 0],
+  ['tokens', 'Access tokens', (d) => d.gauges.tokens], ['searches_per_day', 'Searches today', (d) => d.today.searches ?? 0],
 ];
 const TABS: TabItem[] = [
   { value: 'overview', label: 'Overview' }, { value: 'members', label: 'Members' }, { value: 'settings', label: 'Settings' },

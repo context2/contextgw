@@ -12,10 +12,10 @@ from contextgw.services.context import Context, operation
 LIMITS = (  # limit, label, what it counts, what happens at it
     ("spaces", "Spaces", "spaces", "New spaces are blocked until you upgrade."),
     ("documents", "Documents", "documents", "New documents are refused until you upgrade."),
-    ("tokens", "Tokens", "tokens", "New tokens are blocked until you upgrade."),
+    ("tokens", "Access tokens", "tokens", "New tokens are blocked until you upgrade."),
     ("searches_per_day", "Searches today", "searches", "Searches are refused until tomorrow or upgrade."),
     ("requests_per_minute", "Requests per minute", None, "Calls slow down until the minute passes."),
-    ("context_tokens_per_day", "Context tokens today", "context_tokens", "Answers stop until tomorrow or an upgrade."),
+    ("context_tokens_per_day", "Tokens today", "context_tokens", "Answers stop until tomorrow or an upgrade."),
     ("intelligence_calls_per_day", "Intelligence calls today", "intelligence_calls",
      "Intelligence calls are refused until tomorrow."),
 )

@@ -385,10 +385,10 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/console\/usage$/, () => ({ plan: 'Basic', memory: true, intelligence: false, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
     { key: 'spaces', label: 'Spaces', used: 1, limit: 1, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
     { key: 'documents', label: 'Documents', used: 164, limit: 200, at_limit: 'New documents are refused until you upgrade.', daily: false },
-    { key: 'tokens', label: 'Tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },
+    { key: 'tokens', label: 'Access tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },
     { key: 'searches_per_day', label: 'Searches today', used: 172, limit: 200, at_limit: 'Searches are refused until tomorrow or upgrade.', daily: true },
     { key: 'requests_per_minute', label: 'Requests per minute', used: 20, limit: 30, at_limit: 'Calls slow down for the rest of the minute.', daily: false },
-    { key: 'context_tokens_per_day', label: 'Context tokens today', used: 41200, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
+    { key: 'context_tokens_per_day', label: 'Tokens today', used: 41200, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
   ['GET', /^\/admin\/console\/groups$/, () => ({ limit: 50, groups: GROUPS })],
   ['GET', /^\/admin\/console\/groups\/choices$/, () => ({ tenant: !!demoTenant(), groups: GROUPS.map((g) => g.name), people: ['alice@example.com', 'bob@example.com'],
     users: [{ subject: 'alice@example.com', email: 'alice@example.com', name: 'Alice Perera' }, { subject: 'bob@example.com', email: 'bob@example.com', name: 'Bob Silva' }],
