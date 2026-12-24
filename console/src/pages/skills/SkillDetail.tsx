@@ -78,14 +78,14 @@ export default function SkillDetail({ name }: { name: string }) {
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!data ? (!view.error && <Loading />) : (
         <>
-          <Summary columns={6} items={[
+          {(tab === 'overview' || tab === 'security') && <Summary columns={6} items={[
             { label: 'Version', info: 'The version agents receive now.', value: skill?.latest === null ? 'None' : `v${skill?.latest}` },
             { label: 'Size', info: 'What this version takes to store.', value: shown ? sizeLabel(shown.size) : '\u2014' },
             { label: 'Files', info: 'Files in this version.', value: shown?.files.length ?? 0 },
             { label: 'Loads, 7 days', info: 'Times agents loaded it.', value: skill?.loads_7d ?? 0 },
             { label: 'Findings', info: 'Open findings from the last scan.', value: open },
             { label: 'Published', info: 'When this version was published.', value: published ? <span style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{stamp(published, 'local').slice(0, 10)}</span> : '\u2014' },
-          ]} />
+          ]} />}
           <TabPanel id="skill" value={tab}>
             {tab === 'overview' && <SkillOverview data={data} />}
             {tab === 'files' && <SkillFiles data={data} />}
@@ -244,16 +244,16 @@ function UsageTab({ name }: { name: string }) {
   const last = rows.map((r) => r.last_at).sort().pop();
   const columns: Column<(typeof rows)[number]>[] = [
     { key: 'agent', title: 'Agent', render: (r) => <span className="mono">{r.agent}</span> },
-    { key: 'version', title: 'Version', render: (r) => <span className="mono">v{r.version}</span> },
-    { key: 'loads', title: 'Loads', align: 'right', render: (r) => <span className="tabular">{r.loads.toLocaleString()}</span> },
-    { key: 'last', title: 'Last load', render: (r) => <span className="mono">{stamp(r.last_at, 'local')}</span> },
+    { key: 'version', title: 'Version', width: 110, render: (r) => <span className="mono">v{r.version}</span> },
+    { key: 'loads', title: 'Loads', align: 'right', width: 120, render: (r) => <span className="tabular">{r.loads.toLocaleString()}</span> },
+    { key: 'last', title: 'Last load', width: 230, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(r.last_at, 'local')}</span> },
   ];
   return (
     <>
       {rows.length > 0 && <Summary items={[
             { label: 'Loads', info: 'Times agents loaded it.', value: total },
             { label: 'Agents', info: 'Agents that loaded it.', value: agents },
-            { label: 'Last load', info: 'The most recent load.', value: last ? stamp(last, 'local') : 'Never' },
+            { label: 'Last load', info: 'The most recent load.', value: last ? <span style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{stamp(last, 'local')}</span> : 'Never' },
           ]} />}
     <Section title="Usage" description="Loads by agents in the last 30 days.">
       {rows.length === 0 ? (
