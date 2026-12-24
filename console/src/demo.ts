@@ -240,7 +240,44 @@ const usageData = () => ({
 });
 
 type Handler = (body: Record<string, unknown>, match: RegExpMatchArray) => unknown;
+// An organization's own guardrails, as a customer's admin edits them
+const ORG_CATALOG = [
+  { id: 'secrets-redaction', title: 'Secret masking', description: 'Hides keys, tokens and passwords in answers.', locked: true, params: [] },
+  { id: 'pii-redaction', title: 'Personal data masking', description: 'Hides emails, phone numbers and card numbers.', locked: false, params: [{ key: 'kinds', label: 'Data to hide', kind: 'choices', default: ['iban', 'email', 'phone', 'card', 'ssn'], description: 'Pick what counts as personal data.', low: null, high: null, choices: ['iban', 'email', 'phone', 'card', 'ssn'] }] },
+  { id: 'network-pii', title: 'IP address masking', description: 'Hides IP addresses found in answers.', locked: false, params: [] },
+  { id: 'invisible-text', title: 'Hidden text removal', description: 'Removes invisible characters that can hide instructions.', locked: false, params: [] },
+  { id: 'markup-sanitizer', title: 'Hidden markup removal', description: 'Removes scripts, comments and hidden page parts.', locked: false, params: [] },
+  { id: 'exfiltration-links', title: 'Link safety', description: 'Removes images and links that could leak data.', locked: false, params: [{ key: 'allow_hosts', label: 'Trusted sites', kind: 'list', default: [], description: 'Links to these sites always stay.', low: null, high: 50, choices: [] }] },
+  { id: 'prompt-injection-scan', title: 'Prompt injection check', description: 'Flags text that tries to give agents orders.', locked: false, params: [] },
+  { id: 'denylist', title: 'Blocked terms', description: 'Hides the words and phrases you list.', locked: false, params: [{ key: 'terms', label: 'Terms', kind: 'list', default: [], description: 'Each term is hidden wherever it appears.', low: null, high: 200, choices: [] }] },
+  { id: 'length-limit', title: 'Length limit', description: 'Cuts each result to a maximum length.', locked: false, params: [{ key: 'max_characters', label: 'Most characters', kind: 'number', default: 4000, description: 'Longer results are cut here.', low: 100, high: 100000, choices: [] }] },
+];
+const ORG_DEFAULT_CHAIN = () => ORG_CATALOG.map((c) => ({ id: c.id, on: state.chain.includes(c.id), params: Object.fromEntries(c.params.map((p) => [p.key, p.default])) }));
+const orgGuardrails = { limits: {} as Record<string, unknown>, agents: {} as Record<string, unknown>, chain: null as unknown[] | null };
+const orgView = () => ({
+  enabled: true, org_id: 'ada-labs', can_edit: true, plan: 'Standard',
+  limits: { requests_per_minute: null, agent_requests_per_minute: null, agent_tokens_per_day: null, tokens_per_response: null, searches_per_day: null, ...orgGuardrails.limits },
+  ceilings: { requests_per_minute: 120, agent_requests_per_minute: 120, agent_tokens_per_day: 500000, tokens_per_response: 500000, searches_per_day: 5000 },
+  agents: orgGuardrails.agents, agent_choices: ['claude', 'support-bot'], chain: orgGuardrails.chain ?? ORG_DEFAULT_CHAIN(),
+  custom: { limits: Object.keys(orgGuardrails.limits).length > 0, chain: orgGuardrails.chain !== null },
+  catalog: ORG_CATALOG, platform_checks: false, updated_at: null,
+});
+
 const ROUTES: [string, RegExp, Handler][] = [
+  ['GET', /^\/admin\/console\/guardrails\/org$/, () => orgView()],
+  ['PUT', /^\/admin\/console\/guardrails\/org\/limits$/, (b) => {
+    const { agents, ...limits } = b as { agents?: Record<string, unknown> } & Record<string, unknown>;
+    orgGuardrails.limits = Object.fromEntries(Object.entries(limits).filter(([, v]) => v != null));
+    orgGuardrails.agents = agents ?? {};
+    return orgView();
+  }],
+  ['PUT', /^\/admin\/console\/guardrails\/org\/chain$/, (b) => { orgGuardrails.chain = (b as { chain: unknown[] }).chain; return orgView(); }],
+  ['POST', /^\/admin\/console\/guardrails\/org\/reset$/, (b) => {
+    const part = (b as { part?: string }).part ?? 'all';
+    if (part !== 'chain') { orgGuardrails.limits = {}; orgGuardrails.agents = {}; }
+    if (part !== 'limits') orgGuardrails.chain = null;
+    return orgView();
+  }],
   ['GET', /^\/health$/, () => ({ status: 'ok', version: '0.2.7', components: { store: 'ok', vectors: 'ok', embedder: 'onnx', reranker: 'onnx', policy: 'grants' } })],
   ['GET', /^\/capabilities$/, () => ({ search: { modes: ['hybrid', 'vector', 'keyword'] } })],
   ['GET', /^\/admin\/status$/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name, description: s.description, document_count: DOCS[s.space_id].length, last_updated: iso(2 * H), last_sync: { synced_at: iso(12 * 60_000) } })), memories: MEMORIES.map((m) => ({ owner: [m.agent, m.user], count: 1 })) })],

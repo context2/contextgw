@@ -10,9 +10,25 @@ import { CONTENT_DESCRIPTION, LAYER_ICONS, settingLabel } from './guardrails/sha
 import { displayName } from '../ui/names';
 import ManageGuardrails from './guardrails/Manage';
 import { LayerForm } from './guardrails/LayerForm';
+import { ORG_PATH, type OrgGuardrails } from './guardrails/org';
+import { OrgOverview } from './guardrails/OrgOverview';
+import { OrgLimits } from './guardrails/OrgLimits';
+import { OrgChain } from './guardrails/OrgChain';
 
 export default function Guardrails({ id }: { id?: string }) {
+  if (session.saas()) return <ForOrganization id={id} />;
   return id === 'manage' || id === 'add' ? <ManageGuardrails /> : <Overview id={id} />;
+}
+
+// A customer's organization sets its own limits and chain; a gateway without organizations keeps the pages below
+function ForOrganization({ id }: { id?: string }) {
+  const view = useApi<OrgGuardrails>(ORG_PATH);
+  if (view.error) return <Page title="Guardrails"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="Guardrails"><Loading /></Page>;
+  if (!view.data.enabled) return id === 'manage' || id === 'add' ? <ManageGuardrails /> : <Overview id={id} />;
+  if (id === 'limits') return <OrgLimits data={view.data} onSaved={view.reload} />;
+  if (id === 'chain') return <OrgChain data={view.data} onSaved={view.reload} />;
+  return <OrgOverview data={view.data} />;
 }
 
 function Overview({ id }: { id?: string }) {

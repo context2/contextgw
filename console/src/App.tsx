@@ -134,9 +134,13 @@ function useMediaQuery(query: string) {
   return match;
 }
 
+// A customer's members read its guardrails, though only its admins change them
+const hosted = () => !!session.tenant() || session.memberships().length > 0;
+
 function Console() {
   const small = useMediaQuery('(max-width:900px)');
-  const pages = useMemo(() => PAGES.filter((p) => session.can(p.needs) && !(p.unless && session.can(p.unless))
+  const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (p.id === 'guardrails' && hosted()))
+    && !(p.unless && session.can(p.unless))
     && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
   const [route, setRoute] = useState<Route>(() => readRoute(pages));
   const byLink = useRef(false);

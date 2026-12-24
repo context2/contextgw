@@ -37,7 +37,8 @@
     {
       "files": [
         "src/ui/charts.tsx",
-        "src/pages/guardrails/ContentChain.tsx"
+        "src/pages/guardrails/ContentChain.tsx",
+        "src/pages/guardrails/OrgChain.tsx"
       ],
       "rules": {
         "jsx-a11y/no-noninteractive-element-interactions": "off"
