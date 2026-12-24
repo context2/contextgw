@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from contextgw.core.model import ContextgwError
+from contextgw.extensions import skill_policy, skills
 from contextgw.extensions import skills_intelligence as si
 from contextgw.extensions import skills_store
 from contextgw.tenancy.control import plan_checked
@@ -179,3 +180,16 @@ def test_daily_quota_skips_review(actx):
     actx.tenancy.meter.add("acme", intelligence_calls=1)
     out = si.review(actx, ACME_ADMIN, "acme", "late", made["version"])
     assert out["state"] == "skipped" and out["verdict"] == "warn" and calls == []
+
+
+def test_restore_and_rescan_keep_the_review(actx):
+    made = publish(actx, "kept")
+    actx.intelligence.engine.provider = risky({"data_exfiltration": 0.7})
+    si.review(actx, ACME_ADMIN, "acme", "kept", made["version"])
+    store = skills_store.of(actx)
+    skill_policy.rescan_version(actx, "acme", "kept", store.version("acme", "kept", 1), ACME_ADMIN)
+    assert store.version("acme", "kept", 1)["scan"]["verdict"] == "warn"
+    skills.console_skills_delete(actx, ACME_ADMIN, {"name": "kept"})
+    skills.console_skills_restore(actx, ACME_ADMIN, {"name": "kept"})
+    scan = store.version("acme", "kept", 1)["scan"]
+    assert scan["verdict"] == "warn" and scan["review"]["state"] == "done"

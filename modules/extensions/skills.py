@@ -517,6 +517,10 @@ def console_skills_restore(ctx: Context, p, req: Ref) -> dict:
     previous = None
     for row in store.versions(org, req.name):  # each version is judged again with the policy of today
         scan = check(ctx, org, req.name, _files_of(store, org, row), row["header"], previous)
+        kept = (row.get("scan") or {}).get("review")
+        if kept and kept.get("state") == "done":  # an earlier review stands: the verdict never falls below it
+            scan = {**scan, "review": kept, "verdict": max(scan["verdict"], kept["verdict"],
+                                                           key=("pass", "warn", "block").index)}
         store.set_version(org, req.name, row["version"], scan=scan,
                           state="quarantined" if scan["verdict"] == "block" else "served")
         previous = {"version": row["version"], "header": row["header"], "digest": row["digest"]}
