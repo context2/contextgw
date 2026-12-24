@@ -7,9 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Traces for hosted organizations: Observability shows each organization's own requests with a timeline of their steps. An organization sees only its own traces, the content is shown in plain product words, and admins and developers may open them.
+- The Connect page is a three-step flow: create a key, choose a client (MCP, Claude Code, Cursor, VS Code, REST, or an app that signs in), then copy a ready setup with the key filled in, check the connection and try a prompt.
+- Pick the user an agent acts for from a list instead of typing it, in Connect, the token form and the Playground.
+- Skills explain that agents load them over MCP and link to Connect.
+- Apps and My apps rows open in place to show their addresses, registration time and Remove.
+
+### Changed
+
+- Every table fills its width with fixed column widths, numbers sit right-aligned under their headers, and the Audit Log no longer shows a Spaces column.
+- The Overview makes no requests: the Get started slider and the quick links are there at once and nothing jumps.
+- Trace status reads OK or ERROR, like the Audit Log.
+- Claude connects through sign-in; its connectors take no key header.
+
+### Removed
+
+- My tokens in Account, and unused console code and styles.
+
 ### Fixed
 
-- The Overview makes no requests: the Get started slider and the quick links are there at once and nothing jumps.
+- MCP: the sign-in challenge of a refused request names the gateway's public https address, not the plain address a proxy hands over, so an MCP client such as Claude can find where to sign in and the connection appears in Apps.
 
 ## [0.15.2] - 2026-12-24
 
