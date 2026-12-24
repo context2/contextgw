@@ -1,6 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Usage as plain figures: the amount used large, its limit quiet beside it, and no bar anywhere.
+import { Tooltip } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { InfoMark } from '../icons';
 
 // 1,234 stays whole; above that 1.2k, 3.4M, so every figure reads the same way
 export function short(n: number): string {
@@ -30,12 +32,20 @@ function Figure({ used, cap, unlimited }: { used: number | string; cap?: number 
 }
 
 // One figure: a small label, the amount large, and its limit when there is one
-export function Stat({ label, used, cap, unlimited, extra }: {
-  label: ReactNode; used: number | string; cap?: number | null; unlimited?: boolean; extra?: ReactNode;
+export function Stat({ label, used, cap, unlimited, extra, hint }: {
+  label: ReactNode; used: number | string; cap?: number | null; unlimited?: boolean; extra?: ReactNode; hint?: string;
 }) {
+  const tone = typeof used === 'number' ? toneOf(used, cap) : undefined;
   return (
     <div className="stat">
-      <span className="stat-label">{label}</span>
+      <span className="stat-label">
+        {label}
+        {hint && (
+          <Tooltip label={hint} multiline maw={260} withArrow events={{ hover: true, focus: true, touch: true }}>
+            <button type="button" className="stat-hint" data-tone={tone} aria-label={hint}><InfoMark size={14} /></button>
+          </Tooltip>
+        )}
+      </span>
       <span className="stat-line"><Figure used={used} cap={cap} unlimited={unlimited} /></span>
       {extra}
     </div>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The plan summary shows what happens at a limit in an information icon beside the figure, instead of a line of text below it.
+
 ## [0.14.5] - 2026-12-24
 
 ### Changed

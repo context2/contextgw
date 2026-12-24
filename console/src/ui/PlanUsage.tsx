@@ -30,7 +30,6 @@ export function PlanUsage({ compact = false, org }: { compact?: boolean; org?: s
   if (view.error) return null;
   if (!usage) return <Loading compact />;
   const shown = compact ? usage.stats.filter((f) => SUMMARY.includes(f.key)) : usage.stats;
-  const warnings = shown.filter(near);
   return (
     <Stack gap="sm">
       <Group justify="space-between" wrap="wrap" gap="xs">
@@ -43,10 +42,9 @@ export function PlanUsage({ compact = false, org }: { compact?: boolean; org?: s
       <StatGrid>
         {shown.map((f) => (f.key === 'requests_per_minute'
           ? <Stat key={f.key} label={f.label} used={f.limit ?? 'Unlimited'} />
-          : <Stat key={f.key} label={f.label} used={f.used ?? 0} cap={f.limit} unlimited={f.limit === null} />))}
+          : <Stat key={f.key} label={f.label} used={f.used ?? 0} cap={f.limit} unlimited={f.limit === null} hint={near(f) ? f.at_limit : undefined} />))}
         {!compact && <Stat label="Memory" used={usage.memory ? 'On' : 'Off'} />}
       </StatGrid>
-      {warnings.map((f) => <p key={f.key} className="stat-note" data-tone={f.used! >= f.limit! ? 'danger' : 'warning'} style={{ margin: 0 }}>{f.label}: {f.at_limit}</p>)}
       {!compact && (
         <Text size="sm"><Text span c="dimmed">Connectors </Text>{usage.connectors === '*' ? 'All' : usage.connectors.map(name).join(', ') || 'None'}</Text>
       )}

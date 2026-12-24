@@ -476,6 +476,12 @@ const ROUTES: [string, RegExp, Handler][] = [
       as: who, ms: 1240, retrieval_ms: 46,
     };
   }],
+  ['GET', /^\/admin\/console\/oauth\/apps$/, () => ({ apps: [
+    { id: 'app-claude', name: 'Claude Desktop', redirect_uris: ['http://127.0.0.1:33418/callback'], created_at: secs(21 * D), last_used_at: secs(3 * H), tokens: 2 },
+    { id: 'app-cursor', name: 'Cursor', redirect_uris: ['http://127.0.0.1:54545/oauth/callback', 'http://localhost:54545/oauth/callback'], created_at: secs(9 * D), last_used_at: secs(2 * D), tokens: 1 },
+    { id: 'app-dash', name: 'Ada Labs dashboard', redirect_uris: ['https://dash.adalabs.example/auth/callback'], created_at: secs(52 * D), last_used_at: null, tokens: 0 },
+  ] })],
+  ['DELETE', /^\/admin\/console\/oauth\/apps\/[^/]+$/, () => ({})],
 ];
 
 // Groups an organization made, one inside another
