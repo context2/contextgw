@@ -7,6 +7,7 @@ import { EmptyBlock, ErrorBlock, Page } from '../ui';
 import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
 import { Ask } from './playground/Ask';
+import { Insights } from './playground/Insights';
 import { Results } from './playground/Results';
 import { RunAs } from './playground/RunAs';
 import { type Persona, type PlaygroundInfo, type SearchRun, ranAs } from './playground/types';
@@ -116,6 +117,7 @@ export default function SearchPage() {
                 <Results results={results} asked={asked} spaceNames={spaceNames} />
               </section>
             )}
+            {!loading && run?.insights && <div style={{ marginTop: 16 }}><Insights insights={run.insights} /></div>}
           </Tabs.Panel>
 
           {!session.saas() && (

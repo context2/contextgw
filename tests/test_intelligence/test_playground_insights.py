@@ -2,6 +2,7 @@
 """Playground insights: where a search was routed and why, each decision in plain words, on every plan."""
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import httpx
 import pytest
@@ -132,3 +133,11 @@ def test_passages_hidden_by_access_rules_are_counted_not_shown(served):
 def test_a_confidence_is_a_word_never_a_figure():
     assert [console_insights.word(s) for s in (None, 0.2, 0.6, 0.84, 0.85, 1.0)] == [
         "Low", "Low", "Medium", "Medium", "High", "High"]
+
+
+def test_the_console_panel_and_its_demo_data_name_no_provider_or_setup_step():
+    root = Path(__file__).resolve().parents[2] / "console" / "src"
+    panel = (root / "pages" / "playground" / "Insights.tsx").read_text().lower()
+    demo = (root / "demo.ts").read_text()
+    demo = demo[demo.index("const playgroundInsights"):demo.index("const POLICY_BASE")].lower()
+    assert not [w for w in (*HIDDEN, "module", "env:") if w in panel or w in demo]
