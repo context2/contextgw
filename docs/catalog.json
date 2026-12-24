@@ -1879,6 +1879,12 @@
       "module": null
     },
     {
+      "kind": "guardrail",
+      "name": "skill-scan",
+      "description": "Flags risky patterns in skill files with fixed checks, and never changes the text.",
+      "module": null
+    },
+    {
       "kind": "embedder",
       "name": "sentence-transformers",
       "description": "Embeds text for vector and hybrid search.",
