@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-24
+
 ### Added
 
 - Skills registry: an organization publishes skills (a folder with a `SKILL.md`) once, and its agents load them over the MCP connection they already use. A skill is a set of immutable numbered versions with a digest; `latest` is the newest served one, and a rollback pins an older one until the next publish.
@@ -1557,7 +1559,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.13...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/context2/contextgw/compare/v0.14.13...v0.15.0
 [0.14.13]: https://github.com/context2/contextgw/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/context2/contextgw/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/context2/contextgw/compare/v0.14.10...v0.14.11
