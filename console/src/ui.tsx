@@ -299,8 +299,8 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded }: {
-  columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded, narrow }: {
+  narrow?: boolean; columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
   label: string; expanded?: (row: T) => ReactNode | null;
 }) {
   const shown = listing ? listing.rows : rows;
@@ -308,7 +308,7 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
   return (
     <div className="table-wrap">
       <Table.ScrollContainer minWidth={0} type="native">
-        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table">
+        <Table aria-label={label} highlightOnHover={!!onRowClick} className={narrow ? 'table-stack table-narrow' : 'table-stack'} role="table">
           <Table.Thead>
             <Table.Tr role="row">
               {columns.map((c) => {

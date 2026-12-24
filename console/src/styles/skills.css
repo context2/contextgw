@@ -50,3 +50,10 @@
 .skill-view .cn { flex: none; width: 36px; padding-right: 12px; text-align: right; color: var(--app-muted); user-select: none; }
 .skill-view code { white-space: pre; font-family: inherit; }
 .skill-note { display: grid; place-items: center; height: 220px; border: 1px dashed var(--app-border); border-radius: var(--radius-control); color: var(--app-muted); }
+
+/* An organization's plan, status and handle in one row of their own, apart from its description */
+.org-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+/* Beside the details the plan has less room: three cells to a row, and a badge always shows whole */
+@media (min-width: 1001px) { .skill-cols .summary-row[data-cols='4'] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.summary-label .mantine-Badge-root, .stat-label .mantine-Badge-root { flex: none; max-width: none; }
+.summary-label .mantine-Badge-label, .stat-label .mantine-Badge-label { overflow: visible; text-overflow: clip; }

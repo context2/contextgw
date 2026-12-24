@@ -420,3 +420,5 @@
 }
 .hs-dot[data-done] { background: var(--app-muted); }
 .hs-dot[aria-current][data-done] { background: var(--mantine-color-anchor); }
+.limit-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 601px) { .table-stack.table-narrow { min-width: 0; } }

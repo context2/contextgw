@@ -5,17 +5,16 @@ import { useState } from 'react';
 import { api, session, switchTo, useApi } from '../api';
 import { ChevronDown, ExternalLink, Lock, Pencil, Play, Trash, UserPlus } from '../icons';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, Summary, notify, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, notify, useGo,
 } from '../ui';
 import { IdChip } from '../ui/IdChip';
 import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
-import { type Org, ORGS_PATH, ROLE, saveOrg, usageLine } from '../ui/OrgDialog';
+import { type Org, ORGS_PATH, ROLE, saveOrg } from '../ui/OrgDialog';
 import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
-import { PlanUsage, planCell } from '../ui/PlanUsage';
+import { PlanLimits, PlanUsage } from '../ui/PlanUsage';
 import { stamp } from '../ui/stamp';
-import { type SkillList, SKILLS } from './skills/types';
 
 interface Detail extends Omit<Org, 'children'> {
   gauges: { spaces: number; documents: number; tokens: number };
@@ -40,9 +39,9 @@ export default function OrgView({ id }: { id: string }) {
   const mine = session.saas() && id === session.claims().org;  // only the signed-in organization has its agents and skills listed
   const members = useApi<{ members: Member[] }>(`${ORGS_PATH}/${encodeURIComponent(id)}/members`);
   const agents = useApi<{ agents: AgentRow[] }>(mine ? '/admin/console/agents' : null);
-  const skills = useApi<SkillList>(mine ? SKILLS : null);  // a plan without skills answers with an error: no cell
-  const tabs: TabItem[] = [{ value: 'overview', label: 'Overview' }, { value: 'members', label: 'Members' },
-    ...(mine ? [{ value: 'agents', label: 'Agents' }] : []), { value: 'settings', label: 'Settings' }];
+  const count = (n?: number) => (n === undefined ? null : <Text span size="xs" c="dimmed" ml={8}>{n}</Text>);
+  const tabs: TabItem[] = [{ value: 'overview', label: 'Overview' }, { value: 'members', label: <>Members{count(members.data?.members.length)}</> },
+    ...(mine ? [{ value: 'agents', label: <>Agents{count(agents.data?.agents.length)}</> }] : []), { value: 'settings', label: 'Settings' }];
   const [tab, setTab] = useTab(tabs);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -72,7 +71,7 @@ export default function OrgView({ id }: { id: string }) {
     <>
       {membership && id !== session.claims().org && <Button variant="default" onClick={() => void switchTo(id, d.name)}>Switch to this organization</Button>}
       {owner && session.claims().billing_url && (
-        <Button component="a" href={session.claims().billing_url ?? undefined} variant="default" rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>
+        <Button component="a" href={session.claims().billing_url ?? undefined} rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>
       )}
       <Menu position="bottom-end" width={220}>
         <Menu.Target><Button variant="default" rightSection={<ChevronDown size={14} />}>Organization actions</Button></Menu.Target>
@@ -88,8 +87,8 @@ export default function OrgView({ id }: { id: string }) {
     <Page title={d?.name ?? ''} jump={false}
       description={d ? (
         <>
-          {d.description || usageLine({ ...d, children: [] })}
-          <span className="skill-badges">
+          {d.description}
+          <span className="org-meta">
             <Badge component="span" color="gray" variant="light">{d.plan?.name ?? 'Standard'}</Badge>
             <Badge component="span" color={d.status === 'active' ? 'green' : 'yellow'} variant="light">{d.status === 'active' ? 'Active' : 'Suspended'}</Badge>
             <IdChip value={d.org_id} label="handle" />
@@ -102,35 +101,34 @@ export default function OrgView({ id }: { id: string }) {
       {detail.error ? <ErrorBlock error={detail.error} onRetry={detail.reload} /> : !d ? <Loading /> : (
         <TabPanel id="org" value={tab}>
           {tab === 'overview' && (
-            <>
-              <Summary items={[
-                { label: 'Members', info: 'People who work here.', value: members.data ? people.length : '—' },
-                ...(agents.data ? [{ label: 'Agents', info: 'Agents that connect here.', value: agents.data.agents.length }] : []),
-                { label: 'Spaces', info: 'Spaces this organization holds.', value: d.spaces },
-                ...(skills.data ? [{ label: 'Skills', info: 'Skills this organization holds.', value: skills.data.skills.length }] : []),
-                ...(head ? [{ label: 'Owner', info: 'Who owns this organization.', value: <span style={{ fontSize: 18 }}>{head.name ?? head.email}</span> }] : []),
-              ]} />
-              {mine ? <PlanUsage /> : (
-                <Summary title="Plan" columns={4} aside={<Text size="sm" c="dimmed">{d.plan?.name ?? 'Standard'}, {BILLING[d.billing?.status ?? 'none'] ?? d.billing?.status}</Text>}
-                  items={GAUGES.map(([key, label, used]) => planCell(label, `Your plan allows ${label.toLowerCase()} up to this limit.`, used(d), d.limits[key] || null))} />
-              )}
-              <Section title="Details" description="Who and what this organization is.">
-                <dl className="skill-facts">
-                  <div><dt>Name</dt><dd>{d.name}</dd></div>
-                  <div><dt>Handle</dt><dd><IdChip value={d.org_id} label="handle" /></dd></div>
-                  {head && <div><dt>Owner</dt><dd>{head.name ?? head.email}</dd></div>}
-                  {d.description && <div><dt>Description</dt><dd>{d.description}</dd></div>}
-                  <div><dt>Documents</dt><dd>{(d.document_count ?? d.gauges.documents).toLocaleString()}</dd></div>
-                </dl>
-              </Section>
-              {d.children.length > 0 && (
-                <Section title="Organizations inside" description="Organizations this one holds.">
-                  <div className="skill-chips">
-                    {d.children.map((c) => <Anchor key={c.org_id} size="sm" component="button" ta="left" onClick={() => go('orgs', c.org_id)}>{c.name}</Anchor>)}
-                  </div>
+            <div className="skill-cols">
+              <div>
+                {mine ? <PlanUsage /> : (
+                  <PlanLimits plan={d.plan?.name ?? 'Standard'}
+                    rows={GAUGES.map(([key, label, used]) => ({ key, label, info: `Your plan allows ${label.toLowerCase()} up to this limit.`, used: used(d), cap: d.limits[key] || null }))} />
+                )}
+              </div>
+              <div>
+                <Section title="Details">
+                  <dl className="skill-facts">
+                    {head && (
+                      <div><dt>Owner</dt><dd><Group gap={8} wrap="nowrap"><Orb name={head.email ?? head.name ?? head.uid} size={20} />{head.name ?? head.email}</Group></dd></div>
+                    )}
+                    <div><dt>Handle</dt><dd><IdChip value={d.org_id} label="handle" /></dd></div>
+                    <div><dt>Documents</dt><dd>{(d.document_count ?? d.gauges.documents).toLocaleString()}</dd></div>
+                    <div><dt>Spaces</dt><dd>{d.spaces}</dd></div>
+                    {d.parent && <div><dt>Parent</dt><dd>{d.parent}</dd></div>}
+                  </dl>
                 </Section>
-              )}
-            </>
+                {d.children.length > 0 && (
+                  <Section title="Organizations inside">
+                    <div className="skill-chips">
+                      {d.children.map((c) => <Anchor key={c.org_id} size="sm" component="button" ta="left" onClick={() => go('orgs', c.org_id)}>{c.name}</Anchor>)}
+                    </div>
+                  </Section>
+                )}
+              </div>
+            </div>
           )}
           {tab === 'members' && <Members org={d} list={members} people={people} onInvite={() => setInviting(true)} setConfirm={setConfirm} />}
           {tab === 'agents' && <Agents rows={agents.data?.agents} error={agents.error} reload={agents.reload} />}
