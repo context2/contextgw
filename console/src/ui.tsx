@@ -42,7 +42,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 
 export function Page(props: {
   title: string; heading?: ReactNode; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode;
-  jump?: boolean;
+  jump?: boolean; centered?: boolean;
 }) {
   useTitle(props.title);
   const section = useContext(SectionContext);
@@ -50,7 +50,7 @@ export function Page(props: {
   return (
     <div className="page" ref={root}>
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
-      <header className="page-head">
+      <header className={props.centered ? 'page-head page-head-center' : 'page-head'}>
         <div style={{ flex: 1, minWidth: 240 }}>
           <h1>{props.heading ?? (props.title || loading(props.title, 26, 220))}</h1>
           {props.description && <p>{props.description}</p>}

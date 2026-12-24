@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api, chosenOrg, makeDefault, session, switchTo, useApi } from '../api';
 import { CheckBold, ChevronDown, Star, StarFilled } from '../icons';
 import { notify } from '../ui';
+import { PlanBadge } from './PlanBadge';
 import { type Orgs, ORGS_PATH, treeOf } from './OrgDialog';
 
 // The menu's focus helper is an empty element with a tabindex inside the list; screen readers need not see it
@@ -40,7 +41,7 @@ function Memberships() {
             <div key={m.org_id} className="org-line" role="none">
               <Menu.Item className="org-row" data-selected={on || undefined} onClick={() => !on && switchTo(m.org_id, m.name)}
                 leftSection={<span className="org-check">{on && <CheckBold size={12} />}</span>}
-                rightSection={m.plan ? <Badge variant="light" color="gray" className="org-plan">{m.plan}</Badge> : undefined}>
+                rightSection={m.plan ? <PlanBadge name={m.plan} className="org-plan" /> : undefined}>
                 <span className="org-name" title={m.name}>{m.name}</span>
                 <span className="org-role">{m.relation === 'owner' ? 'Owner' : 'Member'}</span>
               </Menu.Item>

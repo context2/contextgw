@@ -5,6 +5,7 @@ import { api, session, useApi } from '../api';
 import { Plus, Trash, UserPlus } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, notify, relativeTime, useGo, useListing } from '../ui';
 import { type Invite, InviteDialog } from '../ui/InviteDialog';
+import { PlanBadge } from '../ui/PlanBadge';
 import { Loading } from '../ui/Loading';
 import { type Draft, type Org, OrgDialog, type Orgs, ORGS_PATH, ROLE, atCap, capText, limitText, treeOf } from '../ui/OrgDialog';
 import { RowMenu } from '../ui/RowMenu';
@@ -62,7 +63,7 @@ function OrgList() {
           {members.get(o.org_id)?.relation === 'member' && <Badge variant="light" color="teal" size="xs">Member</Badge>}
           {o.org_id === data?.default && data?.platform && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
         {o.org_id.toLowerCase() !== o.name.trim().toLowerCase() && <Text size="xs" c="dimmed" className="mono">{o.org_id}</Text>}</div>) },
-    { key: 'plan', title: 'Plan', render: (o) => <Text size="sm" c="dimmed">{o.plan?.name ?? 'Standard'}</Text> },
+    { key: 'plan', title: 'Plan', render: (o) => <PlanBadge name={o.plan?.name ?? 'Standard'} /> },
     { key: 'status', title: 'Status', render: (o) => <StatusBadge tone={o.status === 'active' ? 'success' : 'warning'} upper>{o.status}</StatusBadge> },
   ];
   const claims = session.claims();

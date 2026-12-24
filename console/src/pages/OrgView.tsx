@@ -11,6 +11,7 @@ import { IdChip } from '../ui/IdChip';
 import { InviteDialog } from '../ui/InviteDialog';
 import { Loading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
+import { PlanBadge } from '../ui/PlanBadge';
 import { type Org, ORGS_PATH, ROLE, saveOrg } from '../ui/OrgDialog';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
 import { stamp } from '../ui/stamp';
@@ -92,7 +93,7 @@ export default function OrgView({ id }: { id: string }) {
         <>
           {d.description}
           <span className="org-meta">
-            <Badge component="span" color="gray" variant="light">{d.plan?.name ?? 'Standard'}</Badge>
+            <PlanBadge name={d.plan?.name ?? 'Standard'} />
             <Badge component="span" color={d.status === 'active' ? 'green' : 'yellow'} variant="light">{d.status === 'active' ? 'Active' : 'Suspended'}</Badge>
             <IdChip value={d.org_id} label="handle" />
             {head && (

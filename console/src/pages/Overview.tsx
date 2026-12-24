@@ -1,6 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Badge, Text } from '@mantine/core';
-import { ArrowRight } from '../icons';
+import { Button } from '@mantine/core';
+import { ArrowRight, ArrowsLeftRight } from '../icons';
+import { Orb } from '../ui/Orb';
+import { PlanBadge } from '../ui/PlanBadge';
 import { type AuditRecord, session, useApi, useLive } from '../api';
 import { ErrorBlock, Page, useGo } from '../ui';
 import { GettingStarted } from '../ui/GettingStarted';
@@ -39,23 +41,20 @@ export default function Overview() {
   ].filter((q) => q.show);
 
   return (
-    <Page title="Overview" jump={false}
+    <Page title="Overview" jump={false} centered
       heading={<span className="greet">Hello, <span className="greet-name">{firstName()}</span></span>}
-      description={(
-        <>
-          What do you want to ask today?
-          {current && (
-            <span className="org-meta">
-              <Text span size="sm" fw={600} c="var(--app-title)">{current.name}</Text>
-              {current.plan && <Badge component="span" color="gray" variant="light">{current.plan}</Badge>}
-              <Text span size="sm" c="dimmed">{current.relation === 'owner' ? 'Owner' : 'Member'}</Text>
+      description="What do you want to ask today?"
+      actions={current && (
+            <span className="org-chip">
+              <Orb name={current.name} size={24} />
+              <span className="org-chip-name"><b title={current.name}>{current.name}</b>{current.relation && <span>{current.relation === 'owner' ? 'Owner' : 'Member'}</span>}</span>
+              {current.plan && <PlanBadge name={current.plan} />}
               {held.length > 1 && (
-                <Anchor component="button" type="button" size="sm" onClick={() => document.querySelector<HTMLElement>('.org-switch')?.click()}>Switch</Anchor>
+                <Button size="compact-sm" variant="default" leftSection={<ArrowsLeftRight size={14} />}
+                  onClick={() => document.querySelector<HTMLElement>('.org-switch')?.click()}>Switch</Button>
               )}
             </span>
-          )}
-        </>
-      )}>
+          )}>
       {audit.error && <ErrorBlock error={audit.error} />}
       <GettingStarted records={records} skills={skills.data ? skills.data.skills.length : null} />
       {quick.length > 0 && (

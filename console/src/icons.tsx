@@ -18,6 +18,7 @@ import {
   PiGitBranchDuotone,
   PiGraphDuotone,
   PiArrowRight,
+  PiArrowsLeftRight,
   PiStar,
   PiStarFill,
   PiLightning,
@@ -103,6 +104,7 @@ export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);
 export const CircleX = icon(PiXCircleDuotone);
 export const ArrowRight = icon(PiArrowRight);
+export const ArrowsLeftRight = icon(PiArrowsLeftRight);
 export const Star = icon(PiStar);
 export const StarFilled = icon(PiStarFill);
 export const Copy = icon(PiCopy);

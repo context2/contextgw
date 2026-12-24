@@ -92,9 +92,24 @@
 .org-role { font-size: 12px; color: var(--app-muted); }
 .org-row .mantine-Menu-itemSection[data-position='right'] { width: 84px; justify-content: flex-end; margin-inline-start: 8px; }
 .org-plan { min-width: 72px; }
-.org-row[data-selected] .org-plan { background: var(--app-surface); border: 1px solid var(--app-border); }
 /* A row of the switcher is the organization and, beside it, a star that makes it the one opened at sign-in */
 .org-line { display: flex; align-items: stretch; }
 .org-line .org-row { flex: 1; min-width: 0; }
 .org-line .org-star { flex: none; width: 40px; justify-content: center; color: var(--app-muted); }
 .org-line .org-star[data-disabled] { color: var(--mantine-color-anchor); opacity: 1; }
+
+/* The plan badge: a blue tint with its own border, and a text colour chosen for each theme */
+.plan-badge { border: 1px solid color-mix(in srgb, var(--mantine-color-blue-6) 40%, transparent); }
+:root[data-mantine-color-scheme='light'] .plan-badge { color: #1a3f9c; }
+:root[data-mantine-color-scheme='dark'] .plan-badge { color: var(--mantine-color-blue-2); }
+
+/* The organization chip on the Overview: who you work as, in one framed block */
+.org-chip { display: flex; width: fit-content; max-width: min(100%, 420px); flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; min-height: 44px;
+  border: 1px solid var(--app-border); border-radius: var(--radius-control); background: var(--app-surface); transition: border-color 150ms ease; }
+.org-chip:hover, .org-chip:has(:focus-visible) { border-color: var(--mantine-color-anchor); }
+.page-head-center { align-items: center; }
+.org-chip-name { display: grid; min-width: 0; line-height: 1.25; }
+.org-chip-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.org-chip-name b { font-size: 14px; font-weight: 500; color: var(--app-title); }
+.org-chip-name span { font-size: 12px; color: var(--app-muted); }
+@media (prefers-reduced-motion: reduce) { .org-chip { transition: none; } }
