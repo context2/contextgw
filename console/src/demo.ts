@@ -324,6 +324,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     return orgView();
   }],
   ['GET', /^\/health$/, () => ({ status: 'ok', version: '0.2.7', components: { store: 'ok', vectors: 'ok', embedder: 'onnx', reranker: 'onnx', policy: 'grants' } })],
+  ['GET', /^\/spaces$/, () => ({ spaces: SPACES.map((s) => ({ space_id: s.space_id, name: s.name })) })],
   ['GET', /^\/capabilities$/, () => ({ search: { modes: ['hybrid', 'vector', 'keyword'] } })],
   ['GET', /^\/admin\/status$/, () => ({ spaces: demoSpaces() === 'empty' ? [] : SPACES.map((s) => ({ space_id: s.space_id, name: s.name, description: s.description, document_count: DOCS[s.space_id].length, last_updated: iso(2 * H), last_sync: { synced_at: iso(12 * 60_000) } })), memories: MEMORIES.map((m) => ({ owner: [m.agent, m.user], count: 1 })) })],
   ['GET', /^\/intelligence\/policies$/, () => ({
@@ -368,7 +369,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['PUT', /^\/admin\/console\/agents\/grant$/, (b) => ({ agent: b.agent, token: 'cx_demo_token', id: 'tok-new', expires_in: 86400, revoked: ['tok-1a7f'], updated: 0 })],
   ['PUT', /^\/admin\/console\/agents\/space$/, (b) => b],
   ['GET', /^\/admin\/console\/tokens$/, () => ({ managed: true, tokens: TOKENS })],
-  ['POST', /^\/admin\/console\/tokens$/, (b) => ({ token: 'cx_demo_token', id: 'tok-demo', subject: b.subject, groups: b.groups, act: null, expires_in: 86400 })],
+  ['POST', /^\/admin\/console\/tokens$/, (b) => ({ token: 'cx_demo_8f3kQ2mZ7vXr1LpWd9TcN4aYbE6sHuJ0', id: 'tok-demo', subject: b.subject, groups: b.groups, act: b.act ?? null, expires_in: Number(b.ttl_hours) * 3600 })],
   ['POST', /^\/admin\/console\/tokens\/([^/]+)\/(revoke|renew)$/, (_, m) => ({ id: m[1], status: 'revoked', token: 'cxdemo.renewed', subject: 'claude', expires_in: 86400 })],
   ['GET', /^\/admin\/console\/connect$/, () => ({ mint: true, issuer: 'contextgw', audience: 'cx' })],
   ['GET', /^\/admin\/console\/guardrails$/, () => ({
@@ -415,7 +416,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     { key: 'context_tokens_per_day', label: 'Tokens today', used: 41200, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
   ['GET', /^\/admin\/console\/groups$/, () => ({ limit: 50, groups: GROUPS })],
   ['GET', /^\/admin\/console\/groups\/choices$/, () => ({ tenant: !!demoTenant(), groups: GROUPS.map((g) => g.name), people: ['alice@example.com', 'bob@example.com'],
-    users: [{ subject: 'alice@example.com', email: 'alice@example.com', name: 'Alice Perera' }, { subject: 'bob@example.com', email: 'bob@example.com', name: 'Bob Silva' }],
+    users: [{ subject: 'ada@example.com', email: 'ada@example.com', name: 'Ada Lovelace' }, { subject: 'grace@example.com', email: 'grace@example.com', name: 'Grace Hopper' }, { subject: 'alan@example.com', email: 'alan@example.com', name: 'Alan Turing' }, { subject: 'linus@example.com', email: 'linus@example.com', name: 'Linus Perera' }, { subject: 'margaret@example.com', email: 'margaret@example.com', name: 'Margaret Hamilton' }, { subject: 'alice@example.com', email: 'alice@example.com', name: 'Alice Perera' }, { subject: 'bob@example.com', email: 'bob@example.com', name: 'Bob Silva' }],
     agents: ['claude', 'dev-assistant', 'support-bot'] })],
   ['GET', /^\/admin\/console\/groups\/([^/]+)$/, (_, m) => GROUPS.find((g) => g.name === decodeURIComponent(m[1])) ?? GROUPS[0]],
   ['GET', /^\/admin\/console\/grants$/, () => ({ grants: ['group:engineering', 'group:finance', 'group:support', 'agent:claude', 'agent:dev-assistant', 'user:alice'].map((grant) => ({ grant, from: 'space' })) })],
