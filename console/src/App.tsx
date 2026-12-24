@@ -70,7 +70,7 @@ const PAGES: {
   { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'system', needs: 'settings:view' },
   { id: 'account', label: 'Account', page: Account, group: 'settings', needs: 'me:view' },
 ];
-const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Knowledge' }, { id: 'agents', label: 'Clients' },
+const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Library' }, { id: 'agents', label: 'Clients' },
   { id: 'security', label: 'Security' }, { id: 'controls', label: 'Controls' }, { id: 'observe', label: 'Observability' },
   { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
