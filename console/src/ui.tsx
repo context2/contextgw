@@ -308,7 +308,7 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
   return (
     <div className="table-wrap">
       <Table.ScrollContainer minWidth={0} type="native">
-        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table">
+        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table" w="100%">
           <Table.Thead>
             <Table.Tr role="row">
               {columns.map((c) => {
@@ -317,7 +317,7 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
                   <Table.Th key={c.key} role="columnheader" style={{ width: c.width, textAlign: c.align }}
                     aria-sort={active ? (listing!.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
                     {c.sortable && listing ? (
-                      <button type="button" className="sort-button" data-active={active || undefined}
+                      <button type="button" className="sort-button" data-active={active || undefined} data-align={c.align}
                         onClick={() => listing.toggleSort(c.key)}>
                         {c.title}
                         {active && (listing.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
@@ -334,13 +334,14 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
               return (
                 <Fragment key={rowKey(row)}>
                   <Table.Tr role="row" data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
+                    aria-expanded={expanded ? !!below : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={onRowClick ? (e) => {
                       if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
                     } : undefined}>
                     {columns.map((c) => (
-                      <Table.Td key={c.key} role="cell" data-label={typeof c.title === 'string' ? c.title : undefined} style={{ textAlign: c.align }}>{c.render(row)}</Table.Td>
+                      <Table.Td key={c.key} role="cell" data-label={typeof c.title === 'string' ? c.title : undefined} style={{ textAlign: c.align }} data-align={c.align}>{c.render(row)}</Table.Td>
                     ))}
                   </Table.Tr>
                   {below && <Table.Tr className="row-expanded"><Table.Td colSpan={columns.length}>{below}</Table.Td></Table.Tr>}
