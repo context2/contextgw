@@ -72,7 +72,6 @@ export const RANK: Record<Severity, number> = { low: 0, medium: 1, high: 2, crit
 
 // The plan refusals come back as plain sentences; the page tells them apart by their words
 export const needsPlan = (error?: string) => !!error && error.includes('Standard plan');
-export const needsUltimate = (error?: string) => !!error && error.includes('Ultimate plan');
 
 export const skillPath = (name: string, rest = '') => `${SKILLS}/${encodeURIComponent(name)}${rest}`;
 

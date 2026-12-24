@@ -47,7 +47,6 @@ import {
   PiCopy,
   PiDotsSixVertical,
   PiEye,
-  PiEyeSlash,
   PiCornersOut,
   PiMinus,
   PiDownloadSimple,
@@ -74,7 +73,6 @@ import {
   PiGlobeFill,
   PiKeyFill,
   PiLockFill,
-  PiTreeStructureFill,
 } from 'react-icons/pi';
 
 const icon = (Phosphor: IconType) => {
@@ -110,7 +108,6 @@ export const Copy = icon(PiCopy);
 export const Database = icon(PiDatabaseFill);
 export const Download = icon(PiDownloadSimple);
 export const Eye = icon(PiEye);
-export const EyeOff = icon(PiEyeSlash);
 export const Fit = icon(PiCornersOut);
 export const Minus = icon(PiMinus);
 export const ExternalLink = icon(PiArrowSquareOut);
@@ -127,7 +124,6 @@ export const Lightning = icon(PiLightning);
 export const Link = icon(PiLink);
 export const Lock = icon(PiLockFill);
 export const LogOut = icon(PiSignOut);
-export const Network = icon(PiTreeStructureFill);
 export const Pencil = icon(PiPencilSimple);
 export const Play = icon(PiPlay);
 export const Plus = icon(PiPlus);

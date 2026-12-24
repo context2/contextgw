@@ -19,10 +19,6 @@ export interface Draft { org_id: string; name: string; description: string; pare
 
 export const ROLE: Record<string, string> = { admin: 'Admin', developer: 'Developer', member: 'Member' };
 
-/** One compact line of what an organization holds. */
-export const usageLine = (o: Org) => [`${o.spaces} ${o.spaces === 1 ? 'space' : 'spaces'}`,
-  ...(o.document_count !== undefined ? [`${o.document_count.toLocaleString()} docs`] : [])].join(', ');
-
 const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const ORGS_PATH = '/admin/console/orgs';
 

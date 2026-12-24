@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Usage as plain figures: the amount used large, its limit quiet beside it, and no bar anywhere.
 import { Badge, Tooltip } from '@mantine/core';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { InfoMark } from '../icons';
 
 // 1,234 stays whole; above that 1.2k, 3.4M, so every figure reads the same way
@@ -51,12 +51,6 @@ export function Stat({ label, used, cap, unlimited, extra, hint }: {
       {extra}
     </div>
   );
-}
-
-// Figures side by side: two to four columns, equal heights, hairlines between them
-export function StatGrid({ children, flat, columns }: { children: ReactNode; flat?: boolean; columns?: number }) {
-  const cls = ['stat-grid', flat && 'flat', columns && 'cols'].filter(Boolean).join(' ');
-  return <div className={cls} style={columns ? ({ '--cols': columns } as CSSProperties) : undefined}>{children}</div>;
 }
 
 // A list of limits: the label on the left, the figure on the right
