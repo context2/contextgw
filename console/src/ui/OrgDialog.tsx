@@ -23,7 +23,7 @@ export const ROLE: Record<string, string> = { admin: 'Admin', developer: 'Develo
 export const usageLine = (o: Org) => [`${o.spaces} ${o.spaces === 1 ? 'space' : 'spaces'}`,
   ...(o.document_count !== undefined ? [`${o.document_count.toLocaleString()} docs`] : [])].join(', ');
 
-export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const ORGS_PATH = '/admin/console/orgs';
 
 /** Every organization the caller reaches, parents first; an older gateway lists only the top ones. */
@@ -35,7 +35,7 @@ export const limitText = (limit?: OrgLimit) => (limit && limit.orgs !== null ? `
 export const capText = (limit?: OrgLimit) => (limit && limit.orgs !== null ? `You can create up to ${limit.orgs} organizations.` : '');
 
 /** A handle from a name: lower case, digits and hyphens. */
-export const handleOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const handleOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 /** Save a draft; the organization cap comes back as a warning, a taken handle as a hint to choose another. */
 export async function saveOrg(draft: Draft): Promise<boolean> {

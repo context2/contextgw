@@ -6,14 +6,13 @@ import { POLL_AFTER, POLL_MS, type Topic, backoff, createHub, parseEvents } from
 import { remember } from './ui/notices';
 
 export type { Topic } from './liveCore';
-export type LiveState = 'off' | 'connecting' | 'live' | 'retrying' | 'polling' | 'paused';
+type LiveState = 'off' | 'connecting' | 'live' | 'retrying' | 'polling' | 'paused';
 
 const EVENTS = '/cx/v1/admin/console/events';
 const DEMO = import.meta.env.VITE_DEMO === '1';
 const CLAIMS: Topic[] = ['invites', 'members', 'orgs', 'plan'];  // what the session's own claims show
 
 const hub = createHub();
-const watchers = new Set<() => void>();
 let state: LiveState = 'off';
 let controller: AbortController | null = null;
 let lastId: string | null = null;
@@ -26,9 +25,7 @@ let claimsVersion = 0;
 let started = false;
 
 function setState(next: LiveState) {
-  if (next === state) return;
   state = next;
-  watchers.forEach((w) => w());
 }
 
 function received(topic: Topic, org: string | null) {
@@ -149,10 +146,6 @@ export function useLive(topics: Topic[], refetch: () => void) {
     return hub.subscribe(key.split(',') as Topic[], () => latest.current());
   }, [key]);
 }
-
-const subscribe = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
-/** The connection's state, for the status dot. */
-export const useLiveState = () => useSyncExternalStore(subscribe, () => state);
 
 const claimsSubscribe = (w: () => void) => { window.addEventListener('contextgw:claims', w); return () => window.removeEventListener('contextgw:claims', w); };
 /** Rerenders when the session's claims were read again, e.g. after an invitation arrived. */

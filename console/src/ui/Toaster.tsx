@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckBold, ExclamationMark, InfoMark, X, XBold } from '../icons';
 import { type Kind, type Toast, closeAll, closeToast, useToasts } from './notices';
 
-export const KIND_LABEL: Record<Kind, string> = { success: 'Success', error: 'Error', warning: 'Warning', info: 'Notice', loading: 'Working' };
+const KIND_LABEL: Record<Kind, string> = { success: 'Success', error: 'Error', warning: 'Warning', info: 'Notice', loading: 'Working' };
 const GLYPH = { success: CheckBold, error: XBold, warning: ExclamationMark, info: InfoMark } as const;
 const GAP = 10, EXIT_MS = 300, SHOWN = 3;
 

@@ -234,7 +234,7 @@
 .jump button:hover { color: var(--mantine-color-text); }
 .jump button[aria-current] { border-color: var(--mantine-color-text); color: var(--mantine-color-text); font-weight: 500; }
 /* Plain buttons the theme does not style show a ring when reached by keyboard */
-:is(.jump button, .search-trigger, .sort-button, .page-error button):focus-visible {
+:is(.jump button, .search-trigger, .sort-button):focus-visible {
   outline: 2px solid var(--mantine-color-blue-6); outline-offset: 2px; }
 
 /* A panel's list spreads its rows over the card's height, so a tall neighbour leaves no empty space below */
@@ -333,13 +333,8 @@
 /* Keyboard hints mean nothing on a touch screen */
 @media (max-width: 600px), (pointer: coarse) { .palette-foot { display: none; } }
 
-/* First run: the wider setup card, its next-step cards, and the checklist on Overview */
+/* First run: the wider setup card and the checklist on Overview */
 .signin-form.onboarding { max-width: 640px; }
-.onboarding-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 560px) { .onboarding-next { grid-template-columns: 1fr; } }
-.onboarding-card { display: flex; flex-direction: column; gap: 4px; }
-.onboarding-card .empty-icon { width: 34px; height: 34px; margin-bottom: 4px; }
-.onboarding-card:disabled { opacity: 0.6; cursor: default; }
 .started-step { display: flex; align-items: center; gap: 10px; }
 .started-step svg { flex-shrink: 0; color: rgb(var(--tone)); }
 .started-dot { width: 18px; height: 18px; flex-shrink: 0; border: 1.5px dashed var(--app-muted); border-radius: 50%; }
