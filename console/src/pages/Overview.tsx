@@ -1,12 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { ArrowRight } from '../icons';
-import { type AuditRecord, session, useApi, useLive } from '../api';
-import { ErrorBlock, Page, useGo } from '../ui';
+import { session } from '../api';
+import { Page, useGo } from '../ui';
 import { GettingStarted } from '../ui/GettingStarted';
 import { RailIcon } from '../ui/RailIcon';
-import { type SkillList, SKILLS } from './skills/types';
-
-const LIMIT = 200;  // the latest audit events are enough to tell whether this person has asked a question
 
 const firstName = () => {
   const c = session.claims();
@@ -17,19 +14,11 @@ const firstName = () => {
 interface Quick { id: string; title: string; text: string; go: string; icon: string; show: boolean }
 
 export default function Overview() {
-  const audit = useApi<{ records: AuditRecord[] }>(`/admin/audit?limit=${LIMIT}`);
-  const saas = session.saas() && !!session.claims().org;
-  const skills = useApi<SkillList>(saas ? SKILLS : null);  // a plan without skills answers with an error
   const go = useGo();
-  useLive(() => { audit.refresh(); });
-  const records = audit.data?.records;
   const hosted = session.saas();
-  const hasSkills = !!skills.data;
   const quick: Quick[] = [
     { id: 'spaces', title: 'Spaces', text: 'Documents your agents can search.', go: 'Open spaces', icon: 'spaces', show: session.can('spaces:view') },
-    hasSkills
-      ? { id: 'skills', title: 'Skills', text: 'Instructions your agents can load.', go: 'Open skills', icon: 'skills', show: true }
-      : { id: 'connect', title: 'Connect', text: 'Give an agent access in minutes.', go: 'Connect an agent', icon: 'connect', show: session.can('tokens:issue') },
+    { id: 'skills', title: 'Skills', text: 'Instructions your agents can load.', go: 'Open skills', icon: 'skills', show: true },
     { id: 'agents', title: 'Agents', text: 'Who connects and what they do.', go: 'Open agents', icon: 'agents', show: session.can('agents:own') },
     { id: 'guardrails', title: 'Guardrails', text: 'Checks every request, in order.', go: 'Open guardrails', icon: 'guardrails',
       show: session.can('guardrails:view') || hosted },
@@ -39,9 +28,7 @@ export default function Overview() {
     <Page title="Overview" jump={false}
       heading={<span className="greet">Hello, <span className="greet-name">{firstName()}</span></span>}
       description="What do you want to ask today?">
-      {audit.error && <ErrorBlock error={audit.error} />}
-      <GettingStarted records={records} skills={skills.data ? skills.data.skills.length : null}
-        ready={(!!records || !!audit.error) && !skills.loading} />
+      <GettingStarted />
       {quick.length > 0 && (
         <section aria-labelledby="quick-links">
           <h2 className="quick-title" id="quick-links">Quick links</h2>
