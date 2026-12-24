@@ -54,6 +54,16 @@ def _console():
     return console
 
 
+def _auth(ctx: Context) -> dict:
+    return {"Authorization": f"Bearer {ctx.cfg.llm_api_key}"} if ctx.cfg.llm_api_key else {}
+
+
+def _card(who: Principal, own: bool) -> dict:
+    """Who a run is for, as the console shows it."""
+    return {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
+            "admin": identity.is_admin(who), "self": own}
+
+
 def _persona(ctx: Context, p: Principal, req: Persona) -> tuple[Principal, dict]:
     """Who the run is for: the signed-in admin, or an agent with the groups and permissions its newest token carries."""
     if not req.agent:
@@ -64,8 +74,7 @@ def _persona(ctx: Context, p: Principal, req: Persona) -> tuple[Principal, dict]
         grants = tuple(dict.fromkeys(identity._grant(g) for g in console._agent_groups(ctx, req.agent, p)))
         who = Principal(req.agent, req.user, grants, tuple(tokens[0].get("scopes", ())) if tokens else (),
                         role=tokens[0].get("role") if tokens else None, org=tokens[0].get("org") if tokens else p.org)
-    return who, {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
-                 "admin": identity.is_admin(who), "self": not req.agent}
+    return who, _card(who, not req.agent)
 
 
 def _allowed(who: Principal, operation_name: str) -> None:
@@ -85,20 +94,19 @@ def console_playground(ctx: Context, p, req) -> dict:
         for grant in [*space.read, *space.write]:
             if grant.startswith("agent:"):
                 agents.setdefault(grant[6:], set())
-    models, error = [], None
-    if ctx.cfg.llm_upstream and not console_members.tenant_caller(ctx, p):
+    tenant, models, error = console_members.tenant_caller(ctx, p), [], None
+    if ctx.cfg.llm_upstream and not tenant:
         try:
-            headers = {"Authorization": f"Bearer {ctx.cfg.llm_api_key}"} if ctx.cfg.llm_api_key else {}
-            listed = request("GET", f"{ctx.cfg.llm_upstream.rstrip('/')}/models", headers=headers, timeout=10,
+            listed = request("GET", f"{ctx.cfg.llm_upstream.rstrip('/')}/models", headers=_auth(ctx), timeout=10,
                              attempts=1).json()
             models = sorted({m["id"] for m in listed.get("data", []) if isinstance(m, dict) and m.get("id")})
         except (httpx.HTTPError, CircuitOpen, ValueError, AttributeError) as e:
             error = f"the provider's model list could not be read ({type(e).__name__})"
-    if console_members.tenant_caller(ctx, p):
-        return {"agents": [{"agent": a, "groups": sorted(g)} for a, g in sorted(agents.items()) if a],
-                "defaults": {}, "llm": {"configured": False, "model": None, "models": [], "error": None}}
-    return {"agents": [{"agent": a, "groups": sorted(g)} for a, g in sorted(agents.items()) if a],
-            "defaults": console_models.playground(ctx),
+    shown = [{"agent": a, "groups": sorted(g)} for a, g in sorted(agents.items()) if a]
+    if tenant:
+        return {"agents": shown, "defaults": {},
+                "llm": {"configured": False, "model": None, "models": [], "error": None}}
+    return {"agents": shown, "defaults": console_models.playground(ctx),
             "llm": {"configured": bool(ctx.cfg.llm_upstream), "model": ctx.cfg.llm_model, "models": models,
                     "error": error}}
 
@@ -139,9 +147,7 @@ def my_playground(ctx: Context, p, req) -> dict:
 def my_ask(ctx: Context, p, req: MyAsk) -> dict:
     """A person asks the model, given what they may read and remember. They cannot change how it is asked."""
     who = Principal(p.agent, p.user, p.groups, p.scopes, role=p.role, org=p.org, kind=p.kind)
-    persona = {"agent": who.agent, "user": who.user, "groups": list(who.groups), "scopes": list(who.scopes),
-               "admin": identity.is_admin(who), "self": True}
-    return ask(ctx, who, persona, PlaygroundAsk(messages=req.messages))
+    return ask(ctx, who, _card(who, True), PlaygroundAsk(messages=req.messages))
 
 
 def ask(ctx: Context, who: Principal, persona: dict, req: PlaygroundAsk) -> dict:
@@ -170,10 +176,9 @@ def ask(ctx: Context, who: Principal, persona: dict, req: PlaygroundAsk) -> dict
     body = {**body, "model": req.model or ctx.cfg.llm_model, "stream": False,
             **({"temperature": temperature} if temperature is not None else {}),
             **({"max_tokens": max_tokens} if max_tokens else {})}
-    headers = {"Authorization": f"Bearer {ctx.cfg.llm_api_key}"} if ctx.cfg.llm_api_key else {}
     started = time.perf_counter()
     try:
-        raw = request("POST", f"{ctx.cfg.llm_upstream.rstrip('/')}/chat/completions", json=body, headers=headers,
+        raw = request("POST", f"{ctx.cfg.llm_upstream.rstrip('/')}/chat/completions", json=body, headers=_auth(ctx),
                       timeout=120, attempts=2).content
     except CircuitOpen as e:
         raise ContextgwError("unavailable", f"the model call was skipped: {e}") from None

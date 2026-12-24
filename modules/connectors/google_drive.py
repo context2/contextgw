@@ -10,13 +10,23 @@ from pathlib import Path
 
 import jwt
 
+from contextgw.connectors.cloudfiles import READABLE
 from contextgw.core.model import SourceDocument
 from contextgw.providers.base import TYPES, TokenConnector, document, source_acl
 
 log = logging.getLogger("contextgw")
 
 
-READABLE = {".md", ".txt", ".html", ".htm", ".csv", ".pdf", ".docx"}
+def service_account_token(connector, account: dict, scope: str, subject: str | None) -> tuple[str, float]:
+    """A Google access token for a service account, by a signed JWT assertion; `subject` is the user it acts as."""
+    uri, now = account.get("token_uri", "https://oauth2.googleapis.com/token"), int(time.time())
+    claims = {"iss": account["client_email"], "aud": uri, "iat": now, "exp": now + 3600, "scope": scope,
+              **({"sub": subject} if subject is not None else {})}
+    assertion = jwt.encode(claims, account["private_key"], algorithm="RS256",
+                           headers={"kid": account.get("private_key_id", "")})
+    found = connector.post(uri, headers={}, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                                  "assertion": assertion}).json()
+    return found["access_token"], float(found.get("expires_in", 3600))
 
 
 class GoogleDriveConnector(TokenConnector):
@@ -47,17 +57,8 @@ class GoogleDriveConnector(TokenConnector):
         self.headers = {}
 
     def _token(self) -> tuple[str, float]:
-        account = self.credentials
-        uri = account.get("token_uri", "https://oauth2.googleapis.com/token")
-        now = int(time.time())
-        claims = {"iss": account["client_email"], "aud": uri, "iat": now, "exp": now + 3600,
-                  "scope": "https://www.googleapis.com/auth/drive.readonly",
-                  **({"sub": self.subject} if self.subject else {})}
-        assertion = jwt.encode(claims, account["private_key"], algorithm="RS256",
-                               headers={"kid": account.get("private_key_id", "")})
-        found = self.post(uri, headers={}, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                                                 "assertion": assertion}).json()
-        return found["access_token"], float(found.get("expires_in", 3600))
+        scope = "https://www.googleapis.com/auth/drive.readonly"
+        return service_account_token(self, self.credentials, scope, self.subject or None)
 
     def _list(self, query: str) -> Iterator[dict]:
         params = {"q": query, "pageSize": 1000, "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",

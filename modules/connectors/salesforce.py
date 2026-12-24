@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Salesforce records through SOQL, as Markdown."""
 
+import urllib.parse
 from collections.abc import Iterator
 
 from contextgw.core.model import SourceDocument
@@ -47,7 +48,7 @@ class SalesforceConnector(TokenConnector):
             query = f"SELECT {', '.join(fields)} FROM {kind}"
             if kind.endswith("__kav"):  # a Knowledge article counts once published: no drafts, no archived ones
                 query += f" WHERE {PUBLISHED}"
-            url = f"{self.base}/services/data/{self.version}/query?q=" + _quote(query)
+            url = f"{self.base}/services/data/{self.version}/query?q=" + urllib.parse.quote(query, safe="")
             for _ in range(MAX_PAGES):
                 found = self.fetch_json(url)
                 for row in found.get("records", []):
@@ -65,9 +66,3 @@ class SalesforceConnector(TokenConnector):
                 if found.get("done", True) or not found.get("nextRecordsUrl"):
                     break
                 url = self.base + found["nextRecordsUrl"]
-
-
-def _quote(query: str) -> str:
-    import urllib.parse
-
-    return urllib.parse.quote(query, safe="")

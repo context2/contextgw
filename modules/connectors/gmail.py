@@ -3,12 +3,10 @@
 
 import base64
 import json
-import time
 import urllib.parse
 from collections.abc import Iterator
 
-import jwt
-
+from contextgw.connectors.google_drive import service_account_token
 from contextgw.core.model import SourceDocument
 from contextgw.providers.base import MAX_PAGES, TokenConnector, document
 
@@ -50,23 +48,8 @@ class GmailConnector(TokenConnector):
         self.token, self.headers = token, {}
 
     def _token(self) -> tuple[str, float]:
-        account = self.credentials
-        uri, now = account.get("token_uri", "https://oauth2.googleapis.com/token"), int(time.time())
-        claims = {
-            "iss": account["client_email"],
-            "aud": uri,
-            "iat": now,
-            "exp": now + 3600,
-            "sub": self.user,
-            "scope": "https://www.googleapis.com/auth/gmail.readonly",
-        }
-        assertion = jwt.encode(
-            claims, account["private_key"], algorithm="RS256", headers={"kid": account.get("private_key_id", "")}
-        )
-        found = self.post(
-            uri, headers={}, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": assertion}
-        ).json()
-        return found["access_token"], float(found.get("expires_in", 3600))
+        scope = "https://www.googleapis.com/auth/gmail.readonly"
+        return service_account_token(self, self.credentials, scope, self.user)
 
     def list_changes(self) -> Iterator[SourceDocument]:
         listed, token = 0, None

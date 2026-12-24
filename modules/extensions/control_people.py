@@ -26,12 +26,10 @@ class Policies(rq.Request):
 
 def registered(ctx: Context, org: str | None) -> list[dict]:
     """The agent tokens issued on this gateway, one row per agent and organization, revoked ones counted."""
-    from contextgw.guardrails.identity import tokens
-
     reg = identity.registry(ctx.cfg)
     found: dict[tuple[str, str], dict] = {}
     now = datetime.now(UTC).timestamp()
-    for entry in (tokens(reg).values() if reg is not None else ()):
+    for entry in (identity.tokens(reg).values() if reg is not None else ()):
         if entry.get("kind") in ("session", "personal", "oauth"):
             continue
         where = ctx.tenancy.first_visible(entry.get("org") or ctx.cfg.default_org)  # never a hidden root
@@ -44,9 +42,9 @@ def registered(ctx: Context, org: str | None) -> list[dict]:
         row["tokens_total"] += 1
         row["tokens_active"] += live
         row["revoked"] = row["revoked"] and bool(entry.get("revoked_at"))
-        for field, pick in (("issued_at", max), ("expires_at", max), ("last_used_at", max)):
+        for field in ("issued_at", "expires_at", "last_used_at"):
             values = [v for v in (row[field], _stamp(entry.get(field))) if v]
-            row[field] = pick(values) if values else None
+            row[field] = max(values) if values else None
     return sorted(found.values(), key=lambda r: (r["org"], r["subject"]))
 
 
@@ -67,7 +65,6 @@ def mount(api, ctx: Context, C, audited, need_connection) -> None:
         """What one person sees: their own tenant's organizations, those they joined, and invites waiting."""
         need_connection()
         found = person(uid)
-
         audited(claims, "people")
         return {"uid": uid, "sub": found.get("sub"), "iss": found.get("iss"), "email": found.get("email"),
                 "name": found.get("name"), "home": tenancy.home_of(uid), "memberships": members.memberships(ctx, uid),
@@ -99,7 +96,6 @@ def mount(api, ctx: Context, C, audited, need_connection) -> None:
         for key, m in joined.all().items():
             if m.get("uid") == uid or m.get("org") in gone:
                 joined.take(key)
-
         email = members.verified_email(found) or (found.get("email") or "").lower()
         for i in members.invites(ctx).values():
             if i["email"] == email or i["org"] in gone:

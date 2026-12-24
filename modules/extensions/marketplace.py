@@ -57,6 +57,7 @@ def ensure_path() -> None:
         site.addsitedir(folder)
     importlib.invalidate_caches()
 
+
 def migrate_state() -> None:
     """Before 0.1.0 the record was cx-modules.json: keep it under its new name, and drop it once the new one exists."""
     old = STATE.with_name("cx-modules.json")
@@ -432,10 +433,9 @@ def verify() -> dict[str, str]:
             manifest = {}
         needed = manifest.get("requires_contextgw")
         if needed and not fits(needed):
-            plugins.BLOCKED[name] = (f"needs Context Gateway {needed}, not {gateway_version()}; update it")
+            plugins.BLOCKED[name] = f"needs Context Gateway {needed}, not {gateway_version()}; update it"
             log.error("module %s %s is blocked: it %s", name, dist.version, plugins.BLOCKED[name])
     return dict(plugins.BLOCKED)
-
 
 
 def heal(cfg: Config) -> dict[str, str]:
@@ -451,6 +451,7 @@ def heal(cfg: Config) -> dict[str, str]:
         healed[name] = done["version"]
         log.info("module %s updated to %s, which fits Context Gateway %s", name, done["version"], gateway_version())
     return healed
+
 
 def overview(cfg: Config, used: set[tuple[str, str]] | None = None) -> list[dict]:
     """Every module: what it is, the version installed here and the newest that fits, and where it is in use."""

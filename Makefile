@@ -1,15 +1,12 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-.PHONY: help hooks check install doctor test test-local lint eval serve smoke console console-lint console-smoke release start token modules modules-upload package-check
+.PHONY: help hooks check install doctor test test-local lint eval serve smoke console console-lint console-smoke release start link modules package-check
 .DEFAULT_GOAL := help
 
 VENV ?= .venv
 BIN := $(VENV)/bin
-ADMIN ?= me
 STAMP := $(VENV)/.installed
 PWFLAGS ?=
-TTL ?= 28800
 PYTHON := $(if $(wildcard $(BIN)/python),$(BIN)/python,python3)
-UPLOAD ?=
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'

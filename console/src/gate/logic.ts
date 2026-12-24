@@ -31,7 +31,7 @@ export interface AppMeta {
 export const INPUT_TYPES = [
   'TEXT_INPUT', 'EMAIL_INPUT', 'PASSWORD_INPUT', 'PHONE_INPUT', 'SELECT', 'CHECKBOX', 'OTP_INPUT',
 ];
-export const KNOWN_TYPES = [...INPUT_TYPES, 'TEXT', 'ACTION', 'RICH_TEXT', 'IMAGE', 'BLOCK'];
+const KNOWN_TYPES = [...INPUT_TYPES, 'TEXT', 'ACTION', 'RICH_TEXT', 'IMAGE', 'BLOCK'];
 
 const TEMPLATE = /\{\{\s*(t|i18n|meta)\(\s*([^)]*?)\s*\)\s*\}\}/g;
 

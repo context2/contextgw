@@ -1,7 +1,6 @@
 /* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
 /* The sign-in pages: the console's background, the logo and theme switch on top, one card in the middle */
 .gate-card { width: 100%; max-width: 400px; }
-.gate-footer { margin-top: 16px; text-align: center; }
 @media (max-width: 480px) {
   .gate .signin-top { padding: 16px; }
   .gate .signin-main { padding: 16px; place-items: start center; }

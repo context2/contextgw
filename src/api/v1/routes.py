@@ -33,40 +33,23 @@ def rest_router(ctx: Context, P) -> APIRouter:
                  ("POST", "/memories", "remember", "remember", rq.RememberRequest, 201)):
         route(*spec)
 
-    for spec in (("POST", "/intelligence/classify", "intelligence_classify", "intelligence_classify",
-                  rq.ClassifyRequest),
-                 ("POST", "/intelligence/route", "intelligence_route", "intelligence_route", rq.RouteRequest),
-                 ("POST", "/intelligence/score", "intelligence_score", "intelligence_score", rq.ScoreRequest),
-                 ("POST", "/intelligence/evaluate", "intelligence_evaluate", "intelligence_evaluate", rq.ScoreRequest),
-                 ("POST", "/intelligence/risk", "intelligence_risk", "intelligence_risk", rq.RiskRequest),
-                 ("POST", "/intelligence/discover", "intelligence_discover", "intelligence_discover",
-                  rq.DiscoverRequest),
-                 ("GET", "/intelligence/usage", "intelligence_usage", "intelligence_usage"),
-                 ("GET", "/intelligence/policies", "intelligence_policies", "intelligence_policies"),
-                 ("PUT", "/intelligence/policies", "intelligence_policy_update", "intelligence_policy_update",
-                  rq.PolicyUpdate),
-                 ("PUT", "/intelligence/features", "intelligence_feature_update", "intelligence_feature_update",
-                  rq.FeatureUpdate),
-                 ("POST", "/intelligence/policies/compare", "intelligence_compare", "intelligence_compare",
-                  rq.PolicyCompare),
-                 ("POST", "/intelligence/review", "intelligence_review", "intelligence_review", rq.ReviewAction),
-                 ("POST", "/intelligence/lifecycle", "intelligence_lifecycle", "intelligence_lifecycle",
-                  rq.LifecycleRequest),
-                 ("POST", "/intelligence/contradictions", "intelligence_contradictions",
-                  "intelligence_contradictions", rq.LifecycleRequest),
-                 ("POST", "/intelligence/intent", "intelligence_intent", "intelligence_intent", rq.IntentRequest),
-                 ("POST", "/intelligence/expand", "intelligence_expand", "intelligence_expand", rq.ExpandRequest),
-                 ("POST", "/intelligence/budget", "intelligence_budget", "intelligence_budget", rq.BudgetRequest),
-                 ("POST", "/intelligence/freshness", "intelligence_freshness", "intelligence_freshness",
-                  rq.FreshnessRequest),
-                 ("GET", "/intelligence/trust", "intelligence_trust", "intelligence_trust"),
-                 ("POST", "/intelligence/gate", "intelligence_gate", "intelligence_gate", rq.GateRequest),
-                 ("POST", "/intelligence/guard", "intelligence_guard", "intelligence_guard", rq.GuardRequest),
-                 ("POST", "/intelligence/judge", "intelligence_judge", "intelligence_judge", rq.JudgeRequest),
-                 ("POST", "/intelligence/consistency", "intelligence_consistency", "intelligence_consistency",
-                  rq.ConsistencyRequest),
-                 ("POST", "/intelligence/tune", "intelligence_tune", "intelligence_tune", rq.TuneRequest)):
-        route(*spec)
+    # Each intelligence_<op> operation at /cx/v1/intelligence/<path>
+    for method, path, op, *schema in (
+            ("POST", "classify", "classify", rq.ClassifyRequest), ("POST", "route", "route", rq.RouteRequest),
+            ("POST", "score", "score", rq.ScoreRequest), ("POST", "evaluate", "evaluate", rq.ScoreRequest),
+            ("POST", "risk", "risk", rq.RiskRequest), ("POST", "discover", "discover", rq.DiscoverRequest),
+            ("GET", "usage", "usage"), ("GET", "policies", "policies"),
+            ("PUT", "policies", "policy_update", rq.PolicyUpdate),
+            ("PUT", "features", "feature_update", rq.FeatureUpdate),
+            ("POST", "policies/compare", "compare", rq.PolicyCompare), ("POST", "review", "review", rq.ReviewAction),
+            ("POST", "lifecycle", "lifecycle", rq.LifecycleRequest),
+            ("POST", "contradictions", "contradictions", rq.LifecycleRequest),
+            ("POST", "intent", "intent", rq.IntentRequest), ("POST", "expand", "expand", rq.ExpandRequest),
+            ("POST", "budget", "budget", rq.BudgetRequest), ("POST", "freshness", "freshness", rq.FreshnessRequest),
+            ("GET", "trust", "trust"), ("POST", "gate", "gate", rq.GateRequest),
+            ("POST", "guard", "guard", rq.GuardRequest), ("POST", "judge", "judge", rq.JudgeRequest),
+            ("POST", "consistency", "consistency", rq.ConsistencyRequest), ("POST", "tune", "tune", rq.TuneRequest)):
+        route(method, f"/intelligence/{path}", f"intelligence_{op}", f"intelligence_{op}", *schema)
 
     @api.get("/intelligence/decisions")
     def intelligence_decisions(p: P, req: Annotated[rq.DecisionQuery, Query()]):

@@ -85,24 +85,23 @@ class ModelSettings(rq.Request):
 
 # Settings <-> the gateway's configuration
 
-def _embedder_spec(s: dict):
-    if s["embedder"] == "off":
+def _spec(choice: str, default: dict, catalogue: dict[str, dict], kind: str, model: str | None):
+    """A choice as a plugin spec: off, the default, a marketplace model, or a custom model of this kind."""
+    if choice == "off":
         return None
-    if s["embedder"] == "default":
-        return dict(DEFAULT_EMBEDDER)
-    if s["embedder"] in EMBEDDERS:
-        return dict(EMBEDDERS[s["embedder"]]["spec"])
-    return {"type": "sentence-transformers", "model": s.get("embedder_model")}
+    if choice == "default":
+        return dict(default)
+    if choice in catalogue:
+        return dict(catalogue[choice]["spec"])
+    return {"type": kind, "model": model}
+
+
+def _embedder_spec(s: dict):
+    return _spec(s["embedder"], DEFAULT_EMBEDDER, EMBEDDERS, "sentence-transformers", s.get("embedder_model"))
 
 
 def _reranker_spec(s: dict):
-    if s["reranker"] == "off":
-        return None
-    if s["reranker"] == "default":
-        return dict(DEFAULT_RERANKER)
-    if s["reranker"] in RERANKERS:
-        return dict(RERANKERS[s["reranker"]]["spec"])
-    return {"type": "cross-encoder", "model": s.get("reranker_model")}
+    return _spec(s["reranker"], DEFAULT_RERANKER, RERANKERS, "cross-encoder", s.get("reranker_model"))
 
 
 DOCUMENT_TYPES = ("application/pdf", DOCX)  # the file types the parsing choice covers

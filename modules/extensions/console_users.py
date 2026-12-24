@@ -37,9 +37,14 @@ def _end(ctx: Context, uid: str, kinds: tuple[str, ...] = ("session", "personal"
     return len(ended)
 
 
+def _entry(ctx: Context, p) -> dict | None:
+    """The registry entry of the token this caller signed in with."""
+    return identity.registry(ctx.cfg).get(p.token) if p.token else None
+
+
 def _own(ctx: Context, p) -> str | None:
     """The person this caller is, by their session."""
-    entry = identity.registry(ctx.cfg).get(p.token) if p.token else None
+    entry = _entry(ctx, p)
     return entry.get("user") if entry else None
 
 
@@ -91,7 +96,7 @@ def console_user_action(ctx: Context, p, req: UserAction) -> dict:
 @operation(rq.Empty)
 def my_access(ctx: Context, p, req) -> dict:
     """The signed-in person: who they are, and the spaces they may read and write."""
-    entry = identity.registry(ctx.cfg).get(p.token) if p.token else None
+    entry = _entry(ctx, p)
     spaces = [{"space_id": sid, "name": s.name, "description": s.description, "write": ctx._allows(p, sid, "write")}
               for sid, s in ctx.spaces_of(p).items() if ctx._allows(p, sid, "read")]
     return {"sub": p.agent, "email": (entry or {}).get("email"), "name": (entry or {}).get("name"),
@@ -101,7 +106,7 @@ def my_access(ctx: Context, p, req) -> dict:
 
 def _session_person(ctx: Context, p) -> str:
     """The person a caller is, when they are signed in with a session: personal tokens cannot make more tokens."""
-    entry = identity.registry(ctx.cfg).get(p.token) if p.token else None
+    entry = _entry(ctx, p)
     if not entry or entry.get("kind") != "session":
         raise ContextgwError("forbidden", "sign in to the console to manage your tokens")
     return entry["user"]

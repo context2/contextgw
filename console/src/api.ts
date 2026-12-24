@@ -28,7 +28,7 @@ const PLAIN: Record<number, string> = {
   409: 'That clashes with something that already exists.', 413: 'That is too large.',
   422: 'Some values are not valid.', 429: 'Too many requests. Try again in a moment.',
 };
-export function reason(data: { detail?: unknown }, status: number): string {
+function reason(data: { detail?: unknown }, status: number): string {
   const said = data.detail;
   if (typeof said === 'string' && said.trim()) return said;
   const first = Array.isArray(said) ? said.find((x) => typeof x?.msg === 'string') : undefined;

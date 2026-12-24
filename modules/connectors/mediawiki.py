@@ -22,12 +22,8 @@ class MediaWikiConnector(HttpConnector):
         password: str | None = None,
         acl: dict | None = None,
     ):
-        self.base, self.categories, self.pages, self.namespace = (
-            base_url.rstrip("/"),
-            categories or [],
-            pages or [],
-            namespace,
-        )
+        self.base, self.categories, self.pages = base_url.rstrip("/"), categories or [], pages or []
+        self.namespace = namespace
         self.acl, self.api = acl, f"{self.base}/api.php"
         self.credentials = (user, password) if user and password else None
         self.headers = {"User-Agent": "contextgw/0.7 (context gateway connector)"}
@@ -44,11 +40,8 @@ class MediaWikiConnector(HttpConnector):
             }
             for c in self.categories
         ]
-        queries = queries or (
-            []
-            if self.pages
-            else [{"list": "allpages", "aplimit": 500, "apnamespace": self.namespace, "key": "allpages"}]
-        )
+        if not queries and not self.pages:
+            queries = [{"list": "allpages", "aplimit": 500, "apnamespace": self.namespace, "key": "allpages"}]
         for query in queries:
             key, params = query.pop("key"), {"action": "query", "format": "json", **query}
             for _ in range(MAX_PAGES):

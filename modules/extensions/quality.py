@@ -82,12 +82,8 @@ def passed(report: dict, min_recall: float = 0.0, min_mrr: float = 0.0) -> bool:
 
 def training_pairs(store: BaseStore, spaces: list[str]) -> list[tuple[str, str]]:
     """(query, passage) pairs from every section; an offline admin task, so all chunks are used."""
-    pairs = []
-    for chunk in store.chunks(spaces, []):
-        head, _, body = chunk.text.partition("\n\n")
-        if body.strip():
-            pairs.append((head.replace(" > ", " "), body))
-    return pairs
+    sections = (chunk.text.partition("\n\n") for chunk in store.chunks(spaces, []))
+    return [(head.replace(" > ", " "), body) for head, _, body in sections if body.strip()]
 
 
 def finetune(pairs: list[tuple[str, str]], base: str, out: str, epochs: int = 1, batch_size: int = 16) -> str:

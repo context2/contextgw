@@ -26,7 +26,7 @@ export function useChoices(): Choices | null | undefined {
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-export const isPerson = (name: string, people: Set<string>) => people.has(name) || EMAIL.test(name);
+const isPerson = (name: string, people: Set<string>) => people.has(name) || EMAIL.test(name);
 
 // As shown: a person's agent: entry becomes their user: entry, once
 export function shownGrants(grants: string[], people: Set<string>): string[] {

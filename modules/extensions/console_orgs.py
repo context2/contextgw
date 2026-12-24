@@ -175,9 +175,9 @@ def console_save_org(ctx: Context, p, req: OrgSave) -> dict:
         ctx.tenancy.put(replace(existing, name=req.name, description=req.description, parent=parent,
                                 logo_url=req.logo_url, status=req.status))
         return {"org_id": req.org_id, "created": False}
-    if parent is not None and (top := ctx.tenancy.tenant_of(parent)):
-        ctx.tenancy.within(p, "orgs", lambda: ctx.tenancy.tenant_size(top), org_id=top)
     top = ctx.tenancy.tenant_of(parent) if parent is not None else None
+    if top:
+        ctx.tenancy.within(p, "orgs", lambda: ctx.tenancy.tenant_size(top), org_id=top)
     own = ctx.tenancy.managed or bool(top and ctx.tenancy.owned(top))  # a tenant's new one has its own plan, Free
     ctx.tenancy.put(Org(req.org_id, req.name, req.description, parent, req.logo_url, req.status, origin="console",
                         plan=starter(ctx) if own else {},
@@ -202,13 +202,6 @@ def console_delete_org(ctx: Context, p, req: OrgRef) -> dict:
     return {"org_id": req.org_id, "deleted": True}  # deleting the last one sends the person back to onboarding
 
 
-def _invitable(ctx: Context, p, org_id: str) -> None:
-    ctx.require_admin(p)
-    reach = members.managed_reach(ctx, p)
-    if org_id not in ctx.cfg.orgs or ctx.tenancy.hidden(org_id) or (reach is not None and org_id not in reach):
-        raise ContextgwError("not_found", f"organization '{org_id}' not found")
-
-
 def _reached_invites(ctx: Context, p) -> dict[str, dict]:
     reach = members.managed_reach(ctx, p)
     return {k: i for k, i in members.invites(ctx).items() if reach is None or i.get("org") in reach}
@@ -218,7 +211,7 @@ def _reached_invites(ctx: Context, p) -> dict[str, dict]:
 def console_invite(ctx: Context, p, req: OrgInvite) -> dict:
     """Invite a person into an organization: they join it with this role once they accept."""
     ctx.require_admin(p)
-    _invitable(ctx, p, req.org_id)
+    members._in_reach(ctx, p, req.org_id)
     email, now = req.email.lower(), int(time.time())
     held = members.invites(ctx).get(members.invite_key(email, req.org_id))
     if held and members.waiting(held):
@@ -263,7 +256,7 @@ def console_org(ctx: Context, p, req: OrgRef) -> dict:
     from contextgw.tenancy.control import COUNTS, gauges  # imported late: it needs the API schemas
 
     ctx.require_admin(p)
-    _invitable(ctx, p, req.org_id)
+    members._in_reach(ctx, p, req.org_id)
     org = ctx.cfg.orgs[req.org_id]
     plan = ctx.tenancy.plan_of(req.org_id)
     top = ctx.tenancy.tenant_of(req.org_id)

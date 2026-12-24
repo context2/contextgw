@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // An organization's own guardrails: its request limits under the plan, and its content chain
-import { short } from '../../ui/Stat';
 
 export const ORG_PATH = '/admin/console/guardrails/org';
 
@@ -40,7 +39,5 @@ export const LIMITS: { key: LimitKey; label: string; hint: string; unit: string 
 // The plan is the ceiling: a value above it is refused here and by the gateway
 export const overCeiling = (value: number | null | undefined, ceiling: number | null) =>
   value != null && ceiling != null && value > ceiling ? `Your plan allows up to ${ceiling.toLocaleString()}.` : undefined;
-
-export const ceilingText = (ceiling: number | null) => (ceiling == null ? 'Unlimited' : short(ceiling));
 
 export const ADMIN_ONLY = 'Ask an admin to change this.';

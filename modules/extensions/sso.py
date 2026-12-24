@@ -53,9 +53,6 @@ def paths(prefix: str) -> re.Pattern:
     return re.compile(rf"({re.escape(prefix)}{page}|/cx/v1/oauth/authorize)(\?[\w\-./~%@:+=,&]*)?")
 
 
-PATH = paths("/console")
-
-
 def settings(cfg: Config) -> dict | None:
     """`identity.sso` with its secrets resolved, or None when single sign-on is off."""
     spec = cfg.sso
@@ -371,46 +368,38 @@ def mount(app: FastAPI, ctx: Context) -> None:
                          auth=(spec["client_id"], secret) if secret else None, headers={"Accept": "application/json"})
         return answer.json()
 
-    def verified(token: str, nonce: str) -> dict:
+    def decoded(token: str, required: list[str]) -> dict:
+        """A token's claims, signed by one of the provider's keys, issued by it and for this client."""
         found = meta()
         kid = jwt.get_unverified_header(token).get("kid")
         error: Exception = jwt.InvalidTokenError("no key")
         for key in identity._keys(found.get("jwks_uri"), kid, spec["issuer"]):
             try:
-                claims = jwt.decode(token, key, algorithms=identity.ALGORITHMS, audience=spec["client_id"],
-                                    issuer=found.get("issuer") or spec["issuer"], options={"require": ["exp", "sub"]})
+                return jwt.decode(token, key, algorithms=identity.ALGORITHMS, audience=spec["client_id"],
+                                  issuer=found.get("issuer") or spec["issuer"], options={"require": required})
             except jwt.InvalidSignatureError as e:
                 error = e
-                continue
-            audience = claims.get("aud")
-            if isinstance(audience, list) and len(audience) > 1 and claims.get("azp") != spec["client_id"]:
-                raise jwt.InvalidTokenError("azp is not this client")
-            if not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
-                raise jwt.InvalidTokenError("nonce does not match")
-            return claims
         raise error
+
+    def verified(token: str, nonce: str) -> dict:
+        claims = decoded(token, ["exp", "sub"])
+        audience = claims.get("aud")
+        if isinstance(audience, list) and len(audience) > 1 and claims.get("azp") != spec["client_id"]:
+            raise jwt.InvalidTokenError("azp is not this client")
+        if not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
+            raise jwt.InvalidTokenError("nonce does not match")
+        return claims
 
     def logout_claims(token: str) -> dict:
         """A logout token from the provider, checked as the specification asks: signed, ours, an event and no nonce."""
-        found = meta()
-        kid = jwt.get_unverified_header(token).get("kid")
-        error: Exception = jwt.InvalidTokenError("no key")
-        for key in identity._keys(found.get("jwks_uri"), kid, spec["issuer"]):
-            try:
-                claims = jwt.decode(token, key, algorithms=identity.ALGORITHMS, audience=spec["client_id"],
-                                    issuer=found.get("issuer") or spec["issuer"],
-                                    options={"require": ["iat", "jti", "events"]})
-            except jwt.InvalidSignatureError as e:
-                error = e
-                continue
-            if "http://schemas.openid.net/event/backchannel-logout" not in (claims.get("events") or {}):
-                raise jwt.InvalidTokenError("not a logout event")
-            if "nonce" in claims or not claims.get("sub"):
-                raise jwt.InvalidTokenError("a logout token has no nonce and names a subject")
-            if abs(time.time() - claims["iat"]) > 600:
-                raise jwt.InvalidTokenError("too old")
-            return claims
-        raise error
+        claims = decoded(token, ["iat", "jti", "events"])
+        if "http://schemas.openid.net/event/backchannel-logout" not in (claims.get("events") or {}):
+            raise jwt.InvalidTokenError("not a logout event")
+        if "nonce" in claims or not claims.get("sub"):
+            raise jwt.InvalidTokenError("a logout token has no nonce and names a subject")
+        if abs(time.time() - claims["iat"]) > 600:
+            raise jwt.InvalidTokenError("too old")
+        return claims
 
     @app.get(f"{prefix}/callback", include_in_schema=False)
     def callback(r: Request, code: str | None = None, state: str | None = None, error: str | None = None):
@@ -424,8 +413,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             got = exchange(r, code, began["verifier"])
             claims = verified(got["id_token"], began["nonce"])
             info = {}
-            if (not roles_of(claims) or not claims.get("email")) \
-                    and found_userinfo(got):
+            if (not roles_of(claims) or not claims.get("email")) and found_userinfo(got):
                 info = userinfo(got)
         except (httpx.HTTPError, CircuitOpen, jwt.PyJWTError, KeyError, ValueError) as e:
             log.warning("sso sign-in failed: %s", type(e).__name__)
@@ -490,7 +478,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         key = f"{gateway}:{org_id}" if gateway else org_id
         return f"{base_url}/account?org={urllib.parse.quote(key)}"
 
-    def reissue(r: Request, p: Principal, entry: dict, org: str, role: str) -> tuple[str, int]:
+    def reissue(p: Principal, entry: dict, org: str, role: str) -> tuple[str, int]:
         """A new session inside another organization, for the rest of this one's time; the old one ends."""
         ttl = max(60, int(entry["expires_at"] - time.time()))
         token = session(ctx, p.agent, list(entry.get("groups") or []), role, ttl,
@@ -512,7 +500,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         renewed = None
         back = held[0] if held else {"org_id": root, "role": roles_.MEMBER} if root and p.org != root else None
         if back and p.org and p.org not in {m["org_id"] for m in held}:  # removed, gone, or the hidden root
-            renewed = reissue(r, p, entry, back["org_id"], back["role"])
+            renewed = reissue(p, entry, back["org_id"], back["role"])
             users.update(uid, org=back["org_id"], org_role=back["role"])
             p = identity.authenticate(f"Bearer {renewed[0]}", cfg)
             entry = identity.registry(cfg).get(p.token)
@@ -553,7 +541,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
         if chosen is None:
             audit("sso_switch", p.agent, "forbidden")
             return JSONResponse({"detail": "you are not a member of this organization"}, status_code=403)
-        token, ttl = reissue(r, p, entry, chosen["org_id"], chosen["role"])
+        token, ttl = reissue(p, entry, chosen["org_id"], chosen["role"])
         users.update(uid, org=chosen["org_id"], org_role=chosen["role"])
         audit("sso_switch", p.agent)
         out = JSONResponse({"org_id": chosen["org_id"], "role": chosen["role"]})
@@ -624,7 +612,7 @@ def mount(app: FastAPI, ctx: Context) -> None:
             except ContextgwError as e:
                 return JSONResponse({"detail": e.message, "code": e.code}, status_code=e.status)
             users.update(uid, org=made, org_role="admin", role="admin")
-            renewed = reissue(r, p, entry, made, "admin")
+            renewed = reissue(p, entry, made, "admin")
         elif req.name is not None and p.org in own:
             ctx.tenancy.put(replace(cfg.orgs[p.org], name=req.name))
         if req.done:

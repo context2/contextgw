@@ -1,13 +1,12 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Confluence spaces. Page read restrictions become document access lists."""
 
-import base64
 import json
 import urllib.parse
 from collections.abc import Iterator
 
 from contextgw.core.model import SourceDocument
-from contextgw.providers.base import PUBLIC, HttpConnector, sha256
+from contextgw.providers.base import PUBLIC, HttpConnector, basic_auth, sha256
 from contextgw.providers.resilience import public_url
 
 
@@ -25,7 +24,7 @@ class ConfluenceConnector(HttpConnector):
         self.page_size = page_size
         self.headers = {}
         if user and token:
-            self.headers = {"Authorization": "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()}
+            self.headers = basic_auth(user, token)
         elif token:
             self.headers = {"Authorization": f"Bearer {token}"}
 
