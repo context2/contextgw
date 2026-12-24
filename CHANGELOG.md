@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.11] - 2026-12-24
+
 ### Fixed
 
 - MCP: a customer can no longer connect a folder on the gateway or a source that reads one of the gateway's environment variables; testing a source checks the plan's connectors too.
@@ -1517,7 +1519,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.10...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.11...HEAD
+[0.14.11]: https://github.com/context2/contextgw/compare/v0.14.10...v0.14.11
 [0.14.10]: https://github.com/context2/contextgw/compare/v0.14.9...v0.14.10
 [0.14.9]: https://github.com/context2/contextgw/compare/v0.14.8...v0.14.9
 [0.14.8]: https://github.com/context2/contextgw/compare/v0.14.7...v0.14.8
