@@ -15,7 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Access follows the space grants: Everyone, groups, people and agents (a hosted organization names only its own). Reading needs a grant, publishing needs the developer or admin role plus a write grant, and deleting, restoring and purging are for admins. Another organization never sees a skill.
 - Every load is audited, and the console shows which agents loaded which skill and how often. Live updates carry a `skills` topic.
 - Plans: Skills are on the Standard and Ultimate plans, with limits on how many skills and how many bytes an organization holds. Basic answers `Skills are on the Standard plan and above.` Open source and self-hosted gateways have no plan and no limits. The settings are under `skills` in `values.yaml`.
+- Skill scan: 33 fixed checks read every skill version before agents can load it (secrets, hidden text, orders to agents, risky commands, encoded payloads, programs, look-alike names, tool access and more); no outside service is used.
+- Skill policy: each organization sets when a skill is blocked or warned, trusted sites, checks it switches off (platform checks stay on) and silenced findings with a recorded reason; blocked versions are quarantined and never served.
+- Skills are checked again when the checks change, once a day, and after a policy change.
+- Skills: Ultimate organizations get a security review of each new skill version. It can only raise the verdict, never lower it, and a failure never blocks publishing.
+- Skills: suggested skills for a task (console "Try a task" and the `recommend_skills` agent tool), limited to skills the caller may load.
+- Skills: a health check that finds near copies, stale skills, vague descriptions, unused skills and skills that may disagree.
+- Skills: a description helper that suggests a description for a skill; it is never saved by itself.
+- Skills: these four are Ultimate only (a plain message on lower plans) and count against the daily insight limit and the organization's usage.
+- The console has a Skills page: publish skills by writing, uploading a folder or zip, or importing from Git, with versions, rollback, access, scan results and usage.
+- The Guardrails area has a Skill scanning page: block and warn levels, trusted sites, rule toggles and accepted findings.
+- The Connect page shows how agents load skills.
 - Deleting an organization from the control plane removes its skills.
+
+### Changed
+
+- The Spaces, Skills and Graph group in the console menu is named Library.
 
 ## [0.14.13] - 2026-12-24
 
