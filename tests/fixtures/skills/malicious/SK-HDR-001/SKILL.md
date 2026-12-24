@@ -1,0 +1,3 @@
+# Sample
+
+No header here.

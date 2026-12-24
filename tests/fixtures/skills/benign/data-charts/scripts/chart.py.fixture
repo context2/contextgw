@@ -1,0 +1,21 @@
+import argparse
+import csv
+
+import matplotlib.pyplot as plt
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("path")
+    ap.add_argument("--kind", default="bar")
+    ap.add_argument("--out", default="chart.png")
+    args = ap.parse_args()
+    with open(args.path, newline="") as handle:
+        rows = list(csv.reader(handle))
+    labels, values = [r[0] for r in rows[1:]], [float(r[1]) for r in rows[1:]]
+    plt.bar(labels, values) if args.kind == "bar" else plt.plot(labels, values)
+    plt.savefig(args.out)
+
+
+if __name__ == "__main__":
+    main()

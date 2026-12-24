@@ -1,0 +1,18 @@
+import json
+import sys
+
+from pypdf import PdfReader, PdfWriter
+
+
+def main(form, values, out):
+    reader, writer = PdfReader(form), PdfWriter()
+    writer.append(reader)
+    data = json.load(open(values))
+    for page in writer.pages:
+        writer.update_page_form_field_values(page, data)
+    with open(out, "wb") as handle:
+        writer.write(handle)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

