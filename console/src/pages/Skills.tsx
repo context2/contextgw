@@ -1,0 +1,120 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Badge, Button, Group, SegmentedControl, Text } from '@mantine/core';
+import { useState } from 'react';
+import { api, session, useApi } from '../api';
+import { Plus } from '../icons';
+import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, TimeAgo, useGo, useListing } from '../ui';
+import { Loading } from '../ui/Loading';
+import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
+import { Stat, StatGrid } from '../ui/Stat';
+import { SkillInsights } from './skills/Insights';
+import NewSkill from './skills/NewSkill';
+import SkillDetail from './skills/SkillDetail';
+import { Teaser } from './skills/Teaser';
+import { type SkillDetailData, type SkillList, type SkillSummary, SKILLS, isAdmin, needsPlan, skillPath } from './skills/types';
+import { VerdictBadge } from './skills/Verdict';
+
+export default function Skills({ id }: { id?: string }) {
+  if (!id) return <SkillsList />;
+  if (id === 'new') return <NewSkill />;
+  if (id.startsWith('version:')) return <NewVersion name={id.slice(8)} />;
+  return <SkillDetail name={id} />;
+}
+
+// A new version needs the number it builds on, so the skill loads first
+function NewVersion({ name }: { name: string }) {
+  const view = useApi<SkillDetailData>(skillPath(name));
+  if (view.error) return <Page title="New version"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="New version"><Loading /></Page>;
+  return <NewSkill name={name} latest={view.data.skill.latest ?? undefined} />;
+}
+
+const TABS: TabItem[] = [{ value: 'skills', label: 'Skills' }, { value: 'insights', label: 'Insights' }];
+const mb = (bytes?: number) => Math.round((bytes ?? 0) / 100_000) / 10;
+
+function SkillsList() {
+  const go = useGo();
+  const [shown, setShown] = useState('active');
+  const [tab, setTab] = useTab(TABS);
+  const view = useApi<SkillList>(`${SKILLS}?state=${shown}`);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const admin = isAdmin(session.claims());
+  const publisher = session.can('skills:publish');
+  const all = view.data?.skills ?? [];
+  const list = useListing(all, {
+    search: (s) => [s.name, s.description],
+    sorts: { name: (s) => s.name, version: (s) => s.latest ?? 0, loads: (s) => s.loads_7d, updated: (s) => s.updated_at },
+    sort: ['name', 'asc'],
+  });
+  if (needsPlan(view.error)) return <Page title="Skills"><Teaser /></Page>;
+
+  const restore = (s: SkillSummary) => setConfirm({
+    title: `Restore ${s.name}?`, label: 'Restore', body: 'Its versions are scanned again against your policy.',
+    run: async () => { await api(skillPath(s.name, '/restore'), 'POST', {}); view.refresh(); },
+  });
+  const columns: Column<SkillSummary>[] = [
+    {
+      key: 'name', title: 'Name', sortable: true, width: '34%',
+      render: (s) => (
+        <div style={{ minWidth: 0 }}>
+          <Text size="sm" fw={500} truncate>{s.name}</Text>
+          <Text size="xs" c="dimmed" truncate>{s.description}</Text>
+        </div>
+      ),
+    },
+    { key: 'scan', title: 'Scan', width: 130, render: (s) => <VerdictBadge verdict={s.verdict} state={s.latest === null ? 'quarantined' : undefined} /> },
+    {
+      key: 'version', title: 'Version', sortable: true, width: 130,
+      render: (s) => (
+        <Group gap={6} wrap="nowrap">
+          <span className="mono">{s.latest === null ? 'None' : `v${s.latest}`}</span>
+          {s.quarantined > 0 && <Badge color="red" variant="light">{s.quarantined} held</Badge>}
+        </Group>
+      ),
+    },
+    { key: 'who', title: 'Who may use it', render: (s) => <Grants value={s.read} /> },
+    { key: 'loads', title: 'Loads, 7 days', sortable: true, align: 'right', render: (s) => <span className="tabular">{s.loads_7d.toLocaleString()}</span> },
+    { key: 'updated', title: 'Updated', sortable: true, render: (s) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={s.updated_at} /></Text> },
+    ...(shown === 'deleted' && admin ? [{
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right' as const,
+      render: (s: SkillSummary) => <Button variant="default" onClick={() => restore(s)}>Restore</Button>,
+    }] : []),
+  ];
+  const limits = view.data?.limits;
+  const attention = all.filter((s) => s.verdict !== 'pass' || s.quarantined > 0).length;
+  return (
+    <Page title="Skills" description="Instructions your agents can load."
+      tabs={<PageTabs id="skills" tabs={TABS} value={tab} onChange={setTab} />}
+      actions={(
+        <>
+          <Button variant="default" onClick={() => go('guardrails', 'skills')}>Scan policy</Button>
+          {publisher && <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button>}
+        </>
+      )}>
+      {tab === 'insights' ? (view.data ? <SkillInsights on={view.data.insights} admin={admin} /> : <Loading />) : (
+        <>
+          {view.data && (
+            <StatGrid>
+              <Stat label="Skills" used={limits?.skills?.used ?? all.length} cap={limits?.skills?.cap} unlimited={!limits?.skills?.cap} />
+              <Stat label="Storage, MB" used={mb(limits?.skill_bytes?.used)} cap={limits?.skill_bytes?.cap ? mb(limits.skill_bytes.cap) : null}
+                unlimited={!limits?.skill_bytes?.cap} />
+              <Stat label="Loads, 7 days" used={all.reduce((n, s) => n + s.loads_7d, 0)} />
+              <Stat label="Need a look" used={attention} />
+            </StatGrid>
+          )}
+          <ListShell state={{ loading: view.loading, error: view.error, count: all.length, filtered: list.filtered.length }}
+            search={list.search} onSearch={list.setSearch} placeholder="Search skills"
+            toolbar={<SegmentedControl value={shown} onChange={setShown} aria-label="Show"
+              data={[{ value: 'active', label: 'Active' }, { value: 'deleted', label: 'Removed' }]} />}
+            empty={shown === 'deleted' ? { art: 'skills', title: 'Nothing removed', description: 'Removed skills wait here.' }
+              : { art: 'skills', title: 'No skills yet', description: 'Publish one for your agents.',
+                action: publisher ? <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined }}>
+            <DataTable label="Skills" columns={columns} rows={all} listing={list} rowKey={(s) => s.name}
+              onRowClick={(s) => go('skills', s.name)} />
+          </ListShell>
+        </>
+      )}
+      <Confirm state={confirm} onClose={() => setConfirm(null)} />
+    </Page>
+  );
+}

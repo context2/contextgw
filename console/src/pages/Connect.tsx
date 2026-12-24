@@ -215,6 +215,9 @@ curl -s ${base}/cx/v1/spaces/docs/sources -H "Authorization: Bearer ${token}" \\
 // operator-only: a token reference is something only the gateway's operator can set up
 const secret = () => (session.saas() ? '' : ', "token": "env:GITHUB_TOKEN"');
 
+const SKILL_TOOLS = ['list_skills        names the agent may load', 'search_skills      find a skill for a task',
+  'get_skill          read its instructions', 'read_skill_file    read one of its files'].join('\n');
+
 function Ways({ origin, token }: { origin: string; token?: string }) {
   const literal = token ?? '<your token>';
   const mcpConfig = JSON.stringify({
@@ -237,6 +240,10 @@ function Ways({ origin, token }: { origin: string; token?: string }) {
         <CodeBlock code={mcpConfig} />
         {say('Or from the command line, for example in Claude Code:')}
         <CodeBlock code={`claude mcp add --transport http context-gateway ${origin}/mcp \\\n  --header "Authorization: Bearer ${literal}"`} />
+        {say('Skills load over the same connection. Agents call these tools:')}
+        <CodeBlock code={SKILL_TOOLS} />
+        {say('To copy skills into a local folder, download one zip:')}
+        <CodeBlock code={`curl -s "${origin}/cx/v1/skills/bundle?names=pdf-forms" \\\n  -H "Authorization: Bearer ${literal}" -o skills.zip`} />
       </>)}
       {pane('rest', <>
         {say('For services and scripts. Errors are RFC 9457 problem details with a request ID you can find in the audit log.')}

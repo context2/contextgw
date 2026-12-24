@@ -13,8 +13,10 @@ import { LayerForm } from './guardrails/LayerForm';
 import { ORG_PATH, type OrgGuardrails } from './guardrails/org';
 import { OrgOverview } from './guardrails/OrgOverview';
 import { OrgChain } from './guardrails/OrgChain';
+import OrgSkillScan from './guardrails/OrgSkillScan';
 
 export default function Guardrails({ id }: { id?: string }) {
+  if (id === 'skills') return <OrgSkillScan />;
   if (session.saas()) return <ForOrganization id={id} />;
   return id === 'manage' || id === 'add' ? <ManageGuardrails /> : <Overview id={id} />;
 }
@@ -50,7 +52,8 @@ function Overview({ id }: { id?: string }) {
   }, [!!view.data]);
 
   return (
-    <Page title="Guardrails" description="Checks every request passes, in order.">
+    <Page title="Guardrails" description="Checks every request passes, in order."
+      actions={<Button variant="default" onClick={() => go('guardrails', 'skills')}>Skill scanning</Button>}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!view.data ? (!view.error && <Loading />) : (
         <>

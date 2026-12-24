@@ -33,6 +33,7 @@ const RuntimePage = lazy(() => import('./pages/Runtime'));
 const SearchPage = lazy(() => import('./pages/Search'));
 const Account = lazy(() => import('./pages/Account'));
 const Spaces = lazy(() => import('./pages/Spaces'));
+const Skills = lazy(() => import('./pages/Skills'));
 const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
 const Apps = lazy(() => import('./pages/Apps'));
@@ -48,6 +49,7 @@ const PAGES: {
   { id: 'mine', label: 'Profile', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
   { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge', needs: 'spaces:view' },
+  { id: 'skills', label: 'Skills', page: Skills, group: 'knowledge', needs: 'me:view' },
   { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge', needs: 'spaces:view' },
   { id: 'agents', label: 'Agents', page: Agents, group: 'agents', needs: 'agents:own' },
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },

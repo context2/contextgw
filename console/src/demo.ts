@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Demo data for the console with no gateway behind it (VITE_DEMO=1): every call answers from here, and changes last until reload.
 import { demoTenant } from './api';
+import { skillRoutes } from './demoSkills';
 
 const now = Date.now();
 const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
@@ -278,6 +279,7 @@ const orgView = () => ({
 });
 
 const ROUTES: [string, RegExp, Handler][] = [
+  ...skillRoutes,
   ['GET', /^\/admin\/console\/guardrails\/org$/, () => orgView()],
   ['PUT', /^\/admin\/console\/guardrails\/org\/limits$/, (b) => {
     const { agents, ...limits } = b as { agents?: Record<string, unknown> } & Record<string, unknown>;
