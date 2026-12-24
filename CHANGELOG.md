@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-24
+
 ### Added
 
 - Playground Insights: under the search results the Playground shows which spaces the question was routed to and why, how confident each decision is, and how many passages access rules held back. It is on every plan with no daily cap, and falls back to the built-in rules when the insight service cannot answer.
@@ -1576,7 +1578,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/context2/contextgw/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/context2/contextgw/compare/v0.14.13...v0.15.0
 [0.14.13]: https://github.com/context2/contextgw/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/context2/contextgw/compare/v0.14.11...v0.14.12
