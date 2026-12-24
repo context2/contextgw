@@ -47,7 +47,8 @@
     {
       "files": [
         "src/ui.tsx",
-        "src/ui/Entity.tsx"
+        "src/ui/Entity.tsx",
+        "src/pages/skills/SkillFiles.tsx"
       ],
       "rules": {
         "jsx-a11y/no-noninteractive-tabindex": "off",

@@ -92,3 +92,16 @@ export const issueText = (item: QualityReport['items'][number]) => {
 // Whether the person manages this organization; the gateway still decides, this only hides what would be refused
 export const isAdmin = (c: { admin?: boolean; role?: string; org?: string | null; memberships?: { org_id: string; role: string }[] }) =>
   c.admin === true || c.role === 'admin' || (c.memberships ?? []).some((m) => m.org_id === c.org && m.role === 'admin');
+
+// Old tab names keep working: each opens the tab that now holds its content
+export const LEGACY_TAB: Record<string, string> = { scan: 'security', about: 'overview', instructions: 'overview' };
+
+// Opens a file in the Files tab at a line, through the address so a reload or a shared link lands there too
+export function openFile(go: (page: string, id?: string) => void, name: string, path: string, line = 0, version?: number) {
+  go('skills', name);
+  const q = new URLSearchParams({ tab: 'files', file: path });
+  if (line) q.set('line', String(line));
+  if (version) q.set('v', String(version));
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q.toString()}`);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}

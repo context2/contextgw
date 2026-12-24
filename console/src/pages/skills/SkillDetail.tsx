@@ -1,32 +1,31 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, Select, Stack, Text } from '@mantine/core';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Alert, Anchor, Badge, Button, Group, Select, Stack, Text } from '@mantine/core';
+import { useEffect, useState } from 'react';
 import { api, download, session, useApi } from '../../api';
 import { Download, Plus, RotateCcw, Trash } from '../../icons';
 import {
-  type Column, CodeBlock, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Facts, Grants, Page, Section, Summary, notify, toast, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Facts, Grants, Page, Section, Summary, notify, toast, useGo,
 } from '../../ui';
-import { IdChip } from '../../ui/IdChip';
 import { Loading } from '../../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../../ui/PageTabs';
+import { RowMenu } from '../../ui/RowMenu';
 import { stamp } from '../../ui/stamp';
 import { Grants as GrantPicker } from '../SpaceForm';
-import { Markdown } from './Markdown';
 import { ScanFindings } from './ScanFindings';
+import { SkillFiles } from './SkillFiles';
+import { SkillOverview } from './SkillOverview';
 import { Teaser } from './Teaser';
 import {
-  SEVERITY_LABEL, type Insights, type Policy, POLICY, type ReviewResult, SKILLS, type SkillDetailData, type SkillList, type SkillVersion, type Usage,
-  type VersionRow, isAdmin, needsPlan, sizeLabel, skillPath,
+  type Insights, LEGACY_TAB, type Policy, POLICY, type ReviewResult, SKILLS, type SkillDetailData, type SkillList, type SkillVersion, type Usage,
+  type VersionRow, isAdmin, needsPlan, openFile, sizeLabel, skillPath,
 } from './types';
 import { StateBadge, VerdictBadge } from './Verdict';
 
 const TABS: TabItem[] = [
-  { value: 'overview', label: 'Overview' }, { value: 'versions', label: 'Versions' }, { value: 'access', label: 'Access' },
-  { value: 'security', label: 'Scan results' }, { value: 'usage', label: 'Usage' }, { value: 'insights', label: 'Insights' },
+  { value: 'overview', label: 'Overview' }, { value: 'files', label: 'Files' }, { value: 'versions', label: 'Versions' },
+  { value: 'access', label: 'Access' }, { value: 'security', label: 'Security' }, { value: 'usage', label: 'Usage' },
+  { value: 'insights', label: 'Insights' },
 ];
-const sourceText = (s?: { kind: string; repo?: string; ref?: string; path?: string } | null) =>
-  (s?.repo ? `${s.repo}${s.path ? `/${s.path}` : ''} at ${s.ref ?? 'main'}` : 'Uploaded in the console');
-
 export default function SkillDetail({ name }: { name: string }) {
   const go = useGo();
   const view = useApi<SkillDetailData>(skillPath(name));
@@ -37,14 +36,36 @@ export default function SkillDetail({ name }: { name: string }) {
   const skill = data?.skill;
   const publisher = session.can('skills:publish');
   const admin = isAdmin(session.claims());
+  // An old address (?tab=scan, about, instructions) opens the tab that holds that content now
+  useEffect(() => {
+    const old = LEGACY_TAB[new URLSearchParams(window.location.search).get('tab') ?? ''];
+    if (old) goToTab(go, 'skills', old, name);
+  }, [go, name]);
 
   const remove = () => setConfirm({
     title: `Remove ${name}?`, label: 'Remove', danger: true, body: 'Agents stop receiving it. An admin can restore it.',
     run: async () => { await api(skillPath(name), 'DELETE'); toast('success', `Removed ${name}`); go('skills'); },
   });
   if (needsPlan(view.error)) return <Page title="Skills"><Teaser /></Page>;
+  const shown = data?.latest ?? null;
+  const newest = data ? [...data.versions].sort((a, b) => b.version - a.version)[0] : undefined;
+  const counts = shown?.scan.counts ?? {};
+  const open = Object.values(counts).reduce((n, v) => n + (v ?? 0), 0);
+  const published = shown?.published_at ?? newest?.published_at;
   return (
-    <Page title={name} description={skill?.description} crumbs={[{ label: 'Skills', to: ['skills'] }, { label: name }]}
+    <Page title={name} jump={false}
+      description={skill ? (
+        <>
+          {skill.description}
+          <span className="skill-badges">
+            {skill.latest !== null && <Badge component="span" color="gray" variant="light" className="mono">v{skill.latest}</Badge>}
+            <VerdictBadge verdict={skill.verdict} state={skill.latest === null ? 'quarantined' : undefined} />
+            {skill.quarantined > 0 && <Badge component="span" color="red" variant="light">Held back</Badge>}
+            {skill.pinned && <Badge component="span" color="gray" variant="light">Rolled back</Badge>}
+          </span>
+        </>
+      ) : undefined}
+      crumbs={[{ label: 'Skills', to: ['skills'] }, { label: name }]}
       tabs={<PageTabs id="skill" tabs={TABS} value={tab} onChange={setTab} />}
       actions={(
         <>
@@ -56,70 +77,28 @@ export default function SkillDetail({ name }: { name: string }) {
       )}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!data ? (!view.error && <Loading />) : (
-        <TabPanel id="skill" value={tab}>
-          {tab === 'overview' && <Overview data={data} />}
-          {tab === 'versions' && <Versions data={data} writer={publisher || admin} onChanged={view.refresh} setConfirm={setConfirm} />}
-          {tab === 'access' && <Access data={data} writer={publisher || admin} onSaved={view.refresh} />}
-          {tab === 'security' && <Security data={data} admin={admin} insights={insights.data?.insights} onChanged={view.refresh} />}
-          {tab === 'usage' && <UsageTab name={name} />}
-          {tab === 'insights' && <InsightsTab data={data} on={insights.data?.insights} writer={publisher || admin} />}
-        </TabPanel>
+        <>
+          <Summary columns={6} items={[
+            { label: 'Version', info: 'The version agents receive now.', value: skill?.latest === null ? 'None' : `v${skill?.latest}` },
+            { label: 'Size', info: 'What this version takes to store.', value: shown ? sizeLabel(shown.size) : '\u2014' },
+            { label: 'Files', info: 'Files in this version.', value: shown?.files.length ?? 0 },
+            { label: 'Loads, 7 days', info: 'Times agents loaded it.', value: skill?.loads_7d ?? 0 },
+            { label: 'Findings', info: 'Open findings from the last scan.', value: open },
+            { label: 'Published', info: 'When this version was published.', value: published ? <span style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{stamp(published, 'local').slice(0, 10)}</span> : '\u2014' },
+          ]} />
+          <TabPanel id="skill" value={tab}>
+            {tab === 'overview' && <SkillOverview data={data} />}
+            {tab === 'files' && <SkillFiles data={data} />}
+            {tab === 'versions' && <Versions data={data} writer={publisher || admin} onChanged={view.refresh} setConfirm={setConfirm} />}
+            {tab === 'access' && <Access data={data} writer={publisher || admin} onSaved={view.refresh} />}
+            {tab === 'security' && <Security data={data} admin={admin} insights={insights.data?.insights} onChanged={view.refresh} />}
+            {tab === 'usage' && <UsageTab name={name} />}
+            {tab === 'insights' && <InsightsTab data={data} on={insights.data?.insights} writer={publisher || admin} />}
+          </TabPanel>
+        </>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
-  );
-}
-
-function Overview({ data }: { data: SkillDetailData }) {
-  const { skill, latest } = data;
-  const [open, setOpen] = useState<string | null>(null);
-  const file = useApi<{ path: string; content: string; encoding: 'utf-8' | 'base64'; size: number }>(
-    open && latest ? skillPath(skill.name, `/versions/${latest.version}/files/${open.split('/').map(encodeURIComponent).join('/')}`) : null);
-  if (!latest) {
-    return <Alert color="red" variant="light" title="Blocked">Every version is held back by a security check. Agents receive nothing.</Alert>;
-  }
-  const h = latest.header;
-  return (
-    <>
-      {skill.verdict === 'warn' && <Alert color="yellow" variant="light" title="Open warnings">Agents may load it. Review the scan results.</Alert>}
-      <Section title="About" description="The latest version agents receive.">
-        <Facts items={[
-          ['Version', <Group key="v" gap={6}><span className="mono">v{latest.version}</span><VerdictBadge verdict={latest.scan.verdict} /></Group>],
-          ['Who may use it', <Grants key="g" value={skill.read} />],
-          ['Size', sizeLabel(latest.size)],
-          ['Source', sourceText(latest.source)],
-          ['Published', <span key="p" className="mono">{stamp(latest.published_at, 'local')}</span>],
-          ['Published by', latest.published_by],
-          ...(h.license ? [['License', h.license] as [string, string]] : []),
-          ...(h.compatibility ? [['Works with', h.compatibility] as [string, string]] : []),
-          ...(h.allowed_tools ? [['Allowed tools', <span key="t" className="mono">{h.allowed_tools}</span>] as [string, ReactNode]] : []),
-          ['Digest', <IdChip key="d" value={latest.digest.slice(0, 19)} label="digest" />],
-        ]} />
-      </Section>
-      <Section title="Instructions" description="What the agent reads first.">
-        <Markdown source={latest.instructions} />
-      </Section>
-      <Section title="Files" description={`${latest.files.length} files in this version.`}>
-        <div className="skill-files">
-          <div>
-            {latest.files.map((f) => (
-              <button key={f.path} type="button" className="skill-file" aria-current={open === f.path || undefined}
-                onClick={() => setOpen(f.path)}>
-                <span className="mono">{f.path}</span>
-                <Text size="xs" c="dimmed" component="span">{sizeLabel(f.size)}</Text>
-              </button>
-            ))}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            {!open ? <Text size="sm" c="dimmed">Pick a file to read it.</Text>
-              : file.error ? <ErrorBlock error={file.error} onRetry={file.reload} />
-                : !file.data ? <Loading compact />
-                  : file.data.encoding === 'base64' ? <Text size="sm" c="dimmed">This is not a text file. It holds {sizeLabel(file.data.size)}.</Text>
-                    : <CodeBlock code={file.data.content} />}
-          </div>
-        </div>
-      </Section>
-    </>
   );
 }
 
@@ -129,40 +108,35 @@ function Versions({ data, writer, onChanged, setConfirm }: {
   const go = useGo();
   const { skill } = data;
   const rows = [...data.versions].sort((a, b) => b.version - a.version);
-  const act = async (path: string, ok: string) => { await notify(api(skillPath(skill.name, path), 'POST', {}), ok); onChanged(); };
+  const resume = async () => { await notify(api(skillPath(skill.name, '/resume'), 'POST', {}), 'Latest resumed'); onChanged(); };
   const rollback = (v: VersionRow) => setConfirm({
     title: `Roll back to v${v.version}?`, label: 'Roll back', body: 'Agents get this version until you resume or publish.',
     run: async () => { await api(skillPath(skill.name, '/rollback'), 'POST', { version: v.version }); toast('success', `Latest is now v${v.version}`); onChanged(); },
   });
   const columns: Column<VersionRow>[] = [
-    { key: 'v', title: 'Version', render: (v) => <Group gap={6}><span className="mono">v{v.version}</span>{v.version === skill.latest && <Badge color="gray" variant="light">Latest</Badge>}</Group> },
-    { key: 'state', title: 'State', render: (v) => <StateBadge state={v.state} /> },
-    { key: 'scan', title: 'Scan', render: (v) => <VerdictBadge verdict={v.verdict} state={v.state} /> },
-    { key: 'by', title: 'Published', render: (v) => <div><Text size="sm">{v.published_by}</Text><Text size="xs" c="dimmed" className="mono">{stamp(v.published_at, 'local')}</Text></div> },
-    { key: 'source', title: 'Source', render: (v) => <Text size="sm" c="dimmed">{sourceText(v.source)}</Text> },
-    { key: 'size', title: 'Size', align: 'right', render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
+    { key: 'v', title: 'Version', width: 150, render: (v) => <Group gap={6} wrap="nowrap"><span className="mono">v{v.version}</span>{v.version === skill.latest && <Badge color="gray" variant="light">Serving</Badge>}</Group> },
+    { key: 'scan', title: 'Verdict', width: 140, render: (v) => <VerdictBadge verdict={v.verdict} state={v.state} /> },
+    { key: 'at', title: 'Published', width: 190, render: (v) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(v.published_at, 'local')}</span> },
+    { key: 'by', title: 'By', render: (v) => <Text size="sm" style={{ minWidth: 160 }}>{v.published_by}</Text> },
+    { key: 'size', title: 'Size', align: 'right', width: 90, render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
+    { key: 'state', title: 'State', width: 130, render: (v) => <StateBadge state={v.state} /> },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right',
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: 100,
       render: (v) => (v.state === 'quarantined'
-        ? <Button variant="default" onClick={() => goToTab(go, 'skills', 'security', skill.name)}>See findings</Button>
-        : writer && v.version !== skill.latest && (v.state === 'served' || v.state === 'superseded')
-          ? <Button variant="default" leftSection={<RotateCcw size={13} />} onClick={() => rollback(v)}>Roll back</Button> : null),
+        ? <RowMenu label={`v${v.version}`} actions={[{ key: 'see', label: 'See findings', icon: <RotateCcw size={14} />, onClick: () => goToTab(go, 'skills', 'security', skill.name) }]} />
+        : writer ? (
+          <RowMenu label={`v${v.version}`} actions={[
+            ...(skill.pinned && v.version === skill.latest ? [{ key: 'resume', label: 'Resume newest', icon: <RotateCcw size={14} />, onClick: resume }] : []),
+            ...(v.version !== skill.latest && (v.state === 'served' || v.state === 'superseded')
+              ? [{ key: 'rollback', label: 'Roll back', icon: <RotateCcw size={14} />, onClick: () => rollback(v) }] : []),
+          ]} />
+        ) : null),
     },
   ];
   return (
-    <>
-      {skill.pinned && (
-        <Alert color="yellow" variant="light" title={`Latest is pinned to v${skill.latest}`}>
-          <Group gap={8}>
-            <Text size="sm">A new version or a resume brings back the newest.</Text>
-            {writer && <Button variant="default" onClick={() => act('/resume', 'Latest resumed')}>Resume latest</Button>}
-          </Group>
-        </Alert>
-      )}
-      <Section title="Versions" description="Every version stays readable by number.">
-        <DataTable label="Versions" columns={columns} rows={rows} rowKey={(v) => String(v.version)} />
-      </Section>
-    </>
+    <Section title="Versions" description="Every version stays readable by number.">
+      <DataTable label="Versions" columns={columns} rows={rows} rowKey={(v) => String(v.version)} />
+    </Section>
   );
 }
 
@@ -198,9 +172,11 @@ function Access({ data, writer, onSaved }: { data: SkillDetailData; writer: bool
 }
 
 function Security({ data, admin, insights, onChanged }: { data: SkillDetailData; admin: boolean; insights?: Insights; onChanged: () => void }) {
+  const go = useGo();
   const rows = [...data.versions].sort((a, b) => b.version - a.version);
+  const quarantined = rows.find((r) => r.state === 'quarantined');
   const [n, setN] = useState<number | null>(null);
-  const picked = n ?? rows[0]?.version ?? null;
+  const picked = n ?? quarantined?.version ?? rows[0]?.version ?? null;
   const version = useApi<SkillVersion>(picked === null ? null : skillPath(data.skill.name, `/versions/${picked}`));
   const policy = useApi<Policy>(POLICY);
   const [busy, setBusy] = useState('');
@@ -208,24 +184,25 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
   const row = rows.find((r) => r.version === picked);
   // copy-ok: a version comes from the New version button
   if (!rows.length) return <EmptyBlock art="skills" title="No versions" description="Publish a version to scan it." />;
-  const run = async (path: string, ok: string, body: object = {}) => {
+  const run = async (path: string, ok: string) => {
     setBusy(path);
-    const done = await notify(api(skillPath(data.skill.name, path), 'POST', body), ok, 'Scanning…');
+    const done = await notify(api(skillPath(data.skill.name, path), 'POST', {}), ok, 'Scanning\u2026');
     setBusy('');
     if (done !== undefined) { version.refresh(); onChanged(); }
   };
-  const canEdit = !!policy.data?.can_edit;
-  const locked = new Set((policy.data?.catalog ?? []).filter((r) => r.locked).map((r) => r.id));
+  const catalog = policy.data?.catalog ?? [];
+  const locked = new Set(catalog.filter((r) => r.locked).map((r) => r.id));
+  const titles = Object.fromEntries(catalog.map((r) => [r.id, r.title]));
+  const findings = (v?.findings ?? []).filter((f) => !f.suppressed);
+  const blocks = v?.scan.verdict === 'block' ? findings.filter((f) => ['critical', 'high'].includes(f.severity) || locked.has(f.rule)).length : 0;
+  const sentence = !v ? '' : findings.length === 0 ? `Passed all ${catalog.length || ''} checks`.replace('  ', ' ')
+    : `${findings.length} ${findings.length === 1 ? 'finding' : 'findings'}${blocks ? `, ${blocks} ${blocks === 1 ? 'blocks' : 'block'} this version` : ''}`;
   return (
     <>
       {row?.state === 'quarantined' && (
-        <Alert color="red" variant="light" title="Held back">
-          Agents never receive this version. Fix the findings, accept them, or change your scan policy.
-        </Alert>
+        <Alert color="red" variant="light" title="Held back">Agents never receive this version. Fix the findings, accept them, or change your scan policy.</Alert>
       )}
-      {v && <Summary items={(['critical', 'high', 'medium', 'low'] as const).map((k) => (
-              { label: SEVERITY_LABEL[k], info: `Findings of ${k} severity.`, value: v.scan.counts[k] ?? 0 }))} />}
-      <Section title="Scan results" description="Checked on publish, and again when rules change."
+      <Section title="Result" description="Checked on publish, and again when rules change."
         actions={(
           <Group gap={8}>
             <Select aria-label="Version" w={120} allowDeselect={false} value={String(picked)} onChange={(x) => x && setN(Number(x))}
@@ -234,18 +211,21 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
           </Group>
         )}>
         {version.error ? <ErrorBlock error={version.error} onRetry={version.reload} /> : !v ? <Loading compact /> : (
-          <Stack gap="md">
+          <Stack gap={8}>
             <Group gap={12} wrap="wrap">
               <VerdictBadge verdict={v.scan.verdict} state={v.state} />
+              <Text size="sm" fw={600}>{sentence}</Text>
               {v.scan.review && insights?.review && <Group gap={6}><Text size="sm" c="dimmed">Review</Text><VerdictBadge verdict={v.scan.review.verdict} /></Group>}
-              <Text size="xs" c="dimmed">Scanned <span className="mono">{stamp(v.scan.scanned_at, 'local')}</span>, rules {v.scan.rules_version}</Text>
             </Group>
+            <Text size="xs" c="dimmed">Scanned <span className="mono">{stamp(v.scan.scanned_at, 'local')}</span>, rules {v.scan.rules_version}.{' '}
+              <Anchor component="button" type="button" size="xs" onClick={() => go('skill-security')}>Skill Security</Anchor> sets what blocks.</Text>
           </Stack>
         )}
       </Section>
-      {v && (
-        <Section title="Findings" description="Each with its file, line and reason.">
-          <ScanFindings findings={v.findings ?? []} skill={data.skill.name} version={v.version} locked={locked} canSuppress={canEdit}
+      {v && findings.length > 0 && (
+        <Section title="Findings" description="Worst first, each with its file and line.">
+          <ScanFindings findings={findings} skill={data.skill.name} version={v.version} locked={locked} canSuppress={!!policy.data?.can_edit}
+            titles={titles} onOpen={(file, line) => openFile(go, data.skill.name, file, line, v.version)}
             onDone={() => { version.refresh(); onChanged(); }} />
         </Section>
       )}

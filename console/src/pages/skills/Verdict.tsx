@@ -17,7 +17,7 @@ export function VerdictBadge({ verdict, state }: { verdict: Verdict; state?: Ver
   const icon = kind === 'pass' ? <CircleCheck size={12} /> : kind === 'warn' ? <AlertCircle size={12} /> : <Lock size={11} />;
   return (
     <Tooltip label={ABOUT[kind]} withArrow>
-      <Badge color={COLOR[kind]} variant="light" leftSection={icon}>{VERDICT_LABEL[kind]}</Badge>
+      <Badge component="span" color={COLOR[kind]} variant="light" leftSection={icon}>{VERDICT_LABEL[kind]}</Badge>
     </Tooltip>
   );
 }

@@ -14,3 +14,28 @@
 
 /* A yellow notice keeps a dark title on its tint, so it reads at the contrast the checks need */
 :root[data-mantine-color-scheme='light'] .mantine-Alert-root[style*='yellow-light'] .mantine-Alert-label { color: #6b4a00; }
+
+/* The skill page: instructions beside details, a file tree beside its viewer, and compact facts */
+.skill-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.skill-cols > div { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (max-width: 1000px) { .skill-cols { grid-template-columns: minmax(0, 1fr); } }
+.skill-facts { margin: 0; display: grid; }
+.skill-facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--app-border); }
+.skill-facts > div:first-child { border-top: 0; }
+.skill-facts dt { font-size: 12px; color: var(--app-muted); }
+.skill-facts dd { margin: 0; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.skill-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-table { overflow-x: auto; margin: 0 0 12px; }
+.skill-table table { border-collapse: collapse; font-size: 13px; }
+.skill-table th, .skill-table td { padding: 6px 12px; border: 1px solid var(--app-border); text-align: left; }
+.skill-tree { display: grid; gap: 2px; }
+.skill-tree .dir { padding: 8px 10px 2px; font-size: 12px; color: var(--app-muted); }
+.skill-view-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.skill-view { max-height: 560px; overflow: auto; border: 1px solid var(--app-border); border-radius: var(--radius-control); background: var(--inset-bg);
+  font-family: var(--mantine-font-family-monospace); font-size: 12px; line-height: 1.6; }
+.skill-view .cl { display: flex; min-width: max-content; }
+.skill-view .cl[data-hit] { background: color-mix(in srgb, var(--mantine-color-yellow-5) 22%, transparent); }
+.skill-view .cn { flex: none; width: 44px; padding-right: 10px; text-align: right; color: var(--app-muted); user-select: none; }
+.skill-view code { white-space: pre; font-family: inherit; }
+.skill-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 10px; vertical-align: middle; }
+.finding-head { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--app-title); }

@@ -1,15 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api } from '../../api';
 import { Lock } from '../../icons';
-import { EmptyBlock, notify } from '../../ui';
-import { type Finding, RANK, skillPath } from './types';
+import { notify } from '../../ui';
+import { type Finding, skillPath } from './types';
 import { SeverityBadge } from './Verdict';
 
 // One finding: its rule, a plain reason, the line, and for an admin a way to accept it with a reason
-function FindingRow({ finding, skill, version, locked, canSuppress, onDone }: {
-  finding: Finding; skill: string; version: number; locked: boolean; canSuppress: boolean; onDone: () => void;
+function FindingRow({ finding, skill, version, locked, canSuppress, onDone, title, onOpen }: {
+  finding: Finding; skill: string; version: number; locked: boolean; canSuppress: boolean; onDone: () => void; title: string;
+  onOpen: (file: string, line: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -24,9 +25,11 @@ function FindingRow({ finding, skill, version, locked, canSuppress, onDone }: {
   return (
     <div className="finding">
       <Group gap={8} wrap="wrap">
-        <SeverityBadge severity={finding.severity} />
-        <Text size="sm" fw={600}>{finding.rule}</Text>
-        <Text size="xs" c="dimmed" className="mono">{finding.file}{finding.line ? `, line ${finding.line}` : ''}</Text>
+        <Text size="sm" fw={600}>{title}</Text>
+        <Text size="xs" c="dimmed" className="mono">{finding.rule}</Text>
+        <Anchor component="button" type="button" size="xs" className="mono" onClick={() => onOpen(finding.file, finding.line)}>
+          {finding.file}{finding.line ? `:${finding.line}` : ''}
+        </Anchor>
         {finding.source === 'review' && <Badge color="gray" variant="light">Review</Badge>}
         {finding.suppressed && <Badge color="gray" variant="light">Accepted</Badge>}
         {locked && <Badge color="gray" variant="light" leftSection={<Lock size={11} />}>Locked</Badge>}
@@ -46,22 +49,20 @@ function FindingRow({ finding, skill, version, locked, canSuppress, onDone }: {
   );
 }
 
-// Findings grouped by file, the worst first, each with its line and reason
-export function ScanFindings({ findings, skill, version, locked, canSuppress, onDone }: {
+// Findings grouped by severity, the worst first, each with its rule, file and line, a plain reason and, where allowed, a way to accept it
+export function ScanFindings({ findings, skill, version, locked, canSuppress, onDone, titles, onOpen }: {
   findings: Finding[]; skill: string; version: number; locked: Set<string>; canSuppress: boolean; onDone: () => void;
+  titles: Record<string, string>; onOpen: (file: string, line: number) => void;
 }) {
-  // copy-ok: nothing to do when a scan is clean
-  if (!findings.length) return <EmptyBlock art="guardrails" title="No findings" description="This version scanned clean." />;
-  const files = [...new Set(findings.map((f) => f.file))];
-  const worst = (file: string) => Math.max(...findings.filter((f) => f.file === file).map((f) => RANK[f.severity]));
+  const levels = (['critical', 'high', 'medium', 'low'] as const).filter((sev) => findings.some((f) => f.severity === sev));
   return (
     <>
-      {files.sort((a, b) => worst(b) - worst(a) || a.localeCompare(b)).map((file) => (
-        <div key={file}>
-          <Text size="sm" fw={600} className="mono" mb={4}>{file}</Text>
-          {findings.filter((f) => f.file === file).sort((a, b) => RANK[b.severity] - RANK[a.severity] || a.line - b.line).map((f) => (
-            <FindingRow key={f.fingerprint} finding={f} skill={skill} version={version} locked={locked.has(f.rule)}
-              canSuppress={canSuppress} onDone={onDone} />
+      {levels.map((sev) => (
+        <div key={sev}>
+          <div className="finding-head"><SeverityBadge severity={sev} /></div>
+          {findings.filter((f) => f.severity === sev).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line).map((f) => (
+            <FindingRow key={f.fingerprint} finding={f} skill={skill} version={version} locked={locked.has(f.rule)} canSuppress={canSuppress}
+              onDone={onDone} title={titles[f.rule] ?? f.rule} onOpen={onOpen} />
           ))}
         </div>
       ))}
