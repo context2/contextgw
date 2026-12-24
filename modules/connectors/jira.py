@@ -1,12 +1,11 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Jira Cloud projects. Issues with a security level are skipped, since that level is not copied."""
 
-import base64
 import urllib.parse
 from collections.abc import Iterator
 
 from contextgw.core.model import SourceDocument
-from contextgw.providers.base import HttpConnector, document
+from contextgw.providers.base import HttpConnector, basic_auth, document
 
 
 class JiraConnector(HttpConnector):
@@ -16,7 +15,7 @@ class JiraConnector(HttpConnector):
 
     def __init__(self, base_url: str, project: str, user: str, token: str | None = None, acl: dict | None = None):
         self.base, self.project, self.acl = base_url.rstrip("/"), project, acl
-        self.headers = {"Authorization": "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()}
+        self.headers = basic_auth(user, token)
 
     def list_changes(self) -> Iterator[SourceDocument]:
         query = {"jql": f'project = "{self.project}" ORDER BY key', "maxResults": 100,

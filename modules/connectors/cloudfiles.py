@@ -6,6 +6,8 @@ from pathlib import Path
 from contextgw.core.model import SourceDocument
 from contextgw.providers.base import TYPES, document, title
 
+READABLE = {".md", ".txt", ".html", ".htm", ".csv", ".pdf", ".docx"}  # the default extensions to index
+
 
 def readable(name: str, extensions: set[str] | None = None) -> bool:
     """Whether a file's type is one the gateway can index."""

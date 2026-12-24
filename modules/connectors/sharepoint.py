@@ -6,16 +6,15 @@ import urllib.parse
 from collections.abc import Iterator
 from pathlib import Path
 
+from contextgw.connectors.cloudfiles import READABLE
+from contextgw.connectors.msgraph import GraphConnector
 from contextgw.core.model import SourceDocument
-from contextgw.providers.base import TYPES, TokenConnector, document, source_acl
+from contextgw.providers.base import TYPES, document, source_acl
 
 log = logging.getLogger("contextgw")
 
 
-READABLE = {".md", ".txt", ".html", ".htm", ".csv", ".pdf", ".docx"}
-
-
-class SharePointConnector(TokenConnector):
+class SharePointConnector(GraphConnector):
     """Files in a SharePoint document library or a OneDrive, through Microsoft Graph."""
 
     name = "sharepoint"
@@ -39,12 +38,6 @@ class SharePointConnector(TokenConnector):
         self.token = token
         self.headers = {}
 
-    def _token(self) -> tuple[str, float]:
-        found = self.post(f"{self.login}/{self.tenant}/oauth2/v2.0/token", headers={}, data={
-            "client_id": self.client_id, "client_secret": self.client_secret, "grant_type": "client_credentials",
-            "scope": "https://graph.microsoft.com/.default"}).json()
-        return found["access_token"], float(found.get("expires_in", 3600))
-
     def _drive_id(self) -> str:
         if self.drive:
             return self.drive
@@ -52,12 +45,6 @@ class SharePointConnector(TokenConnector):
             return self.fetch_json(f"{self.graph}/users/{urllib.parse.quote(self.user)}/drive")["id"]
         site = self.fetch_json(f"{self.graph}/sites/{self.site}")["id"]
         return self.fetch_json(f"{self.graph}/sites/{site}/drive")["id"]
-
-    def _pages(self, url: str) -> Iterator[dict]:
-        while url:
-            page = self.fetch_json(url)
-            yield from page.get("value", [])
-            url = page.get("@odata.nextLink")
 
     def _items(self, drive: str) -> Iterator[dict]:
         """Every file in the drive, or under `path`."""
