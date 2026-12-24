@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-12-24
+
 ### Changed
 
 - Console: Request limits is its own page under Security for every member of a hosted organization (`limits`; the old `guardrails/limits` address leads there). Each figure is the limit in force, marked Set by you or From your plan, with the plan's ceiling shown only when it differs, in an even grid. The edit form lines up every limit in fixed columns (what it is, the number with the plan value as its placeholder, what the plan allows), shows errors under the field, keeps Save, Discard and Reset to plan values in a bar that stays in view, and lists single agents in their own card. The Guardrails page keeps Always on and the Content chain.
@@ -1464,7 +1466,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.14.3...HEAD
+[0.14.3]: https://github.com/context2/contextgw/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/context2/contextgw/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/context2/contextgw/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/context2/contextgw/compare/v0.13.5...v0.14.0
