@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from contextgw.api.v1 import schemas as rq
+from contextgw.core.config import TENANCY_PLANS
 from contextgw.core.model import ContextgwError
 from contextgw.guardrails import identity
 from contextgw.providers.users import table
@@ -32,6 +33,12 @@ def verified_email(record: dict | None) -> str | None:
     return email.lower() if email and (record or {}).get("subject") == email else None
 
 
+def plan_name(ctx: Context, org_id: str) -> str:
+    """The plan an organization is on, by its display name (Basic, Standard, Ultimate)."""
+    plan = ctx.tenancy.plan_of(org_id)
+    return TENANCY_PLANS.get(plan.get("id", ""), plan.get("name") or "Standard")
+
+
 def memberships(ctx: Context, uid: str, members: dict[str, dict] | None = None) -> list[dict]:
     """Where a person may work: every organization of their own tenant, then each one they joined."""
     out: list[dict] = []
@@ -39,7 +46,7 @@ def memberships(ctx: Context, uid: str, members: dict[str, dict] | None = None) 
         for oid in [o for o in (home, *sorted(ctx.tenancy.descendants(home))) if not ctx.tenancy.hidden(o)]:
             org = ctx.cfg.orgs[oid]
             out.append({"org_id": oid, "tenant": home, "name": org.name or oid, "relation": "owner",
-                        "role": "admin", "joined_at": org.created_at or None})
+                        "role": "admin", "joined_at": org.created_at or None, "plan": plan_name(ctx, oid)})
     held = {m["org_id"] for m in out}
     rows = members if members is not None else table(ctx.cfg, "members").all()
     for row in sorted(rows.values(), key=lambda r: str(r.get("joined_at") or "")):
@@ -49,7 +56,8 @@ def memberships(ctx: Context, uid: str, members: dict[str, dict] | None = None) 
             continue
         held.add(oid)
         out.append({"org_id": oid, "tenant": top, "name": ctx.cfg.orgs[oid].name or oid, "relation": "member",
-                    "role": row.get("role") or "member", "joined_at": row.get("joined_at")})
+                    "role": row.get("role") or "member", "joined_at": row.get("joined_at"),
+                    "plan": plan_name(ctx, oid)})
     return out
 
 

@@ -9,7 +9,7 @@ const CLAIMS = 'contextgw.console.claims';
 // A person's own account: whether they own it, how many organizations it has and may have, and whether it has none yet
 export interface Tenant { owner: boolean; onboarded: boolean; limit_orgs: number | null; orgs: number; needs_org: boolean }
 // An organization a person may work in: one they created, or one they joined
-export interface Membership { org_id: string; tenant: string; name: string; relation: 'owner' | 'member'; role: string; joined_at: string | null }
+export interface Membership { org_id: string; tenant: string; name: string; relation: 'owner' | 'member'; role: string; joined_at: string | null; plan?: string }
 export interface Invitation { org_id: string; name: string; tenant: string | null; tenant_name: string | null; role: string; invited_by: string | null; expires_at: number }
 interface Claims {
   sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[];
@@ -74,9 +74,9 @@ const demoClaims = (): Claims => (DEMO_TENANT ? {
   tenant: { owner: true, onboarded: !DEMO_NEW, limit_orgs: 3, orgs: DEMO_NEW ? 0 : 2, needs_org: DEMO_NEW },
   home: DEMO_NEW ? null : 'ada-labs', invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
   memberships: DEMO_NEW ? [] : [
-    { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null },
-    { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null },
-    { org_id: 'acme-ops', tenant: '', name: 'Acme Ops', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00' },
+    { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null, plan: 'Basic' },
+    { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null, plan: 'Standard' },
+    { org_id: 'acme-ops', tenant: '', name: 'Acme Ops', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00', plan: 'Ultimate' },
   ],
   permissions: DEMO_PERMISSIONS.filter((x) => !PLATFORM_ONLY.includes(x)),
 } : { sub: 'admin', role: 'admin', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS });

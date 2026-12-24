@@ -116,3 +116,4 @@ form > .gr-savebar { border-top: 1px solid var(--app-border); }
 .limit-usage .stat-row { padding-bottom: 2px; border-bottom: 0; }
 
 .limit-note { padding: 12px 20px; }
+:root[data-mantine-color-scheme='light'] .mantine-Badge-root:where([data-variant='light'])[style*='teal-light'] { color: #0b4f44; }

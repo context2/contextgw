@@ -32,6 +32,7 @@ function Memberships() {
             rightSection={m.org_id === current.org_id ? <CheckBold size={12} /> : undefined}>
             <Group gap={8} wrap="nowrap">
               {m.name}<Badge variant="light" color={m.relation === 'owner' ? 'gray' : 'teal'} size="xs">{m.relation === 'owner' ? 'Owner' : 'Member'}</Badge>
+              {m.plan && <Badge variant="outline" color="gray" size="xs" aria-label={`Plan ${m.plan}`}>{m.plan}</Badge>}
             </Group>
           </Menu.Item>
         ))}
