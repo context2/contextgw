@@ -97,7 +97,7 @@ WEBHOOK_TOLERANCE = 300  # seconds a Standard Webhooks timestamp may differ from
 
 
 def verify_webhook(secret: str | None, body: bytes, headers: Mapping[str, str], now: float | None = None) -> bool:
-    """True when `body` is signed with `secret`, either as Standard Webhooks."""
+    """True when `body` is signed with `secret`, as Standard Webhooks or GitHub's `X-Hub-Signature-256`."""
     if not secret:
         return False
     h = {k.lower(): v for k, v in headers.items()}

@@ -19,6 +19,7 @@ ADMIN_CAN = DEVELOPER_CAN | {
 }
 PERMISSIONS: dict[str, frozenset[str]] = {ADMIN: ADMIN_CAN, DEVELOPER: DEVELOPER_CAN, MEMBER: MEMBER_CAN}
 
+
 def normal(role: str | None) -> str | None:
     """A role by its current name: `user` is a member and `owner` an admin; anything unknown is none."""
     role = ALIASES.get(role, role)

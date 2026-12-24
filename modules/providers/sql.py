@@ -317,23 +317,19 @@ class PostgresStore(BaseStore):
 
     def _keyword(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
         with telemetry.span("contextgw.store.keyword", limit=limit):
-            return self._keyword_search(q, scope, limit)
-
-    def _keyword_search(self, q: list[str], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
-        content, where = self.content, self._where(scope)
-        corpus = self._select(sa.func.count().label("n"), sa.func.avg(content.c.length).label("avgdl"))
-        corpus = self._rows(corpus.where(*where))[0]
-        if not corpus["n"]:
-            return []
-        query = sa.func.to_tsquery("simple", " | ".join(q))
-        found = (self._select(content, self.members.c.space_id)
-                 .where(content.c.tsv.op("@@")(query), *where)
-                 .order_by(sa.func.ts_rank(content.c.tsv, query).desc())
-                 .limit(CANDIDATES))
-        rows = self._rows(found)
-        candidates = [(row, row["CHUNK_ID"], row["TERMS"], row["LENGTH"]) for row in rows]
-        ranked = bm25(q, candidates, corpus["n"], float(corpus["avgdl"] or 1.0), limit)
-        return [(self._chunk(row), score) for row, score in ranked]
+            content, where = self.content, self._where(scope)
+            corpus = self._select(sa.func.count().label("n"), sa.func.avg(content.c.length).label("avgdl"))
+            corpus = self._rows(corpus.where(*where))[0]
+            if not corpus["n"]:
+                return []
+            query = sa.func.to_tsquery("simple", " | ".join(q))
+            found = (self._select(content, self.members.c.space_id)
+                     .where(content.c.tsv.op("@@")(query), *where)
+                     .order_by(sa.func.ts_rank(content.c.tsv, query).desc())
+                     .limit(CANDIDATES))
+            candidates = [(row, row["CHUNK_ID"], row["TERMS"], row["LENGTH"]) for row in self._rows(found)]
+            ranked = bm25(q, candidates, corpus["n"], float(corpus["avgdl"] or 1.0), limit)
+            return [(self._chunk(row), score) for row, score in ranked]
 
     def _semantic(self, vector: list[float], scope: Scope, limit: int) -> list[tuple[Chunk, float]]:
         if not self.dimensions:
