@@ -157,7 +157,7 @@ export default function Connect() {
         {step === 1 && (gate ?? blocked ?? (
           <Section title="Create a key" description="Name it and choose its access." footer={(
             <>
-              <Button variant="subtle" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Skip the key, connect an app that signs in</Button>
+              <Button variant="default" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Skip the key, connect an app that signs in</Button>
               <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
             </>
           )}>

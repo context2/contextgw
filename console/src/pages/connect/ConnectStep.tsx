@@ -2,7 +2,7 @@
 import { Button, Group, SegmentedControl, Stack, Tabs, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { ApiError, readableSpaces } from '../../api';
-import { Check, ExternalLink } from '../../icons';
+import { Check, ExternalLink, Plus } from '../../icons';
 import { CodeBlock, Section } from '../../ui';
 import { stamp } from '../../ui/stamp';
 import { KeyBlock } from './KeyCard';
@@ -72,7 +72,7 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
             <SegmentedControl size="xs" aria-label="Client" value={client.id} onChange={(v) => { setCheck(null); onChoice(v); }}
               data={CLIENTS.filter((c) => issued || c.keyless).map((c) => ({ value: c.id, label: c.keyless ? 'Sign in' : c.name }))} />
           </div>
-        )} footer={issued ? <Button variant="subtle" onClick={onAnother}>Make another key</Button> : undefined}>
+        )} footer={issued ? <Button variant="default" leftSection={<Plus size={14} />} onClick={onAnother}>Make another key</Button> : undefined}>
         <Stack gap="lg">
           {issued && made && (
             <div>
