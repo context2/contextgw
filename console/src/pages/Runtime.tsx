@@ -78,8 +78,7 @@ export default function RuntimePage() {
         <SettingGroup title="Indexing and ranking">
           {number('sync_interval', 'Background sync', 'Webhooks still sync. 0 turns it off.', { min: 0, suffix: 'seconds' })}
           <SettingRow title="Keyword language" description="Word stemming for keyword search." metaWidth={150}
-            meta={<MetaChip label={r.installed.multilingual ? 'Re-indexes spaces' : 'More with a plugin'}
-              tip={r.installed.multilingual ? 'A change re-indexes every space.' : 'The multilingual plugin adds more languages.'} />}>
+            meta={r.installed.multilingual ? <MetaChip label="Re-indexes spaces" tip="A change re-indexes every space." /> : undefined}>
             <Select aria-label="Keyword language" value={d.analyzer} onChange={(v) => v && set('analyzer', v)}
               data={[{ value: 'english', label: 'English' }, { value: 'simple', label: 'Simple (no stemming)' },
                 ...LANGUAGES.map((l) => ({ value: `snowball:${l}`, label: l[0].toUpperCase() + l.slice(1), disabled: !r.installed.multilingual }))]} />
