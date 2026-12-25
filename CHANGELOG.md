@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-25
+
 ### Changed
 
 - Overview: one box to search spaces, skills, agents and pages, then Quick Links to what you may do next: create a space, connect an agent, publish a skill, give access, try the playground or view the audit log. The search box, the search window and the Overview's cards share the tables' surface.
@@ -1694,7 +1696,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/context2/contextgw/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/context2/contextgw/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/context2/contextgw/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/context2/contextgw/compare/v0.17.0...v0.17.1
