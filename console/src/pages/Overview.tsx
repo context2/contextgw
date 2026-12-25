@@ -88,7 +88,7 @@ export default function Overview() {
       <GettingStarted />
       {quick.length > 0 && (
         <Box component="section" aria-labelledby="quick-links" sx={{ mt: 3 }}>
-          <Typography variant="h6" component="h2" id="quick-links" sx={{ mb: 1.5, fontWeight: 600, fontSize: '1rem', lineHeight: '24px' }}>Quick links</Typography>
+          <Typography variant="h6" component="h2" id="quick-links" sx={{ mb: 1.5, fontWeight: 600, fontSize: '1rem', lineHeight: '24px' }}>Quick Links</Typography>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
             '@media (min-width: 1500px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } }}>
             {quick.map((q) => <QuickLink key={q.id} q={q} onOpen={() => go(q.id)} />)}
