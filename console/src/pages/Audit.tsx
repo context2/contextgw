@@ -81,12 +81,12 @@ export default function Audit({ id }: { id?: string }) {
   const time = (iso: string) => stamp(iso, zone);
 
   const columns: Column<AuditRecord>[] = [
-    { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
+    { key: 'open', title: <span className="sr-only">Open</span>,
       render: (r) => <RowCaret rowKey={r.request_id} name={`${r.op} by ${r.agent}`} open={open.has(r.request_id)} onToggle={() => toggle(r)} /> },
-    { key: 'when', width: '18%', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
-    { key: 'status', width: '14%', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
-    { key: 'agent', width: '26%', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><NameAvatar kind="agent" name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
-    { key: 'op', width: '23%', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
+    { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
+    { key: 'status', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
+    { key: 'agent', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><NameAvatar kind="agent" name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
+    { key: 'op', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
     {
       key: 'actions', width: 140, title: <span className="sr-only">Actions</span>,
       render: (r) => (

@@ -42,14 +42,14 @@ export default function GraphPage() {
   const entities = g?.entities.filter((e) => matches(search, e.entity, ...e.documents.map((d) => titles.get(d)))) ?? [];
 
   const entityColumns: Column<Graph['entities'][number]>[] = [
-    { key: 'entity', width: '30%', title: 'Entity', render: (e) => <Text size="sm" fw={500}>{e.entity}</Text> },
-    { key: 'docs', width: '70%', title: 'Documents', render: (e) => <Group gap="md" py={4}>{e.documents.map((d) => <DocLink key={d} id={d} />)}</Group> },
+    { key: 'entity', title: 'Entity', render: (e) => <Text size="sm" fw={500}>{e.entity}</Text> },
+    { key: 'docs', title: 'Documents', render: (e) => <Group gap="md" py={4}>{e.documents.map((d) => <DocLink key={d} id={d} />)}</Group> },
   ];
   const docColumns: Column<Doc>[] = [
-    { key: 'doc', width: '52%', title: 'Document', render: (d) => <DocLink id={d.document_id} /> },
-    { key: 'sections', width: '16%', title: 'Sections', render: (d) => d.sections.length },
-    { key: 'out', width: '16%', title: 'Links out', render: (d) => out(d.document_id).length },
-    { key: 'in', width: '16%', title: 'Links in', render: (d) => into(d.document_id).length },
+    { key: 'doc', title: 'Document', render: (d) => <DocLink id={d.document_id} /> },
+    { key: 'sections', title: 'Sections', render: (d) => d.sections.length },
+    { key: 'out', title: 'Links out', render: (d) => out(d.document_id).length },
+    { key: 'in', title: 'Links in', render: (d) => into(d.document_id).length },
   ];
 
   const nodes: GraphNode[] = [];

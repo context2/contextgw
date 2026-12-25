@@ -70,12 +70,12 @@ function Actions({ i, onDone }: { i: Invite; onDone: () => void }) {
 export function SentInvites({ org, list }: { org: { org_id: string }; list: ReturnType<typeof useApi<{ invites: Invite[] }>> }) {
   const rows = (list.data?.invites ?? []).filter((i) => i.org === org.org_id);
   const columns: Column<Invite>[] = [
-    { key: 'email', width: '36%', title: 'Email', render: (i) => (
+    { key: 'email', title: 'Email', render: (i) => (
       <Group gap={10} wrap="nowrap"><NameAvatar name={i.email} size={28} /><Text size="sm" truncate>{i.email}</Text></Group>) },
-    { key: 'role', width: '15%', title: 'Role', render: (i) => <Text size="sm">{ROLE[i.role] ?? i.role}</Text> },
-    { key: 'sent', width: '17%', title: 'Sent', render: (i) => <Text size="sm" c="dimmed">{ago(i.created_at)}</Text> },
-    { key: 'status', width: '16%', title: 'Status', render: (i) => <Badge color={STATE[stateOf(i)].color}>{STATE[stateOf(i)].label}</Badge> },
-    { key: 'actions', width: '16%', title: <span className="sr-only">Actions</span>, render: (i) => <Actions i={i} onDone={list.reload} /> },
+    { key: 'role', title: 'Role', render: (i) => <Text size="sm">{ROLE[i.role] ?? i.role}</Text> },
+    { key: 'sent', title: 'Sent', render: (i) => <Text size="sm" c="dimmed">{ago(i.created_at)}</Text> },
+    { key: 'status', title: 'Status', render: (i) => <Badge color={STATE[stateOf(i)].color}>{STATE[stateOf(i)].label}</Badge> },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, render: (i) => <Actions i={i} onDone={list.reload} /> },
   ];
   return (
     <Section title="Sent invitations" description="People invited who have not joined yet.">

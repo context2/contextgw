@@ -53,9 +53,9 @@ export default function QualityPage() {
   };
   const r = runtime.data;
   const checkColumns: Column<Conformance['checks'][number]>[] = [
-    { key: 'name', width: '60%', title: 'Check', render: (c) => <Stack gap={2} py={4}><Text size="sm">{c.name}</Text>{c.detail && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{c.detail}</Text>}</Stack> },
-    { key: 'level', width: '20%', title: 'Level', render: (c) => <Badge color="gray">{c.level}</Badge> },
-    { key: 'result', width: '20%', title: 'Result', render: (c) => <StatusBadge tone={c.passed ? 'success' : 'danger'}>{c.passed ? 'Passed' : 'Failed'}</StatusBadge> },
+    { key: 'name', title: 'Check', render: (c) => <Stack gap={2} py={4}><Text size="sm">{c.name}</Text>{c.detail && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{c.detail}</Text>}</Stack> },
+    { key: 'level', title: 'Level', render: (c) => <Badge color="gray">{c.level}</Badge> },
+    { key: 'result', title: 'Result', render: (c) => <StatusBadge tone={c.passed ? 'success' : 'danger'}>{c.passed ? 'Passed' : 'Failed'}</StatusBadge> },
   ];
   const needs = (text: string, page: string, label: string, id?: string) => (
     <Alert color="gray" variant="light">{text} <Anchor component="button" size="sm" onClick={() => go(page, id)}>{label}</Anchor></Alert>

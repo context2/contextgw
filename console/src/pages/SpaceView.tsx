@@ -155,12 +155,12 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
         </div>
       ),
     },
-    { key: 'source', width: '12%', title: 'Source', render: (d) => <Text size="sm" c="dimmed">{d.source ?? 'unknown'}</Text> },
-    { key: 'read', width: '18%', title: 'Readable by', render: (d) => <Grants value={d.read} /> },
-    { key: 'chunks', width: '10%', title: 'Passages', sortable: true, render: (d) => <span className="tabular">{d.chunks}</span> },
-    { key: 'updated', width: '16%', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
+    { key: 'source', title: 'Source', render: (d) => <Text size="sm" c="dimmed">{d.source ?? 'unknown'}</Text> },
+    { key: 'read', title: 'Readable by', render: (d) => <Grants value={d.read} /> },
+    { key: 'chunks', title: 'Passages', sortable: true, render: (d) => <span className="tabular">{d.chunks}</span> },
+    { key: 'updated', title: 'Updated', sortable: true, render: (d) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={d.last_updated} /></Text> },
     {
-      key: 'actions', width: '10%', title: <span className="sr-only">Actions</span>,
+      key: 'actions', title: <span className="sr-only">Actions</span>,
       render: (d) => (
         <RowMenu label={d.title} actions={[
           { key: 'copy', label: 'Copy ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(d.document_id), 'Document ID copied') },
@@ -200,13 +200,13 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
     run: () => act(`rollback?to=${v.version}`, `Serving ${v.version}; syncs paused`),
   });
   const columns: Column<V>[] = [
-    { key: 'version', width: '22%', title: 'Version', render: (v) => (
+    { key: 'version', title: 'Version', render: (v) => (
       <Group gap={8} wrap="nowrap"><span className="mono">{v.version}</span>{v.version === space.active && <Badge color="gray">Serving</Badge>}</Group>
     ) },
-    { key: 'label', width: '22%', title: 'Label', render: (v) => (v.label ? <Text size="sm">{v.label}</Text> : <Text size="sm" c="dimmed">None</Text>) },
-    { key: 'documents', width: '16%', title: 'Documents', render: (v) => <span className="tabular">{v.documents.toLocaleString()}</span> },
-    { key: 'created', width: '24%', title: 'Created', render: (v) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={v.created} /></Text> },
-    { key: 'actions', width: '16%', title: <span className="sr-only">Actions</span>, render: (v) => (v.version === space.active ? null : (
+    { key: 'label', title: 'Label', render: (v) => (v.label ? <Text size="sm">{v.label}</Text> : <Text size="sm" c="dimmed">None</Text>) },
+    { key: 'documents', title: 'Documents', render: (v) => <span className="tabular">{v.documents.toLocaleString()}</span> },
+    { key: 'created', title: 'Created', render: (v) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={v.created} /></Text> },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, render: (v) => (v.version === space.active ? null : (
       <RowMenu label={v.version} actions={[{ key: 'rollback', label: 'Roll back', icon: <RotateCcw size={16} />, onClick: () => rollback(v) }]} />
     )) },
   ];
@@ -335,9 +335,9 @@ function Access({ space, onEdit, onDelete, onReset }: {
     { key: 'write', what: 'Write', who: <Grants value={space.write} empty="No one (sync only)" />, means: 'Upload, change and delete documents.' },
   ];
   const columns: Column<Rule>[] = [
-    { key: 'what', width: '16%', title: 'Permission', render: (r) => <Text size="sm" fw={500}>{r.what}</Text> },
-    { key: 'who', width: '42%', title: 'Who', render: (r) => r.who },
-    { key: 'means', width: '42%', title: 'Allows', render: (r) => <Text size="sm" c="dimmed">{r.means}</Text> },
+    { key: 'what', title: 'Permission', render: (r) => <Text size="sm" fw={500}>{r.what}</Text> },
+    { key: 'who', title: 'Who', render: (r) => r.who },
+    { key: 'means', title: 'Allows', render: (r) => <Text size="sm" c="dimmed">{r.means}</Text> },
   ];
   return (
     <Stack gap={32}>

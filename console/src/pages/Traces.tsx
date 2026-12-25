@@ -72,7 +72,7 @@ function TraceList() {
   });
   const organizations = [...new Set(all.map((t) => String(t.attributes.org ?? '')).filter(Boolean))].sort();
   const columns: Column<TraceSummary>[] = [
-    { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
+    { key: 'open', title: <span className="sr-only">Open</span>,
       render: (t) => <RowCaret rowKey={t.trace_id} name={`${label(t.name)} at ${when(t.start)}`} open={open.has(t.trace_id)} onToggle={() => toggle(t)} /> },
     { key: 'when', title: 'Time', sortable: true, width: '19%', render: (t) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{when(t.start)}</span> },
     { key: 'op', title: 'Operation', width: '20%', render: (t) => <Text size="sm">{label(t.name)}</Text> },

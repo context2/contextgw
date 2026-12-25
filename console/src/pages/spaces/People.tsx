@@ -35,7 +35,7 @@ export default function People({ spaceId }: { spaceId: string }) {
   const choices = view.data.known.filter((k) => !named.has(k.id)).map((k) => ({ value: k.id, label: label(k) }));
   type Row = Named;
   const columns: Column<Row>[] = [
-    { key: 'person', width: '44%', title: 'Person', render: (p) => (
+    { key: 'person', title: 'Person', render: (p) => (
       <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
         <NameAvatar name={p.email ?? p.id} size={32} />
         <div style={{ minWidth: 0 }}>
@@ -47,11 +47,11 @@ export default function People({ spaceId }: { spaceId: string }) {
         </div>
       </Group>
     ) },
-    { key: 'access', width: '40%', title: 'Access', render: (p) => (
+    { key: 'access', title: 'Access', render: (p) => (
       <Select aria-label={`Access for ${label(p)}`} data={ACCESS} value={p.role} size="dense" w={180} maw="100%"
         onChange={(v) => v && void set(p.id, v as Access, 'Access changed')} />
     ) },
-    { key: 'actions', width: '16%', title: <span className="sr-only">Actions</span>, render: (p) => (
+    { key: 'actions', title: <span className="sr-only">Actions</span>, render: (p) => (
       <RowMenu label={label(p)} actions={[{ key: 'remove', label: 'Remove', icon: <Trash size={16} />, danger: true, onClick: () => void set(p.id, null, 'Access removed') }]} />
     ) },
   ];

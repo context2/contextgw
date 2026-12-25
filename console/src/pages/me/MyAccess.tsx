@@ -17,8 +17,8 @@ export default function MyAccess() {
   const view = useApi<Mine>('/me');
   const go = useGo();
   const columns: Column<Mine['spaces'][number]>[] = [
-    { key: 'name', width: '55%', title: 'Space', render: (s) => <div><Text size="sm" fw={500}>{s.name || s.space_id}</Text><Text size="xs" c="dimmed">{s.description}</Text></div> },
-    { key: 'access', width: '45%', title: 'You can', render: (s) => <Group gap={6}><Badge color="gray" variant="light">Read</Badge>{s.write && <Badge color="gray" variant="light">Write</Badge>}</Group> },
+    { key: 'name', title: 'Space', render: (s) => <div><Text size="sm" fw={500}>{s.name || s.space_id}</Text><Text size="xs" c="dimmed">{s.description}</Text></div> },
+    { key: 'access', title: 'You can', render: (s) => <Group gap={6}><Badge color="gray" variant="light">Read</Badge>{s.write && <Badge color="gray" variant="light">Write</Badge>}</Group> },
   ];
   return (
     <Page title="Profile" description="What you can read and change.">

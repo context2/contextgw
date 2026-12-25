@@ -11,7 +11,7 @@ import {
   ListingTable, PageTitle, Paper, Stack as MuiStack, TablePagination, TableSortLabel, TextField, Typography,
   Divider, FormControlLabel, Menu as MuiMenu, MenuItem, Popover as MuiPopover, Switch,
 } from '@wso2/oxygen-ui';
-import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, isValidElement, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronRight, Columns, Copy, EyeOff, MoreVertical, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
@@ -390,6 +390,25 @@ const sortTo = <T,>(listing: Listing<T>, field: string, dir: Direction) => {
   if (field !== listing.column && dir === 'desc') listing.toggleSort(field);
 };
 
+// The text a cell would show, read from its element tree: how wide a column needs to be comes from the longest of these
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join(' ');
+  if (isValidElement(node)) return textOf((node.props as { children?: ReactNode }).children);
+  return '';
+}
+
+// A column's share of the width and its smallest width, from the longest text in it and its header
+function sizeOf<T>(c: Column<T>, rows: T[]): { flex: number; minWidth: number } {
+  const texts = rows.slice(0, 60).map((r) => textOf(c.render(r)));
+  const header = typeof c.title === 'string' ? c.title.length + 4 : 8;
+  // A cell with no readable text (a component of its own) gets a middling share
+  const longest = Math.max(header, ...texts.map((s) => (s.trim() ? s.length * (/^[A-Z0-9 ,.:-]+$/.test(s.trim()) ? 1.15 : 1) : 18)));
+  const chars = Math.min(Math.max(longest, 6), 44);
+  return { flex: chars, minWidth: Math.min(Math.max(Math.min(chars, 26) * 7.5 + 36, 110), 200) };
+}
+
 // A list's table: the data grid in a card with its own
 // rows-per-page footer; on a phone the grid scrolls sideways inside its card.
 export function DataTable<T>({ columns: all, rows, rowKey, onRowClick, listing, label, expanded, minWidth }: {
@@ -473,11 +492,10 @@ export function DataTable<T>({ columns: all, rows, rowKey, onRowClick, listing, 
     );
   }
   const grid: GridColDef[] = all.map((c) => {
-    const pct = typeof c.width === 'string' && c.width.endsWith('%') ? parseFloat(c.width) : undefined;
     return {
       field: c.key, headerName: typeof c.title === 'string' ? c.title : '', renderHeader: typeof c.title === 'string' ? undefined : () => c.title,
       sortable: !!(c.sortable && listing), align: 'left', headerAlign: 'left', disableColumnMenu: isControl(c), hideable: !fixed.has(c.key),
-      ...(typeof c.width === 'number' ? { width: c.width } : { flex: pct ? pct / 10 : 1, minWidth: 140 }),
+      ...(typeof c.width === 'number' ? { width: c.width } : sizeOf(c, shown)),
       renderCell: (p: GridRenderCellParams) => c.render(p.row as T),
       valueGetter: () => null,
     };

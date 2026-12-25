@@ -155,12 +155,12 @@ function Rules({ data, draft, edit, set, action }: {
     sort: ['severity', 'asc'], pageSize: 25,
   });
   const columns: Column<Rule>[] = [
-    { key: 'rule', width: '22%', title: 'Rule', sortable: true, render: (r) => <div><Text size="sm" fw={500}>{r.title}</Text><Text size="xs" c="dimmed" className="mono">{r.id}</Text></div> },
-    { key: 'category', width: '12%', title: 'Looks at', sortable: true, render: (r) => <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{categoryOf(r)}</Text> },
-    { key: 'severity', width: '10%', title: 'Severity', sortable: true, render: (r) => <SeverityBadge severity={r.severity} /> },
-    { key: 'finds', width: '36%', title: 'What it finds', render: (r) => <Text size="sm">{r.description}</Text> },
+    { key: 'rule', title: 'Rule', sortable: true, render: (r) => <div><Text size="sm" fw={500}>{r.title}</Text><Text size="xs" c="dimmed" className="mono">{r.id}</Text></div> },
+    { key: 'category', title: 'Looks at', sortable: true, render: (r) => <Text size="sm" style={{ whiteSpace: 'nowrap' }}>{categoryOf(r)}</Text> },
+    { key: 'severity', title: 'Severity', sortable: true, render: (r) => <SeverityBadge severity={r.severity} /> },
+    { key: 'finds', title: 'What it finds', render: (r) => <Text size="sm">{r.description}</Text> },
     {
-      key: 'status', width: '12%', title: 'Status', sortable: true,
+      key: 'status', title: 'Status', sortable: true,
       render: (r) => (r.locked
         ? <Tooltip label="Always runs. It cannot be turned off."><Badge color="gray">Locked</Badge></Tooltip>
         : <Switch checked={on(r)} disabled={!edit} aria-label={`${r.title} on`} onChange={(e) => toggle(r, e.currentTarget.checked)} />),
@@ -196,11 +196,11 @@ function Rules({ data, draft, edit, set, action }: {
 
 function Accepted({ rows }: { rows: Suppression[] }) {
   const columns: Column<Suppression>[] = [
-    { key: 'skill', width: '18%', title: 'Skill', render: (s) => <span className="mono">{s.skill}</span> },
-    { key: 'rule', width: '14%', title: 'Rule', render: (s) => <span className="mono">{s.rule}</span> },
-    { key: 'reason', width: '26%', title: 'Reason', render: (s) => <Text size="sm">{s.reason}</Text> },
-    { key: 'by', width: '22%', title: 'Accepted by', render: (s) => <Text size="sm">{s.by}</Text> },
-    { key: 'at', width: '20%', title: 'When', render: (s) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(s.at, 'local')}</span> },
+    { key: 'skill', title: 'Skill', render: (s) => <span className="mono">{s.skill}</span> },
+    { key: 'rule', title: 'Rule', render: (s) => <span className="mono">{s.rule}</span> },
+    { key: 'reason', title: 'Reason', render: (s) => <Text size="sm">{s.reason}</Text> },
+    { key: 'by', title: 'Accepted by', render: (s) => <Text size="sm">{s.by}</Text> },
+    { key: 'at', title: 'When', render: (s) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(s.at, 'local')}</span> },
   ];
   return (
     <>

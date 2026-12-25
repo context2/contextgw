@@ -37,13 +37,13 @@ export default function Account() {
     },
   });
   const columns: Column<Membership>[] = [
-    { key: 'name', width: '45%', title: 'Organization', render: (m) => (
+    { key: 'name', title: 'Organization', render: (m) => (
       <Group gap={10} wrap="nowrap"><NameAvatar name={m.org_id} kind="org" size={28} />
         <div style={{ minWidth: 0 }}><Group gap={8}><Text size="sm" fw={600}>{m.name}</Text>
           {m.org_id === claims.org && <Badge variant="light" size="xs">Current</Badge>}</Group>
           <Text size="xs" c="dimmed" className="mono">{m.org_id}</Text></div></Group>) },
-    { key: 'relation', width: '30%', title: 'You are', render: (m) => <Badge variant="light" color={m.relation === 'owner' ? 'blue' : 'teal'}>{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Badge> },
-    { key: 'actions', width: '25%', title: <span className="sr-only">Actions</span>, render: (m) => (
+    { key: 'relation', title: 'You are', render: (m) => <Badge variant="light" color={m.relation === 'owner' ? 'blue' : 'teal'}>{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Badge> },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, render: (m) => (
       <Group gap={6} justify="flex-end" wrap="nowrap">
         {m.org_id !== claims.org && <Button size="xs" variant="default" onClick={() => switchTo(m.org_id, m.name)}>Switch</Button>}
         {m.relation === 'member' && <Button size="xs" variant="subtle" color="red" onClick={() => leave(m)}>Leave</Button>}
@@ -182,15 +182,15 @@ function Invitations() {
   const list = useInvitations();
   const rows = list.data?.invitations ?? [];
   const columns: Column<Invitation>[] = [
-    { key: 'org', width: '26%', title: 'Organization', render: (i) => (
+    { key: 'org', title: 'Organization', render: (i) => (
       <Group gap={10} wrap="nowrap"><NameAvatar name={i.name} kind="org" size={28} />
         <div style={{ minWidth: 0 }}><Text size="sm" fw={600} truncate>{i.name}</Text>{i.tenant_name && <Text size="xs" c="dimmed" truncate>{i.tenant_name}</Text>}</div></Group>) },
-    { key: 'role', width: '13%', title: 'Role', render: (i) => <RoleChip role={roleOf(i)} /> },
-    { key: 'by', width: '23%', title: 'Invited by', render: (i) => (
+    { key: 'role', title: 'Role', render: (i) => <RoleChip role={roleOf(i)} /> },
+    { key: 'by', title: 'Invited by', render: (i) => (
       <div style={{ minWidth: 0 }}><Text size="sm" truncate>{inviter(i)}</Text>{i.invited_by_name && i.invited_by && <Text size="xs" c="dimmed" truncate>{i.invited_by}</Text>}</div>) },
-    { key: 'received', width: '13%', title: 'Received', render: (i) => <Text size="sm" c="dimmed">{ago(i.created_at) || 'Recently'}</Text> },
-    { key: 'expires', width: '15%', title: 'Expires', render: (i) => <Text size="sm" c="dimmed">{expiry(i).replace(/^Expires in /, 'In ')}</Text> },
-    { key: 'actions', width: '10%', title: <span className="sr-only">Actions</span>, render: (i) => <AnswerButtons i={i} /> },
+    { key: 'received', title: 'Received', render: (i) => <Text size="sm" c="dimmed">{ago(i.created_at) || 'Recently'}</Text> },
+    { key: 'expires', title: 'Expires', render: (i) => <Text size="sm" c="dimmed">{expiry(i).replace(/^Expires in /, 'In ')}</Text> },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, render: (i) => <AnswerButtons i={i} /> },
   ];
   return (
     <Section title="Invitations" description="Organizations that invited you.">

@@ -172,17 +172,17 @@ function Members({ org, list, people, onInvite, setConfirm }: {
   const invite = <Button leftSection={<UserPlus size={14} />} onClick={onInvite}>Invite people</Button>;
   const columns: Column<Member>[] = [
     {
-      key: 'who', width: '42%', title: 'Person', render: (m) => (
+      key: 'who', title: 'Person', render: (m) => (
         <Group gap={10} wrap="nowrap">
           <NameAvatar name={m.email ?? m.name ?? m.uid} size={30} />
           <div style={{ minWidth: 0 }}><Text size="sm" fw={600}>{m.name ?? m.email}</Text><Text size="xs" c="dimmed">{m.email}</Text></div>
         </Group>
       ),
     },
-    { key: 'role', width: '20%', title: 'Role', render: (m) => <Text size="sm">{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Text> },
-    { key: 'joined', width: '24%', title: 'Joined', render: (m) => (m.joined_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(m.joined_at, 'local')}</span> : <Text size="sm" c="dimmed">Founder</Text>) },
+    { key: 'role', title: 'Role', render: (m) => <Text size="sm">{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Text> },
+    { key: 'joined', title: 'Joined', render: (m) => (m.joined_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(m.joined_at, 'local')}</span> : <Text size="sm" c="dimmed">Founder</Text>) },
     {
-      key: 'actions', width: '14%', title: <span className="sr-only">Actions</span>,
+      key: 'actions', title: <span className="sr-only">Actions</span>,
       render: (m) => (m.relation === 'owner' ? null : (
         <Menu position="bottom-end" width={200}>
           <Menu.Target><Button size="xs" variant="subtle" color="gray" rightSection={<ChevronDown size={12} />} aria-label={`Manage ${m.email ?? m.name}`}>Manage</Button></Menu.Target>
@@ -209,9 +209,9 @@ function Members({ org, list, people, onInvite, setConfirm }: {
 function Agents({ rows, error, reload }: { rows?: AgentRow[]; error?: string; reload: () => void }) {
   const go = useGo();
   const columns: Column<AgentRow>[] = [
-    { key: 'agent', width: '46%', title: 'Agent', render: (a) => <Anchor component="button" type="button" size="sm" fw={500} onClick={() => go('agents', a.agent)}>{a.agent}</Anchor> },
-    { key: 'status', width: '24%', title: 'Status', render: (a) => <Badge color="gray" variant="light">{a.idle ? 'No calls yet' : 'Active'}</Badge> },
-    { key: 'requests', width: '30%', title: 'Requests today', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
+    { key: 'agent', title: 'Agent', render: (a) => <Anchor component="button" type="button" size="sm" fw={500} onClick={() => go('agents', a.agent)}>{a.agent}</Anchor> },
+    { key: 'status', title: 'Status', render: (a) => <Badge color="gray" variant="light">{a.idle ? 'No calls yet' : 'Active'}</Badge> },
+    { key: 'requests', title: 'Requests today', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
   ];
   return (
     <Section title="Agents" description="Agents that connect to this organization.">

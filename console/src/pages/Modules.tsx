@@ -47,16 +47,16 @@ export function ModulesPanel() {
 
   const columns: Column<Extra>[] = [
     {
-      key: 'name', width: '30%', title: 'Module', sortable: true,
+      key: 'name', title: 'Module', sortable: true,
       render: (x) => <ModuleName icon={<PluginIcon name={x.name} kind="connector" size={36} />} title={x.title}
         id={`${x.name}${x.version ? ` ${x.version}` : ''}`} note={<ModuleNote x={x} actions={actions} />} />,
     },
     {
-      key: 'about', width: '36%', title: 'What it adds',
+      key: 'about', title: 'What it adds',
       render: (x) => <Stack gap={6} py={4}><Text size="sm" c="dimmed" lineClamp={2}>{x.description}</Text>{chips(x)}</Stack>,
     },
-    { key: 'status', width: '14%', title: 'Status', sortable: true, render: (x) => <StatusChip active={x.active} installed={x.installed} blocked={!!x.blocked} /> },
-    { key: 'actions', width: '20%', title: <span className="sr-only">Actions</span>, render: (x) => controls(x) },
+    { key: 'status', title: 'Status', sortable: true, render: (x) => <StatusChip active={x.active} installed={x.installed} blocked={!!x.blocked} /> },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, render: (x) => controls(x) },
   ];
 
   return (

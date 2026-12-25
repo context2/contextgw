@@ -147,17 +147,17 @@ export default function IntelligencePage() {
   };
 
   const decisionColumns: Column<Decision>[] = [
-    { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
+    { key: 'open', title: <span className="sr-only">Open</span>,
       render: (d) => <RowCaret rowKey={d.decision_id} name={label(d.decision_type)} open={openDecisions.has(d.decision_id)} onToggle={() => toggleDecision(d)} /> },
-    { key: 'at', width: '18%', title: 'Time', sortable: true, render: (d) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
-    { key: 'outcome', width: '14%', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
-    { key: 'agent', width: '28%', title: 'Agent', render: (d) => who(d.agent) },
-    { key: 'type', width: '35%', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
+    { key: 'at', title: 'Time', sortable: true, render: (d) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
+    { key: 'outcome', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
+    { key: 'agent', title: 'Agent', render: (d) => who(d.agent) },
+    { key: 'type', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
   ];
   const reviewColumns: Column<Review>[] = [
-    { key: 'subject', width: '32%', title: 'Subject', render: (r) => <Text size="sm" fw={500}>{r.subject}</Text> },
-    { key: 'type', width: '18%', title: 'Decision', render: (r) => label(r.decision_type) },
-    { key: 'agent', width: '16%', title: 'Agent', render: (r) => who(r.agent) },
+    { key: 'subject', title: 'Subject', render: (r) => <Text size="sm" fw={500}>{r.subject}</Text> },
+    { key: 'type', title: 'Decision', render: (r) => label(r.decision_type) },
+    { key: 'agent', title: 'Agent', render: (r) => who(r.agent) },
     { key: 'at', width: 180, title: 'Time', render: (r) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(r.at, 'local')}</span> },
     {
       key: 'actions', width: 180, title: <span className="sr-only">Actions</span>,
@@ -170,11 +170,11 @@ export default function IntelligencePage() {
     },
   ];
   const kindColumns: Column<[string, Usage['by_type'][string]]>[] = [
-    { key: 'type', width: '34%', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
-    { key: 'count', width: '14%', title: 'Count', render: ([, t]) => t.decisions.toLocaleString() },
-    { key: 'p95', width: '18%', title: 'Latency p95', render: ([, t]) => `${t.latency_p95_ms} ms` },
+    { key: 'type', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
+    { key: 'count', title: 'Count', render: ([, t]) => t.decisions.toLocaleString() },
+    { key: 'p95', title: 'Latency p95', render: ([, t]) => `${t.latency_p95_ms} ms` },
     {
-      key: 'accuracy', width: '34%', title: 'Agreed with a person',
+      key: 'accuracy', title: 'Agreed with a person',
       render: ([name]) => {
         const a = u?.accuracy[name];
         return a ? <span>{percent(a.accuracy)} <Text span size="xs" c="dimmed">of {a.reviewed}</Text></span> : <Text size="sm" c="dimmed" span>Not reviewed yet</Text>;
@@ -182,16 +182,16 @@ export default function IntelligencePage() {
     },
   ];
   const agentColumns: Column<[string, Usage['by_agent'][string]]>[] = [
-    { key: 'agent', width: '32%', title: 'Agent', render: ([name]) => who(name) },
-    { key: 'decisions', width: '17%', title: 'Decisions', render: ([, a]) => a.decisions.toLocaleString() },
-    { key: 'tokens', width: '17%', title: 'Tokens', render: ([, a]) => thousands(a.tokens) },
-    { key: 'fallbacks', width: '17%', title: 'Fallbacks', render: ([, a]) => a.fallbacks },
-    { key: 'cost', width: '17%', title: 'Cost', render: ([, a]) => money(a.cost_usd) },
+    { key: 'agent', title: 'Agent', render: ([name]) => who(name) },
+    { key: 'decisions', title: 'Decisions', render: ([, a]) => a.decisions.toLocaleString() },
+    { key: 'tokens', title: 'Tokens', render: ([, a]) => thousands(a.tokens) },
+    { key: 'fallbacks', title: 'Fallbacks', render: ([, a]) => a.fallbacks },
+    { key: 'cost', title: 'Cost', render: ([, a]) => money(a.cost_usd) },
   ];
   const policyColumns: Column<[string, Policy]>[] = [
-    { key: 'name', width: '34%', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
-    { key: 'fallback', width: '26%', title: 'Otherwise', render: ([, p]) => label(p.fallback) },
-    { key: 'minimum', width: '15%', title: 'Minimum', render: ([, p]) => p.minimum_score },
+    { key: 'name', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
+    { key: 'fallback', title: 'Otherwise', render: ([, p]) => label(p.fallback) },
+    { key: 'minimum', title: 'Minimum', render: ([, p]) => p.minimum_score },
     {
       key: 'threshold', title: 'Threshold', width: '25%',
       render: ([name, p]) => (

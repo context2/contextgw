@@ -29,7 +29,7 @@ function UserList() {
 
   const columns: Column<Person>[] = [
     {
-      key: 'person', width: '50%', title: 'User', sortable: true,
+      key: 'person', title: 'User', sortable: true,
       render: (p) => (
         <Group gap="sm" wrap="nowrap">
           <NameAvatar name={p.email ?? p.sub} size={36} />
@@ -44,9 +44,9 @@ function UserList() {
         </Group>
       ),
     },
-    { key: 'role', width: '20%', title: 'Role', render: (p) => <Badge color="gray" variant="light">{roleLabel(p)}</Badge> },
+    { key: 'role', title: 'Role', render: (p) => <Badge color="gray" variant="light">{roleLabel(p)}</Badge> },
     {
-      key: 'last_login_at', width: '30%', title: 'Last login', sortable: true,
+      key: 'last_login_at', title: 'Last login', sortable: true,
       render: (p) => (p.last_login_at ? <Text size="sm" c="dimmed" component="span"><TimeAgo iso={iso(p.last_login_at)} /></Text> : <Text size="sm" c="dimmed">Never</Text>),
     },
   ];
