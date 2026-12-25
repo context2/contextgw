@@ -244,8 +244,8 @@ html[data-color-scheme='dark'] { --table-head-bg: var(--surface-header, rgb(255 
 .ox-table .head-menu svg { width: 16px; height: 16px; }
 .ox-table thead th:hover .head-menu, .ox-table .head-menu:focus-visible, .ox-table .head-menu[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .ox-table .head-menu.MuiIconButton-root, .ox-grid .MuiDataGrid-menuIcon { opacity: 1; visibility: visible; width: auto; } }
-.ox-grid .MuiDataGrid-menuIconButton { width: 24px !important; height: 24px !important; color: var(--table-head-fg); }
-.ox-grid .MuiDataGrid-menuIconButton svg { width: 16px; height: 16px; }
+.ox-grid .MuiDataGrid-menuIconButton { width: 28px !important; height: 28px !important; color: var(--table-head-fg); }
+.ox-grid .MuiDataGrid-menuIconButton svg { width: 22px; height: 22px; }
 .grid-col-menu.MuiList-root .MuiMenuItem-root, .MuiDataGrid-menuList .MuiMenuItem-root { min-height: 40px; font-size: 0.875rem; }
 .MuiDataGrid-menu .MuiPaper-root, .MuiDataGrid-panel .MuiPaper-root, .grid-popper .MuiPaper-root { min-width: 200px; border-radius: 12px; border: 1px solid var(--oxygen-palette-divider);
   background-color: var(--surface-card-raised, var(--oxygen-palette-background-paper)); background-image: none; box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
@@ -264,3 +264,7 @@ html[data-color-scheme='dark'] :is(.MuiDataGrid-paper, .MuiDataGrid-panel .MuiPa
 .MuiDataGrid-columnsManagementRow { margin: 0 !important; padding: 0 8px; min-height: 48px; border-radius: 8px; gap: 8px; }
 .MuiDataGrid-columnsManagementRow .MuiCheckbox-root svg { width: 26px; height: 26px; }
 .MuiDataGrid-columnsManagementFooter { padding: 8px 14px !important; border-top: 1px solid var(--oxygen-palette-divider); align-items: center; justify-content: space-between; }
+
+/* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
+.ox-grid .MuiDataGrid-cell { border-top: 0 !important; }
+.ox-grid .MuiDataGrid-row--lastVisible .MuiDataGrid-cell { border-bottom: 0 !important; }
