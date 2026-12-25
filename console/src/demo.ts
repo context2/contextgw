@@ -212,7 +212,6 @@ const RESULTS = (q: string) => {
   })));
 };
 
-const PLAYGROUND = { playground_system: 'You answer from the context only, and say when it is not enough', playground_temperature: null, playground_max_tokens: null, playground_knowledge: true, playground_memory: true, playground_top_k: 5 };
 const persona = (b: Record<string, unknown>) => {
   const agent = AGENTS.find((a) => a.agent === b.agent);
   return { agent: (b.agent as string) || 'admin', user: (b.user as string) || null, groups: agent ? agent.groups.map((g) => `group:${g}`) : [],
@@ -537,7 +536,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     { org_id: 'acme', name: 'Acme', description: 'Customer', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Ultimate' } },
     { org_id: 'globex', name: 'Globex', description: 'Customer', parent: null, status: 'suspended', managed: false, declared: false, spaces: 1, children: [], plan: { id: 'basic', name: 'Standard' } }] })],
   ['POST', /^\/admin\/console\/modules\/(install|update|uninstall)$/, () => ({ restart_required: false, shared: { numpy: 'quality' } })],
-  ['GET', /^\/admin\/console\/models$/, () => ({ llm_upstream: null, llm_api_key: null, llm_api_key_set: false, llm_model: 'gpt-4o-mini', ...PLAYGROUND, embedder: 'bge-small', embedder_model: null, reranker: 'minilm', reranker_model: null, tokenizer: 'tiktoken', contextualizer: 'lead', extractor: 'links', summarizer: 'off', rewriter: 'conversation', memory: 'verbatim', parsing: 'built-in', docling_url: null, docling_ocr: false, running_embedder: 'bge-small', restart_needed: false,
+  ['GET', /^\/admin\/console\/models$/, () => ({ embedder: 'bge-small', embedder_model: null, reranker: 'minilm', reranker_model: null, tokenizer: 'tiktoken', contextualizer: 'lead', extractor: 'links', summarizer: 'off', rewriter: 'conversation', memory: 'verbatim', parsing: 'built-in', docling_url: null, docling_ocr: false, language_model: false, running_embedder: 'bge-small', restart_needed: false,
     installed: { vector: false, onnx: true, tiktoken: true, documents: true, docling: false },
     catalogue: { embedders: [{ key: 'bge-small', title: 'BGE Small', detail: 'English, 384 dimensions, int8 ONNX', mb: 34 }, { key: 'e5-multilingual', title: 'E5 Multilingual', detail: '100 languages', mb: 118 }], rerankers: [{ key: 'minilm', title: 'MiniLM', detail: 'Cross-encoder, int8 ONNX', mb: 23 }] } })],
   ['GET', /^\/admin\/console\/runtime$/, () => ({ max_top_k: 50, default_top_k: 10, cache_ttl: 60, sync_interval: 300, analyzer: 'english', freshness_half_life_days: 365, freshness_weight: 0.1, memory_scope: 'agent', memory_ttl_days: 0, versions_keep: 5, golden: 'examples/eval/golden.yaml', golden_exists: true, installed: { multilingual: false, quality: true, conformance: true } })],
@@ -555,33 +554,11 @@ const ROUTES: [string, RegExp, Handler][] = [
     { id: 'u_e5', email: 'erin@example.com', name: null, sub: 'erin', role: 'member', status: 'disabled', roles: [], created_at: secs(90 * D), last_login_at: secs(30 * D), sessions: 0, you: false },
   ] })],
   ['POST', /^\/admin\/console\/users\/action$/, (b) => ({ id: b.id, status: 'active', sessions_ended: 0 })],
-  ['GET', /^\/admin\/console\/playground$/, () => ({
-    agents: AGENTS.map((a) => ({ agent: a.agent, groups: a.groups })), defaults: PLAYGROUND,
-    llm: { configured: true, model: 'gpt-4o-mini', models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'o4-mini', 'claude-sonnet-5-5'], error: null },
-  })],
+  ['GET', /^\/admin\/console\/playground$/, () => ({ agents: AGENTS.map((a) => ({ agent: a.agent, groups: a.groups })) })],
   ['POST', /^\/admin\/console\/playground\/search$/, (b) => {
     const t0 = performance.now();
     const results = playgroundResults(String(b.query ?? ''), b.agent as string | null, Number(b.top_k ?? 10));
     return { results, as: persona(b), ms: Math.round(performance.now() - t0) + 38, insights: playgroundInsights(String(b.query ?? ''), b.agent as string | null, results) };
-  }],
-  ['POST', /^\/admin\/console\/playground\/ask$/, (b) => {
-    const turns = (b.messages as { role: string; content: string }[]);
-    const question = turns.filter((t) => t.role === 'user').at(-1)?.content ?? '';
-    const sources = PLAYGROUND.playground_knowledge ? playgroundResults(question, b.agent as string | null, PLAYGROUND.playground_top_k) : [];
-    const context = sources.map((r, i) => `[${i + 1}] ${r.metadata.title}: ${r.content}`).join('\n');
-    const prompt = [
-      ...(PLAYGROUND.playground_system ? [{ role: 'system', content: PLAYGROUND.playground_system }] : []),
-      ...(context ? [{ role: 'system', content: `Context from the knowledge you may read:\n\n${context}` }] : []),
-      ...turns,
-    ];
-    const who = persona(b);
-    return {
-      answer: sources.length
-        ? `Based on ${sources[0].metadata.title}: ${sources[0].content.split(': ').slice(1).join(': ')} [1]\n\nIf you need more detail, the ${sources.length > 1 ? sources[1].metadata.title : 'same guide'} covers the follow-up steps. [${sources.length > 1 ? 2 : 1}]`
-        : `I have no context for that as ${who.self ? 'you' : who.agent}, so I can only answer in general terms.`,
-      model: (b.model as string | null) || 'gpt-4o-mini', flags: [], sources, prompt, usage: { prompt_tokens: 420 + sources.length * 160, completion_tokens: 96, total_tokens: 516 + sources.length * 160 },
-      as: who, ms: 1240, retrieval_ms: 46,
-    };
   }],
   ['GET', /^\/admin\/console\/oauth\/apps$/, () => ({ apps: [
     { id: 'app-claude', name: 'Claude Desktop', redirect_uris: ['http://127.0.0.1:33418/callback'], created_at: secs(21 * D), last_used_at: secs(3 * H), tokens: 2 },

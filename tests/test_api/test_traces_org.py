@@ -103,7 +103,7 @@ def test_the_sanitiser_strips_every_internal_detail():
     assert shown[1]["attributes"] == {"agent": "An agent", "Passages": 3}
     row = trace_view.summary({"trace_id": "a" * 32, "name": "contextgw.augment", "start": "t", "duration_ms": 9,
                               "spans": 3, "error": False, "attributes": INTERNAL[0]["attributes"]})
-    assert row["name"] == "Ask" and not any(w.lower() in json.dumps(row).lower() for w in FORBIDDEN)
+    assert row["name"] == "Add context" and not any(w.lower() in json.dumps(row).lower() for w in FORBIDDEN)
 
 
 def test_a_clean_agent_and_user_are_kept_as_they_are():

@@ -10,14 +10,14 @@ import time
 from dataclasses import replace
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import StringConstraints, model_validator
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.core import plugins
-from contextgw.core.config import Config, resolve_env
+from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
 from contextgw.db.models import index_text
-from contextgw.extensions.console_spaces import Secret, WebUrl, read_file, save_setting, setting
+from contextgw.extensions.console_spaces import WebUrl, read_file, save_setting, setting
 from contextgw.services import memory
 from contextgw.services.context import Context, operation
 from contextgw.services.ingest.pipeline import DEFAULT_PARSERS, DOCX, index_version, load_parsers
@@ -33,21 +33,10 @@ from contextgw.services.retrieval.models import (
 
 log = logging.getLogger("contextgw")
 KEY = "models"
-KEEP = "keep"  # the API key field's value for "leave it as it is", since the console never sees it
 ModelId = Annotated[str, StringConstraints(pattern=r"^[\w.\-/]{1,200}$")]  # a model hub id or a local folder
 
 
 class ModelSettings(rq.Request):
-    llm_upstream: WebUrl | None = None  # an OpenAI-compatible base URL, such as https://api.openai.com/v1
-    llm_api_key: Secret | Literal["keep"] | None = KEEP
-    llm_model: Annotated[str, StringConstraints(min_length=1, max_length=200)] = "gpt-4o-mini"
-    # how the console Playground asks the model; the gateway itself never reads these
-    playground_system: Annotated[str, StringConstraints(max_length=4000)] | None = None
-    playground_temperature: float | None = Field(None, ge=0, le=2)
-    playground_max_tokens: int | None = Field(None, ge=1, le=8192)
-    playground_knowledge: bool = True  # add context from the spaces the agent may read
-    playground_memory: bool = True  # and the memories it holds for the user
-    playground_top_k: int = Field(5, ge=1, le=20)
     # "off", a marketplace model by its catalogue key, "default" (the smallest), or "custom" with a model id
     embedder: Annotated[str, StringConstraints(max_length=60)] = "default"
     embedder_model: ModelId | None = None  # for "custom"
@@ -75,11 +64,6 @@ class ModelSettings(rq.Request):
             raise ValueError("name the embedding model")
         if self.reranker == "custom" and not self.reranker_model:
             raise ValueError("name the reranker model")
-        uses_llm = [name for name, value in (("contextualizer", self.contextualizer), ("extractor", self.extractor),
-                    ("summarizer", self.summarizer), ("rewriter", self.rewriter), ("memory", self.memory))
-                    if value == "llm"]
-        if uses_llm and not self.llm_upstream:
-            raise ValueError(f"set the language model provider first; {', '.join(uses_llm)} use it")
         return self
 
 
@@ -142,22 +126,14 @@ def _plain(spec, default: str) -> str:
     return spec.get("type", default) if isinstance(spec, dict) else (spec or default)
 
 
-def playground(ctx: Context) -> dict:
-    """How the Playground asks the model: what the Models page saved, else the defaults."""
-    saved = setting(ctx, KEY) or {}
-    fields = ModelSettings.model_fields
-    return {k: saved.get(k, fields[k].default) for k in fields if k.startswith("playground_")}
-
-
 def current(ctx: Context) -> dict:
     """The settings as the console edits them, with what is running and what each choice needs."""
-    cfg, saved = ctx.cfg, setting(ctx, KEY) or {}
+    cfg = ctx.cfg
     embedder, embedder_model = _choice(cfg.embedder, EMBEDDERS)
     reranker, reranker_model = _choice(auto("reranker", cfg.reranker), RERANKERS)
     running = ctx.embedder.model_id if ctx.embedder else None
     return {
-        "llm_upstream": cfg.llm_upstream, "llm_api_key": saved.get("llm_api_key"),
-        "llm_api_key_set": bool(cfg.llm_api_key), "llm_model": cfg.llm_model, **playground(ctx),
+        "language_model": bool(cfg.llm_upstream),  # whether the steps that need a language model can be chosen
         "embedder": embedder, "embedder_model": embedder_model, "reranker": reranker, "reranker_model": reranker_model,
         "tokenizer": _plain(auto("tokenizer", cfg.tokenizer), "chars"),
         "contextualizer": _plain(cfg.contextualizer, "lead"),
@@ -175,10 +151,7 @@ def current(ctx: Context) -> dict:
 
 
 def _configure(cfg: Config, s: dict) -> None:
-    """Put settings into a configuration: the API key resolved from its env reference."""
-    cfg.llm_upstream, cfg.llm_model = s.get("llm_upstream"), s["llm_model"]
-    if s.get("llm_api_key", KEEP) != KEEP:
-        cfg.llm_api_key = resolve_env(s["llm_api_key"]) if s["llm_api_key"] else None
+    """Put settings into a configuration."""
     cfg.embedder, cfg.reranker = _embedder_spec(s), _reranker_spec(s)
     cfg.tokenizer = s["tokenizer"]
     cfg.contextualizer, cfg.extractor = s["contextualizer"], s["extractor"]
@@ -194,7 +167,10 @@ def _configure(cfg: Config, s: dict) -> None:
     cfg.parsers = parsers
 
 
-def _needs(s: dict) -> None:
+def _needs(cfg: Config, s: dict) -> None:
+    uses = [k for k in ("contextualizer", "extractor", "summarizer", "rewriter", "memory") if s.get(k) == "llm"]
+    if uses and not cfg.llm_upstream:
+        raise ContextgwError("invalid_request", f"{', '.join(uses)} need a language model, and none is set up")
     chosen = {s["embedder"], s["reranker"]}
     marketplace = chosen & ({"default"} | EMBEDDERS.keys() | RERANKERS.keys())
     if marketplace and not importlib.util.find_spec("onnxruntime"):
@@ -210,7 +186,7 @@ def _needs(s: dict) -> None:
 
 def _apply(ctx: Context, s: dict) -> bool:
     """Make settings live, except the embedding model (see the module)."""
-    _needs(s)
+    _needs(ctx.cfg, s)
     trial = replace(ctx.cfg)
     _configure(trial, s)
     try:
@@ -250,11 +226,6 @@ def console_set_models(ctx: Context, p, req: ModelSettings) -> dict:
     """Choose the models. They apply at once (the embedding model at the next restart) and are saved."""
     ctx.require(p, "models:edit")
     s = req.model_dump()
-    previous = setting(ctx, KEY) or {}
-    if s["llm_api_key"] == KEEP:  # keep what there is: a reference saved earlier, or the starting key
-        s.pop("llm_api_key")
-        if "llm_api_key" in previous:
-            s["llm_api_key"] = previous["llm_api_key"]
     reindex = _apply(ctx, s)
     save_setting(ctx, KEY, s)
     if reindex:  # how documents are indexed changed: every space re-indexes in the background
@@ -284,7 +255,7 @@ def preload(cfg: Config) -> None:
     if not saved:
         return
     try:
-        _needs(saved)
+        _needs(cfg, saved)
         _configure(cfg, saved)
     except ContextgwError as e:
         log.warning("saved model settings not applied: %s", e.message)

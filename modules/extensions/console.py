@@ -1376,10 +1376,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     def playground_search(p: P, req: console_playground.PlaygroundSearch):
         return console_playground.console_playground_search(ctx, p, req)
 
-    @api.post("/playground/ask")
-    def playground_ask(p: P, req: console_playground.PlaygroundAsk):
-        return console_playground.console_playground_ask(ctx, p, req)
-
     @api.post("/memories/pin")
     def pin_memory(p: P, req: runtime.PinMemory):
         return runtime.console_pin_memory(ctx, p, req)

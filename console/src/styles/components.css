@@ -195,12 +195,11 @@ html[data-color-scheme='dark'] :is(.net, .net-legend){ --space: #00fabe; --docum
 /* Audit activity: pick a bar to see its events */
 .activity{ padding: 14px 0 0; }
 
-/* Playground: run-as bar, insights and the chat thread */
+/* Playground: run-as bar and insights */
 
 .insight-list{ display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .insight-list li{ display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .insight-note{ flex: 1 1 260px; min-width: 0; }
-.chat-turn[data-role='user']{ background: var(--btn-hover); }
 /* Playground examples */
 .examples{ display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
 .examples .choice{ background: transparent; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }

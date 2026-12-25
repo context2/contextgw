@@ -762,7 +762,7 @@ def test_viewing_a_document_redacts_secrets(cfg, dist, admin, tmp_path):
     assert all(secret not in chunk["text"] for chunk in doc["chunks"])  # chunks are redacted too
 
 
-MODELS = {"llm_model": "gpt-4o-mini", "embedder": "off", "reranker": "off", "tokenizer": "chars",
+MODELS = {"embedder": "off", "reranker": "off", "tokenizer": "chars",
           "contextualizer": "lead", "extractor": "links", "summarizer": "off", "rewriter": "conversation",
           "memory": "verbatim"}
 
@@ -770,24 +770,24 @@ MODELS = {"llm_model": "gpt-4o-mini", "embedder": "off", "reranker": "off", "tok
 def test_models_apply_at_once_and_are_saved_for_the_next_start(cfg, dist, admin, auth):
     from contextgw.extensions import console_models
 
-    llm = {"llm_upstream": "https://llm.example/v1", "llm_api_key": "env:TEST_LLM_KEY"}
     with app_for(cfg, dist) as c:
         view = c.get(f"{BASE}/models", headers=admin).json()
         assert view["contextualizer"] == "lead" and view["restart_needed"] is False
+        assert view["language_model"] is False and not [k for k in view if k.startswith(("llm", "playground"))]
         assert c.get(f"{BASE}/models", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
         assert c.post(f"{BASE}/restart", headers=auth("dev-assistant", groups=["engineering"])).status_code == 403
-        # an LLM-backed step needs a provider first
-        assert c.put(f"{BASE}/models", json=MODELS | {"contextualizer": "llm"}, headers=admin).status_code == 400
-        changed = c.put(f"{BASE}/models", json=MODELS | llm | {"contextualizer": "llm"}, headers=admin).json()
+        # an LLM-backed step needs a language model in the gateway's configuration; the page cannot set one
+        given = MODELS | {"contextualizer": "llm", "llm_upstream": "https://llm.example/v1"}
+        assert c.put(f"{BASE}/models", json=given, headers=admin).status_code == 400
+    with app_for(replace(cfg, llm_upstream="https://llm.example/v1"), dist) as c:
+        assert c.get(f"{BASE}/models", headers=admin).json()["language_model"] is True
+        changed = c.put(f"{BASE}/models", json=MODELS | {"contextualizer": "llm"}, headers=admin).json()
         assert changed["reindexing"] is True and changed["contextualizer"] == "llm"
-        assert changed["llm_api_key"] == "env:TEST_LLM_KEY"  # the reference, never a value
-        kept = c.put(f"{BASE}/models", json=MODELS | {"llm_upstream": llm["llm_upstream"]}, headers=admin).json()
-        assert kept["llm_api_key"] == "env:TEST_LLM_KEY" and kept["reindexing"] is True  # key kept; back to lead
-        secret = MODELS | {"llm_api_key": "sk-real-secret"}  # a value, not a reference
-        assert c.put(f"{BASE}/models", json=secret, headers=admin).status_code == 400
+        back = c.put(f"{BASE}/models", json=MODELS, headers=admin).json()
+        assert back["reindexing"] is True and back["contextualizer"] == "lead"
     starting = replace(cfg, console_enabled=True)
     console_models.preload(starting)  # the next start uses what was saved
-    assert starting.llm_upstream == llm["llm_upstream"] and starting.contextualizer == "lead"
+    assert starting.llm_upstream is None and starting.contextualizer == "lead"
 
 
 def test_models_that_need_a_module_say_so(cfg, dist, admin):

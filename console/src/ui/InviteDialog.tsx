@@ -12,7 +12,7 @@ export interface Invite { email: string; org: string; role: 'admin' | 'developer
 
 const EMAIL = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
 const INVITE_ROLES = [
-  { value: 'member', label: 'Member', description: 'Search and ask questions' },
+  { value: 'member', label: 'Member', description: 'Search what they may read' },
   { value: 'developer', label: 'Developer', description: 'Also manage spaces and agents' },
   { value: 'admin', label: 'Admin', description: 'Also manage people and settings' },
 ];

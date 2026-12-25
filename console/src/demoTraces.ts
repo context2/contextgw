@@ -5,9 +5,9 @@ interface Seed { ts: string; agent: string; user: string | null; error?: string 
 interface Step { name: string; at: number; ms: number; parent: number; passages?: number; fail?: boolean }
 
 const PICKS: [number, string][] = [
-  [0, 'Search'], [10, 'Ask'], [25, 'Load skill'], [35, 'Search'], [60, 'Recall'], [85, 'Search'], [95, 'Open document'],
-  [115, 'Ask'], [150, 'Search'], [175, 'Load skill'], [205, 'Query table'], [230, 'Search'], [260, 'Remember'],
-  [290, 'Ask'], [305, 'Search'], [355, 'Load skill'], [385, 'Search'], [415, 'List spaces'],
+  [0, 'Search'], [10, 'Add context'], [25, 'Load skill'], [35, 'Search'], [60, 'Recall'], [85, 'Search'], [95, 'Open document'],
+  [115, 'Add context'], [150, 'Search'], [175, 'Load skill'], [205, 'Query table'], [230, 'Search'], [260, 'Remember'],
+  [290, 'Add context'], [305, 'Search'], [355, 'Load skill'], [385, 'Search'], [415, 'List spaces'],
 ];
 
 const SHAPES: Record<string, Step[]> = {
@@ -17,11 +17,10 @@ const SHAPES: Record<string, Step[]> = {
     { name: 'Match meaning', at: 14, ms: 52, parent: 2 }, { name: 'Order results', at: 114, ms: 48, parent: 0 },
     { name: 'Guardrail check', at: 164, ms: 14, parent: 0 },
   ],
-  Ask: [
-    { name: 'Ask', at: 0, ms: 642, parent: -1 }, { name: 'Check access', at: 2, ms: 5, parent: 0 },
+  'Add context': [
+    { name: 'Add context', at: 0, ms: 206, parent: -1 }, { name: 'Check access', at: 2, ms: 5, parent: 0 },
     { name: 'Search', at: 9, ms: 171, parent: 0 }, { name: 'Retrieve passages', at: 16, ms: 110, parent: 2, passages: 18 },
-    { name: 'Order results', at: 130, ms: 44, parent: 2 }, { name: 'Compose answer', at: 184, ms: 436, parent: 0 },
-    { name: 'Guardrail check', at: 624, ms: 16, parent: 0 },
+    { name: 'Order results', at: 130, ms: 44, parent: 2 }, { name: 'Guardrail check', at: 186, ms: 16, parent: 0 },
   ],
   'Load skill': [
     { name: 'Load skill', at: 0, ms: 41, parent: -1 }, { name: 'Check access', at: 1, ms: 4, parent: 0 },
@@ -47,7 +46,7 @@ const SHAPES: Record<string, Step[]> = {
 };
 
 // A failed call stops where it failed: the step fails and every step after it is dropped
-const FAILS: Record<string, number> = { Search: 2, Ask: 5, 'Load skill': 2, Recall: 1, Remember: 2, 'Open document': 2, 'Query table': 2, 'List spaces': 1 };
+const FAILS: Record<string, number> = { Search: 2, 'Add context': 5, 'Load skill': 2, Recall: 1, Remember: 2, 'Open document': 2, 'Query table': 2, 'List spaces': 1 };
 const idOf = (i: number) => `${(i + 1).toString(16).padStart(8, '0')}a1b2c3d4e5f6a7b8c9d0e1f2`;
 
 function shape(op: string, failed: boolean): Step[] {

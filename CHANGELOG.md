@@ -12,10 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Overview: one box to search spaces, skills, agents and pages, then Quick Links to what you may do next: create a space, connect an agent, publish a skill, give access, try the playground or view the audit log. The search box, the search window and the Overview's cards share the tables' surface.
 - People show with a person icon and agents with a robot icon, also where a person's own sessions are listed as an agent.
 - Plugins: a table with search and a status filter instead of cards.
+- The Playground is a search page: a query, the spaces to search and how many results. The search chooses the best method itself and shows no names of what it uses. The mode picker is gone.
+- The Models page has two tabs, search and indexing, and documents and memory. Steps that need a language model can be chosen when the gateway has one in its configuration (`llm`).
+- Traces name `augment` calls "Add context" instead of "Ask".
 
 ### Removed
-
 - The Overview's Ask mode, its next step card and its Recent and Spaces lists.
+- Ask in the Playground and the answering model settings with its API key; search chooses the best method itself and shows no names of what it uses.
+- The language model fields of `/cx/v1/admin/console/models` (`llm_upstream`, `llm_api_key`, `llm_api_key_set`, `llm_model`) and the Playground settings saved there (`playground_system`, `playground_temperature`, `playground_max_tokens`, `playground_knowledge`, `playground_memory`, `playground_top_k`). Settings saved earlier keep working; their language model part is ignored.
+- `POST /cx/v1/admin/console/playground/ask`, `GET /cx/v1/me/playground` and `POST /cx/v1/me/ask`. `GET /cx/v1/admin/console/playground` returns only the agents to run as, and `POST /cx/v1/admin/console/playground/search` no longer takes `mode`.
 
 ## [0.19.0] - 2026-12-25
 

@@ -142,8 +142,8 @@ def _grants(claims: dict) -> tuple[str, ...]:
     return tuple(dict.fromkeys(grants))
 
 
-SEARCH = {"capabilities", "list_spaces", "search", "augment", "my_access", "my_playground", "my_ask",
-          "my_tokens", "my_token_create", "my_token_revoke", "my_sessions", "my_session_end"}
+SEARCH = {"capabilities", "list_spaces", "search", "augment", "my_access", "my_tokens", "my_token_create",
+          "my_token_revoke", "my_sessions", "my_session_end"}
 INTELLIGENCE = {"intelligence_classify", "intelligence_route", "intelligence_score", "intelligence_evaluate",
                 "intelligence_risk", "intelligence_discover", "intelligence_decisions", "intelligence_usage",
                 "intelligence_policies", "intelligence_intent", "intelligence_expand", "intelligence_budget",

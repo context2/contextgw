@@ -4,15 +4,13 @@ import { useState } from 'react';
 import type { Result } from '../../api';
 import { StatusBadge } from '../../ui/status';
 
-// Search results or the sources an answer was built from: score, flags, and the text opened in place
-export function Results({ results, asked, spaceNames, compact }: {
-  results: Result[]; asked: string; spaceNames: Map<string, string>; compact?: boolean;
-}) {
+// Search results: score, flags, and the text opened in place
+export function Results({ results, asked, spaceNames }: { results: Result[]; asked: string; spaceNames: Map<string, string> }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <Stack gap="sm">
       {results.map((r, n) => (
-        <Card key={r.chunk_id} padding={compact ? 'sm' : 'md'} className="beam result" onClick={() => setOpen(open === r.chunk_id ? null : r.chunk_id)}>
+        <Card key={r.chunk_id} padding="md" className="beam result" onClick={() => setOpen(open === r.chunk_id ? null : r.chunk_id)}>
           <Group gap={8} mb={6}>
             <Text size="xs" c="dimmed" className="mono">{n + 1}</Text>
             <Text size="sm" fw={600} lineClamp={2} style={{ flex: '1 1 160px', minWidth: 0 }}>{r.metadata.title ?? r.document_id}</Text>

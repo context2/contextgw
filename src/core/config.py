@@ -100,7 +100,7 @@ TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "
 TENANCY_FEATURE_REFUSALS = {"skills": "Skills are on the Standard plan and above."}  # plain words per feature
 TENANCY_FEATURE_DEFAULTS = {"skills": ("basic", "pro")}  # plan ids with the feature on when a plan predates it
 TENANCY_COUNTERS = {  # usage counter -> the operations that add one to it; every call also counts as a request
-    "searches": ("search", "augment", "ask_table", "query_table", "my_ask"),
+    "searches": ("search", "augment", "ask_table", "query_table"),
     "reads": ("fetch_document", "get_related", "graph", "list_tables", "list_spaces", "recall", "skills_"),
     "writes": ("ingest", "delete_document", "remember", "forget"),
     "intelligence_calls": ("intelligence_",)}

@@ -4,7 +4,7 @@
 import re
 
 PLAIN = {
-    "search": "Search", "augment": "Ask", "fetch_document": "Open document", "get_related": "Find related",
+    "search": "Search", "augment": "Add context", "fetch_document": "Open document", "get_related": "Find related",
     "graph": "Explore connections", "list_tables": "List tables", "query_table": "Query table",
     "ask_table": "Ask a table", "ingest": "Add content", "delete_document": "Remove document", "sync": "Sync source",
     "remember": "Remember", "recall": "Recall", "forget": "Forget", "list_spaces": "List spaces",

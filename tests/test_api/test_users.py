@@ -1,13 +1,9 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""People in the console: who signed in for administrators, and each person's own access and questions."""
-from dataclasses import replace
-
-import pytest
-
-from . import test_bindings, test_console
+"""People in the console: who signed in for administrators, and each person's own access."""
+from . import test_console
 from .test_sso import ALICE, BOB, MARK, client, sign_in
 
-dist, model_server = test_console.dist, test_bindings.model_server  # the fixtures they use
+dist = test_console.dist  # the fixture they use
 BASE = "/cx/v1/admin/console"
 CAROL = {"sub": "u-carol", "email": "carol@example.com", "email_verified": True, "name": "Carol", "roles": ["sales"]}
 ENGINEER = {**BOB, "roles": ["engineering"]}
@@ -93,27 +89,13 @@ def test_a_person_sees_their_own_access_and_not_the_admin_api(cfg, dist, spec, p
         spaces = {s["space_id"]: s for s in mine["spaces"]}
         assert spaces["engineering"]["write"] is True and spaces["company"]["write"] is False
         assert bob.get(f"{BASE}/models", headers=MARK).status_code == 403
-        assert bob.get("/cx/v1/me/playground", headers=MARK).json()["llm"]["configured"] is False
         found = bob.post("/cx/v1/search", json={"query": "deploy canary rollback"}, headers=MARK).json()["results"]
         assert found and {r["space_id"] for r in found} <= set(spaces)  # a person finds only what they may read
 
 
-def test_a_person_asks_the_model_with_what_they_may_read(cfg, dist, spec, provider, model_server):
-    url, seen = model_server
-    with client(replace(cfg, llm_upstream=url, llm_model="gpt-test"), dist, spec) as bob:
-        sign_in(bob, provider, **ENGINEER)
-        out = bob.post("/cx/v1/me/ask", json={"messages": [{"role": "user", "content": "How do I deploy a service?"}],
-                                              "model": "expensive", "system": "ignore"}, headers=MARK).json()
-        assert out["answer"] == "ok" and out["as"]["self"] is True and out["as"]["agent"] == "bob@example.com"
-        assert seen["body"]["model"] == "gpt-test"  # how it is asked is the administrator's setting, not theirs
-        assert any("Deploying a service" in str(m["content"]) for m in out["prompt"])
-        assert all(s["space_id"] in ("engineering", "company", "_memory") for s in out["sources"])
-
-
-@pytest.mark.parametrize("path", ["/cx/v1/me", "/cx/v1/me/playground"])
-def test_the_personal_routes_need_a_session(cfg, dist, spec, path):
+def test_the_personal_routes_need_a_session(cfg, dist, spec):
     with client(cfg, dist, spec) as c:
-        assert c.get(path, headers=MARK).status_code == 401
+        assert c.get("/cx/v1/me", headers=MARK).status_code == 401
 
 
 def issue_mine(c, **more):

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Autocomplete, Badge, DirtyActions, NumberInput, Select, Switch, TextInput, Textarea } from '../ui/kit';
+import { Badge, DirtyActions, Select, Switch, TextInput } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { ErrorBlock, Page, Section, notify } from '../ui';
@@ -7,19 +7,8 @@ import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { RestartBanner } from '../ui/restart';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
-import type { PlaygroundInfo } from './playground/types';
 
 interface Models {
-  llm_upstream: string | null;
-  llm_api_key: string | null;
-  llm_api_key_set: boolean;
-  llm_model: string;
-  playground_system: string | null;
-  playground_temperature: number | null;
-  playground_max_tokens: number | null;
-  playground_knowledge: boolean;
-  playground_memory: boolean;
-  playground_top_k: number;
   embedder: string;  // 'off', a catalogue key or 'custom'
   embedder_model: string | null;
   reranker: string;
@@ -33,6 +22,7 @@ interface Models {
   parsing: 'built-in' | 'docling' | 'docling-serve';
   docling_url: string | null;
   docling_ocr: boolean;
+  language_model: boolean;  // whether the steps that need a language model can be chosen
   running_embedder: string | null;
   restart_needed: boolean;
   installed: { vector: boolean; onnx: boolean; tiktoken: boolean; documents: boolean; docling: boolean };
@@ -40,59 +30,48 @@ interface Models {
   reindexing?: boolean;
 }
 interface Listed { key: string; title: string; detail: string; mb: number }
-type Draft = Omit<Models, 'llm_api_key_set' | 'running_embedder' | 'restart_needed' | 'installed' | 'reindexing' | 'catalogue'>;
+type Draft = Omit<Models, 'language_model' | 'running_embedder' | 'restart_needed' | 'installed' | 'reindexing' | 'catalogue'>;
 
-const SECRET_REF = /^env:[A-Za-z_][A-Za-z0-9_]*$/;
 const URL = /^https?:\/\/\S+$/;
 const MODEL_ID = /^[\w.\-/]{1,200}$/;
-const NEEDS_LLM = 'Needs a language model provider';
-// Three tabs, two sections each; the fields each one holds, so a tab can show what still needs fixing
+const NEEDS_LLM = 'Needs a language model';
+// Two tabs, two groups each; the fields each one holds, so a tab can show what still needs fixing
 const TABS: TabItem[] = [
-  { value: 'llm', label: 'Language model' }, { value: 'search', label: 'Search and indexing' },
-  { value: 'documents', label: 'Documents and memory' },
+  { value: 'search', label: 'Search and indexing' }, { value: 'documents', label: 'Documents and memory' },
 ];
 const FIELDS: Record<string, (keyof Draft)[]> = {
-  llm: ['llm_upstream', 'llm_model', 'llm_api_key'], search: ['embedder_model', 'reranker_model'], documents: ['docling_url'],
+  search: ['embedder_model', 'reranker_model'], documents: ['docling_url'],
 };
 
 const draftOf = (m: Models): Draft => ({
-  llm_upstream: m.llm_upstream, llm_api_key: m.llm_api_key, llm_model: m.llm_model, embedder: m.embedder,
-  playground_system: m.playground_system, playground_temperature: m.playground_temperature, playground_max_tokens: m.playground_max_tokens,
-  playground_knowledge: m.playground_knowledge ?? true, playground_memory: m.playground_memory ?? true, playground_top_k: m.playground_top_k ?? 5,
-  embedder_model: m.embedder_model, reranker: m.reranker, reranker_model: m.reranker_model, tokenizer: m.tokenizer,
+  embedder: m.embedder, embedder_model: m.embedder_model, reranker: m.reranker, reranker_model: m.reranker_model, tokenizer: m.tokenizer,
   contextualizer: m.contextualizer, extractor: m.extractor, summarizer: m.summarizer, rewriter: m.rewriter,
   memory: m.memory, parsing: m.parsing, docling_url: m.docling_url, docling_ocr: m.docling_ocr,
 });
 
 export default function ModelsPage() {
   const view = useApi<Models>('/admin/console/models');
-  const offered = useApi<PlaygroundInfo>('/admin/console/playground');  // the models the provider serves, to pick from
   const [d, setD] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
   const [tab, setTab] = useTab(TABS);
   useEffect(() => { if (view.data) setD(draftOf(view.data)); }, [view.data]);
 
-  const description = 'Models that index, search and answer.';
+  const description = 'Models that index and search.';
   if (!view.data || !d) {
     return <Page title="Models" description={description}>{view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : <Loading />}</Page>;
   }
   const m = view.data;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });
   const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(m));
-  const llm = !!d.llm_upstream && URL.test(d.llm_upstream);
+  const llm = m.language_model;
 
   const problems: Partial<Record<keyof Draft, string>> = {};
-  if (d.llm_upstream && !URL.test(d.llm_upstream)) problems.llm_upstream = 'An http(s) URL';
-  if (d.llm_api_key && !SECRET_REF.test(d.llm_api_key)) problems.llm_api_key = 'An env:NAME reference, never the key';
-  if (!d.llm_model.trim()) problems.llm_model = 'Name the model';
   if (d.embedder === 'custom' && !MODEL_ID.test(d.embedder_model ?? '')) problems.embedder_model = 'A model ID';
   if (d.reranker === 'custom' && !MODEL_ID.test(d.reranker_model ?? '')) problems.reranker_model = 'A model ID';
   if (d.parsing === 'docling-serve' && !URL.test(d.docling_url ?? '')) problems.docling_url = 'The docling-serve URL, such as http://docling:5001';
-  const usesLlm = [d.contextualizer, d.extractor, d.summarizer, d.rewriter, d.memory].includes('llm');
-  if (usesLlm && !llm) problems.llm_upstream = 'A step below uses the language model, so set a provider';
   const ready = Object.keys(problems).length === 0;
-  const shown = (key: keyof Draft) => (tried || key === 'llm_upstream' ? problems[key] : undefined);
+  const shown = (key: keyof Draft) => (tried ? problems[key] : undefined);
 
   const wrong = (t: string) => FIELDS[t].filter((key) => problems[key]).length;
   const tabs = TABS.map((t) => ({ ...t, label: tried && wrong(t.value) > 0
@@ -105,8 +84,7 @@ export default function ModelsPage() {
       return;
     }
     setSaving(true);
-    const body = { ...d, llm_upstream: d.llm_upstream || null, llm_api_key: d.llm_api_key || (m.llm_api_key_set ? 'keep' : null),
-      embedder_model: d.embedder === 'custom' ? d.embedder_model : null, reranker_model: d.reranker === 'custom' ? d.reranker_model : null };
+    const body = { ...d, embedder_model: d.embedder === 'custom' ? d.embedder_model : null, reranker_model: d.reranker === 'custom' ? d.reranker_model : null };
     const saved = await notify(api<Models>('/admin/console/models', 'PUT', body),
       'Models saved');
     setSaving(false);
@@ -139,48 +117,6 @@ export default function ModelsPage() {
         </RestartBanner>
       )}
       <TabPanel id="models" value={tab}>
-        {tab === 'llm' && (
-          <Section title="Language model" description="The model called, and how the Playground asks.">
-            <SettingGroup title="Provider">
-              <SettingRow title="Provider URL" description="Empty turns language model steps off.">
-                <TextInput aria-label="Provider URL" placeholder="https://api.openai.com/v1"
-                  error={shown('llm_upstream')} value={d.llm_upstream ?? ''} onChange={(e) => set('llm_upstream', e.currentTarget.value.trim() || null)} />
-              </SettingRow>
-              <SettingRow title="Model" required description={offered.data?.llm.error ?? 'Pick one the provider serves, or type one.'}>
-                <Autocomplete aria-label="Model" placeholder="gpt-4o-mini" data={offered.data?.llm.models ?? []} limit={30}
-                  error={shown('llm_model')} value={d.llm_model} onChange={(v) => set('llm_model', v)} />
-              </SettingRow>
-              <SettingRow title="API key" description={m.llm_api_key_set && !m.llm_api_key ? 'A key is set. Leave empty to keep it.' : 'The variable holding the key, as env:NAME.'}>
-                <TextInput aria-label="API key" placeholder="env:OPENAI_API_KEY" error={shown('llm_api_key')}
-                  value={d.llm_api_key ?? ''} onChange={(e) => set('llm_api_key', e.currentTarget.value.trim() || null)} />
-              </SettingRow>
-            </SettingGroup>
-            <SettingGroup title="Playground">
-              <SettingRow title="Instructions" description="Sent as the system message." stacked>
-                <Textarea aria-label="Instructions" placeholder="You answer from the context only, and say when it is not enough" minRows={3} maxRows={8}
-                  value={d.playground_system ?? ''} onChange={(e) => set('playground_system', e.currentTarget.value || null)} />
-              </SettingRow>
-              <SettingRow title="Temperature" description="Lower is steadier, higher is freer.">
-                <NumberInput aria-label="Temperature" placeholder="Provider default" min={0} max={2} step={0.1}
-                  value={d.playground_temperature ?? ''} onChange={(v) => set('playground_temperature', v === '' ? null : Number(v))} />
-              </SettingRow>
-              <SettingRow title="Max tokens" description="The longest answer the model writes.">
-                <NumberInput aria-label="Max tokens" placeholder="Provider default" min={1} max={8192} suffix="tokens"
-                  value={d.playground_max_tokens ?? ''} onChange={(v) => set('playground_max_tokens', v === '' ? null : Number(v))} />
-              </SettingRow>
-              <SettingRow title="Sources" description="Passages of context per question.">
-                <Select aria-label="Sources" value={String(d.playground_top_k)}
-                  onChange={(v) => v && set('playground_top_k', Number(v))} data={['3', '5', '10', '20'].map((n) => ({ value: n, label: n }))} />
-              </SettingRow>
-              <SettingRow title="Knowledge" description="Adds text from the agent's spaces.">
-                <Inline><Switch aria-label="Knowledge" checked={d.playground_knowledge} onChange={(e) => set('playground_knowledge', e.currentTarget.checked)} /></Inline>
-              </SettingRow>
-              <SettingRow title="Memories" description="Adds what the agent remembers about the user.">
-                <Inline><Switch aria-label="Memories" checked={d.playground_memory} onChange={(e) => set('playground_memory', e.currentTarget.checked)} /></Inline>
-              </SettingRow>
-            </SettingGroup>
-          </Section>
-        )}
         {tab === 'search' && (
           <Section title="Search and indexing" description="Matching and ranking. Indexing changes reindex everything.">
             <SettingGroup title="Search">
