@@ -19,7 +19,8 @@ def test_the_playground_lists_the_agents(cfg, dist, admin):
     with app_for(cfg, dist) as c:
         issue(c, admin, "dev-assistant", ["engineering"])
         seen = c.get(f"{BASE}/playground", headers=admin).json()
-        assert set(seen) - {"request_id"} == {"agents"} and {"agent": "dev-assistant", "groups": ["engineering"]} in seen["agents"]
+        assert set(seen) - {"request_id"} == {"agents"}
+        assert {"agent": "dev-assistant", "groups": ["engineering"]} in seen["agents"]
 
 
 def test_search_runs_as_the_agent_with_its_groups_and_costs_it_nothing(cfg, dist, admin):
