@@ -150,14 +150,14 @@ async def test_use_skill_prompt(server_url, auth):
 
 async def test_a_connecting_agent_is_told_only_the_skills_it_may_load(server_url, auth, cfg):
     async with mcp(server_url, auth("reader-bot")) as c:
-        told = c.initialize_result.instructions
+        told = c.instructions
         listed = {str(r.uri): r for r in await c.list_resources()}
     assert "- pdf-forms: Fill PDF forms. Use when a user sends a form." in told and "payroll" not in told
     assert "call `get_skill`" in told and "more: call list_skills" not in told
     mine = listed[f"skill://{cfg.default_org}/pdf-forms/SKILL.md"]
     assert mine.description.startswith("Fill PDF forms") and not any("/payroll/" in uri for uri in listed)
     async with mcp(server_url, auth("payroll-bot")) as c:
-        assert "- payroll: Run the payroll." in c.initialize_result.instructions
+        assert "- payroll: Run the payroll." in c.instructions
         assert f"skill://{cfg.default_org}/payroll/SKILL.md" in {str(r.uri) for r in await c.list_resources()}
 
 
