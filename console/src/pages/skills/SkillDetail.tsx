@@ -111,10 +111,10 @@ function Versions({ data, writer, onChanged, setConfirm }: {
     { key: 'scan', width: '14%', title: 'Verdict', render: (v) => <VerdictBadge verdict={v.verdict} state={v.state} /> },
     { key: 'state', width: '12%', title: 'State', render: (v) => <StateBadge state={v.state} /> },
     { key: 'by', width: '20%', title: 'By', render: (v) => <Text size="sm">{v.published_by}</Text> },
-    { key: 'size', width: '8%', align: 'right' as const, title: 'Size', render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
+    { key: 'size', width: '8%', title: 'Size', render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
     { key: 'at', width: '22%', title: 'Published', render: (v) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(v.published_at, 'local')}</span> },
     {
-      key: 'actions', width: '10%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
+      key: 'actions', width: '10%', title: <span className="sr-only">Actions</span>,
       render: (v) => (v.state === 'quarantined'
         ? <RowMenu label={`v${v.version}`} actions={[{ key: 'see', label: 'See findings', icon: <RotateCcw size={14} />, onClick: () => goToTab(go, 'skills', 'security', skill.name) }]} />
         : writer ? (
@@ -239,7 +239,7 @@ function UsageTab({ name }: { name: string }) {
   const columns: Column<(typeof rows)[number]>[] = [
     { key: 'agent', width: '36%', title: 'Agent', render: (r) => <span className="mono">{r.agent}</span> },
     { key: 'version', width: '16%', title: 'Version', render: (r) => <span className="mono">v{r.version}</span> },
-    { key: 'loads', width: '16%', align: 'right' as const, title: 'Loads', render: (r) => <span className="tabular">{r.loads.toLocaleString()}</span> },
+    { key: 'loads', width: '16%', title: 'Loads', render: (r) => <span className="tabular">{r.loads.toLocaleString()}</span> },
     { key: 'last', width: '32%', title: 'Last load', render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(r.last_at, 'local')}</span> },
   ];
   return (

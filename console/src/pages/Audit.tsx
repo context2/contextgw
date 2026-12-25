@@ -88,7 +88,7 @@ export default function Audit({ id }: { id?: string }) {
     { key: 'agent', width: '26%', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><NameAvatar kind="agent" name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
     { key: 'op', width: '23%', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
     {
-      key: 'actions', width: 140, align: 'right' as const, title: <span className="sr-only">Actions</span>,
+      key: 'actions', width: 140, title: <span className="sr-only">Actions</span>,
       render: (r) => (
         <RowMenu label={`${r.op} by ${r.agent}`} actions={[
           { key: 'id', label: 'Copy request ID', icon: <Copy size={14} />, onClick: () => void notify(navigator.clipboard.writeText(r.request_id), 'Request ID copied') },

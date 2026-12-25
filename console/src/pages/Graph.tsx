@@ -47,9 +47,9 @@ export default function GraphPage() {
   ];
   const docColumns: Column<Doc>[] = [
     { key: 'doc', width: '52%', title: 'Document', render: (d) => <DocLink id={d.document_id} /> },
-    { key: 'sections', width: '16%', align: 'right', title: 'Sections', render: (d) => d.sections.length },
-    { key: 'out', width: '16%', align: 'right', title: 'Links out', render: (d) => out(d.document_id).length },
-    { key: 'in', width: '16%', align: 'right', title: 'Links in', render: (d) => into(d.document_id).length },
+    { key: 'sections', width: '16%', title: 'Sections', render: (d) => d.sections.length },
+    { key: 'out', width: '16%', title: 'Links out', render: (d) => out(d.document_id).length },
+    { key: 'in', width: '16%', title: 'Links in', render: (d) => into(d.document_id).length },
   ];
 
   const nodes: GraphNode[] = [];

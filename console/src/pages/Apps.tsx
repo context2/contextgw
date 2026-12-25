@@ -31,7 +31,7 @@ export default function Apps() {
       render: (a) => <RowCaret rowKey={a.id} name={a.name} open={open.has(a.id)} onToggle={() => toggle(a.id)} /> },
     { key: 'name', width: '45%', title: 'App', sortable: true,
       render: (a) => <div style={{ minWidth: 0 }}><Text size="sm" fw={500}>{a.name}</Text><Text size="xs" c="dimmed" className="mono">{a.id}</Text></div> },
-    { key: 'tokens', width: '18%', align: 'right' as const, title: 'Live tokens', render: (a) => <span className="tabular">{a.tokens}</span> },
+    { key: 'tokens', width: '18%', title: 'Live tokens', render: (a) => <span className="tabular">{a.tokens}</span> },
     { key: 'last', width: '32%', title: 'Last used',
       render: (a) => (a.last_used_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso(a.last_used_at), 'local')}</span> : <Text size="sm" c="dimmed">Never</Text>) },
   ];
