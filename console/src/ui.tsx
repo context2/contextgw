@@ -330,7 +330,7 @@ const GRID_TEXT = {
   columnsManagementReset: 'Reset', columnsManagementSearchTitle: 'Search columns', columnsManagementNoColumns: 'No columns',
 };
 const GRID_ICONS = {
-  columnMenuIcon: () => <MoreVertical size={22} />, columnMenuSortAscendingIcon: () => <ArrowUp size={16} />, columnMenuSortDescendingIcon: () => <ArrowDown size={16} />,
+  columnMenuIcon: () => <MoreVertical size={18} />, columnMenuSortAscendingIcon: () => <ArrowUp size={16} />, columnMenuSortDescendingIcon: () => <ArrowDown size={16} />,
   columnMenuHideIcon: () => <EyeOff size={16} />, columnMenuManageColumnsIcon: () => <Columns size={16} />,
 };
 
