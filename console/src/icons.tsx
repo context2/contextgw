@@ -4,7 +4,7 @@ import type { IconBaseProps, IconType } from 'react-icons';
 import {
   PiUserPlus, PiArrowElbowDownLeft, PiCheckBold, PiInfoBold, PiArrowRight, PiStar, PiStarFill, PiLightning,
   PiArrowCounterClockwise, PiArrowDown, PiArrowSquareOut, PiArrowUp, PiArrowsClockwise, PiBracketsCurly, PiCamera, PiCaretDown,
-  PiCaretRight, PiCaretLeft, PiCaretUp, PiCheck, PiCheckCircle, PiCheckCircleDuotone, PiInfo, PiWarning, PiCopy, PiDotsThree, PiColumns, PiDotsThreeVerticalBold,
+  PiCaretRight, PiCaretLeft, PiCaretUp, PiCheck, PiCheckCircle, PiCheckCircleDuotone, PiInfo, PiWarning, PiCopy, PiDotsThree,
   PiEye, PiEyeSlash, PiEnvelopeSimple, PiCornersOut, PiMinus, PiDownloadSimple, PiFileText, PiFolderSimple, PiFolderSimplePlus,
   PiInfoFill, PiWarningCircle, PiLink, PiList, PiMagnifyingGlass, PiPencilSimple, PiPlay, PiPlus, PiPushPin, PiPushPinSlash,
   PiSignOut, PiTrash, PiUploadSimple, PiX, PiXCircleDuotone, PiDatabaseFill, PiGlobeFill, PiKeyFill, PiLockFill,
@@ -48,8 +48,6 @@ export const Folder = icon(PiFolderSimple);
 export const FolderPlus = icon(PiFolderSimplePlus);
 export const Globe = icon(PiGlobeFill);
 export const MoreHorizontal = icon(PiDotsThree);
-export const MoreVertical = icon(PiDotsThreeVerticalBold);
-export const Columns = icon(PiColumns);
 export const Info = icon(PiInfoFill);
 export const AlertCircle = icon(PiWarningCircle);
 // The four notice icons: outlined, one shape per tone, the colour comes from the tone

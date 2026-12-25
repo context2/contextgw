@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Tables: the caret and action columns are narrow, so the data gets the room. Sorting stays on the column headers.
+
+### Removed
+
+- The three-dot menu on table columns, with its sort items and the Manage columns panel.
+- The More with a plugin note under the keyword language setting, the role in the account menu, and the Auto discovery switch on the connect form, which is now on for every new agent.
+
 ## [0.17.0] - 2026-12-25
 
 ### Added
