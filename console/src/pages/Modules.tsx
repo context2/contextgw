@@ -2,7 +2,7 @@
 import { Alert, Badge, Button, Code, Group, Select, Stack, Text, Tooltip } from '../ui/kit';
 import { useState } from 'react';
 import { type Modules as View, useApi } from '../api';
-import { type Column, CopyButton, DataTable, ListShell, Section, useGo, useListing } from '../ui';
+import { type Column, CopyButton, DataTable, ListShell, useGo, useListing } from '../ui';
 import { ModuleName } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { type Extra, ModuleButtons, ModuleNote, outdated, useModuleActions } from '../ui/moduleActions';
@@ -79,17 +79,13 @@ export function ModulesPanel() {
       {view.data?.install_enabled && !view.data.marketplace && (
         <Alert color="gray" variant="light">This image holds no modules to install.</Alert>
       )}
-      <Section title="Modules" description={view.data?.marketplace
-        ? 'Packages that add plugins. Each is checked against its sha256 and installs pinned, hashed dependencies.'
-        : 'Packages that add plugins to the gateway.'}>
-        <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-          search={list.search} onSearch={list.setSearch} placeholder="Search modules" onClear={() => setStatus('all')}
-          empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.',
-            action: <Button variant="default" onClick={() => go('marketplace')}>Open plugins</Button> }}
-          toolbar={<Select value={status} onChange={(v) => v && setStatus(v)} aria-label="Status" w={190} data={STATUS_FILTER} />}>
-          <DataTable label="Modules" columns={columns} rows={list.rows} listing={list} rowKey={(x) => x.name} />
-        </ListShell>
-      </Section>
+      <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
+        search={list.search} onSearch={list.setSearch} placeholder="Search modules" onClear={() => setStatus('all')}
+        empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.',
+          action: <Button variant="default" onClick={() => go('marketplace')}>Open plugins</Button> }}
+        toolbar={<Select value={status} onChange={(v) => { if (v) { setStatus(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />}>
+        <DataTable label="Modules" columns={columns} rows={list.rows} listing={list} rowKey={(x) => x.name} />
+      </ListShell>
     </Stack>
   );
 }

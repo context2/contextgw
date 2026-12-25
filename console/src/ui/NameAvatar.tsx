@@ -38,8 +38,8 @@ export function avatarUri(name: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-type AvatarKind = 'person' | 'agent' | 'group' | 'app' | 'org';
-const ICON: Partial<Record<AvatarKind, string>> = { agent: 'agents', group: 'groups', app: 'apps' };
+type AvatarKind = 'person' | 'agent' | 'group' | 'org';
+const ICON: Partial<Record<AvatarKind, string>> = { agent: 'agents', group: 'groups' };
 
 export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: AvatarKind; size?: number }) {
   const icon = kind === 'agent' && looksLikeEmail(name) ? null : ICON[kind] ?? null;  // a person's own session shows as them

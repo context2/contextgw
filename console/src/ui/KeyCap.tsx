@@ -11,7 +11,7 @@ export function KeyCap({ children, className }: { children: ReactNode; className
 }
 
 // keys: one cap each, a combination already joined in one; or: the caps are alternatives; end: pushed to the right
-export interface Hint { keys: string[]; label: string; or?: boolean; end?: boolean }
+interface Hint { keys: string[]; label: string; or?: boolean; end?: boolean }
 
 export function KeyHints({ hints, className }: { hints: Hint[]; className: string }) {
   return (

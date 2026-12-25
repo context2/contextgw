@@ -328,7 +328,7 @@ export function PinInput({ length = 6, value, onChange, error, disabled, autoFoc
 }
 
 // Choices
-type Option = { value: string; label: ReactNode; disabled?: boolean; group?: string };
+type Option = { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean; group?: string };
 const options = (data: unknown): Option[] => {
   const out: Option[] = [];
   for (const item of (data as unknown[]) ?? []) {
@@ -347,7 +347,8 @@ export function Select({ data, value, onChange, placeholder, renderOption, clear
   let group: string | undefined;
   for (const o of list) {
     if (o.group && o.group !== group) { group = o.group; items.push(<ListSubheader key={`g-${o.group}`}>{o.group}</ListSubheader>); }
-    items.push(<MenuItem key={o.value} value={o.value} disabled={o.disabled}>{optionRow(renderOption ? renderOption({ option: o, checked: o.value === value }) : o.label, o.value === value)}</MenuItem>);
+    const label = renderOption ? renderOption({ option: o, checked: o.value === value }) : o.label;
+    items.push(<MenuItem key={o.value} value={o.value} disabled={o.disabled} sx={{ whiteSpace: 'normal' }}>{optionRow(label, o.value === value, o.description)}</MenuItem>);
   }
   const shown = list.find((o) => o.value === value);
   return (
@@ -357,7 +358,9 @@ export function Select({ data, value, onChange, placeholder, renderOption, clear
         ...f.slotProps,
         select: {
           displayEmpty: !!placeholder,
-          renderValue: () => (shown ? shown.label : <span className="placeholder">{placeholder ?? ''}</span>),
+          renderValue: () => (shown ? <Box component="span" title={typeof shown.label === 'string' ? shown.label : undefined}
+            sx={typeof shown.label === 'string' ? CLOSED : { ...CLOSED, display: 'flex', alignItems: 'center', gap: 1 }}>{shown.label}</Box>
+            : <span className="placeholder">{placeholder ?? ''}</span>),
           MenuProps: { slotProps: { paper: { sx: { maxHeight: 360, mt: 0.5 } } } },
         },
       }}
@@ -369,11 +372,16 @@ export function Select({ data, value, onChange, placeholder, renderOption, clear
 }
 export type SelectProps = P;
 
-// A list row: the label, and a check at the end on the chosen one
-function optionRow(label: ReactNode, on: boolean) {
+// The closed control's value: one line, cut with an ellipsis before the chevron
+const CLOSED = { flex: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as const;
+
+// A list row: the label, a muted detail line under it if there is one, and a check at the end on the chosen one
+function optionRow(label: ReactNode, on: boolean, detail?: ReactNode) {
   return (
     <>
-      <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</Box>
+      <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {detail ? <Box component="span" sx={{ minWidth: 0 }}>{label}<Box component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>{detail}</Box></Box> : label}
+      </Box>
       <Box component="span" aria-hidden="true" sx={{ display: 'inline-flex', width: 16, color: 'primary.main', visibility: on ? 'visible' : 'hidden' }}><Check size={16} /></Box>
     </>
   );

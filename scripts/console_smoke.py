@@ -17,7 +17,7 @@ PAGES = ["overview", "spaces", "spaces/new", "spaces/engineering", "skills", "sk
          "access", "groups", "groups/new", "groups/engineering", "users", "orgs", "orgs/acme", "orgs/acme?tab=members",
          "guardrails", "guardrails/manage", "skill-security", "skill-security?tab=rules", "skill-security?tab=accepted",
          "audit", "traces", "quality", "models", "runtime", "intelligence", "marketplace",
-         "account", "account?tab=access", "account?tab=security"]
+         "account", "account?tab=security"]
 TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "skills",
                 "skills/pdf-forms", "skills/pdf-forms?tab=security", "skills/pdf-forms?tab=versions", "skills/new",
                 "skill-security", "skill-security?tab=rules", "skill-security?tab=accepted", "connect", "search",

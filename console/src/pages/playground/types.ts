@@ -12,7 +12,7 @@ export interface Insights {
 export interface SearchRun { results: Result[]; as: Ran; ms: number; insights?: Insights }
 export const ranAs = (r: Ran) => (r.self ? 'you' : r.agent) + (r.user ? ` for ${r.user}` : '');
 
-export interface SearchBody { query: string; top_k: number; spaces?: string[] }
+interface SearchBody { query: string; top_k: number; spaces?: string[] }
 /** A playground search: a person who may not act as an agent searches as themselves; an admin runs as the persona. */
 export const playgroundSearch = (body: SearchBody, self: boolean, persona: Persona = { agent: '', user: '' }) => (self
   ? api<SearchRun>('/search', 'POST', body)

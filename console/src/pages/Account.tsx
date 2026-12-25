@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The signed-in person's own page, in tabs: profile, organizations, tokens, and sign out.
+// The signed-in person's own page, in tabs: profile, organizations, and security with sign out.
 import { Badge, Button, DirtyActions, Group, Text, TextInput } from '../ui/kit';
 import { DetailsList, Inline, Row, Rows } from '../ui/FormRows';
 import { useState } from 'react';
 import { type Invitation, type Membership, api, session, switchTo } from '../api';
 import { ExternalLink, LogOut } from '../icons';
-import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify } from '../ui';
 import { IdChip } from '../ui/IdChip';
 import { AnswerButtons, RoleChip, ago, expiry, inviter, roleOf, useInvitations } from '../ui/Invitations';
 import { NameAvatar } from '../ui/NameAvatar';
@@ -22,7 +22,6 @@ export default function Account() {
   const tenant = session.tenant();
   const held = session.memberships();
   const current = held.find((m) => m.org_id === claims.org);
-  const go = useGo();
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const who = claims.name || claims.email || claims.sub || 'Administrator';
   const rename = useRename(current);
@@ -49,16 +48,15 @@ export default function Account() {
       </Group>) },
   ];
   const orgs = held.length > 0 || !!tenant;
-  const none = !!tenant?.needs_org;  // no organization yet: tokens wait for the first one
+  const none = !!tenant?.needs_org;  // no organization yet: the tab holds only invitations
   const tabs: TabItem[] = [
     { value: 'profile', label: 'Profile' },
     ...(orgs ? [{ value: 'organizations', label: none ? 'Invitations' : 'Organizations' }] : []),
-    ...(none || !session.can('tokens:issue') ? [] : [{ value: 'access', label: 'Access' }]),
     { value: 'security', label: 'Security' },
   ];
   const [tab, setTab] = useTab(tabs);
   return (
-    <Page title="Account" description="Your profile, organizations and tokens."
+    <Page title="Account" description="Your profile, organizations and security."
       actions={tab === 'organizations' && current && rename.editable ? (
         <DirtyActions dirty={rename.dirty || rename.saving} saving={rename.saving} ready={!!rename.name.trim()}
           onSave={() => void rename.save()} onDiscard={rename.discard} />
@@ -92,13 +90,6 @@ export default function Account() {
               </Section>
             )}
           </>
-        )}
-        {tab === 'access' && (
-          <Section title="Agents" description="Give an agent a key and address.">
-            <Row label="Connect an agent" description="Make a key, then pick a client.">
-              <Inline><Button variant="default" onClick={() => go('connect')}>Connect an agent</Button></Inline>
-            </Row>
-          </Section>
         )}
         {tab === 'security' && (
           <>

@@ -3,8 +3,8 @@
 import { useId } from 'react';
 import type { IconType } from 'react-icons';
 import {
-  PiAppWindow, PiCheck, PiClipboardText, PiClock, PiDatabase, PiEnvelopeSimple, PiFileText, PiFolderSimple, PiKey,
-  PiLightning, PiLink, PiMagnifyingGlass, PiPulse, PiRobot, PiShieldCheck, PiTray, PiUsers, PiWarning,
+  PiAppWindow, PiClipboardText, PiClock, PiDatabase, PiFileText, PiFolderSimple, PiKey, PiLightning, PiMagnifyingGlass,
+  PiPulse, PiRobot, PiShieldCheck, PiTray, PiUsers,
 } from 'react-icons/pi';
 
 // What is empty to the hub's icon and its five badges; the first badge is the filled one
@@ -14,8 +14,6 @@ const SCENES: Record<string, [IconType, IconType[]]> = {
   agents: [PiRobot, [PiKey, PiClock, PiDatabase, PiMagnifyingGlass, PiLightning]],
   traces: [PiPulse, [PiMagnifyingGlass, PiAppWindow, PiDatabase, PiFileText, PiLightning]],
   search: [PiMagnifyingGlass, [PiFileText, PiFolderSimple, PiDatabase, PiClipboardText, PiLightning]],
-  invitations: [PiEnvelopeSimple, [PiUsers, PiCheck, PiClock, PiLink, PiFileText]],
-  error: [PiWarning, [PiLink, PiClock, PiDatabase, PiMagnifyingGlass, PiLightning]],
   other: [PiTray, [PiUsers, PiShieldCheck, PiClipboardText, PiFileText, PiLightning]],
 };
 const ALIASES: Record<string, string> = { noMatches: 'search' };

@@ -68,7 +68,7 @@ const PAGES: {
   { id: 'account', label: 'Profile', page: Account, group: 'settings', needs: 'me:view' },
 ];
 // The sidebar's categories, in sentence case
-const GROUPS = [{ id: 'home', label: '' }, { id: 'resources', label: 'Resources' }, { id: 'agents', label: 'Applications' },
+const GROUPS = [{ id: 'home', label: '' }, { id: 'resources', label: 'Resources' }, { id: 'agents', label: 'Connections' },
   { id: 'security', label: 'Access control' }, { id: 'configure', label: 'Configure' }, { id: 'observe', label: 'Monitor' },
   { id: 'test', label: 'Test' }, { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 

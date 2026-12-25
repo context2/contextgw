@@ -250,7 +250,8 @@ const ConsoleThemeConfig = {
       defaultProps: { size: 'small', IconComponent: SelectChevron },
       styleOverrides: {
         select: {
-          '&.MuiOutlinedInput-input': { paddingTop: pad(40), paddingBottom: pad(40), minHeight: '1.4375em', display: 'flex', alignItems: 'center', gap: 8 },
+          '&.MuiOutlinedInput-input': { paddingTop: pad(40), paddingBottom: pad(40), minHeight: '1.4375em', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
+          '&.MuiSelect-select.MuiInputBase-input.MuiOutlinedInput-input': { paddingRight: 40 },  // the chevron's room: text never runs under it
           '.kit-dense &.MuiOutlinedInput-input': { paddingTop: pad(36), paddingBottom: pad(36) },
         },
         icon: { right: 12, width: 18, height: 18, top: '50%', transform: 'translateY(-50%)', color: MUTED },

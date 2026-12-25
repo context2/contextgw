@@ -77,7 +77,7 @@ export function RoleChip({ role }: { role: string }) {
 }
 
 /** A decline that asks first, in a small popover by the button. */
-export function DeclineConfirm({ anchor, name, onCancel, onConfirm }: { anchor: HTMLElement | null; name: string; onCancel: () => void; onConfirm: () => void }) {
+function DeclineConfirm({ anchor, name, onCancel, onConfirm }: { anchor: HTMLElement | null; name: string; onCancel: () => void; onConfirm: () => void }) {
   return (
     <Popover open={!!anchor} anchorEl={anchor} onClose={onCancel} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       slotProps={{ paper: { role: 'alertdialog', 'aria-labelledby': 'decline-title', 'aria-describedby': 'decline-body', sx: { mt: 0.75, p: 2, width: 280, maxWidth: 'calc(100vw - 24px)',
@@ -133,7 +133,7 @@ function InvitationCard({ i }: { i: Invitation }) {
 }
 
 /** Every invitation, as cards in a dialog. */
-export function InvitationsDialog({ open, onClose, rows }: { open: boolean; onClose: () => void; rows: Invitation[] }) {
+function InvitationsDialog({ open, onClose, rows }: { open: boolean; onClose: () => void; rows: Invitation[] }) {
   const ordered = [...rows].sort((a, b) => Number(expired(a)) - Number(expired(b)) || a.expires_at - b.expires_at);
   return (
     <Dialog open={open} onClose={onClose} fullWidth aria-labelledby="invitations-title"

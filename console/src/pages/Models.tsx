@@ -93,17 +93,17 @@ export default function ModelsPage() {
       if (saved.reindexing) notify(Promise.resolve(), 'Spaces are re-indexing in the background');
     }
   };
-  const choice = (key: keyof Draft, label: string, description: string, options: [string, string, boolean?][]) => (
+  const choice = (key: keyof Draft, label: string, description: string, options: [string, string, boolean?, string?][]) => (
     <SettingRow title={label} description={description}>
       <Select aria-label={label} value={String(d[key])} onChange={(v) => v && set(key, v as never)}
-        data={options.map(([value, text, disabled]) => ({ value, label: text, disabled }))} />
+        data={options.map(([value, text, disabled, detail]) => ({ value, label: text, disabled, description: detail }))} />
     </SettingRow>
   );
 
-  // Off, the marketplace's models smallest first, then a custom model by its ID
-  const models = (listed: Listed[], off: string, custom: string): [string, string, boolean?][] => [
+  // Off, the marketplace's models smallest first (details on a second line), then a custom model by its ID
+  const models = (listed: Listed[], off: string, custom: string): [string, string, boolean?, string?][] => [
     ['off', off],
-    ...listed.map((e): [string, string, boolean] => [e.key, `${e.title}, ${e.detail} (${e.mb} MB)`, !m.installed.onnx]),
+    ...listed.map((e): [string, string, boolean, string] => [e.key, e.title, !m.installed.onnx, `${e.detail} (${e.mb} MB)`]),
     ['custom', m.installed.vector ? custom : `${custom.replace(/ \(.*/, '')} (needs the vector module)`, !m.installed.vector],
   ];
 

@@ -53,7 +53,7 @@ export function SettingRow({ title, description, children, meta, htmlFor, requir
     <Box role="group" aria-labelledby={id} sx={{
       display: 'grid', alignItems: 'center', columnGap: 3, rowGap: 1, py: 2.5, minHeight: 76, minWidth: 0,
       gridTemplateColumns: `minmax(0, 1fr) ${controlWidth}${trailing ? ` ${metaWidth ? `${metaWidth}px` : 'auto'}` : ''}`,
-      [NARROW]: { columnGap: 1.5, gridTemplateColumns: trailing ? 'minmax(0, 200px) minmax(0, 1fr)' : 'minmax(0, 280px)', '& > :first-of-type': { gridColumn: '1 / -1' } },
+      [NARROW]: { columnGap: 1.5, gridTemplateColumns: trailing ? 'minmax(0, 200px) minmax(0, 1fr)' : 'minmax(0, 1fr)', '& > :first-of-type': { gridColumn: '1 / -1' } },
     }}>
       {label}
       <Box sx={{ minWidth: 0, display: 'flex', justifyContent: 'flex-end', '& > *': { width: '100%' }, '& > .setting-inline': { width: 'auto' },

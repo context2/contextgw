@@ -2,7 +2,7 @@
 // The rail's and header's icons, in the fill weight, one for each page.
 import type { IconType as Icon } from 'react-icons';
 import {
-  PiAppWindowFill as AppWindow, PiBrainFill as Brain, PiBuildingsFill as Buildings, PiChartLineUpFill as ChartLineUp,
+  PiBrainFill as Brain, PiBuildingsFill as Buildings, PiChartLineUpFill as ChartLineUp,
   PiClipboardTextFill as ClipboardText, PiCpuFill as Cpu, PiDatabaseFill as Database, PiGaugeFill as Gauge,
   PiLightningFill as Lightning, PiShieldWarningFill as ShieldWarning, PiMagnifyingGlassFill as MagnifyingGlass,
   PiPlugsConnectedFill as PlugsConnected, PiPulseFill as Pulse, PiRobotFill as Robot, PiShieldCheckFill as ShieldCheck,
@@ -15,7 +15,7 @@ import {
 const ART: Record<string, Icon> = {
   overview: SquaresFour, spaces: Database, skills: Lightning, graph: TreeStructure, connect: PlugsConnected, agents: Robot, search: MagnifyingGlass,
   guardrails: ShieldCheck, 'skill-security': ShieldWarning, limits: Gauge, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
-  marketplace: Storefront, models: Cpu, account: UserCircle, users: Users, groups: UsersThree, apps: AppWindow, orgs: Buildings, mine: User,
+  marketplace: Storefront, models: Cpu, account: UserCircle, users: Users, groups: UsersThree, orgs: Buildings, mine: User,
   memories: Brain, intelligence: Brain, runtime: SlidersHorizontal,
 };
 
