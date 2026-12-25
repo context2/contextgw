@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
 ### Changed
 
 - Agents are told which skills they may load when they connect: the MCP greeting names each one with its description (up to 50, then a pointer to `list_skills`), and the resource list shows each skill's `SKILL.md`. Both show only skills the agent's token may load.
@@ -1665,7 +1667,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/context2/contextgw/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/context2/contextgw/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/context2/contextgw/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/context2/contextgw/compare/v0.16.0...v0.17.0
