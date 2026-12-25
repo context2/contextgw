@@ -75,7 +75,7 @@ export function SentInvites({ org, list }: { org: { org_id: string }; list: Retu
     { key: 'role', width: '15%', title: 'Role', render: (i) => <Text size="sm">{ROLE[i.role] ?? i.role}</Text> },
     { key: 'sent', width: '17%', title: 'Sent', render: (i) => <Text size="sm" c="dimmed">{ago(i.created_at)}</Text> },
     { key: 'status', width: '16%', title: 'Status', render: (i) => <Badge color={STATE[stateOf(i)].color}>{STATE[stateOf(i)].label}</Badge> },
-    { key: 'actions', width: '16%', align: 'right' as const, title: <span className="sr-only">Actions</span>, render: (i) => <Actions i={i} onDone={list.reload} /> },
+    { key: 'actions', width: '16%', title: <span className="sr-only">Actions</span>, render: (i) => <Actions i={i} onDone={list.reload} /> },
   ];
   return (
     <Section title="Sent invitations" description="People invited who have not joined yet.">

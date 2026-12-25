@@ -59,7 +59,7 @@ function SpaceList() {
         </div>
       ),
     },
-    { key: 'documents', title: 'Documents', sortable: true, align: 'right', width: '16%', render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
+    { key: 'documents', title: 'Documents', sortable: true, width: '16%', render: (space) => <span className="tabular">{space.document_count.toLocaleString()}</span> },
     {
       key: 'version', title: 'Version', width: '16%',
       render: (space) => (
@@ -76,7 +76,7 @@ function SpaceList() {
         : <Text size="sm" c="dimmed" component="span"><TimeAgo iso={space.last_sync?.synced_at} /></Text>),
     },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: '16%',
+      key: 'actions', title: <span className="sr-only">Actions</span>, width: '16%',
       render: (space) => (
         <RowMenu label={space.name ?? space.space_id} actions={[
           { key: 'edit', label: 'Edit', icon: <Pencil size={14} />, onClick: () => go('spaces', `edit:${space.space_id}`) },

@@ -34,8 +34,8 @@ function GroupList() {
   const columns: Column<OrgGroup>[] = [
     { key: 'name', width: '70%', title: 'Group', sortable: true, render: (g) => (
       <div><Text size="sm" fw={600}>{g.name}</Text>{g.description && <Text size="xs" c="dimmed">{g.description}</Text>}</div>) },
-    { key: 'members', width: '15%', align: 'right' as const, title: 'Members', sortable: true, render: (g) => <span className="tabular">{g.members}</span> },
-    { key: 'spaces', width: '15%', align: 'right' as const, title: 'Spaces', sortable: true, render: (g) => <span className="tabular">{g.spaces.length}</span> },
+    { key: 'members', width: '15%', title: 'Members', sortable: true, render: (g) => <span className="tabular">{g.members}</span> },
+    { key: 'spaces', width: '15%', title: 'Spaces', sortable: true, render: (g) => <span className="tabular">{g.spaces.length}</span> },
   ];
   return (
     <Page title="Groups" description="Users, agents and groups, shared as one." actions={groups.length > 0 && create}>

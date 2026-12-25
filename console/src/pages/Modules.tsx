@@ -56,7 +56,7 @@ export function ModulesPanel() {
       render: (x) => <Stack gap={6} py={4}><Text size="sm" c="dimmed" lineClamp={2}>{x.description}</Text>{chips(x)}</Stack>,
     },
     { key: 'status', width: '14%', title: 'Status', sortable: true, render: (x) => <StatusChip active={x.active} installed={x.installed} blocked={!!x.blocked} /> },
-    { key: 'actions', width: '20%', align: 'right', title: <span className="sr-only">Actions</span>, render: (x) => controls(x) },
+    { key: 'actions', width: '20%', title: <span className="sr-only">Actions</span>, render: (x) => controls(x) },
   ];
 
   return (

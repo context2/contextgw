@@ -75,7 +75,7 @@ function SkillsList() {
     },
     { key: 'updated', title: 'Updated', sortable: true, width: '18%', render: (s) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={s.updated_at} /></Text> },
     ...(shown === 'deleted' && admin ? [{
-      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right' as const, width: '12%',
+      key: 'actions', title: <span className="sr-only">Actions</span>, width: '12%',
       render: (s: SkillSummary) => <Button variant="default" onClick={() => restore(s)}>Restore</Button>,
     }] : []),
   ];
