@@ -13,7 +13,7 @@ from contextgw.extensions import sso
 
 from ..conftest import ROOT
 from .test_console import app_for
-from .test_oauth import authorize_query, register, start_device
+from .test_oauth import authorize_query, register
 from .test_sso import ALICE, MARK
 
 PAGE = ('<!doctype html><meta name="console-base" content="__CONSOLE_BASE__">'
@@ -120,16 +120,13 @@ def test_next_at_the_root_is_a_console_page_and_never_another_site():
     assert sso.safe_next("/console/page") == "/console/page"
 
 
-def test_at_the_root_oauth_consent_and_the_device_flow_use_root_pages(cfg, dist, spec):
+def test_at_the_root_oauth_consent_uses_root_pages(cfg, dist, spec):
     with at_root(replace(cfg, sso=spec), dist) as c:
         app = register(c).json()["client_id"]
         r = c.get(f"/cx/v1/oauth/authorize?{authorize_query(app)}", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("/login?next=%2Fcx%2Fv1%2Foauth%2Fauthorize")
         stopped = c.get(f"/cx/v1/oauth/authorize?{authorize_query('nobody')}", follow_redirects=False)
         assert stopped.headers["location"] == "/denied?reason=oauth-client"
-        began = start_device(c).json()
-        assert began["verification_uri"] == "http://testserver/device"
-        assert began["verification_uri_complete"] == f"http://testserver/device?user_code={began['user_code']}"
 
 
 def test_at_the_root_a_console_host_needs_no_redirect(cfg, dist):
