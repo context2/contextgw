@@ -296,6 +296,10 @@ def mount(app: FastAPI, ctx: Context) -> None:
     def tenants(claims: C, root: str | None = None):
         """The tenants people's sign-ins made, with their organizations, members and invites, oldest first."""
         need_connection()
+        return ctx.reads.cached(("orgs", "plan", "members", "invites", "users", "spaces", "documents", "skills"),
+                                ("control-tenants", root), lambda: listed_tenants(root), 30)
+
+    def listed_tenants(root: str | None) -> dict:
         people, invites = users_table(cfg, "users").all(), extra.members.invites(ctx) if extra else {}
         joined = users_table(cfg, "members").all()
         tops = [o for o in within_root(root) if o.parent is None and o.owner]
@@ -344,7 +348,8 @@ def mount(app: FastAPI, ctx: Context) -> None:
     def agents(claims: C, org: str | None = None, limit: Annotated[int, Query(ge=1, le=5000)] = 5000):
         """Agents seen calling this gateway, and the agent tokens issued on it, by organization."""
         need_connection()
-        return {"agents": seen_agents(ctx, org, limit), "registered": extra.registered(ctx, org) if extra else []}
+        return ctx.reads.cached(("usage", "agents", "tokens"), ("control-agents", org, limit), lambda: {
+            "agents": seen_agents(ctx, org, limit), "registered": extra.registered(ctx, org) if extra else []}, 30)
 
     try:
         extra = extension("control_people")  # people and intelligence: adapter 3

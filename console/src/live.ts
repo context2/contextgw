@@ -22,13 +22,21 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let claimsVersion = 0;
 let started = false;
+const listeners = new Set<(topic: Topic) => void>();
 
 function setState(next: LiveState) {
   state = next;
 }
 
 function received(topic: Topic) {
+  listeners.forEach((fn) => fn(topic));
   hub.emit(topic);
+}
+
+/** Told of every change as it arrives, before the views refetch: api.ts drops the answers it kept for that topic. */
+export function onTopic(fn: (topic: Topic) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 function connect() {
@@ -75,7 +83,7 @@ function connect() {
 
 function startPolling() {
   setState('polling');
-  if (!pollTimer) pollTimer = setInterval(() => { if (!document.hidden) hub.emit('*'); }, POLL_MS);
+  if (!pollTimer) pollTimer = setInterval(() => { if (!document.hidden) received('*'); }, POLL_MS);
 }
 
 function stopPolling() {
@@ -98,7 +106,7 @@ function visibility() {
     setState('paused');
     return;
   }
-  hub.emit('*');  // one refetch for whatever changed while the tab was hidden
+  received('*');  // one refetch for whatever changed while the tab was hidden
   failures = 0;
   attempt = 0;
   connect();

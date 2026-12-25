@@ -14,6 +14,7 @@ from contextgw.api.v1 import schemas as rq
 from contextgw.core.config import ORG_ID, TENANCY_PLANS, TENANCY_STARTER
 from contextgw.core.model import ROOT, ContextgwError, Org
 from contextgw.extensions import console_members as members
+from contextgw.providers.read_cache import principal
 from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
 
@@ -129,6 +130,11 @@ def create_first(ctx: Context, p, root: str, name: str) -> str:
 def console_orgs(ctx: Context, p, req) -> dict:
     """The organizations the caller reaches, the one it is in, and whether a control plane manages them."""
     ctx.require_admin(p)
+    return ctx.reads.cached(("orgs", "plan", "members", "spaces", "documents", "settings"), ("orgs", principal(p)),
+                            lambda: _orgs(ctx, p), 30)
+
+
+def _orgs(ctx: Context, p) -> dict:
     reach = members.managed_reach(ctx, p)
     inside = [o for o in ctx.cfg.orgs.values() if (reach is None or o.org_id in reach)
               and not ctx.tenancy.hidden(o.org_id)]  # a tenant's hidden root is never listed

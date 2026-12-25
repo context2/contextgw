@@ -23,6 +23,7 @@ from contextgw.guardrails import identity
 from contextgw.guardrails.content import guard
 from contextgw.guardrails.request import RateLimiter
 from contextgw.providers.cache import open_cache
+from contextgw.providers.read_cache import principal
 from contextgw.services import memory
 from contextgw.services.context import Context, operation
 from contextgw.services.ingest.pipeline import index_version
@@ -215,6 +216,11 @@ def _seen_agents(ctx: Context, p, limit: int = 5000) -> set[str]:
 def console_agents(ctx: Context, p, req) -> dict:
     """Every agent seen calling or holding memories, with its daily token usage and its memories by user."""
     ctx.require(p, "agents:own")
+    return ctx.reads.cached(("agents", "tokens", "usage", "guardrails", "settings"), ("agents", principal(p)),
+                            lambda: _agents(ctx, p), 15)
+
+
+def _agents(ctx: Context, p) -> dict:
     seen = _seen_agents(ctx, p)
     held: dict[tuple, list] = {}
     for chunk in ctx.store.chunks([memory.SPACE], []):

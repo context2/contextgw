@@ -160,6 +160,8 @@ class Config:
     token_registry: str = "file"  # file: tokens.json beside the key set | postgres: a table every replica shares
     sso: dict = field(default_factory=dict)  # identity.sso: people sign in to the console with an OpenID Connect app
     cache_store: str | None = field(default_factory=lambda: os.getenv("VALKEY_URL") or None)  # shared across replicas
+    cache_enabled: bool = True  # console and API reads kept in cache_store (or memory) until a write changes them
+    cache_ttls: dict = field(default_factory=dict)  # cached read name -> seconds, e.g. {agents: 5}; 0 turns one off
     embedder: Spec = "auto"  # the small ONNX model when the onnx module is installed, else keyword search
     reranker: Spec = "auto"
     tokenizer: Spec = "auto"  # tiktoken when installed, else chars
@@ -313,6 +315,7 @@ SECTIONS = {"storage": "audit audit_retention_days retention_interval_hours dsn"
                             "tune_precision discovery_mode discovery_fallback discovery_features discovery_hints "
                             "expand_retry_terms",
             "control": "issuer audience jwks secret max_age meter_flush console_host",
+            "cache": "enabled ttls",
             "": "policy default_org"}
 
 
@@ -447,7 +450,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
     given = {}  # Config field -> value, for every key the file sets
     for section, keys in SECTIONS.items():
         values = (raw.get(section) or {}) if section else raw
-        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control", "expose", "skills")
+        prefixed = ("llm", "versions", "console", "metrics", "intelligence", "control", "expose", "skills", "cache")
         prefix = f"{section}_" if section in prefixed else ""
         for key in keys.split():
             if values.get(key) is not None:

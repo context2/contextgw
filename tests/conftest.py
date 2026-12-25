@@ -96,6 +96,7 @@ def cfg(tmp_path, in_memory):
                       embedder=None, reranker=None, tokenizer="chars",  # tests opt into models explicitly
                       startup_sync="wait",
                       rate_store=None, cache_store=None,  # in process unless a test opts into Valkey
+                      cache_enabled=False,  # reads are computed each time unless a test opts into the read cache
                       memory_on_flag="store",  # tests opt into rejection
                       console_spaces_file=str(tmp_path / "console.yaml"),  # never the repository's .contextgw
                       console_uploads_dir=str(tmp_path / "uploads"))

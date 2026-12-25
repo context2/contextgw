@@ -255,6 +255,8 @@ class Bus:
     def publish(self, topic: str, org: str | None = None, user: str | None = None) -> None:
         """Tell every stream that may see it that `topic` changed in `org` (or for one person); never raises."""
         try:
+            if reads := getattr(self.ctx, "reads", None):
+                reads.bump(topic)  # at once, before the window below: the writer's next read must see its write
             wait = WINDOW.get(topic, 0.0)
             if wait:
                 key, now = (topic, org, user), time.monotonic()
@@ -578,6 +580,8 @@ def mount(app: FastAPI, ctx, P) -> Bus:
     bus = Bus(ctx, broker_for(ctx.cfg.cache_store or ctx.cfg.rate_store))
     ctx._console_events = bus
     watch(ctx, bus)
+    if reads := getattr(ctx, "reads", None):
+        reads.enabled = ctx.cfg.cache_enabled  # every write now passes through the bus, which invalidates them
     _hook_shutdown()
     LastId = Annotated[str | None, Header(alias="Last-Event-ID", max_length=24)]
 

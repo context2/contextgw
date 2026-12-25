@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { consoleHref } from './ui/context';
-import { useLive as useLiveTopics } from './live';
-import { topicsFor } from './liveCore';
+import { onTopic, useLive as useLiveTopics } from './live';
+import { type Topic, topicsFor } from './liveCore';
 
 const CLAIMS = 'contextgw.console.claims';
 
@@ -47,7 +47,10 @@ const ORG = 'contextgw.console.org';
 // The organization a platform admin works inside; sent with every call, and ignored by the gateway for anyone else
 export const chosenOrg = {
   get: () => { try { return sessionStorage.getItem(ORG); } catch { return null; } },
-  set: (id: string | null) => { try { if (id) sessionStorage.setItem(ORG, id); else sessionStorage.removeItem(ORG); } catch { /* storage may be blocked */ } },
+  set: (id: string | null) => {
+    forgetAnswers();
+    try { if (id) sessionStorage.setItem(ORG, id); else sessionStorage.removeItem(ORG); } catch { /* storage may be blocked */ }
+  },
 };
 const marked = (): Record<string, string> => { const id = chosenOrg.get(); return id ? { ...MARKER, 'X-CX-Org': id } : MARKER; };
 const DEMO = import.meta.env.VITE_DEMO === '1';  // built with sample data and no gateway behind it
@@ -134,6 +137,7 @@ export const session = {
   },
   // Ends the session here and at the provider, which sends the person on to its own sign-out page
   signOut: async () => {
+    forgetAnswers();
     sessionStorage.removeItem(CLAIMS);
     const res = await fetch('/cx/v1/console/logout', { method: 'POST', headers: MARKER }).catch(() => null);
     const out = res?.ok ? await res.json().catch(() => ({})) : {};
@@ -141,6 +145,7 @@ export const session = {
   },
   // The gateway answered 401: the session ended, so the person signs in again
   expired: () => {
+    forgetAnswers();
     sessionStorage.removeItem(CLAIMS);
     window.dispatchEvent(new Event('contextgw:signout'));
   },
@@ -156,7 +161,42 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, heade
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) session.expired();
   if (!res.ok) throw new ApiError(reason(data, res.status), res.status, data.code);
+  if (method !== 'GET') forgetAnswers();  // a change: the next visit to any page asks the gateway again
   return data as T;
+}
+
+// Answers this tab already read, by organization and path: a page shows its last answer at once, then asks again
+const kept = new Map<string, unknown>();
+const flying = new Map<string, { epoch: number; answer: Promise<unknown> }>();
+let epoch = 0;  // moves on with every change, so an answer asked for before it is neither shared nor kept
+let watching = false;
+const keyOf = (path: string) => `${chosenOrg.get() ?? ''} ${path}`;
+
+/** Drop every kept answer: after a change, on signing out, and when the organization changes. */
+function forgetAnswers() {
+  epoch += 1;
+  kept.clear();
+  flying.clear();
+}
+
+// A live change drops the kept answers that depend on it; the views showing them refetch on their own
+function dropTopic(topic: Topic) {
+  epoch += 1;
+  flying.clear();
+  for (const key of [...kept.keys()]) if (topic === '*' || topicsFor(key.slice(key.indexOf(' ') + 1)).includes(topic)) kept.delete(key);
+}
+
+/** One request per path at a time: views asking for the same answer together share it. */
+function load<T>(path: string): Promise<T> {
+  if (!watching) { watching = true; onTopic(dropTopic); }
+  const key = keyOf(path);
+  const shared = flying.get(key);
+  if (shared && shared.epoch === epoch) return shared.answer as Promise<T>;
+  const asked = epoch;
+  const answer = api<T>(path).then((data) => { if (asked === epoch) kept.set(key, data); return data; })
+    .finally(() => { if (flying.get(key)?.answer === answer) flying.delete(key); });
+  flying.set(key, { epoch: asked, answer });
+  return answer;
 }
 
 /** How many spaces a key reads: asks the gateway with the key alone, so a refused key never ends the session. */
@@ -196,7 +236,10 @@ export async function download(path: string, name: string): Promise<void> {
 }
 
 export function useApi<T>(path: string | null) {
-  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>(() => {
+    const held = path === null ? undefined : kept.get(keyOf(path));
+    return held === undefined ? { loading: true } : { data: held as T, loading: false };
+  });
   const [version, setVersion] = useState(0);
   const quiet = useRef(false);
   useEffect(() => {
@@ -205,9 +248,11 @@ export function useApi<T>(path: string | null) {
       setState({ loading: false });
       return;
     }
-    if (!quiet.current) setState((s) => ({ ...s, loading: true }));
+    const held = kept.get(keyOf(path));
+    if (held !== undefined) setState({ data: held as T, loading: false });  // the last answer now, the new one below
+    else if (!quiet.current) setState((s) => ({ ...s, loading: true }));
     quiet.current = false;
-    api<T>(path).then(
+    load<T>(path).then(
       (data) => current && setState({ data, loading: false }),
       (e: Error) => current && setState({ error: e.message, loading: false }),
     );

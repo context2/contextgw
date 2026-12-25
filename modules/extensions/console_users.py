@@ -11,6 +11,7 @@ from contextgw.api.v1 import schemas as rq
 from contextgw.core.model import ContextgwError
 from contextgw.extensions import sso
 from contextgw.guardrails import identity, roles
+from contextgw.providers.read_cache import principal
 from contextgw.providers.users import table
 from contextgw.services.context import Context, operation
 
@@ -52,6 +53,11 @@ def _own(ctx: Context, p) -> str | None:
 def console_users(ctx: Context, p, req) -> dict:
     """Everyone who has signed in, with their role and status, newest sign-in first."""
     ctx.require(p, "users:view")
+    return ctx.reads.cached(("users", "members", "invites", "tokens", "settings"), ("users", principal(p)),
+                            lambda: _users(ctx, p), 30)
+
+
+def _users(ctx: Context, p) -> dict:
     people = table(ctx.cfg, "users").all()
     live = {}
     for e in identity.registry(ctx.cfg).all().values():

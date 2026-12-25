@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
 from contextgw.core.config import Config
+from contextgw.providers.read_cache import forget_file, json_file
 from contextgw.providers.sql import engine, foreign, uppercase
 
 _writing = threading.Lock()
@@ -28,24 +29,29 @@ class FileTable:
         self.path = Path(path)
 
     def all(self) -> dict[str, dict]:
-        return json.loads(self.path.read_text()) if self.path.exists() else {}
+        return json_file(self.path)
+
+    def _load(self) -> dict[str, dict]:
+        """What a write starts from: the file itself, never a kept copy."""
+        return json_file(self.path, fresh=True)
 
     def _save(self, entries: dict[str, dict]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(".tmp")
         temporary.write_text(json.dumps(entries, indent=2))
         os.replace(temporary, self.path)
+        forget_file(self.path)
 
     def get(self, key: str) -> dict | None:
         return self.all().get(key)
 
     def put(self, key: str, entry: dict) -> None:
         with _writing:
-            self._save({**self.all(), key: entry})
+            self._save({**self._load(), key: entry})
 
     def update(self, key: str, **fields) -> dict | None:
         with _writing:
-            entries = self.all()
+            entries = self._load()
             if key not in entries:
                 return None
             entries[key] |= fields
@@ -55,7 +61,7 @@ class FileTable:
     def put_if_absent(self, key: str, entry: dict) -> bool:
         """Add an entry unless the key is taken: whether this was the first time."""
         with _writing:
-            entries = self.all()
+            entries = self._load()
             if key in entries:
                 return False
             self._save({**entries, key: entry})
@@ -64,7 +70,7 @@ class FileTable:
     def take(self, key: str) -> dict | None:
         """Remove an entry and return it: the one chance to use a single-use item."""
         with _writing:
-            entries = self.all()
+            entries = self._load()
             found = entries.pop(key, None)
             if found is not None:
                 self._save(entries)

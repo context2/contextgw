@@ -3,7 +3,9 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.middleware.gzip import GZipMiddleware
 
+from contextgw.api.caching import ConditionalGet
 from contextgw.core.config import Config
 from contextgw.core.model import VERSION, ContextgwError
 from contextgw.guardrails.identity import challenge
@@ -22,6 +24,8 @@ def create_app(lifespan, cfg: Config) -> FastAPI:
                   summary="Context provider: permission-aware, guardrailed context for agents.",
                   openapi_url="/cx/v1/openapi.json" if cfg.expose_docs else None,
                   docs_url="/cx/v1/docs" if cfg.expose_docs else None, redoc_url=None)
+    app.add_middleware(ConditionalGet)
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)  # event streams are never compressed
 
     @app.exception_handler(ContextgwError)
     async def api_error(request: Request, e: ContextgwError):

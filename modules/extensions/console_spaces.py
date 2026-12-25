@@ -20,6 +20,7 @@ from contextgw.extensions import console_groups as groups
 from contextgw.extensions.connector_forms import FORMS, problems
 from contextgw.guardrails import identity
 from contextgw.guardrails.content import SecretsRedaction
+from contextgw.providers.read_cache import file_text, forget_file
 from contextgw.providers.resilience import public_url
 from contextgw.providers.users import table
 from contextgw.services import memory
@@ -193,8 +194,8 @@ class SourceRef(rq.Request):
 
 def read_file(path: str) -> dict:
     """Everything the console has saved in `path`; readable before the gateway is built (see console_models)."""
-    file = Path(path)
-    return (yaml.safe_load(file.read_text()) or {}) if file.exists() else {}
+    text = file_text(Path(path))  # kept while the file is unchanged, since the data folder may be a slow disk
+    return (yaml.safe_load(text) or {}) if text is not None else {}
 
 
 def _file(ctx: Context) -> dict:
@@ -208,6 +209,7 @@ def _save(ctx: Context, data: dict) -> None:
     temporary = path.with_suffix(".tmp")
     temporary.write_text(yaml.safe_dump(data, sort_keys=False))
     os.replace(temporary, path)  # readers never see half a file
+    forget_file(path)
 
 
 def _read(ctx: Context) -> dict[str, dict]:

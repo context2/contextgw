@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sidebar section that holds Agents and Connect is named Connections.
 - Model pickers show the model's name; its details and size are in the list under each name.
 - An MCP or REST request without a valid token gets a plain `WWW-Authenticate: Bearer` challenge, with `error="invalid_token"` when a token was sent. It no longer names a `resource_metadata` address.
+- The console and the API answer faster: repeated reads (the status of spaces, agents, organizations, people, modules and guardrails) are cached in Valkey, or in memory for a few seconds without it, and dropped the moment something they show changes. Each cached answer is kept apart per caller and organization. `cache.enabled: false` turns this off, and `cache.ttls` shortens or lengthens one kind of answer.
+- API answers carry an `ETag` with `Cache-Control: private, no-cache`, so the browser asks again each time and an unchanged answer comes back as a bodiless 304. Text answers and the console's files are compressed.
+- The console shows the last answer of a page at once when you come back to it, then refreshes it; identical requests made together are sent once, and every change you make, a live update, signing out or switching organization drops what it kept.
+- Files in the data folder (tokens, people, the console's saved settings) are read again only when they change, which matters when that folder is on network storage.
+- The Agents page reads the issued tokens once, not once per agent.
 
 ### Removed
 

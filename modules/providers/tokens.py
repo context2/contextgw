@@ -10,6 +10,7 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
+from contextgw.providers.read_cache import forget_file, json_file
 from contextgw.providers.sql import engine, foreign, rename, uppercase
 
 NAME = "tokens.json"
@@ -23,7 +24,11 @@ class FileRegistry:
         self.path = Path(directory) / NAME
 
     def all(self) -> dict[str, dict]:
-        return json.loads(self.path.read_text()) if self.path.exists() else {}
+        return json_file(self.path)
+
+    def _load(self) -> dict[str, dict]:
+        """What a write starts from: the file itself, never a kept copy."""
+        return json_file(self.path, fresh=True)
 
     def get(self, jti: str) -> dict | None:
         return self.all().get(jti)
@@ -32,15 +37,16 @@ class FileRegistry:
         temporary = self.path.with_suffix(".tmp")
         temporary.write_text(json.dumps(entries, indent=2))
         os.replace(temporary, self.path)  # readers see the old file or the new one, never half of one
+        forget_file(self.path)
 
     def put(self, jti: str, entry: dict) -> None:
         with _writing:
-            self._save({**self.all(), jti: entry})
+            self._save({**self._load(), jti: entry})
 
     def update(self, jti: str, **fields) -> dict | None:
         """Change fields of one entry; returns it, or None when no such token was issued here."""
         with _writing:
-            entries = self.all()
+            entries = self._load()
             if jti not in entries:
                 return None
             entries[jti] |= fields

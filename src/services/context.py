@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The operations agents call. `Context` implements each once; REST, MCP and A2A only authenticate and pass through."""
 
+import hashlib
 import json
 import re
 import threading
@@ -41,6 +42,7 @@ from contextgw.guardrails.roles import normal
 from contextgw.models.llm import chat
 from contextgw.providers.agent_memory import Memories
 from contextgw.providers.cache import open_cache
+from contextgw.providers.read_cache import open_reads, principal
 from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
@@ -210,6 +212,9 @@ class Context:
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
                                    cfg.agent_tokens_per_day, cfg.agent_rate_per_minute, cfg.token_rate_per_minute)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
+        # console and API reads; on once the console's change feed runs, since its writes are what invalidate them
+        scope = hashlib.sha256(f"{cfg.dsn}\0{cfg.audit}".encode()).hexdigest()[:12]  # one per gateway, not replica
+        self.reads = open_reads(cfg.cache_store or cfg.rate_store, ttls=cfg.cache_ttls, scope=scope)
         self.on_audit: Callable[[dict], None] | None = None  # e.g. publish to an event stream
         self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states
         self.dependencies: Dependencies | None = None  # timed checks of each service, when the console runs
@@ -638,6 +643,10 @@ class Context:
     def admin_status(self, p, req) -> dict:
         """Each space's documents and last sync, and each owner's memories; a developer sees writable spaces only."""
         self.require(p, "spaces:view")
+        return self.reads.cached(("spaces", "documents", "sync", "usage", "agents"), ("status", principal(p)),
+                                 lambda: self._status(p), 30)
+
+    def _status(self, p: Principal) -> dict:
         everything = has(p, "overview:view")
         spaces = []
         for sid, space in self.spaces_of(p).items():

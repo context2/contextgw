@@ -344,6 +344,12 @@ def _guardrails(ctx: Context) -> dict:
 def console_modules(ctx: Context, p, req) -> dict:
     """Every plugin and every marketplace module."""
     ctx.require(p, "modules:manage")
+    allowed = ctx.cfg.console_allow_install and not managed_here(ctx, p)
+    return ctx.reads.cached(("modules", "jobs", "settings", "spaces"), ("modules", allowed),
+                            lambda: _modules(ctx, allowed), 60)
+
+
+def _modules(ctx: Context, allowed: bool) -> dict:
     used = market.in_use(ctx.cfg)
     found = []
     for kind, names in plugins.BUILTIN.items():
@@ -357,7 +363,6 @@ def console_modules(ctx: Context, p, req) -> dict:
     bundles = [{**row, "packages": requirements.get(row["name"], []), "active": bool(row["uses"]),
                 "enables": [f"{m['kind']}: {m['name']}" for m in modules if m["extra"] == row["name"]]}
                for row in market.overview(ctx.cfg, used)]
-    allowed = ctx.cfg.console_allow_install and not managed_here(ctx, p)
     return {"modules": modules, "extras": bundles, "install_enabled": allowed,
             "marketplace": "built in" if market.available() else None}
 
@@ -401,7 +406,9 @@ def console_uninstall(ctx: Context, p, req: ModuleRef) -> dict:
 @operation(rq.Empty)
 def console_guardrails(ctx: Context, p, req) -> dict:
     ctx.require(p, "guardrails:view")
-    return for_customer(_guardrails(ctx)) if members.tenant_caller(ctx, p) else _guardrails(ctx)
+    customer = members.tenant_caller(ctx, p)
+    return ctx.reads.cached(("guardrails", "modules", "settings"), ("guardrails", customer),
+                            lambda: for_customer(_guardrails(ctx)) if customer else _guardrails(ctx), 60)
 
 
 CUSTOMER_WORDS = {"presidio-pii": "Finds and removes personal data with a model."}  # never the library's name
@@ -726,9 +733,9 @@ def _agent_groups(ctx: Context, agent: str, p=None) -> list[str]:
     return list(dict.fromkeys(g for e in _working(ctx, agent, p) for g in e.get("groups", [])))
 
 
-def permissions(ctx: Context, agent: str) -> list[str] | None:
+def permissions(ctx: Context, agent: str, tokens: list[dict] | None = None) -> list[str] | None:
     """What the agent's working tokens allow, as permissions; None when no token issued here is known for it."""
-    tokens = _working(ctx, agent)
+    tokens = _working(ctx, agent) if tokens is None else tokens
     if not tokens:
         return None
     found = []
@@ -826,6 +833,10 @@ def console_agent_discovery_set(ctx: Context, p, req: DiscoverySet) -> dict:
 def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
     """The agent's requests per day for the last 7 days, and how many were refused, from the audit log."""
     runtime.require_agent(ctx, p, req.agent, "agents:view")
+    return ctx.reads.cached(("usage", "agents"), ("agent-history", req.agent), lambda: _history(ctx, req.agent), 30)
+
+
+def _history(ctx: Context, agent: str) -> dict:
     today = datetime.now(UTC).date()
     days = {(today - timedelta(days=n)).isoformat(): {"requests": 0, "refused": 0} for n in range(6, -1, -1)}
     first = min(days)
@@ -833,10 +844,10 @@ def console_agent_history(ctx: Context, p, req: AgentRef) -> dict:
         day = record["ts"][:10]
         if day < first:
             break
-        if record.get("agent") == req.agent and day in days and not record["op"].startswith(("admin_", "console_")):
+        if record.get("agent") == agent and day in days and not record["op"].startswith(("admin_", "console_")):
             days[day]["requests"] += 1
             days[day]["refused"] += bool(record.get("error"))
-    return {"agent": req.agent, "days": [{"day": d, **n} for d, n in days.items()]}
+    return {"agent": agent, "days": [{"day": d, **n} for d, n in days.items()]}
 
 
 @operation(AgentGrant)
@@ -1301,7 +1312,8 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         people = {e["subject"] for e in entries if e.get("kind") in identity.PERSON_KINDS} - agent_tokens
         out["agents"] = [a for a in out["agents"] if a["agent"] not in people]
         seen = {a["agent"] for a in out["agents"]}
-        working = [e for e in _all_working(ctx, p) if e.get("kind") not in identity.PERSON_KINDS]
+        live = _all_working(ctx)  # read once: every agent's permissions below come from it
+        working = [e for e in live if ctx.reaches(p, e.get("org")) and e.get("kind") not in identity.PERSON_KINDS]
         issued = {e.get("subject") or e.get("agent") for e in working} - seen - {None}
         issued = {a for a in issued if not a.startswith("control:")}  # the control plane is not an agent here
         if not identity.has(p, "agents:view"):  # a person with only their own agents sees only those
@@ -1311,8 +1323,11 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         out["agents"] += [{"agent": name, "usage": ctx.limiter.usage(name), "owners": [], "idle": True,
                            "token_limit": ctx.cfg.agent_tokens_per_day.get(name),
                            "rate_limit": ctx.cfg.agent_rate_per_minute.get(name)} for name in sorted(issued)]
+        by_agent: dict[str, list[dict]] = {}
+        for e in live:
+            by_agent.setdefault(e["subject"], []).append(e)
         for agent in out["agents"]:
-            agent["permissions"] = permissions(ctx, agent["agent"])
+            agent["permissions"] = permissions(ctx, agent["agent"], by_agent.get(agent["agent"], []))
         return out
 
     @api.post("/agents/access")

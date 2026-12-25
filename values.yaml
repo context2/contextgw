@@ -42,6 +42,10 @@ limits:
   mcp_tool_timeout: 25  # seconds an MCP tool may run before the caller gets a timeout error; 0 disables
   cache_store: env:VALKEY_URL  # valkey:// shares the result cache across replicas
 
+cache:  # console and API reads, kept in limits.cache_store (else in memory for 5 s) until a write changes them
+  enabled: true  # false computes every read again
+  ttls: {}  # read name to seconds, e.g. {agents: 5, modules: 120}; 0 turns that read's cache off
+
 pipeline:
   sync_interval: 300  # seconds between background syncs; 0 disables
   startup_sync: background  # background: serve at once and index behind it | wait: index before serving
