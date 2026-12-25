@@ -5,7 +5,7 @@ import Authorize from './pages/Authorize';
 import Device from './pages/Device';
 import Status, { statusKind } from './pages/Status';
 import { BASE, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
-import { Loading } from './ui/Loading';
+import { BootLoading, Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { LiveStart } from './ui/Live';
 import { ConsoleShell, InvitationBanner } from './ui/Shell';
@@ -97,7 +97,7 @@ function Main() {
   }, [state, screen, consent]);
   if (screen) return <Status kind={screen} />;
   if (consent) return device ? <Device /> : <Authorize />;
-  if (state !== 'in') return null;
+  if (state !== 'in') return <BootLoading />;
   return <><Start /><Toaster /></>;
 }
 

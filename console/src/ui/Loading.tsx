@@ -7,7 +7,8 @@ const FRAMES = '|/-\\';
 // Every spinner on screen shows the same frame at the same moment, whenever it appeared
 const frameAt = (step: number) => Math.floor(performance.now() / step) % FRAMES.length;
 
-export function Loading({ compact = false }: { compact?: boolean }) {  // compact: inside a card or a table, so no tall area around it
+// label: the product name beside the spinner, for the screen shown before the app knows who is signed in
+export function Loading({ compact = false, label }: { compact?: boolean; label?: string }) {  // compact: inside a card or a table, so no tall area around it
   const [frame, setFrame] = useState(() => frameAt(100));
   useEffect(() => {
     const step = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 100;  // slower, never frozen
@@ -15,8 +16,14 @@ export function Loading({ compact = false }: { compact?: boolean }) {  // compac
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div className="loading" data-compact={compact || undefined} role="status" aria-label="Loading">
+    <div className="loading" data-compact={compact || undefined} role="status" aria-label={label ?? 'Loading'}>
       <span className="spinner" aria-hidden="true">{FRAMES[frame]}</span>
+      {label && <span className="loading-label">{label}</span>}
     </div>
   );
+}
+
+// Before the app knows who is signed in: one centred mark with the product name, the same as index.html draws
+export function BootLoading() {
+  return <div className="boot" aria-busy="true"><Loading label="Context Gateway" /></div>;
 }

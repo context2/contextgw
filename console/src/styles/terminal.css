@@ -17,6 +17,9 @@ html[data-color-scheme='dark']{ --grid-line: #1f1f23; }
 /* Loading: the classic | / - \ spinner, 28 px wherever it appears, centred in its area. A page's area is the whole content; a card's is its own. */
 .loading{ display: flex; align-items: center; justify-content: center; min-height: min(62vh, 560px); padding: 32px 16px; }
 .loading[data-compact]{ min-height: 0; padding: 28px 16px; }
+.boot{ display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
+.boot .loading{ min-height: 0; padding: 0; gap: 14px; }
+.loading-label{ font-size: 14px; font-weight: 600; color: var(--oxygen-palette-text-primary); }
 .spinner{ display: inline-block; width: 1ch; text-align: center; font-family: var(--mono); font-size: 28px; font-weight: 700; line-height: 1; color: var(--pi-from); user-select: none; }
 /* While a page's code loads, the spinner takes the whole content area and sits in its middle */
 .page[aria-busy='true']{ display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding-block: 0; }
