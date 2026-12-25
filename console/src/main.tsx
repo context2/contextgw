@@ -18,6 +18,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ConsoleTheme } from './theme';
 import './styles/grid.css';
+import './styles/overview.css';
 
 // The light or dark choice made before the theme change carries over
 try {

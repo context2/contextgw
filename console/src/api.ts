@@ -103,8 +103,8 @@ const demoClaims = (): Claims => (DEMO_TENANT ? {
   tenant: { owner: true, onboarded: !DEMO_NEW, limit_orgs: 3, orgs: DEMO_NEW ? 0 : 2, needs_org: DEMO_NEW },
   home: DEMO_NEW ? null : 'ada-labs', default_org: DEMO_NEW ? null : (sessionStorage.getItem('contextgw.demo.default') ?? 'ada-labs'), invitations: demoInvitations().length, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
   memberships: DEMO_NEW ? [] : [
-    { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null, plan: 'Basic' },
-    { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null, plan: 'Standard' },
+    { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null, plan: 'Standard' },
+    { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null, plan: 'Basic' },
     { org_id: 'northwind', tenant: '', name: 'Northwind', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00', plan: 'Ultimate' },
     ...demoJoined(),
   ],

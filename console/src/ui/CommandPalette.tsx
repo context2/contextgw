@@ -2,79 +2,28 @@
 // The search palette: pages, quick actions, spaces, skills and agents in one list, the recently opened first.
 import { CircularProgress, Dialog, IconButton, Tooltip, useMediaQuery } from '@wso2/oxygen-ui';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Database, EnterKey, KeyRound, Lightning, Plus, Search, UserPlus, X } from '../icons';
-import { type Status, session, useApi } from '../api';
-import { IS_MAC, routeHref } from './context';
+import { KeyRound, Plus, Search, UserPlus, X } from '../icons';
+import { session } from '../api';
+import { routeHref } from './context';
+import { KeyCap, KeyHints, withMod } from './KeyCap';
 import { goToTab } from './PageTabs';
-import { RailIcon } from './RailIcon';
+import { type Entry, KIND, Marked, type SearchPage, type Shown, type Target, entryIcon, rank, readRecent, useSearchIndex } from './searchIndex';
 
-type Kind = 'page' | 'action' | 'space' | 'skill' | 'agent';
-interface Target { page: string; id?: string; tab?: string }
-interface Entry { key: string; kind: Kind; title: string; subtitle?: string; to: Target; newTab: boolean }
-interface Shown { entry: Entry; hits: number[]; section: string }
-
-const KIND: Record<Kind, string> = { page: 'Page', action: 'Action', space: 'Space', skill: 'Skill', agent: 'Agent' };
 const SECTIONS = ['Pages', 'Actions', 'Spaces', 'Skills', 'Agents'] as const;
-const SECTION_OF: Record<Kind, string> = { page: 'Pages', action: 'Actions', space: 'Spaces', skill: 'Skills', agent: 'Agents' };
-const RECENT = 'contextgw.palette.recent';
-const KEEP_RECENT = 5;
-
-const readRecent = (): Entry[] => { try { return JSON.parse(sessionStorage.getItem(RECENT) ?? '[]'); } catch { return []; } };
-function remember(e: Entry) {
-  try { sessionStorage.setItem(RECENT, JSON.stringify([e, ...readRecent().filter((r) => r.key !== e.key)].slice(0, KEEP_RECENT))); } catch { /* storage may be blocked */ }
-}
-
-/** How well `query` matches `text`, lower is better, with the matched character positions; null when it does not. */
-function match(text: string, query: string): { score: number; hits: number[] } | null {
-  if (!query) return { score: 3, hits: [] };
-  const lower = text.toLowerCase();
-  const at = lower.indexOf(query);
-  if (at >= 0) return { score: at === 0 ? 0 : lower[at - 1] === ' ' || lower[at - 1] === '-' ? 0.5 : 1, hits: [...query].map((_, i) => at + i) };
-  const hits: number[] = [];
-  let from = 0;
-  for (const ch of query) {
-    if (ch === ' ') continue;
-    const i = lower.indexOf(ch, from);
-    if (i < 0) return null;
-    hits.push(i);
-    from = i + 1;
-  }
-  return { score: 2, hits };
-}
-
-function Marked({ text, hits }: { text: string; hits: number[] }) {
-  if (!hits.length) return <>{text}</>;
-  const on = new Set(hits);
-  const parts: ReactNode[] = [];
-  let run = '';
-  let bold = false;
-  [...text].forEach((ch, i) => {
-    if (on.has(i) !== bold) { if (run) parts.push(bold ? <b key={i}>{run}</b> : run); run = ''; bold = on.has(i); }
-    run += ch;
-  });
-  if (run) parts.push(bold ? <b key="end">{run}</b> : run);
-  return <>{parts}</>;
-}
 
 function iconOf(e: Entry): ReactNode {
-  if (e.kind === 'page') return <RailIcon name={e.to.page} size={16} />;
-  if (e.kind === 'space') return <Database size={16} />;
-  if (e.kind === 'skill') return <Lightning size={16} />;
-  if (e.kind === 'agent') return <RailIcon name="agents" size={16} />;
+  if (e.kind !== 'action') return entryIcon(e);
   if (e.key === 'action-invite') return <UserPlus size={16} />;
   if (e.key === 'action-key') return <KeyRound size={16} />;
   return <Plus size={16} />;
 }
 
 export function CommandPalette({ pages, go, onClose }: {
-  pages: { id: string; label: string; group: string; icon: ReactNode }[]; go: (page: string, id?: string) => void; onClose: () => void;
+  pages: SearchPage[]; go: (page: string, id?: string) => void; onClose: () => void;
 }) {
   const phone = useMediaQuery('(max-width: 599.95px)');
   const has = (id: string) => pages.some((p) => p.id === id);
-  const spaces = useApi<Status>(has('spaces') ? '/admin/status' : null);
-  const skills = useApi<{ skills: { name: string; description: string }[] }>(has('skills') ? '/admin/console/skills' : null);
-  const agents = useApi<{ agents: { agent: string; usage?: { requests_today?: number | null } }[] }>(has('agents') ? '/admin/console/agents' : null);
-  const loading = spaces.loading || skills.loading || agents.loading;
+  const { entries, loading } = useSearchIndex(pages);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const [recent] = useState(readRecent);
@@ -83,38 +32,21 @@ export function CommandPalette({ pages, go, onClose }: {
   const base = useId();
 
   const all = useMemo<Entry[]>(() => [
-    ...pages.map((p) => ({ key: `page-${p.id}`, kind: 'page' as const, title: p.label, subtitle: p.group || 'Start', to: { page: p.id }, newTab: true })),
+    ...entries,
     ...(has('spaces') && session.can('spaces:create') ? [{ key: 'action-space', kind: 'action' as const, title: 'Create space', subtitle: 'Add documents for your agents', to: { page: 'spaces', id: 'new' }, newTab: true }] : []),
     ...(has('skills') && session.can('skills:publish') ? [{ key: 'action-skill', kind: 'action' as const, title: 'New skill', subtitle: 'Publish a skill for agents', to: { page: 'skills', id: 'new' }, newTab: true }] : []),
     ...(has('connect') ? [
       { key: 'action-connect', kind: 'action' as const, title: 'Connect an agent', subtitle: 'Make a key, then connect an app', to: { page: 'connect' }, newTab: true },
       { key: 'action-key', kind: 'action' as const, title: 'Issue a key', subtitle: 'Create a key for an app', to: { page: 'connect' }, newTab: true },
     ] : []),
-    ...(spaces.data?.spaces ?? []).map((s) => ({ key: `space-${s.space_id}`, kind: 'space' as const, title: s.name ?? s.space_id,
-      subtitle: `${s.document_count.toLocaleString()} ${s.document_count === 1 ? 'document' : 'documents'}`, to: { page: 'spaces', id: s.space_id }, newTab: true })),
-    ...(skills.data?.skills ?? []).map((s) => ({ key: `skill-${s.name}`, kind: 'skill' as const, title: s.name, subtitle: s.description, to: { page: 'skills', id: s.name }, newTab: true })),
-    ...(agents.data?.agents ?? []).map((a) => ({ key: `agent-${a.agent}`, kind: 'agent' as const, title: a.agent,
-      subtitle: a.usage?.requests_today ? `${a.usage.requests_today.toLocaleString()} requests today` : 'No requests today', to: { page: 'agents', id: a.agent }, newTab: true })),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `has` reads `pages`
-  ], [pages, spaces.data, skills.data, agents.data]);
+  ], [pages, entries]);
 
   const q = query.trim().toLowerCase();
   const shown = useMemo<Shown[]>(() => {
     const out: Shown[] = [];
-    if (!q) {
-      const known = new Set(all.map((e) => e.key));
-      recent.filter((r) => known.has(r.key)).forEach((r) => out.push({ entry: all.find((e) => e.key === r.key)!, hits: [], section: 'Recent' }));
-    }
-    for (const section of SECTIONS) {
-      const scored = all.filter((e) => SECTION_OF[e.kind] === section).flatMap((e) => {
-        const title = match(e.title, q);
-        const sub = title ? null : e.subtitle ? match(e.subtitle, q) : null;
-        if (!title && !(sub && sub.score < 2)) return [];
-        return [{ entry: e, hits: title?.hits ?? [], score: title ? title.score : sub!.score + 2, section }];
-      }).sort((a, b) => a.score - b.score);
-      out.push(...scored.slice(0, q ? 8 : section === 'Pages' ? 8 : 4));
-    }
-    return out;
+    if (!q) recent.forEach((key) => { const entry = all.find((e) => e.key === key); if (entry) out.push({ entry, hits: [], section: 'Recent' }); });
+    return [...out, ...rank(all, q, SECTIONS, (section) => (q || section === 'Pages' ? 8 : 4))];
   }, [all, q, recent]);
   const groups = [...new Set(shown.map((s) => s.section))];
   const current = Math.max(0, Math.min(active, shown.length - 1));
@@ -123,7 +55,6 @@ export function CommandPalette({ pages, go, onClose }: {
   const hrefOf = (t: Target) => `${routeHref(t.page, t.id)}${t.tab ? `?tab=${encodeURIComponent(t.tab)}` : ''}`;
   const choose = (s: Shown | undefined, newTab = false) => {
     if (!s) return;
-    remember(s.entry);
     onClose();
     if (newTab && s.entry.newTab) { window.open(hrefOf(s.entry.to), '_blank', 'noopener'); return; }
     const t = s.entry.to;
@@ -142,12 +73,11 @@ export function CommandPalette({ pages, go, onClose }: {
       choose(shown[current], e.metaKey || e.ctrlKey);
     }
   };
-  const mod = IS_MAC ? '⌘' : 'Ctrl';
 
   return (
     <Dialog open onClose={onClose} fullWidth fullScreen={phone} aria-label="Search"
       slotProps={{
-        paper: { className: 'cxp-paper', sx: phone ? { borderRadius: 0 } : { maxWidth: 640, width: 'calc(100% - 32px)', m: 0, borderRadius: '16px', height: 'min(560px, 72vh)' } },
+        paper: { className: 'cxp-paper', 'aria-label': 'Search', sx: phone ? { borderRadius: 0 } : { maxWidth: 640, width: 'calc(100% - 32px)', m: 0, borderRadius: '16px', height: 'min(560px, 72vh)' } },
         backdrop: { sx: { backdropFilter: 'blur(2px)', bgcolor: 'rgb(0 0 0 / 0.32)' } },
       }}>
       <div className="cxp-input">
@@ -187,19 +117,16 @@ export function CommandPalette({ pages, go, onClose }: {
                   {s.entry.subtitle && <span className="cxp-sub">{s.entry.subtitle}</span>}
                 </span>
                 <span className="cxp-kind">{KIND[s.entry.kind]}</span>
-                <span className="cxp-enter" aria-hidden="true"><EnterKey size={12} /></span>
+                <KeyCap className="cxp-enter">↵</KeyCap>
               </div>
             )))}
           </div>
         ))}
       </div>
-      <div className="cxp-foot" aria-hidden="true">
-        <span><kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd> move</span>
-        <span><kbd className="kbd">↵</kbd> open</span>
-        <span><kbd className="kbd">{mod} ↵</kbd> new tab</span>
-        <span><kbd className="kbd">esc</kbd> close</span>
-        <span style={{ marginLeft: 'auto' }}><kbd className="kbd">/</kbd> or <kbd className="kbd">{mod} K</kbd> to search</span>
-      </div>
+      <KeyHints className="cxp-foot" hints={[
+        { keys: ['↑', '↓'], label: 'Move' }, { keys: ['↵'], label: 'Open' }, { keys: [withMod('↵')], label: 'New tab' },
+        { keys: ['ESC'], label: 'Close' }, { keys: [withMod('K'), '/'], label: 'Anywhere', or: true, end: true },
+      ]} />
     </Dialog>
   );
 }

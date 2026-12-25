@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Overview: one box to search spaces, skills, agents, pages and actions, or to ask a question across your spaces. An answer shows the spaces the question was routed to, the top passages and how many passages access rules held back. Below it are what you opened lately and your spaces; a new organization sees its next step instead. The organization card shows its plan.
+- Keyboard hints in the Overview and the search window share one key cap style with the top bar's shortcut. The top bar search and the organization switcher now announce the names they show.
+- The browser tab icon is larger, cropped to the logo.
+
+### Removed
+
+- The Get started carousel and the quick links on the Overview.
+
 ## [0.17.1] - 2026-12-25
 
 ### Changed

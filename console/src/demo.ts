@@ -161,11 +161,47 @@ function spans(traceId: string) {
   })) };
 }
 
-const RESULTS = (q: string) => SPACES.slice(0, 2).flatMap((s) => DOCS[s.space_id].slice(0, 2).map((d, i) => ({
-  chunk_id: `${s.space_id}:${d.document_id}:${i}`, document_id: d.document_id, space_id: s.space_id, score: Number((0.92 - i * 0.17).toFixed(2)),
-  content: `${d.sections[0]}: ${q ? `On "${q}", ` : ''}this section explains the steps, owners and the checks to run before and after.`,
-  metadata: { title: d.title, source_url: `cx://${s.space_id}/${d.document_id}` }, flags: [], highlights: [],
-})));
+// One passage for each section of each document, so a question finds the sections that answer it
+const PASSAGES: Record<string, string[]> = {
+  'service-deployment': ['Check that the build is green and that the change has a reviewer. Post the release in the deploys channel with its ticket.',
+    'Every release goes to 5 percent of traffic first. Watch the error rate for 15 minutes before it reaches everyone.',
+    'To roll back, open the deploy page, pick the previous release and choose Roll back. The old version serves traffic within two minutes.'],
+  'incident-review-2026-11': ['The cache cluster ran out of memory at 09:12 and requests fell back to the database until 09:58.',
+    'A new feature cached whole documents instead of passages, which filled the memory within an hour.',
+    'Add a memory alert at 80 percent, cap the size of cached items, and rehearse a roll back every quarter.'],
+  architecture: ['Every agent request passes the gateway, which checks the token, applies the guardrails and logs the call.',
+    'Documents and their passages live in one database, with a copy of each passage for keyword search.',
+    'A search combines keyword and meaning matches, then ranks the best passages first.'],
+  'release-log': ['Release 4.2 added canary releases. Release 4.3 made a roll back one click.'],
+  onboarding: ['In your first week you meet your buddy, set up your laptop and join the team channels.',
+    'IT creates your email, chat and code accounts before your first day.', 'Ask your buddy first, then your manager. For accounts, write to the IT desk.'],
+  'travel-policy': ['Book flights and hotels in the travel tool at least two weeks ahead. Fly economy on trips under six hours.',
+    'Travel expenses are refunded with your next salary: meals up to 60 euros a day and local transport. Submit the receipts within 30 days.'],
+  vendors: ['Use approved vendors for cloud hosting, laptops and travel. The list is reviewed every quarter.', 'Contracts over 10,000 euros need a second signature from finance.'],
+  'budget-2027': ['The 2027 plan adds twelve engineers and four support staff.', 'Cloud spend is planned at 1.4 million euros, 8 percent above 2026.',
+    'The travel budget for 2027 is 220,000 euros, split by team, and expenses above it need approval.'],
+  'forecast-q1': ['Q1 revenue is forecast at 3.1 million euros.', 'Q1 costs are forecast at 2.6 million euros.'],
+  'refund-policy': ['A customer can ask for a refund within 30 days of purchase when the product does not work as described.',
+    'Open the order in the help desk, choose Refund and add the reason. The money reaches the customer in five working days.'],
+  escalation: ['Severity 1 means customers cannot work at all. Page the on-call engineer at once.', 'The on-call rota changes every Monday at 10:00 and is pinned in the support channel.'],
+};
+const CHUNKS = SPACES.flatMap((s) => DOCS[s.space_id].flatMap((d) => d.sections.map((h, n) => ({ s, d, h, n, text: PASSAGES[d.document_id]?.[n] ?? `What to know about ${h.toLowerCase()}.` }))));
+const STOP = new Set(['what', 'when', 'where', 'which', 'with', 'does', 'have', 'from', 'that', 'this', 'there', 'about', 'should', 'would', 'could']);
+// The passages that share the most words with the question; with none, the first sections of the first two spaces
+const RESULTS = (q: string) => {
+  const asked = [...new Set(q.toLowerCase().split(/\W+/).filter((w) => w.length > 3 && !STOP.has(w)).map((w) => w.slice(0, 6)))];
+  const hits = CHUNKS.map((c) => ({ c, n: asked.filter((w) => `${c.d.title} ${c.h} ${c.text}`.toLowerCase().includes(w)).length })).filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+  if (hits.length) return hits.map(({ c, n }) => ({
+    chunk_id: `${c.s.space_id}:${c.d.document_id}:${c.n}`, document_id: c.d.document_id, space_id: c.s.space_id, score: Number((0.5 + 0.45 * n / asked.length).toFixed(2)),
+    content: c.text, metadata: { title: c.d.title, source_url: `cx://${c.s.space_id}/${c.d.document_id}` }, flags: [], highlights: [],
+  }));
+  return SPACES.slice(0, 2).flatMap((s) => DOCS[s.space_id].slice(0, 2).map((d, i) => ({
+    chunk_id: `${s.space_id}:${d.document_id}:${i}`, document_id: d.document_id, space_id: s.space_id, score: Number((0.92 - i * 0.17).toFixed(2)),
+    content: `${d.sections[0]}: ${q ? `On "${q}", ` : ''}this section explains the steps, owners and the checks to run before and after.`,
+    metadata: { title: d.title, source_url: `cx://${s.space_id}/${d.document_id}` }, flags: [], highlights: [],
+  })));
+};
 
 const PLAYGROUND = { playground_system: 'You answer from the context only, and say when it is not enough', playground_temperature: null, playground_max_tokens: null, playground_knowledge: true, playground_memory: true, playground_top_k: 5 };
 const persona = (b: Record<string, unknown>) => {
@@ -173,19 +209,23 @@ const persona = (b: Record<string, unknown>) => {
   return { agent: (b.agent as string) || 'admin', user: (b.user as string) || null, groups: agent ? agent.groups.map((g) => `group:${g}`) : [],
     scopes: agent?.scopes ?? [], admin: !agent, self: !agent };
 };
-// What an agent may read: a space it is in a group of, or one open to everyone; the signed-in admin reads them all
-const playgroundResults = (q: string, agent: string | null, top: number) => {
+// What an agent may read: its groups' spaces and open ones; the operator reads all, a customer's person not finance
+const readableFor = (agent: string | null) => {
   const groups = AGENTS.find((a) => a.agent === agent)?.groups;
-  const readable = SPACES.filter((s) => !groups || s.read.includes('*') || s.read.some((g) => g === `agent:${agent}` || groups.some((x) => g === `group:${x}`)));
+  if (!groups) return demoTenant() ? SPACES.filter((s) => s.space_id !== 'finance') : SPACES;
+  return SPACES.filter((s) => s.read.includes('*') || s.read.some((g) => g === `agent:${agent}` || groups.some((x) => g === `group:${x}`)));
+};
+const playgroundResults = (q: string, agent: string | null, top: number) => {
+  const readable = readableFor(agent);
   return RESULTS(q).filter((r) => readable.some((s) => s.space_id === r.space_id)).slice(0, top);
 };
 
 // What the playground explains under a search: where it went and why, each check, and what access rules held back
 const playgroundInsights = (q: string, agent: string | null, found: { space_id: string }[]) => {
-  const groups = AGENTS.find((a) => a.agent === agent)?.groups;
-  const readable = SPACES.filter((s) => !groups || s.read.includes('*') || s.read.some((g) => g === `agent:${agent}` || groups.some((x) => g === `group:${x}`)));
+  const readable = readableFor(agent);
   const asked = q.toLowerCase().split(/\W+/).filter((w) => w.length > 3);
-  const routing = readable.slice(0, 3).map((s, i) => {
+  const routed = [...new Set(found.map((r) => r.space_id))].slice(0, 2);
+  const routing = (routed.length ? readable.filter((s) => routed.includes(s.space_id)).sort((a, b) => routed.indexOf(a.space_id) - routed.indexOf(b.space_id)) : readable.slice(0, 1)).map((s, i) => {
     const shared = asked.filter((w) => `${s.name} ${s.description}`.toLowerCase().includes(w)).slice(0, 3);
     return { space: s.space_id, name: s.name, fit: i === 0 ? 'High' : 'Medium', searched: found.some((r) => r.space_id === s.space_id),
       reason: shared.length ? `Its description mentions ${shared.join(', ')}.` : i === 0 ? 'It holds the closest passages for this question.' : 'It is the nearest match among the spaces you can read.' };
@@ -200,7 +240,7 @@ const playgroundInsights = (q: string, agent: string | null, found: { space_id: 
       ] : []),
       { policy: 'Request safety', confidence: 'High', summary: 'Nothing unusual here.' },
     ],
-    held_back: groups ? SPACES.length - readable.length : 0,
+    held_back: RESULTS(q).filter((r) => !readable.some((s) => s.space_id === r.space_id)).length,
   };
 };
 
@@ -300,7 +340,7 @@ const orgGuardrails = {  // a mix of the plan's values and the organization's ow
   ] as unknown[] | null,
 };
 const orgView = () => ({
-  enabled: true, org_id: 'ada-labs', can_edit: true, plan: 'Basic',
+  enabled: true, org_id: 'ada-labs', can_edit: true, plan: 'Standard',
   limits: { requests_per_minute: null, agent_requests_per_minute: null, agent_tokens_per_day: null, tokens_per_response: null, searches_per_day: null, ...orgGuardrails.limits },
   ceilings: { requests_per_minute: 30, agent_requests_per_minute: 30, agent_tokens_per_day: 50000, tokens_per_response: 50000, searches_per_day: 200 },
   agents: orgGuardrails.agents, agent_choices: ['claude', 'dev-assistant', 'support-bot'], chain: orgGuardrails.chain ?? ORG_DEFAULT_CHAIN(),
@@ -413,8 +453,8 @@ const ROUTES: [string, RegExp, Handler][] = [
     known: [{ id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera' }, { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair' }, { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka' }] })],
   ['PUT', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (b) => ({ space_id: b.space_id, person: b.person, role: b.role })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)$/, (_, m) => spaceDetail(decodeURIComponent(m[1]))],
-  ['GET', /^\/admin\/console\/usage$/, () => ({ plan: 'Basic', memory: true, intelligence: false, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
-    { key: 'spaces', label: 'Spaces', used: 1, limit: 1, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
+  ['GET', /^\/admin\/console\/usage$/, () => ({ plan: 'Standard', memory: true, intelligence: false, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
+    { key: 'spaces', label: 'Spaces', used: 4, limit: 5, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
     { key: 'documents', label: 'Documents', used: 164, limit: 200, at_limit: 'New documents are refused until you upgrade.', daily: false },
     { key: 'tokens', label: 'Access tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },
     { key: 'searches_per_day', label: 'Searches today', used: 172, limit: 200, at_limit: 'Searches are refused until tomorrow or upgrade.', daily: true },
@@ -478,7 +518,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     const org = view ? view.tree.find((o) => o.org_id === id) ?? view.tree[0]
       : { org_id: id, name: id === 'acme' ? 'Acme' : id, description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Ultimate' } };
     return { ...org, document_count: 140, gauges: { spaces: org.spaces, documents: 164, tokens: 2 }, today: { searches: 172, requests: 80 },
-      limits: { spaces: 3, documents: 200, tokens: 10, searches_per_day: 200 }, billing: { status: 'active', renews_at: new Date(now + 20 * D).toISOString() }, main: !view && org.parent === null,
+      limits: { spaces: 5, documents: 200, tokens: 10, searches_per_day: 200 }, billing: { status: 'active', renews_at: new Date(now + 20 * D).toISOString() }, main: !view && org.parent === null,
       tenant: view ? null : org.org_id, children: [] };
   }],
   ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? demoInvitations() : [] })],
@@ -549,10 +589,9 @@ const GROUPS = [
 
 // A person's own view: the two organizations they created, of the three they may
 const TENANT_ORGS = () => {
-  const plan = { id: 'free', name: 'Basic' };
   const mine = demoTenant() === 'new' ? [] : [
-    { org_id: 'ada-labs', name: 'Ada Labs', description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 1, children: [], plan, depth: 0 },
-    { org_id: 'ada-research', name: 'Research', description: 'The lab', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan, depth: 0 }];
+    { org_id: 'ada-labs', name: 'Ada Labs', description: '', parent: null, status: 'active', managed: false, declared: false, spaces: 4, children: [], plan: { id: 'standard', name: 'Standard' }, depth: 0 },
+    { org_id: 'ada-research', name: 'Research', description: 'The lab', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'free', name: 'Basic' }, depth: 0 }];
   return { current: mine[0]?.org_id ?? null, default: 'root', managed: true, control_plane: 'Control plane', platform: false, editable: true,
     orgs: mine, tree: mine, limit: { orgs: 3, used: mine.length } };
 };

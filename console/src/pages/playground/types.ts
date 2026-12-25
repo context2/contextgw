@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import type { Result } from '../../api';
+import { type Result, api } from '../../api';
 
 export interface Persona { agent: string; user: string }
 export interface PlaygroundDefaults {
@@ -25,3 +25,9 @@ export interface AskReply {
 }
 export interface Turn { role: 'user' | 'assistant'; content: string; reply?: AskReply }
 export const ranAs = (r: Ran) => (r.self ? 'you' : r.agent) + (r.user ? ` for ${r.user}` : '');
+
+export interface SearchBody { query: string; mode?: string; top_k: number; spaces?: string[] }
+/** A playground search: a person who may not act as an agent searches as themselves; an admin runs as the persona. */
+export const playgroundSearch = (body: SearchBody, self: boolean, persona: Persona = { agent: '', user: '' }) => (self
+  ? api<SearchRun>('/search', 'POST', body)
+  : api<SearchRun>('/admin/console/playground/search', 'POST', { ...body, agent: persona.agent || null, user: persona.user || null }));

@@ -7,7 +7,8 @@ import {
 import { type MouseEvent, type ReactNode, type Ref, useContext, useMemo, useState } from 'react';
 import { session } from '../api';
 import { ExternalLink, LogOut, Menu2, Search, X } from '../icons';
-import { IS_MAC, Navigation, routeHref } from './context';
+import { Navigation, routeHref } from './context';
+import { KeyCap, withMod } from './KeyCap';
 import { Logo, Mark } from './Logo';
 import { avatarUri } from './NameAvatar';
 import { goToTab } from './PageTabs';
@@ -95,11 +96,11 @@ export function ConsoleShell(props: {
           </Header.Brand>
           {props.switcher}
           {!narrow && (
-            <button type="button" className="ox-search" aria-label="Search pages and spaces" aria-haspopup="dialog"
+            <button type="button" className="ox-search" aria-haspopup="dialog"
               aria-keyshortcuts="Meta+K Control+K /" onClick={props.onSearch}>
               <Search size={16} aria-hidden="true" />
               <span>Search pages and spaces</span>
-              <kbd>{IS_MAC ? '⌘K' : 'Ctrl K'}</kbd>
+              <KeyCap>{withMod('K')}</KeyCap>
             </button>
           )}
           <Header.Actions sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 auto', minWidth: { xs: 'auto', md: 0 }, justifyContent: 'flex-end',

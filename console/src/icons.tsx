@@ -2,9 +2,9 @@
 // Phosphor icons under the names the pages use, duotone for places, fill for objects and plain for actions; size is set once here.
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
-  PiUserPlus, PiArrowElbowDownLeft, PiCheckBold, PiInfoBold, PiArrowRight, PiStar, PiStarFill, PiLightning,
+  PiUserPlus, PiCheckBold, PiInfoBold, PiArrowRight, PiStar, PiStarFill, PiLightning,
   PiArrowCounterClockwise, PiArrowDown, PiArrowSquareOut, PiArrowUp, PiArrowsClockwise, PiBracketsCurly, PiCamera, PiCaretDown,
-  PiCaretRight, PiCaretLeft, PiCaretUp, PiCheck, PiCheckCircle, PiCheckCircleDuotone, PiInfo, PiWarning, PiCopy, PiDotsThree,
+  PiCaretRight, PiCaretUp, PiCheck, PiCheckCircle, PiCheckCircleDuotone, PiInfo, PiWarning, PiCopy, PiDotsThree,
   PiEye, PiEyeSlash, PiEnvelopeSimple, PiCornersOut, PiMinus, PiDownloadSimple, PiFileText, PiFolderSimple, PiFolderSimplePlus,
   PiInfoFill, PiWarningCircle, PiLink, PiList, PiMagnifyingGlass, PiPencilSimple, PiPlay, PiPlus, PiPushPin, PiPushPinSlash,
   PiSignOut, PiTrash, PiUploadSimple, PiX, PiXCircleDuotone, PiDatabaseFill, PiGlobeFill, PiKeyFill, PiLockFill,
@@ -26,7 +26,6 @@ export const Pin = icon(PiPushPin);
 export const PinOff = icon(PiPushPinSlash);
 export const ChevronDown = icon(PiCaretDown);
 export const ChevronRight = icon(PiCaretRight);
-export const ChevronLeft = icon(PiCaretLeft);
 export const ChevronUp = icon(PiCaretUp);
 export const CircleCheck = icon(PiCheckCircleDuotone);
 export const CircleX = icon(PiXCircleDuotone);
@@ -39,7 +38,6 @@ export const Download = icon(PiDownloadSimple);
 export const Eye = icon(PiEye);
 export const EyeOff = icon(PiEyeSlash);
 export const Mail = icon(PiEnvelopeSimple);
-export const EnterKey = icon(PiArrowElbowDownLeft);
 export const Fit = icon(PiCornersOut);
 export const Minus = icon(PiMinus);
 export const ExternalLink = icon(PiArrowSquareOut);

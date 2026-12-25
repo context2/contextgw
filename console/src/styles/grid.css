@@ -34,7 +34,6 @@ body{ background-color: var(--oxygen-palette-background-default); }
 .ox-search:hover{ border-color: var(--oxygen-palette-primary-main); }
 .ox-search:focus-visible{ outline: 2px solid var(--oxygen-palette-primary-main); outline-offset: 2px; }
 .ox-search span{ flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ox-search kbd{ height: 24px; display: inline-grid; place-items: center; padding: 0 7px; border-radius: 6px; border: 1px solid var(--oxygen-palette-divider); font: inherit; font-size: 11px; }
 
 /* Lists: the search above, the table in its own Paper below */
 .list-box, .list-box:has(> .table-wrap){ border: 0; border-radius: 0; background: none; }
@@ -68,7 +67,6 @@ body{ background-color: var(--oxygen-palette-background-default); }
 
 /* Older cards' hover: the edge turns blue, as the theme's tiles do */
 .card:hover { border-color: rgb(var(--oxygen-palette-primary-mainChannel) / 0.5); }
-.quick { border-radius: 8px; }
 
 /* Figures and table heads in the theme's type: sentence case, the body face, no mono */
 
@@ -93,12 +91,6 @@ body{ background-color: var(--oxygen-palette-background-default); }
 .inline-code { padding: 1px 6px; border-radius: 4px; background: var(--oxygen-palette-action-hover); font-family: var(--mono); font-size: 0.85em; overflow-wrap: anywhere; }
 .placeholder { color: var(--oxygen-palette-text-secondary); }
 
-/* Overview: about 1200px wide, centred on wide screens */
-.page.ox-page.overview { max-width: 1264px; padding-top: 24px; padding-bottom: 32px; }
-@media (max-width: 900px) { .page.ox-page.overview { padding: 24px 16px 40px; } }
-:root { --name-gradient: linear-gradient(90deg, #2f55ff 0%, #1128c8 100%); }
-html[data-color-scheme='dark'] { --name-gradient: linear-gradient(90deg, #93a8ff 0%, #6a86ff 100%); }
-
 /* The brand lockup: Context Gateway in bold, Console beside it a weight lighter */
 .logo { display: inline-flex; align-items: center; gap: 8px; color: var(--oxygen-palette-text-primary); line-height: 1; }
 .logo-word { font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -119,7 +111,13 @@ html[data-color-scheme='dark'] { --name-gradient: linear-gradient(90deg, #93a8ff
 .ox-section .section-body > .table-wrap:only-child .MuiDataGrid-root { border-radius: 0 0 16px 16px; border-top: 1px solid var(--oxygen-palette-divider); }
 .ox-section .section-body .ox-empty { box-shadow: none; }
 
-.kbd { padding: 0 6px; border-radius: 6px; border: 1px solid var(--oxygen-palette-divider); font: inherit; font-size: 11px; line-height: 18px; color: var(--oxygen-palette-text-secondary); }
+/* Key caps (KeyCap.tsx): 24px high, 6px corners, the divider's border, 11px type; hints are caps, then a label */
+.keycap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 7px; border: 1px solid var(--oxygen-palette-divider);
+  border-radius: 6px; background: var(--surface-card-raised); font: inherit; font-size: 11px; line-height: 1; color: var(--oxygen-palette-text-secondary); white-space: nowrap; flex-shrink: 0; }
+.key-hints { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; color: var(--oxygen-palette-text-secondary); }
+.key-hint { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.key-hint-keys, .key-hint-key { display: inline-flex; align-items: center; gap: 4px; }
+.key-hint-end { margin-left: auto; }
 .palette.MuiPaper-root { background: var(--surface-card-raised); backdrop-filter: none; max-height: 64vh; display: flex; flex-direction: column; }
 
 .org-switch-label { font-size: 10.5px; line-height: 1.1; color: var(--oxygen-palette-text-secondary); }

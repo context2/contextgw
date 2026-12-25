@@ -41,11 +41,11 @@ function Memberships() {
   };
   return (
     <>
-      <UnstyledButton className="org-switch" aria-label={`Organization: ${current.name}`} aria-haspopup="dialog" aria-expanded={!!anchor}
+      <UnstyledButton className="org-switch" aria-label={`Organization ${current.name}`} aria-haspopup="dialog" aria-expanded={!!anchor}
         onClick={(e: MouseEvent<HTMLElement>) => setAnchor(anchor ? null : e.currentTarget)}>
         <NameAvatar name={current.org_id} kind="org" size={24} />
         <span className="org-switch-text">
-          <span className="org-switch-label">Organization</span>
+          <span className="org-switch-label">Organization</span>{' '}
           <span className="org-switch-value">{current.name}<ChevronDown size={14} aria-hidden="true" /></span>
         </span>
       </UnstyledButton>
@@ -114,10 +114,10 @@ function AdminSwitcher() {
   return (
     <Menu position="bottom-end" width={260}>
       <Menu.Target>
-        <UnstyledButton className="org-switch" aria-label={`Organization: ${current.name}`}>
+        <UnstyledButton className="org-switch" aria-label={`Organization ${current.name}`}>
           <NameAvatar name={current.org_id} kind="org" size={24} />
           <span className="org-switch-text">
-            <span className="org-switch-label">Organization</span>
+            <span className="org-switch-label">Organization</span>{' '}
             <span className="org-switch-value">{current.name}<ChevronDown size={14} aria-hidden="true" /></span>
           </span>
         </UnstyledButton>

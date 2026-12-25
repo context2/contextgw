@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "console" / "src"
-ELSEWHERE = ("gate/", "pages/Onboarding.tsx", "ui/GettingStarted.tsx")  # the sign-in pages check their own copy
+ELSEWHERE = ("gate/", "pages/Onboarding.tsx")  # the sign-in pages check their own copy
 STRING = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""")
 OK = "copy-ok:"
 LONGEST = 8  # words in a description, hint or info line, so it never wraps

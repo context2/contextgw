@@ -7,6 +7,7 @@ import Status, { statusKind } from './pages/Status';
 import { BASE, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
 import { BootLoading, Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
+import { SearchPages, rememberRoute } from './ui/searchIndex';
 import { LiveStart } from './ui/Live';
 import { ConsoleShell, InvitationBanner } from './ui/Shell';
 import { OrgSwitcher } from './ui/OrgSwitcher';
@@ -199,6 +200,8 @@ function Console() {
   const entry = pages.find((p) => p.id === route.page)!;
   const Current = entry.page;
   const nav = pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />, group }));
+  const searchPages = useMemo(() => pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />, group: GROUPS.find((g) => g.id === group)?.label ?? '' })), [pages]);
+  useEffect(() => rememberRoute(route.page, route.id), [route.page, route.id]);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -222,15 +225,16 @@ function Console() {
         switcher={<OrgSwitcher />} actions={<LiveStart />}
         banner={<InvitationBanner />} mainRef={anchor}>
         <SectionContext.Provider value={entry.label}>
-          <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
-            <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
-          </Suspense>
+          <SearchPages.Provider value={searchPages}>
+            <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
+              <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
+            </Suspense>
+          </SearchPages.Provider>
         </SectionContext.Provider>
       </ConsoleShell>
       {searching && (
         <Suspense fallback={null}>
-          <CommandPalette go={go} onClose={() => setSearching(false)}
-            pages={nav.map((p) => ({ ...p, group: GROUPS.find((g) => g.id === p.group)?.label ?? '' }))} />
+          <CommandPalette go={go} onClose={() => setSearching(false)} pages={searchPages} />
         </Suspense>
       )}
     </Navigation.Provider>

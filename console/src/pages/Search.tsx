@@ -3,7 +3,7 @@ import { Box, Button as MuiButton, Chip, Typography } from '@wso2/oxygen-ui';
 import { Button, Group, Select, Stack, Tabs, TextInput } from '../ui/kit';
 import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';
-import { api, session, type Status, useApi } from '../api';
+import { session, type Status, useApi } from '../api';
 import { EmptyBlock, ErrorBlock, Page, Section } from '../ui';
 import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
@@ -11,7 +11,7 @@ import { Ask } from './playground/Ask';
 import { Insights } from './playground/Insights';
 import { Results } from './playground/Results';
 import { RunAs } from './playground/RunAs';
-import { type Persona, type PlaygroundInfo, type SearchRun, ranAs } from './playground/types';
+import { type Persona, type PlaygroundInfo, type SearchRun, playgroundSearch, ranAs } from './playground/types';
 
 const TOP_K = ['5', '10', '20', '50'];
 const EXAMPLES = ['How do I roll back a deployment?', 'What happens in my first week?', 'Which vendors do we integrate with?'];
@@ -41,8 +41,7 @@ export default function SearchPage() {
     setLoading(true);
     try {
       const body = { query: text, mode: mode === 'auto' ? undefined : mode, top_k: Number(topK), spaces: spaces.length ? spaces : undefined };
-      setRun(self ? await api<SearchRun>('/search', 'POST', body)
-        : await api<SearchRun>('/admin/console/playground/search', 'POST', { ...body, agent: persona.agent || null, user: persona.user || null }));
+      setRun(await playgroundSearch(body, self, persona));
       setAsked(text.trim());
     } catch (err) {
       setError((err as Error).message);
