@@ -172,7 +172,7 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
   ];
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
-      search={list.search} onSearch={list.setSearch} placeholder="Search documents" card
+      search={list.search} onSearch={list.setSearch} placeholder="Search documents"
       actions={<Button variant="default" leftSection={<Upload size={14} />} onClick={onFiles}>Upload</Button>}
       empty={{ art: 'documents', title: 'No documents yet', description: 'Upload files or add connectors.',
         action: <Button leftSection={<Upload size={14} />} onClick={onFiles}>Upload files</Button> }}

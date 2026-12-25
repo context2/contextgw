@@ -29,7 +29,7 @@ function ToastItem({ t }: { t: Toast }) {
             <IconButton aria-label="Close" onClick={() => close()}><X size={16} /></IconButton>
           </>
         ) : undefined}
-        className="toast" sx={{ borderRadius: '16px', minWidth: { xs: 0, sm: 340 }, maxWidth: { xs: 'none', sm: 760 }, width: { xs: '100%', sm: 'max-content' }, boxShadow: '0 8px 24px rgb(0 0 0 / 14%)',
+        className="toast" sx={{ borderRadius: '16px', minWidth: { xs: 0, sm: 340 }, maxWidth: { xs: 'none', sm: 760 }, width: { xs: '100%', sm: 'max-content' },
           '& .MuiAlert-message': { overflowWrap: 'anywhere' } }}>
         {message}
         {line && <Box component="span" sx={{ display: 'block', color: 'text.secondary', fontSize: '0.8125rem' }}>{line}</Box>}

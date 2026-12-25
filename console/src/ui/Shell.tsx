@@ -28,8 +28,8 @@ export function AccountMenu({ compact }: { compact: boolean }) {
   const subject = claims.name || claims.email || claims.sub || 'Administrator';
   return (
     <UserMenu>
-      <UserMenu.Trigger name={subject} avatar={avatarUri(subject)} showName={!compact} />
-      <UserMenu.Header name={subject} avatar={avatarUri(subject)} email={claims.email ?? ''} />
+      <UserMenu.Trigger name={subject} avatar={avatarUri(claims.email || subject)} showName={!compact} />
+      <UserMenu.Header name={subject} avatar={avatarUri(claims.email || subject)} email={claims.email ?? ''} />
       <UserMenu.Divider />
       <UserMenu.Item icon={<RailIcon name="account" size={18} />} label="Profile" onClick={() => go('account')} />
       {several && <UserMenu.Item icon={<RailIcon name="orgs" size={18} />} label="Switch organization" onClick={() => goToTab(go, 'account', 'organizations')} />}
@@ -114,10 +114,10 @@ export function ConsoleShell(props: {
             {props.actions}
             <ColorSchemeToggle />
             <UserMenu>
-              <UserMenu.Trigger name={subject} avatar={avatarUri(subject)} showName={wide} aria-label={`Account, ${subject}`}
+              <UserMenu.Trigger name={subject} avatar={avatarUri(claims.email || subject)} showName={wide} aria-label={`Account, ${subject}`}
                 sx={{ maxWidth: 220, width: wide ? 'auto' : 40, height: 40, flexShrink: 0, '& .MuiUserMenu-nameText, & > span:last-of-type': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160, display: 'block' },
                   '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
-              <UserMenu.Header name={subject} avatar={avatarUri(subject)} email={claims.email ?? ''} />
+              <UserMenu.Header name={subject} avatar={avatarUri(claims.email || subject)} email={claims.email ?? ''} />
               <UserMenu.Divider />
               <UserMenu.Item icon={<RailIcon name="account" size={18} />} label="Profile" onClick={() => go('account')} />
               {billing && <UserMenu.Item icon={<ExternalLink size={18} />} label="Billing" onClick={() => window.location.assign(billing)} />}

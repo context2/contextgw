@@ -7,7 +7,8 @@ import { session } from '../api';
 import { routeHref } from './context';
 import { KeyCap, KeyHints, withMod } from './KeyCap';
 import { goToTab } from './PageTabs';
-import { type Entry, KIND, Marked, type SearchPage, type Shown, type Target, entryIcon, rank, readRecent, useSearchIndex } from './searchIndex';
+import { NameAvatar } from './NameAvatar';
+import { type Entry, KIND, Marked, type SearchPage, type Shown, type Target, entryIcon, isPerson, rank, readRecent, useSearchIndex } from './searchIndex';
 
 const SECTIONS = ['Pages', 'Actions', 'Spaces', 'Skills', 'Agents'] as const;
 
@@ -77,8 +78,8 @@ export function CommandPalette({ pages, go, onClose }: {
   return (
     <Dialog open onClose={onClose} fullWidth fullScreen={phone} aria-label="Search"
       slotProps={{
-        paper: { className: 'cxp-paper', 'aria-label': 'Search', sx: phone ? { borderRadius: 0 } : { maxWidth: 640, width: 'calc(100% - 32px)', m: 0, borderRadius: '16px', height: 'min(560px, 72vh)' } },
-        backdrop: { sx: { backdropFilter: 'blur(2px)', bgcolor: 'rgb(0 0 0 / 0.32)' } },
+        paper: { className: 'cxp-paper', 'aria-label': 'Search', sx: phone ? { borderRadius: 0 } : { maxWidth: 640, width: 'calc(100% - 32px)', m: 0, borderRadius: 'var(--radius-card)', height: 'min(560px, 72vh)' } },
+        backdrop: { sx: { backdropFilter: 'blur(2px)', bgcolor: 'rgb(0 0 0 / 0.16)' } },
       }}>
       <div className="cxp-input">
         {loading && q ? <CircularProgress size={16} aria-label="Searching" /> : <Search size={18} aria-hidden="true" />}
@@ -111,7 +112,7 @@ export function CommandPalette({ pages, go, onClose }: {
               <div key={`${group}-${s.entry.key}`} id={`${base}-${i}`} role="option" className="cxp-item" aria-selected={i === current}
                 onMouseMove={() => i !== current && setActive(i)}
                 onClick={(e: MouseEvent) => choose(s, e.metaKey || e.ctrlKey)}>
-                <span className="cxp-tile" aria-hidden="true">{iconOf(s.entry)}</span>
+                {isPerson(s.entry) ? <NameAvatar name={s.entry.title} size={32} /> : <span className="cxp-tile" aria-hidden="true">{iconOf(s.entry)}</span>}
                 <span className="cxp-text">
                   <span className="cxp-title"><Marked text={s.entry.title} hits={s.hits} /></span>
                   {s.entry.subtitle && <span className="cxp-sub">{s.entry.subtitle}</span>}

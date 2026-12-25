@@ -108,7 +108,7 @@ function SpaceList() {
         </Alert>
       )}
       <ListShell state={{ loading: status.loading, error: status.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search spaces" card
+        search={list.search} onSearch={list.setSearch} placeholder="Search spaces"
         actions={<Button leftSection={<Plus size={14} />} onClick={() => go('spaces', 'new')}>New space</Button>}
         empty={{ art: 'spaces', title: 'No spaces yet',
           description: 'Spaces hold what agents read.',

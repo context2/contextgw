@@ -111,7 +111,7 @@ function SkillsList() {
             ]} />
           )}
           <ListShell state={{ loading: view.loading, error: view.error, count: all.length, filtered: list.filtered.length }}
-            search={list.search} onSearch={list.setSearch} placeholder="Search skills" card
+            search={list.search} onSearch={list.setSearch} placeholder="Search skills"
             actions={publisher ? <Button leftSection={<Plus size={16} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined}
             toolbar={<SegmentedControl value={shown} onChange={setShown} aria-label="Show"
               data={[{ value: 'active', label: 'Active' }, { value: 'deleted', label: 'Removed' }]} />}

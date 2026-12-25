@@ -3,6 +3,7 @@
 import { type ReactNode, createContext, useMemo } from 'react';
 import { type Status, session, useApi } from '../api';
 import { Database, Lightning } from '../icons';
+import { looksLikeEmail } from './principals';
 import { RailIcon } from './RailIcon';
 
 export type Kind = 'page' | 'action' | 'space' | 'skill' | 'agent';
@@ -67,7 +68,7 @@ export function useSearchIndex(pages: SearchPage[]) {
   return { entries, status, loading: status.loading || skills.loading || agents.loading };
 }
 
-export const documents = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`;
+const documents = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`;
 
 /** The icon of a page, space, skill or agent entry; an action's icon is its caller's choice. */
 export function entryIcon(e: Entry): ReactNode {
@@ -76,6 +77,9 @@ export function entryIcon(e: Entry): ReactNode {
   if (e.kind === 'agent') return <RailIcon name="agents" size={16} />;
   return <RailIcon name={e.to.page} size={16} />;
 }
+
+// An agent entry named by an email is a signed-in person's own sessions: it shows with their avatar, not an icon
+export const isPerson = (e: Entry) => e.kind === 'agent' && looksLikeEmail(e.title);
 
 export function Marked({ text, hits }: { text: string; hits: number[] }) {
   if (!hits.length) return <>{text}</>;

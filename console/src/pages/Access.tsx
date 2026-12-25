@@ -235,8 +235,8 @@ export default function Access() {
             </>)}
             <Select label="Agent" required placeholder={agents.loading ? 'Loading agents' : 'Choose an agent'} data={agentData} value={form.subject || null}
               disabled={agents.loading && !names.length} onChange={(subject: string | null) => set({ subject: subject ?? '' })}
-              leftSection={who ? <NameAvatar name={who} size={22} /> : undefined}
-              renderOption={({ option }: { option: { value: string } }) => <Group gap="sm" wrap="nowrap"><NameAvatar name={option.value} size={24} /><span>{option.value}</span></Group>} />
+              leftSection={who ? <NameAvatar name={who} kind="agent" size={22} /> : undefined}
+              renderOption={({ option }: { option: { value: string } }) => <Group gap="sm" wrap="nowrap"><NameAvatar name={option.value} kind="agent" size={24} /><span>{option.value}</span></Group>} />
             <UserPicker label="Acting for" description="Optional user" value={form.act} onChange={(act) => set({ act })} />
           </FormGrid>
           <Box sx={{ mt: 2.5 }}>

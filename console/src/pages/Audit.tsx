@@ -156,7 +156,7 @@ export default function Audit({ id }: { id?: string }) {
         </Section>
       )}
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs" card onClear={clearAll}
+        search={list.search} onSearch={list.setSearch} placeholder="Search agents, users, IDs" onClear={clearAll}
         empty={{ art: 'audit', title: 'No events yet', description: 'Every read and change appears here.',
           action: <Button variant="default" onClick={() => go('search')}>Open playground</Button> }}
         toolbar={

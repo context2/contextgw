@@ -81,7 +81,7 @@ export function DeclineConfirm({ anchor, name, onCancel, onConfirm }: { anchor: 
   return (
     <Popover open={!!anchor} anchorEl={anchor} onClose={onCancel} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       slotProps={{ paper: { role: 'alertdialog', 'aria-labelledby': 'decline-title', 'aria-describedby': 'decline-body', sx: { mt: 0.75, p: 2, width: 280, maxWidth: 'calc(100vw - 24px)',
-        bgcolor: 'var(--surface-card-raised)', backgroundImage: 'none', backdropFilter: 'none', border: 1, borderColor: 'divider', borderRadius: 2.5, boxShadow: '0 12px 32px rgb(0 0 0 / 16%)' } } as never }}>
+        borderRadius: 2.5 } } as never }}>
       <Typography id="decline-title" sx={{ fontSize: '0.875rem', fontWeight: 600 }}>Decline this invitation?</Typography>
       <Typography id="decline-body" sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 0.5 }}>You will not join {name}. They can invite you again.</Typography>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
@@ -137,7 +137,7 @@ export function InvitationsDialog({ open, onClose, rows }: { open: boolean; onCl
   const ordered = [...rows].sort((a, b) => Number(expired(a)) - Number(expired(b)) || a.expires_at - b.expires_at);
   return (
     <Dialog open={open} onClose={onClose} fullWidth aria-labelledby="invitations-title"
-      slotProps={{ paper: { sx: { maxWidth: 640, borderRadius: { xs: 0, sm: 4 }, bgcolor: 'var(--surface-card-raised)', backgroundImage: 'none', m: { xs: 0, sm: 4 },
+      slotProps={{ paper: { sx: { maxWidth: 640, borderRadius: { xs: 0, sm: 4 }, m: { xs: 0, sm: 4 },
         width: { xs: '100%', sm: 'calc(100% - 64px)' }, maxHeight: { xs: '100%', sm: 'calc(100% - 64px)' }, height: { xs: '100%', sm: 'auto' } } } }}>
       <DialogTitle id="invitations-title" component="div" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pr: 1.5 }}>
         <Typography component="h2" sx={{ fontSize: '1.125rem', fontWeight: 600 }}>Invitations</Typography>

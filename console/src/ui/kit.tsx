@@ -638,8 +638,7 @@ Popover.Dropdown = function PopoverDropdown({ children, p, ...rest }: P) {
   const o = origin(ctx.position) as P;
   return (
     <MuiPopover open={ctx.open && !!ctx.anchor} anchorEl={ctx.anchor} onClose={() => ctx.setOpen(false)} {...o} marginThreshold={12}
-      slotProps={{ paper: { sx: { width: size(ctx.width) as string, maxWidth: 'calc(100vw - 24px)', p: px(p ?? 'sm'), mt: o.anchorOrigin.vertical === 'bottom' ? `${ctx.offset}px` : undefined,
-        bgcolor: 'var(--surface-card-raised)', backdropFilter: 'none', border: 1, borderColor: 'var(--surface-card-border)', boxShadow: '0 12px 32px rgb(0 0 0 / 14%)' },
+      slotProps={{ paper: { sx: { width: size(ctx.width) as string, maxWidth: 'calc(100vw - 24px)', p: px(p ?? 'sm'), mt: o.anchorOrigin.vertical === 'bottom' ? `${ctx.offset}px` : undefined },
         role: rest.role, 'aria-label': rest['aria-label'] } as P }}>
       {children}
     </MuiPopover>

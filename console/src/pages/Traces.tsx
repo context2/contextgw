@@ -85,7 +85,7 @@ function TraceList() {
   return (
     <Page title="Traces" description="What happened inside each request.">
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search operations and people" card
+        search={list.search} onSearch={list.setSearch} placeholder="Search operations and people"
         onClear={() => { setOps([]); setOutcome([]); setOrgs([]); setRange('10080'); }}
         empty={{ art: 'traces', title: 'No traces yet', description: 'Traces appear as agents call.',
           action: <Button variant="default" onClick={() => go('search')}>Open playground</Button> }}

@@ -218,9 +218,7 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 
 export function ListShell(props: {
   state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
-  toolbar?: ReactNode; children: ReactNode; onClear?: () => void;
-  /** One bordered card: the search, filters and `actions` in its toolbar, the table under it. */
-  card?: boolean; actions?: ReactNode;
+  toolbar?: ReactNode; children: ReactNode; onClear?: () => void; actions?: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
@@ -232,13 +230,14 @@ export function ListShell(props: {
     body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
       action={<MuiButton variant="outlined" onClick={clear}>Clear filters</MuiButton>} />;
   }
-  const framed = props.card && !(count === 0 && !loading && !error);
+  // Every list is one bordered card: the search, filters and actions in its toolbar, the table under it
+  const framed = !(count === 0 && !loading && !error);
   return (
     <div className={framed ? 'list-box grid-card' : 'list-box'}>
       {(loading || error || count > 0) && (
         <div className="toolbar">
           {props.onSearch && (
-            <TextField size="small" placeholder={props.placeholder} value={props.search} className={`ox-search-field${props.card ? ' kit-dense' : ''}`}
+            <TextField size="small" placeholder={props.placeholder} value={props.search} className="ox-search-field kit-dense"
               onChange={(e) => props.onSearch?.(e.currentTarget.value)} sx={{ width: 320, maxWidth: '100%' }}
               slotProps={{ htmlInput: { 'aria-label': props.placeholder }, input: { startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment> } }} />
           )}
@@ -349,6 +348,11 @@ export function DataTable<T>({ columns: all, rows, rowKey, onRowClick, listing, 
   // Rows that open in place: ListingTable's own table, drawn to match the grid card; every other list is the data grid
   if (expanded) {
     const columns = all;
+    // The same sizing as the grid: fixed columns keep their pixels, the others share the rest by their content
+    const px = (c: Column<T>) => controlWidth(c) ?? (typeof c.width === 'number' ? c.width : undefined);
+    const weights = new Map(columns.filter((c) => px(c) === undefined && !c.width).map((c) => [c.key, sizeOf(c, shown).flex]));
+    const weightSum = [...weights.values()].reduce((n, f) => n + f, 0);
+    const widthOf = (c: Column<T>) => px(c) ?? c.width ?? `${((weights.get(c.key) ?? 0) / weightSum) * 100}%`;
     return (
     <ListingTable.Provider variant="table">
       <ListingTable.Container className="table-wrap ox-table">
@@ -359,7 +363,7 @@ export function DataTable<T>({ columns: all, rows, rowKey, onRowClick, listing, 
                 const active = listing?.column === c.key;
                 const canSort = !!(c.sortable && listing);
                 return (
-                  <ListingTable.Cell key={c.key} style={{ width: controlWidth(c) ?? c.width }} sortDirection={active ? listing!.direction : false}>
+                  <ListingTable.Cell key={c.key} style={{ width: widthOf(c) }} sortDirection={active ? listing!.direction : false}>
                     <span className="head-cell">
                       {canSort ? (
                         <TableSortLabel className="sort-button" active={active} direction={active ? listing!.direction : 'asc'} onClick={() => listing!.toggleSort(c.key)}>

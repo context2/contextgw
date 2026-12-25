@@ -85,7 +85,7 @@ function AgentList() {
           </Text>
         )}
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
-          search={list.search} onSearch={list.setSearch} placeholder="Search agents or users" card
+          search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
           actions={session.can('tokens:issue') ? <Button onClick={() => go('connect')}>Connect an agent</Button> : undefined}
           empty={{ art: 'agents', title: 'No agents yet', description: 'Issue a token to connect one.',
             action: <Button onClick={() => go('connect')}>Connect an agent</Button> }}>

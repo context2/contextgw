@@ -34,6 +34,7 @@ const SURFACES = {
     '--surface-accent': 'rgb(var(--oxygen-palette-primary-mainChannel) / 0.06)',
     '--radius-card': '16px',
     '--radius-nested': '12px',
+    '--surface-blur': 'blur(15px)',
   },
   dark: {
     '--surface-page': 'radial-gradient(circle at 15% 50%, rgb(47 85 255 / 10%) 0%, rgb(5 5 7 / 0%) 40% 70%), '
@@ -55,13 +56,18 @@ const SURFACES = {
 const ACCENT_VAR = 'var(--oxygen-palette-primary-main)';
 const MUTED = 'var(--oxygen-palette-text-secondary)';
 const FOCUS = `2px solid ${ACCENT_VAR}`;
-const SHADOW = '0 12px 32px rgb(0 0 0 / 14%)';
+// Every floating surface is the tables' glass: their card tint, hairline and shadow, frosted over what lies behind
+const GLASS = {
+  backgroundColor: 'var(--surface-card)', backgroundImage: 'none', WebkitBackdropFilter: 'var(--surface-blur)', backdropFilter: 'var(--surface-blur)',
+  border: '1px solid var(--surface-card-border)', boxShadow: 'var(--surface-card-shadow)',
+};
+const ROW_TINT = 'var(--surface-row-hover)';
 // Vertical padding that centres one line of text in a field of the given height
 const pad = (height: number) => `calc((${height}px - 1.4375em) / 2)`;
 // A notice keeps the neutral raised surface and a hairline; only its icon carries the tone: green, blue, yellow or red
 const TONE_ICON = { info: 'primary', success: 'success', warning: 'warning', error: 'error' } as const;
 const tone = (severity: keyof typeof TONE_ICON) => ({
-  color: 'var(--oxygen-palette-text-primary)', backgroundColor: 'var(--surface-card-raised)',
+  color: 'var(--oxygen-palette-text-primary)', ...GLASS,
   borderColor: `color-mix(in srgb, var(--oxygen-palette-${TONE_ICON[severity]}-main) 32%, var(--oxygen-palette-divider))`,
   '& .MuiAlert-icon': { color: `var(--oxygen-palette-${TONE_ICON[severity]}-main)` },
 });
@@ -345,11 +351,11 @@ const ConsoleThemeConfig = {
           '& .MuiOutlinedInput-root .MuiAutocomplete-input': { padding: '6px 4px', minWidth: 60 },
           '& .MuiAutocomplete-tag': { margin: 0 },
         },
-        paper: { marginTop: 4, backgroundColor: 'var(--surface-card-raised)', backdropFilter: 'none', WebkitBackdropFilter: 'none', border: '1px solid var(--surface-card-border)', borderRadius: 8, boxShadow: SHADOW },
+        paper: { marginTop: 4, ...GLASS, borderRadius: 8 },
         listbox: { padding: 4, maxHeight: 320 },
         option: {
           minHeight: '40px !important', fontSize: '0.875rem', borderRadius: 6, gap: 8,
-          '&[aria-selected="true"]': { backgroundColor: 'var(--oxygen-palette-action-selected) !important' },
+          '&.Mui-focused, &[aria-selected="true"]': { backgroundColor: `${ROW_TINT} !important` },
         },
         noOptions: { fontSize: '0.875rem', color: MUTED },
         loading: { fontSize: '0.875rem', color: MUTED },
@@ -359,22 +365,15 @@ const ConsoleThemeConfig = {
       },
     },
 
-    // Menus and popovers: one surface, 8px corners, a hairline and a soft shadow, rows 40px high
-    MuiPopover: {
-      styleOverrides: {
-        paper: {
-          backgroundColor: 'var(--surface-card-raised)', WebkitBackdropFilter: 'none', backdropFilter: 'none', backgroundImage: 'none',
-          border: '1px solid var(--surface-card-border)', borderRadius: 8, boxShadow: SHADOW,
-        },
-      },
-    },
+    // Menus and popovers: the glass, 8px corners, rows 40px high
+    MuiPopover: { styleOverrides: { paper: { ...GLASS, borderRadius: 8 } } },
     MuiMenu: { styleOverrides: { paper: { maxHeight: 360, minWidth: 160 }, list: { padding: 4 } } },
     MuiMenuItem: {
       styleOverrides: {
         root: {
           minHeight: 40, fontSize: '0.875rem', borderRadius: 6, gap: 8,
-          '&.Mui-focusVisible': { outline: 'none', backgroundColor: 'var(--oxygen-palette-action-hover)' },
-          '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: 'var(--oxygen-palette-action-selected)' },
+          '&:hover, &.Mui-focusVisible': { outline: 'none', backgroundColor: ROW_TINT },
+          '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: ROW_TINT },
           '&.Mui-disabled': { opacity: 0.5 },
           '& svg': { width: 16, height: 16 },
         },
@@ -384,9 +383,8 @@ const ConsoleThemeConfig = {
     MuiTooltip: {
       defaultProps: { arrow: true, enterDelay: 300 },
       styleOverrides: {
-        tooltip: { backgroundColor: '#18181b', color: '#ffffff', fontSize: '0.75rem', fontWeight: 400, lineHeight: 1.45, padding: '6px 10px', borderRadius: 6, maxWidth: 300,
-          "html[data-color-scheme='dark'] &": { backgroundColor: '#f4f4f5', color: '#0a0a0b' } },
-        arrow: { color: '#18181b', "html[data-color-scheme='dark'] &": { color: '#f4f4f5' } },
+        tooltip: { ...GLASS, color: 'var(--oxygen-palette-text-primary)', fontSize: '0.75rem', fontWeight: 400, lineHeight: 1.45, padding: '6px 10px', borderRadius: 6, maxWidth: 300 },
+        arrow: { color: 'var(--surface-card)', '&::before': { border: '1px solid var(--surface-card-border)' } },
       },
     },
 
@@ -409,15 +407,14 @@ const ConsoleThemeConfig = {
     MuiDialog: {
       styleOverrides: {
         root: ({ theme }: { theme: BaseThemeType }) => ({ '& .MuiBackdrop-root': { WebkitBackdropFilter: theme.blur.light, backdropFilter: theme.blur.light } }),
-        paper: { backgroundColor: 'var(--surface-card-raised)', WebkitBackdropFilter: 'none', backdropFilter: 'none', border: '1px solid var(--surface-card-border)',
-          borderRadius: 16, boxShadow: '0 24px 64px rgb(0 0 0 / 22%)' },
+        paper: { ...GLASS, borderRadius: 16 },
       },
     },
     MuiDialogTitle: { styleOverrides: { root: { fontSize: '1.125rem', fontWeight: 600, padding: '20px 24px 8px' } } },
     MuiDialogContent: { styleOverrides: { root: { padding: '8px 24px 24px' } } },
     MuiDrawer: {
       styleOverrides: {
-        paper: { backgroundColor: 'var(--surface-card-raised)', WebkitBackdropFilter: 'none', backdropFilter: 'none', border: 0, borderLeft: '1px solid var(--surface-card-border)', borderRadius: 0 },
+        paper: { ...GLASS, border: 0, borderLeft: '1px solid var(--surface-card-border)', borderRadius: 0 },
       },
     },
     MuiTabs: { styleOverrides: { root: { minHeight: 48 }, indicator: { height: 2 }, scrollButtons: { width: 32, '&.Mui-disabled': { opacity: 0.3 } } } },

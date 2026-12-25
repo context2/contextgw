@@ -54,8 +54,8 @@ function Actions({ i, onDone }: { i: Invite; onDone: () => void }) {
         <span><IconButton size="small" aria-label={`Revoke the invitation to ${i.email}`} aria-haspopup="dialog" disabled={busy} onClick={(e) => setAsking(e.currentTarget)}><Trash size={16} /></IconButton></span>
       </Tooltip>
       <Popover open={!!asking} anchorEl={asking} onClose={() => setAsking(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { role: 'alertdialog', 'aria-label': 'Revoke this invitation?', sx: { mt: 0.75, p: 2, width: 280, maxWidth: 'calc(100vw - 24px)', bgcolor: 'var(--surface-card-raised)',
-          backgroundImage: 'none', backdropFilter: 'none', border: 1, borderColor: 'divider', borderRadius: 2.5, boxShadow: '0 12px 32px rgb(0 0 0 / 16%)' } } as never }}>
+        slotProps={{ paper: { role: 'alertdialog', 'aria-label': 'Revoke this invitation?', sx: { mt: 0.75, p: 2, width: 280, maxWidth: 'calc(100vw - 24px)',
+          borderRadius: 2.5 } } as never }}>
         <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>Revoke this invitation?</Typography>
         <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 0.5, overflowWrap: 'anywhere' }}>{i.email} can no longer use it to join.</Typography>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>

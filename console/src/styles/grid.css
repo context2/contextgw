@@ -236,12 +236,15 @@ html[data-color-scheme='dark'] { --table-head-bg: var(--surface-header, rgb(255 
 /* A section's actions drop under its title when the card is too narrow for both */
 .boxed.ox-section > .section-head:has(> .section-actions) > div:first-child { flex: 1 1 260px !important; }
 
+/* The expandable table keeps the data grid's metrics: a 48px head, cells 10px above and below their content */
+@media (min-width: 601px) {
+  .table-wrap.ox-table thead th.MuiTableCell-root { padding-block: 0; }
+  .table-wrap.ox-table tbody tr:not(.row-expanded) > td.MuiTableCell-root { height: auto; padding-block: 10px; }
+}
 /* The expandable table's header cell: the label and its sort arrow */
 .ox-table .head-cell { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
 /* The page size menu of a table's footer */
-.grid-popper .MuiPaper-root { min-width: 200px; border-radius: 12px; border: 1px solid var(--oxygen-palette-divider);
-  background-color: var(--surface-card-raised, var(--oxygen-palette-background-paper)); background-image: none; box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
-html[data-color-scheme='dark'] .grid-popper .MuiPaper-root { background-color: #161a2b !important; }
+.grid-popper .MuiPaper-root { min-width: 200px; border-radius: 12px; }
 
 /* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
 .ox-grid .MuiDataGrid-cell { border-top: 0 !important; }

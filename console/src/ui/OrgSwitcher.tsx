@@ -52,8 +52,8 @@ function Memberships() {
       <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} marginThreshold={12}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{ paper: { role: 'dialog', 'aria-label': 'Organizations', onKeyDown: onKey, sx: {
-          mt: 1, width: 360, maxWidth: 'calc(100vw - 24px)', borderRadius: '12px', p: 1, bgcolor: 'var(--surface-card-raised)', backgroundImage: 'none', backdropFilter: 'none',
-          border: 1, borderColor: 'divider', boxShadow: '0 16px 40px rgb(0 0 0 / 16%)', display: 'flex', flexDirection: 'column', maxHeight: 'min(480px, calc(100vh - 96px))',
+          mt: 1, width: 360, maxWidth: 'calc(100vw - 24px)', borderRadius: '12px', p: 1,
+          display: 'flex', flexDirection: 'column', maxHeight: 'min(480px, calc(100vh - 96px))',
         } } as never }}>
         <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', overflowY: 'auto', flex: 1 }}>
           {held.map((m) => {

@@ -26,7 +26,9 @@ export function useChoices(): Choices | null | undefined {
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const isPerson = (name: string, people: Set<string>) => people.has(name) || EMAIL.test(name);
+// A name that reads as an email belongs to a signed-in person, even where it appears as an agent
+export const looksLikeEmail = (name: string) => EMAIL.test(name);
+const isPerson = (name: string, people: Set<string>) => people.has(name) || looksLikeEmail(name);
 
 // As shown: a person's agent: entry becomes their user: entry, once
 export function shownGrants(grants: string[], people: Set<string>): string[] {

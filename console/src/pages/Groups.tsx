@@ -4,6 +4,7 @@ import { ActionIcon, Button, DirtyActions, Group, Select, Stack, Tabs, Text, Tex
 import { useEffect, useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Trash } from '../icons';
+import { NameAvatar } from '../ui/NameAvatar';
 import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { Row, Rows, useUnsavedWarning } from '../ui/FormRows';
@@ -103,6 +104,7 @@ function GroupEdit({ name }: { name: string | null }) {
     },
   });
   const LABEL: Record<Kind, string> = { users: 'Users', agents: 'Agents', groups: 'Groups' };
+  const AVATAR = { users: 'person', agents: 'agent', groups: 'group' } as const;
   const shown = (k: Kind, v: string) => (k === 'users' ? userLabel.get(v) ?? v : v);
   return (
     <Page title={name ?? 'New group'} crumbs={[{ label: 'Groups', to: ['groups'] }, { label: name ?? 'New group' }]}
@@ -148,6 +150,7 @@ function GroupEdit({ name }: { name: string | null }) {
               <ul className="side-list">
                 {form[kind].map((v) => (
                   <li key={v}>
+                    <NameAvatar name={shown(kind, v)} kind={AVATAR[kind]} size={24} />
                     <Text size="sm" style={{ flex: 1, minWidth: 0 }} truncate>{shown(kind, v)}</Text>
                     {admin && (
                       <Tooltip label="Remove">

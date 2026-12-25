@@ -42,6 +42,7 @@ const AGENTS = [
   { agent: 'dev-assistant', groups: ['engineering'], scopes: ['cx:search', 'cx:read'] },
   { agent: 'support-bot', groups: ['support'], scopes: ['cx:*'] },
   { agent: 'finance-analyst', groups: ['finance'], scopes: ['cx:read'] },
+  { agent: 'ada@example.com', groups: ['engineering'], scopes: ['cx:search', 'cx:read'] },  // a person's own sessions
 ];
 const OPS = ['search', 'search', 'search', 'fetch_document', 'augment', 'recall', 'remember', 'list_spaces', 'query_table', 'ingest'];
 
