@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Card, Drawer, Group, SegmentedControl } from '@mantine/core';
+import { Button, Card, Drawer, Group, SegmentedControl } from './kit';
 import { type ReactNode, useMemo, useState } from 'react';
 import { CopyButton, Facts } from '../ui';
 import { Braces } from '../icons';
@@ -7,7 +7,7 @@ import { toYaml } from './yaml';
 
 type Format = 'json' | 'yaml';
 
-function ConfigDrawer({ title, value, visible, onClose }: {
+export function ConfigDrawer({ title, value, visible, onClose }: {
   title: string; value: unknown; visible: boolean; onClose: () => void;
 }) {
   const [format, setFormat] = useState<Format>('yaml');

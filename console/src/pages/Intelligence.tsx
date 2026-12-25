@@ -1,14 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Card, Group, NumberInput, SimpleGrid, Switch, Text } from '@mantine/core';
+import { Badge, Button, DirtyActions, Group, NumberInput, Switch, Text } from '../ui/kit';
+import { CheckList, CheckRow } from '../ui/CheckRows';
 import { type ReactNode, useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Panel, Quiet, RowCaret, Section, Summary, notify, useGo, useListing } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Quiet, RowCaret, Section, Summary, notify, useGo, useListing } from '../ui';
 import { DOCS_URL } from '../ui/context';
 import { StackedBars } from '../ui/charts';
 import { Filter } from '../ui/Filter';
 import { Loading } from '../ui/Loading';
-import { SaveBar } from '../ui/restart';
-import { Orb } from '../ui/Orb';
+import { NameAvatar } from '../ui/NameAvatar';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { stamp } from '../ui/stamp';
 import { StatusBadge, type Tone } from '../ui/status';
@@ -34,11 +34,11 @@ const TABS: TabItem[] = ['Overview', 'Needs review', 'Decisions', 'Usage', 'Feat
 const HOUR = 3_600_000;
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const words = (name: string) => name.replace(/_/g, ' ');
-const label = (name: string) => words(name).replace(/\b\w/g, (c) => c.toUpperCase());
+const label = (name: string) => { const w = words(name); return w.charAt(0).toUpperCase() + w.slice(1); };
 const money = (n: number) => `$${n.toFixed(2)}`;
 const thousands = (n: number) => `${(n / 1000).toFixed(1)}K`;
 const OUTCOME_TONE: Record<string, Tone> = { accepted: 'success', review: 'warning', fallback: 'danger' };
-const who = (name: string) => <Group gap={8} wrap="nowrap"><Orb name={name} size={22} /><Text size="sm">{name}</Text></Group>;
+const who = (name: string) => <Group gap={8} wrap="nowrap"><NameAvatar kind="agent" name={name} size={22} /><Text size="sm">{name}</Text></Group>;
 const FEATURES: Record<string, string> = {
   context_discovery: 'Route a question to the spaces that should answer it',
   document_classification: 'Suggest a kind, sensitivity and owner for each document',
@@ -65,8 +65,6 @@ const FEATURES: Record<string, string> = {
   personalization: 'Tailor results to the caller\'s own memories',
 };
 
-const Rows = ({ children }: { children: ReactNode }) => <div className="table-wrap">{children}</div>;
-
 export default function IntelligencePage() {
   const go = useGo();
   const policies = useApi<Policies>('/intelligence/policies');
@@ -78,6 +76,7 @@ export default function IntelligencePage() {
   const [tab, setTab] = useTab(TABS);
   const [saving, setSaving] = useState(false);
   const [find, setFind] = useState('');
+  const [findKind, setFindKind] = useState('');
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
   const [kindFilter, setKindFilter] = useState<string[]>([]);
   const [outcomeFilter, setOutcomeFilter] = useState<string[]>([]);
@@ -102,7 +101,8 @@ export default function IntelligencePage() {
   const kindRows = Object.entries(u?.by_type ?? {}).sort((a, b) => b[1].decisions - a[1].decisions);
   const agentRows = Object.entries(u?.by_agent ?? {}).sort((a, b) => b[1].decisions - a[1].decisions);
   const q = find.trim().toLowerCase();
-  const shownKinds = kindRows.filter(([name]) => (kindFilter.length === 0 || kindFilter.includes(name)) && (!q || label(name).toLowerCase().includes(q)));
+  const qk = findKind.trim().toLowerCase();
+  const shownKinds = kindRows.filter(([name]) => (kindFilter.length === 0 || kindFilter.includes(name)) && (!qk || label(name).toLowerCase().includes(qk)));
   const shownAgents = agentRows.filter(([name]) => (agentFilter.length === 0 || agentFilter.includes(name)) && (!q || name.toLowerCase().includes(q)));
   const featureRows = Object.entries(policies.data?.features ?? {});
   const policyRows = Object.entries(policies.data?.policies ?? {});
@@ -149,10 +149,25 @@ export default function IntelligencePage() {
   const decisionColumns: Column<Decision>[] = [
     { key: 'open', width: '5%', title: <span className="sr-only">Open</span>,
       render: (d) => <RowCaret rowKey={d.decision_id} name={label(d.decision_type)} open={openDecisions.has(d.decision_id)} onToggle={() => toggleDecision(d)} /> },
-    { key: 'at', width: '18%', title: 'Time', sortable: true, render: (d) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
+    { key: 'at', width: '18%', title: 'Time', sortable: true, render: (d) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
     { key: 'outcome', width: '14%', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
     { key: 'agent', width: '28%', title: 'Agent', render: (d) => who(d.agent) },
     { key: 'type', width: '35%', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
+  ];
+  const reviewColumns: Column<Review>[] = [
+    { key: 'subject', width: '32%', title: 'Subject', render: (r) => <Text size="sm" fw={500}>{r.subject}</Text> },
+    { key: 'type', width: '18%', title: 'Decision', render: (r) => label(r.decision_type) },
+    { key: 'agent', width: '16%', title: 'Agent', render: (r) => who(r.agent) },
+    { key: 'at', width: 180, title: 'Time', render: (r) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(r.at, 'local')}</span> },
+    {
+      key: 'actions', width: 180, align: 'right', title: <span className="sr-only">Actions</span>,
+      render: (r) => (
+        <Group gap={8} wrap="nowrap" justify="flex-end">
+          <Button size="xs" variant="default" onClick={() => resolve(r.review_id, 'reject')}>Reject</Button>
+          <Button size="xs" onClick={() => resolve(r.review_id, 'approve')}>Approve</Button>
+        </Group>
+      ),
+    },
   ];
   const kindColumns: Column<[string, Usage['by_type'][string]]>[] = [
     { key: 'type', width: '34%', title: 'Decision', render: ([name]) => <Text size="sm" fw={500}>{label(name)}</Text> },
@@ -162,7 +177,7 @@ export default function IntelligencePage() {
       key: 'accuracy', width: '34%', align: 'right', title: 'Agreed with a person',
       render: ([name]) => {
         const a = u?.accuracy[name];
-        return a ? <>{percent(a.accuracy)} <Text span size="xs" c="dimmed">of {a.reviewed}</Text></> : <Text size="sm" c="dimmed" span>Not reviewed yet</Text>;
+        return a ? <span>{percent(a.accuracy)} <Text span size="xs" c="dimmed">of {a.reviewed}</Text></span> : <Text size="sm" c="dimmed" span>Not reviewed yet</Text>;
       },
     },
   ];
@@ -181,7 +196,7 @@ export default function IntelligencePage() {
       key: 'threshold', title: 'Threshold', align: 'right', width: '25%',
       render: ([name, p]) => (
         <Group justify="flex-end">
-          <NumberInput aria-label={`${label(name)} threshold`} w={84} size="xs" min={0} max={1} step={0.05} decimalScale={2}
+          <NumberInput aria-label={`${label(name)} threshold`} w={96} size="xs" min={0} max={1} step={0.05}
             value={edits[name] ?? p.threshold} onChange={(v) => setEdits((e) => ({ ...e, [name]: Number(v) }))} />
         </Group>
       ),
@@ -191,14 +206,14 @@ export default function IntelligencePage() {
   const labels = TABS.map((t) => (t.value === 'review' && waiting.length > 0
     ? { ...t, label: <>{t.label}<Badge ml={8} size="sm" color="yellow" variant="light">{waiting.length}</Badge></> } : t));
   const tabs = <PageTabs id="intelligence" tabs={labels} value={tab} onChange={setTab} />;
-  const playground = <Button variant="default" onClick={() => go('search')}>Open Playground</Button>;
+  const playground = <Button variant="default" onClick={() => go('search')}>Open playground</Button>;
   // copy-ok: each call below is checked on its own
   const empty = (title: string, description: string, action: ReactNode) => <EmptyBlock art="audit" title={title} description={description} action={action} />;
 
   return (
-    <Page title="Intelligence" tabs={enabled ? tabs : undefined} description={enabled
-      ? `Decisions made beside retrieval by ${policies.data?.provider ?? 'the rules provider'}, under policy ${policies.data?.policy_version}.`
-      : 'Decisions made beside retrieval, how sure they were, and what awaits review.'}>
+    <Page title="Intelligence" tabs={enabled ? tabs : undefined}
+      actions={enabled && tab === 'policies' ? <DirtyActions dirty={changed.length > 0} saving={saving} onSave={saveThresholds} onDiscard={() => setEdits({})} /> : undefined}
+      description={enabled ? `Decisions beside retrieval, under policy ${policies.data?.policy_version}.` : 'Decisions beside retrieval, and their review.'}>
       {policies.error && <ErrorBlock error={policies.error} />}
       {!policies.data && !policies.error && <Loading />}
       {policies.data && !enabled && (
@@ -209,115 +224,86 @@ export default function IntelligencePage() {
       {enabled && u && tab === 'overview' && (
         <Summary items={[
           { label: 'Decisions', info: 'Decisions the gateway kept a record of.', value: u.decisions.toLocaleString() },
-          { label: 'Latency p95', info: 'Most decisions finish within this time.', value: none ? '–' : u.latency_ms.p95, extra: none ? null : <Text size="sm" c="dimmed">ms</Text> },
+          { label: 'Latency p95', info: 'Most decisions finish within this time.', value: none ? '–' : u.latency_ms.p95, extra: none ? null : <span className="stat-of">ms</span> },
           { label: 'Fallback rate', info: 'Unsure decisions that used the fallback.', value: none ? '–' : percent(u.fallback_rate) },
           { label: 'Error rate', info: 'Calls that failed and used rules.', value: none ? '–' : percent(u.error_rate) },
         ]} />
       )}
 
       {enabled && tab === 'overview' && (
-        none ? (
-          <Section title="Decisions" description="What was decided, and how sure.">
-            {empty('No decisions yet', 'Decisions appear when agents ask.', playground)}
-          </Section>
-        ) : (
-          <Panel title="Decisions by kind">
-            {!decisions.data ? <Loading compact /> : timeline.buckets.every((b) => b.values.every((v) => v === 0)) ? <Quiet text="No decisions in the last 24 hours." />
+        <Section title="Decisions by kind" description="The last 24 hours, hour by hour.">
+          {none ? empty('No decisions yet', 'Decisions appear when agents ask.', playground)
+            : !decisions.data ? <Loading compact /> : timeline.buckets.every((b) => b.values.every((v) => v === 0)) ? <Quiet text="No decisions in the last 24 hours." />
               : <StackedBars title="Decisions over the last 24 hours, by kind" unit="Decisions" buckets={timeline.buckets} series={timeline.series} />}
-          </Panel>
-        )
+        </Section>
       )}
 
       {enabled && tab === 'review' && (
-        <>
-          <Section title="Needs review" description="Unsure decisions wait for you here.">
-            {reviews.error && <ErrorBlock error={reviews.error} />}
-            {!reviews.data && !reviews.error ? <Loading compact /> : waiting.length === 0
-              ? empty('Nothing to review', 'Unsure decisions wait here.', <Button variant="default" onClick={() => setTab('decisions')}>View decisions</Button>)
-              : (
-                <Rows>
-                  {waiting.map((r) => (
-                    <Group key={r.review_id} px="md" py={12} gap="md" wrap="nowrap" className="row-divided">
-                      <Orb name={r.agent} size={30} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <Text size="sm" fw={500}>{r.subject}</Text>
-                        <Text size="xs" c="dimmed">{label(r.decision_type)} from {r.agent}, <span className="mono">{stamp(r.at, 'local')}</span></Text>
-                      </div>
-                      <Group gap={8} wrap="nowrap">
-                        <Button size="xs" variant="default" onClick={() => resolve(r.review_id, 'reject')}>Reject</Button>
-                        <Button size="xs" onClick={() => resolve(r.review_id, 'approve')}>Approve</Button>
-                      </Group>
-                    </Group>
-                  ))}
-                </Rows>
-              )}
-          </Section>
-        </>
+        <Section title="Needs review" description="Unsure decisions wait for you here.">
+          {reviews.error && <ErrorBlock error={reviews.error} />}
+          {!reviews.data && !reviews.error ? <Loading compact /> : waiting.length === 0
+            ? empty('Nothing to review', 'Unsure decisions wait here.', <Button variant="default" onClick={() => setTab('decisions')}>View decisions</Button>)
+            : <DataTable label="Needs review" columns={reviewColumns} rows={waiting} rowKey={(r) => r.review_id} />}
+        </Section>
       )}
 
       {enabled && tab === 'decisions' && (
-        <ListShell state={{ loading: !decisions.data && !decisions.error, error: decisions.error ?? undefined, count: recent.length, filtered: decisionList.filtered.length }}
-          empty={{ art: 'audit', title: 'No decisions yet', description: 'Decisions appear when agents ask.', action: playground }}
-          toolbar={(
-            <>
-              <Filter label="Outcome" options={['accepted', 'review', 'fallback'].map((o) => ({ value: o, label: label(o) }))} value={outcomeFilter}
-                onChange={(v) => { setOutcomeFilter(v); decisionList.setPage(1); }} />
-              <Filter label="Agent" options={[...new Set(recent.map((d) => d.agent))].sort()} value={decAgents}
-                onChange={(v) => { setDecAgents(v); decisionList.setPage(1); }} />
-              <Filter label="Decision" options={[...new Set(recent.map((d) => d.decision_type))].sort().map((k) => ({ value: k, label: label(k) }))} value={decKinds}
-                onChange={(v) => { setDecKinds(v); decisionList.setPage(1); }} />
-            </>
-          )}>
-          <DataTable label="Recent decisions" columns={decisionColumns} rows={pickedDecisions} listing={decisionList} rowKey={(d) => d.decision_id}
-            onRowClick={toggleDecision} expanded={(d) => (openDecisions.has(d.decision_id) ? <DecisionDetail decision={d} /> : null)} />
-        </ListShell>
+        <Section title="Recent decisions" description="Open one to see how it was made.">
+          <ListShell state={{ loading: !decisions.data && !decisions.error, error: decisions.error ?? undefined, count: recent.length, filtered: decisionList.filtered.length }}
+            empty={{ art: 'audit', title: 'No decisions yet', description: 'Decisions appear when agents ask.', action: playground }}
+            toolbar={(
+              <>
+                <Filter label="Outcome" options={['accepted', 'review', 'fallback'].map((o) => ({ value: o, label: label(o) }))} value={outcomeFilter}
+                  onChange={(v) => { setOutcomeFilter(v); decisionList.setPage(1); }} />
+                <Filter label="Agent" options={[...new Set(recent.map((d) => d.agent))].sort()} value={decAgents}
+                  onChange={(v) => { setDecAgents(v); decisionList.setPage(1); }} />
+                <Filter label="Decision" options={[...new Set(recent.map((d) => d.decision_type))].sort().map((k) => ({ value: k, label: label(k) }))} value={decKinds}
+                  onChange={(v) => { setDecKinds(v); decisionList.setPage(1); }} />
+              </>
+            )}>
+            <DataTable label="Recent decisions" columns={decisionColumns} rows={pickedDecisions} listing={decisionList} rowKey={(d) => d.decision_id}
+              onRowClick={toggleDecision} expanded={(d) => (openDecisions.has(d.decision_id) ? <DecisionDetail decision={d} /> : null)} />
+          </ListShell>
+        </Section>
       )}
 
       {enabled && tab === 'usage' && (
-        <ListShell state={{ loading: !u && !usage.error, error: undefined, count: agentRows.length + kindRows.length, filtered: shownAgents.length + shownKinds.length }}
-          search={find} onSearch={setFind} placeholder="Search agents and decisions"
-          empty={{ art: 'agents', title: 'No usage yet', description: 'Counted once agents start asking.', action: playground }}
-          toolbar={(
-            <>
-              <Filter label="Agent" options={agentRows.map(([name]) => name).sort()} value={agentFilter} onChange={setAgentFilter} />
-              <Filter label="Decision" options={kindRows.map(([name]) => ({ value: name, label: label(name) }))} value={kindFilter} onChange={setKindFilter} />
-            </>
-          )}>
-          <Text size="sm" fw={500} px="md" py={10}>By agent</Text>
-          <DataTable label="Usage by agent" columns={agentColumns} rows={shownAgents} rowKey={([name]) => name} />
-          <Text size="sm" fw={500} px="md" py={10}>By decision</Text>
-          <DataTable label="Usage by decision" columns={kindColumns} rows={shownKinds} rowKey={([name]) => name} />
-        </ListShell>
+        <>
+          <Section title="By agent" description="Decisions, tokens and cost per agent.">
+            <ListShell state={{ loading: !u && !usage.error, error: undefined, count: agentRows.length, filtered: shownAgents.length }}
+              search={find} onSearch={setFind} placeholder="Search agents" onClear={() => setAgentFilter([])}
+              empty={{ art: 'agents', title: 'No usage yet', description: 'Counted once agents start asking.', action: playground }}
+              toolbar={<Filter label="Agent" options={agentRows.map(([name]) => name).sort()} value={agentFilter} onChange={setAgentFilter} />}>
+              <DataTable label="Usage by agent" columns={agentColumns} rows={shownAgents} rowKey={([name]) => name} />
+            </ListShell>
+          </Section>
+          <Section title="By decision" description="Counts, speed and agreement per kind.">
+            <ListShell state={{ loading: !u && !usage.error, error: undefined, count: kindRows.length, filtered: shownKinds.length }}
+              search={findKind} onSearch={setFindKind} placeholder="Search decisions" onClear={() => setKindFilter([])}
+              empty={{ art: 'audit', title: 'No usage yet', description: 'Counted once agents start asking.', action: playground }}
+              toolbar={<Filter label="Decision" options={kindRows.map(([name]) => ({ value: name, label: label(name) }))} value={kindFilter} onChange={setKindFilter} />}>
+              <DataTable label="Usage by decision" columns={kindColumns} rows={shownKinds} rowKey={([name]) => name} />
+            </ListShell>
+          </Section>
+        </>
       )}
 
       {enabled && tab === 'features' && (
-        <>
-          <Section title="Features" description="Turn each decision on or off.">
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-              {featureRows.map(([name, on]) => (
-                <Card key={name} padding="md">
-                  <Group justify="space-between" wrap="nowrap" align="flex-start" gap="md">
-                    <div style={{ minWidth: 0 }}>
-                      <Text size="sm" fw={500}>{label(name)}</Text>
-                      <Text size="xs" c="dimmed">{FEATURES[name] ?? ''}</Text>
-                    </div>
-                    <Switch checked={on} onChange={(e) => toggle(name, e.currentTarget.checked)} aria-label={`${label(name)} enabled`} />
-                  </Group>
-                </Card>
-              ))}
-            </SimpleGrid>
-          </Section>
-        </>
+        <Section title="Features" description="Turn each decision on or off.">
+          <CheckList label="Features" ordered={false}>
+            {featureRows.map(([name, on]) => (
+              <CheckRow key={name} title={label(name)} description={FEATURES[name] ?? ''} dim={!on}
+                end={<Switch checked={on} onChange={(e) => toggle(name, e.currentTarget.checked)} aria-label={`${label(name)} enabled`} />} />
+            ))}
+          </CheckList>
+        </Section>
       )}
 
       {enabled && tab === 'policies' && (
-        <>
-          <Section title="Policies" description={`Version ${policies.data?.policy_version}. Each change is saved as a new version.`}>
-            <DataTable label="Policies" columns={policyColumns} rows={policyRows} rowKey={([name]) => name} />
-          </Section>
-        </>
+        <Section title="Policies" description={`Version ${policies.data?.policy_version}. Each save adds a version.`}>
+          <DataTable label="Policies" columns={policyColumns} rows={policyRows} rowKey={([name]) => name} />
+        </Section>
       )}
-      <SaveBar dirty={tab === 'policies' && changed.length > 0} saving={saving} onSave={saveThresholds} onDiscard={() => setEdits({})} />
     </Page>
   );
 }

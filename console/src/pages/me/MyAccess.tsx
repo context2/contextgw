@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Group, Text } from '@mantine/core';
+import { Badge, Group, Text } from '../../ui/kit';
 import { useApi } from '../../api';
 import { type Column, DataTable, ErrorBlock, Page, Section, useGo } from '../../ui';
 import { Loading } from '../../ui/Loading';
-import { Orb } from '../../ui/Orb';
+import { NameAvatar } from '../../ui/NameAvatar';
 
 interface Mine {
   sub: string; email: string | null; name: string | null; role: string | null; admin: boolean;
@@ -26,7 +26,7 @@ export default function MyAccess() {
         <>
           <Section title="You">
             <Group gap="md" wrap="nowrap">
-              <Orb name={view.data.email ?? view.data.sub} size={40} />
+              <NameAvatar name={view.data.email ?? view.data.sub} size={40} />
               <div>
                 <Text fw={500}>{view.data.name ?? view.data.sub}</Text>
                 <Text size="sm" c="dimmed">{view.data.email ?? view.data.sub}</Text>

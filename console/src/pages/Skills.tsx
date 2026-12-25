@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Anchor, Badge, Button, Group, SegmentedControl, SimpleGrid, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, SegmentedControl, Text } from '../ui/kit';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Info, Plus } from '../icons';
-import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Grants, ListShell, Page, RowCaret, Summary, TimeAgo, useGo, useListing } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { goConnect } from './connect/link';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
@@ -11,7 +11,7 @@ import { SkillInsights } from './skills/Insights';
 import NewSkill from './skills/NewSkill';
 import SkillDetail from './skills/SkillDetail';
 import { Teaser } from './skills/Teaser';
-import { type SkillDetailData, type SkillList, type SkillSummary, type Usage, SKILLS, isAdmin, needsPlan, skillPath } from './skills/types';
+import { type SkillDetailData, type SkillList, type SkillSummary, SKILLS, isAdmin, needsPlan, skillPath } from './skills/types';
 import { VerdictBadge } from './skills/Verdict';
 
 export default function Skills({ id }: { id?: string }) {
@@ -39,9 +39,6 @@ function SkillsList() {
   const view = useApi<SkillList>(`${SKILLS}?state=${shown}`);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [noted, setNoted] = useState(true);  // the MCP note closes for this visit only
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const usage = useApi<Usage>(`${SKILLS}/usage?days=7`);
-  const toggle = (name: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(name)) n.add(name); return n; });
   const admin = isAdmin(session.claims());
   const publisher = session.can('skills:publish');
   const all = view.data?.skills ?? [];
@@ -57,8 +54,6 @@ function SkillsList() {
     run: async () => { await api(skillPath(s.name, '/restore'), 'POST', {}); view.refresh(); },
   });
   const columns: Column<SkillSummary>[] = [
-    { key: 'caret', title: <span className="sr-only">Details</span>, width: '5%',
-      render: (s) => <RowCaret rowKey={s.name} name={s.name} open={open.has(s.name)} onToggle={() => toggle(s.name)} /> },
     {
       key: 'name', title: 'Name', sortable: true, width: '41%',
       render: (s) => (
@@ -93,7 +88,6 @@ function SkillsList() {
       actions={(
         <>
           <Button variant="default" onClick={() => go('guardrails', 'skills')}>Scan policy</Button>
-          {publisher && <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button>}
         </>
       )}>
       {tab === 'insights' ? (view.data ? <SkillInsights on={view.data.insights} admin={admin} /> : <Loading />) : (
@@ -117,15 +111,15 @@ function SkillsList() {
             ]} />
           )}
           <ListShell state={{ loading: view.loading, error: view.error, count: all.length, filtered: list.filtered.length }}
-            search={list.search} onSearch={list.setSearch} placeholder="Search skills"
+            search={list.search} onSearch={list.setSearch} placeholder="Search skills" card
+            actions={publisher ? <Button leftSection={<Plus size={16} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined}
             toolbar={<SegmentedControl value={shown} onChange={setShown} aria-label="Show"
               data={[{ value: 'active', label: 'Active' }, { value: 'deleted', label: 'Removed' }]} />}
             empty={shown === 'deleted' ? { art: 'skills', title: 'Nothing removed', description: 'Removed skills wait here.' }
               : { art: 'skills', title: 'No skills yet', description: 'Agents load skills over MCP.',
                 action: publisher ? <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined }}>
             <DataTable label="Skills" columns={columns} rows={all} listing={list} rowKey={(s) => s.name}
-              onRowClick={(s) => toggle(s.name)}
-              expanded={(s) => (open.has(s.name) ? <Details skill={s} usage={usage.data} /> : null)} />
+              onRowClick={(s) => go('skills', s.name)} />
           </ListShell>
         </>
       )}
@@ -134,20 +128,3 @@ function SkillsList() {
   );
 }
 
-// A row opened in place: who may use the skill, and which agents loaded it this week
-function Details({ skill, usage }: { skill: SkillSummary; usage?: Usage }) {
-  const agents = (usage?.rows ?? []).filter((r) => r.name === skill.name).sort((a, b) => b.loads - a.loads);
-  return (
-    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" py="xs">
-      <div>
-        <Text size="sm" fw={600} mb={6}>Who may use it</Text>
-        <Grants value={skill.read} />
-      </div>
-      <div>
-        <Text size="sm" fw={600} mb={6}>Loads, 7 days</Text>
-        <Text size="sm" mb={4}><b className="tabular">{skill.loads_7d.toLocaleString()}</b> in all</Text>
-        {agents.map((r) => <Text key={r.agent} size="xs" c="dimmed"><span className="mono">{r.agent}</span>, {r.loads.toLocaleString()}</Text>)}
-      </div>
-    </SimpleGrid>
-  );
-}

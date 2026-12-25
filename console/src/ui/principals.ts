@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, session } from '../api';
 
-export interface OrgUser { subject: string; email: string | null; name: string | null }
+interface OrgUser { subject: string; email: string | null; name: string | null }
 export const NO_CHOICES: Choices = { tenant: true, groups: [], users: [], agents: [], people: [] };
 export interface Choices { tenant: boolean; groups: string[]; users: OrgUser[]; agents: string[]; people: string[] }
 

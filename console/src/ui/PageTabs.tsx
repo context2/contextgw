@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A page's tabs: the open one lives in ?tab=, so a reload, the back button or a shared link opens it again.
-import { Stack, Tabs } from '@mantine/core';
+import { Stack } from './kit';
+import { Box, Tab, Tabs } from '@wso2/oxygen-ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import { routeHref } from './context';
 
@@ -43,11 +44,11 @@ export function PageTabs({ id, tabs, value, onChange }: {
   id: string; tabs: TabItem[]; value: string; onChange: (tab: string | null) => void;
 }) {
   return (
-    <Tabs id={id} value={value} onChange={onChange}>
-      <Tabs.List>
-        {tabs.map((t) => <Tabs.Tab key={t.value} value={t.value}>{t.label}</Tabs.Tab>)}
-      </Tabs.List>
-    </Tabs>
+    <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs id={id} value={value} onChange={(_, tab: string) => onChange(tab)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
+        {tabs.map((t) => <Tab key={t.value} value={t.value} label={t.label} id={`${id}-tab-${t.value}`} />)}
+      </Tabs>
+    </Box>
   );
 }
 

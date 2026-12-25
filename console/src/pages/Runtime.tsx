@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { NumberInput, Select } from '@mantine/core';
+import { DirtyActions, NumberInput, Select } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
-import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
-import { SaveBar } from '../ui/restart';
+import { ErrorBlock, Page, Section, notify } from '../ui';
+import { MetaChip, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { Loading } from '../ui/Loading';
 
 interface Runtime {
@@ -34,7 +34,7 @@ export default function RuntimePage() {
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (view.data) setD(draftOf(view.data)); }, [view.data]);
 
-  const description = 'Result limits, caching, sync, memory retention and versions. Infrastructure and tracing are set before startup.';
+  const description = 'Limits, caching, sync, memory and versions.';
   if (!view.data || !d) {
     return <Page title="Runtime" description={description}>{view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : <Loading />}</Page>;
   }
@@ -59,45 +59,44 @@ export default function RuntimePage() {
       if (saved.reindexing) notify(Promise.resolve(), 'Spaces are re-indexing for the new analyzer');
     }
   };
-  const number = (key: keyof Draft, label: string, help: string, extra: { min?: number; max?: number; step?: number; decimalScale?: number } = {}) => (
-    <NumberInput label={label} description={help} error={problems[key]} value={Number(d[key] ?? 0)}
-      onChange={(v) => set(key, (Number(v) || 0) as never)} {...extra} />
+  const number = (key: keyof Draft, label: string, help: string, extra: { min?: number; max?: number; step?: number; decimalScale?: number; suffix?: string } = {}) => (
+    <SettingRow title={label} description={help}>
+      <NumberInput aria-label={label} error={problems[key]} value={Number(d[key] ?? 0)}
+        onChange={(v) => set(key, (Number(v) || 0) as never)} {...extra} />
+    </SettingRow>
   );
 
   return (
-    <Page title="Runtime" description={description}>
-
-      <Section title="Results" description="How many results a search returns.">
-        <FormGrid>
-          {number('max_top_k', 'Maximum results', 'The most a caller can ask for', { min: 1, max: 500 })}
-          {number('default_top_k', 'Default results', 'When a caller does not say', { min: 1, max: 500 })}
-          {number('cache_ttl', 'Cache (seconds)', 'Per caller, so permissions hold. 0 is off', { min: 0 })}
-        </FormGrid>
+    <Page title="Runtime" description={description}
+      actions={<DirtyActions dirty={dirty} saving={saving} ready={ready} onSave={save} onDiscard={() => setD(draftOf(r))} hint={dirty && !ready ? 'Fix the fields marked in red.' : undefined} />}>
+      <Section title="Search and memory" description="Applies to every space, at once.">
+        <SettingGroup title="Results">
+          {number('max_top_k', 'Maximum results', 'The most a caller can ask for.', { min: 1, max: 500 })}
+          {number('default_top_k', 'Default results', 'Used when a caller does not say.', { min: 1, max: 500 })}
+          {number('cache_ttl', 'Cache', 'Kept per caller. 0 turns it off.', { min: 0, suffix: 'seconds' })}
+        </SettingGroup>
+        <SettingGroup title="Indexing and ranking">
+          {number('sync_interval', 'Background sync', 'Webhooks still sync. 0 turns it off.', { min: 0, suffix: 'seconds' })}
+          <SettingRow title="Keyword language" description="Word stemming for keyword search." metaWidth={150}
+            meta={<MetaChip label={r.installed.multilingual ? 'Re-indexes spaces' : 'More with a plugin'}
+              tip={r.installed.multilingual ? 'A change re-indexes every space.' : 'The multilingual plugin adds more languages.'} />}>
+            <Select aria-label="Keyword language" value={d.analyzer} onChange={(v) => v && set('analyzer', v)}
+              data={[{ value: 'english', label: 'English' }, { value: 'simple', label: 'Simple (no stemming)' },
+                ...LANGUAGES.map((l) => ({ value: `snowball:${l}`, label: l[0].toUpperCase() + l.slice(1), disabled: !r.installed.multilingual }))]} />
+          </SettingRow>
+          {number('freshness_half_life_days', 'Freshness half-life', 'How fast the boost fades. 0 is off.', { min: 0, suffix: 'days' })}
+          {number('freshness_weight', 'Freshness weight', 'How much the boost counts, 0 to 1.', { min: 0, max: 1, step: 0.05, decimalScale: 2 })}
+          {number('versions_keep', 'Versions kept', 'Per space, plus labelled snapshots.', { min: 0, max: 100, suffix: 'versions' })}
+        </SettingGroup>
+        <SettingGroup title="Memory">
+          <SettingRow title="Owner" description="Whose memories an agent may see.">
+            <Select aria-label="Owner" value={d.memory_scope}
+              onChange={(v) => v && set('memory_scope', v as Draft['memory_scope'])}
+              data={[{ value: 'agent', label: 'Each agent and user pair' }, { value: 'user', label: 'The user, across agents' }]} />
+          </SettingRow>
+          {number('memory_ttl_days', 'Forget after', 'Untouched memories go. 0 keeps them.', { min: 0, suffix: 'days' })}
+        </SettingGroup>
       </Section>
-
-      <Section title="Indexing and ranking" description="How often spaces sync, and matching.">
-        <FormGrid>
-          {number('sync_interval', 'Background sync (seconds)', 'Spaces still sync on webhooks and manual sync. 0 is off', { min: 0 })}
-          <Select label="Keyword language" value={d.analyzer} onChange={(v) => v && set('analyzer', v)}
-            description={r.installed.multilingual ? 'Word stemming. A change re-indexes every space.' : 'Install the multilingual module for more'}
-            data={[{ value: 'english', label: 'English' }, { value: 'simple', label: 'Simple (no stemming)' },
-              ...LANGUAGES.map((l) => ({ value: `snowball:${l}`, label: l[0].toUpperCase() + l.slice(1), disabled: !r.installed.multilingual }))]} />
-          {number('freshness_half_life_days', 'Freshness half-life (days)', 'How fast the boost fades. 0 is off', { min: 0 })}
-          {number('freshness_weight', 'Freshness weight', 'How much the boost counts, 0 to 1', { min: 0, max: 1, step: 0.05, decimalScale: 2 })}
-          {number('versions_keep', 'Versions kept', 'Per space, plus labelled snapshots. 0 is off', { min: 0, max: 100 })}
-        </FormGrid>
-      </Section>
-
-      <Section title="Memory" description="Who shares memories, and for how long.">
-        <FormGrid>
-          <Select label="Owner" description="Whose memories an agent may see." value={d.memory_scope}
-            onChange={(v) => v && set('memory_scope', v as Draft['memory_scope'])}
-            data={[{ value: 'agent', label: 'Each agent and user pair' }, { value: 'user', label: 'The user, across agents' }]} />
-          {number('memory_ttl_days', 'Forget after (days)', 'Untouched memories are forgotten. 0 keeps them', { min: 0 })}
-        </FormGrid>
-      </Section>
-
-      <SaveBar dirty={dirty} saving={saving} ready={ready} onSave={save} onDiscard={() => setD(draftOf(r))} />
     </Page>
   );
 }

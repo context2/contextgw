@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Installing, updating and removing a module, with the result shown on the module's own card or row: no popups, no dialogs.
-import { Button, Group, Loader } from '@mantine/core';
+import { Button, Group, Loader } from './kit';
 import { type ReactNode, useCallback, useState } from 'react';
 import { type Modules } from '../api';
 import { Check, X } from '../icons';

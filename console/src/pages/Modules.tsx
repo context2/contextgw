@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Code, Group, Select, Stack, Text, Tooltip } from '@mantine/core';
+import { Alert, Badge, Button, Code, Group, Select, Stack, Text, Tooltip } from '../ui/kit';
 import { useState } from 'react';
 import { type Modules as View, useApi } from '../api';
-import { CopyButton, ListShell, useGo, useListing } from '../ui';
-import { MarketRow } from '../ui/MarketRow';
+import { type Column, CopyButton, DataTable, ListShell, Section, useGo, useListing } from '../ui';
+import { ModuleName } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { type Extra, ModuleButtons, ModuleNote, outdated, useModuleActions } from '../ui/moduleActions';
 import { displayName } from '../ui/names';
@@ -45,6 +45,20 @@ export function ModulesPanel() {
     </Group>
   );
 
+  const columns: Column<Extra>[] = [
+    {
+      key: 'name', width: '30%', title: 'Module', sortable: true,
+      render: (x) => <ModuleName icon={<PluginIcon name={x.name} kind="connector" size={36} />} title={x.title}
+        id={`${x.name}${x.version ? ` ${x.version}` : ''}`} note={<ModuleNote x={x} actions={actions} />} />,
+    },
+    {
+      key: 'about', width: '36%', title: 'What it adds',
+      render: (x) => <Stack gap={6} py={4}><Text size="sm" c="dimmed" lineClamp={2}>{x.description}</Text>{chips(x)}</Stack>,
+    },
+    { key: 'status', width: '14%', title: 'Status', sortable: true, render: (x) => <StatusChip active={x.active} installed={x.installed} blocked={!!x.blocked} /> },
+    { key: 'actions', width: '20%', align: 'right', title: <span className="sr-only">Actions</span>, render: (x) => controls(x) },
+  ];
+
   return (
     <Stack gap="md">
       {actions.restart && <RestartBanner>A module that was already loaded changed. Restart the gateway to finish.</RestartBanner>}
@@ -56,26 +70,17 @@ export function ModulesPanel() {
       {view.data?.install_enabled && !view.data.marketplace && (
         <Alert color="yellow" variant="light">This image holds no modules to install.</Alert>
       )}
-      {view.data?.marketplace && (
-        <Text size="xs" c="dimmed">
-          Modules come with this image. Each is checked against its sha256, and its dependencies install from pinned,
-          hashed versions.
-        </Text>
-      )}
-      <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search modules"
-        empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.',
-          action: <Button variant="default" onClick={() => go('marketplace')}>Open plugins</Button> }}
-        toolbar={<Select value={status} onChange={(v) => v && setStatus(v)} aria-label="Status" w={190} data={STATUS_FILTER} />}>
-        <div className="mlist">
-          {list.filtered.map((x) => (
-            <MarketRow key={x.name} icon={<PluginIcon name={x.name} kind="connector" size={44} />} title={x.title}
-              id={`${x.name}${x.version ? ` ${x.version}` : ''}`} description={x.description} chips={chips(x)}
-              status={<StatusChip active={x.active} installed={x.installed} blocked={!!x.blocked} />}
-              note={<ModuleNote x={x} actions={actions} />} actions={controls(x)} />
-          ))}
-        </div>
-      </ListShell>
+      <Section title="Modules" description={view.data?.marketplace
+        ? 'Packages that add plugins. Each is checked against its sha256 and installs pinned, hashed dependencies.'
+        : 'Packages that add plugins to the gateway.'}>
+        <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: all.length, filtered: list.filtered.length }}
+          search={list.search} onSearch={list.setSearch} placeholder="Search modules" onClear={() => setStatus('all')}
+          empty={{ art: 'modules', title: 'No optional modules', description: 'This build declares none.',
+            action: <Button variant="default" onClick={() => go('marketplace')}>Open plugins</Button> }}
+          toolbar={<Select value={status} onChange={(v) => v && setStatus(v)} aria-label="Status" w={190} data={STATUS_FILTER} />}>
+          <DataTable label="Modules" columns={columns} rows={list.rows} listing={list} rowKey={(x) => x.name} />
+        </ListShell>
+      </Section>
     </Stack>
   );
 }

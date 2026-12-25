@@ -1,12 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Code, Stack, Text, Title } from '@mantine/core';
+import { Button, Code, Stack, Text, Title } from '../ui/kit';
 import { AlertCircle, CircleX, Lock } from '../icons';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { useTitle } from '../ui';
 import { BASE, consoleHref } from '../ui/context';
 
-export type Kind = 'denied' | 'pending' | 'unavailable';
+type Kind = 'denied' | 'pending' | 'unavailable';
 const KINDS: Kind[] = ['denied', 'pending', 'unavailable'];
 
 // The console path that is a status screen, if it is one: these are shown without a session

@@ -1,12 +1,22 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
-} from '@mantine/core';
+  ActionIcon, Badge, Button, DirtyActions, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Tooltip, useMediaQuery,
+} from './ui/kit';
+import type { DataGrid } from '@wso2/oxygen-ui';
+type GridColDef = DataGrid.GridColDef;
+type GridRenderCellParams = DataGrid.GridRenderCellParams;
+type GridValidRowModel = DataGrid.GridValidRowModel;
+import {
+  Alert as MuiAlert, AlertTitle as MuiAlertTitle, Box, Breadcrumbs as MuiBreadcrumbs, Button as MuiButton, Card as MuiCard, IconButton, InputAdornment, Link,
+  ListingTable, PageTitle, Paper, Stack as MuiStack, TablePagination, TableSortLabel, TextField, Typography,
+  Divider, FormControlLabel, Menu as MuiMenu, MenuItem, Popover as MuiPopover, Switch,
+} from '@wso2/oxygen-ui';
 import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, EMPTY_ICON, Info, Search } from './icons';
+import { ArrowDown, ArrowUp, Check, ChevronRight, Columns, Copy, EyeOff, MoreVertical, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
+import { EmptyArt } from './ui/EmptyArt';
 import { Loading } from './ui/Loading';
 import { shownGrants, useChoices } from './ui/principals';
 
@@ -27,46 +37,42 @@ const href = ([page, id]: [string, string?]) => routeHref(page, id);
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   const go = useContext(Navigation);
+  const trail: Crumb[] = [{ label: 'Overview', to: ['overview'] }, ...crumbs];
   return (
-    <nav aria-label="Breadcrumb">
-      <ol className="crumbs">
-        {crumbs.map((c, i) => (
-          <li key={i} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>
-            {c.to ? <a href={href(c.to)} onClick={(e) => { e.preventDefault(); go(...c.to!); }}>{loading(c.label, 10, 80)}</a> : loading(c.label, 10, 80)}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <MuiBreadcrumbs aria-label="Breadcrumb" className="ox-crumbs" sx={{ mb: 1, fontSize: '0.8125rem' }}>
+      {trail.map((c, i) => (i < trail.length - 1 && c.to
+        ? <Link key={i} underline="hover" color="text.secondary" href={href(c.to)} onClick={(e) => { e.preventDefault(); go(...c.to!); }}>{loading(c.label, 10, 80)}</Link>
+        : <Typography key={i} variant="body2" color="text.primary" aria-current="page" sx={{ fontSize: 'inherit' }}>{loading(c.label, 10, 80)}</Typography>))}
+    </MuiBreadcrumbs>
   );
 }
 
+// A page: breadcrumbs, the title over a short line, actions on the right
 export function Page(props: {
   title: string; heading?: ReactNode; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode;
   jump?: boolean;
+  /** An edit page: Discard and Save in the header actions, off until dirty (see DirtyActions). */
+  dirty?: boolean; onSave?: () => void; onDiscard?: () => void; saving?: boolean; saveReady?: boolean;
 }) {
+  const edit = props.onSave && (
+    <DirtyActions dirty={props.dirty} saving={props.saving} ready={props.saveReady ?? true} onSave={props.onSave} onDiscard={props.onDiscard} />
+  );
   useTitle(props.title);
   const section = useContext(SectionContext);
   const root = useRef<HTMLDivElement>(null);
   return (
-    <div className="page" ref={root}>
+    <Box className="page ox-page" ref={root}>
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
-      <header className="page-head">
-        <div style={{ flex: 1, minWidth: 240 }}>
-          <h1>{props.heading ?? (props.title || loading(props.title, 26, 220))}</h1>
-          {props.description && <p>{props.description}</p>}
-        </div>
-        {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
-      </header>
-      <div className="page-rule" aria-hidden="true" />
+      <PageTitle>
+        <PageTitle.Header>{props.heading ?? (props.title || loading(props.title, 26, 220))}</PageTitle.Header>
+        {props.description && <PageTitle.SubHeader component="div">{props.description}</PageTitle.SubHeader>}
+        {(props.actions || edit) && <PageTitle.Actions><Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>{props.actions}{edit}</Box></PageTitle.Actions>}
+      </PageTitle>
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       {props.jump !== false && <SectionNav root={root} />}
       <Stack gap={32}>{props.children}</Stack>
-    </div>
+    </Box>
   );
-}
-
-export function ViewSwitch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <SegmentedControl value={value} onChange={onChange} aria-label="View" data={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />;
 }
 
 // Pages with three or more framed sections get a bar that jumps to each and marks the one in view
@@ -104,27 +110,35 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
   return (
     <nav className="jump" aria-label="Sections">
       {titles.map((t, i) => (
-        <button key={t} type="button" aria-current={i === current || undefined}
-          onClick={() => { picked.current = true; heads()[i]?.closest('.boxed')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</button>
+        <MuiButton key={t} size="small" variant="outlined" color={i === current ? 'primary' : 'inherit'} aria-current={i === current || undefined}
+          sx={{ flexShrink: 0, borderColor: i === current ? undefined : 'divider' }}
+          onClick={() => { picked.current = true; heads()[i]?.closest('.boxed')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</MuiButton>
       ))}
     </nav>
   );
 }
 
+// A section card: the title and its line in a padded head, the body below
 export function Section({ title, description, actions, children, split, footer }: {
   title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; split?: boolean; footer?: ReactNode;
 }) {
   const head = (title || actions) && (
     <div className="section-head">
       <div style={{ flex: 1, minWidth: 0 }}>
-        {title && <h2>{title}</h2>}
-        {description && <p>{description}</p>}
+        {title && <Typography variant="h5" component="h2">{title}</Typography>}
+        {description && <Typography variant="body2" component="p" sx={{ mt: 0.5, color: 'text.secondary' }}>{description}</Typography>}
       </div>
       {actions && <div className="section-actions">{actions}</div>}
     </div>
   );
   // `split` joins a surrounding .split-form; a card section draws its own frame
-  if (!split) return <section className="boxed">{head}<div className="section-body">{children}</div>{footer && <div className="section-foot">{footer}</div>}</section>;
+  if (!split) {
+    return (
+      <Paper component="section" className="boxed ox-section">
+        {head}<div className="section-body">{children}</div>{footer && <div className="section-foot">{footer}</div>}
+      </Paper>
+    );
+  }
   return (
     <section className="split-box">
       <div className="split">{head || <div />}<div style={{ minWidth: 0 }}>{children}</div></div>
@@ -132,36 +146,8 @@ export function Section({ title, description, actions, children, split, footer }
   );
 }
 
-// Headline figures in one card, a rule between each; an item with onClick opens what it counts
-export function Summary({ items, title = 'Summary', aside, min, columns }: {
-  min?: number; columns?: number; items: { label: string; info: string; value: ReactNode; extra?: ReactNode; badge?: ReactNode; onClick?: () => void }[]; title?: string; aside?: ReactNode;
-}) {
-  return (
-    <Card className="summary">
-      <h2>{title}</h2>
-      {aside && <div className="summary-aside">{aside}</div>}
-      <div className="summary-clip">
-        <div className="summary-row" data-cols={columns} style={min ? ({ '--summary-min': `${min}px` } as CSSProperties) : undefined}>
-          {items.map((item) => (
-            <div key={item.label} className="summary-item">
-              <span className="summary-label">
-                {item.label}
-                <Tooltip label={item.info} multiline maw={260}>
-                  <span tabIndex={0} role="img" aria-label={item.info}><Info size={14} /></span>
-                </Tooltip>
-                {item.badge}
-              </span>
-              <span className="summary-value">
-                {item.onClick ? <button type="button" onClick={item.onClick} aria-label={`Open ${item.label}`}>{item.value}</button> : item.value}
-                {item.extra}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </Card>
-  );
-}
+// Headline figures: the one summary, tiles side by side (see ui/Summary.tsx)
+export { SummaryCard as Summary } from './ui/Summary';
 
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
@@ -189,7 +175,7 @@ export function CopyButton({ value, label = 'Copy', onCopy }: { value: string; l
   return (
     <Tooltip label={copied ? 'Copied' : label}>
       <ActionIcon aria-label={label} onClick={() => { copy(value); onCopy?.(); }}>
-        {copied ? <Check size={14} /> : <Copy size={14} />}
+        {copied ? <Check size={18} /> : <Copy size={18} />}
       </ActionIcon>
     </Tooltip>
   );
@@ -206,35 +192,36 @@ export function CodeBlock({ code, style, onCopy, copy }: { code: string; style?:
 
 interface EmptyState { icon?: ReactNode; art?: string; title: string; description?: ReactNode; action?: ReactNode }
 
-export function EmptyBlock({ icon, art, title, description, action }: EmptyState) {
-  const Pic = art ? EMPTY_ICON[art] : undefined;
+// An empty list: an outlined card, its picture, the heading, a line, the one action
+export function EmptyBlock({ art, title, description, action }: EmptyState) {
   return (
-    <Card padding={0}>
-      <div className="empty">
-        {(Pic || icon) && <div className="empty-icon" aria-hidden="true">{Pic ? <Pic size={26} /> : icon}</div>}
-        <h3>{title}</h3>
-        {description && <p>{description}</p>}
-        {action && <div style={{ marginTop: 10 }}>{action}</div>}
-      </div>
-    </Card>
+    <MuiCard variant="outlined" className="ox-empty">
+      <MuiStack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 3 }}>
+        <EmptyArt art={art} />
+        <Typography variant="h5" component="h3">{title}</Typography>
+        {description && <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>{description}</Typography>}
+        {action}
+      </MuiStack>
+    </MuiCard>
   );
 }
 
 export function ErrorBlock({ error, onRetry }: { error: string; onRetry?: () => void }) {
   return (
-    <Alert color="red" variant="light" title="Something went wrong">
+    <MuiAlert severity="error" action={onRetry ? <MuiButton size="small" color="inherit" onClick={onRetry}>Try again</MuiButton> : undefined}>
+      <MuiAlertTitle>Something went wrong</MuiAlertTitle>
       {error}
-      {onRetry && <div style={{ marginTop: 8 }}><Button size="xs" variant="default" onClick={onRetry}>Try again</Button></div>}
-    </Alert>
+    </MuiAlert>
   );
 }
-
 
 interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 
 export function ListShell(props: {
   state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
   toolbar?: ReactNode; children: ReactNode; onClear?: () => void;
+  /** One bordered card: the search, filters and `actions` in its toolbar, the table under it. */
+  card?: boolean; actions?: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
@@ -244,20 +231,23 @@ export function ListShell(props: {
   else if (filtered === 0) {
     const clear = () => { props.onSearch?.(''); props.onClear?.(); };
     body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
-      action={<Button variant="default" onClick={clear}>Clear filters</Button>} />;
+      action={<MuiButton variant="outlined" onClick={clear}>Clear filters</MuiButton>} />;
   }
+  const framed = props.card && !(count === 0 && !loading && !error);
   return (
-    <div className="list-box">
+    <div className={framed ? 'list-box grid-card' : 'list-box'}>
       {(loading || error || count > 0) && (
         <div className="toolbar">
           {props.onSearch && (
-            <TextInput leftSection={<Search size={14} />} placeholder={props.placeholder} value={props.search}
-              aria-label={props.placeholder} onChange={(e) => props.onSearch?.(e.currentTarget.value)} w={280} maw="100%" />
+            <TextField size="small" placeholder={props.placeholder} value={props.search} className={`ox-search-field${props.card ? ' kit-dense' : ''}`}
+              onChange={(e) => props.onSearch?.(e.currentTarget.value)} sx={{ width: 320, maxWidth: '100%' }}
+              slotProps={{ htmlInput: { 'aria-label': props.placeholder }, input: { startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment> } }} />
           )}
           {props.toolbar}
+          {props.actions && <div className="toolbar-actions">{props.actions}</div>}
         </div>
       )}
-      {body}
+      {framed && (error || loading || filtered === 0) ? <div className="grid-card-body">{body}</div> : body}
     </div>
   );
 }
@@ -292,111 +282,248 @@ export function useListing<T>(items: T[], options: {
     toggleSort: (key: string) => setSort(([c, d]) => [key, c === key && d === 'asc' ? 'desc' : 'asc']),
   };
 }
-export type Listing<T> = ReturnType<typeof useListing<T>>;
+type Listing<T> = ReturnType<typeof useListing<T>>;
 
 export interface Column<T> {
   key: string; title: ReactNode; render: (row: T) => ReactNode; sortable?: boolean; width?: number | string;
   align?: 'left' | 'right';
+  /** False keeps the column on screen: its menu has no Hide column. The caret, actions and first column never hide. */
+  hideable?: boolean;
 }
 
 /** The id of a row's opened details, which its caret button controls. */
-export const detailsId = (key: string) => `details-${key.replace(/[^\w-]/g, '_')}`;
+const detailsId = (key: string) => `details-${key.replace(/[^\w-]/g, '_')}`;
 
 /** The one way into a row's details: a real button, so a keyboard and a screen reader can open it as well as the row click. */
 export function RowCaret({ rowKey, name, open, onToggle }: { rowKey: string; name: string; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" className="row-caret" data-open={open || undefined} aria-expanded={open} aria-controls={open ? detailsId(rowKey) : undefined}
-      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
-      <ChevronRight size={14} aria-hidden="true" />
-    </button>
+    <IconButton size="small" className="row-caret" data-open={open || undefined} aria-expanded={open} aria-controls={open ? detailsId(rowKey) : undefined}
+      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`} onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      sx={{ m: -0.5, transition: 'transform 120ms ease', transform: open ? 'rotate(90deg)' : 'none' }}>
+      <ChevronRight size={16} aria-hidden="true" />
+    </IconButton>
   );
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label, expanded, minWidth }: {
+// Hidden columns per table, kept in this browser under the table's label
+const columnsKey = (label: string) => `contextgw-columns:${label}`;
+function useHiddenColumns(label: string): [string[], (next: string[]) => void] {
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try { const v = JSON.parse(window.localStorage.getItem(columnsKey(label)) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  });
+  const save = (next: string[]) => {
+    setHidden(next);
+    try { if (next.length) window.localStorage.setItem(columnsKey(label), JSON.stringify(next)); else window.localStorage.removeItem(columnsKey(label)); } catch { /* storage off */ }
+  };
+  return [hidden, save];
+}
+const isControl = (c: { key: string }) => c.key === 'open' || c.key === 'actions';
+const fixedKeys = <T,>(columns: Column<T>[]) => {
+  const first = columns.find((c) => !isControl(c))?.key;
+  return new Set(columns.filter((c) => isControl(c) || c.hideable === false || c.key === first).map((c) => c.key));
+};
+const titleText = (c: { key: string; title: ReactNode }) => (typeof c.title === 'string' ? c.title : c.key);
+const MENU_PAPER = { sx: { minWidth: 200, borderRadius: '12px', mt: 0.5, bgcolor: 'var(--surface-card-raised, var(--oxygen-palette-background-paper))', backgroundImage: 'none',
+  border: '1px solid var(--oxygen-palette-divider)', boxShadow: '0 12px 32px rgb(0 0 0 / 14%)', '& .MuiMenuItem-root': { minHeight: 40, gap: 1.5, fontSize: '0.875rem' } } };
+const GRID_TEXT = {
+  columnMenuSortAsc: 'Sort ascending', columnMenuSortDesc: 'Sort descending', columnMenuUnsort: 'Unsort', columnMenuHideColumn: 'Hide column',
+  columnMenuManageColumns: 'Manage columns', columnMenuLabel: 'Column options', columnsManagementShowHideAllText: 'Show all',
+  columnsManagementReset: 'Reset columns', columnsManagementSearchTitle: 'Search columns', columnsManagementNoColumns: 'No columns',
+};
+const GRID_ICONS = {
+  columnMenuIcon: () => <MoreVertical size={16} />, columnMenuSortAscendingIcon: () => <ArrowUp size={16} />, columnMenuSortDescendingIcon: () => <ArrowDown size={16} />,
+  columnMenuHideIcon: () => <EyeOff size={16} />, columnMenuManageColumnsIcon: () => <Columns size={16} />,
+};
+
+// A header cell's menu in the expandable table, the same items as the data grid's column menu
+function HeaderMenu({ title, sortable, hideable, onSort, onHide, onManage }: {
+  title: string; sortable: boolean; hideable: boolean; onSort: (d: Direction) => void; onHide: () => void; onManage: (anchor: HTMLElement) => void;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => setAnchor(null);
+  return (
+    <>
+      <IconButton ref={button} size="small" className="head-menu" aria-label={`Column options for ${title}`} aria-haspopup="menu" aria-expanded={!!anchor}
+        onClick={(e) => { e.stopPropagation(); setAnchor(e.currentTarget); }}>
+        <MoreVertical size={16} />
+      </IconButton>
+      <MuiMenu open={!!anchor} anchorEl={anchor} onClose={close} slotProps={{ paper: MENU_PAPER }}>
+        {sortable && <MenuItem onClick={() => { close(); onSort('asc'); }}><ArrowUp size={16} />Sort ascending</MenuItem>}
+        {sortable && <MenuItem onClick={() => { close(); onSort('desc'); }}><ArrowDown size={16} />Sort descending</MenuItem>}
+        {sortable && <Divider />}
+        {hideable && <MenuItem onClick={() => { close(); onHide(); }}><EyeOff size={16} />Hide column</MenuItem>}
+        <MenuItem onClick={() => { close(); if (button.current) onManage(button.current); }}><Columns size={16} />Manage columns</MenuItem>
+      </MuiMenu>
+    </>
+  );
+}
+
+// The columns panel of the expandable table: a switch per column, Show all, Hide all and Reset columns
+function ColumnsPanel<T>({ anchor, onClose, columns, fixed, hidden, onChange }: {
+  anchor: HTMLElement | null; onClose: () => void; columns: Column<T>[]; fixed: Set<string>; hidden: string[]; onChange: (next: string[]) => void;
+}) {
+  const optional = columns.filter((c) => !isControl(c));
+  const free = optional.filter((c) => !fixed.has(c.key)).map((c) => c.key);
+  return (
+    <MuiPopover open={!!anchor} anchorEl={anchor} onClose={onClose} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      slotProps={{ paper: { sx: { ...MENU_PAPER.sx, p: 1, minWidth: 240 }, role: 'dialog', 'aria-label': 'Manage columns' } as object }}>
+      <MuiStack sx={{ py: 0.5 }}>
+        {optional.map((c) => (
+          <FormControlLabel key={c.key} sx={{ mx: 0, px: 1, minHeight: 40 }} label={titleText(c)}
+            control={<Switch checked={!hidden.includes(c.key)} disabled={fixed.has(c.key)}
+              onChange={(e) => onChange(e.target.checked ? hidden.filter((k) => k !== c.key) : [...hidden, c.key])} />} />
+        ))}
+      </MuiStack>
+      <Divider />
+      <MuiStack direction="row" sx={{ gap: 0.5, pt: 1, flexWrap: 'wrap' }}>
+        <MuiButton size="small" onClick={() => onChange([])}>Show all</MuiButton>
+        <MuiButton size="small" onClick={() => onChange(free)}>Hide all</MuiButton>
+        <MuiButton size="small" onClick={() => onChange([])} sx={{ ml: 'auto' }}>Reset columns</MuiButton>
+      </MuiStack>
+    </MuiPopover>
+  );
+}
+
+const sortTo = <T,>(listing: Listing<T>, field: string, dir: Direction) => {
+  if (field === listing.column && dir === listing.direction) return;
+  listing.toggleSort(field);
+  if (field !== listing.column && dir === 'desc') listing.toggleSort(field);
+};
+
+// A list's table: the data grid in a card with its own
+// rows-per-page footer; on a phone the grid scrolls sideways inside its card.
+export function DataTable<T>({ columns: all, rows, rowKey, onRowClick, listing, label, expanded, minWidth }: {
   columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
   label: string; expanded?: (row: T) => ReactNode | null;
-  /** Width in px below which the table scrolls sideways instead of squeezing its nowrap cells. */
+  /** Width in px below which an expanding table scrolls sideways inside its card. */
   minWidth?: number;
 }) {
+  const [hiddenRaw, setHidden] = useHiddenColumns(label);
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const fixed = fixedKeys(all);
+  const hidden = hiddenRaw.filter((k) => !fixed.has(k));
   const shown = listing ? listing.rows : rows;
   const total = listing ? listing.filtered.length : rows.length;
-  return (
-    <div className="table-wrap">
-      <Table.ScrollContainer minWidth={0} type="native">
-        <Table aria-label={label} highlightOnHover={!!onRowClick} className="table-stack" role="table" w="100%" style={minWidth ? { '--table-min': `${minWidth}px` } as CSSProperties : undefined}>
-          <Table.Thead>
-            <Table.Tr role="row">
+  const column = listing?.column;
+  const direction = listing?.direction;
+  const sortable = all.some((c) => c.key === column && c.sortable);
+  const sortModel = useMemo(() => (sortable && column && direction ? [{ field: column, sort: direction }] : []), [sortable, column, direction]);
+  const page = listing?.page ?? 1;
+  const pageSize = listing?.pageSize ?? 100;  // a table without paging shows every row
+  const pageModel = useMemo(() => ({ page: page - 1, pageSize }), [page, pageSize]);
+  // Rows that open in place: ListingTable's own table, drawn to match the grid card; every other list is the data grid
+  if (expanded) {
+    const columns = all.filter((c) => !hidden.includes(c.key));
+    return (
+    <ListingTable.Provider variant="table">
+      <ListingTable.Container className="table-wrap ox-table">
+        <ListingTable aria-label={label} className="table-stack ox-expand" style={minWidth ? { '--table-min': `${minWidth}px` } as CSSProperties : undefined}>
+          <ListingTable.Head>
+            <ListingTable.Row>
               {columns.map((c) => {
                 const active = listing?.column === c.key;
+                const canSort = !!(c.sortable && listing);
                 return (
-                  <Table.Th key={c.key} role="columnheader" style={{ width: c.width, textAlign: c.align }}
-                    aria-sort={active ? (listing!.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
-                    {c.sortable && listing ? (
-                      <button type="button" className="sort-button" data-active={active || undefined} data-align={c.align}
-                        onClick={() => listing.toggleSort(c.key)}>
-                        {c.title}
-                        {active && (listing.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
-                      </button>
-                    ) : c.title}
-                  </Table.Th>
+                  <ListingTable.Cell key={c.key} style={{ width: c.width }} align={c.align} sortDirection={active ? listing!.direction : false}>
+                    <span className="head-cell" data-align={c.align}>
+                      {canSort ? (
+                        <TableSortLabel className="sort-button" active={active} direction={active ? listing!.direction : 'asc'} onClick={() => listing!.toggleSort(c.key)}>
+                          {c.title}
+                        </TableSortLabel>
+                      ) : c.title}
+                      {!isControl(c) && (
+                        <HeaderMenu title={titleText(c)} sortable={canSort} hideable={!fixed.has(c.key)}
+                          onSort={(d) => listing && sortTo(listing, c.key, d)} onHide={() => setHidden([...hidden, c.key])} onManage={setPanel} />
+                      )}
+                    </span>
+                  </ListingTable.Cell>
                 );
               })}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
+            </ListingTable.Row>
+          </ListingTable.Head>
+          <ListingTable.Body>
             {shown.map((row) => {
               const below = expanded ? expanded(row) : null;  // a row opened in place, below its own
               return (
                 <Fragment key={rowKey(row)}>
-                  <Table.Tr role="row" data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
-                    tabIndex={onRowClick ? 0 : undefined}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  <ListingTable.Row hover={!!onRowClick} clickable={!!onRowClick} data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
+                    tabIndex={onRowClick ? 0 : undefined} onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={onRowClick ? (e) => {
                       if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
                     } : undefined}>
                     {columns.map((c) => (
-                      <Table.Td key={c.key} role="cell" data-label={typeof c.title === 'string' ? c.title : undefined} style={{ textAlign: c.align }} data-align={c.align}>{c.render(row)}</Table.Td>
+                      <ListingTable.Cell key={c.key} data-label={typeof c.title === 'string' ? c.title : undefined} align={c.align} data-align={c.align}>{c.render(row)}</ListingTable.Cell>
                     ))}
-                  </Table.Tr>
-                  {below && <Table.Tr className="row-expanded"><Table.Td colSpan={columns.length}><div id={detailsId(rowKey(row))} role="region" aria-label="Details">{below}</div></Table.Td></Table.Tr>}
+                  </ListingTable.Row>
+                  {below && <ListingTable.Row className="row-expanded"><ListingTable.Cell colSpan={columns.length}><div id={detailsId(rowKey(row))} role="region" aria-label="Details">{below}</div></ListingTable.Cell></ListingTable.Row>}
                 </Fragment>
               );
             })}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+          </ListingTable.Body>
+        </ListingTable>
+      </ListingTable.Container>
       {listing && total > 10 && (
-        <div className="table-foot">
-          <span className="tabular">
-            {(listing.page - 1) * listing.pageSize + 1}–{Math.min(listing.page * listing.pageSize, total)} of {total}
-          </span>
-          <div className="table-pager">
-            <label className="table-rows">
-              <span>Rows</span>
-              <Select size="xs" w={72} aria-label="Rows per page" value={String(listing.pageSize)} data={['10', '25', '50']}
-                comboboxProps={{ width: 72, position: 'top' }} onChange={(v) => v && listing.setPageSize(Number(v))} />
-            </label>
-            {listing.pages > 1 && (
-              <Pagination size="sm" gap={2} total={listing.pages} value={listing.page} onChange={listing.setPage}
-                getControlProps={(control) => ({ 'aria-label': control === 'previous' ? 'Previous page' : control === 'next' ? 'Next page' : undefined })} />
-            )}
-          </div>
-        </div>
+        <TablePagination component="div" className="table-foot" count={total} page={listing.page - 1} rowsPerPage={listing.pageSize}
+          rowsPerPageOptions={[10, 25, 50]} onPageChange={(_, p) => listing.setPage(p + 1)}
+          onRowsPerPageChange={(e) => listing.setPageSize(Number(e.target.value))}
+          labelDisplayedRows={({ from, to, count }) => `${from}–${to} of ${count}`} />
       )}
-    </div>
+      <ColumnsPanel anchor={panel} onClose={() => setPanel(null)} columns={all} fixed={fixed} hidden={hidden} onChange={setHidden} />
+    </ListingTable.Provider>
+    );
+  }
+  const grid: GridColDef[] = all.map((c) => {
+    const pct = typeof c.width === 'string' && c.width.endsWith('%') ? parseFloat(c.width) : undefined;
+    return {
+      field: c.key, headerName: typeof c.title === 'string' ? c.title : '', renderHeader: typeof c.title === 'string' ? undefined : () => c.title,
+      sortable: !!(c.sortable && listing), align: c.align ?? 'left', headerAlign: c.align ?? 'left', disableColumnMenu: isControl(c), hideable: !fixed.has(c.key),
+      ...(typeof c.width === 'number' ? { width: c.width } : { flex: pct ? pct / 10 : 1, minWidth: 140 }),
+      renderCell: (p: GridRenderCellParams) => c.render(p.row as T),
+      valueGetter: () => null,
+    };
+  });
+  const visibility = Object.fromEntries(hidden.map((k) => [k, false]));
+  return (
+    <ListingTable.Provider variant="data-grid">
+      <ListingTable.Container disablePaper className="table-wrap ox-grid">
+        <ListingTable.DataGrid aria-label={label} rows={shown as GridValidRowModel[]} columns={grid} getRowId={(r) => rowKey(r as T)}
+          onRowClick={onRowClick ? (p) => onRowClick(p.row as T) : undefined}
+          onCellKeyDown={onRowClick ? (p, e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onRowClick(p.row as T); } : undefined}
+          getRowHeight={() => 'auto'} getRowSpacing={() => ({ top: 0, bottom: 0 })} columnHeaderHeight={48} autoHeight disableRowSelectionOnClick disableColumnFilter
+          localeText={GRID_TEXT} slots={GRID_ICONS}
+          columnVisibilityModel={visibility}
+          onColumnVisibilityModelChange={(m) => setHidden(Object.entries(m).filter(([, v]) => v === false).map(([k]) => k))}
+          sortingMode="server" sortModel={sortModel}
+          onSortModelChange={(m) => {
+            const f = m[0];
+            if (listing && f?.sort) sortTo(listing, f.field, f.sort);
+          }}
+          paginationMode="server" rowCount={total} hideFooter={!listing || total <= 10} sortingOrder={['asc', 'desc']} pageSizeOptions={[10, 25, 50, 100]}
+          paginationModel={pageModel}
+          onPaginationModelChange={(m) => {
+            if (!listing) return;
+            if (m.pageSize !== listing.pageSize) listing.setPageSize(m.pageSize);
+            else if (m.page + 1 !== listing.page) listing.setPage(m.page + 1);
+          }}
+          slotProps={{ columnMenu: { className: 'grid-col-menu' }, basePopper: { className: 'grid-popper' },
+            columnsManagement: { getTogglableColumns: (cols: GridColDef[]) => cols.filter((c) => !isControl({ key: c.field })).map((c) => c.field) } } as object}
+          sx={{ '& .MuiDataGrid-row': { cursor: onRowClick ? 'pointer' : 'default' }, '& .MuiDataGrid-cell': { py: 1.25, display: 'flex', alignItems: 'center' } }} />
+      </ListingTable.Container>
+    </ListingTable.Provider>
   );
 }
 
 export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The console's one message for the result of an action: a toast, kept in the bell. */
+/** The console's one message for the result of an action: a toast. */
 export const toast = (kind: 'success' | 'error' | 'warning' | 'info', text: string, title?: string) => { notice({ kind, text, title }); };
 
 /** Run an action and say how it went. One that takes more than a moment shows a loading toast that turns into the result. */
 export async function notify<T>(work: Promise<T>, success: string, loadingText = 'Working\u2026'): Promise<T | undefined> {
   let pending: string | undefined;
-  const slow = window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText, quiet: true }); }, 700);
+  const slow = window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText }); }, 700);
   const settle = (o: ToastOptions) => { window.clearTimeout(slow); if (pending) updateToast(pending, o); else notice(o); };
   try {
     const result = await work;
@@ -432,9 +559,10 @@ export function Dialog(props: {
   error?: string; size?: 'sm' | 'md' | 'lg'; footer: ReactNode; children?: ReactNode;
 }) {
   const locked = !!props.busy;
+  const phone = useMediaQuery('(max-width: 599.95px)');  // full screen under the theme's sm breakpoint, as MUI dialogs on phones
   return (
-    <Modal opened={props.opened} onClose={props.onClose} size={props.size ?? 'md'} withCloseButton={!locked}
-      closeOnClickOutside={!locked} closeOnEscape={!locked} trapFocus returnFocus
+    <Modal opened={props.opened} fullScreen={phone} onClose={props.onClose} size={props.size ?? 'md'} withCloseButton={!locked}
+      closeOnClickOutside={!locked} closeOnEscape={!locked}
       title={(
         <span className="dialog-head">
           {props.icon}
@@ -502,16 +630,4 @@ export function FormGrid({ children }: { children: ReactNode }) {
 
 export function Quiet({ text }: { text: string }) {
   return <Text size="sm" c="dimmed" ta="center" py={40}>{text}</Text>;
-}
-
-export function Panel({ title, aside, children, span }: { title: string; aside?: ReactNode; children: ReactNode; span?: number }) {
-  return (
-    <Card style={span ? { gridColumn: `span ${span}` } : undefined} className="panel">
-      <Group justify="space-between" gap="sm" className="panel-head">
-        <Text className="panel-title">{title}</Text>
-        {aside}
-      </Group>
-      {children}
-    </Card>
-  );
 }

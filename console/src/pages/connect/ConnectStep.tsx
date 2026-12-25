@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, SegmentedControl, Stack, Tabs, Text } from '@mantine/core';
+import { Button, Group, SegmentedControl, Stack, Tabs, Text } from '../../ui/kit';
 import { type ReactNode, useState } from 'react';
 import { ApiError, readableSpaces } from '../../api';
 import { Check, ExternalLink, Plus } from '../../icons';
@@ -11,7 +11,7 @@ import { TryIt } from './TryIt';
 
 export interface Issued { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null }
 export interface Made { issued: Issued; access: string }  // the key, and the name of the access it was made with
-export interface Hints { skills: boolean; forSkills: boolean }
+interface Hints { skills: boolean; forSkills: boolean }
 
 const expiry = (seconds: number | null) => (!seconds || seconds > 5 * 365 * 86400 ? 'Does not expire' : stamp(new Date(Date.now() + seconds * 1000).toISOString(), 'local'));
 

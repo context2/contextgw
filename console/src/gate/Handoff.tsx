@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A step these pages do not draw goes on at the stock sign-in page, with the same route and query.
-import { Anchor, Loader, Stack, Text } from '@mantine/core';
+import { Anchor, Loader, Stack, Text } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { identity } from './flow';
 import { handoffUrl } from './logic';

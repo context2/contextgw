@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { MultiSelect, TagsInput } from '@mantine/core';
+import { MultiSelect, TagsInput } from '../ui/kit';
 import type { ReactNode } from 'react';
 import { session, useApi } from '../api';
 
@@ -18,8 +18,8 @@ type Props = {
 export function GroupsInput(props: Props) {
   const { onChange, ...rest } = props;
   if (session.saas()) {
-    return <MultiSelect {...rest} searchable placeholder={props.value.length ? undefined : 'Pick groups'}
+    return <MultiSelect {...rest} placeholder={props.value.length ? undefined : 'Pick groups'}
       nothingFoundMessage="No groups yet. Create one under Groups." onChange={onChange} />;
   }
-  return <TagsInput {...rest} onChange={(v) => onChange(v.map((g) => g.trim()).filter(Boolean))} />;
+  return <TagsInput {...rest} onChange={(v: string[]) => onChange(v.map((g) => g.trim()).filter(Boolean))} />;
 }

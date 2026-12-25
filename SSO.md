@@ -113,7 +113,7 @@ refused until then. Social logins are usually verified.
 | Keycloak | `https://host/realms/<realm>` | Add a mapper that puts realm roles in the **ID token**, claim name `roles` |
 | Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | Define **app roles** on the application and assign them; they arrive in the `roles` claim. Groups past the overage limit are not in the token, so use app roles |
 | Okta | `https://<org>.okta.com/oauth2/default` | Add a claim named `roles` to the ID token on the authorization server, with the person's groups |
-| Asgardeo, WSO2 | `https://api.asgardeo.io/t/<org>/oauth2/token` | Add the roles to the ID token in the application's user attributes |
+| Asgardeo | `https://api.asgardeo.io/t/<org>/oauth2/token` | Add the roles to the ID token in the application's user attributes |
 
 Any provider that publishes `/.well-known/openid-configuration` and puts the person's roles in the ID token or userinfo
 works the same way.

@@ -1,13 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Anchor, Badge, Button, Group, SimpleGrid, Skeleton, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Group, Skeleton, Stack, Text, Tooltip } from '../ui/kit';
 import { Pin, PinOff, Trash } from '../icons';
-import { useState } from 'react';
 import { api, session, useApi, useLive } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, ViewSwitch, notify, relativeTime, useGo, useListing } from '../ui';
-import { Orb } from '../ui/Orb';
-import { Stat, StatRow } from '../ui/Stat';
+import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, notify, relativeTime, useGo, useListing } from '../ui';
+import { StatRow } from '../ui/Stat';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { RowMenu } from '../ui/RowMenu';
+import { NameAvatar } from '../ui/NameAvatar';
+import { DetailsCard } from '../ui/DetailParts';
 import { Permissions } from '../ui/status';
 import { Agent, Agents, memories, usedOf } from './agents/types';
 import { useForget } from './agents/forget';
@@ -28,7 +28,6 @@ function AgentList() {
   const { ask: askForget, dialog } = useForget(view.refresh);
   const open = (agent: string) => go('agents', agent);
 
-  const [layout, setLayout] = useState('cards');
   const data = view.data;
   const agents = data?.agents ?? [];
   const list = useListing(agents, {
@@ -41,10 +40,10 @@ function AgentList() {
 
   const columns: Column<Agent>[] = [
     { key: 'agent', title: 'Agent', sortable: true, width: '20%', render: (a) => (
-      <Group gap={6} wrap="nowrap"><Text size="sm" fw={500}>{a.agent}</Text>{a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}</Group>
+      <Group gap={10} wrap="nowrap"><NameAvatar name={a.agent} kind="agent" size={28} /><Text size="sm" fw={500} truncate>{a.agent}</Text></Group>
     ) },
     { key: 'permissions', title: 'Permissions', width: '24%', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
-    { key: 'requests', title: 'Requests today', sortable: true, align: 'right', width: '12%', render: (a) => <span className="tabular">{a.usage.requests_today?.toLocaleString() ?? '—'}</span> },
+    { key: 'requests', title: 'Requests today', sortable: true, align: 'right', width: '12%', render: (a) => <span className="tabular">{(a.usage.requests_today ?? 0).toLocaleString()}</span> },
     { key: 'memories', title: 'Memories', sortable: true, align: 'right', width: '10%', render: (a) => <span className="tabular">{memories(a)}</span> },
     { key: 'users', title: 'Users', sortable: true, align: 'right', width: '8%', render: (a) => <span className="tabular">{a.owners.length}</span> },
     {
@@ -86,39 +85,11 @@ function AgentList() {
           </Text>
         )}
         <ListShell state={{ loading: !data && !view.error, count: agents.length, filtered: list.filtered.length }}
-          search={list.search} onSearch={list.setSearch} placeholder="Search agents or users"
-          toolbar={<ViewSwitch value={layout} onChange={setLayout} />}
+          search={list.search} onSearch={list.setSearch} placeholder="Search agents or users" card
+          actions={session.can('tokens:issue') ? <Button onClick={() => go('connect')}>Connect an agent</Button> : undefined}
           empty={{ art: 'agents', title: 'No agents yet', description: 'Issue a token to connect one.',
             action: <Button onClick={() => go('connect')}>Connect an agent</Button> }}>
-          {layout === 'table' ? (
-            <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => open(a.agent)} />
-          ) : (
-            <div className="cards">
-              {list.filtered.map((a) => {
-                const q = a.usage.tokens_per_day;
-                return (
-                  <article key={a.agent} className="card beam">
-                    <UnstyledButton className="card-body" onClick={() => open(a.agent)}>
-                      <Group justify="space-between" wrap="nowrap">
-                        <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
-                          <Orb name={a.agent} size={44} />
-                          <Text fw={600} truncate>{a.agent}</Text>
-                          {a.idle && <Badge color="gray" variant="outline">No calls yet</Badge>}
-                        </Group>
-                        {!!q && <Stat label="Tokens today" used={usedOf(a)} cap={q} />}
-                      </Group>
-                      <Permissions value={a.permissions} unknown="Permissions issued elsewhere" />
-                      <div className="card-figures">
-                        {([['Requests today', a.usage.requests_today ?? 0], ['Memories', memories(a)], ['Users', a.owners.length]] as const).map(([label, n]) => (
-                          <div key={label}><b className="card-figure">{n.toLocaleString()}</b><Text size="xs" c="dimmed">{label}</Text></div>
-                        ))}
-                      </div>
-                    </UnstyledButton>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+          <DataTable label="Agents" columns={columns} rows={agents} listing={list} rowKey={(a) => a.agent} onRowClick={(a) => open(a.agent)} />
         </ListShell>
       </div>
 
@@ -146,7 +117,8 @@ function AgentView({ id }: { id: string }) {
   ];
   const [tab, setTab] = useTab(tabs);
   return (
-    <Page title={id} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
+    <Page title={id} jump={false} crumbs={[{ label: 'Agents', to: ['agents'] }, { label: id }]}
+      heading={<span className="detail-title"><NameAvatar name={id} kind="agent" size={36} />{id}</span>}
       description={`${data?.memory_scope === 'user' ? 'Memories are shared per user.' : 'Memories are kept per user it acts for.'}`}
       tabs={<PageTabs id="agent" tabs={tabs} value={tab} onChange={setTab} />}
       actions={agent && total > 0 && (
@@ -158,24 +130,31 @@ function AgentView({ id }: { id: string }) {
         <>
           {tab === 'overview' && (
             <>
-              <Summary items={[
-                { label: 'Requests today', info: 'Calls this agent made today.', value: figure(agent?.usage.requests_today ?? 0) },
-                { label: 'Tokens today', info: 'Text sent to it today.', value: figure(used) },
-                { label: 'Memories', info: 'Memories it holds across users.', value: figure(total) },
-                { label: 'Users', info: 'Users it holds memories for.', value: figure(agent?.owners.length ?? 0) },
-              ]} />
-              <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={32} verticalSpacing={32}>
-                <Section title="Tokens" description="Keys this agent uses to connect.">
-                  <AgentTokens agent={id} onRevoked={view.refresh} />
-                </Section>
-                <Section title="Limits" description="What it may use. No limit by default.">
-                  {agent ? <Limits key={`${agent.agent}-${agent.token_limit}-${agent.rate_limit}`} agent={agent} tokensDefault={data?.tokens_per_day ?? 0}
-                    rateDefault={data?.rate_per_minute ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
-                </Section>
-              </SimpleGrid>
-              <Section title="Last 7 days" description="Its requests each day, and refusals.">
-                <History agent={id} />
-              </Section>
+              <div className="detail-cols">
+                <div className="detail-main">
+                  <Section title="Last 7 days" description="Its requests each day, and refusals.">
+                    <History agent={id} />
+                  </Section>
+                  <Section title="Tokens" description="Keys this agent uses to connect.">
+                    <AgentTokens agent={id} onRevoked={view.refresh} />
+                  </Section>
+                  <Section title="Limits" description="What it may use. No limit by default.">
+                    {agent ? <Limits key={`${agent.agent}-${agent.token_limit}-${agent.rate_limit}`} agent={agent} tokensDefault={data?.tokens_per_day ?? 0}
+                      rateDefault={data?.rate_per_minute ?? 0} used={used} onSaved={view.refresh} /> : <Skeleton height={120} />}
+                  </Section>
+                </div>
+                <div className="detail-side">
+                  <DetailsCard rows={[
+                    ['Requests today', <span key="r" className="tabular">{figure(agent?.usage.requests_today ?? 0)}</span>],
+                    ['Tokens today', <span key="t" className="tabular">{figure(used)}</span>],
+                    ['Daily token limit', agent?.usage.tokens_per_day ? <span key="q" className="tabular">{agent.usage.tokens_per_day.toLocaleString()}</span> : 'No limit'],
+                    ['Memories', <span key="m" className="tabular">{figure(total)}</span>],
+                    ['Users remembered', <span key="u" className="tabular">{figure(agent?.owners.length ?? 0)}</span>],
+                    ['Memory', data?.memory_scope === 'user' ? 'Shared per user' : 'Kept per user'],
+                    ['Permissions', <Permissions key="p" value={agent?.permissions} unknown="Issued elsewhere" />],
+                  ]} />
+                </div>
+              </div>
             </>
           )}
           {tab === 'access' && (

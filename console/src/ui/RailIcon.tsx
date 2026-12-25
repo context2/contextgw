@@ -1,24 +1,27 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The rail's and header's icons: Phosphor, in the fill weight, for pages and sections and the theme toggle.
-import type { Icon } from '@phosphor-icons/react';
+// The rail's and header's icons, in the fill weight, one for each page.
+import type { IconType as Icon } from 'react-icons';
 import {
-  AppWindow, Brain, Buildings, ChartLineUp, ClipboardText, Cpu, Database, Eye, Faders, Folders, Gear, HardDrives, Link, LockKey,
-  Gauge, Lightning, ShieldWarning, MagnifyingGlass, Moon, PlugsConnected, Pulse, Robot, ShieldCheck, SlidersHorizontal, SquaresFour, Storefront, Sun,
-  TreeStructure, User, UserCircle, Users, UsersThree,
-} from '@phosphor-icons/react';
+  PiAppWindowFill as AppWindow, PiBrainFill as Brain, PiBuildingsFill as Buildings, PiChartLineUpFill as ChartLineUp,
+  PiClipboardTextFill as ClipboardText, PiCpuFill as Cpu, PiDatabaseFill as Database, PiGaugeFill as Gauge,
+  PiLightningFill as Lightning, PiShieldWarningFill as ShieldWarning, PiMagnifyingGlassFill as MagnifyingGlass,
+  PiPlugsConnectedFill as PlugsConnected, PiPulseFill as Pulse, PiRobotFill as Robot, PiShieldCheckFill as ShieldCheck,
+  PiSlidersHorizontalFill as SlidersHorizontal, PiSquaresFourFill as SquaresFour, PiStorefrontFill as Storefront,
+  PiTreeStructureFill as TreeStructure, PiUserFill as User, PiUserCircleFill as UserCircle, PiUsersFill as Users,
+  PiUsersThreeFill as UsersThree,
+} from 'react-icons/pi';
 
-// A page or section id to the icon that stands for it
+// A page id to the icon that stands for it
 const ART: Record<string, Icon> = {
   overview: SquaresFour, spaces: Database, skills: Lightning, graph: TreeStructure, connect: PlugsConnected, agents: Robot, search: MagnifyingGlass,
   guardrails: ShieldCheck, 'skill-security': ShieldWarning, limits: Gauge, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
-  marketplace: Storefront, models: Cpu, settings: Gear, account: UserCircle, users: Users, groups: UsersThree, apps: AppWindow, orgs: Buildings, mine: User,
-  memories: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey, 'section-controls': Faders,
-  'section-observe': Eye, 'section-system': HardDrives,
+  marketplace: Storefront, models: Cpu, account: UserCircle, users: Users, groups: UsersThree, apps: AppWindow, orgs: Buildings, mine: User,
+  memories: Brain, intelligence: Brain, runtime: SlidersHorizontal,
 };
 
 export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
-  const Glyph = name === 'moon' ? Moon : name === 'sun' ? Sun : ART[name] ?? SquaresFour;
-  return <Glyph className="rail-icon" size={size} weight="fill" aria-hidden="true" />;
+  const Glyph = ART[name] ?? SquaresFour;
+  return <Glyph className="rail-icon" size={size} aria-hidden="true" />;
 }
 
 // The gradient other drawings in the console (the dependency map) paint their lines with

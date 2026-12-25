@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The password reset screens: the email to send the link to, then the new password, typed twice.
-import { PasswordInput } from '@mantine/core';
+import { PasswordInput } from '../ui/kit';
 import type { Hints } from './FlowRenderer';
 
 export const recoveryHints: Hints = { labels: { username: 'Email' } };

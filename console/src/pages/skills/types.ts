@@ -21,14 +21,14 @@ export interface SkillList {
   skills: SkillSummary[]; limits?: { skills?: Cap; skill_bytes?: Cap }; insights?: Insights;
 }
 
-export interface Source { kind: string; repo?: string; ref?: string; commit?: string; path?: string }
+interface Source { kind: string; repo?: string; ref?: string; commit?: string; path?: string }
 export interface VersionRow {
   version: number; state: VersionState; verdict: Verdict; digest: string; size: number; published_at: string;
   published_by: string; source?: Source | null;
 }
 export interface SkillFileInfo { path: string; size: number; digest: string; type: string; uri: string }
-export interface Review { verdict: Verdict; state: 'done' | 'skipped' | 'failed' }
-export interface Scan {
+interface Review { verdict: Verdict; state: 'done' | 'skipped' | 'failed' }
+interface Scan {
   verdict: Verdict; rules_version: string; scanned_at: string; counts: Partial<Record<Severity, number>>; review?: Review;
 }
 export interface SkillVersion {

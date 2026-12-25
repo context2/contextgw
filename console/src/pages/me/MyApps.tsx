@@ -1,5 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Text } from '@mantine/core';
+import { Button, Group, Text } from '../../ui/kit';
+import { Box } from '@wso2/oxygen-ui';
+import { DetailsList } from '../../ui/FormRows';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { Trash } from '../../icons';
@@ -30,18 +32,17 @@ export default function MyApps() {
       render: (a) => (a.last_used_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso(a.last_used_at), 'local')}</span> : <Text size="sm" c="dimmed">Never used</Text>) },
   ];
   const details = (a: Allowed) => (
-    <dl className="kv" style={{ padding: '12px 0 0' }}>
-      <dt>Allowed</dt>
-      <dd><Grants value={a.scopes} empty="None" /></dd>
-      <dt>Allowed on</dt>
-      <dd className="mono">{stamp(iso(a.granted_at), 'local')}</dd>
-      <dt />
-      <dd><Button variant="outline" color="red" size="compact-sm" leftSection={<Trash size={13} />} onClick={() => revoke(a)}>Remove</Button></dd>
-    </dl>
+    <Box sx={{ pt: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DetailsList label="App details" items={[
+        ['Allowed', <Grants key="g" value={a.scopes} empty="None" />],
+        ['Allowed on', <span key="o" className="mono">{stamp(iso(a.granted_at), 'local')}</span>],
+      ]} />
+      <Group><Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={() => revoke(a)}>Remove app</Button></Group>
+    </Box>
   );
   return (
     <Section title="My apps" description="Apps you let act for you.">
-      {view.data.apps.length === 0 ? <Text size="sm" c="dimmed">You have not allowed any app yet.</Text>
+      {view.data.apps.length === 0 ? <Text size="sm" c="dimmed">No apps act for you yet.</Text>
         : <DataTable label="My apps" columns={columns} rows={view.data.apps} rowKey={(a) => a.id} onRowClick={(a) => toggle(a.id)}
           expanded={(a) => (open.has(a.id) ? details(a) : null)} />}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

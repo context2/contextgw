@@ -1,12 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Card, Group, Select, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Alert, Button, Select, SimpleGrid, Stack, Tabs, Text, Tooltip } from '../ui/kit';
+import { Box, Typography } from '@wso2/oxygen-ui';
+import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { Plus } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PLUGIN_INFO, type PluginInfo } from './pluginInfo';
-import { CodeBlock, ErrorBlock, Facts, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
+import { CodeBlock, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { IdChip } from '../ui/IdChip';
-import { MarketRow } from '../ui/MarketRow';
+import { PluginTile } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { displayName } from '../ui/names';
 import { StatusBadge } from '../ui/status';
@@ -106,12 +108,12 @@ export default function Marketplace({ id }: { id?: string }) {
   const tabs = (
     <Tabs value={showing} onChange={(v) => (v === 'modules' ? go('marketplace', 'modules') : go('marketplace'))}>
       <Tabs.List>
-        <Tabs.Tab value="plugins">Plugins<Text span c="dimmed" size="xs">{view.data ? ` ${plugins.length}` : ''}</Text></Tabs.Tab>
-        <Tabs.Tab value="modules">Modules<Text span c="dimmed" size="xs">{view.data ? ` ${view.data.extras.length}` : ''}</Text></Tabs.Tab>
+        <Tabs.Tab value="plugins">Plugins<Text span c="dimmed" size="xs">{view.data ? `${plugins.length}` : ''}</Text></Tabs.Tab>
+        <Tabs.Tab value="modules">Modules<Text span c="dimmed" size="xs">{view.data ? `${view.data.extras.length}` : ''}</Text></Tabs.Tab>
       </Tabs.List>
     </Tabs>
   );
-  const description = 'What the gateway runs, and the modules that add more.';
+  const description = 'What the gateway runs, and modules that add more.';
 
   if (id && id !== 'modules') {
     const plugin = plugins.find((m) => `${m.kind}/${m.name}` === id);
@@ -146,31 +148,31 @@ export default function Marketplace({ id }: { id?: string }) {
             <Select value={state} onChange={(v) => { if (v) { setState(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />
           </>
         }>
-        <Stack gap={32} mt={12}>
+        <Stack gap={32}>
           {CATEGORIES.map((c) => {
             const found = list.filtered.filter((m) => categoryOf(m.kind) === c.id);
             if (!found.length) return null;
             return (
-              <section key={c.id} aria-label={c.label}>
-                <div className="section-head"><h2>{c.label}</h2></div>
-                <div className="mlist">
+              <Box component="section" key={c.id} aria-labelledby={`cat-${c.id}`}>
+                <Typography id={`cat-${c.id}`} variant="h5" component="h2" sx={{ fontSize: '1.125rem', fontWeight: 600, mb: 2 }}>{c.label}</Typography>
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
                   {found.map((m) => {
                     const open = () => go('marketplace', `${m.kind}/${m.name}`);
                     const x = extraOf(m);
                     const addable = usage(m).action === 'add-guardrail' && (m.installed || !m.extra);
                     const manage = !!x && canInstall && (!x.version || outdated(x) || !!x.blocked || x.uses.length === 0);
                     return (
-                      <MarketRow key={`${m.kind}/${m.name}`} icon={<PluginIcon name={m.name} kind={m.kind} size={44} />}
+                      <PluginTile key={`${m.kind}/${m.name}`} icon={<PluginIcon name={m.name} kind={m.kind} size={44} />}
                         title={displayName(m.name)} id={m.name} badge={kindLabel(m.kind)} description={info(m).summary} onOpen={open}
                         status={<StatusChip active={m.active} installed={m.installed} blocked={!!x?.blocked} />}
                         note={x && <ModuleNote x={x} actions={actions} />}
                         actions={manage && x ? <ModuleButtons x={x} actions={actions} canInstall={canInstall} />
-                          : addable ? <Button variant="default" leftSection={<Plus size={13} />} onClick={() => chain(m, true)}>Add</Button>
+                          : addable ? <Button variant="default" leftSection={<Plus size={14} />} onClick={() => chain(m, true)}>Add</Button>
                             : <Button variant="default" onClick={open}>View</Button>} />
                     );
                   })}
-                </div>
-              </section>
+                </SimpleGrid>
+              </Box>
             );
           })}
         </Stack>
@@ -206,27 +208,29 @@ function PluginPage(props: {
       actions={actions.length ? <>{actions}</> : undefined}>
       {m.active && !m.installed && (
         <Alert color="yellow" variant="light">
-          This gateway is configured to use {displayName(m.name)}, but the {m.extra} module is not installed, so it cannot run.
+          This gateway is set to use {displayName(m.name)}, but the {m.extra} module is not installed, so it cannot run.
         </Alert>
       )}
-      <Card>
-        <Group justify="space-between" mb="lg"><span className="tile-icon"><PluginIcon name={m.name} kind={m.kind} size={64} /></span><StatusChip active={m.active} installed={m.installed} blocked={!!props.extra?.blocked} /></Group>
-        <Facts items={[
-          ['ID', <IdChip key="n" value={m.name} label="plugin ID" />],
-          ['Type', kindLabel(m.kind)],
-          ['Category', categoryLabel(m.kind)],
-          ['Ships with', m.extra ? `${m.extra} module` : 'Core'],
-        ]} />
-        {props.extra && props.canInstall && (
-          <div className="module-row">
+      <Section title="About" description="What it is and where it comes from."
+        actions={<StatusChip active={m.active} installed={m.installed} blocked={!!props.extra?.blocked} />}
+        footer={props.extra && props.canInstall ? (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, width: '100%' }}>
             <ModuleNote x={props.extra} actions={props.actions} />
             <ModuleButtons x={props.extra} actions={props.actions} canInstall={props.canInstall} />
-          </div>
-        )}
-      </Card>
-      <Section title="What it does"><Text size="sm">{about.about}</Text></Section>
-      <Section title="Best for"><Text size="sm">{about.bestFor}</Text></Section>
-      <Section title="How to use it">
+          </Box>
+        ) : undefined}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+          <PluginIcon name={m.name} kind={m.kind} size={56} />
+          <Text size="sm" style={{ flex: 1, minWidth: 0 }}>{about.about || about.summary}</Text>
+        </Box>
+        <SettingGroup title="Details">
+          <SettingRow title="ID" description="How settings name it."><Inline><IdChip value={m.name} label="plugin ID" /></Inline></SettingRow>
+          <SettingRow title="Type" description={categoryLabel(m.kind)}><Inline><Text size="sm">{kindLabel(m.kind)}</Text></Inline></SettingRow>
+          <SettingRow title="Ships with" description="The package that holds it."><Inline><Text size="sm">{m.extra ? `${m.extra} module` : 'Core'}</Text></Inline></SettingRow>
+          <SettingRow title="Best for" description={about.bestFor} />
+        </SettingGroup>
+      </Section>
+      <Section title="How to use it" description="Steps to put it to work.">
         <Stack gap="sm">
           {!usable && (
             <Text size="sm">

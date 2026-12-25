@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Checkbox, Group, Select, SimpleGrid, Skeleton, Stack, Text } from '@mantine/core';
+import { Alert, Button, Checkbox, Group, Select, SimpleGrid, Skeleton, Stack, Text } from '../../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, session } from '../../api';
 import { CodeBlock, Confirm, type ConfirmState, ErrorBlock, Section, notify } from '../../ui';

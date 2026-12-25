@@ -1,11 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Usage as plain figures: the amount used large, its limit quiet beside it, and no bar anywhere.
-import { Badge, Tooltip } from '@mantine/core';
+import { ButtonBase } from '@wso2/oxygen-ui';
+import { Badge, Tooltip } from './kit';
 import type { ReactNode } from 'react';
 import { InfoMark } from '../icons';
 
 // 1,234 stays whole; above that 1.2k, 3.4M, so every figure reads the same way
-export function short(n: number): string {
+function short(n: number): string {
   const abs = Math.abs(n);
   if (abs < 10_000) return n.toLocaleString();
   for (const [size, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']] as const) {
@@ -42,8 +43,8 @@ export function Stat({ label, used, cap, unlimited, extra, hint }: {
         {label}
         <LimitBadge used={used} cap={cap} />
         {hint && (
-          <Tooltip label={hint} multiline maw={260} withArrow events={{ hover: true, focus: true, touch: true }}>
-            <button type="button" className="stat-hint" aria-label={hint}><InfoMark size={14} /></button>
+          <Tooltip label={hint} maw={260}>
+            <ButtonBase disableRipple className="stat-hint" aria-label={hint}><InfoMark size={14} /></ButtonBase>
           </Tooltip>
         )}
       </span>
@@ -63,8 +64,8 @@ export function StatRow({ label, used, cap, unlimited, hint }: {
         {label}
         <LimitBadge used={used} cap={cap} />
         {hint && (
-          <Tooltip label={hint} multiline maw={260} withArrow events={{ hover: true, focus: true, touch: true }}>
-            <button type="button" className="stat-hint" aria-label={hint}><InfoMark size={14} /></button>
+          <Tooltip label={hint} maw={260}>
+            <ButtonBase disableRipple className="stat-hint" aria-label={hint}><InfoMark size={14} /></ButtonBase>
           </Tooltip>
         )}
       </span>

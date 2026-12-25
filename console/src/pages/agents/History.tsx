@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Skeleton } from '@mantine/core';
+import { Skeleton } from '../../ui/kit';
 import { useApi } from '../../api';
 import { ErrorBlock } from '../../ui';
 

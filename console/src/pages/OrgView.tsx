@@ -1,16 +1,19 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One organization: its name, people, agents and plan, and its settings, where it is renamed, suspended or deleted.
-import { Anchor, Badge, Button, Group, Menu, Text, TextInput } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { Anchor, Badge, Button, DirtyActions, Group, Menu, Text, Textarea, TextInput } from '../ui/kit';
+import { Box } from '@wso2/oxygen-ui';
+import { DetailsList, Inline, Row, Rows } from '../ui/FormRows';
+import { type ReactNode, useEffect, useState } from 'react';
 import { api, makeDefault, session, switchTo, useApi } from '../api';
 import { ArrowRight, ChevronDown, ExternalLink, Lock, Pencil, Play, Star, StarFilled, Trash, UserPlus } from '../icons';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, FormGrid, Page, Section, notify, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify, useGo,
 } from '../ui';
 import { IdChip } from '../ui/IdChip';
-import { InviteDialog } from '../ui/InviteDialog';
+import { type Invite, InviteDialog } from '../ui/InviteDialog';
+import { SentInvites } from '../ui/SentInvites';
 import { Loading } from '../ui/Loading';
-import { Orb } from '../ui/Orb';
+import { NameAvatar } from '../ui/NameAvatar';
 import { PlanBadge } from '../ui/PlanBadge';
 import { type Org, ORGS_PATH, ROLE, saveOrg } from '../ui/OrgDialog';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
@@ -30,11 +33,34 @@ interface AgentRow { agent: string; idle?: boolean; usage: { requests_today?: nu
 
 const BILLING: Record<string, string> = { active: 'Active', trialing: 'Trial', past_due: 'Payment due', canceled: 'Canceled', unpaid: 'Unpaid', none: 'No subscription' };
 
+const of = (used?: number, cap?: number) => (used === undefined ? null : cap ? `${used.toLocaleString()} of ${cap.toLocaleString()}` : used.toLocaleString());
+
+// The organization's facts and figures, as rows
+function detailsOf(d: Detail, head?: Member): [string, ReactNode][] {
+  const rows: [string, ReactNode | null][] = [
+    ['Handle', <IdChip key="h" value={d.org_id} label="handle" />],
+    ['Owner', head ? (
+      <Group key="o" gap={8} wrap="nowrap" component="span">
+        <NameAvatar name={head.email ?? head.name ?? head.uid} size={20} />
+        <span>{head.name ?? head.email}</span>
+      </Group>
+    ) : null],
+    ['Spaces', of(d.gauges?.spaces, d.limits?.spaces)],
+    ['Documents', of(d.gauges?.documents, d.limits?.documents)],
+    ['Agent keys', of(d.gauges?.tokens, d.limits?.tokens)],
+    ['Searches today', of(d.today?.searches, d.limits?.searches_per_day)],
+    ['Billing', d.billing?.status && BILLING[d.billing.status]
+      ? `${BILLING[d.billing.status]}${d.billing.cancel_at ? `, ends ${stamp(d.billing.cancel_at, 'local').slice(0, 10)}` : d.billing.renews_at ? `, renews ${stamp(d.billing.renews_at, 'local').slice(0, 10)}` : ''}` : null],
+  ];
+  return rows.filter((r): r is [string, ReactNode] => r[1] !== null && r[1] !== undefined);
+}
+
 export default function OrgView({ id }: { id: string }) {
   const detail = useApi<Detail>(`${ORGS_PATH}/${encodeURIComponent(id)}`);
   const mine = session.saas() && id === session.claims().org;  // only the signed-in organization has its agents and skills listed
   const members = useApi<{ members: Member[] }>(`${ORGS_PATH}/${encodeURIComponent(id)}/members`);
   const agents = useApi<{ agents: AgentRow[] }>(mine ? '/admin/console/agents' : null);
+  const invites = useApi<{ invites: Invite[] }>(session.tenant() || session.can('users:manage') ? '/admin/console/invites' : null);
   const count = (n?: number) => (n === undefined ? null : <Text span size="xs" c="dimmed" ml={8}>{n}</Text>);
   const tabs: TabItem[] = [{ value: 'members', label: <>Members{count(members.data?.members.length)}</> },
     ...(mine ? [{ value: 'agents', label: <>Agents{count(agents.data?.agents.length)}</> }] : []), { value: 'settings', label: 'Settings' }];
@@ -52,6 +78,7 @@ export default function OrgView({ id }: { id: string }) {
   const people = members.data?.members ?? [];
   const head = people.find((m) => m.relation === 'owner');
   const canDelete = !!d && !(d.main && !platform) && !d.declared;
+  const edit = useOrgEdit(d, detail.reload);
 
   const suspend = async () => {
     if (!d) return;
@@ -68,6 +95,9 @@ export default function OrgView({ id }: { id: string }) {
 
   const actions = d && (
     <>
+      {tab === 'settings' && !edit.fixed && (
+        <DirtyActions dirty={edit.dirty || edit.saving} saving={edit.saving} ready={!!edit.name.trim()} onSave={() => void edit.save()} onDiscard={edit.discard} />
+      )}
       {membership && id !== session.claims().org && <Button variant="default" onClick={() => void switchTo(id, d.name)}>Switch to this organization</Button>}
       {owner && session.claims().billing_url && (
         <Button component="a" href={session.claims().billing_url ?? undefined} rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>
@@ -91,31 +121,38 @@ export default function OrgView({ id }: { id: string }) {
     <Page title={d?.name ?? ''} jump={false}
       description={d ? (
         <>
-          {d.description}
-          <span className="org-meta">
-            <PlanBadge name={d.plan?.name ?? 'Standard'} />
+          {d.description && <Box component="span" sx={{ display: 'block' }}>{d.description}</Box>}
+          <Group gap={8} mt={8} component="span">
             <Badge component="span" color={d.status === 'active' ? 'green' : 'yellow'} variant="light">{d.status === 'active' ? 'Active' : 'Suspended'}</Badge>
-            <IdChip value={d.org_id} label="handle" />
-            {head && (
-              <Group gap={6} wrap="nowrap" component="span">
-                <Orb name={head.email ?? head.name ?? head.uid} size={18} />
-                <Text span size="sm" c="dimmed">{head.name ?? head.email}</Text>
-              </Group>
-            )}
-          </span>
+            <PlanBadge name={d.plan?.name ?? 'Standard'} />
+          </Group>
         </>
       ) : undefined}
       crumbs={[{ label: 'Organizations', to: ['orgs'] }, { label: d?.name ?? '' }]}
-      actions={actions || undefined}
-      tabs={<PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />}>
+      actions={actions || undefined}>
       {detail.error ? <ErrorBlock error={detail.error} onRetry={detail.reload} /> : !d ? <Loading /> : (
+        <>
+        <Section title="Details" description="Who owns it and what it holds.">
+          <DetailsList label="Organization details" items={detailsOf(d, head)} />
+        </Section>
+        <div>
+        <PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />
+        <Box sx={{ mt: 3 }}>
         <TabPanel id="org" value={tab}>
-          {tab === 'members' && <Members org={d} list={members} people={people} onInvite={() => setInviting(true)} setConfirm={setConfirm} />}
+          {tab === 'members' && (
+            <>
+              <Members org={d} list={members} people={people} onInvite={() => setInviting(true)} setConfirm={setConfirm} />
+              {(session.tenant() || session.can('users:manage')) && <SentInvites org={d} list={invites} />}
+            </>
+          )}
           {tab === 'agents' && <Agents rows={agents.data?.agents} error={agents.error} reload={agents.reload} />}
-          {tab === 'settings' && <OrgSettings org={d} onSaved={detail.reload} canDelete={canDelete} onDelete={remove} />}
+          {tab === 'settings' && <OrgSettings org={d} edit={edit} canDelete={canDelete} onDelete={remove} />}
         </TabPanel>
+        </Box>
+        </div>
+        </>
       )}
-      {d && <InviteDialog opened={inviting} orgs={[{ value: d.org_id, label: d.name }]} onClose={() => setInviting(false)} onSent={members.reload} />}
+      {d && <InviteDialog opened={inviting} orgs={[{ value: d.org_id, label: d.name }]} onClose={() => setInviting(false)} onSent={() => { members.reload(); invites.reload(); }} />}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
   );
@@ -137,7 +174,7 @@ function Members({ org, list, people, onInvite, setConfirm }: {
     {
       key: 'who', width: '42%', title: 'Person', render: (m) => (
         <Group gap={10} wrap="nowrap">
-          <Orb name={m.email ?? m.name ?? m.uid} size={30} />
+          <NameAvatar name={m.email ?? m.name ?? m.uid} size={30} />
           <div style={{ minWidth: 0 }}><Text size="sm" fw={600}>{m.name ?? m.email}</Text><Text size="xs" c="dimmed">{m.email}</Text></div>
         </Group>
       ),
@@ -185,42 +222,55 @@ function Agents({ rows, error, reload }: { rows?: AgentRow[]; error?: string; re
   );
 }
 
-function OrgSettings({ org, onSaved, canDelete, onDelete }: { org: Detail; onSaved: () => void; canDelete: boolean; onDelete: () => void }) {
-  const go = useGo();
-  const [name, setName] = useState(org.name);
-  const [description, setDescription] = useState(org.description);
+// The organization's name and description as typed, saved from the page header
+function useOrgEdit(org: Detail | undefined, onSaved: () => void) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
+  // oxlint-disable-next-line react/exhaustive-deps
+  useEffect(() => { if (org) { setName(org.name); setDescription(org.description); } }, [org?.org_id, org?.name, org?.description]);
   const save = async () => {
+    if (!org) return;
     setSaving(true);
     if (await saveOrg({ org_id: org.org_id, name, description, parent: org.parent, editing: true })) onSaved();
     setSaving(false);
   };
-  const fixed = org.declared || (org.managed && !session.tenant());
+  const fixed = !org || org.declared || (org.managed && !session.tenant());
+  const dirty = !fixed && !!org && (name !== org.name || description !== org.description);
+  const discard = () => { if (org) { setName(org.name); setDescription(org.description); } };
+  return { name, setName, description, setDescription, saving, save, fixed, dirty, discard };
+}
+
+function OrgSettings({ org, edit, canDelete, onDelete }: { org: Detail; edit: ReturnType<typeof useOrgEdit>; canDelete: boolean; onDelete: () => void }) {
+  const go = useGo();
+  const { name, setName, description, setDescription, fixed } = edit;
   return (
     <>
-      <Section title="Details" description="Its name and description.">
-        <FormGrid>
-          <TextInput label="Name" value={name} maxLength={80} disabled={fixed} onChange={(e) => setName(e.currentTarget.value)} />
-          <TextInput label="Description" value={description} disabled={fixed} onChange={(e) => setDescription(e.currentTarget.value)} />
-        </FormGrid>
-        <Group mt="md"><Button loading={saving} disabled={fixed || !name.trim()} onClick={save}>Save</Button></Group>
+      <Section title="General" description="Its name and description.">
+        <Rows>
+          <Row label="Name" description="Shown to everyone in it." htmlFor="org-name" required>
+            <TextInput id="org-name" required value={name} maxLength={80} disabled={fixed} error={!name.trim() ? 'Enter a name' : undefined}
+              onChange={(e) => setName(e.currentTarget.value)} />
+          </Row>
+          <Row label="Description" description="What this organization is for." htmlFor="org-description">
+            <Textarea id="org-description" minRows={2} value={description} disabled={fixed} onChange={(e) => setDescription(e.currentTarget.value)} />
+          </Row>
+        </Rows>
       </Section>
-      <Section title="Plan">
-        <Group justify="space-between" wrap="wrap" gap="md">
-          <Text size="sm">{org.plan?.name ?? 'Standard'}{org.billing?.status && BILLING[org.billing.status] ? `, ${BILLING[org.billing.status]}` : ''}</Text>
-          {(session.can('org:limits') || session.saas()) && (
-            <Anchor component="button" type="button" size="sm" onClick={() => goToTab(go, 'limits', 'usage')} className="hero-link">
-              See all limits and usage<ArrowRight size={14} />
-            </Anchor>
-          )}
-        </Group>
+      <Section title="Plan" description="What this organization may use.">
+        <Row label={org.plan?.name ?? 'Standard'} description={org.billing?.status && BILLING[org.billing.status] ? BILLING[org.billing.status] : 'Current plan.'}>
+          <Inline>
+            {(session.can('org:limits') || session.saas()) && (
+              <Button variant="default" rightSection={<ArrowRight size={14} />} onClick={() => goToTab(go, 'limits', 'usage')}>See limits and usage</Button>
+            )}
+          </Inline>
+        </Row>
       </Section>
       {canDelete && (
         <Section title="Danger zone" description="This cannot be undone.">
-          <Group justify="space-between" wrap="wrap">
-            <Text size="sm">Delete this organization. It must hold no spaces.</Text>
-            <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={onDelete}>Delete organization</Button>
-          </Group>
+          <Row label="Delete organization" description="It must hold no spaces.">
+            <Inline><Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={onDelete}>Delete organization</Button></Inline>
+          </Row>
         </Section>
       )}
     </>

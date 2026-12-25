@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A small safe renderer for SKILL.md: headings, lists, code and links become elements, and nothing is ever raw HTML.
-import { Anchor, Code, List, Text, Title } from '@mantine/core';
+import { Anchor, Code, List, Text, Title } from '../../ui/kit';
 import type { ReactNode } from 'react';
 import { CodeBlock } from '../../ui';
 

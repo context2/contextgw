@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Group, SegmentedControl, Select, Switch, Text, Tooltip } from '@mantine/core';
+import { ButtonBase } from '@wso2/oxygen-ui';
+import { ActionIcon, Group, SegmentedControl, Select, Switch, Text, Tooltip } from '../../ui/kit';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '../../api';
 import { AlertCircle, Braces, ChevronDown, ChevronRight, Download, FileText, Folder } from '../../icons';
@@ -57,7 +58,7 @@ function Code({ text, line, wrap, marks }: { text: string; line: number; wrap: b
         return (
           <div key={i} className="cl" data-hit={i + 1 === line || undefined} ref={i + 1 === line ? hit : undefined}>
             <span className="cm">
-              {found && <Tooltip label={found.map((f) => f.why).join(' ')} multiline maw={260}><span tabIndex={0} role="img" aria-label={found.map((f) => f.why).join(' ')}><AlertCircle size={13} /></span></Tooltip>}
+              {found && <Tooltip label={found.map((f) => f.why).join(' ')} maw={260}><span tabIndex={0} role="img" aria-label={found.map((f) => f.why).join(' ')}><AlertCircle size={13} /></span></Tooltip>}
             </span>
             <span className="cn" aria-hidden="true">{i + 1}</span><code>{l || ' '}</code>
           </div>
@@ -105,22 +106,22 @@ export function SkillFiles({ data }: { data: SkillDetailData }) {
       const shut = closed.has(k.path);
       return (
         <div key={k.path}>
-          <button type="button" data-nav className="skill-file dir" style={{ paddingLeft: 10 + depth * 14 }} aria-expanded={!shut}
+          <ButtonBase disableRipple data-nav className="skill-file dir" style={{ paddingLeft: 10 + depth * 14 }} aria-expanded={!shut}
             onClick={() => setClosed((c) => { const x = new Set(c); if (!x.delete(k.path)) x.add(k.path); return x; })}>
             {shut ? <ChevronRight size={12} /> : <ChevronDown size={12} />}<Folder size={14} /><span className="mono">{k.name}</span>
-          </button>
+          </ButtonBase>
           {!shut && show(k.kids, depth + 1)}
         </div>
       );
     }
     const flagged = byFile(k.path);
     return (
-      <button key={k.path} type="button" data-nav className="skill-file" aria-current={open === k.path || undefined} style={{ paddingLeft: 26 + depth * 14 }}
+      <ButtonBase disableRipple key={k.path} data-nav className="skill-file" aria-current={open === k.path || undefined} style={{ paddingLeft: 26 + depth * 14 }}
         onClick={() => setOpen(k.path)}>
         {iconOf(k.name)}<span className="mono">{k.name}</span>
         {flagged.length > 0 && <Tooltip label={`${plural(flagged.length).replace('file', 'finding')}`}><span role="img" aria-label={`${flagged.length} findings`} className="skill-flag"><AlertCircle size={13} /></span></Tooltip>}
         <Text size="xs" c="dimmed" component="span">{sizeLabel(k.file.size)}</Text>
-      </button>
+      </ButtonBase>
     );
   });
 
@@ -149,7 +150,7 @@ export function SkillFiles({ data }: { data: SkillDetailData }) {
         <Group gap={10}>
           {version.data && <Text size="sm" c="dimmed">{plural(files.length)}</Text>}
           {rows.length > 1 && (
-            <Select aria-label="Version" w={130} allowDeselect={false} value={String(n)} data={rows.map((r) => ({ value: String(r.version), label: `Version ${r.version}` }))}
+            <Select aria-label="Version" w={130} value={String(n)} data={rows.map((r) => ({ value: String(r.version), label: `Version ${r.version}` }))}
               onChange={(v) => { if (v) { setN(Number(v)); setOpen('SKILL.md'); } }} />
           )}
         </Group>
@@ -162,7 +163,7 @@ export function SkillFiles({ data }: { data: SkillDetailData }) {
           {/* Up and down move between the tree's buttons; each button works on its own too */}
           {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
           <nav className="skill-tree" aria-label="Files" onKeyDown={move}>{show(tree, 0)}</nav>
-          <Select className="skill-select" aria-label="File" allowDeselect={false} value={open} data={files.map((f) => ({ value: f.path, label: f.path }))}
+          <Select className="skill-select" aria-label="File" value={open} data={files.map((f) => ({ value: f.path, label: f.path }))}
             onChange={(v) => v && setOpen(v)} />
           <div className="skill-pane">
             <div className="skill-view-head">

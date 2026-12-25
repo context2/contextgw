@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [react(), consoleBase(loadEnv(mode, '.', 'VITE_').VITE_DEMO === '1')],
   server: { port: 3000, proxy: { '/cx': 'http://localhost:8080' } },
-  // React, Mantine and the rest in separate long-cached chunks, so a Mantine upgrade does not evict React (d3 stays with the Graph page)
+  // React, the UI library and the rest in separate long-cached chunks, so one upgrade does not evict the others (d3 stays with the Graph page)
   build: {
     chunkSizeWarningLimit: 500,
     rolldownOptions: {
@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => ({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
-            { name: 'mantine', test: /node_modules\/@mantine\// },
+            { name: 'ui', test: /node_modules\/@(mui|emotion)\// },
             { name: 'vendor', test: /node_modules\/(?!d3-)/ },
           ],
         },

@@ -1,30 +1,22 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, NumberInput, Stack, Switch, Text, TextInput } from '@mantine/core';
-import { type ReactNode, useState } from 'react';
+import { Badge, Button, Group, NumberInput, Switch, Text, TextInput } from '../../ui/kit';
+import { useState } from 'react';
 import { type GuardrailLayer, type SecuritySettings, api } from '../../api';
-import { notify } from '../../ui';
+import { Section, notify } from '../../ui';
+import { StageTitle } from '../../ui/CheckRows';
+import { useUnsavedWarning } from '../../ui/FormRows';
+import { Inline, SettingGroup, SettingRow } from '../../ui/SettingRow';
 
 type Draft = Omit<SecuritySettings, 'webhook_secret_set' | 'webhook_secret'> & { webhook_on: boolean; webhook_ref: string };
 const SECRET_REF = /^env:[A-Za-z_][A-Za-z0-9_]*$/;
 const ENV_OR_URL = /^(env:[A-Za-z_][A-Za-z0-9_]*|(https?|valkey|redis|rediss):\/\/\S+)$/;
 const hasPassword = (v: string) => /^[a-z]+:\/\/[^/@]*:[^/@]*@/i.test(v);
 
-function FormSection({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="gr-section">
-      <div>
-        <b>{title}</b>
-        {description && <p>{description}</p>}
-      </div>
-      <Stack gap="sm">{children}</Stack>
-    </div>
-  );
-}
-
-export function LayerForm({ layer, settings, onDone }: {
-  layer: GuardrailLayer; settings: SecuritySettings; onDone: (changed: boolean) => void;
+export function LayerForm({ layer, step, settings, onDone }: {
+  layer: GuardrailLayer; step: number; settings: SecuritySettings; onDone: (changed: boolean) => void;
 }) {
-  const [d, setD] = useState<Draft>({ ...settings, webhook_on: settings.webhook_secret_set, webhook_ref: settings.webhook_secret ?? '' });
+  const [start] = useState<Draft>(() => ({ ...settings, webhook_on: settings.webhook_secret_set, webhook_ref: settings.webhook_secret ?? '' }));
+  const [d, setD] = useState<Draft>(start);
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD({ ...d, [key]: value });
@@ -52,57 +44,56 @@ export function LayerForm({ layer, settings, onDone }: {
     setSaving(false);
     if (done !== undefined) onDone(true);
   };
-  const text = (key: keyof Draft, label: string, placeholder: string, description: string) => (
-    <TextInput label={label} placeholder={placeholder} description={description} error={shown(key)} value={String(d[key] ?? '')}
+  const text = (key: keyof Draft, label: string, placeholder: string, description?: string) => (
+    <TextInput aria-label={label} placeholder={placeholder} description={description} error={shown(key)} value={String(d[key] ?? '')}
       onChange={(e) => set(key, e.currentTarget.value as never)} />
   );
 
+  const dirty = JSON.stringify(d) !== JSON.stringify(start);
+  useUnsavedWarning(dirty);
+
   return (
-    <section className="gr-card beam" aria-label={`${layer.title} settings`}>
-      <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <header className="gr-head">
-          <div>
-            <h2>{layer.title}</h2>
-            <p>{layer.description} Changes apply at once and survive restarts.</p>
-          </div>
-        </header>
+    <form onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={`${layer.title} settings`}>
+      <Section title={<StageTitle step={step}>{layer.title}</StageTitle>} description="Changes apply at once and survive restarts."
+        actions={(
+          <Group gap="sm">
+            {dirty && <Text size="sm" c="dimmed" role="status">{tried && !ready ? 'Fix the fields marked in red.' : 'Unsaved changes'}</Text>}
+            <Button variant="default" disabled={saving} onClick={() => onDone(false)}>Cancel</Button>
+            <Button type="submit" loading={saving} disabled={!dirty}>Save</Button>
+          </Group>
+        )}>
+        <SettingGroup>
           {layer.id === 'authorization' && (
-            <>
-              <FormSection title="Space Policy">
-                <Group gap={8}>
-                  <Badge color="gray" variant="light">{d.policy === 'opa' && d.opa_url ? 'Grants, then Open Policy Agent' : 'Grants'}</Badge>
-                  <Text size="xs" c="dimmed">Set before startup in values.yaml and deploy/opa</Text>
-                </Group>
-              </FormSection>
-            </>
+            <SettingRow title="Space policy" description="Set before startup, in values.yaml and deploy/opa.">
+              <Inline><Badge color="gray">{d.policy === 'opa' && d.opa_url ? 'Grants, then Open Policy Agent' : 'Grants'}</Badge></Inline>
+            </SettingRow>
           )}
           {layer.id === 'request' && (
             <>
-              <FormSection title="Limits per Agent">
-                <Group grow align="flex-start">
-                  <NumberInput label="Requests per minute" min={0} description="0 turns it off" value={d.rate_per_minute}
-                    onChange={(v) => set('rate_per_minute', Number(v) || 0)} />
-                  <NumberInput label="Tokens per day" min={0} thousandSeparator description="0 turns it off" value={d.tokens_per_day}
-                    onChange={(v) => set('tokens_per_day', Number(v) || 0)} />
-                </Group>
-                {text('rate_store', 'Shared counter store', 'valkey://cache:6379/0', 'Optional. Valkey or Redis, so replicas share one count')}
-              </FormSection>
-              <FormSection title="Webhook Signatures" description="Accept only signed pushes from sources.">
-                <Switch label="Require signatures" checked={d.webhook_on} onChange={(e) => set('webhook_on', e.currentTarget.checked)} />
-                {d.webhook_on && text('webhook_ref', 'Signing secret', 'env:WEBHOOK_SECRET',
-                  settings.webhook_secret_set && !settings.webhook_secret
-                    ? 'A secret is set. Leave empty to keep it.' : 'The environment variable holding the secret')}
-              </FormSection>
+              <SettingRow title="Requests per minute" description="For each agent. 0 turns it off.">
+                <NumberInput aria-label="Requests per minute" min={0} suffix="a minute" value={d.rate_per_minute}
+                  onChange={(v) => set('rate_per_minute', Number(v) || 0)} />
+              </SettingRow>
+              <SettingRow title="Tokens per day" description="For each agent. 0 turns it off.">
+                <NumberInput aria-label="Tokens per day" min={0} suffix="a day" value={d.tokens_per_day}
+                  onChange={(v) => set('tokens_per_day', Number(v) || 0)} />
+              </SettingRow>
+              <SettingRow title="Shared counter store" description="Optional. Replicas then share one count.">
+                {text('rate_store', 'Shared counter store', 'valkey://cache:6379/0')}
+              </SettingRow>
+              <SettingRow title="Require webhook signatures" description="Accept only signed pushes from sources.">
+                <Inline><Switch aria-label="Require webhook signatures" checked={d.webhook_on} onChange={(e) => set('webhook_on', e.currentTarget.checked)} /></Inline>
+              </SettingRow>
+              {d.webhook_on && (
+                <SettingRow title="Signing secret" description={settings.webhook_secret_set && !settings.webhook_secret
+                  ? 'A secret is set. Leave empty to keep it.' : 'The variable holding the secret.'}>
+                  {text('webhook_ref', 'Signing secret', 'env:WEBHOOK_SECRET')}
+                </SettingRow>
+              )}
             </>
           )}
-        <div className="gr-savebar">
-          <Text size="xs" c="dimmed">Settings for the {layer.title.toLowerCase()} layer</Text>
-          <Group gap={8}>
-            <Button variant="default" disabled={saving} onClick={() => onDone(false)}>Cancel</Button>
-            <Button type="submit" loading={saving}>Save</Button>
-          </Group>
-        </div>
-      </form>
-    </section>
+        </SettingGroup>
+      </Section>
+    </form>
   );
 }

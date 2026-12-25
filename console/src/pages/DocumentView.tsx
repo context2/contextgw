@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Anchor, Button, Card, Group, Spoiler, Text, Tooltip } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Group, Spoiler, Text, Tooltip } from '../ui/kit';
 import { Download, ExternalLink, Trash } from '../icons';
 import { Fragment, type ReactNode, useState } from 'react';
 import { api, download, type DocumentDetail, useApi } from '../api';

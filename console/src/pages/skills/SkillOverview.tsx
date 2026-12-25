@@ -1,6 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Anchor, Badge, Group, Text } from '@mantine/core';
-import { CopyButton, Section, useGo } from '../../ui';
+import { Alert, Anchor, Button, Group, Text, Tooltip } from '../../ui/kit';
+import { Check, Copy } from '../../icons';
+import { useCopy } from '../../ui/copy';
+import { Chips, type DetailRow, DetailsCard, TextChip } from '../../ui/DetailParts';
+import { Section, useGo } from '../../ui';
 import { IdChip } from '../../ui/IdChip';
 import { goToTab } from '../../ui/PageTabs';
 import { stamp } from '../../ui/stamp';
@@ -13,52 +16,63 @@ const sourceText = (s?: { kind: string; repo?: string; ref?: string; path?: stri
 const label = (g: string) => (g === '*' ? 'Everyone' : g);
 
 // The latest version: its instructions beside a compact list of facts
-export function SkillOverview({ data }: { data: SkillDetailData }) {
+export function SkillOverview({ data, findings }: { data: SkillDetailData; findings: number }) {
   const go = useGo();
   const { skill, latest } = data;
   if (!latest) return <Alert color="red" variant="light" title="Blocked">Every version is held back by a security check. Agents receive nothing.</Alert>;
   const h = latest.header;
-  const chips = (list: string[]) => <span className="skill-chips">{list.map((x) => <Badge key={x} component="span" color="gray" variant="light" className="mono">{x}</Badge>)}</span>;
-  const facts: { k: string; v: React.ReactNode }[] = [
-    { k: 'Who may use it', v: (
-      <span className="skill-chips">
-        {skill.read.map((g) => (
-          <Badge key={g} component="button" type="button" color="gray" variant="light" style={{ cursor: 'pointer' }} aria-label={`${label(g)}, open access`}
-            onClick={() => goToTab(go, 'skills', 'access', skill.name)}>{label(g)}</Badge>
-        ))}
-      </span>
-    ) },
-    { k: 'Source', v: sourceText(latest.source) },
-    { k: 'Published by', v: latest.published_by },
-    { k: 'Published', v: <span className="mono">{stamp(latest.published_at, 'local')}</span> },
-    ...(h.license ? [{ k: 'License', v: h.license }] : []),
-    ...(h.compatibility ? [{ k: 'Works with', v: h.compatibility }] : []),
-    ...(h.allowed_tools ? [{ k: 'Allowed tools', v: chips(h.allowed_tools.split(/\s+/).filter(Boolean)) }] : []),
-    { k: 'Digest', v: <IdChip value={latest.digest.slice(0, 19)} label="digest" /> },
+  const kb = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
+  const tabLink = (tab: string, text: string, what: string) => (
+    <Anchor component="button" type="button" size="sm" className="tabular" aria-label={`${text} ${what}, open the ${tab} tab`}
+      onClick={() => goToTab(go, 'skills', tab, skill.name)}>{text}</Anchor>);
+  const prompt = `Use the skill ${skill.name}.`;
+  // Every figure is a row of the details list: no tiles on a detail page
+  const rows: (DetailRow | false)[] = [
+    ['Version', <Group key="v" gap={8} wrap="nowrap" component="span"><span className="mono">v{latest.version}</span><TextChip>Serving</TextChip></Group>],
+    typeof latest.size === 'number' && ['Size', <span key="s" className="tabular">{kb(latest.size)}</span>],
+    ['Files', tabLink('files', String(latest.files?.length ?? 0), 'files')],
+    ['Loads, 7 days', <span key="l" className="tabular">{skill.loads_7d.toLocaleString()}</span>],
+    ['Findings', tabLink('security', String(findings), 'findings')],
+    ['Published', <span key="p" className="mono">{stamp(latest.published_at, 'local')}</span>],
+    ['Published by', latest.published_by],
+    ['Source', sourceText(latest.source)],
+    ['Who may use it', <Chips key="r" values={skill.read.map(label)} />],
+    !!h.license && ['License', h.license],
+    !!h.compatibility && ['Works with', h.compatibility],
+    !!h.allowed_tools && ['Allowed tools', <Chips key="t" mono values={h.allowed_tools.split(/\s+/).filter(Boolean)} />],
+    ['Digest', <IdChip key="d" value={latest.digest.slice(0, 19)} label="digest" />],
   ];
   return (
-    <div className="skill-cols">
-      <div>
-        <Section title="Instructions" description="What the agent reads first." actions={<CopyButton value={latest.instructions} label="Copy" />}>
+    <div className="detail-cols">
+      <div className="detail-main">
+        <Section title="Instructions" description="What the agent reads first."
+          actions={<CopyLabelled value={prompt} />}>
           <Markdown source={latest.instructions} />
         </Section>
       </div>
-      <div>
-        <Section title="Details" description={`Version ${latest.version}, the one agents receive.`}>
-          <dl className="skill-facts">
-            {facts.map((f) => <div key={f.k}><dt>{f.k}</dt><dd>{f.v}</dd></div>)}
-          </dl>
-        </Section>
-        <Section title="Use this skill" description="Agents load it over MCP.">
-          <Group gap="xs" wrap="nowrap" justify="space-between" className="prompt-row">
-            <Text size="sm" className="mono">Use the skill {skill.name}.</Text>
-            <CopyButton value={`Use the skill ${skill.name}.`} label="Copy prompt" />
-          </Group>
-          <Text size="sm" c="dimmed" mt="xs">
-            Ask a connected agent to use {skill.name}.{skill.loads_7d > 0 ? '' : <> No agent has loaded it yet. <Anchor component="button" type="button" size="sm" onClick={() => goConnect(go)}>Connect an agent</Anchor></>}
-          </Text>
-        </Section>
+      <div className="detail-side">
+        <DetailsCard rows={rows} />
+        {skill.loads_7d === 0 && (
+          <Section title="Use this skill" description="Agents load it over MCP.">
+            <Text size="sm" c="dimmed">Ask a connected agent: <span className="mono">{prompt}</span></Text>
+            <Group gap={8}>
+              <Anchor component="button" type="button" size="sm" onClick={() => goConnect(go)}>Connect an agent</Anchor>
+            </Group>
+          </Section>
+        )}
       </div>
     </div>
+  );
+}
+
+// The prompt that loads the skill, copied with one labelled button
+function CopyLabelled({ value }: { value: string }) {
+  const [copied, copy] = useCopy();
+  return (
+    <Tooltip label={value}>
+      <Button variant="default" leftSection={copied ? <Check size={16} /> : <Copy size={16} />} onClick={() => copy(value)}>
+        {copied ? 'Copied' : 'Copy prompt'}
+      </Button>
+    </Tooltip>
   );
 }

@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Badge, Button, Checkbox, Group, NumberInput, Stack, Switch, TagsInput, Text } from '@mantine/core';
+import { ActionIcon, Badge, Button, Checkbox, DirtyActions, Group, NumberInput, SimpleGrid, Stack, Switch, TagsInput, Text } from '../../ui/kit';
+import { CheckList, CheckRow } from '../../ui/CheckRows';
 import { type DragEvent, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, GripVertical, Lock, RotateCcw } from '../../icons';
+import { ChevronDown, ChevronUp, RotateCcw } from '../../icons';
 import { api } from '../../api';
-import { Confirm, type ConfirmState, Page, notify, useGo } from '../../ui';
+import { Confirm, type ConfirmState, Page, Section, notify } from '../../ui';
 import { PluginIcon } from '../../ui/PluginIcon';
 import { ADMIN_ONLY, type CatalogItem, type ChainItem, ORG_PATH, type OrgGuardrails, type Param } from './org';
 
@@ -23,7 +24,6 @@ function problemOf(spec: Param, value: unknown): string | undefined {
 
 // Which checks run on the organization's answers, in what order, and how each is set
 export function OrgChain({ data, onSaved }: { data: OrgGuardrails; onSaved: () => void }) {
-  const go = useGo();
   const [chain, setChain] = useState<ChainItem[]>(data.chain);
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -62,45 +62,58 @@ export function OrgChain({ data, onSaved }: { data: OrgGuardrails; onSaved: () =
     const done = await notify(api<OrgGuardrails>(`${ORG_PATH}/reset`, 'POST', { part: 'chain' }), 'Content chain reset');
     if (done !== undefined) { setChain(done.chain); onSaved(); }
   };
-  const on = chain.filter((c) => c.on).length;
 
   return (
-    <Page title="Content Chain" description="Choose checks for every answer, in order."
+    <Page title="Content chain" description="Choose checks for every answer, in order."
       crumbs={[{ label: 'Guardrails', to: ['guardrails'] }, { label: 'Content chain' }]}
-      actions={edit && data.custom.chain ? (
-        <Button variant="default" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
-          title: 'Reset the content chain?', label: 'Reset', run: reset,
-          body: 'Answers go back to the standard checks.',
-        })}>Reset to defaults</Button>
+      actions={edit ? (
+        <Group gap="sm">
+          {data.custom.chain && (
+            <Button variant="subtle" leftSection={<RotateCcw size={14} />} onClick={() => setConfirm({
+              title: 'Reset the content chain?', label: 'Reset', run: reset,
+              body: 'Answers go back to the standard checks.',
+            })}>Reset to defaults</Button>
+          )}
+          <DirtyActions dirty={dirty} saving={saving} ready={problems.length === 0} onSave={() => void save()} onDiscard={() => setChain(data.chain)}
+            hint={problems.length ? 'Fix the settings marked in red.' : undefined} />
+        </Group>
       ) : undefined}>
       {!edit && <Text size="sm" c="dimmed">{ADMIN_ONLY}</Text>}
-      <form className="gr-card" onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label="Content chain">
-        <header className="gr-head">
-          <div>
-            <h2>Content chain<span>{on}</span></h2>
-            <p>Checks run top to bottom on every answer.</p>
-          </div>
-        </header>
-        <ol className="gr-steps">
-          {chain.map((item, index) => {
-            const about = catalog(item.id);
-            if (!about) return null;
-            return (
-              <li key={item.id} className="gr-step" draggable style={{ opacity: dragging === index ? 0.4 : 1, alignItems: 'flex-start' }}
-                data-over={(over === index && dragging !== null && dragging !== index) || undefined}
-                onDragStart={(e) => (edit ? setDragging(index) : e.preventDefault())} onDragOver={(e) => { e.preventDefault(); setOver(index); }}
-                onDrop={drop(index)} onDragEnd={() => { setDragging(null); setOver(null); }}>
-                {edit && <span className="grip" aria-hidden="true"><GripVertical size={15} /></span>}
-                <span className="gr-n" aria-label={`Step ${index + 1}`}>{index + 1}</span>
-                <PluginIcon name={item.id} size={40} />
-                <div className="gr-step-text">
-                  <Group gap={8}>
-                    <Text size="sm" fw={600}>{about.title}</Text>
-                    {about.locked && <Badge color="gray" variant="light" leftSection={<Lock size={11} />}>Always on</Badge>}
-                  </Group>
-                  <p>{about.description}</p>
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label="Content chain">
+        <Section title="Content chain" description="Checks run top to bottom on every answer.">
+          <CheckList label="Content chain">
+            {chain.map((item, index) => {
+              const about = catalog(item.id);
+              if (!about) return null;
+              return (
+                <CheckRow key={item.id} step={index + 1} icon={<PluginIcon name={item.id} size={36} />} title={about.title} description={about.description} dim={!item.on}
+                  chip={about.locked ? <Badge color="gray">Always on</Badge> : undefined}
+                  rowProps={{
+                    draggable: edit,
+                    style: { opacity: dragging === index ? 0.4 : 1,
+                      boxShadow: over === index && dragging !== null && dragging !== index ? 'inset 0 2px 0 var(--oxygen-palette-primary-main)' : undefined },
+                    onDragStart: (e: DragEvent) => (edit ? setDragging(index) : e.preventDefault()), onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(index); },
+                    onDrop: drop(index), onDragEnd: () => { setDragging(null); setOver(null); },
+                  }}
+                  end={(
+                    <>
+                      {edit && (
+                        <>
+                          <ActionIcon aria-label={`Move ${about.title} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>
+                            <ChevronUp size={16} />
+                          </ActionIcon>
+                          <ActionIcon aria-label={`Move ${about.title} down`} disabled={index === chain.length - 1}
+                            onClick={() => move(index, index + 1)}>
+                            <ChevronDown size={16} />
+                          </ActionIcon>
+                        </>
+                      )}
+                      <Switch checked={item.on} disabled={!edit || about.locked} aria-label={`${about.title} on`}
+                        onChange={(e) => update(index, { ...item, on: e.currentTarget.checked })} />
+                    </>
+                  )}>
                   {item.on && about.params.length > 0 && (
-                    <Stack gap="xs" mt="sm">
+                    <Stack gap="md" mt="sm" maw={480}>
                       {about.params.map((spec) => (
                         <Setting key={spec.key} spec={spec} value={item.params[spec.key]} disabled={!edit}
                           error={problemOf(spec, item.params[spec.key])}
@@ -108,50 +121,15 @@ export function OrgChain({ data, onSaved }: { data: OrgGuardrails; onSaved: () =
                       ))}
                     </Stack>
                   )}
-                </div>
-                <Group gap={4} wrap="nowrap">
-                  {edit && (
-                    <>
-                      <ActionIcon variant="subtle" color="gray" aria-label={`Move ${about.title} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>
-                        <ChevronUp size={15} />
-                      </ActionIcon>
-                      <ActionIcon variant="subtle" color="gray" aria-label={`Move ${about.title} down`} disabled={index === chain.length - 1}
-                        onClick={() => move(index, index + 1)}>
-                        <ChevronDown size={15} />
-                      </ActionIcon>
-                    </>
-                  )}
-                  <Switch checked={item.on} disabled={!edit || about.locked} aria-label={`${about.title} on`}
-                    onChange={(e) => update(index, { ...item, on: e.currentTarget.checked })} />
-                </Group>
-              </li>
-            );
-          })}
-          {data.platform_checks && (
-            <li className="gr-step">
-              <span className="gr-n" aria-hidden="true">+</span>
-              <PluginIcon name="chip" size={40} />
-              <div className="gr-step-text">
-                <Text size="sm" fw={600}>Platform checks</Text>
-                <p>Further checks that always run last.</p>
-              </div>
-              <Badge color="gray" variant="light" leftSection={<Lock size={11} />}>Always on</Badge>
-            </li>
-          )}
-        </ol>
-        {edit && (
-          <div className="gr-savebar" role="status">
-            <Text size="sm" c={problems.length ? 'red' : 'dimmed'}>
-              {problems.length ? 'Fix the settings marked in red.' : dirty ? 'Unsaved changes' : 'All changes saved'}
-            </Text>
-            <Group gap={8}>
-              <Button variant="default" disabled={saving} onClick={() => (dirty ? setChain(data.chain) : go('guardrails'))}>
-                {dirty ? 'Discard' : 'Back'}
-              </Button>
-              <Button type="submit" loading={saving} disabled={!dirty || problems.length > 0}>Save</Button>
-            </Group>
-          </div>
-        )}
+                </CheckRow>
+              );
+            })}
+            {data.platform_checks && (
+              <CheckRow step="+" icon={<PluginIcon name="chip" size={36} />} title="Platform checks" description="Further checks that always run last."
+                end={<Badge color="gray">Always on</Badge>} />
+            )}
+          </CheckList>
+        </Section>
       </form>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
@@ -163,8 +141,7 @@ function Setting({ spec, value, disabled, error, onChange }: {
 }) {
   if (spec.kind === 'number') {
     return (
-      <NumberInput label={spec.label} description={spec.description} min={spec.low ?? undefined} max={spec.high ?? undefined} maw={260}
-        allowDecimal={false} allowNegative={false} thousandSeparator disabled={disabled} error={error}
+      <NumberInput label={spec.label} description={spec.description} min={spec.low ?? undefined} max={spec.high ?? undefined} disabled={disabled} error={error}
         value={typeof value === 'number' ? value : ''} onChange={(v) => onChange(v === '' ? null : Number(v))} />
     );
   }
@@ -172,9 +149,9 @@ function Setting({ spec, value, disabled, error, onChange }: {
   if (spec.kind === 'choices') {
     return (
       <Checkbox.Group label={spec.label} description={spec.description} value={list} error={error} onChange={onChange}>
-        <Group gap="md" mt={6}>
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={8} verticalSpacing={0}>
           {spec.choices.map((c) => <Checkbox key={c} value={c} label={CHOICE_LABELS[c] ?? c} disabled={disabled} />)}
-        </Group>
+        </SimpleGrid>
       </Checkbox.Group>
     );
   }

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The console has a new design: a new layout with a top bar and a sidebar whose pages sit in the groups Resources, Applications, Access control, Configure, Monitor and System.
+- Tables have a menu on each column to sort it or hide it, and a panel to choose the columns shown.
+- Settings pages are rows of a label and its control, and Save and Discard sit in the page header while there are changes.
+- New toasts for the result of an action, at the bottom right, and avatars with a person's or an organization's initials.
+- The Overview shows the Get started slider and four quick links.
+- Empty states have a new animated picture of their own for each kind of list, still when the system asks for less motion.
+- Invitations: the notice under the top bar opens a list of every invitation to accept or decline, an organization's page lists the invitations it sent with Resend and Revoke, and one invite can go to several email addresses at once.
+
+### Removed
+
+- The notification bell; toasts show the result of an action instead.
+- The previous console interface library and its styles.
+
 ## [0.15.3] - 2026-12-24
 
 ### Added
@@ -1144,7 +1159,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `ingest` takes `text/csv` and `text/html` as well as markdown and plain text, so a CSV is indexed row by row with its
   column names instead of as plain text.
-- The identity provider badge names the provider, such as Asgardeo or WSO2 Identity Server, or
+- The identity provider badge names the provider, such as Asgardeo, or
   `identity.provider.name` when set, and marks only agents still live there.
 - The agent side panel matches the others: one-line figures, a quieter Forget all, and forgetting one memory asks
   first.
@@ -1184,7 +1199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The console creates agents at your identity provider as agent identities, not OAuth clients. With the client of
-  a standard OpenID Connect application at WSO2 Identity Platform or Asgardeo under `identity.provider`, Issue token
+  a standard OpenID Connect application at Asgardeo or another provider under `identity.provider`, Issue token
   creates the agent with the IdP's Agents API, signs it in with its agent ID and secret through the application
   (app-native authentication, then the authorization code grant with PKCE), and shows one `GATEWAY_TOKEN`, as the
   default issuer does. The agent secret is never stored. Renew sets a new agent secret, issues a new token and

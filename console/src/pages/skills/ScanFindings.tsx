@@ -1,8 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Badge, Button, Group, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Text, TextInput } from '../../ui/kit';
 import { useState } from 'react';
 import { api } from '../../api';
-import { Lock } from '../../icons';
 import { notify } from '../../ui';
 import { type Finding, skillPath } from './types';
 import { SeverityBadge } from './Verdict';
@@ -32,7 +31,7 @@ function FindingRow({ finding, skill, version, locked, canSuppress, onDone, titl
         </Anchor>
         {finding.source === 'review' && <Badge color="gray" variant="light">Review</Badge>}
         {finding.suppressed && <Badge color="gray" variant="light">Accepted</Badge>}
-        {locked && <Badge color="gray" variant="light" leftSection={<Lock size={11} />}>Locked</Badge>}
+        {locked && <Badge color="gray" variant="light">Locked</Badge>}
       </Group>
       <Text size="sm">{finding.why}</Text>
       {finding.excerpt && <pre>{finding.excerpt}</pre>}

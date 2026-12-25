@@ -3,7 +3,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { session } from './api';
 import { POLL_AFTER, POLL_MS, type Topic, backoff, createHub, parseEvents } from './liveCore';
-import { remember } from './ui/notices';
 
 export type { Topic } from './liveCore';
 type LiveState = 'off' | 'connecting' | 'live' | 'retrying' | 'polling' | 'paused';
@@ -28,11 +27,8 @@ function setState(next: LiveState) {
   state = next;
 }
 
-function received(topic: Topic, org: string | null) {
+function received(topic: Topic) {
   hub.emit(topic);
-  if (topic === 'plan' && org && org === session.claims().org) {
-    remember({ kind: 'info', topic: 'Plan', title: 'Plan updated', text: 'The plan of this organization changed.', page: 'account' });
-  }
 }
 
 function connect() {
@@ -62,7 +58,7 @@ function connect() {
         if (e.event !== 'change' || !e.data) continue;
         try {
           const body = JSON.parse(e.data) as { topic: Topic; org: string | null };
-          received(body.topic, body.org);
+          received(body.topic);
         } catch { /* a line it cannot read is skipped */ }
       }
     }
@@ -109,13 +105,9 @@ function visibility() {
 }
 
 async function reloadClaims() {
-  const before = session.claims().invitations ?? 0;
   if (!(await session.load())) return;
   claimsVersion += 1;
-  window.dispatchEvent(new Event('contextgw:claims'));
-  if ((session.claims().invitations ?? 0) > before) {
-    remember({ kind: 'info', topic: 'Invitations', title: 'New invitation', text: 'You were invited to an organization.', page: 'account' });
-  }
+  window.dispatchEvent(new Event('contextgw:claims'));  // the invitation banner reads them again
 }
 
 /** Open the tab's live connection once the session is loaded; the returned function closes it. */

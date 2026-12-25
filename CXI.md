@@ -19,7 +19,7 @@ Container runtimes do not care which network plugin is installed, because every 
 - **Providers** (context gateways) implement those operations.
 - **Plugins** inside a provider (connectors, parsers, chunkers, embedders, stores, guardrails) implement internal interfaces, so they can be swapped.
 
-Any AI gateway can front a CXI provider without custom integration code. Examples are WSO2 AI Gateway, Kong, Envoy AI Gateway, agentgateway, LiteLLM, or no gateway at all.
+Any AI gateway can front a CXI provider without custom integration code. Examples are Kong, Envoy AI Gateway, agentgateway, LiteLLM, or no gateway at all.
 
 ### 1.1 Design principles
 
@@ -60,7 +60,7 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 
 ```mermaid
 flowchart LR
-    A[Agent] --> G[Any gateway<br/>WSO2, Kong, Envoy, agentgateway, none]
+    A[Agent] --> G[Any gateway<br/>Kong, Envoy, agentgateway, none]
     G -->|CXI over MCP, REST or A2A| P
     subgraph P[CXI provider]
         direction TB
@@ -514,7 +514,6 @@ CXI uses standard MCP and REST, so adopting it in a gateway is configuration, no
 
 | Gateway | How to front a CXI provider |
 |---|---|
-| **WSO2 AI Gateway** | Register the MCP endpoint as an MCP proxy, or import `{rest_base}/openapi.json` as a REST API, and forward the caller's JWT. |
 | **Kong** | Route `{rest_base}` and the MCP endpoint to the provider. The `Authorization` header is forwarded by default. |
 | **Envoy AI Gateway** | Register the MCP endpoint as an MCP backend. |
 | **agentgateway** | Add the MCP endpoint as an MCP target with JWT passthrough. |

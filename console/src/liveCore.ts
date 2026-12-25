@@ -41,7 +41,7 @@ export function topicsFor(path: string): Topic[] {
   return ROUTES.find(([pattern]) => pattern.test(path))?.[1] ?? [];
 }
 
-export interface StreamEvent { id?: string; event?: string; data?: string; retry?: number }
+interface StreamEvent { id?: string; event?: string; data?: string; retry?: number }
 
 /** Split what arrived so far into whole events; the unfinished tail waits for the next chunk. */
 export function parseEvents(buffer: string): { events: StreamEvent[]; rest: string } {

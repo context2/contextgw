@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Demo data for the console with no gateway behind it (VITE_DEMO=1): every call answers from here, and changes last until reload.
-import { demoTenant } from './api';
+import { demoInvitations, demoTenant } from './api';
 import { skillRoutes } from './demoSkills';
 import { demoOrgSpans, demoOrgTraces } from './demoTraces';
 
@@ -308,6 +308,15 @@ const orgView = () => ({
   catalog: ORG_CATALOG, platform_checks: false, updated_at: null,
 });
 
+// Invitations Ada sent, one of them expired; they change until reload
+const SENT_AT = Math.floor(now / 1000);
+const SENT = [
+  { email: 'linus@example.com', org: 'ada-research', role: 'developer', invited_by: 'ada@example.com', created_at: SENT_AT - 2 * 86400, expires_at: SENT_AT + 12 * 86400 },
+  { email: 'hedy@example.com', org: 'ada-labs', role: 'member', invited_by: 'ada@example.com', created_at: SENT_AT - 5 * 3600, expires_at: SENT_AT + 14 * 86400 - 5 * 3600 },
+  { email: 'margaret@example.com', org: 'ada-labs', role: 'developer', invited_by: 'ada@example.com', created_at: SENT_AT - 3 * 86400, expires_at: SENT_AT + 11 * 86400 },
+  { email: 'barbara@example.com', org: 'ada-labs', role: 'admin', invited_by: 'ada@example.com', created_at: SENT_AT - 20 * 86400, expires_at: SENT_AT - 6 * 86400 },
+];
+
 const ROUTES: [string, RegExp, Handler][] = [
   ...skillRoutes,
   ['GET', /^\/admin\/console\/guardrails\/org$/, () => orgView()],
@@ -373,8 +382,8 @@ const ROUTES: [string, RegExp, Handler][] = [
     active: state.chain, templates: [...TEMPLATES, ...state.custom],
     available: GUARDRAILS.map((name) => ({ name, description: ABOUT[name], extra: name === 'presidio-pii' ? 'presidio' : name === 'injection-classifier' ? 'onnx' : null, installed: name !== 'presidio-pii', requires: name === 'safety-classifier' ? ['url', 'model'] : name === 'remote' ? ['url'] : [] })),
     layers: [
-      { id: 'authorization', title: 'Authorization', description: 'What the caller may read and change. Decided per space, then per document.', guardrails: [{ name: 'space-policy', title: 'Space Policy', description: 'Allows or denies each space by its read and write grants.', on: true, always: true, setting: 'policy', settings: { policy: 'grants' } }, { name: 'document-acl', title: 'Document Access Lists', description: "Each document's own read list narrows its space.", on: true, always: true, setting: '', settings: {} }] },
-      { id: 'request', title: 'Request Limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate Limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily Token Quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
+      { id: 'authorization', title: 'Authorization', description: 'What the caller may read and change. Decided per space, then per document.', guardrails: [{ name: 'space-policy', title: 'Space policy', description: 'Allows or denies each space by its read and write grants.', on: true, always: true, setting: 'policy', settings: { policy: 'grants' } }, { name: 'document-acl', title: 'Document access lists', description: "Each document's own read list narrows its space.", on: true, always: true, setting: '', settings: {} }] },
+      { id: 'request', title: 'Request limits', description: 'How much each agent may ask for.', guardrails: [{ name: 'rate-limit', title: 'Rate limit', description: 'Requests per minute per agent.', on: false, always: false, setting: 'rate_per_minute', settings: { rate_per_minute: '0' } }, { name: 'token-quota', title: 'Daily token quota', description: 'Tokens returned per agent per day.', on: false, always: false, setting: 'tokens_per_day', settings: {} }] },
     ],
     settings: { issuer: 'contextgw', audience: 'cx', jwks: '.contextgw/jwks.json', policy: 'grants', opa_url: null, rate_per_minute: 0, tokens_per_day: 0, rate_store: null, webhook_secret: null, webhook_secret_set: false },
   })],
@@ -441,7 +450,22 @@ const ROUTES: [string, RegExp, Handler][] = [
       ['vector', 'Vector Search', 'Sentence-transformers embeddings and a cross-encoder reranker.', false, null],
       ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
     ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
-  ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [{ email: 'linus@example.com', org: 'ada-research', role: 'developer', invited_by: 'ada@example.com', created_at: 1766480000, expires_at: Math.floor(Date.now() / 1000) + 12 * 86400 }] : [] })],
+  ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [...SENT].sort((a, b) => b.created_at - a.created_at) : [] })],
+  ['POST', /^\/admin\/console\/invites$/, (b) => {
+    const email = String(b.email).toLowerCase();
+    const org = String(b.org_id);
+    if (SENT.some((i) => i.email === email && i.org === org && i.expires_at * 1000 > Date.now())) throw new Error('This person has an invite to this organization already.');
+    const at = Math.floor(Date.now() / 1000);
+    const entry = { email, org, role: String(b.role ?? 'member'), invited_by: 'ada@example.com', created_at: at, expires_at: at + 14 * 86400 };
+    SENT.splice(0, SENT.length, ...SENT.filter((i) => !(i.email === email && i.org === org)), entry);
+    return entry;
+  }],
+  ['DELETE', /^\/admin\/console\/invites\/([^?]+)\?org=(.+)$/, (_, m) => {
+    const email = decodeURIComponent(m[1]);
+    const org = decodeURIComponent(m[2]);
+    SENT.splice(0, SENT.length, ...SENT.filter((i) => !(i.email === email && i.org === org)));
+    return { email, org_id: org, revoked: true };
+  }],
   ['GET', /^\/admin\/console\/orgs\/([^/]+)\/members$/, () => ({ members: [
     { uid: 'u_a1', email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin', relation: 'owner', joined_at: '2026-10-02T09:00:00+00:00' },
     { uid: 'u_l2', email: 'linus@example.com', name: 'Linus Perera', role: 'developer', relation: 'member', joined_at: '2026-12-20T10:00:00+00:00' },
@@ -457,9 +481,9 @@ const ROUTES: [string, RegExp, Handler][] = [
       limits: { spaces: 3, documents: 200, tokens: 10, searches_per_day: 200 }, billing: { status: 'active', renews_at: new Date(now + 20 * D).toISOString() }, main: !view && org.parent === null,
       tenant: view ? null : org.org_id, children: [] };
   }],
-  ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? [{ org_id: 'acme-ops', name: 'Acme Ops', tenant: null, tenant_name: null, role: 'member', invited_by: 'grace@acme.example', expires_at: Math.floor(Date.now() / 1000) + 10 * 86400 }] : [] })],
+  ['GET', /^\/console\/invitations$/, () => ({ invitations: demoTenant() ? demoInvitations() : [] })],
   ['GET', /^\/admin\/console\/orgs$/, () => demoTenant() ? TENANT_ORGS() : ({ current: 'root', default: 'root', managed: false, control_plane: null, platform: true, orgs: [
-    { org_id: 'root', name: 'Root', description: '', parent: null, status: 'active', managed: false, declared: true, spaces: 3, children: [], plan: {} },
+    { org_id: 'root', name: 'Root', description: '', parent: null, status: 'active', managed: false, declared: true, spaces: 3, children: [], plan: { id: 'pro', name: 'Ultimate' } },
     { org_id: 'acme', name: 'Acme', description: 'Customer', parent: null, status: 'active', managed: false, declared: false, spaces: 2, children: [], plan: { id: 'pro', name: 'Ultimate' } },
     { org_id: 'globex', name: 'Globex', description: 'Customer', parent: null, status: 'suspended', managed: false, declared: false, spaces: 1, children: [], plan: { id: 'basic', name: 'Standard' } }] })],
   ['POST', /^\/admin\/console\/modules\/(install|update|uninstall)$/, () => ({ restart_required: false, shared: { numpy: 'quality' } })],

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Group } from '@mantine/core';
+import { Group } from '../../ui/kit';
 import { useApi } from '../../api';
 import { EmptyBlock } from '../../ui';
 import { Upgrade, type Usage } from '../../ui/PlanUsage';

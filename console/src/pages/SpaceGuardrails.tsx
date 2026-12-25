@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Badge, Button, Group, Select, Switch, Text, Tooltip } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Select, Switch, Text, Tooltip } from '../ui/kit';
 import { Lock, RotateCcw } from '../icons';
 import { useEffect, useState } from 'react';
 import { api, type Guardrails, type SpaceDetail, useApi, session } from '../api';
@@ -8,6 +8,7 @@ import { displayName } from '../ui/names';
 import { spaceConfig } from './SpaceForm';
 import { PluginIcon } from '../ui/PluginIcon';
 import { Loading } from '../ui/Loading';
+import { SaveActions } from '../ui/DetailParts';
 
 const NONE: string[] = [];
 const LOCKED = ['secrets-redaction'];  // the gateway refuses to turn these off for a space
@@ -53,22 +54,18 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
   };
 
   return (
+    <>
     <Section title="Content guardrails"
       description="Checks on answers from this space."
       actions={
         <Group gap={8} w={{ base: '100%', sm: 'auto' }}>
           <Select placeholder="Apply a template" aria-label="Apply a template to this space" w={{ base: '100%', sm: 200 }} value={null}
             data={ready.map((t) => ({ value: t.id, label: t.title }))} onChange={applyTemplate} />
+          <SaveActions dirty={dirty} saving={saving} onSave={save} onDiscard={() => { setOn(savedOn); setOff(savedOff); }} />
           {changed > 0 && !dirty && (
             <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} onClick={() => { setOn([]); setOff([]); }}>
               Use defaults
             </Button>
-          )}
-          {dirty && (
-            <>
-              <Button variant="subtle" color="gray" disabled={saving} onClick={() => { setOn(savedOn); setOff(savedOff); }}>Discard</Button>
-              <Button loading={saving} onClick={save}>Save</Button>
-            </>
           )}
         </Group>
       }>
@@ -108,5 +105,6 @@ export default function SpaceGuardrails({ space, onSaved }: { space: SpaceDetail
         })}
       </div>
     </Section>
+    </>
   );
 }

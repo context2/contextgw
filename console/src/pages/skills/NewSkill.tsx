@@ -1,5 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Group, Select, Stack, Text, TextInput } from '../../ui/kit';
+import { Box } from '@wso2/oxygen-ui';
+import { FormRow, SaveActions, TextChip } from '../../ui/DetailParts';
 import { type ChangeEvent, useState } from 'react';
 import { api, ApiError } from '../../api';
 import { Upload } from '../../icons';
@@ -112,7 +114,9 @@ export default function NewSkill({ name: existing, latest }: { name?: string; la
     <Page title={existing ? 'New version' : 'New skill'} description={existing ? existing : 'Publish one for your agents.'}
       crumbs={[{ label: 'Skills', to: ['skills'] }, ...(existing ? [{ label: existing, to: ['skills', existing] as [string, string] }] : []),
         { label: existing ? 'New version' : 'New skill' }]}
-      tabs={<PageTabs id="new-skill" tabs={TABS} value={tab} onChange={setTab} />}>
+      tabs={<PageTabs id="new-skill" tabs={TABS} value={tab} onChange={setTab} />}
+      actions={done ? undefined : <SaveActions create dirty={false} saving={busy} onSave={tab === 'git' ? importNow : publish} onDiscard={leave}
+        saveLabel={tab === 'git' ? 'Import' : existing ? 'Publish version' : 'Publish skill'} discardLabel="Cancel" />}>
       {error && <Alert color="red" variant="light" withCloseButton onClose={() => setError('')}>{error}</Alert>}
       {done ? (
         <Section title="Import finished" description="Each skill was scanned before it went live.">
@@ -125,22 +129,40 @@ export default function NewSkill({ name: existing, latest }: { name?: string; la
       ) : (
         <>
           {tab === 'git' ? (
-            <Section title="Repository" description="Every folder with a SKILL.md becomes a skill.">
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Select label="Host" value={git.kind} allowDeselect={false} data={[{ value: 'github', label: 'GitHub' }, { value: 'gitlab', label: 'GitLab' }]}
+            <Section title="Repository" description="Each folder with a SKILL.md becomes a skill.">
+              <FormRow label="Host" description="Where the repository lives.">
+                <Select aria-label="Host" value={git.kind} data={[{ value: 'github', label: 'GitHub' }, { value: 'gitlab', label: 'GitLab' }]}
                   onChange={(v) => v && setGit({ ...git, kind: v })} />
-                <TextInput label="Repository" required placeholder="acme/skills" value={git.repo} error={tried && !git.repo.trim() && 'Enter a repository'}
+              </FormRow>
+              <FormRow label="Repository" description="Owner and name, as acme/skills.">
+                <TextInput aria-label="Repository" required placeholder="acme/skills" value={git.repo} error={tried && !git.repo.trim() && 'Enter a repository'}
                   onChange={(e) => setGit({ ...git, repo: e.currentTarget.value })} />
-                <TextInput label="Branch or tag" value={git.ref} onChange={(e) => setGit({ ...git, ref: e.currentTarget.value })} />
-                <TextInput label="Folder" placeholder="Whole repository" value={git.path} onChange={(e) => setGit({ ...git, path: e.currentTarget.value })} />
-              </SimpleGrid>
+              </FormRow>
+              <FormRow label="Branch or tag" description="The version to read." meta={<TextChip>Default main</TextChip>}>
+                <TextInput aria-label="Branch or tag" value={git.ref} onChange={(e) => setGit({ ...git, ref: e.currentTarget.value })} />
+              </FormRow>
+              <FormRow label="Folder" description="Where the skills live." meta={<TextChip>Optional</TextChip>}>
+                <TextInput aria-label="Folder" placeholder="Whole repository" value={git.path} onChange={(e) => setGit({ ...git, path: e.currentTarget.value })} />
+              </FormRow>
+              {!existing && (
+                <FormRow label="Who may use it" description="Everyone, or named groups and agents.">
+                  <Grants bare label="Read" required error={tried && read.length === 0} value={read} onChange={setRead} placeholder="group:engineering" />
+                </FormRow>
+              )}
             </Section>
           ) : (
             <>
-              <Section title="Name" description={existing ? 'The skill this version joins.' : 'Lowercase letters, numbers and hyphens.'}>
-                <TextInput aria-label="Skill name" required value={name} disabled={!!existing} placeholder="pdf-forms" maw={420}
-                  error={tried && nameProblem} styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
-                  onChange={(e) => { const v = e.currentTarget.value.toLowerCase(); setName(v); setText((t) => withName(t, v || 'my-skill')); }} />
+              <Section title="Details" description={existing ? 'The skill this version joins.' : 'Its name and who may use it.'}>
+                <FormRow label="Name" description="Lowercase letters, numbers and hyphens.">
+                  <TextInput aria-label="Skill name" required value={name} disabled={!!existing} placeholder="pdf-forms" className="mono-input"
+                    error={tried && nameProblem}
+                    onChange={(e) => { const v = e.currentTarget.value.toLowerCase(); setName(v); setText((t) => withName(t, v || 'my-skill')); }} />
+                </FormRow>
+                {!existing && (
+                  <FormRow label="Who may use it" description="Everyone, or named groups and agents.">
+                    <Grants bare label="Read" required error={tried && read.length === 0} value={read} onChange={setRead} placeholder="group:engineering" />
+                  </FormRow>
+                )}
               </Section>
               {tab === 'write' ? (
                 <Section title="Instructions" description="Header, then what the agent should do.">
@@ -148,34 +170,25 @@ export default function NewSkill({ name: existing, latest }: { name?: string; la
                 </Section>
               ) : (
                 <Section title="Files" description="A folder, a zip or one SKILL.md.">
-                  <Stack gap="sm">
+                  <FormRow label="Skill files" description={picked ? `${picked.name}, ${sizeLabel(picked.bytes)}${picked.kind === 'folder' ? `, ${picked.files.length} files` : ''}` : 'Nothing chosen yet.'}>
                     <Group gap={8}>
-                      <Button component="label" variant="default" leftSection={<Upload size={14} />}>
+                      <Button component="label" variant="default" leftSection={<Upload size={16} />}>
                         Choose folder
-                        <input type="file" hidden aria-label="Choose folder" onChange={(e) => void choose(e, true)}
+                        <Box component="input" type="file" hidden aria-label="Choose folder" onChange={(e: ChangeEvent<HTMLInputElement>) => void choose(e, true)}
                           {...{ webkitdirectory: '', directory: '' }} />
                       </Button>
-                      <Button component="label" variant="default" leftSection={<Upload size={14} />}>
+                      <Button component="label" variant="default" leftSection={<Upload size={16} />}>
                         Choose zip or SKILL.md
-                        <input type="file" hidden aria-label="Choose zip or SKILL.md" accept=".zip,.md" onChange={(e) => void choose(e, false)} />
+                        <Box component="input" type="file" hidden aria-label="Choose zip or SKILL.md" {...{ accept: '.zip,.md' }}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => void choose(e, false)} />
                       </Button>
                     </Group>
-                    {picked ? <Text size="sm">{picked.name}, {sizeLabel(picked.bytes)}{picked.kind === 'folder' ? `, ${picked.files.length} files` : ''}</Text>
-                      : <Text size="sm" c={tried ? 'red' : 'dimmed'}>Nothing chosen yet.</Text>}
-                  </Stack>
+                    {tried && !picked && <Text size="sm" c="red">Choose files first.</Text>}
+                  </FormRow>
                 </Section>
               )}
             </>
           )}
-          {!existing && (
-            <Section title="Who may use it" description="Everyone, or named groups, users and agents.">
-              <Grants label="Read" required error={tried && read.length === 0} value={read} onChange={setRead} placeholder="group:engineering" />
-            </Section>
-          )}
-          <Group gap={8}>
-            <Button loading={busy} onClick={tab === 'git' ? importNow : publish}>{tab === 'git' ? 'Import' : existing ? 'Publish version' : 'Publish skill'}</Button>
-            <Button variant="default" disabled={busy} onClick={leave}>Cancel</Button>
-          </Group>
         </>
       )}
     </Page>

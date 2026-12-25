@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A compact multi-choice filter: a button that names what is chosen, opening a checklist.
-import { Anchor, Button, Checkbox, Group, Popover, ScrollArea, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Anchor, Button, Checkbox, Group, Popover, ScrollArea, Stack, Text, TextInput, UnstyledButton } from './kit';
 import { useState } from 'react';
 import { ChevronDown, Search } from '../icons';
 
@@ -16,7 +16,7 @@ export function Filter({ label, options, value, onChange, all }: {
   const text = value.length === 0 ? (all ?? label) : value.length === 1 ? `${label}: ${name(value[0])}` : `${label} (${value.length})`;
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
-    <Popover position="bottom-start" width={240} trapFocus>
+    <Popover position="bottom-start" width={240}>
       <Popover.Target>
         <Button variant="default" fw={400} rightSection={<ChevronDown size={14} />} aria-label={`Filter by ${label}`}
           className="filter-button" data-active={value.length > 0 || undefined}>

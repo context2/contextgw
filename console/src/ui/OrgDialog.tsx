@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Organizations as the gateway lists them, and the one form that creates or edits one: used by the Organizations page and onboarding.
-import { Button, Group, Modal, Select, Stack, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Select, Stack, TextInput } from './kit';
 import { useState } from 'react';
 import { ApiError, api } from '../api';
 import { toast } from '../ui';
@@ -10,7 +10,7 @@ export interface Org {
   managed: boolean; declared: boolean; spaces: number; document_count?: number; children: string[]; plan: { name?: string; id?: string };
   depth?: number; logo_url?: string; billing?: { status?: string; renews_at?: string | null; cancel_at?: string | null };
 }
-export interface OrgLimit { orgs: number | null; used: number }
+interface OrgLimit { orgs: number | null; used: number }
 export interface Orgs {
   orgs: Org[]; tree?: Org[]; current: string | null; default: string; managed: boolean; control_plane: string | null; platform: boolean;
   editable?: boolean; limit?: OrgLimit;
@@ -75,9 +75,8 @@ export function OrgDialog({ draft, onChange, onClose, onSaved, parents, topLevel
           <TextInput label="Handle" description="Lowercase letters, digits, hyphens. Fixed later." value={draft.org_id} disabled={draft.editing}
             onChange={(e) => { setTyped(true); onChange({ ...draft, org_id: e.currentTarget.value }); }}
             error={draft.org_id && !HANDLE.test(draft.org_id) ? 'Not a valid handle' : undefined} />
-          <Select label="Inside" data={parents} value={draft.parent} clearable={topLevel} placeholder="Top level"
-            allowDeselect={topLevel} onChange={(v) => onChange({ ...draft, parent: v })} />
-          <TextInput label="Description" value={draft.description} onChange={(e) => onChange({ ...draft, description: e.currentTarget.value })} />
+          <Select label="Parent organization" data={parents} value={draft.parent} clearable={topLevel} placeholder="Top level" onChange={(v) => onChange({ ...draft, parent: v })} />
+          <TextInput label="Description" description="What it is for. Optional." value={draft.description} onChange={(e) => onChange({ ...draft, description: e.currentTarget.value })} />
           <Group justify="flex-end" gap={8}>
             <Button variant="default" onClick={close}>Cancel</Button>
             <Button loading={saving} disabled={!draft.name.trim() || !HANDLE.test(draft.org_id)} onClick={submit}>{draft.editing ? 'Save' : 'Create'}</Button>

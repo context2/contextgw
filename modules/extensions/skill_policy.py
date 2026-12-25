@@ -99,7 +99,7 @@ def check_version(ctx: Context, org: str, name: str, files, header, previous: di
 
 # Quarantine: a version's state follows its verdict
 
-def _notify(ctx: Context, org: str, name: str) -> None:
+def _reindex_entry(ctx: Context, org: str, name: str) -> None:
     from contextgw.extensions import skills
 
     try:
@@ -137,7 +137,7 @@ def apply_state(ctx: Context, org: str, name: str, n: int, scan: dict, p: Princi
     who = p or Principal("skill-scan", role="admin", org=org)
     ctx._audit(request_id(), who, "console_skills_state", [],
                extra={"org": org, "detail": f"{name} v{n} {was}->{new} ({why})"})
-    _notify(ctx, org, name)
+    _reindex_entry(ctx, org, name)
     return new
 
 

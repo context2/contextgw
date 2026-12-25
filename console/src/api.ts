@@ -7,10 +7,12 @@ import { topicsFor } from './liveCore';
 const CLAIMS = 'contextgw.console.claims';
 
 // A person's own account: whether they own it, how many organizations it has and may have, and whether it has none yet
-export interface Tenant { owner: boolean; onboarded: boolean; limit_orgs: number | null; orgs: number; needs_org: boolean }
+interface Tenant { owner: boolean; onboarded: boolean; limit_orgs: number | null; orgs: number; needs_org: boolean }
 // An organization a person may work in: one they created, or one they joined
 export interface Membership { org_id: string; tenant: string; name: string; relation: 'owner' | 'member'; role: string; joined_at: string | null; plan?: string }
-export interface Invitation { org_id: string; name: string; tenant: string | null; tenant_name: string | null; role: string; invited_by: string | null; expires_at: number }
+// created_at and invited_by_name are optional: shown when the gateway sends them
+export interface Invitation { org_id: string; name: string; tenant: string | null; tenant_name: string | null; role: string; invited_by: string | null; expires_at: number;
+  created_at?: number | null; invited_by_name?: string | null }
 interface Claims {
   sub?: string; email?: string; name?: string; groups?: string[]; roles?: string[]; role?: string; admin?: boolean; permissions?: string[];
   act?: { sub?: string }; jti?: string; org?: string | null; tenant?: Tenant | null; home?: string | null; memberships?: Membership[];
@@ -69,14 +71,42 @@ const DEMO_PERMISSIONS = ['me:view', 'overview:view', 'spaces:view', 'spaces:cre
 
 const PLATFORM_ONLY = ['models:edit', 'runtime:edit', 'modules:manage', 'settings:view', 'guardrails:edit', 'users:view', 'users:manage', 'quality:view', 'events:view'];
 const DEMO_NEW = DEMO_TENANT === 'new';
+// The demo's invitations, one expiring soon and one expired, and the answers given to them this visit
+const DEMO_ANSWERS = 'contextgw.demo.invitations';
+const DAY = 86400;
+export const demoInvitations = (): Invitation[] => {
+  const t = Math.floor(Date.now() / 1000);
+  const answered = demoAnswers();
+  return ([
+    { org_id: 'acme-ops', name: 'Acme Ops', tenant: null, tenant_name: null, role: 'developer', invited_by: 'grace@acme.example', invited_by_name: 'Grace Hopper', created_at: t - 3 * 3600, expires_at: t + 6 * DAY + 3600 },
+    { org_id: 'globex', name: 'Globex', tenant: null, tenant_name: null, role: 'member', invited_by: 'katherine@globex.example', invited_by_name: 'Katherine Johnson', created_at: t - 12 * DAY, expires_at: t + DAY + 9 * 3600 },
+    { org_id: 'initech', name: 'Initech', tenant: null, tenant_name: null, role: 'admin', invited_by: 'alan@initech.example', invited_by_name: 'Alan Turing', created_at: t - 16 * DAY, expires_at: t - 2 * DAY },
+  ] as Invitation[]).filter((i) => !answered[i.org_id]);
+};
+function demoAnswers(): Record<string, 'accept' | 'decline'> {
+  try { return JSON.parse(sessionStorage.getItem(DEMO_ANSWERS) ?? '{}'); } catch { return {}; }
+}
+function demoAnswer(path: string, body: { org_id?: string }) {
+  const verb = path.split('/')[1] as 'accept' | 'decline';
+  const found = demoInvitations().find((i) => i.org_id === body.org_id);
+  if (!found) throw new ApiError('No invite to this organization is waiting for you.', 404, 'not_found');
+  if (verb === 'accept' && found.expires_at * 1000 < Date.now()) throw new ApiError('This invitation expired.', 410, 'expired');
+  try { sessionStorage.setItem(DEMO_ANSWERS, JSON.stringify({ ...demoAnswers(), [found.org_id]: verb })); } catch { /* storage may be blocked */ }
+}
+const demoJoined = (): Membership[] => {
+  const answered = demoAnswers();
+  return [['acme-ops', 'Acme Ops', 'developer'], ['globex', 'Globex', 'member']].filter(([id]) => answered[id] === 'accept')
+    .map(([org_id, name, role]) => ({ org_id, tenant: '', name, relation: 'member' as const, role, joined_at: new Date().toISOString(), plan: 'Standard' }));
+};
 const demoClaims = (): Claims => (DEMO_TENANT ? {
   sub: 'ada@example.com', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin', jti: 'demo-session', admin: true, org: DEMO_NEW ? null : 'ada-labs',
   tenant: { owner: true, onboarded: !DEMO_NEW, limit_orgs: 3, orgs: DEMO_NEW ? 0 : 2, needs_org: DEMO_NEW },
-  home: DEMO_NEW ? null : 'ada-labs', default_org: DEMO_NEW ? null : (sessionStorage.getItem('contextgw.demo.default') ?? 'ada-labs'), invitations: 1, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
+  home: DEMO_NEW ? null : 'ada-labs', default_org: DEMO_NEW ? null : (sessionStorage.getItem('contextgw.demo.default') ?? 'ada-labs'), invitations: demoInvitations().length, billing_url: 'https://control.example.com/account?org=main%3Aada-labs',
   memberships: DEMO_NEW ? [] : [
     { org_id: 'ada-labs', tenant: '', name: 'Ada Labs', relation: 'owner', role: 'admin', joined_at: null, plan: 'Basic' },
     { org_id: 'ada-research', tenant: '', name: 'Research', relation: 'owner', role: 'admin', joined_at: null, plan: 'Standard' },
-    { org_id: 'acme-ops', tenant: '', name: 'Acme Ops', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00', plan: 'Ultimate' },
+    { org_id: 'northwind', tenant: '', name: 'Northwind', relation: 'member', role: 'developer', joined_at: '2026-12-20T10:00:00+00:00', plan: 'Ultimate' },
+    ...demoJoined(),
   ],
   permissions: DEMO_PERMISSIONS.filter((x) => !PLATFORM_ONLY.includes(x)),
 } : { sub: 'admin', role: 'admin', jti: 'demo-session', admin: true, permissions: DEMO_PERMISSIONS });
@@ -140,6 +170,7 @@ export async function readableSpaces(token: string): Promise<number> {
 
 /** The signed-in person's own console calls, outside /cx/v1/admin: onboarding, invitations and switching. */
 export async function consoleCall<T>(path: string, body: unknown): Promise<T> {
+  if (DEMO && path.startsWith('invitations/')) demoAnswer(path, body as { org_id?: string });
   if (DEMO) return (path === 'switch' ? { ...(body as object), role: 'admin' } : body) as T;
   const res = await reach(`/cx/v1/console/${path}`, { method: 'POST', headers: { ...MARKER, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));

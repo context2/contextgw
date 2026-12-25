@@ -1,12 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Picks the person an agent acts for, from the organization's people; a plain field when that list is out of reach.
-import { Loader, Select, type SelectProps, TextInput } from '@mantine/core';
+import { Loader, Select, type SelectProps, TextInput } from './kit';
 import { useMemo } from 'react';
-import { Orb } from './Orb';
+import { NameAvatar } from './NameAvatar';
 import { useChoices } from './principals';
 
 const NONE = '__none__';
-const BELOW = ['label', 'input', 'description', 'error'] as const;
 
 interface Props {
   label?: string; value: string; onChange: (user: string) => void; description?: string; error?: string; placeholder?: string;
@@ -19,7 +18,7 @@ export function UserPicker({ label = 'Acts for user', value, onChange, descripti
 
   // No list to pick from: the person's identifier is typed, as before
   if (choices === null) {
-    return <TextInput label={label} inputWrapperOrder={[...BELOW]} placeholder={placeholder} value={value} description={description} error={error}
+    return <TextInput label={label} placeholder={placeholder} value={value} description={description} error={error}
       onChange={(e) => onChange(e.currentTarget.value.trim())} />;
   }
   const known = people.some((p) => p.id === value);
@@ -31,19 +30,19 @@ export function UserPicker({ label = 'Acts for user', value, onChange, descripti
     if (!p) return <span>{option.label}</span>;
     return (
       <span className="person-opt">
-        <Orb name={p.id} size={22} />
+        <NameAvatar name={p.id} size={22} />
         <span><b>{p.name}</b>{p.email && <small>{p.email}</small>}</span>
       </span>
     );
   };
   return (
-    <Select label={label} inputWrapperOrder={[...BELOW]} description={description} error={error} searchable allowDeselect={false}
-      disabled={choices === undefined} value={value || NONE} data={data} renderOption={render} nothingFoundMessage="No people found"
-      leftSection={current ? <Orb name={current.id} size={18} /> : undefined}
+    <Select label={label} description={description} error={error}
+      disabled={choices === undefined} value={value || NONE} data={data} renderOption={render}
+      leftSection={current ? <NameAvatar name={current.id} size={18} /> : undefined}
       rightSection={choices === undefined ? <Loader size={14} aria-label="Loading people" /> : undefined}
       filter={({ options, search }) => {
         const q = search.trim().toLowerCase();
-        return options.filter((o) => 'value' in o && (!q || `${o.label} ${byId.get(o.value)?.email ?? ''}`.toLowerCase().includes(q)));
+        return options.filter((o: { value: string; label: string }) => 'value' in o && (!q || `${o.label} ${byId.get(o.value)?.email ?? ''}`.toLowerCase().includes(q)));
       }}
       onChange={(v) => onChange(!v || v === NONE ? '' : v)} />
   );

@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Menu, Select, SimpleGrid, Skeleton, Stack, Text, Tooltip,
-} from '@mantine/core';
+  ActionIcon, Alert, Badge, Button, Group, Select, Skeleton, Stack, Text, Tooltip,
+} from '../ui/kit';
 import {
-  Camera, ChevronDown, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash, Upload,
+  Braces, Camera, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash, Upload,
 } from '../icons';
 import SpaceGuardrails from './SpaceGuardrails';
 import { type ReactNode, useState } from 'react';
@@ -12,7 +12,8 @@ import {
   type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Page,
   Section, TimeAgo, notify, useGo, useListing,
 } from '../ui';
-import { EntityHeader } from '../ui/Entity';
+import { ConfigDrawer } from '../ui/Entity';
+import { DetailsCard, OverflowMenu } from '../ui/DetailParts';
 import { IdChip } from '../ui/IdChip';
 import { RowMenu } from '../ui/RowMenu';
 import { StatusBadge } from '../ui/status';
@@ -49,50 +50,41 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
   const status = !space ? null : (space.last_sync?.failed_connectors?.length ?? 0) > missing
     ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : missing ? <StatusBadge tone="warning">{session.saas() ? 'Not available yet' : 'Needs a module'}</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
-  const count = (n?: number) => (n !== undefined ? ` ${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
+  const count = (n?: number) => (n !== undefined ? `${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
   const name = space?.name ?? (view.error ? id : '');
   const tabs: TabItem[] = [
     { value: 'documents', label: <>Documents<Text span c="dimmed" size="xs">{count(space?.documents.length)}</Text></> },
     { value: 'files', label: 'Files' },
     { value: 'sources', label: <>Connectors<Text span c="dimmed" size="xs">{count(space?.sources.filter((s) => s.type !== 'upload').length)}</Text></> },
-    { value: 'guardrails', label: <>Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? ` ${space.guardrails.length}` : '' : count()}</Text></> },
+    { value: 'guardrails', label: <>Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? `${space.guardrails.length}` : '' : count()}</Text></> },
     { value: 'versions', label: <>Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></> },
     { value: 'people', label: 'People' },
     { value: 'access', label: 'Access' },
   ];
   const [tab, setTab] = useTab(tabs, opened);
+  const [configOpen, setConfigOpen] = useState(false);
   return (
-    <Page title={name}
+    <Page title={name} jump={false}
+      heading={name ? <span className="detail-title">{name}{status}</span> : undefined}
       crumbs={[{ label: 'Spaces', to: ['spaces'] }, { label: name }]}
-      description={space?.description || undefined}
+      description={space ? space.description || 'No description yet.' : undefined}
       tabs={<PageTabs id="space" tabs={tabs} value={tab} onChange={setTab} />}
       actions={
         <>
-          <Button.Group>
-            <Button variant="default" leftSection={<RefreshCw size={14} />} disabled={!space || busy}
-              onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background')}>
-              Sync
-            </Button>
-            <Menu width={232} position="bottom-end">
-              <Menu.Target>
-                <Button variant="default" px={8} disabled={!space || busy} aria-label="More sync options">
-                  <ChevronDown size={14} />
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item leftSection={<RefreshCw size={14} />}
-                  onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id, force: true }), 'Re-indexing in the background')}>
-                  Re-index all documents
-                </Menu.Item>
-                <Menu.Item leftSection={<Camera size={14} />}
-                  onClick={() => act(`/admin/spaces/${encodeURIComponent(id)}/snapshot`, 'Saved a snapshot')}>
-                  Save snapshot
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </Button.Group>
+          <Button variant="default" leftSection={<RefreshCw size={14} />} disabled={!space || busy}
+            onClick={() => notify(api('/admin/console/sync', 'POST', { space_id: id }), 'Syncing in the background')}>
+            Sync
+          </Button>
           <Button leftSection={<Pencil size={14} />} disabled={!space} onClick={() => go('spaces', `edit:${id}`)}>Edit</Button>
+          {space && (
+            <OverflowMenu label="More space actions" actions={[
+              { key: 'reindex', label: 'Re-index all documents', icon: <RefreshCw size={16} />,
+                onClick: () => void notify(api('/admin/console/sync', 'POST', { space_id: id, force: true }), 'Re-indexing in the background') },
+              { key: 'snapshot', label: 'Save snapshot', icon: <Camera size={16} />, onClick: () => void act(`/admin/spaces/${encodeURIComponent(id)}/snapshot`, 'Saved a snapshot') },
+              { key: 'config', label: 'View configuration', icon: <Braces size={16} />, onClick: () => setConfigOpen(true) },
+            ]} />
+          )}
         </>
       }>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
@@ -102,7 +94,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
           {syncing && <Alert color="gray" variant="light">First sync running. Documents appear soon.</Alert>}
           {space.pinned && (
             <Alert color="yellow" variant="light">
-              Pinned to {space.active} after a rollback, so syncs leave it alone. Resume syncs from Versions.
+              Pinned to {space.active} after a rollback, so syncs pause. Resume them from Versions.
             </Alert>
           )}
           {Object.keys(space.last_sync?.not_installed ?? {}).length > 0 && (
@@ -112,16 +104,18 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
             }} />
           )}
           {tab === 'documents' && (
-            <EntityHeader status={status} config={spaceConfig(space)} configTitle={`${space.name} configuration`} facts={[
-              ['Space ID', <IdChip key="id" value={space.space_id} label="space ID" />],
-              ['Documents', space.documents.length.toLocaleString()],
-              ['Passages', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
-              [space.pinned ? 'Serving (pinned)' : 'Serving', <span key="v" className="mono">{space.active ?? '—'}</span>],
-              ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
-              ['Managed by', space.managed === 'console' ? 'Console' : session.saas() ? 'Gateway' : 'values.yaml'],
-            ]} />
+            <>
+                <DetailsCard columns rows={[
+                  ['Space ID', <IdChip key="id" value={space.space_id} label="space ID" />],
+                  ['Documents', space.documents.length.toLocaleString()],
+                  ['Passages', space.documents.reduce((n, d) => n + d.chunks, 0).toLocaleString()],
+                  [space.pinned ? 'Serving (pinned)' : 'Serving', <span key="v" className="mono">{space.active ?? '\u2014'}</span>],
+                  ['Last sync', <TimeAgo key="sync" iso={space.last_sync?.synced_at} />],
+                  ['Managed by', space.managed === 'console' ? 'Console' : session.saas() ? 'Gateway' : 'Server settings'],
+                ]} />
+                <Documents space={space} onFiles={() => setTab('files')} />
+            </>
           )}
-          {tab === 'documents' && <Documents space={space} onFiles={() => setTab('files')} />}
           {tab === 'files' && <SpaceFiles space={space} onConnect={connectUploads} />}
           {tab === 'sources' && <Sources space={space} onChange={view.refresh} onReset={reset} />}
           {tab === 'guardrails' && <SpaceGuardrails space={space} onSaved={view.refresh} />}
@@ -133,6 +127,7 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
                 if (await notify(api(`/admin/console/spaces/${encodeURIComponent(id)}`, 'DELETE'), `Deleted ${space.name}`)) go('spaces');
               }} />
           )}
+          <ConfigDrawer title={`${space.name} configuration`} value={spaceConfig(space)} visible={configOpen} onClose={() => setConfigOpen(false)} />
         </>
       )}
     </Page>
@@ -177,11 +172,12 @@ function Documents({ space, onFiles }: { space: SpaceDetail; onFiles: () => void
   ];
   return (
     <ListShell state={{ loading: false, count: space.documents.length, filtered: list.filtered.length }}
-      search={list.search} onSearch={list.setSearch} placeholder="Search documents"
+      search={list.search} onSearch={list.setSearch} placeholder="Search documents" card
+      actions={<Button variant="default" leftSection={<Upload size={14} />} onClick={onFiles}>Upload</Button>}
       empty={{ art: 'documents', title: 'No documents yet', description: 'Upload files or add connectors.',
         action: <Button leftSection={<Upload size={14} />} onClick={onFiles}>Upload files</Button> }}
       toolbar={sources.length > 1 && (
-        <Select value={source} onChange={(v) => v && setSource(v)} aria-label="Source" w={180}
+        <Select value={source} onChange={(v) => v && setSource(v)} aria-label="Source" w={170} size="dense" className="grid-select"
           data={[{ value: 'all', label: 'All sources' }, ...sources.map((s) => ({ value: s, label: s }))]} />
       )}>
       <DataTable label="Documents" columns={columns} rows={chosen} listing={list} rowKey={(d) => d.document_id} onRowClick={open} />
@@ -197,6 +193,23 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
     onChange();
   };
   const list = [...space.versions].sort((a, b) => b.created.localeCompare(a.created));
+  type V = (typeof list)[number];
+  const rollback = (v: V) => setConfirm({
+    title: `Roll back to ${v.version}?`, label: 'Roll back',
+    body: 'Agents get this version at once. Syncs pause until you resume them.',
+    run: () => act(`rollback?to=${v.version}`, `Serving ${v.version}; syncs paused`),
+  });
+  const columns: Column<V>[] = [
+    { key: 'version', width: '22%', title: 'Version', render: (v) => (
+      <Group gap={8} wrap="nowrap"><span className="mono">{v.version}</span>{v.version === space.active && <Badge color="gray">Serving</Badge>}</Group>
+    ) },
+    { key: 'label', width: '22%', title: 'Label', render: (v) => (v.label ? <Text size="sm">{v.label}</Text> : <Text size="sm" c="dimmed">None</Text>) },
+    { key: 'documents', width: '16%', align: 'right', title: 'Documents', render: (v) => <span className="tabular">{v.documents.toLocaleString()}</span> },
+    { key: 'created', width: '24%', title: 'Created', render: (v) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={v.created} /></Text> },
+    { key: 'actions', width: '16%', align: 'right', title: <span className="sr-only">Actions</span>, render: (v) => (v.version === space.active ? null : (
+      <RowMenu label={v.version} actions={[{ key: 'rollback', label: 'Roll back', icon: <RotateCcw size={16} />, onClick: () => rollback(v) }]} />
+    )) },
+  ];
   return (
     <Section title="Versions"
       description="Past copies of this space."
@@ -205,33 +218,7 @@ function Versions({ space, onChange }: { space: SpaceDetail; onChange: () => voi
         <EmptyBlock art="versions" title="No versions yet" description="The next sync makes one."
           action={<Button variant="default" onClick={async () => { await notify(api('/admin/console/sync', 'POST', { space_id: space.space_id }), 'Syncing in the background'); onChange(); }}>Sync now</Button>} />
       ) : (
-        <div className="table-wrap">
-          {list.map((v) => {
-            const serving = v.version === space.active;
-            return (
-              <Group key={v.version} px="md" py={12} gap="md" wrap="nowrap" className="row-divided">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <Group gap={8}>
-                    <Text size="sm" fw={500} className="mono">{v.version}</Text>
-                    {v.label && <Badge color="gray">{v.label}</Badge>}
-                    {serving && <StatusBadge tone="success">Serving</StatusBadge>}
-                  </Group>
-                  <Text size="xs" c="dimmed">{v.documents} documents, <TimeAgo iso={v.created} action="created" /></Text>
-                </div>
-                {!serving && (
-                  <Button variant="default" leftSection={<RotateCcw size={13} />}
-                    onClick={() => setConfirm({
-                      title: `Roll back to ${v.version}?`, label: 'Roll back',
-                      body: 'Agents get this version at once. Syncs pause until you resume them.',
-                      run: () => act(`rollback?to=${v.version}`, `Serving ${v.version}; syncs paused`),
-                    })}>
-                    Roll back
-                  </Button>
-                )}
-              </Group>
-            );
-          })}
-        </div>
+        <DataTable label="Versions" columns={columns} rows={list} rowKey={(v) => v.version} />
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Section>
@@ -342,36 +329,42 @@ function Access({ space, onEdit, onDelete, onReset }: {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const original = space.managed === 'config';
   const size = space.chunk_effective.size;
+  type Rule = { key: string; what: string; who: ReactNode; means: string };
+  const rules: Rule[] = [
+    { key: 'read', what: 'Read', who: <Grants value={space.read} />, means: 'Search and read. Documents can narrow it.' },
+    { key: 'write', what: 'Write', who: <Grants value={space.write} empty="No one (sync only)" />, means: 'Upload, change and delete documents.' },
+  ];
+  const columns: Column<Rule>[] = [
+    { key: 'what', width: '16%', title: 'Permission', render: (r) => <Text size="sm" fw={500}>{r.what}</Text> },
+    { key: 'who', width: '42%', title: 'Who', render: (r) => r.who },
+    { key: 'means', width: '42%', title: 'Allows', render: (r) => <Text size="sm" c="dimmed">{r.means}</Text> },
+  ];
   return (
     <Stack gap={32}>
-      <Section title="Access and indexing"
+      <Section title="Access"
         description={original && space.overridden ? 'Changed here. You can reset it.' : 'Changes apply at once.'}
         actions={
           <Group gap={8}>
             {space.overridden && (
-              <Button variant="default" leftSection={<RotateCcw size={13} />} onClick={() => setConfirm({
+              <Button variant="default" leftSection={<RotateCcw size={14} />} onClick={() => setConfirm({
                 title: 'Reset to the original setup?', label: 'Reset', run: onReset,
                 body: 'Access, chunking and sources return to how this space started, then it syncs.',
               })}>
                 Reset
               </Button>
             )}
-            <Button variant="default" leftSection={<Pencil size={13} />} onClick={onEdit}>Edit</Button>
+            <Button variant="default" leftSection={<Pencil size={14} />} onClick={onEdit}>Edit</Button>
           </Group>
         }>
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xl">
-          <Fact title="Read" hint="Documents can narrow this"><Grants value={space.read} /></Fact>
-          <Fact title="Write" hint="Ingest and delete"><Grants value={space.write} empty="No one (sync only)" /></Fact>
-          <Fact title="Chunking" hint="How documents are split">
-            <Text size="sm">
-              {CHUNKERS.find((c) => c.value === space.chunker)?.label ?? space.chunker}
-              {size != null && <Text span c="dimmed" size="sm">{`, ${size.toLocaleString()} chars with ${(space.chunk_effective.overlap ?? 0).toLocaleString()} overlap`}</Text>}
-            </Text>
-          </Fact>
-        </SimpleGrid>
+        <DataTable label="Access" columns={columns} rows={rules} rowKey={(r) => r.key} />
       </Section>
-      <Card style={{ borderColor: 'rgba(var(--contextgw-danger), 0.35)' }}>
-        <Group justify="space-between" gap="md">
+      <DetailsCard title="Indexing" rows={[
+        ['Chunking', CHUNKERS.find((c) => c.value === space.chunker)?.label ?? space.chunker],
+        ['Chunk size', size != null ? `${size.toLocaleString()} characters` : 'Default'],
+        ['Overlap', `${(space.chunk_effective.overlap ?? 0).toLocaleString()} characters`],
+      ]} />
+      <Section title="Danger zone" description="Actions here cannot be undone.">
+        <Group justify="space-between" gap="md" wrap="wrap">
           <div>
             <Text size="sm" fw={500}>Delete space</Text>
             <Text size="sm" c="dimmed">Removes the space and its documents.</Text>
@@ -384,23 +377,11 @@ function Access({ space, onEdit, onDelete, onReset }: {
             Delete
           </Button>
         </Group>
-      </Card>
+      </Section>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Stack>
   );
 }
-
-function Fact(props: { title: string; hint: string; children: ReactNode }) {
-  return (
-    <div>
-      <Text size="sm" fw={600}>{props.title}</Text>
-      <Text size="xs" c="dimmed">{props.hint}</Text>
-      <div style={{ marginTop: 8 }}>{props.children}</div>
-    </div>
-  );
-}
-
-
 
 // operator-only below: a customer gets the one line at its start
 function MissingModules({ missing, onInstalled }: { missing: Record<string, string>; onInstalled: () => void }) {  // operator-only
@@ -414,17 +395,17 @@ function MissingModules({ missing, onInstalled }: { missing: Record<string, stri
   };
   if (session.saas()) return <Alert color="yellow" variant="light">Some sources are not available yet.</Alert>;
   return (
-    <Alert color="yellow" variant="light" title={`This space needs ${modules.length === 1 ? 'a module' : 'modules'} installed`}>  // operator-only
+    <Alert color="yellow" variant="light" title={`This space needs ${modules.length === 1 ? 'a module' : 'modules'} installed`}>{/* operator-only */}
       <Stack gap={8}>
         <Text size="sm">
-          {Object.entries(missing).map(([source, module]) => `${source} needs the ${module} module`).join('; ')}.  // operator-only
+          {Object.entries(missing).map(([source, module]) => `${source} needs the ${module} module`).join('; ')}.{' '}{/* operator-only */}
           Until it is installed, that source does not sync, and the documents it indexed before stay as they were.
         </Text>
         <Group gap={6}>
-          {modules.map((module) => (  // operator-only
-            <Button key={module} variant="default" loading={installing === module}  // operator-only
-              disabled={!!installing && installing !== module} onClick={() => install(module)}>  // operator-only
-              Install {module}  // operator-only
+          {modules.map((module) => (  /* operator-only */
+            <Button key={module} variant="default" loading={installing === module}  /* operator-only */
+              disabled={!!installing && installing !== module} onClick={() => install(module)}>{/* operator-only */}
+              Install {module}{/* operator-only */}
             </Button>
           ))}
         </Group>

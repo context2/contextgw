@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The browser's calls to ThunderID's flow API; the console's own server never sees what is typed here.
+// The browser's calls to the identity service's flow API; the console's own server never sees what is typed here.
 import type { AppMeta, FlowResponse, FlowSession, Translations } from './logic';
 
-export interface Identity { url: string; consoleAppId: string }
+interface Identity { url: string; consoleAppId: string }
 export interface Meta { application?: AppMeta; translations: Translations; registration: boolean; recovery: boolean }
 
 declare global { interface Window { __CX_IDENTITY__?: string } }
@@ -19,7 +19,7 @@ export class FlowFailure extends Error {
 
 let found: Promise<Identity> | null = null;
 
-// Where ThunderID answers: the gateway's public config, else a page-set value, else thunder.<parent domain>
+// Where the identity service answers: the gateway's public config, else a page-set value, else the identity host beside the console
 export function identity(): Promise<Identity> {
   found ??= fetch('/cx/v1/console/config', { headers: { Accept: 'application/json' } })
     .then((r) => (r.ok ? r.json() : {}))
@@ -64,7 +64,7 @@ export async function start(executionId: string, inputs?: Record<string, string>
 }
 
 // Starts a flow for an application, such as a password reset from the console's account page
-export type FlowType = 'AUTHENTICATION' | 'REGISTRATION' | 'RECOVERY';
+type FlowType = 'AUTHENTICATION' | 'REGISTRATION' | 'RECOVERY';
 
 export async function startFlow(applicationId: string, flowType: FlowType): Promise<FlowResponse> {
   const { url } = await identity();
@@ -114,14 +114,4 @@ export function meta(by: { ref?: string | null; applicationId?: string | null })
     }).catch(() => ({ translations: {}, registration: true, recovery: true })));
   }
   return metas.get(key)!;
-}
-
-// Translations only, for a page that has no application to ask about
-export async function translations(lang = 'en'): Promise<Translations> {
-  const { url } = await identity();
-  const init: RequestInit = { mode: 'cors', headers: { Accept: 'application/json' } };
-  const res = await fetch(`${url}/i18n/languages/${lang}/translations/resolve`, init)
-    .catch(() => null);
-  const body = res?.ok ? await res.json().catch(() => ({})) : {};
-  return body.translations ?? {};
 }

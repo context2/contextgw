@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Menu, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Badge, Button, Group, List, Menu, Modal, Stack, Text, TextInput } from '../../ui/kit';
+import { Box } from '@wso2/oxygen-ui';
 import { ChevronDown, Plus } from '../../icons';
 import { useState } from 'react';
 import { type GuardrailTemplate, api, session } from '../../api';
-import { Confirm, type ConfirmState, notify, useGo } from '../../ui';
+import { Confirm, type ConfirmState, Section, notify, useGo } from '../../ui';
 import { displayName } from '../../ui/names';
 
 // Ready-made chains: pick one to preview it in the Test box, then apply it
@@ -22,7 +23,7 @@ export function TemplateMenu({ templates, saved, onTry, onChanged }: {
   const inUse = (t: GuardrailTemplate) => JSON.stringify(t.guardrails) === JSON.stringify(saved);
   return (
     <>
-      <Menu position="bottom-end" width={340} withinPortal>
+      <Menu position="bottom-end" width={340}>
         <Menu.Target>
           <Button variant="default" rightSection={<ChevronDown size={13} />}>Templates</Button>
         </Menu.Target>
@@ -44,7 +45,7 @@ export function TemplateMenu({ templates, saved, onTry, onChanged }: {
         <Stack gap="sm">
           <TextInput label="Name" placeholder="Our support chain" value={title} onChange={(e) => setTitle(e.currentTarget.value)} data-autofocus />
           <TextInput label="Best for" placeholder="Support tickets" value={bestFor} onChange={(e) => setBestFor(e.currentTarget.value)} />
-          <Text size="xs" c="dimmed">Saves the chain as it is now, {saved.length} guardrails in this order.</Text>
+          <Text size="sm" c="dimmed">Saves the chain as it is now, {saved.length} guardrails in this order.</Text>
           <Group justify="flex-end" gap={8}>
             <Button variant="default" onClick={() => setNaming(false)}>Cancel</Button>
             <Button disabled={!title.trim()} onClick={saveOwn}>Save</Button>
@@ -64,8 +65,8 @@ export function Preview({ template: t, saved, onApplied, onClose }: {
     title: `Apply ${t.title}?`, label: 'Apply',
     body: (
       <Stack gap="xs">
-        <Text size="sm">The Content Chain becomes these {t.guardrails.length} guardrails, in this order, from the next response on:</Text>
-        <ol className="template-steps">{t.guardrails.map((g) => <li key={g}>{displayName(g)}</li>)}</ol>
+        <Text size="sm">The Content chain becomes these {t.guardrails.length} guardrails, in this order, from the next response on:</Text>
+        <List type="ordered" size="sm">{t.guardrails.map((g) => <List.Item key={g}>{displayName(g)}</List.Item>)}</List>
       </Stack>
     ),
     run: async () => {
@@ -78,21 +79,21 @@ export function Preview({ template: t, saved, onApplied, onClose }: {
     run: async () => { await notify(api(`/admin/console/guardrails/templates/${encodeURIComponent(t.id)}`, 'DELETE'), `Deleted ${t.title}`); onApplied(); },
   });
   return (
-    <div className="gr-preview" role="status">
-      <div style={{ flex: 1, minWidth: 220 }}>
-        <b>Previewing {t.title}</b>
-        <Difference template={t.guardrails} saved={saved} />
-        <ol className="tchain" aria-label="Guardrails in order">
-          {t.guardrails.map((g) => <li key={g} data-new={!saved.includes(g) || undefined}>{displayName(g)}</li>)}
-        </ol>
-      </div>
-      <Group gap={8} wrap="nowrap">
-        {t.custom && <Button variant="subtle" color="gray" onClick={remove}>Delete</Button>}
-        <Button variant="default" onClick={onClose}>Close</Button>
-        <Button onClick={apply}>Apply</Button>
-      </Group>
+    <Section title={`Previewing ${t.title}`} description={<Difference template={t.guardrails} saved={saved} />}
+      actions={(
+        <Group gap={8}>
+          {t.custom && <Button variant="subtle" color="red" onClick={remove}>Delete</Button>}
+          <Button variant="default" onClick={onClose}>Close</Button>
+          <Button onClick={apply}>Apply</Button>
+        </Group>
+      )}>
+      <Box component="ol" aria-label="Guardrails in order" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, m: 0, p: 0, listStyle: 'none' }}>
+        {t.guardrails.map((g, i) => (
+          <li key={g}><Badge color={saved.includes(g) ? 'gray' : 'blue'}>{`${i + 1}. ${displayName(g)}`}</Badge></li>
+        ))}
+      </Box>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
-    </div>
+    </Section>
   );
 }
 
@@ -100,11 +101,11 @@ export function Preview({ template: t, saved, onApplied, onClose }: {
 function Difference({ template, saved }: { template: string[]; saved: string[] }) {
   const added = template.filter((g) => !saved.includes(g));
   const removed = saved.filter((g) => !template.includes(g));
-  if (!added.length && !removed.length) return <Text size="xs" c="dimmed">Same guardrails as now, in another order.</Text>;
+  if (!added.length && !removed.length) return <>Same guardrails as now, in another order.</>;
   return (
-    <Text size="xs" c="dimmed">
+    <>
       {added.length > 0 && <>Adds {added.map(displayName).join(', ')}. </>}
       {removed.length > 0 && <>Removes {removed.map(displayName).join(', ')}.</>}
-    </Text>
+    </>
   );
 }

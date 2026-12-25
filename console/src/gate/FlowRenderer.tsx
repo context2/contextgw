@@ -2,7 +2,7 @@
 // Draws one flow step with the console's own components; rich text is read as parts and never set as HTML.
 import {
   Anchor, Button, Checkbox, PasswordInput, PinInput, Select, SimpleGrid, Stack, Text, TextInput, Title,
-} from '@mantine/core';
+} from '../ui/kit';
 import { Fragment, type ReactNode } from 'react';
 import {
   type FlowComponent, type FlowInput, type FlowResponse, type Step, type Translations,
@@ -87,7 +87,7 @@ export function FlowRenderer(p: Props) {
         );
       case 'SELECT':
         return (
-          <Select key={key} {...common} value={value || null} onChange={(v) => set(v ?? '')} allowDeselect={false}
+          <Select key={key} {...common} value={value || null} onChange={(v) => set(v ?? '')}
             data={(input.options ?? []).map((o) => ({ value: o, label: o }))} />
         );
       case 'CHECKBOX':

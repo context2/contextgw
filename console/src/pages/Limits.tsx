@@ -1,12 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Button, Group, NumberInput, Text } from '@mantine/core';
+import { Button, Group, NumberInput, Text } from '../ui/kit';
+import { AutosaveStatus } from '../ui/FormRows';
+import { Inline, MetaChip, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RotateCcw } from '../icons';
 import { api, session, useApi } from '../api';
 import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, toast, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
-import { StatRow } from '../ui/Stat';
+import { LimitBadge } from '../ui/Stat';
 import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgGuardrails, overCeiling } from './guardrails/org';
 
 interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string }
@@ -20,6 +22,10 @@ const num = (v: string | number) => (v === '' ? null : Number(v));
 const placeholderOf = (n: number | null) => (n == null ? 'No limit' : n.toLocaleString());
 const TABS: TabItem[] = [{ value: 'limits', label: 'Limits' }];
 const USAGE_TAB: TabItem = { value: 'usage', label: 'Usage' };
+// The unit each number is counted in, shown inside its field
+const UNIT: Record<string, string> = {
+  requests_per_minute: 'per min', agent_requests_per_minute: 'per min', agent_tokens_per_day: 'tokens', tokens_per_response: 'tokens', searches_per_day: 'per day',
+};
 
 // Request limits on one page: the form that saves by itself, and what today used
 export default function Limits({ id }: { id?: string }) {
@@ -29,11 +35,11 @@ export default function Limits({ id }: { id?: string }) {
   useEffect(() => { if (id) goToTab(go, 'limits', 'limits'); }, [id, go]);  // the old address of the form
   const tabs = usage.data?.stats.length ? [...TABS, USAGE_TAB] : TABS;
   const [tab, setTab] = useTab(tabs);
-  if (view.error) return <Page title="Request Limits"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
-  if (!view.data) return <Page title="Request Limits"><Loading /></Page>;
+  if (view.error) return <Page title="Request limits"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="Request limits"><Loading /></Page>;
   if (!view.data.enabled) {
     return (
-      <Page title="Request Limits">
+      <Page title="Request limits">
         {/* copy-ok: a gateway without organizations sets its limits elsewhere */}
         <EmptyBlock art="guardrails" title="Nothing to set" description="Limits apply to the whole gateway." />
       </Page>
@@ -47,6 +53,8 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(data));
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const saved = JSON.stringify(draftOf(data));
   const dirty = JSON.stringify(draft) !== saved;
@@ -62,7 +70,6 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
     return found;
   };
   const setLimit = (key: LimitKey, value: number | null) => setDraft({ ...draft, limits: { ...draft.limits, [key]: value } });
-  const custom = LIMITS.filter((l) => data.limits[l.key] != null).length;
 
   const invalid = LIMITS.some((l) => overCeiling(draft.limits[l.key], caps[l.key]));
   const changed = payloadOf(draft) !== payloadOf(draftOf(data));
@@ -74,7 +81,10 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
     try {
       await api(`${ORG_PATH}/limits`, 'PUT', { ...draft.limits, agents: Object.fromEntries(draft.agents.filter(([name]) => name)) });
       onSaved();
+      setFailed(false);
+      setSavedAt(Date.now());
     } catch (e) {
+      setFailed(true);
       toast('error', (e as Error).message);
     }
     setSaving(false);
@@ -92,36 +102,36 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
     if (done !== undefined) { setDraft(draftOf(done)); onSaved(); }
   };
   const resetAction = edit && data.custom.limits && (
-    <Button variant="subtle" color="gray" leftSection={<RotateCcw size={13} />} disabled={saving} onClick={() => setConfirm({
+    <Button variant="subtle" leftSection={<RotateCcw size={14} />} disabled={saving} onClick={() => setConfirm({
       title: 'Reset to plan values?', label: 'Reset', run: reset, body: 'Your own limits go away. Your plan limits stay.',
     })}>Reset to plan values</Button>
   );
 
-  const plan = usage?.plan ?? data.plan ?? 'Current';
-  const origin = custom === 0 ? 'all limits from your plan' : `${custom} of ${LIMITS.length} set by you`;
+  const row = (key: LimitKey) => {
+    const l = LIMITS.find((x) => x.key === key)!;
+    return (
+      <LimitRow key={key} id={`limit-${key}`} label={l.label} help={l.hint} unit={UNIT[key]} per={l.unit.replace(/^an? /, 'per ')} value={draft.limits[key]}
+        plan={caps[key]} disabled={!edit} error={check(key, draft.limits[key])} onChange={(v) => setLimit(key, v)} />
+    );
+  };
 
   return (
-    <Page title="Request Limits" description="How much your agents may ask for."
+    <Page title="Request limits" description="How much your agents may ask for."
       tabs={tabs.length > 1 ? <PageTabs id="limits" tabs={tabs} value={tab} onChange={setTab} /> : undefined}>
       <TabPanel id="limits" value={tab}>
-        <form className="limits-page" onSubmit={(e) => e.preventDefault()} aria-label="Request limits">
-          {tab === 'limits' && (
-            <Section title="Limits" description={`Plan ${plan}, ${origin}.`} actions={<Group gap="md">{resetAction}<Upgrade usage={usage} /></Group>}>
-              {LIMITS.map((l) => (
-                <LimitRow key={l.key} id={`limit-${l.key}`} label={l.label} help={l.hint} value={draft.limits[l.key]} plan={caps[l.key]}
-                  fallback={caps[l.key]} disabled={!edit} error={check(l.key, draft.limits[l.key])} onChange={(v) => setLimit(l.key, v)} />
-              ))}
-              <Text size="sm" c="dimmed" className="limit-note">
-                {edit ? 'Changes save by themselves. Leave a field empty to use the plan value. ' : `${ADMIN_ONLY} `}At a limit, calls are refused until the minute or the day is over.
-              </Text>
-            </Section>
-          )}
-          {tab === 'usage' && usage && (
-            <Section title="Today" description="Use so far against each limit.">
-              <UsageRows usage={usage} data={data} />
-            </Section>
-          )}
-        </form>
+        {tab === 'limits' && (
+          <Section title="Limits" description={edit ? 'Changes save by themselves. Empty fields use the plan value.' : ADMIN_ONLY}
+            actions={<Group gap="sm">{edit && <AutosaveStatus saving={saving} savedAt={savedAt} error={failed} />}{resetAction}<Upgrade usage={usage} /></Group>}>
+            <SettingGroup title="Requests">{row('requests_per_minute')}{row('agent_requests_per_minute')}</SettingGroup>
+            <SettingGroup title="Content">{row('agent_tokens_per_day')}{row('tokens_per_response')}</SettingGroup>
+            <SettingGroup title="Searches">{row('searches_per_day')}</SettingGroup>
+          </Section>
+        )}
+        {tab === 'usage' && usage && (
+          <Section title="Today" description="Use so far against each limit.">
+            <UsageRows usage={usage} data={data} />
+          </Section>
+        )}
       </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
@@ -131,47 +141,47 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
 function Upgrade({ usage }: { usage?: Usage }) {
   const url = session.claims().billing_url;
   if (!usage) return null;
-  if (usage.owner && url) return <Anchor href={url} size="sm" fw={600}>Upgrade plan <ExternalLink size={12} /></Anchor>;
+  if (usage.owner && url) return <Button component="a" href={url} variant="default" rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>;
   if (usage.owner) return null;
   return <Text size="sm" c="dimmed">Ask {usage.owner_name ?? 'the owner'} to upgrade.</Text>;
 }
 
-// Today's use against the limit in force, for the limits that are counted
+// Today's use against the limit in force, for the limits that are counted, as rows of figures
 function UsageRows({ usage, data }: { usage: Usage; data: OrgGuardrails }) {
   const own: Record<string, number | null> = { searches_per_day: data.limits.searches_per_day, requests_per_minute: data.limits.requests_per_minute };
   const rows = usage.stats.filter((f) => ['searches_per_day', 'context_tokens_per_day', 'requests_per_minute'].includes(f.key) && f.used !== null);
   if (!rows.length) return <Text size="sm" c="dimmed">Nothing used today yet.</Text>;
   return (
-    <div aria-label="Usage today">
-      {rows.map((f) => (
-        <div key={f.key} className="limit-usage">
-          <StatRow label={f.label} used={f.used ?? 0} cap={inForce(own[f.key], f.limit)} unlimited={inForce(own[f.key], f.limit) == null} />
-          <Text size="xs" c="dimmed">{f.at_limit}</Text>
-        </div>
-      ))}
-    </div>
+    <SettingGroup>
+      {rows.map((f) => {
+        const cap = inForce(own[f.key], f.limit);
+        return (
+          <SettingRow key={f.key} title={f.label} description={f.at_limit} controlWidth="minmax(160px, 220px)" metaWidth={110}
+            meta={<LimitBadge used={f.used ?? 0} cap={cap} />}>
+            <Inline><Text size="sm" className="tabular">{(f.used ?? 0).toLocaleString()} of {cap == null ? 'unlimited' : cap.toLocaleString()}</Text></Inline>
+          </SettingRow>
+        );
+      })}
+    </SettingGroup>
   );
 }
 
-// One row of the form: what it is | the number | what the plan allows, in fixed columns
-function LimitRow({ id, label, help, value, plan, fallback, disabled, error, onChange }: {
-  id: string; label: ReactNode; help?: string; value: number | null | undefined; plan: number | null; fallback: number | null;
+// One row of the form: what it is, the number, and what the plan allows as a chip beside it
+function LimitRow({ id, label, help, unit, per, value, plan, disabled, error, onChange }: {
+  id: string; label: ReactNode; help?: string; unit?: string; per: string; value: number | null | undefined; plan: number | null;
   disabled: boolean; error?: string; onChange: (value: number | null) => void;
 }) {
-  const described = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
+  const custom = value != null && value !== plan;
   return (
-    <div className="limit-row">
-      <div className="limit-label">
-        <label htmlFor={id}>{label}</label>
-        {help && <p id={`${id}-help`}>{help}</p>}
-      </div>
-      <div className="limit-input">
-        <NumberInput id={id} hideControls min={1} allowDecimal={false} allowNegative={false} thousandSeparator disabled={disabled}
-          placeholder={placeholderOf(fallback)} value={value ?? ''} error={!!error} aria-describedby={described}
-          aria-invalid={!!error} onChange={(v) => onChange(num(v))} />
-        {error && <span id={`${id}-error`} className="limit-error">{error}</span>}
-      </div>
-      <span className="limit-plan">{plan == null ? 'No plan limit' : `Plan allows ${plan.toLocaleString()}`}</span>
-    </div>
+    <SettingRow title={label} description={help} htmlFor={id} metaWidth={172} controlWidth="minmax(160px, 220px)" meta={(
+      <>
+        <MetaChip label={plan == null ? 'Plan: none' : `Plan: ${plan.toLocaleString()}`}
+          tip={plan == null ? 'Your plan sets no limit here' : `Your plan allows up to ${plan.toLocaleString()} ${per}`} />
+        {custom && <MetaChip label="Custom" />}
+      </>
+    )}>
+      <NumberInput id={id} min={1} disabled={disabled} suffix={unit} placeholder={placeholderOf(plan)} value={value ?? ''}
+        error={error || undefined} onChange={(v) => onChange(num(v))} />
+    </SettingRow>
   );
 }

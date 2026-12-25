@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Accordion, Alert, Anchor, Badge, Button, Card, Group, Stack, Text, Textarea } from '@mantine/core';
+import { Box, Chip, Typography } from '@wso2/oxygen-ui';
+import { Accordion, Alert, Anchor, Badge, Button, Card, Group, Stack, Text, Textarea } from '../../ui/kit';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { Copy, Trash } from '../../icons';
 import { CodeBlock, ErrorBlock, notify, useGo } from '../../ui';
-import { Orb } from '../../ui/Orb';
+import { NameAvatar } from '../../ui/NameAvatar';
 import { StatusBadge } from '../../ui/status';
 import { Results } from './Results';
 import { type AskReply, type Persona, type PlaygroundDefaults, type PlaygroundInfo, type Turn, ranAs } from './types';
@@ -30,7 +31,7 @@ function Reply({ reply, asked, spaceNames }: { reply: AskReply; asked: string; s
         <Text size="xs" c="dimmed">{reply.ms} ms{reply.usage.total_tokens ? `, ${reply.usage.total_tokens.toLocaleString()} tokens` : ''}, as {ranAs(reply.as)}</Text>
         {reply.flags.map((f) => <StatusBadge key={f} tone="warning">{f.replaceAll('_', ' ')}</StatusBadge>)}
       </Group>
-      <Accordion variant="contained" multiple chevronPosition="left">
+      <Accordion>
         <Accordion.Item value="sources">
           <Accordion.Control>Sources {reply.sources.length}</Accordion.Control>
           <Accordion.Panel>
@@ -52,11 +53,11 @@ function Setup({ info }: { info: PlaygroundInfo }) {
   const go = useGo();
   const d = info.defaults;
   return (
-    <Group gap={8} className="run-as" justify="space-between">
-      <Group gap="md">
+    <Group gap={8} justify="space-between" style={{ minHeight: 40 }}>
+      <Group gap={8}>
         <Badge color="gray" variant="light">{info.llm.model}</Badge>
-        <Badge color={d.playground_knowledge ? 'green' : 'gray'} variant="light">{d.playground_knowledge ? `Knowledge, ${d.playground_top_k} sources` : 'Knowledge off'}</Badge>
-        <Badge color={d.playground_memory ? 'green' : 'gray'} variant="light">{d.playground_memory ? 'Memories on' : 'Memories off'}</Badge>
+        <Badge color="gray" variant="light">{d.playground_knowledge ? `Knowledge, ${d.playground_top_k} sources` : 'Knowledge off'}</Badge>
+        <Badge color="gray" variant="light">{d.playground_memory ? 'Memories on' : 'Memories off'}</Badge>
         {d.playground_system && <Badge color="gray" variant="light">Instructions set</Badge>}
         {d.playground_temperature !== null && <Badge color="gray" variant="light">Temperature {d.playground_temperature}</Badge>}
       </Group>
@@ -106,16 +107,16 @@ export function Ask({ info, persona, spaceNames, self }: { info?: PlaygroundInfo
         </Alert>
       )}
       {turns.length === 0 && (
-        <div className="examples">
-          <Text size="sm" c="dimmed">Ask as {persona.agent || 'yourself'}, with the context it may read</Text>
-          {EXAMPLES.map((q) => <button key={q} type="button" className="choice" onClick={() => void send(q)}>{q}</button>)}
-        </div>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+          <Typography component="span" sx={{ fontSize: '0.8125rem', color: 'text.secondary', mr: 0.5 }}>Try</Typography>
+          {EXAMPLES.slice(0, 3).map((q) => <Chip key={q} label={q} variant="outlined" clickable onClick={() => void send(q)} sx={{ maxWidth: '100%', borderColor: 'divider' }} />)}
+        </Box>
       )}
       <Stack gap="md" aria-live="polite">
         {turns.map((t, n) => (
           <Card key={n} padding="md" className="chat-turn" data-role={t.role}>
             <Group gap={8} mb={6}>
-              {t.role === 'assistant' ? <Orb name={t.reply?.model ?? 'assistant'} size={20} /> : null}
+              {t.role === 'assistant' ? <NameAvatar kind="agent" name={t.reply?.model ?? 'assistant'} size={20} /> : null}
               <Text size="xs" c="dimmed" fw={600}>{t.role === 'user' ? 'You' : 'Model'}</Text>
             </Group>
             <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.content}</Text>
@@ -128,7 +129,7 @@ export function Ask({ info, persona, spaceNames, self }: { info?: PlaygroundInfo
         <Stack gap={6} align="flex-start"><ErrorBlock error={error} /><Button size="xs" variant="default" onClick={retry}>Try again</Button></Stack>
       )}
       <div ref={end} />
-      <Textarea aria-label="Message" autosize minRows={2} maxRows={8} value={draft} disabled={!llm?.configured}
+      <Textarea aria-label="Message" minRows={2} maxRows={8} value={draft} disabled={!llm?.configured}
         placeholder={llm?.configured ? 'Ask something. Enter sends, Shift+Enter adds a line' : 'Set a language model provider first'}
         onChange={(e) => setDraft(e.currentTarget.value)} onKeyDown={submit} />
       <Group justify="space-between">

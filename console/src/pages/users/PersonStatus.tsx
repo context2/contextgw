@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge } from '@mantine/core';
+import { Badge } from '../../ui/kit';
 import type { Status } from './types';
 
 const SHOWN: Record<Exclude<Status, 'active'>, { label: string; color: string }> = {

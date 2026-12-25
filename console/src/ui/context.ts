@@ -4,8 +4,9 @@ import { createContext } from 'react';
 export const Navigation = createContext<(page: string, id?: string) => void>(() => undefined);
 export const SectionContext = createContext('');
 
-export const DOCS_URL = 'https://contextgw.cxt2.xyz/docs/';
 export const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+
+export const DOCS_URL = 'https://contextgw.cxt2.xyz/docs/';
 
 // The gateway names the console's base in the page: /console/, or / when the console is at the root of the host
 const named = document.querySelector<HTMLMetaElement>('meta[name="console-base"]')?.content ?? '/';

@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A person's first screen until they have an organization: step one names and creates it, then the Overview opens.
-import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { NameAvatar } from '../ui/NameAvatar';
+import { Alert, Button, Group, Stack, Text, TextInput, Title } from '../ui/kit';
 import { type FormEvent, useState } from 'react';
 import { consoleCall, session } from '../api';
 import { useTitle } from '../ui';
 import { Logo } from '../ui/Logo';
-import { Orb } from '../ui/Orb';
 import { AccountMenu, ThemeToggle } from '../ui/Shell';
 
 const firstName = () => {
@@ -52,7 +52,7 @@ export default function Onboarding({ onDone }: { onDone: (page: string) => void 
             </div>
             {error && <Alert color="red" variant="light" role="alert">{error}</Alert>}
             <Group gap="md" wrap="nowrap" align="flex-end">
-              <Orb name={trimmed || who || 'Organization'} size={40} />
+              <NameAvatar kind="org" name={trimmed || who || 'Organization'} size={40} />
               <TextInput label="Organization name" value={name} maxLength={80} required style={{ flex: 1 }}
                 placeholder="Acme Research" data-autofocus autoFocus disabled={busy} error={!trimmed && error ? ' ' : undefined}
                 onChange={(e) => { setName(e.currentTarget.value); setError(''); }} />

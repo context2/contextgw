@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Anchor, Badge, Button, Group, Select, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, Select, Stack, Text } from '../../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, download, session, useApi } from '../../api';
 import { Download, Plus, RotateCcw, Trash } from '../../icons';
 import {
-  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Facts, Grants, Page, Section, Summary, notify, toast, useGo,
+  type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Facts, Grants, Page, Section, notify, toast, useGo,
 } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../../ui/PageTabs';
@@ -20,6 +20,7 @@ import {
   type VersionRow, isAdmin, needsPlan, openFile, sizeLabel, skillPath,
 } from './types';
 import { StateBadge, VerdictBadge } from './Verdict';
+import { DetailsCard, FormRow, OverflowMenu, SaveActions, TextChip } from '../../ui/DetailParts';
 
 const TABS: TabItem[] = [
   { value: 'overview', label: 'Overview' }, { value: 'files', label: 'Files' }, { value: 'versions', label: 'Versions' },
@@ -47,55 +48,47 @@ export default function SkillDetail({ name }: { name: string }) {
     run: async () => { await api(skillPath(name), 'DELETE'); toast('success', `Removed ${name}`); go('skills'); },
   });
   if (needsPlan(view.error)) return <Page title="Skills"><Teaser /></Page>;
-  const shown = data?.latest ?? null;
-  const newest = data ? [...data.versions].sort((a, b) => b.version - a.version)[0] : undefined;
-  const counts = shown?.scan.counts ?? {};
+  const counts = data?.latest?.scan.counts ?? {};
   const open = Object.values(counts).reduce((n, v) => n + (v ?? 0), 0);
-  const published = shown?.published_at ?? newest?.published_at;
+  const held = data ? [...data.versions].filter((v) => v.state === 'quarantined').sort((x, y) => y.version - x.version)[0] : undefined;
   return (
     <Page title={name} jump={false}
-      description={skill ? (
-        <>
-          {skill.description}
-          <span className="skill-badges">
-            {skill.latest !== null && <Badge component="span" color="gray" variant="light" className="mono">v{skill.latest}</Badge>}
-            <VerdictBadge verdict={skill.verdict} state={skill.latest === null ? 'quarantined' : undefined} />
-            {skill.quarantined > 0 && <Badge component="span" color="red" variant="light">Held back</Badge>}
-            {skill.pinned && <Badge component="span" color="gray" variant="light">Rolled back</Badge>}
-          </span>
-        </>
-      ) : undefined}
+      heading={(
+        <span className="detail-title">
+          {name}
+          {skill && <VerdictBadge verdict={skill.verdict} state={skill.latest === null ? 'quarantined' : undefined} />}
+          {skill && skill.latest !== null && <TextChip mono>v{skill.latest}</TextChip>}
+          {skill?.pinned && <TextChip>Rolled back</TextChip>}
+        </span>
+      )}
+      description={skill ? skill.description || 'No description yet.' : undefined}
       crumbs={[{ label: 'Skills', to: ['skills'] }, { label: name }]}
       tabs={<PageTabs id="skill" tabs={TABS} value={tab} onChange={setTab} />}
       actions={(
         <>
-          <Button variant="default" leftSection={<Download size={14} />} disabled={!data}
+          <Button variant="default" leftSection={<Download size={16} />} disabled={!data}
             onClick={() => notify(download(skillPath(name, '/download'), `${name}.zip`), 'Download started')}>Download</Button>
-          {admin && <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} disabled={!data} onClick={remove}>Remove</Button>}
-          {publisher && <Button leftSection={<Plus size={14} />} disabled={!data} onClick={() => go('skills', `version:${name}`)}>New version</Button>}
+          {publisher && <Button leftSection={<Plus size={16} />} disabled={!data} onClick={() => go('skills', `version:${name}`)}>New version</Button>}
+          {admin && data && <OverflowMenu label="More skill actions" actions={[{ key: 'remove', label: 'Remove skill', icon: <Trash size={16} />, danger: true, onClick: remove }]} />}
         </>
       )}>
+      {held && skill?.latest !== null && (
+        <Alert color="yellow" variant="light" className="held-alert">
+          Version {held.version} is held back by a security check.{' '}
+          <Anchor component="button" type="button" size="sm" fw={600} c="inherit" underline="always" onClick={() => setTab('security')}>Review findings</Anchor>
+        </Alert>
+      )}
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!data ? (!view.error && <Loading />) : (
-        <>
-          {(tab === 'overview' || tab === 'security') && <Summary columns={6} items={[
-            { label: 'Version', info: 'The version agents receive now.', value: skill?.latest === null ? 'None' : `v${skill?.latest}` },
-            { label: 'Size', info: 'What this version takes to store.', value: shown ? sizeLabel(shown.size) : '\u2014' },
-            { label: 'Files', info: 'Files in this version.', value: shown?.files.length ?? 0 },
-            { label: 'Loads, 7 days', info: 'Times agents loaded it.', value: skill?.loads_7d ?? 0 },
-            { label: 'Findings', info: 'Open findings from the last scan.', value: open },
-            { label: 'Published', info: 'When this version was published.', value: published ? <span style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{stamp(published, 'local').slice(0, 10)}</span> : '\u2014' },
-          ]} />}
-          <TabPanel id="skill" value={tab}>
-            {tab === 'overview' && <SkillOverview data={data} />}
-            {tab === 'files' && <SkillFiles data={data} />}
-            {tab === 'versions' && <Versions data={data} writer={publisher || admin} onChanged={view.refresh} setConfirm={setConfirm} />}
-            {tab === 'access' && <Access data={data} writer={publisher || admin} onSaved={view.refresh} />}
-            {tab === 'security' && <Security data={data} admin={admin} insights={insights.data?.insights} onChanged={view.refresh} />}
-            {tab === 'usage' && <UsageTab name={name} />}
-            {tab === 'insights' && <InsightsTab data={data} on={insights.data?.insights} writer={publisher || admin} />}
-          </TabPanel>
-        </>
+        <TabPanel id="skill" value={tab}>
+          {tab === 'overview' && <SkillOverview data={data} findings={open} />}
+          {tab === 'files' && <SkillFiles data={data} />}
+          {tab === 'versions' && <Versions data={data} writer={publisher || admin} onChanged={view.refresh} setConfirm={setConfirm} />}
+          {tab === 'access' && <Access data={data} writer={publisher || admin} onSaved={view.refresh} />}
+          {tab === 'security' && <Security data={data} admin={admin} insights={insights.data?.insights} onChanged={view.refresh} />}
+          {tab === 'usage' && <UsageTab name={name} />}
+          {tab === 'insights' && <InsightsTab data={data} on={insights.data?.insights} writer={publisher || admin} />}
+        </TabPanel>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
@@ -154,18 +147,19 @@ function Access({ data, writer, onSaved }: { data: SkillDetailData; writer: bool
     if (done !== undefined) onSaved();
   };
   return (
-    <Section title="Who may use it" description="Everyone, or named groups, users and agents.">
+    <Section title="Who may use it" description="Everyone, or named groups, users and agents."
+      actions={writer ? <SaveActions dirty={dirty && read.length > 0} saving={busy} onSave={save} onDiscard={() => { setRead(skill.read); setWrite(skill.write); }} /> : undefined}>
       {!writer ? (
         <Facts items={[['Read', <Grants key="r" value={skill.read} />], ['Write', <Grants key="w" value={skill.write} empty="Admins only" />]]} />
       ) : (
-        <Stack gap="md" maw={560}>
-          <GrantPicker label="Read" required error={read.length === 0} value={read} onChange={setRead} placeholder="group:engineering" />
-          <GrantPicker label="Write" value={write} onChange={setWrite} placeholder="group:ops" />
-          <Group gap={8}>
-            <Button loading={busy} disabled={!dirty || read.length === 0} onClick={save}>Save access</Button>
-            <Button variant="default" disabled={!dirty || busy} onClick={() => { setRead(skill.read); setWrite(skill.write); }}>Discard</Button>
-          </Group>
-        </Stack>
+        <>
+          <FormRow label="Read" description="May load and use it.">
+            <GrantPicker bare label="Read" required error={read.length === 0} value={read} onChange={setRead} placeholder="group:engineering" />
+          </FormRow>
+          <FormRow label="Write" description="May publish new versions.">
+            <GrantPicker bare label="Write" value={write} onChange={setWrite} placeholder="group:ops" />
+          </FormRow>
+        </>
       )}
     </Section>
   );
@@ -205,7 +199,7 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
       <Section title="Result" description="Checked on publish, and again when rules change."
         actions={(
           <Group gap={8}>
-            <Select aria-label="Version" w={120} allowDeselect={false} value={String(picked)} onChange={(x) => x && setN(Number(x))}
+            <Select aria-label="Version" w={120} value={String(picked)} onChange={(x) => x && setN(Number(x))}
               data={rows.map((r) => ({ value: String(r.version), label: `Version ${r.version}` }))} />
             {admin && <Button variant="default" loading={busy.endsWith('/scan')} onClick={() => run(`/versions/${picked}/scan`, 'Scan finished')}>Scan again</Button>}
           </Group>
@@ -218,7 +212,7 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
               {v.scan.review && insights?.review && <Group gap={6}><Text size="sm" c="dimmed">Review</Text><VerdictBadge verdict={v.scan.review.verdict} /></Group>}
             </Group>
             <Text size="xs" c="dimmed">Scanned <span className="mono">{stamp(v.scan.scanned_at, 'local')}</span>, rules {v.scan.rules_version}.{' '}
-              <Anchor component="button" type="button" size="xs" onClick={() => go('skill-security')}>Skill Security</Anchor> sets what blocks.</Text>
+              <Anchor component="button" type="button" size="xs" onClick={() => go('skill-security')}>Skill security</Anchor> sets what blocks.</Text>
           </Stack>
         )}
       </Section>
@@ -250,20 +244,17 @@ function UsageTab({ name }: { name: string }) {
   ];
   return (
     <>
-      {rows.length > 0 && <Summary items={[
-            { label: 'Loads', info: 'Times agents loaded it.', value: total },
-            { label: 'Agents', info: 'Agents that loaded it.', value: agents },
-            { label: 'Last load', info: 'The most recent load.', value: last ? <span style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{stamp(last, 'local')}</span> : 'Never' },
-          ]} />}
+      {rows.length > 0 && <DetailsCard title="Last 30 days" columns rows={[
+        ['Loads', <span key="l" className="tabular">{total.toLocaleString()}</span>],
+        ['Agents', <span key="a" className="tabular">{agents.toLocaleString()}</span>],
+        ['Last load', last ? <span key="t" className="mono">{stamp(last, 'local')}</span> : 'Never'],
+      ]} />}
     <Section title="Usage" description="Loads by agents in the last 30 days.">
       {rows.length === 0 ? (
         <EmptyBlock art="skills" title="No loads yet" description="No agent has loaded it."
           action={session.can('tokens:issue') ? <Button variant="default" onClick={() => go('connect')}>Connect an agent</Button> : undefined} />
       ) : (
-        <Stack gap="md">
-
-          <DataTable label="Usage by agent" columns={columns} rows={rows} rowKey={(r) => `${r.agent}-${r.version}`} />
-        </Stack>
+        <DataTable label="Usage by agent" columns={columns} rows={rows} rowKey={(r) => `${r.agent}-${r.version}`} />
       )}
     </Section>
     </>

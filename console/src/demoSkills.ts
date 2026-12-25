@@ -243,7 +243,34 @@ const publish = (name: string, body: Record<string, unknown>) => {
   return { name, version: n, state: bad ? 'quarantined' : 'served', verdict: bad ? 'block' : 'pass', findings_count: found.length };
 };
 
+// Who may load a skill, for any agent, groups and user: the proposed console_skills_access_check, evaluated as may_read
+const AGENT_GROUPS: Record<string, string[]> = { claude: ['engineering'], 'dev-assistant': ['engineering'], 'support-bot': ['support'], 'finance-analyst': ['finance'] };
+function accessCheck(b: Record<string, unknown>) {
+  const s = SKILLS.find((x) => x.name === b.name && !x.deleted);
+  if (!s) throw new Error('No skill by that name.');
+  const agent = String(b.agent ?? '');
+  const groups = [...new Set([...((b.groups as string[]) ?? []), ...(AGENT_GROUPS[agent] ?? [])])];
+  const mine = new Set(['*', `agent:${agent}`, ...(b.user ? [`user:${b.user}`] : []), ...groups.map((g) => `group:${g}`)]);
+  const matched = [...new Set([...s.read, ...s.write].filter((g) => mine.has(g)))];
+  const n = Number(b.version) || latestOf(s);
+  const v = s.versions.find((x) => x.version === n);
+  const reasons: { kind: string; ok: boolean | null; text: string }[] = [
+    matched.length
+      ? { kind: 'grant', ok: true, text: `Its read list includes ${matched.map((g) => (g === '*' ? 'everyone' : g)).join(', ')}.` }
+      : { kind: 'grant', ok: false, text: 'Its read list leaves this caller out.' },
+  ];
+  if (!v) reasons.push({ kind: 'scan', ok: false, text: 'No version can be served yet.' });
+  else if (v.state === 'quarantined') reasons.push({ kind: 'scan', ok: false, text: 'This version is held back by a security check, so agents are not given it.' });
+  else if (v.state !== 'served') reasons.push({ kind: 'scan', ok: false, text: `Version ${v.version} is no longer served.` });
+  else reasons.push({ kind: 'scan', ok: true, text: `Version ${v.version} passed its security check and is served.` });
+  if (s.pinned && !b.version) reasons.push({ kind: 'version', ok: null, text: `Rolled back: version ${s.pinned} is pinned as the latest.` });
+  const allowed = !!matched.length && v?.state === 'served';
+  reasons.push({ kind: 'mcp', ok: allowed, text: `Can load over MCP: ${allowed ? 'yes' : 'no'}.` });
+  return { allowed, reasons, version: v?.version ?? null, latest: latestOf(s), files: v?.files.length ?? 0, matched };
+}
+
 export const skillRoutes: [string, RegExp, Handler][] = [
+  ['POST', /^\/admin\/console\/skills\/access$/, (b) => (b.name ? accessCheck(b) : { allowed: false, reasons: [], version: null, latest: null, files: 0, matched: [] })],
   ['GET', /^\/admin\/console\/skills\/usage(?:\?.*)?$/, () => {
     plan();
     const live = SKILLS.filter((s) => !s.deleted);

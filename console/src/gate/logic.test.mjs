@@ -114,7 +114,7 @@ test('the browser checks required fields and the email shape', () => {
   assert.deepEqual(validate(signin, { username: 'admin', password: 'x' }), {});
 });
 
-test('errors read as our sentences, a lockout as ThunderID says it', () => {
+test('errors read as our sentences, a lockout as the identity service says it', () => {
   const taken = { code: 'FET-1', message: { key: 'x', params: { attribute: 'email' } } };
   assert.equal(errorText(taken, 'signup'), 'That email has an account. Sign in instead.');
   const wrong = { message: { key: 'flows.executor.errors.invalid_credentials' } };

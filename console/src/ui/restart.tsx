@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, Loader, Text } from '@mantine/core';
+import { Alert, Button, Group, Loader, Text } from './kit';
 import { useState } from 'react';
 import { api } from '../api';
 import { RefreshCw } from '../icons';
@@ -48,17 +48,3 @@ export function RestartBanner({ children, seconds = 120 }: { children: React.Rea
   );
 }
 
-export function SaveBar({ dirty, saving, ready = true, onSave, onDiscard }: {
-  dirty: boolean; saving: boolean; ready?: boolean; onSave: () => void; onDiscard: () => void;
-}) {
-  if (!dirty) return null;
-  return (
-    <div className="savebar-float" role="status">
-      <Text size="sm">Unsaved changes</Text>
-      <Group gap={8}>
-        <Button variant="subtle" color="gray" disabled={saving} onClick={onDiscard}>Discard</Button>
-        <Button loading={saving} disabled={!ready} onClick={onSave}>Save</Button>
-      </Group>
-    </div>
-  );
-}

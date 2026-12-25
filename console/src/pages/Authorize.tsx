@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Checkbox, Group, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, Group, Stack, Text, Title } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';

@@ -1,5 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Text } from '@mantine/core';
+import { Button, Group, Text } from '../ui/kit';
+import { Box } from '@wso2/oxygen-ui';
+import { DetailsList } from '../ui/FormRows';
 import { Trash } from '../icons';
 import { useState } from 'react';
 import { api, useApi } from '../api';
@@ -34,16 +36,14 @@ export default function Apps() {
       render: (a) => (a.last_used_at ? <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso(a.last_used_at), 'local')}</span> : <Text size="sm" c="dimmed">Never</Text>) },
   ];
   const details = (a: App) => (
-    <dl className="kv" style={{ padding: '12px 0 0' }}>
-      <dt>App ID</dt>
-      <dd><span className="mono">{a.id}</span> <CopyButton value={a.id} label="Copy app ID" /></dd>
-      <dt>Redirect addresses</dt>
-      <dd>{a.redirect_uris.map((u) => <div key={u} className="mono">{u}</div>)}</dd>
-      <dt>Registered</dt>
-      <dd className="mono">{stamp(iso(a.created_at), 'local')}</dd>
-      <dt />
-      <dd><Button variant="outline" color="red" size="compact-sm" leftSection={<Trash size={13} />} onClick={() => remove(a)}>Remove</Button></dd>
-    </dl>
+    <Box sx={{ pt: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DetailsList label="App details" items={[
+        ['App ID', <Group key="id" gap={4} wrap="nowrap"><span className="mono">{a.id}</span><CopyButton value={a.id} label="Copy app ID" /></Group>],
+        ['Redirect addresses', <div key="r">{a.redirect_uris.map((u) => <div key={u} className="mono">{u}</div>)}</div>],
+        ['Registered', <span key="c" className="mono">{stamp(iso(a.created_at), 'local')}</span>],
+      ]} />
+      <Group><Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={() => remove(a)}>Remove app</Button></Group>
+    </Box>
   );
   return (
     <Page title="Apps" description="Apps people sign in through.">

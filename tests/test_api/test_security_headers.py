@@ -54,7 +54,7 @@ def test_connect_src_has_the_issuer_when_sso_is_set(cfg):
     from dataclasses import replace
 
     from contextgw.extensions.console import console_csp
-    with_sso = console_csp(replace(cfg, sso={"issuer": "https://thunder.example.com/oauth2", "client_id": "c"}))
-    assert "connect-src 'self' https://thunder.example.com;" in with_sso and "frame-ancestors 'none'" in with_sso
+    with_sso = console_csp(replace(cfg, sso={"issuer": "https://idp.example.com/oauth2", "client_id": "c"}))
+    assert "connect-src 'self' https://idp.example.com;" in with_sso and "frame-ancestors 'none'" in with_sso
     assert console_csp(replace(cfg, sso=None)) == CONSOLE_CSP
     assert console_csp(replace(cfg, sso={"issuer": "javascript:alert(1)"})) == CONSOLE_CSP

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { SimpleGrid, Text, Textarea } from '@mantine/core';
+import { SimpleGrid, Text, Textarea } from '../../ui/kit';
 import { Markdown } from './Markdown';
 
 export const TEMPLATE = (name: string) => `---
@@ -21,8 +21,8 @@ export const withName = (text: string, name: string) => text.replace(/^(---\r?\n
 export function Editor({ value, onChange, error }: { value: string; onChange: (text: string) => void; error?: string }) {
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-      <Textarea label="SKILL.md" autosize minRows={16} maxRows={28} value={value} error={error} spellCheck={false}
-        onChange={(e) => onChange(e.currentTarget.value)} styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', fontSize: 12 } }} />
+      <Textarea label="SKILL.md" minRows={16} maxRows={28} value={value} error={error} spellCheck={false}
+        onChange={(e) => onChange(e.currentTarget.value)} sx={{ '& textarea': { fontFamily: 'var(--mono)', fontSize: 12 } }} />
       <div>
         <Text size="sm" fw={500} mb={4}>Preview</Text>
         <Markdown source={bodyOf(value)} />

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Text } from '@mantine/core';
+import { Alert, Button, Text } from './kit';
 import { useState } from 'react';
 import { api } from '../api';
 import { KeyRound } from '../icons';

@@ -1,28 +1,26 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, Text, Tooltip } from '@mantine/core';
+import { Badge, Button, Group, Text, Tooltip } from '../ui/kit';
 import { lazy, useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Plus, Trash, UserPlus } from '../icons';
+import { NameAvatar } from '../ui/NameAvatar';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, notify, relativeTime, useGo, useListing } from '../ui';
 import { type Invite, InviteDialog } from '../ui/InviteDialog';
 import { PlanBadge } from '../ui/PlanBadge';
 import { Loading } from '../ui/Loading';
 import { type Draft, type Org, OrgDialog, type Orgs, ORGS_PATH, ROLE, atCap, capText, limitText, treeOf } from '../ui/OrgDialog';
 import { RowMenu } from '../ui/RowMenu';
-import { Stat } from '../ui/Stat';
 import { StatusBadge } from '../ui/status';
 
 const OrgView = lazy(() => import('./OrgView'));
 
-/** How many organizations the person has created of the ones they may, as a figure. */
+/** How many organizations the person has created of the ones they may, as a quiet line. */
 function LimitMeter({ view }: { view: Orgs }) {
   const text = limitText(view.limit);
   if (!text || !view.limit?.orgs) return null;
   return (
-    <Tooltip label={capText(view.limit)} multiline maw={260}>
-      <Group gap={8} wrap="nowrap" ml="auto" aria-label={text}>
-        <Stat label="Organizations" used={view.limit.used} cap={view.limit.orgs} />
-      </Group>
+    <Tooltip label={capText(view.limit)} maw={260}>
+      <Text size="sm" c="dimmed" ml="auto" tabIndex={0} className="tabular">{text}</Text>
     </Tooltip>
   );
 }
@@ -58,7 +56,7 @@ function OrgList() {
   const columns: Column<Org>[] = [
     { key: 'name', width: '52%', title: 'Organization', render: (o) => (
       <div style={{ paddingLeft: depth(o) * 16 }}>
-        <Group gap={8} wrap="nowrap"><Text size="sm" fw={600} truncate>{o.name}</Text>
+        <Group gap={10} wrap="nowrap"><NameAvatar name={o.org_id} kind="org" size={28} /><Text size="sm" fw={600} truncate>{o.name}</Text>
           {o.org_id === data?.current && <Badge variant="light" size="xs">Current</Badge>}
           {members.get(o.org_id)?.relation === 'member' && <Badge variant="light" color="teal" size="xs">Member</Badge>}
           {o.org_id === data?.default && data?.platform && <Badge variant="light" color="gray" size="xs">Default</Badge>}</Group>
@@ -69,8 +67,8 @@ function OrgList() {
   const claims = session.claims();
   const owner = claims.email || claims.name || claims.sub;  // the account is its owner, never an organization row
   const account = tenant && data && (
-    <Group justify="space-between" wrap="wrap" gap="sm" mb="sm" className="org-account">
-      <div><Text size="xs" c="dimmed">Account</Text><Text size="sm" fw={600}>{owner}</Text></div>
+    <Group justify="space-between" wrap="wrap" gap="sm" className="org-account">
+      <Text size="sm"><Text span size="sm" c="dimmed">Account </Text><Text span size="sm" fw={500}>{owner}</Text></Text>
       <LimitMeter view={data} />
     </Group>
   );
@@ -80,7 +78,7 @@ function OrgList() {
   const beside = !!data?.platform || !!tenant;  // a person's new organization sits beside their others
   const start = () => setDraft({ org_id: '', name: '', description: '', parent: beside ? null : data?.current ?? null, editing: false });
   const create = () => (
-    <Tooltip label={capText(data?.limit)} disabled={!full} multiline maw={260}>
+    <Tooltip label={capText(data?.limit)} disabled={!full} maw={260}>
       <Button leftSection={<Plus size={14} />} disabled={full} data-disabled={full || undefined} onClick={start}>New organization</Button>
     </Tooltip>
   );

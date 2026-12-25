@@ -4,9 +4,9 @@
 export interface FlowInput {
   ref?: string; identifier: string; type: string; required?: boolean; options?: string[]; defaultValue?: string;
 }
-export interface FlowAction { ref: string; nextNode?: string; type?: string }
-export interface I18nMessage { key?: string; defaultValue?: string; params?: Record<string, string> }
-export interface FlowError { code?: string; message?: I18nMessage; description?: I18nMessage; errorAssertion?: string }
+interface FlowAction { ref: string; nextNode?: string; type?: string }
+interface I18nMessage { key?: string; defaultValue?: string; params?: Record<string, string> }
+interface FlowError { code?: string; message?: I18nMessage; description?: I18nMessage; errorAssertion?: string }
 export interface FlowComponent {
   id?: string; ref?: string; type: string; variant?: string; label?: string; placeholder?: string; required?: boolean;
   align?: string; category?: string; eventType?: string; options?: unknown[]; components?: FlowComponent[];
@@ -51,7 +51,7 @@ export function resolve(text: string | undefined, translations: Translations = {
   }).trim();
 }
 
-// Words for the keys ThunderID sends on its own, so a message never reads as a raw key
+// Words for the keys the identity service sends on its own, so a message never reads as a raw key
 const FRIENDLY: Record<string, string> = {
   'validation:email.invalid': 'Enter a valid email address.',
   'validation:password.minLength.invalid': 'Use at least 8 characters.',
@@ -61,7 +61,7 @@ const FRIENDLY: Record<string, string> = {
   'validation:validation.maxLength.invalid': 'This value is too long.',
 };
 
-export type RichPart =
+type RichPart =
   | { kind: 'text'; text: string }
   | { kind: 'action'; ref: string; text: string }
   | { kind: 'link'; href: string; text: string };
@@ -145,7 +145,7 @@ const said = (m?: I18nMessage, translations: Translations = {}) => {
   return Object.entries(m.params ?? {}).reduce((s, [k, v]) => s.replaceAll(`{{param(${k})}}`, v), text).trim();
 };
 
-// One sentence for a flow error: our words for the common ones, ThunderID's own for the rest (a lockout, say)
+// One sentence for a flow error: our words for the common ones, the service's own for the rest (a lockout, say)
 export function errorText(e: FlowError | undefined, step: Step, translations: Translations = {}): string {
   if (!e) return '';
   const key = `${e.message?.key ?? ''} ${e.code ?? ''}`.toLowerCase();

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Code, Group, Menu, Stack, Text } from '@mantine/core';
+import { Alert, Button, Code, Group, Menu, Text } from '../ui/kit';
 import { useEffect, useRef, useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Braces, ChevronDown, ExternalLink, Globe, Info } from '../icons';
@@ -13,6 +13,7 @@ import { ConnectStep, type Issued, type Made } from './connect/ConnectStep';
 import { KeyBlock } from './connect/KeyCard';
 import { type Access, KeyStep, problems } from './connect/KeyStep';
 import { StepTabs } from './connect/Stepper';
+import { DiscardDialog } from '../ui/FormRows';
 
 const FIRST = PRESETS[0];
 const fresh = (name = 'my-agent'): Access => ({ name, scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '', discover: false });
@@ -123,7 +124,7 @@ export default function Connect() {
   )) : null);
 
   const links = (
-    <Menu position="bottom-end" withinPortal>
+    <Menu position="bottom-end">
       <Menu.Target>
         <Button variant="default" rightSection={<ChevronDown size={14} />}>Developer links</Button>
       </Menu.Target>
@@ -157,24 +158,19 @@ export default function Connect() {
         {step === 1 && (gate ?? blocked ?? (
           <Section title="Create a key" description="Name it and choose its access." footer={(
             <>
-              <Button variant="default" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Skip the key, connect an app that signs in</Button>
+              <Button variant="default" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Connect without a key</Button>
               <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
             </>
           )}>
-            <Stack gap="lg">
-              <Text size="sm" c="dimmed">One address gives your agent your spaces and skills.</Text>
-              <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />
-            </Stack>
+            <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />
           </Section>
         ))}
         {step === 1 && (gate || blocked) && <Section title="Create a key" description="Name it and choose its access.">{gate ?? blocked}</Section>}
         {step === 2 && (
           <Section title="Choose a client" description="Pick where it will connect." footer={<>{back}<Button disabled={!ready} onClick={() => to(3)}>Next</Button></>}>
-            <Stack gap="lg">
-              {made ? <div><KeyBlock token={made.issued.token} onCopied={() => setCopied(true)} /><Text size="sm" c="dimmed" mt={8}>Copy it now.</Text></div>
-                : <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
-              <ClientStep value={client?.id ?? ''} onChoose={choose} />
-            </Stack>
+            {made ? <div><KeyBlock token={made.issued.token} onCopied={() => setCopied(true)} /><Text size="xs" c="dimmed" mt={6}>Copy it now. It is shown once.</Text></div>
+              : <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
+            <ClientStep value={client?.id ?? ''} onChoose={choose} />
           </Section>
         )}
         {step === 3 && (
@@ -182,14 +178,9 @@ export default function Connect() {
             onCopied={() => setCopied(true)} hints={{ skills: !!skills.data, forSkills }}
             footer={<>{back}{done}</>} onAnother={another} />
         )}
-        {leaving && (
-          <Alert className="leave" variant="light" color="gray" role="alert" title="You have not copied the key. Leave anyway?">
-            <Group gap="sm" mt="xs">
-              <Button size="sm" onClick={() => setLeaving(null)} data-autofocus autoFocus>Stay</Button>
-              <Button size="sm" variant="default" onClick={() => { const run = leaving; setLeaving(null); setCopied(true); run(); }}>Leave</Button>
-            </Group>
-          </Alert>
-        )}
+        <DiscardDialog open={!!leaving} onClose={() => setLeaving(null)} title="Leave without copying the key?"
+          description="The key is shown only once." stay="Stay" confirm="Leave"
+          onConfirm={() => { const run = leaving; setLeaving(null); setCopied(true); run?.(); }} />
       </div>
     </Page>
   );

@@ -11,13 +11,13 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
-PAGES = ["overview", "spaces", "skills", "skills/pdf-forms", "skills/pdf-forms?tab=security",
-         "skills/pdf-forms?tab=versions", "skills/new", "skill-security", "skill-security?tab=rules",
-         "skill-security?tab=accepted", "graph", "connect", "agents", "apps",
-         "search", "guardrails", "guardrails/manage",
-         "access", "groups", "groups/new", "groups/engineering",
-         "users", "orgs", "audit", "traces", "quality", "marketplace", "models", "runtime", "account",
-         "account?tab=access", "account?tab=security", "orgs/acme", "orgs/acme?tab=members"]
+PAGES = ["overview", "spaces", "spaces/new", "spaces/engineering", "skills", "skills/pdf-forms",
+         "skills/pdf-forms?tab=files", "skills/pdf-forms?tab=security", "skills/pdf-forms?tab=versions", "skills/new",
+         "graph", "agents", "agents/claude", "connect", "apps", "search",
+         "access", "groups", "groups/new", "groups/engineering", "users", "orgs", "orgs/acme", "orgs/acme?tab=members",
+         "guardrails", "guardrails/manage", "skill-security", "skill-security?tab=rules", "skill-security?tab=accepted",
+         "audit", "traces", "quality", "models", "runtime", "intelligence", "marketplace",
+         "account", "account?tab=access", "account?tab=security"]
 TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "skills",
                 "skills/pdf-forms", "skills/pdf-forms?tab=security", "skills/pdf-forms?tab=versions", "skills/new",
                 "skill-security", "skill-security?tab=rules", "skill-security?tab=accepted", "connect", "search",
@@ -61,18 +61,17 @@ FRAME = """() => {
 TAB = """(value) => [...document.querySelectorAll('[role=tab][aria-selected=true]')]
   .some((t) => t.id.endsWith('-tab-' + value))"""
 
-# The phone menu fills its drawer edge to edge and top to bottom, its footer never cut off
+# The phone menu: a drawer the height of the window, no wider than it, its page list edge to edge under the logo
 DRAWER = """() => {
-  const box = document.querySelector('.menu-drawer');
-  const nav = box && box.querySelector('.rail-mobile');
-  const foot = box && box.querySelector('.menu-foot');
+  const box = document.querySelector('.menu-drawer .MuiDrawer-paper');
+  const head = box && box.querySelector('.menu-head');
+  const nav = head && head.nextElementSibling;
   if (!box || !nav) return ['the menu did not open'];
   const b = box.getBoundingClientRect(), n = nav.getBoundingClientRect();
   const out = [];
   const inner = box.clientWidth;  // inside the drawer's own border
   if (Math.abs(n.width - inner) > 1) out.push(`the list fills ${Math.round(n.width)} of ${inner}px`);
-  const cut = foot && foot.getBoundingClientRect().bottom > Math.min(b.bottom, window.innerHeight) + 1;
-  if (cut) out.push('the menu footer is cut off');
+  if (b.right > window.innerWidth + 1) out.push('the menu is wider than the window');
   if (Math.abs(b.height - window.innerHeight) > 1) out.push('the menu is not the height of the window');
   return out;
 }"""
@@ -155,6 +154,7 @@ def main() -> int:
                 page.on("pageerror", lambda e, found=found: found.append(f"script error: {e}"))
                 page.on("console", lambda m, f=found: m.type == "error" and f.append(f"console error: {m.text}"))
                 page.on("requestfailed", lambda r, found=found: found.append(f"request failed: {r.url}"))
+                page.on("response", lambda r, found=found: r.status == 404 and found.append(f"missing file: {r.url}"))
                 for name in pages:
                     where = f"{name} {size} {scheme}"
                     query = ("?tenant=new" if name == "onboarding" else "?tenant") if args.tenant else ""

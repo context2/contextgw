@@ -1,7 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text, TextInput, Tooltip } from '../ui/kit';
 import { Download, Eye, FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
 import { useRef, useState } from 'react';
+import { Box } from '@wso2/oxygen-ui';
 import { api, download, type SpaceDetail, useApi, useLive } from '../api';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, TimeAgo, notify, useGo } from '../ui';
 import { StatusBadge } from '../ui/status';
@@ -135,57 +136,53 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" gap={12}>
-        <nav aria-label="Folder">
-          <Group gap={6}>
-            {['Uploads', ...trail].map((part, i) => {
-              const path = trail.slice(0, i).join('/');
-              const last = i === trail.length;
-              return (
-                <Group key={i} gap={6}>
-                  {i > 0 && <Text c="dimmed" size="sm">/</Text>}
-                  {last ? <Text size="sm" fw={500}>{part}</Text>
-                    : <Anchor component="button" size="sm" c="dimmed" onClick={() => setFolder(path)}>{part}</Anchor>}
-                </Group>
-              );
-            })}
-          </Group>
-        </nav>
-        <Group gap={8}>
-          <Button variant="default" leftSection={<FolderPlus size={14} />} onClick={() => setNaming(true)} disabled={naming}>
-            New folder
-          </Button>
-          <Button leftSection={<Upload size={14} />} onClick={() => picker.current?.click()} loading={busy}>Upload</Button>
-          <input ref={picker} type="file" multiple accept={ACCEPT} hidden aria-label="Upload files"
-            onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
-        </Group>
-      </Group>
-
-      {naming && (
-        <Group gap={8} align="flex-start">
-          <TextInput autoFocus placeholder="Folder name" value={name} aria-label="Folder name" style={{ flex: 1 }}
-            error={nameBad && 'Letters, numbers, spaces and - _ . ( ); not starting with a dot.'}
-            onChange={(e) => setName(e.currentTarget.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && NAME.test(name.trim())) createFolder(); }} />
-          <Button disabled={!NAME.test(name.trim())} onClick={createFolder}>Create</Button>
-          <Button variant="default" onClick={() => { setNaming(false); setName(''); }}>Cancel</Button>
-        </Group>
-      )}
-
       {failed.length > 0 && (
         <Alert color="red" variant="light" withCloseButton onClose={() => setFailed([])}>
           Not uploaded: {failed.map((f) => `${f.name} (${f.error})`).join('; ')}
         </Alert>
       )}
-
-      <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
-        style={{ borderRadius: 8, outline: over ? '2px dashed var(--mantine-color-blue-5)' : 'none', outlineOffset: 2 }}>
-        {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !data ? <Loading compact />
+      <div className="list-box grid-card" data-over={over || undefined}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}>
+        <div className="toolbar">
+          <nav aria-label="Folder" className="folder-trail">
+            {['Uploads', ...trail].map((part, i) => {
+              const path = trail.slice(0, i).join('/');
+              const last = i === trail.length;
+              return (
+                <span key={i} className="folder-step">
+                  {i > 0 && <Text span c="dimmed" size="sm" aria-hidden="true">/</Text>}
+                  {last ? <Text span size="sm" fw={500} aria-current="location">{part}</Text>
+                    : <Anchor component="button" size="sm" c="dimmed" onClick={() => setFolder(path)}>{part}</Anchor>}
+                </span>
+              );
+            })}
+          </nav>
+          <div className="toolbar-actions">
+            <Button variant="default" leftSection={<FolderPlus size={16} />} onClick={() => setNaming(true)} disabled={naming}>New folder</Button>
+            <Button leftSection={<Upload size={16} />} onClick={() => picker.current?.click()} loading={busy}>Upload</Button>
+            <Box component="input" ref={picker} type="file" multiple accept={ACCEPT} hidden aria-label="Upload files"
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => { upload(e.target.files); e.target.value = ''; }} />
+          </div>
+        </div>
+        {naming && (
+          <div className="toolbar toolbar-sub">
+            <TextInput autoFocus placeholder="Folder name" value={name} aria-label="Folder name" size="dense" style={{ flex: 1, maxWidth: 420 }}
+              error={nameBad && 'Letters, numbers, spaces and - _ . ( ). No leading dot.'}
+              onChange={(e) => setName(e.currentTarget.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && NAME.test(name.trim())) createFolder(); }} />
+            <Button disabled={!NAME.test(name.trim())} onClick={createFolder}>Create</Button>
+            <Button variant="default" onClick={() => { setNaming(false); setName(''); }}>Cancel</Button>
+          </div>
+        )}
+        {view.error ? <div className="grid-card-body"><ErrorBlock error={view.error} onRetry={view.reload} /></div>
+          : !data ? <div className="grid-card-body"><Loading compact /></div>
           : rows.length === 0 ? (
-            <EmptyBlock art="files" title={folder ? 'Empty folder' : 'No files yet'}
-              description={folder ? 'Drop files here to add.' : 'Upload your first file.'}
-              action={<Button leftSection={<Upload size={14} />} onClick={() => picker.current?.click()}>Upload files</Button>} />
+            <div className="grid-card-body">
+              <EmptyBlock art="files" title={folder ? 'Empty folder' : 'No files yet'}
+                description={folder ? 'Drop files here to add.' : 'Upload your first file.'}
+                action={<Button leftSection={<Upload size={16} />} onClick={() => picker.current?.click()}>Upload files</Button>} />
+            </div>
           ) : (
             <DataTable label="Files" columns={columns} rows={rows} rowKey={(f) => f.path} onRowClick={open} />
           )}

@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, SegmentedControl, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, SegmentedControl, Text } from '../ui/kit';
 import { useState } from 'react';
-import { useApi } from '../api';
+import { session, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, TimeAgo, useGo, useListing } from '../ui';
-import { Orb } from '../ui/Orb';
+import { NameAvatar } from '../ui/NameAvatar';
 import { PersonStatus } from './users/PersonStatus';
 import { Loading } from '../ui/Loading';
 import UserView from './users/UserView';
@@ -32,7 +32,7 @@ function UserList() {
       key: 'person', width: '50%', title: 'User', sortable: true,
       render: (p) => (
         <Group gap="sm" wrap="nowrap">
-          <Orb name={p.email ?? p.sub} size={36} />
+          <NameAvatar name={p.email ?? p.sub} size={36} />
           <div>
             <Group gap={6}>
               <Text size="sm" fw={500}>{p.email ?? p.sub}</Text>
@@ -56,7 +56,7 @@ function UserList() {
       {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !view.data ? <Loading compact /> : (
         <>
           {!view.data.sso && (
-            <Alert color="gray" variant="light" mb="md">Single sign-on is not set up (<code>identity.sso</code> in values.yaml), so nobody can sign in with it yet.</Alert>
+            <Alert color="gray" variant="light" mb="md">Single sign-on is not set up yet{session.saas() ? '' : <>. Set <code>identity.sso</code> to turn it on</>}.</Alert>
           )}
           {view.data.mode === 'approval' && count('pending') > 0 && (
             <Alert color="yellow" variant="light" mb="md">{count('pending')} {count('pending') === 1 ? 'person needs' : 'people need'} your approval to sign in.</Alert>

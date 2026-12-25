@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, MultiSelect, SegmentedControl, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Button, MultiSelect, SegmentedControl, Stack, Switch, Text } from '../../ui/kit';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { ErrorBlock, Section, notify } from '../../ui';
@@ -44,7 +44,7 @@ export function Discovery({ agent }: { agent: string }) {
           checked={now.mode === 'auto'} onChange={(e) => setDraft({ ...draft, mode: e.currentTarget.checked ? 'auto' : 'off' })} />
         {now.mode === 'auto' && (
           <>
-            <MultiSelect label="Spaces it may choose among" description="None chosen means every space it may read" placeholder="Every readable space" searchable clearable
+            <MultiSelect label="Spaces it may choose among" description="None chosen means every space it may read" placeholder="Every readable space" clearable
               data={d.spaces_available.map((s) => ({ value: s.space_id, label: s.name }))} value={now.spaces} onChange={(v) => setDraft({ ...draft, spaces: v })} />
             <Stack gap={6}>
               <Text size="sm" fw={500}>When it is not sure</Text>

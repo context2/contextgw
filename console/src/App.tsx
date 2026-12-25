@@ -1,16 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Search } from './icons';
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
 import Authorize from './pages/Authorize';
 import Device from './pages/Device';
 import Status, { statusKind } from './pages/Status';
-import { BASE, IS_MAC, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
+import { BASE, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
 import { Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
-import { NotificationBell } from './ui/NotificationBell';
 import { LiveStart } from './ui/Live';
-import { AccountMenu, Brand, InvitationBanner, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { ConsoleShell, InvitationBanner } from './ui/Shell';
 import { OrgSwitcher } from './ui/OrgSwitcher';
 import { Toaster } from './ui/Toaster';
 
@@ -34,6 +32,7 @@ const SearchPage = lazy(() => import('./pages/Search'));
 const Account = lazy(() => import('./pages/Account'));
 const Spaces = lazy(() => import('./pages/Spaces'));
 const Skills = lazy(() => import('./pages/Skills'));
+const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 const SkillSecurity = lazy(() => import('./pages/SkillSecurity'));
 const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
@@ -41,7 +40,6 @@ const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 const GateApp = lazy(() => import('./gate/GateApp'));
-const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 // Who sees a page: whoever holds its permission, and for the personal pages only people without the admin overview
 const PAGES: {
@@ -49,32 +47,33 @@ const PAGES: {
 }[] = [
   { id: 'mine', label: 'Profile', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
-  { id: 'spaces', label: 'Spaces', page: Spaces, group: 'knowledge', needs: 'spaces:view' },
-  { id: 'skills', label: 'Skills', page: Skills, group: 'knowledge', needs: 'me:view' },
-  { id: 'graph', label: 'Graph', page: GraphPage, group: 'knowledge', needs: 'spaces:view' },
+  { id: 'spaces', label: 'Spaces', page: Spaces, group: 'resources', needs: 'spaces:view' },
+  { id: 'skills', label: 'Skills', page: Skills, group: 'resources', needs: 'me:view' },
+  { id: 'graph', label: 'Graph', page: GraphPage, group: 'resources', needs: 'spaces:view' },
   { id: 'agents', label: 'Agents', page: Agents, group: 'agents', needs: 'agents:own' },
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
-  { id: 'search', label: 'Playground', page: SearchPage, group: 'home', needs: 'me:view' },
-  { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'security', needs: 'guardrails:view' },
-  { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'security', needs: 'guardrails:view' },
-  { id: 'limits', label: 'Request Limits', page: Limits, group: 'security', needs: 'org:limits' },  // hosted organizations only
+  { id: 'search', label: 'Playground', page: SearchPage, group: 'test', needs: 'me:view' },
+  { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'configure', needs: 'guardrails:view' },
+  { id: 'skill-security', label: 'Skill security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
+  { id: 'limits', label: 'Request limits', page: Limits, group: 'configure', needs: 'org:limits' },  // hosted organizations only
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
   { id: 'orgs', label: 'Organizations', page: Organizations, group: 'security', needs: 'tokens:manage' },
   { id: 'apps', label: 'Apps', page: Apps, group: 'agents', needs: 'apps:manage' },
-  { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe', needs: 'audit:read' },
+  { id: 'audit', label: 'Audit log', page: Audit, group: 'observe', needs: 'audit:read' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
   { id: 'marketplace', label: 'Plugins', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
   { id: 'models', label: 'Models', page: ModelsPage, group: 'system', needs: 'models:edit' },
   { id: 'runtime', label: 'Runtime', page: RuntimePage, group: 'system', needs: 'runtime:edit' },
   { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'system', needs: 'settings:view' },
-  { id: 'account', label: 'Account', page: Account, group: 'settings', needs: 'me:view' },
+  { id: 'account', label: 'Profile', page: Account, group: 'settings', needs: 'me:view' },
 ];
-const GROUPS = [{ id: 'home', label: '' }, { id: 'knowledge', label: 'Library' }, { id: 'agents', label: 'Clients' },
-  { id: 'security', label: 'Security' }, { id: 'controls', label: 'Controls' }, { id: 'observe', label: 'Observability' },
-  { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
+// The sidebar's categories, in sentence case
+const GROUPS = [{ id: 'home', label: '' }, { id: 'resources', label: 'Resources' }, { id: 'agents', label: 'Applications' },
+  { id: 'security', label: 'Access control' }, { id: 'configure', label: 'Configure' }, { id: 'observe', label: 'Monitor' },
+  { id: 'test', label: 'Test' }, { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
 export default function App() {
   if (window.location.pathname.startsWith('/gate/')) return <Suspense fallback={null}><GateApp /></Suspense>;
@@ -129,23 +128,11 @@ function readRoute(pages: typeof PAGES): Route {
   return { page: known ? page : pages[0].id, id: known && id ? decodeURIComponent(id) : undefined };
 }
 
-function useMediaQuery(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const change = () => setMatch(list.matches);
-    list.addEventListener('change', change);
-    return () => list.removeEventListener('change', change);
-  }, [query]);
-  return match;
-}
-
 // A customer's members read its guardrails and limits, though only its admins change them
 const hosted = () => !!session.tenant() || session.memberships().length > 0;
 const CONTROLS = ['guardrails', 'skill-security', 'limits'];
 
 function Console() {
-  const small = useMediaQuery('(max-width:900px)');
   const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (CONTROLS.includes(p.id) && hosted()))
     && !(p.unless && session.can(p.unless))
     && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
@@ -209,6 +196,9 @@ function Console() {
     };
   }, [route]);
 
+  const entry = pages.find((p) => p.id === route.page)!;
+  const Current = entry.page;
+  const nav = pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />, group }));
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -225,49 +215,24 @@ function Console() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
-  const entry = pages.find((p) => p.id === route.page)!;
-  const Current = entry.page;
-  const rail = useRail();
-  const nav = pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />,
-    group: CONTROLS.includes(id) && hosted() ? 'controls' : group }));  // a customer's own controls, apart from access
   return (
     <Navigation.Provider value={go}>
-      <div className="shell">
-        <RailGradient />
-        <header className="topbar">
-          {small && <MobileMenu groups={GROUPS} pages={nav} active={route.page} onGo={go} />}
-          {!small && <RailToggle wide={rail.wide} onToggle={rail.toggle} />}
-          <Brand />
-          <OrgSwitcher />
-          <button type="button" className="search-trigger" aria-label="Search pages and spaces" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /"
-            onClick={() => setSearching(true)}>
-            <Search size={16} />
-            <span>Search pages and spaces</span>
-            <kbd className="kbd">{IS_MAC ? '\u2318K' : 'Ctrl K'}</kbd>
-          </button>
-          <LiveStart />
-          <NotificationBell onGo={go} />
-          <ThemeToggle />
-          <AccountMenu compact={small} />
-        </header>
-        <div className="body">
-          {!small && <Sidebar groups={GROUPS} pages={nav} active={route.page} wide={rail.wide} onGo={go} />}
-          <main ref={anchor} className="main">
-            <InvitationBanner onGo={go} />
-            <SectionContext.Provider value={entry.label}>
-              <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
-                <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
-              </Suspense>
-            </SectionContext.Provider>
-          </main>
-        </div>
-        {searching && (
-          <Suspense fallback={null}>
-            <CommandPalette go={go} onClose={() => setSearching(false)}
-              pages={nav.map((p) => ({ ...p, group: GROUPS.find((g) => g.id === p.group)?.label ?? '' }))} />
+      <RailGradient />
+      <ConsoleShell groups={GROUPS} pages={nav} active={route.page} onSearch={() => setSearching(true)}
+        switcher={<OrgSwitcher />} actions={<LiveStart />}
+        banner={<InvitationBanner />} mainRef={anchor}>
+        <SectionContext.Provider value={entry.label}>
+          <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
+            <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
           </Suspense>
-        )}
-      </div>
+        </SectionContext.Provider>
+      </ConsoleShell>
+      {searching && (
+        <Suspense fallback={null}>
+          <CommandPalette go={go} onClose={() => setSearching(false)}
+            pages={nav.map((p) => ({ ...p, group: GROUPS.find((g) => g.id === p.group)?.label ?? '' }))} />
+        </Suspense>
+      )}
     </Navigation.Provider>
   );
 }

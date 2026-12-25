@@ -19,7 +19,7 @@ export async function moduleCall(path: 'install' | 'update' | 'uninstall', body:
     notice({ kind: 'success', ...said(first) });
     return first as Done;
   }
-  const pending = notice({ kind: 'loading', text: `${VERB[path]} ${body.extra}. This can take a few minutes.`, quiet: true });
+  const pending = notice({ kind: 'loading', text: `${VERB[path]} ${body.extra}. This can take a few minutes.` });
   try {
     let job = first as Job;
     while (job.state === 'queued' || job.state === 'running') {
@@ -34,7 +34,7 @@ export async function moduleCall(path: 'install' | 'update' | 'uninstall', body:
     updateToast(pending, { kind: 'success', ...said(done) });
     return done;
   } catch (e) {
-    updateToast(pending, { kind: 'error', text: (e as Error).message, quiet: true });
+    updateToast(pending, { kind: 'error', text: (e as Error).message });
     throw e;
   }
 }

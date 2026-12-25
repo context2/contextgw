@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge } from '@mantine/core';
+import { Badge } from './kit';
 
 // The plan's name as a badge with a tint, a border and a foreground that read in both themes
 export function PlanBadge({ name, className }: { name: string; className?: string }) {

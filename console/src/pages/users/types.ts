@@ -4,7 +4,7 @@ export interface Person {
   id: string; email: string | null; name: string | null; sub: string; role: Role | null; status: Status; roles: string[];
   created_at: number | null; last_login_at: number | null; sessions: number; you: boolean;
 }
-export type Role = 'admin' | 'developer' | 'member';
+type Role = 'admin' | 'developer' | 'member';
 const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', developer: 'Developer', member: 'Member' };
 export type Action = 'approve' | 'disable' | 'enable' | 'sign_out';
 

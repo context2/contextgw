@@ -1,9 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, Text } from '@mantine/core';
-import { type ReactNode, useState } from 'react';
+import { Badge, Button, Group, Text } from '../../ui/kit';
+import { useState } from 'react';
 import { api, useApi } from '../../api';
-import { Confirm, type ConfirmState, ErrorBlock, Facts, Page, Section, TimeAgo, notify } from '../../ui';
-import { Orb } from '../../ui/Orb';
+import { Confirm, type ConfirmState, ErrorBlock, Page, Section, TimeAgo, notify } from '../../ui';
+import { DetailsList, Inline, Row } from '../../ui/FormRows';
+import { NameAvatar } from '../../ui/NameAvatar';
 import { PersonStatus } from './PersonStatus';
 import { Loading } from '../../ui/Loading';
 import { PageTabs, type TabItem, useTab } from '../../ui/PageTabs';
@@ -30,7 +31,20 @@ export default function UserView({ id }: { id: string }) {
 
   return (
     <Page title={name} crumbs={[{ label: 'Users', to: ['users'] }, { label: name }]}
-      description={p ? (p.name ? p.email ?? p.sub : undefined) : undefined}
+      heading={p ? (
+        <Group gap="md" wrap="nowrap" component="span">
+          <NameAvatar name={p.email ?? p.sub} size={40} />
+          <span>{name}</span>
+        </Group>
+      ) : undefined}
+      description={p ? (
+        <Group gap={8} mt={4} component="span">
+          {p.name && <Text span size="sm" c="dimmed">{p.email ?? p.sub}</Text>}
+          {p.you && <Badge color="gray" variant="light">You</Badge>}
+          <Badge color="gray" variant="light">{roleLabel(p)}</Badge>
+          <PersonStatus status={p.status} />
+        </Group>
+      ) : undefined}
       tabs={<PageTabs id="user" tabs={TABS} value={tab} onChange={setTab} />}
       actions={p && (
         <>
@@ -48,46 +62,21 @@ export default function UserView({ id }: { id: string }) {
       {!view.error && !view.data && <Loading compact />}
       {view.data && !p && <ErrorBlock error="This person is not in the list." />}
       {p && tab === 'profile' && (
-        <Section title="Profile">
-          <Group gap="md" mb="lg" wrap="nowrap">
-            <Orb name={p.email ?? p.sub} size={48} />
-            <div>
-              <Group gap={6}>
-                <Text fw={500}>{who(p)}</Text>
-                {p.you && <Badge color="gray" variant="light">You</Badge>}
-                <Badge color="gray" variant="light">{roleLabel(p)}</Badge>
-                <PersonStatus status={p.status} />
-              </Group>
-              <Text size="sm" c="dimmed">{p.email ?? p.sub}</Text>
-            </div>
-          </Group>
-          <Facts items={[
-            ['Name', p.name ?? '-'], ['Email', p.email ?? '-'], ['Subject', <span className="mono" key="s">{p.sub}</span>],
-            ['First sign-in', when(p.created_at)], ['Last sign-in', when(p.last_login_at)],
+        <Section title="Profile" description="Who this person is.">
+          <DetailsList label="Profile" items={[
+            ['Name', p.name ?? 'Not set'], ['Email', p.email ?? 'Not set'], ['Subject', <span className="mono" key="s">{p.sub}</span>],
+            ['Role', roleLabel(p)], ['First sign-in', when(p.created_at)], ['Last sign-in', when(p.last_login_at)],
           ]} />
         </Section>
       )}
       {p && tab === 'sessions' && (
         <Section title="Active sessions" description="Where this person is signed in.">
-          <Row label="Sessions"><span className="tabular">{p.sessions}</span></Row>
-          <Group mt="md">
-            <Button variant="default" disabled={p.sessions === 0} onClick={() => void run('sign_out', `Signed ${who(p)} out`)}>Sign out everywhere</Button>
-          </Group>
+          <Row label="Sessions" description={p.sessions === 0 ? 'Not signed in anywhere.' : p.sessions === 1 ? 'Signed in on one device.' : `Signed in on ${p.sessions} devices.`}>
+            <Inline><Button variant="default" disabled={p.sessions === 0} onClick={() => void run('sign_out', `Signed ${who(p)} out`)}>Sign out everywhere</Button></Inline>
+          </Row>
         </Section>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
-  );
-}
-
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <Group justify="space-between" wrap="wrap" gap="xs" py="xs">
-      <div>
-        <Text size="sm" fw={500}>{label}</Text>
-        {hint && <Text size="xs" c="dimmed">{hint}</Text>}
-      </div>
-      <Text size="sm" component="div">{children}</Text>
-    </Group>
   );
 }

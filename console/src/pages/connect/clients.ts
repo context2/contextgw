@@ -4,14 +4,14 @@ import { SiClaude, SiCursor, SiModelcontextprotocol } from 'react-icons/si';
 import { TbApi, TbBrandVscode, TbTerminal2 } from 'react-icons/tb';
 
 export const SIGN_IN = 'signin';  // the option that needs no key
-export interface Client {
+interface Client {
   id: string; name: string; text: string; icon: IconType;
   keyless: boolean;  // connects through the gateway's sign in, so no key
   suggest: string;  // the agent name offered when a key is made
   steps: string[];  // plain steps in the app, three at most
 }
-export interface Snippet { label: string; note: string; code: string; link?: { label: string; href: string } }
-export interface App { id: string; name: string; steps: string[] }
+interface Snippet { label: string; note: string; code: string; link?: { label: string; href: string } }
+interface App { id: string; name: string; steps: string[] }
 
 const ASKED = 'Sign in when asked';
 // Apps that connect through sign in, with what a person does in each

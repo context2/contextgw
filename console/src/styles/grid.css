@@ -1,0 +1,256 @@
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
+/* The console frame: the earlier shell and card rules give way to the theme's surfaces, spacing and type.
+   Older pieces still on a page take the same surfaces from these tokens. */
+
+/* Older pieces follow the theme's palette, so every page reads as one console */
+:root{
+  --card-bg: var(--surface-card);
+  --app-surface: var(--surface-card-raised);
+  --app-border: var(--oxygen-palette-divider);
+  --inset-bg: var(--surface-header);
+  --radius-card: 8px;
+  --radius-control: 8px;
+}
+body{ background-color: var(--oxygen-palette-background-default); }
+
+/* The page scroller sits on the ground, with no panel of its own */
+.main.ox-main{ position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; background: transparent; border: 0; border-radius: 0; }
+
+/* Page: 1400px wide at most, 64px around it, as the theme's page content */
+.page.ox-page{ box-sizing: border-box; width: 100%; max-width: 1400px; margin: 0 auto; padding: 64px 64px calc(64px + env(safe-area-inset-bottom)); }
+@media (max-width: 900px) { .page.ox-page{ padding: 32px 24px 48px; } }
+@media (max-width: 600px) { .page.ox-page{ padding: 24px 16px 48px; } }
+.ox-page > .MuiBox-root:has(> h1), .ox-page .MuiPageTitle-root{ margin-bottom: 32px; }
+.page-tabs{ margin: -8px 0 24px; }
+.ox-crumbs a{ cursor: pointer; }
+
+/* Header search: a quiet field in the header's actions */
+.MuiToolbar-root{ position: relative; }
+.ox-search{ position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; display: inline-flex; align-items: center; gap: 10px; height: 40px; width: min(440px, 32vw); padding: 0 6px 0 14px;
+  border: 1px solid var(--oxygen-palette-divider); border-radius: 8px; background: transparent; color: var(--oxygen-palette-text-secondary);
+  font: inherit; font-size: 14px; cursor: pointer; transition: border-color .2s ease; }
+@media (max-width: 1180px){ .ox-search{ width: min(300px, 26vw); } }
+@media (max-width: 1000px){ .ox-search.ox-search{ width: 44px; padding: 0; justify-content: center; } .ox-search span, .ox-search.ox-search kbd{ display: none; } }
+.ox-search:hover{ border-color: var(--oxygen-palette-primary-main); }
+.ox-search:focus-visible{ outline: 2px solid var(--oxygen-palette-primary-main); outline-offset: 2px; }
+.ox-search span{ flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ox-search kbd{ height: 24px; display: inline-grid; place-items: center; padding: 0 7px; border-radius: 6px; border: 1px solid var(--oxygen-palette-divider); font: inherit; font-size: 11px; }
+
+/* Lists: the search above, the table in its own Paper below */
+.list-box, .list-box:has(> .table-wrap){ border: 0; border-radius: 0; background: none; }
+.list-box > .toolbar, .list-box:has(> .table-wrap) > .toolbar{ margin: 0 0 16px; padding: 0; border: 0; }
+.ox-search-field .MuiOutlinedInput-root{ border-radius: 8px; }
+
+/* Tables: the expandable table's frame and rows */
+.table-wrap.ox-table{ overflow: hidden; border: 1px solid var(--oxygen-palette-divider); border-radius: 8px; }
+.ox-table tbody td{ height: 52px; padding-top: 8px; padding-bottom: 8px; font-size: 0.875rem; border-bottom: 1px solid var(--oxygen-palette-divider); }
+.ox-table tbody tr:last-child td{ border-bottom: 0; }
+.ox-table tbody tr[data-clickable]{ cursor: pointer; }
+.ox-table tbody tr[data-clickable]:focus-visible{ outline: 2px solid var(--oxygen-palette-primary-main); outline-offset: -2px; }
+.ox-table .table-foot{ padding: 0; border-top: 1px solid var(--oxygen-palette-divider); font-size: 0.875rem; color: var(--oxygen-palette-text-secondary); }
+.ox-table .MuiTableSortLabel-root{ color: inherit; }
+.ox-table .row-expanded > td{ background: var(--surface-header); }
+.section-body .table-wrap.ox-table{ border: 1px solid var(--oxygen-palette-divider); }
+@media (max-width: 600px) { .ox-table .table-stack tbody tr{ border-top: 1px solid var(--oxygen-palette-divider); } .ox-table tbody td{ border: 0; } }
+
+/* Empty lists: the no-records picture in an outlined card */
+.ox-empty{ border-radius: var(--radius-card); background: var(--surface-card); }
+.section-body > .ox-empty, .section-body > .list-box > .ox-empty{ border: 0; background: transparent; }
+
+/* Older card surfaces take the theme's paper, edge and radius */
+.card, .split-form { border-color: var(--oxygen-palette-divider); border-radius: var(--radius-card); background: var(--surface-card); }
+.palette{ background: var(--surface-card-raised); border-color: var(--oxygen-palette-divider); }
+.jump{ background: transparent; }
+
+/* Dialogs, as MUI's: the page's own ground, 8px corners, a light blur behind */
+
+.dialog-head b{ font-size: 1.25rem; font-weight: 500; }
+
+/* Older cards' hover: the edge turns blue, as the theme's tiles do */
+.card:hover { border-color: rgb(var(--oxygen-palette-primary-mainChannel) / 0.5); }
+.quick { border-radius: 8px; }
+
+/* Figures and table heads in the theme's type: sentence case, the body face, no mono */
+
+.choice[data-active]{ border-color: var(--oxygen-palette-primary-main); box-shadow: 0 0 0 1px var(--oxygen-palette-primary-main); }
+
+/* Phone header: the mark alone and a narrow organization switcher, so the actions stay on screen */
+@media (max-width: 700px) {
+  .MuiToolbar-root .logo-word{ display: none; }
+  .MuiToolbar-root .org-switch{ min-width: 0; max-width: 120px; margin-left: 0; }
+  .MuiToolbar-root .org-switch-label{ display: none; }
+  .MuiToolbar-root{ gap: 4px !important; padding-left: 8px !important; padding-right: 8px !important; }
+}
+@media (max-width: 700px) {
+  [class*='MuiPageTitle-row']{ flex-wrap: wrap; row-gap: 16px; }
+  [class*='MuiPageTitle-row'] > *{ min-width: 0; }
+}
+@media (max-width: 700px) { [class*='MuiPageTitle-columnLeft']{ flex: 1 1 100%; } }
+
+/* Plain buttons drawn by the page itself: no browser chrome */
+:where(.unstyled-button) { display: block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; border-radius: 8px; }
+:where(.unstyled-button):focus-visible { outline: 2px solid var(--oxygen-palette-primary-main); outline-offset: 2px; }
+.inline-code { padding: 1px 6px; border-radius: 4px; background: var(--oxygen-palette-action-hover); font-family: var(--mono); font-size: 0.85em; overflow-wrap: anywhere; }
+.placeholder { color: var(--oxygen-palette-text-secondary); }
+
+/* Overview: about 1200px wide, centred on wide screens */
+.page.ox-page.overview { max-width: 1264px; padding-top: 24px; padding-bottom: 32px; }
+@media (max-width: 900px) { .page.ox-page.overview { padding: 24px 16px 40px; } }
+:root { --name-gradient: linear-gradient(90deg, #2f55ff 0%, #1128c8 100%); }
+html[data-color-scheme='dark'] { --name-gradient: linear-gradient(90deg, #93a8ff 0%, #6a86ff 100%); }
+
+/* The brand lockup: Context Gateway in bold, Console beside it a weight lighter */
+.logo { display: inline-flex; align-items: center; gap: 8px; color: var(--oxygen-palette-text-primary); line-height: 1; }
+.logo-word { font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Sections as settings cards: one card, 24px inside, the title over its line, actions on the right */
+.boxed.ox-section { border-radius: var(--radius-card); background: var(--surface-card); border: 1px solid var(--surface-card-border); box-shadow: var(--surface-card-shadow); }
+.boxed.ox-section > .section-head { display: flex; flex-wrap: wrap; gap: 12px 16px; margin: 0; padding: 24px 24px 0; border-bottom: 0; align-items: flex-start; }
+.boxed.ox-section > .section-head p { margin: 4px 0 0; font-size: 0.875rem; }
+.boxed.ox-section > .section-head h2 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
+.boxed.ox-section > .section-head p { color: var(--oxygen-palette-text-secondary); }
+.boxed.ox-section > .section-body { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+.boxed.ox-section > .section-body:first-child { padding-top: 24px; }
+.boxed.ox-section > .section-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-start; padding: 16px 24px; border-top: 1px solid var(--oxygen-palette-divider); background: transparent; }
+/* Nothing inside a section draws a second frame: a grid or an empty notice sits on the section's own surface */
+.ox-section .section-body :is(.MuiDataGrid-root, .ox-empty) { border-color: transparent; background: transparent; box-shadow: none; }
+.ox-section .section-body > .list-box:only-child > .table-wrap:last-child, .ox-section .section-body > .table-wrap:only-child { margin: 0 -24px -24px; width: auto; max-width: none; }
+.ox-section .section-body > .list-box:only-child > .table-wrap:last-child .MuiDataGrid-root,
+.ox-section .section-body > .table-wrap:only-child .MuiDataGrid-root { border-radius: 0 0 16px 16px; border-top: 1px solid var(--oxygen-palette-divider); }
+.ox-section .section-body .ox-empty { box-shadow: none; }
+
+.kbd { padding: 0 6px; border-radius: 6px; border: 1px solid var(--oxygen-palette-divider); font: inherit; font-size: 11px; line-height: 18px; color: var(--oxygen-palette-text-secondary); }
+.palette.MuiPaper-root { background: var(--surface-card-raised); backdrop-filter: none; max-height: 64vh; display: flex; flex-direction: column; }
+
+.org-switch-label { font-size: 10.5px; line-height: 1.1; color: var(--oxygen-palette-text-secondary); }
+
+.MuiTab-root .MuiTypography-root:not(.tab-label) { display: inline-flex; align-items: center; height: 18px; margin-left: 6px; padding: 0 6px; border-radius: 9px;
+  font-size: 0.75rem; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--oxygen-palette-text-secondary); background: var(--oxygen-palette-action-selected); }
+.MuiTab-root .MuiTypography-root:empty { display: none; }
+.MuiTab-root .MuiSkeleton-root { margin-left: 6px; }
+
+/* The data grid: one bordered card, a tinted 48px header, hairlines between rows, nothing stuck on the first row */
+.table-wrap.ox-grid, .ox-grid { border: 1px solid var(--surface-card-border); border-radius: var(--radius-card); overflow: hidden; background: var(--surface-card); box-shadow: var(--surface-card-shadow); }
+.ox-grid .MuiDataGrid-root { border: 0; --DataGrid-rowBorderColor: var(--oxygen-palette-divider); }
+.ox-grid :is(.MuiDataGrid-main, .MuiDataGrid-virtualScroller, .MuiDataGrid-virtualScrollerContent, .MuiDataGrid-cell, .MuiDataGrid-footerContainer) { background: transparent; }
+.ox-grid .MuiDataGrid-iconButtonContainer .MuiIconButton-root, .ox-grid .MuiDataGrid-sortButton { background: transparent !important; box-shadow: none; }
+.ox-grid .MuiDataGrid-row { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent; }
+.ox-grid .MuiDataGrid-row:hover { background: var(--surface-row-hover); }
+.ox-grid .MuiDataGrid-row.Mui-selected { background: transparent; }
+.ox-grid .MuiDataGrid-cell:focus, .ox-grid .MuiDataGrid-cell:focus-within, .ox-grid .MuiDataGrid-columnHeader:focus { outline: none; }
+.ox-grid .MuiDataGrid-cell:focus-visible { outline: 2px solid var(--oxygen-palette-primary-main); outline-offset: -2px; }
+.ox-grid .MuiDataGrid-footerContainer { border-top: 1px solid var(--oxygen-palette-divider); }
+.ox-grid .MuiDataGrid-columnSeparator { display: none; }
+
+/* A list as one card (the data grid card): the toolbar on top, the grid under it, one frame round both */
+.list-box.grid-card { border: 1px solid var(--surface-card-border); border-radius: var(--radius-card); overflow: hidden; background: var(--surface-card); box-shadow: var(--surface-card-shadow); }
+.list-box.grid-card > .table-wrap.ox-grid { box-shadow: none; background: transparent; }
+.list-box.grid-card > .toolbar { margin: 0; padding: 12px 16px; gap: 8px; border-bottom: 1px solid var(--oxygen-palette-divider); }
+.list-box.grid-card > .toolbar > .toolbar-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.list-box.grid-card > .toolbar :is(.filter-button, .grid-select .MuiOutlinedInput-root, .toolbar-actions .MuiButton-root) { height: 36px; min-height: 36px; }
+.list-box.grid-card > .toolbar .MuiToggleButton-root { height: 36px; }
+.list-box.grid-card > :is(.table-wrap.ox-grid, .table-wrap.ox-table) { border: 0; border-radius: 0; }
+.list-box.grid-card > .grid-card-body { padding: 16px; }
+.list-box.grid-card > .grid-card-body > .ox-empty { border: 0; background: transparent; }
+.list-box.grid-card .ox-table .table-foot { border-top: 1px solid var(--oxygen-palette-divider); }
+.ox-section .section-body > .list-box.grid-card:only-child { margin: 0 -24px -24px; border-width: 1px 0 0; border-radius: 0 0 16px 16px; }
+@media (max-width: 600px) {
+  .list-box.grid-card > .toolbar > .toolbar-actions { margin-left: 0; flex: 1 1 100%; }
+  .list-box.grid-card > .toolbar > .toolbar-actions > * { flex: 1 1 auto; }
+}
+
+/* Detail pages: the Details list (label left in muted type, value right, hairlines), sticky beside the main column */
+.details-list { margin: 0; }
+.details-list > div { display: grid; grid-template-columns: minmax(104px, 38%) minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--oxygen-palette-divider); }
+.details-list > div:first-child { border-top: 0; padding-top: 0; }
+.details-list > div:last-child { padding-bottom: 0; }
+.details-list dt { font-size: 0.8125rem; color: var(--oxygen-palette-text-secondary); }
+.details-list dd { margin: 0; font-size: 0.875rem; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.chip-list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.detail-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 24px; align-items: start; }
+.detail-cols > .detail-side { display: flex; flex-direction: column; gap: 24px; position: sticky; top: 16px; }
+.detail-cols > .detail-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (max-width: 899.95px) { .detail-cols { grid-template-columns: minmax(0, 1fr); } .detail-cols > .detail-side { position: static; } }
+.detail-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; overflow-wrap: anywhere; }
+.detail-title .MuiChip-root { font-size: 0.75rem; }
+.held-alert { margin: -8px 0 0; }
+.overflow-button.MuiIconButton-root { border: 1px solid var(--oxygen-palette-divider); border-radius: 8px; }
+.kit-accordion .MuiAccordion-root { border-radius: var(--radius-card) !important; background: var(--surface-card); }
+.kit-accordion .MuiAccordionSummary-content { flex-direction: column; gap: 2px; margin: 16px 0; }
+.kit-accordion .MuiAccordionSummary-root { padding: 0 24px; min-height: 64px; }
+.list-box.grid-card > .toolbar.toolbar-sub { align-items: flex-start; background: var(--inset-bg); }
+.list-box.grid-card[data-over] { outline: 2px dashed var(--oxygen-palette-primary-main); outline-offset: 2px; }
+.folder-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; }
+.folder-step { display: inline-flex; align-items: center; gap: 6px; }
+.details-list.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 40px; margin-top: -1px; clip-path: inset(1px 0 0 0); }
+.details-list.cols > div, .details-list.cols > div:first-child { padding: 11px 0; border-top: 1px solid var(--oxygen-palette-divider); }
+.ox-section .section-body > .table-wrap:only-child:is(.ox-grid, .ox-table) { margin: 0 -24px -24px; border-width: 1px 0 0; border-radius: 0 0 16px 16px; }
+.ox-section .section-body > .table-wrap:only-child .MuiDataGrid-root { border-top: 0; }
+.ox-section .section-body > .list-box.grid-card:only-child > .table-wrap { border-radius: 0 0 16px 16px; }
+@media (max-width: 700px) { .ox-section .section-body > :is(.table-wrap, .list-box.grid-card):only-child { margin-inline: -16px; } }
+.ox-section .section-body > .list-box.grid-card:only-child > .table-wrap:last-child { margin: 0; }
+.ox-section .section-body > .list-box.grid-card:only-child > .table-wrap:last-child .MuiDataGrid-root { border-top: 0; border-radius: 0 0 16px 16px; }
+
+[class*='MuiPageTitle'] .MuiButton-outlined.Mui-disabled { color: var(--oxygen-palette-text-secondary); border-color: var(--oxygen-palette-divider); opacity: 0.8; }
+.trace-peek { display: flex; flex-direction: column; gap: 12px; padding: 8px 4px 4px; }
+.ox-table .row-expanded > td { padding: 16px 20px; }
+
+/* Requests over time: soft accent bars, the denied and failed share stacked on top in the danger tone, 3px tops, 1px gaps */
+.rq-chart { display: flex; flex-direction: column; gap: 8px; }
+.rq-bars { display: flex; align-items: flex-end; gap: 1px; height: 96px; }
+.rq-bars > button { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: flex-end; padding: 0; border: 0; border-radius: 3px 3px 0 0; background: transparent; cursor: pointer; }
+.rq-bars > button:hover { background: var(--oxygen-palette-action-hover); }
+.rq-bars > button:focus-visible { outline: 2px solid var(--oxygen-palette-primary-main); outline-offset: 1px; }
+.rq-bars > button[data-dim] { opacity: 0.35; }
+.rq-bars > button[aria-pressed='true'] .rq-stack { box-shadow: 0 0 0 1px var(--oxygen-palette-primary-main); }
+.rq-stack { display: flex; flex-direction: column; width: 100%; min-height: 0; border-radius: 3px 3px 0 0; overflow: hidden; }
+.rq-ok { display: block; flex-basis: 0; background: rgb(var(--oxygen-palette-success-mainChannel) / 0.38); }
+.rq-bad { display: block; flex-basis: 0; background: rgb(var(--oxygen-palette-error-mainChannel) / 0.62); }
+.rq-axis { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--oxygen-palette-text-secondary); font-variant-numeric: tabular-nums; }
+.audit-json { display: flex; flex-direction: column; gap: 8px; }
+.list-box.grid-card > .toolbar > .ox-search-field { width: 260px !important; }
+@media (max-width: 700px) { .list-box.grid-card > .toolbar > .ox-search-field { width: 100% !important; } }
+
+/* ONE table header for every table (data grid and the expandable table): a 48px band in the header tint over the
+   card, the card's own corners, no shadow or frame, one divider under it, 13px semibold labels in secondary text */
+:root { --table-head-bg: var(--surface-header, rgb(10 10 11 / 3%)); --table-head-fg: var(--oxygen-palette-text-secondary); }
+html[data-color-scheme='dark'] { --table-head-bg: var(--surface-header, rgb(255 255 255 / 3%)); }
+.ox-grid .MuiDataGrid-topContainer, .ox-grid .MuiDataGrid-container--top { background: var(--table-head-bg) !important; border-radius: 0 !important; box-shadow: none !important; }
+.ox-grid :is(.MuiDataGrid-columnHeaders, .MuiDataGrid-columnHeader, .MuiDataGrid-columnHeaderRow, .MuiDataGrid-filler, .MuiDataGrid-scrollbarFiller) { background: transparent !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important; }
+.ox-grid .MuiDataGrid-columnHeaders { border-bottom: 1px solid var(--oxygen-palette-divider) !important; }
+.ox-grid .MuiDataGrid-columnHeader { height: 48px !important; padding: 0 16px; border-bottom: 0 !important; }
+.ox-grid .MuiDataGrid-cell { padding-left: 16px; padding-right: 16px; }
+.ox-grid .MuiDataGrid-columnHeaderTitle { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; color: var(--table-head-fg); }
+.ox-grid .MuiDataGrid-columnHeader--sorted .MuiDataGrid-columnHeaderTitle { color: var(--oxygen-palette-text-primary); }
+.ox-grid .MuiDataGrid-iconButtonContainer { margin: 0; visibility: visible; }
+.ox-grid .MuiDataGrid-iconButtonContainer .MuiIconButton-root, .ox-grid .MuiDataGrid-sortButton { width: 20px !important; height: 20px !important; margin: 0 0 0 2px; padding: 0; border: 0; background: transparent !important; box-shadow: none !important; color: var(--table-head-fg); }
+.ox-grid .MuiDataGrid-sortIcon, .ox-grid .MuiDataGrid-iconButtonContainer svg { width: 16px; height: 16px; color: var(--table-head-fg); }
+.ox-table thead tr { background: var(--table-head-bg); }
+.ox-table thead th { height: 48px; padding: 0 16px; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; color: var(--table-head-fg); white-space: nowrap;
+  background: transparent !important; border-bottom: 1px solid var(--oxygen-palette-divider); border-radius: 0; box-shadow: none; }
+.ox-table tbody td { padding-left: 16px; padding-right: 16px; }
+.ox-table thead th .MuiTableSortLabel-root { color: inherit; font: inherit; gap: 2px; }
+.ox-table thead th .MuiTableSortLabel-root.Mui-active { color: var(--oxygen-palette-text-primary); }
+.ox-table thead th .MuiTableSortLabel-icon { width: 16px; height: 16px; margin: 0; color: var(--table-head-fg) !important; }
+.ox-table thead th[align='right'], .ox-table thead th.MuiTableCell-alignRight { text-align: right; }
+.table-wrap thead th { background: transparent; }
+.ox-table thead th { height: 48px !important; border-bottom: 1px solid var(--oxygen-palette-divider) !important; }
+/* A section's actions drop under its title when the card is too narrow for both */
+.boxed.ox-section > .section-head:has(> .section-actions) > div:first-child { flex: 1 1 260px !important; }
+
+/* Column menus: a three-dot button in each header cell, shown on hover or focus and always on touch screens */
+.ox-table .head-cell { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+.ox-table .head-cell[data-align='right'] { flex-direction: row-reverse; }
+.ox-table .head-menu.MuiIconButton-root { width: 24px; height: 24px; margin: -4px 0; opacity: 0; color: var(--table-head-fg); transition: opacity 120ms ease; }
+.ox-table .head-menu svg { width: 16px; height: 16px; }
+.ox-table thead th:hover .head-menu, .ox-table .head-menu:focus-visible, .ox-table .head-menu[aria-expanded='true'] { opacity: 1; }
+@media (hover: none) { .ox-table .head-menu.MuiIconButton-root, .ox-grid .MuiDataGrid-menuIcon { opacity: 1; visibility: visible; width: auto; } }
+.ox-grid .MuiDataGrid-menuIconButton { width: 24px !important; height: 24px !important; color: var(--table-head-fg); }
+.ox-grid .MuiDataGrid-menuIconButton svg { width: 16px; height: 16px; }
+.grid-col-menu.MuiList-root .MuiMenuItem-root, .MuiDataGrid-menuList .MuiMenuItem-root { min-height: 40px; font-size: 0.875rem; }
+.MuiDataGrid-menu .MuiPaper-root, .MuiDataGrid-panel .MuiPaper-root, .grid-popper .MuiPaper-root { min-width: 200px; border-radius: 12px; border: 1px solid var(--oxygen-palette-divider);
+  background-color: var(--surface-card-raised, var(--oxygen-palette-background-paper)); background-image: none; box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
+.MuiDataGrid-menu .MuiListItemIcon-root { min-width: 28px; color: var(--oxygen-palette-text-secondary); }
+.MuiDataGrid-paper, .MuiDataGrid-panel .MuiPaper-root, .MuiDataGrid-panelWrapper { border-radius: 12px; background-color: var(--surface-card-raised, var(--oxygen-palette-background-paper)) !important; background-image: none;
+  border: 1px solid var(--oxygen-palette-divider); box-shadow: 0 12px 32px rgb(0 0 0 / 14%); min-width: 240px; }
+html[data-color-scheme='dark'] :is(.MuiDataGrid-paper, .MuiDataGrid-panel .MuiPaper-root, .MuiDataGrid-panelWrapper, .MuiDataGrid-menu .MuiPaper-root) { background-color: #161a2b !important; }

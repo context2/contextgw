@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The CXT2 mark: agent and user as two circles, and the lens where they meet, the only context that passes.
-function Mark({ size }: { size: number }) {
+export function Mark({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden={true}
       style={{ flexShrink: 0, display: 'block' }}>

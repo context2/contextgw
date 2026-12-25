@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Tabs } from '@mantine/core';
+import { Tabs } from '../../ui/kit';
 import { Check } from '../../icons';
 
-export const STEPS = ['Create a key', 'Choose a client', 'Connect'];
+const STEPS = ['Create a key', 'Choose a client', 'Connect'];
 
 // The steps as the page's own tabs: a passed one shows a check, one not reachable yet stays muted
 export function StepTabs({ step, reach, onGo }: { step: number; reach: (n: number) => boolean; onGo: (n: number) => void }) {

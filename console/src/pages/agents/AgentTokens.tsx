@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Skeleton, Text } from '@mantine/core';
+import { Button, Group, Skeleton, Text } from '../../ui/kit';
 import { RefreshCw } from '../../icons';
 import { useState } from 'react';
 import { api, session, useApi } from '../../api';

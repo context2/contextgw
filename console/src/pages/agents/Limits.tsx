@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, NumberInput, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Button, Group, NumberInput, SegmentedControl, Stack, Text } from '../../ui/kit';
 import { Stat } from '../../ui/Stat';
 import { useState } from 'react';
 import { api } from '../../api';
@@ -17,7 +17,7 @@ function LimitField({ label, unit, own, fallback, value, onChange }: {
         onChange={(v) => onChange(v === 'default' ? null : v === 'none' ? 0 : own || fallback || 1000)}
         data={[{ value: 'default', label: fallback ? `Default (${fallback.toLocaleString()})` : 'Default (no limit)' }, { value: 'none', label: 'No limit' }, { value: 'limit', label: 'Its own' }]} />
       {mode === 'limit' && (
-        <NumberInput size="xs" min={1} thousandSeparator suffix={` ${unit}`} value={value ?? 1} aria-label={`${label} value`}
+        <NumberInput size="xs" min={1} suffix={` ${unit}`} value={value ?? 1} aria-label={`${label} value`}
           onChange={(v) => onChange(Math.max(1, Number(v) || 1))} />
       )}
     </Stack>

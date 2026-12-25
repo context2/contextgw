@@ -1,10 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Button, Chip, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { Anchor, Button, Chip, Group, SegmentedControl, Text, TextInput } from '../ui/kit';
 import { Search } from '../icons';
 import { useMemo, useState } from 'react';
 import { useApi, useLive } from '../api';
 import { type GraphEdge, type GraphNode, NetworkGraph } from '../ui/NetworkGraph';
-import { EmptyBlock, ErrorBlock, Meta, Page, Section, Summary, matches, useGo } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, Page, Section, Summary, matches, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 
 interface Doc {
@@ -41,6 +41,17 @@ export default function GraphPage() {
   const DocLink = ({ id }: { id: string }) => <Anchor size="sm" component="button" type="button" onClick={() => open(id)}>{titles.get(id) ?? id}</Anchor>;
   const entities = g?.entities.filter((e) => matches(search, e.entity, ...e.documents.map((d) => titles.get(d)))) ?? [];
 
+  const entityColumns: Column<Graph['entities'][number]>[] = [
+    { key: 'entity', width: '30%', title: 'Entity', render: (e) => <Text size="sm" fw={500}>{e.entity}</Text> },
+    { key: 'docs', width: '70%', title: 'Documents', render: (e) => <Group gap="md" py={4}>{e.documents.map((d) => <DocLink key={d} id={d} />)}</Group> },
+  ];
+  const docColumns: Column<Doc>[] = [
+    { key: 'doc', width: '52%', title: 'Document', render: (d) => <DocLink id={d.document_id} /> },
+    { key: 'sections', width: '16%', align: 'right', title: 'Sections', render: (d) => d.sections.length },
+    { key: 'out', width: '16%', align: 'right', title: 'Links out', render: (d) => out(d.document_id).length },
+    { key: 'in', width: '16%', align: 'right', title: 'Links in', render: (d) => into(d.document_id).length },
+  ];
+
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
   g?.spaces.filter((s) => s.documents.length).forEach((s) => {
@@ -70,7 +81,7 @@ export default function GraphPage() {
   };
 
   return (
-    <Page title="Graph" description="How your documents connect.">
+    <Page title="Graph" jump={false} description="How your documents connect.">
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       {!g && !view.error && <Loading />}
       {g && docs.length === 0 && (
@@ -85,9 +96,10 @@ export default function GraphPage() {
             { label: 'Entities', info: 'Names found across documents.', value: g.entities.length.toLocaleString() },
             { label: 'Links', info: 'Links from one document to another.', value: g.links.length.toLocaleString() },
           ]} />
-          <Group justify="space-between" gap="md">
+          <Section title={mode === 'graph' ? 'Map' : 'Entities'} description={mode === 'graph' ? 'Pick a node to open it.' : 'Names found, and where they appear.'}
+            actions={<SegmentedControl value={mode} onChange={setMode} aria-label="View" data={[{ value: 'graph', label: 'Graph' }, { value: 'list', label: 'List' }]} />}>
             <Group gap="md">
-              <TextInput leftSection={<Search size={14} />} placeholder="Filter entities and documents" value={search} w={320} maw="100%"
+              <TextInput leftSection={<Search size={16} />} placeholder="Filter entities and documents" value={search} w={320} maw="100%"
                 aria-label="Filter entities and documents" onChange={(e) => setSearch(e.currentTarget.value)} />
               {mode === 'graph' && (
                 <Chip.Group multiple value={shown} onChange={setShown}>
@@ -95,44 +107,30 @@ export default function GraphPage() {
                 </Chip.Group>
               )}
             </Group>
-            <SegmentedControl value={mode} onChange={setMode} aria-label="View"
-              data={[{ value: 'graph', label: 'Graph' }, { value: 'list', label: 'List' }]} />
-          </Group>
-          {mode === 'graph' && (
-            <div>
-              <NetworkGraph nodes={nodes} edges={edges} matched={matched} selected={null} onSelect={select} />
-              <div className="legend net-legend">
-                {(['space', 'document', 'section', 'entity'] as const).map((k) => (
-                  <span key={k}><i className="net-key" data-kind={k} />{k.charAt(0).toUpperCase() + k.slice(1)}</span>
-                ))}
-                <span><i className="net-line" />Link</span>
+            {mode === 'graph' && (
+              <div>
+                <NetworkGraph nodes={nodes} edges={edges} matched={matched} selected={null} onSelect={select} />
+                <div className="legend net-legend">
+                  {(['space', 'document', 'section', 'entity'] as const).map((k) => (
+                    <span key={k}><i className="net-key" data-kind={k} />{k.charAt(0).toUpperCase() + k.slice(1)}</span>
+                  ))}
+                  <span><i className="net-line" />Link</span>
+                </div>
               </div>
-            </div>
-          )}
-          {mode === 'list' && entities.length > 0 && (
-            <Section title="Entities">
-              <div className="table-wrap">
-                {entities.map((e) => (
-                  <Group key={e.entity} className="row-divided" px="md" py={10} gap="md" align="flex-start" wrap="nowrap">
-                    <Text size="sm" fw={500} w={200} style={{ flexShrink: 0 }}>{e.entity}</Text>
-                    <Group gap="md">{e.documents.map((d) => <DocLink key={d} id={d} />)}</Group>
-                  </Group>
-                ))}
-              </div>
-            </Section>
-          )}
-          {mode === 'list' && g.spaces.filter((s) => s.documents.length).map((s) => (
-            <Section key={s.space_id} title={s.name}>
-              <div className="table-wrap">
-                {s.documents.filter((d) => matches(search, d.title, d.document_id, ...entitiesOf(d.document_id))).map((d) => (
-                  <Group key={d.document_id} className="row-divided" px="md" py={10} justify="space-between" wrap="nowrap">
-                    <DocLink id={d.document_id} />
-                    <Meta items={[`${d.sections.length} sections`, `${out(d.document_id).length} out`, `${into(d.document_id).length} in`]} />
-                  </Group>
-                ))}
-              </div>
-            </Section>
-          ))}
+            )}
+            {mode === 'list' && (entities.length > 0
+              ? <DataTable label="Entities" columns={entityColumns} rows={entities} rowKey={(e) => e.entity} />
+              : <EmptyBlock art="noMatches" title="No matches" description="Try another filter." action={<Button variant="default" onClick={() => setSearch('')}>Clear filter</Button>} />)}
+          </Section>
+          {mode === 'list' && g.spaces.filter((s) => s.documents.length).map((s) => {
+            const rows = s.documents.filter((d) => matches(search, d.title, d.document_id, ...entitiesOf(d.document_id)));
+            return (
+              <Section key={s.space_id} title={s.name} description={`${rows.length} of ${s.documents.length} documents shown.`}>
+                {rows.length ? <DataTable label={`Documents in ${s.name}`} columns={docColumns} rows={rows} rowKey={(d) => d.document_id} />
+                  : <EmptyBlock art="noMatches" title="No matches" description="Try another filter." action={<Button variant="default" onClick={() => setSearch('')}>Clear filter</Button>} />}
+              </Section>
+            );
+          })}
         </>
       )}
     </Page>
