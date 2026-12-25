@@ -80,7 +80,7 @@ def columns(dsn: str, table: str) -> set[str]:
 
 def test_every_key_and_entry_table_of_0_9_3_is_renamed_with_its_rows(pg_dsn):
     from contextgw.providers.users import SqlTable
-    kinds = ("users", "console_links", "sso_logouts", "oauth_clients", "oauth_codes", "oauth_refresh")
+    kinds = ("users", "console_links", "sso_logouts")
     with engine(pg_dsn).begin() as conn:
         for name in kinds:
             conn.exec_driver_sql(f"CREATE TABLE {name} (key text primary key, entry jsonb not null)")

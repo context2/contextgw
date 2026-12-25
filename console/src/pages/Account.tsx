@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The signed-in person's own page, in tabs: profile, organizations, tokens and apps, and sign out.
+// The signed-in person's own page, in tabs: profile, organizations, tokens, and sign out.
 import { Badge, Button, DirtyActions, Group, Text, TextInput } from '../ui/kit';
 import { DetailsList, Inline, Row, Rows } from '../ui/FormRows';
 import { useState } from 'react';
@@ -12,7 +12,6 @@ import { NameAvatar } from '../ui/NameAvatar';
 import { Loading } from '../ui/Loading';
 import { ORGS_PATH, ROLE } from '../ui/OrgDialog';
 import { PageTabs, type TabItem, TabPanel, useTab } from '../ui/PageTabs';
-import MyApps from './me/MyApps';
 
 const CONTROL_ACCOUNT = 'https://control.cxt2.xyz/account/profile#delete';
 const RECOVERY = '/gate/recovery?app=console';
@@ -54,7 +53,7 @@ export default function Account() {
   const tabs: TabItem[] = [
     { value: 'profile', label: 'Profile' },
     ...(orgs ? [{ value: 'organizations', label: none ? 'Invitations' : 'Organizations' }] : []),
-    ...(none ? [] : [{ value: 'access', label: 'Access' }]),
+    ...(none || !session.can('tokens:issue') ? [] : [{ value: 'access', label: 'Access' }]),
     { value: 'security', label: 'Security' },
   ];
   const [tab, setTab] = useTab(tabs);
@@ -95,16 +94,11 @@ export default function Account() {
           </>
         )}
         {tab === 'access' && (
-          <>
-            {session.can('tokens:issue') && (
-              <Section title="Agents" description="Give an agent a key and address.">
-                <Row label="Connect an agent" description="Make a key, then pick a client.">
-                  <Inline><Button variant="default" onClick={() => go('connect')}>Connect an agent</Button></Inline>
-                </Row>
-              </Section>
-            )}
-            <MyApps />
-          </>
+          <Section title="Agents" description="Give an agent a key and address.">
+            <Row label="Connect an agent" description="Make a key, then pick a client.">
+              <Inline><Button variant="default" onClick={() => go('connect')}>Connect an agent</Button></Inline>
+            </Row>
+          </Section>
         )}
         {tab === 'security' && (
           <>

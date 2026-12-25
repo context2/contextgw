@@ -13,7 +13,6 @@ from contextgw.extensions import sso
 
 from ..conftest import ROOT
 from .test_console import app_for
-from .test_oauth import authorize_query, register
 from .test_sso import ALICE, MARK
 
 PAGE = ('<!doctype html><meta name="console-base" content="__CONSOLE_BASE__">'
@@ -63,8 +62,7 @@ def test_at_the_root_the_api_keeps_its_paths_and_its_json_404(cfg, dist):
     with at_root(cfg, dist) as c:
         assert c.get("/cx/v1/health/ready").status_code == 200
         assert c.get("/.well-known/jwks.json").json()["keys"]
-        for path in ("/cx/v1/nope", "/cx/v1/console/nope", "/.well-known/nope", "/mcp/nope", "/a2a/nope",
-                     "/oauth/nope", "/v1/nope"):
+        for path in ("/cx/v1/nope", "/cx/v1/console/nope", "/.well-known/nope", "/mcp/nope", "/a2a/nope", "/v1/nope"):
             r = c.get(path)
             assert r.status_code == 404 and r.headers["content-type"] == "application/problem+json", path
             assert "content-security-policy" not in r.headers, path
@@ -111,22 +109,12 @@ def test_at_the_root_the_sign_in_link_and_its_failure_use_root_paths(cfg, dist):
 def test_next_at_the_root_is_a_console_page_and_never_another_site():
     assert sso.safe_next("/page", "") == "/page"
     assert sso.safe_next("/spaces/new?x=1", "") == "/spaces/new?x=1"
-    assert sso.safe_next("/cx/v1/oauth/authorize?client_id=a", "") == "/cx/v1/oauth/authorize?client_id=a"
     assert sso.safe_next(None, "") == "/"
     for bad in ("//evil.example", "/a/../b", "https://evil.example/", "evil", "/\\evil", "/cx/v1/admin/status",
                 "/.well-known/jwks.json", "/mcp"):
         assert sso.safe_next(bad, "") == "/", bad
     assert sso.safe_next("/page") == "/console/"  # under /console only its own pages
     assert sso.safe_next("/console/page") == "/console/page"
-
-
-def test_at_the_root_oauth_consent_uses_root_pages(cfg, dist, spec):
-    with at_root(replace(cfg, sso=spec), dist) as c:
-        app = register(c).json()["client_id"]
-        r = c.get(f"/cx/v1/oauth/authorize?{authorize_query(app)}", follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"].startswith("/login?next=%2Fcx%2Fv1%2Foauth%2Fauthorize")
-        stopped = c.get(f"/cx/v1/oauth/authorize?{authorize_query('nobody')}", follow_redirects=False)
-        assert stopped.headers["location"] == "/denied?reason=oauth-client"
 
 
 def test_at_the_root_a_console_host_needs_no_redirect(cfg, dist):

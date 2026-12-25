@@ -30,7 +30,7 @@ def registered(ctx: Context, org: str | None) -> list[dict]:
     found: dict[tuple[str, str], dict] = {}
     now = datetime.now(UTC).timestamp()
     for entry in (identity.tokens(reg).values() if reg is not None else ()):
-        if entry.get("kind") in ("session", "personal", "oauth"):
+        if entry.get("kind") in ("session", "personal"):
             continue
         where = ctx.tenancy.first_visible(entry.get("org") or ctx.cfg.default_org)  # never a hidden root
         if org and where != org:

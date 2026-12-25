@@ -12,7 +12,6 @@ DISCOVERY = ("/.well-known/context-provider", "/.well-known/agent-card.json")
 def test_a_plain_install_serves_its_docs_and_discovery(client):
     for path in (*DOCS, *DISCOVERY):
         assert client.get(path).status_code == 200, path
-    assert "resource_documentation" in client.get("/.well-known/oauth-protected-resource").json()
 
 
 def test_a_deployment_can_turn_both_off_and_everything_else_still_works(cfg):
@@ -20,7 +19,6 @@ def test_a_deployment_can_turn_both_off_and_everything_else_still_works(cfg):
         for path in (*DOCS, *DISCOVERY):
             assert c.get(path).status_code == 404, path
         assert c.get("/cx/v1/health/ready").status_code == 200
-        assert "resource_documentation" not in c.get("/.well-known/oauth-protected-resource").json()
         assert c.get("/.well-known/jwks.json").status_code == 200  # what a token's reader needs stays
 
 
@@ -29,7 +27,7 @@ def test_capabilities_do_not_point_at_what_is_off(cfg):
     from contextgw.services.context import Context
     ctx = Context(replace(cfg, expose_docs=False, expose_discovery=False), open_store(cfg))
     endpoints = ctx.describe()["endpoints"]
-    assert set(endpoints) == {"rest", "mcp", "a2a", "resource_metadata"}
+    assert set(endpoints) == {"rest", "mcp", "a2a"}
     kept = Context(cfg, open_store(cfg)).describe()["endpoints"]
     assert {"openapi", "agent_card", "discovery"} <= set(kept)
 

@@ -86,7 +86,7 @@ class Principal:
     rate: int | None = None  # that token's own requests per minute; none uses the gateway's token limit
     role: str | None = None  # the gateway role the token carries: admin, developer or member
     org: str | None = None  # the organization the token names; none is the default one, or every one for a plain admin
-    kind: str | None = None  # a person's token kind (session, personal, oauth); none for an agent or a service
+    kind: str | None = None  # a person's token kind (session or personal); none for an agent or a service
 
     def sets(self) -> list[list[str]]:
         """Grant sets that must all match; with a user, access is agent ∩ user."""

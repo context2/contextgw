@@ -8,7 +8,7 @@ import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 import { Loading } from '../ui/Loading';
 import { SKILLS } from './skills/types';
 import { ClientStep } from './connect/ClientStep';
-import { SIGN_IN, PRESETS, clientById, presetFor } from './connect/clients';
+import { PRESETS, clientById, presetFor } from './connect/clients';
 import { ConnectStep, type Issued, type Made } from './connect/ConnectStep';
 import { KeyBlock } from './connect/KeyCard';
 import { type Access, KeyStep, problems } from './connect/KeyStep';
@@ -59,7 +59,7 @@ export default function Connect() {
   const body = useRef<HTMLDivElement>(null);
 
   const client = clientById(where.client);
-  const ready = !!client && (client.id === SIGN_IN || !!made);  // a setup needs a key, unless the app signs in
+  const ready = !!client && !!made;  // a setup needs a key
   // A step that cannot be shown yet falls back to the one before it
   const step = where.step >= 3 ? (!client ? 2 : ready ? 3 : 1) : where.step === 2 ? 2 : 1;
   const unsaved = !!made && !copied;
@@ -81,8 +81,8 @@ export default function Connect() {
   const to = (n: number) => { if (n !== step) leave(() => move({ ...where, step: n })); };
   const choose = (id: string) => {
     const c = clientById(id)!;
-    if (!named && !made) setAccess((a) => ({ ...a, name: c.suggest === 'agent' ? a.name : c.suggest }));
-    if (id === SIGN_IN || made) move({ step: 3, client: id });
+    if (!named && !made) setAccess((a) => ({ ...a, name: c.suggest }));
+    if (made) move({ step: 3, client: id });
     else move({ step: 1, client: id });  // this setup needs a key first
   };
 
@@ -103,12 +103,12 @@ export default function Connect() {
     if (!out) return;
     setMade({ issued: out, access: presetFor(access.scopes)?.label ?? 'Custom' });
     setCopied(false);
-    move({ client: where.client, step: client && client.id !== SIGN_IN ? 3 : 2 });
+    move({ client: where.client, step: client ? 3 : 2 });
   };
   const another = () => leave(() => {
     setMade(null); setCopied(false); setTried(false); setNamed(false);
     setAccess(fresh());
-    move({ step: 1, client: where.client === SIGN_IN ? '' : where.client });
+    move({ step: 1, client: where.client });
   });
 
   const gate = info.error ? <ErrorBlock error={info.error} onRetry={info.reload} /> : !info.data ? <Loading compact /> : null;
@@ -143,7 +143,7 @@ export default function Connect() {
       <Button onClick={() => leave(() => go('agents'))}>Done</Button>
     </Group>
   );
-  const reach = (n: number) => n === 1 || (n === 2 && (!!made || client?.id === SIGN_IN)) || (n === 3 && ready);
+  const reach = (n: number) => n === 1 || (n === 2 && !!made) || (n === 3 && ready);
   const tabs = <StepTabs step={step} reach={reach} onGo={to} />;
   const intro = forSkills && step === 1 && (
     <Alert variant="light" color="gray" icon={<Info size={18} />} title="Connect an agent to use your skills">
@@ -157,10 +157,7 @@ export default function Connect() {
         {intro}
         {step === 1 && (gate ?? blocked ?? (
           <Section title="Create a key" description="Name it and choose its access." footer={(
-            <>
-              <Button variant="default" onClick={() => leave(() => move({ step: 2, client: SIGN_IN }))}>Connect without a key</Button>
-              <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
-            </>
+            <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
           )}>
             <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />
           </Section>
@@ -169,7 +166,7 @@ export default function Connect() {
         {step === 2 && (
           <Section title="Choose a client" description="Pick where it will connect." footer={<>{back}<Button disabled={!ready} onClick={() => to(3)}>Next</Button></>}>
             {made ? <div><KeyBlock token={made.issued.token} onCopied={() => setCopied(true)} /><Text size="xs" c="dimmed" mt={6}>Copy it now. It is shown once.</Text></div>
-              : <Text size="sm" c="dimmed">No key yet. Apps that sign in need none.</Text>}
+              : <Text size="sm" c="dimmed">No key yet. Create one first.</Text>}
             <ClientStep value={client?.id ?? ''} onChoose={choose} />
           </Section>
         )}

@@ -24,11 +24,11 @@ def _sessions(ctx: Context, uid: str) -> list[str]:
     """The ids of a person's live sessions, and of the personal tokens that go with them."""
     now = time.time()
     return [jti for jti, e in identity.registry(ctx.cfg).all().items()
-            if e.get("kind") in ("session", "personal", "oauth") and e.get("user") == uid and not e["revoked_at"]
+            if e.get("kind") in ("session", "personal") and e.get("user") == uid and not e["revoked_at"]
             and e["expires_at"] > now]
 
 
-def _end(ctx: Context, uid: str, kinds: tuple[str, ...] = ("session", "personal", "oauth")) -> int:
+def _end(ctx: Context, uid: str, kinds: tuple[str, ...] = ("session", "personal")) -> int:
     """End a person's sessions, and their personal tokens unless only sessions are asked for."""
     registry = identity.registry(ctx.cfg)
     ended = [jti for jti in _sessions(ctx, uid) if (registry.get(jti) or {}).get("kind") in kinds]
@@ -101,7 +101,7 @@ def my_access(ctx: Context, p, req) -> dict:
               for sid, s in ctx.spaces_of(p).items() if ctx._allows(p, sid, "read")]
     return {"sub": p.agent, "email": (entry or {}).get("email"), "name": (entry or {}).get("name"),
             "role": (entry or {}).get("role"), "admin": identity.is_admin(p),
-            "spaces": spaces, "memory_scope": ctx.cfg.memory_scope, "memories": len(ctx.memories.hits(p, None, 1000))}
+            "spaces": spaces}
 
 
 def _session_person(ctx: Context, p) -> str:
@@ -204,7 +204,6 @@ def my_token_revoke(ctx: Context, p, req: MyTokenRef) -> dict:
 
 def mount(app, ctx: Context, P) -> None:
     """Routes for the people who are not admins: their own access, behind the console's cookie."""
-    from contextgw.extensions import oauth
 
     @app.get("/cx/v1/me", include_in_schema=False)
     def me(p: P):
@@ -234,10 +233,3 @@ def mount(app, ctx: Context, P) -> None:
     def token_revoke(p: P, token_id: str):
         return my_token_revoke(ctx, p, {"id": token_id})
 
-    @app.get("/cx/v1/me/apps", include_in_schema=False)
-    def apps(p: P):
-        return oauth.console_my_apps(ctx, p, {})
-
-    @app.delete("/cx/v1/me/apps/{app_id}", include_in_schema=False)
-    def app_revoke(p: P, app_id: str):
-        return oauth.console_my_app_revoke(ctx, p, {"id": app_id})

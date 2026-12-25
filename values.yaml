@@ -2,7 +2,7 @@
 
 # Single sign-on for people (see SSO.md): remove the # to turn it on; without it the console is reached with `cx link`
 # identity:  # people sign in with single sign-on; agents use tokens the gateway issues (see SSO.md)
-#   resource: https://cx.example.com  # the gateway's public URL, for RFC 9728 metadata; set it behind a proxy
+#   resource: https://cx.example.com  # the gateway's public URL; set it behind a proxy
 #   token_registry: file  # file: tokens.json beside the key set | postgres: a table every replica shares
 #   sso:
 #     issuer: https://idp.example.com/realms/acme  # exactly the provider's issuer, trailing slash included if it has one

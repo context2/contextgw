@@ -153,8 +153,7 @@ components:
       bearerFormat: JWT
       description: >-
         A JWT (RFC 7519) the provider validates itself: signature, issuer, audience, expiry. `sub` is the agent and
-        `act.sub` the user it acts for (RFC 8693). A 401 carries an RFC 6750 challenge with an RFC 9728
-        `resource_metadata` URL.
+        `act.sub` the user it acts for (RFC 8693). A 401 carries an RFC 6750 Bearer challenge.
 
   responses:
     Problem:

@@ -12,7 +12,7 @@ def test_contextgw_passes_the_conformance_kit(server_url, token):  # noqa: F811
     checks = run(base, token("dev-assistant", groups=["engineering", "security"]), token("random-bot"))
     assert all(c.passed for c in checks), report(checks)
     names = " ".join(c.name for c in checks)
-    assert "isolation" in names and "MCP" in names and "RFC 9728" in names
+    assert "isolation" in names and "MCP" in names
     assert "levels met: core, standard, extended, context, memory" in report(checks)
 
 

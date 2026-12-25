@@ -115,8 +115,7 @@ Every provider **MUST** implement the core operations. Optional operations **MAY
   },
   "bindings": ["mcp", "rest"],
   "rest_base": "/example/v1",
-  "endpoints": { "rest": "/example/v1", "mcp": "/mcp", "discovery": "/.well-known/context-provider",
-                 "resource_metadata": "/.well-known/oauth-protected-resource" }
+  "endpoints": { "rest": "/example/v1", "mcp": "/mcp", "discovery": "/.well-known/context-provider" }
 }
 ```
 
@@ -309,8 +308,7 @@ A provider **SHOULD** serve a discovery document at the well-known URI `/.well-k
 
 ```json
 { "provider": { "name": "example-provider", "version": "1.2.0" }, "rest_base": "/example/v1", "bindings": ["mcp", "rest"],
-  "endpoints": { "mcp": "/mcp", "openapi": "/example/v1/openapi.json",
-                 "resource_metadata": "/.well-known/oauth-protected-resource" } }
+  "endpoints": { "mcp": "/mcp", "openapi": "/example/v1/openapi.json" } }
 ```
 
 ### 5.1 MCP
@@ -322,7 +320,7 @@ A provider **SHOULD** serve a discovery document at the well-known URI `/.well-k
 - Documents **MAY** be exposed as resources under a provider-chosen scheme, `<scheme>://{space_id}/{document_id}`, with the same authorisation as `fetch_document`.
 - Providers **MAY** offer prompts. A `cited_answer` prompt that pre-fills cited context is **RECOMMENDED**.
 - Tool descriptions **SHOULD** be written for agents: what the tool is for and when to use it.
-- **Authorization** follows the MCP authorization specification. A request without a valid token **MUST** get HTTP 401 with a `WWW-Authenticate: Bearer` challenge [RFC 6750] carrying a `resource_metadata` URL, and the provider **MUST** serve OAuth 2.0 Protected Resource Metadata [RFC 9728] there, naming its authorization servers.
+- **Authorization:** a request without a valid token **MUST** get HTTP 401 with a `WWW-Authenticate: Bearer` challenge [RFC 6750]. Clients send a bearer token the provider accepts (section 6.1), set in the client's configuration.
 
 ### 5.2 REST
 
@@ -383,7 +381,7 @@ All bindings use one error shape: problem details [RFC 9457], with the CXI error
 | `unavailable` | 503 | A backend or required dependency is unavailable |
 
 - **MCP:** errors come back as tool errors carrying the same JSON body, except authentication, which fails at the HTTP layer (section 5.1).
-- **HTTP 401** responses **MUST** carry a `WWW-Authenticate: Bearer` challenge [RFC 6750] with `resource_metadata` [RFC 9728], and `error="invalid_token"` when a token was sent.
+- **HTTP 401** responses **MUST** carry a `WWW-Authenticate: Bearer` challenge [RFC 6750], with `error="invalid_token"` when a token was sent.
 - **REST:** responses **SHOULD** carry the request ID in an `X-Request-Id` header.
 
 ---
@@ -397,7 +395,7 @@ This is the part that makes CXI gateway-independent.
 - Every request **MUST** carry a bearer token (`Authorization: Bearer <JWT>`), whether it comes from an agent directly or through a gateway. Agent cards and `health` **MAY** be public.
 - The provider **MUST** validate the token itself (signature, issuer, audience, expiry) against a configured identity provider. It **MUST NOT** trust unsigned identity headers.
 - Tokens are JWTs [RFC 7519] signed with an asymmetric algorithm. Keys come from a JWK Set [RFC 7517], configured directly or found through OpenID Connect Discovery or OAuth 2.0 Authorization Server Metadata [RFC 8414]. Discovery metadata **MUST** name the configured issuer exactly.
-- The token's audience **MUST** identify the provider. With resource indicators [RFC 8707], as MCP clients use them, that is the provider's resource URL from its protected resource metadata.
+- The token's audience **MUST** identify the provider. With resource indicators [RFC 8707], that is the provider's public URL.
 
 | Claim | Required | Meaning |
 |---|---|---|
@@ -553,7 +551,7 @@ It covers:
 - discovery and `capabilities`
 - schema validation of every read operation
 - error codes, problem details, and existence hiding (unknown and unreadable are indistinguishable)
-- bearer challenges and RFC 9728 metadata, over REST and MCP
+- bearer challenges, over REST and MCP
 - token-budget enforcement
 - isolation: with a second, narrower token, the kit checks that it sees a subset of spaces and never receives their content
 
@@ -584,6 +582,7 @@ All additions are optional for consumers. Providers that bound input sizes now r
 | Input size limits | 4.3 | Unbounded input costs the provider and evades detectors |
 | Guardrails and quota on chat passthrough replies | 5.3 | Model output can leak secrets and exfiltration links |
 | Five flags, outbound call, trust and audit rules | 7 | New guardrail layers |
+| A plain `Bearer` challenge; protected resource metadata [RFC 9728] is no longer required | 5.1, 5.4 | Clients connect with a token the provider accepts, not an OAuth sign-in |
 
 ### 0.3.0 to 0.4.0
 
@@ -642,15 +641,15 @@ All changes are additive: a 0.2.0 consumer works unchanged.
 - RFC 8693, OAuth 2.0 token exchange (the `act` claim)
 - RFC 9110, HTTP semantics (`Retry-After`)
 - RFC 9457, problem details for HTTP APIs
-- RFC 9728, OAuth 2.0 protected resource metadata
 - OpenAPI Specification 3.1; JSON Schema 2020-12
-- Model Context Protocol, including its authorization specification
+- Model Context Protocol
 - Semantic Versioning 2.0.0
 
 ### Informative
 
 - RFC 8414, OAuth 2.0 authorization server metadata; OpenID Connect Discovery 1.0
 - RFC 8707, resource indicators for OAuth 2.0
+- RFC 9728, OAuth 2.0 protected resource metadata (required before this version)
 - W3C Trace Context
 - CloudEvents 1.0 and its NATS protocol binding
 - Standard Webhooks

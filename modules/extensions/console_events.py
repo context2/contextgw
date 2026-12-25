@@ -392,7 +392,7 @@ RULES = (  # an operation's words, and the topics a change through it touches
     ({"invite", "accept", "decline"}, ("invites", "members")),
     ({"member", "members", "leave", "people", "person"}, ("members", "orgs")),
     ({"org", "orgs", "default"}, ("orgs",)),
-    ({"token", "tokens", "app", "apps", "session"}, ("tokens", "agents")),
+    ({"token", "tokens", "session"}, ("tokens", "agents")),
     ({"agent", "agents", "memory", "memories", "forget", "pin", "discovery", "limit"}, ("agents",)),
     ({"space", "spaces", "source", "upload", "file", "folder", "document", "sync", "snapshot"},
      ("spaces", "documents")),

@@ -17,7 +17,7 @@ OPERATOR = re.compile(r"values\.yaml|\benv:|\bhelm\b|kubectl|cx link|\bpip\b|pre
 TENANT_PAGES = ("pages/Overview.tsx", "pages/Spaces.tsx", "pages/SpaceView.tsx", "pages/SpaceForm.tsx",
                 "pages/SpaceFiles.tsx", "pages/SpaceGuardrails.tsx", "pages/Graph.tsx", "pages/Agents.tsx",
                 "pages/Connect.tsx", "pages/Search.tsx", "pages/Guardrails.tsx", "pages/Access.tsx",
-                "pages/Organizations.tsx", "pages/OrgView.tsx", "pages/Apps.tsx", "pages/Audit.tsx",
+                "pages/Organizations.tsx", "pages/OrgView.tsx", "pages/Audit.tsx",
                 "pages/Account.tsx", "pages/Groups.tsx", "pages/Limits.tsx", "pages/Skills.tsx",
                 "pages/SkillSecurity.tsx", "pages/skills/", "pages/agents/", "pages/playground/",
                 "pages/spaces/", "pages/guardrails/", "pages/me/", "pages/connect/", "pages/DocumentView.tsx",

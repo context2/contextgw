@@ -22,7 +22,6 @@ const ROUTES: [RegExp, Topic[]][] = [
   [/^\/admin\/console\/invites\b/, ['invites', 'members']],
   [/^\/admin\/console\/groups\b/, ['groups']],
   [/^\/admin\/console\/(agents|tokens)\b/, ['agents', 'tokens', 'usage']],
-  [/^\/admin\/console\/oauth\b/, ['tokens']],
   [/^\/admin\/console\/modules\b/, ['jobs', 'modules']],
   [/^\/admin\/console\/guardrails\b/, ['guardrails', 'modules']],
   [/^\/admin\/console\/(models|runtime|playground)\b/, ['settings', 'modules']],
@@ -31,7 +30,7 @@ const ROUTES: [RegExp, Topic[]][] = [
   [/^\/admin\/console\/traces\b/, ['usage']],
   [/^\/console\/invitations\b/, ['invites']],
   [/^\/graph\b/, ['spaces', 'documents']],
-  [/^\/me\/(tokens|apps)\b/, ['tokens']],
+  [/^\/me\/tokens\b/, ['tokens']],
   [/^\/me\b/, ['spaces', 'groups', 'members']],
   [/^\/(capabilities|intelligence)\b/, ['settings', 'modules']],
 ];

@@ -15,12 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Playground is a search page: a query, the spaces to search and how many results. The search chooses the best method itself and shows no names of what it uses. The mode picker is gone.
 - The Models page has two tabs, search and indexing, and documents and memory. Steps that need a language model can be chosen when the gateway has one in its configuration (`llm`).
 - Traces name `augment` calls "Add context" instead of "Ask".
+- An MCP or REST request without a valid token gets a plain `WWW-Authenticate: Bearer` challenge, with `error="invalid_token"` when a token was sent. It no longer names a `resource_metadata` address.
 
 ### Removed
+
 - The Overview's Ask mode, its next step card and its Recent and Spaces lists.
 - Ask in the Playground and the answering model settings with its API key; search chooses the best method itself and shows no names of what it uses.
 - The language model fields of `/cx/v1/admin/console/models` (`llm_upstream`, `llm_api_key`, `llm_api_key_set`, `llm_model`) and the Playground settings saved there (`playground_system`, `playground_temperature`, `playground_max_tokens`, `playground_knowledge`, `playground_memory`, `playground_top_k`). Settings saved earlier keep working; their language model part is ignored.
 - `POST /cx/v1/admin/console/playground/ask`, `GET /cx/v1/me/playground` and `POST /cx/v1/me/ask`. `GET /cx/v1/admin/console/playground` returns only the agents to run as, and `POST /cx/v1/admin/console/playground/search` no longer takes `mode`.
+- The Apps page and the OAuth sign-in for apps (client registration, the consent page, the token and revoke endpoints and the OAuth metadata documents); assistants and tools connect with a key or token. The MCP sign-in challenge is a plain Bearer challenge.
+- The access list on the Profile page.
 
 ## [0.19.0] - 2026-12-25
 

@@ -25,7 +25,7 @@ from contextgw.providers.tokens import revoke as revoke_token
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # asymmetric only: no `none`, no HMAC confusion
 PREFIX = "cx_"  # tokens issued here; anything else is a JWT from an identity provider
-PERSON_KINDS = ("session", "personal", "oauth")  # tokens issued to a person, never to an agent
+PERSON_KINDS = ("session", "personal")  # tokens issued to a person, never to an agent
 USED_EVERY = 60  # seconds between writes of a token's last use
 GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and roles, never agents, users or owners
 
@@ -65,16 +65,9 @@ def discover(issuer: str) -> str:
     return found
 
 
-def metadata_url(base_url: str, path: str = "") -> str:
-    """Where RFC 9728 protected resource metadata lives for the resource at `path` (e.g. /mcp)."""
-    suffix = path.strip("/").split("/")[0]
-    return f"{base_url.rstrip('/')}/.well-known/oauth-protected-resource" + (f"/{suffix}" if suffix == "mcp" else "")
-
-
-def challenge(base_url: str, path: str, token_sent: bool) -> str:
-    """An RFC 6750 Bearer challenge, with the RFC 9728 `resource_metadata` parameter MCP clients discover auth from."""
-    error = ', error="invalid_token"' if token_sent else ""
-    return f'Bearer resource_metadata="{metadata_url(base_url, path)}"{error}'
+def challenge(token_sent: bool) -> str:
+    """An RFC 6750 Bearer challenge; a token that was sent but refused is named invalid_token."""
+    return 'Bearer error="invalid_token"' if token_sent else "Bearer"
 
 
 def _keys(jwks: str | None, kid: str | None, issuer: str = "") -> list:

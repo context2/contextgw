@@ -86,7 +86,7 @@ async def test_isolation_holds_over_mcp(server_url, auth):
 
 
 def test_missing_token_is_rejected_over_mcp(server_url):
-    """MCP authorization: HTTP 401 with a Bearer challenge naming the RFC 9728 resource metadata."""
+    """MCP authorization: HTTP 401 with a plain Bearer challenge, invalid_token when a token was sent."""
     import httpx
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
@@ -94,26 +94,7 @@ def test_missing_token_is_rejected_over_mcp(server_url):
         r = httpx.post(server_url, json=init, headers={"Accept": "application/json, text/event-stream", **headers})
         assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json"
         assert r.json()["code"] == "unauthenticated"
-        base = server_url.removesuffix("/mcp")
-        expected = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource/mcp"'
-        assert r.headers["www-authenticate"] == expected + (', error="invalid_token"' if headers else "")
-        meta = httpx.get(f"{base}/.well-known/oauth-protected-resource/mcp").json()
-        assert meta["resource"] == server_url and meta["authorization_servers"] == [base]  # the gateway is its own
-
-
-def test_the_challenge_uses_the_public_address_not_the_proxy_request(monkeypatch):
-    """Behind a TLS proxy the request URL says http; the challenge must carry the configured https address."""
-    from starlette.requests import Request
-
-    from contextgw.api import openapi
-    from contextgw.core.model import ContextgwError
-
-    monkeypatch.setitem(openapi.PUBLIC, "resource", "https://gw.example.com")
-    request = Request({"type": "http", "method": "POST", "path": "/mcp", "headers": [], "query_string": b"",
-                       "scheme": "http", "server": ("gw.example.com", 80)})
-    answer = openapi.problem(request, ContextgwError("unauthenticated", "sign in"))
-    assert answer.headers["www-authenticate"] == (
-        'Bearer resource_metadata="https://gw.example.com/.well-known/oauth-protected-resource/mcp"')
+        assert r.headers["www-authenticate"] == ('Bearer error="invalid_token"' if headers else "Bearer")
 
 
 async def test_documents_are_mcp_resources(server_url, auth):

@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Gateway routes: the chat-completions passthrough, the A2A endpoints and RFC 9728 resource metadata."""
+"""Gateway routes: the chat-completions passthrough, the A2A endpoints and the public well-known documents."""
 import asyncio
 from pathlib import Path
 
@@ -87,15 +87,5 @@ def gateway_router(ctx: Context, P) -> APIRouter:
     def jwks():
         """The gateway's public signing keys, for an AI gateway in front to verify tokens with."""
         return JSONResponse(keys.public(Path(cfg.jwks).parent), headers={"Cache-Control": "public, max-age=300"})
-
-    @api.get("/.well-known/oauth-protected-resource", include_in_schema=False)
-    @api.get("/.well-known/oauth-protected-resource/{path:path}", include_in_schema=False)
-    def resource_metadata(request: Request, path: str = ""):
-        """RFC 9728 protected resource metadata: which authorization server issues tokens for this resource."""
-        base = (cfg.resource or str(request.base_url)).rstrip("/")
-        server = base if cfg.console_enabled else cfg.issuer  # the console makes the gateway one
-        found = {"resource": f"{base}/{path}".rstrip("/"), "authorization_servers": [server],
-                 "bearer_methods_supported": ["header"], "resource_name": "Context Gateway"}
-        return {**found, "resource_documentation": f"{base}/cx/v1/docs"} if cfg.expose_docs else found
 
     return api

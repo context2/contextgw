@@ -1,20 +1,17 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Code, Stack, Text, Title } from '../ui/kit';
-import { AlertCircle, CircleX, Lock } from '../icons';
+import { AlertCircle, Lock } from '../icons';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { useTitle } from '../ui';
 import { BASE, consoleHref } from '../ui/context';
 
-type Kind = 'denied' | 'pending' | 'unavailable';
-const KINDS: Kind[] = ['denied', 'pending', 'unavailable'];
+type Kind = 'pending' | 'unavailable';
+const KINDS: Kind[] = ['pending', 'unavailable'];
 
 // The console path that is a status screen, if it is one: these are shown without a session
 export const statusKind = (path: string): Kind | null => KINDS.find((k) => new RegExp(`^${BASE}/${k}/?$`).test(path)) ?? null;
 
-const DENIED: Record<string, string> = {
-  'oauth-client': 'The app that sent you here is not registered with this gateway, or its return address is not one it registered.',
-};
 const UNAVAILABLE: Record<string, string> = {
   'not-set-up': 'Single sign-on is not set up for this gateway.',
   provider: 'The identity provider cannot be reached right now. Try again in a moment.',
@@ -24,12 +21,11 @@ export default function Status({ kind }: { kind: Kind }) {
   const reason = new URLSearchParams(window.location.search).get('reason') ?? '';
   useTitle('Sign in');
   const text: Record<Kind, [string, string]> = {
-    denied: ['This app cannot sign you in', DENIED[reason] ?? 'The request was refused.'],
     pending: ['Waiting for approval', 'Your account is created. An administrator has to approve it before you can use the console. You do not need to do anything else: sign in again once you have been approved.'],
     unavailable: ['Sign in is unavailable', UNAVAILABLE[reason] ?? 'Sign in is not available right now.'],
   };
   const [title, body] = text[kind];
-  const Icon = { denied: CircleX, pending: Lock, unavailable: AlertCircle }[kind];
+  const Icon = { pending: Lock, unavailable: AlertCircle }[kind];
   return (
     <div className="signin">
       <div className="signin-top">

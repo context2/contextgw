@@ -336,8 +336,7 @@ class Context:
         """What this provider supports; the public discovery document is a subset."""
         search = {"modes": self.modes, "max_top_k": self.cfg.max_top_k, "supports_token_budget": True,
                   "supports_filters": True, "filters": ["source", "updated_after"]}
-        endpoints = {"rest": "/cx/v1", "mcp": "/mcp", "a2a": "/a2a",
-                     "resource_metadata": "/.well-known/oauth-protected-resource"}
+        endpoints = {"rest": "/cx/v1", "mcp": "/mcp", "a2a": "/a2a"}
         if self.cfg.expose_docs:
             endpoints["openapi"] = "/cx/v1/openapi.json"
         if self.cfg.expose_discovery:

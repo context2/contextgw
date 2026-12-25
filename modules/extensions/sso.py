@@ -38,7 +38,7 @@ USER_SCOPES = ("cx:search", "cx:read", "cx:write")
 SESSION = 8 * 3600  # how long a console session lasts
 KEPT = ("created_at", "org", "org_role", "tenant_owner", "onboarded_at", "invited_by", "home",
         "terms_accepted_at", "default_org")  # kept across sign-ins
-API = {"cx", ".well-known", "mcp", "a2a", "oauth", "v1"}  # first path segments that are never console pages
+API = {"cx", ".well-known", "mcp", "a2a", "v1"}  # first path segments that are never console pages
 
 
 def reserved(path: str) -> bool:
@@ -48,9 +48,9 @@ def reserved(path: str) -> bool:
 
 @lru_cache(maxsize=8)
 def paths(prefix: str) -> re.Pattern:
-    """The paths a sign-in may return to: the console's pages under prefix ("" at the root), and OAuth consent."""
+    """The paths a sign-in may return to: the console's pages under prefix ("" at the root)."""
     page = r"(/[\w\-./~%@:+=,]*)?" if prefix else r"/[\w\-./~%@:+=,]*"
-    return re.compile(rf"({re.escape(prefix)}{page}|/cx/v1/oauth/authorize)(\?[\w\-./~%@:+=,&]*)?")
+    return re.compile(rf"{re.escape(prefix)}{page}(\?[\w\-./~%@:+=,&]*)?")
 
 
 def settings(cfg: Config) -> dict | None:
@@ -163,7 +163,7 @@ def safe_next(target: str | None, prefix: str = "/console") -> str:
     target = target or home
     if not paths(prefix).fullmatch(target) or "//" in target or ".." in target:
         return home
-    if not prefix and reserved(target) and not target.startswith("/cx/v1/oauth/authorize"):
+    if not prefix and reserved(target):
         return home
     return target
 

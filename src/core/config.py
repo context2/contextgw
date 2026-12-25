@@ -137,7 +137,7 @@ class Config:
     issuer: str
     audience: str
     jwks: str | None  # JWKS URL or local file; "auto" (or unset) discovers it from the issuer
-    resource: str | None = None  # this provider's public URL (RFC 9728 `resource`); defaults to the request's
+    resource: str | None = None  # this provider's public URL, used behind a proxy; defaults to the request's
     orgs: dict[str, Org] = field(default_factory=lambda: {ROOT: Org(ROOT, ROOT)})  # root always exists
     default_org: str = ROOT  # where a token without an org claim, and a new space, belong
     audit: str = ".contextgw/audit.jsonl"
@@ -478,7 +478,7 @@ def load(path: str | os.PathLike | None = None) -> Config:
         with suppress(OSError):
             old.unlink() if saved.exists() else old.replace(saved)
     cfg.embedder = model(cfg.embedder)
-    taken = str(cfg.console_base).strip("/").split("/")[0] in ("cx", "mcp", "a2a", "oauth", "v1")  # the API owns these
+    taken = str(cfg.console_base).strip("/").split("/")[0] in ("cx", "mcp", "a2a", "v1")  # the API owns these
     if not CONSOLE_BASE.fullmatch(str(cfg.console_base)) or taken:
         raise ConfigError(f"console.base must be / or a path such as /console, not {cfg.console_base!r}")
     cfg.console_base = console_prefix(cfg) or "/"

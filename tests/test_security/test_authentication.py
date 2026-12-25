@@ -261,7 +261,7 @@ async def test_mcp_ignores_identity_headers(server_url, auth):  # noqa: F811
         "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
     async with httpx.AsyncClient() as http:  # rejected at the HTTP layer before any MCP session starts
         r = await http.post(server_url, json=init, headers={**SPOOF, "Accept": "application/json, text/event-stream"})
-    assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Bearer resource_metadata=")
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
     async with mcp(server_url, {**SPOOF, **auth("random-bot")}) as c:
         spaces = (await c.call_tool("list_spaces", {})).structured_content["spaces"]
         assert [s["space_id"] for s in spaces] == ["company"]

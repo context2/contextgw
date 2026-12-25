@@ -6,7 +6,7 @@ import { Check, ExternalLink, Plus } from '../../icons';
 import { CodeBlock, Section } from '../../ui';
 import { stamp } from '../../ui/stamp';
 import { KeyBlock } from './KeyCard';
-import { APPS, CLIENTS, SIGN_IN, clientById, snippets } from './clients';
+import { CLIENTS, clientById, snippets } from './clients';
 import { TryIt } from './TryIt';
 
 export interface Issued { token: string; subject: string; groups: string[]; act: string | null; expires_in: number | null }
@@ -18,23 +18,6 @@ const expiry = (seconds: number | null) => (!seconds || seconds > 5 * 365 * 8640
 // Three plain steps under the setup
 const Steps = ({ items }: { items: string[] }) => <ol className="plain-steps">{items.map((s) => <li key={s}>{s}</li>)}</ol>;
 
-// Sign in: only the address, and what to do in the app
-function SignIn({ address, onCopied }: { address: string; onCopied: () => void }) {
-  const [app, setApp] = useState(APPS[0].id);
-  const chosen = APPS.find((a) => a.id === app) ?? APPS[0];
-  return (
-    <Stack gap="lg">
-      <Text size="sm" c="dimmed">No key needed. You sign in, and the app then appears under Apps.</Text>
-      <div>
-        <Text size="sm" c="dimmed" mb={8}>The address of this gateway.</Text>
-        <CodeBlock code={address} onCopy={onCopied} />
-      </div>
-      <SegmentedControl size="xs" aria-label="App" value={app} onChange={setApp} data={APPS.map((a) => ({ value: a.id, label: a.name }))} />
-      <Steps items={chosen.steps} />
-    </Stack>
-  );
-}
-
 // What the chosen option builds from the key: the setup, three steps, a check and what the key can do
 export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, footer, onAnother }: {
   choice: string; onChoice: (id: string) => void; made: Made | null; origin: string; onCopied: () => void; hints: Hints; footer: ReactNode; onAnother: () => void;
@@ -43,7 +26,7 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
   const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const issued = made?.issued;
-  const list = issued && client.id !== SIGN_IN ? snippets(client.id, origin, issued.token) : [];
+  const list = issued ? snippets(client.id, origin, issued.token) : [];
   const run = async () => {
     if (!issued) return;
     setBusy(true);
@@ -66,11 +49,11 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
 
   return (
     <>
-      <Section title={client.keyless ? 'Connect an app that signs in' : `Connect ${client.name}`} description={client.keyless ? 'No key needed for these apps.' : 'Copy this into your client.'}
+      <Section title={`Connect ${client.name}`} description="Copy this into your client."
         actions={(
           <div className="client-switch">
             <SegmentedControl size="xs" aria-label="Client" value={client.id} onChange={(v) => { setCheck(null); onChoice(v); }}
-              data={CLIENTS.filter((c) => issued || c.keyless).map((c) => ({ value: c.id, label: c.keyless ? 'Sign in' : c.name }))} />
+              data={CLIENTS.map((c) => ({ value: c.id, label: c.name }))} />
           </div>
         )} footer={issued ? <Button variant="default" leftSection={<Plus size={14} />} onClick={onAnother}>Make another key</Button> : undefined}>
         <Stack gap="lg">
@@ -80,21 +63,17 @@ export function ConnectStep({ choice, onChoice, made, origin, onCopied, hints, f
               <Text size="sm" c="dimmed" mt={8}>{[issued.subject, made.access.toLowerCase(), `expires ${expiry(issued.expires_in).toLowerCase()}`, issued.act ? `acts for ${issued.act}` : null, issued.groups.length ? `groups ${issued.groups.join(' ')}` : null].filter(Boolean).join(', ')}</Text>
             </div>
           )}
-          {client.keyless ? <SignIn address={`${origin}/mcp`} onCopied={onCopied} /> : (
-            <>
-              {list.length === 1 ? snip(list[0]) : (
-                <Tabs key={client.id} defaultValue={list[0]?.label}>
-                  <Tabs.List>{list.map((s) => <Tabs.Tab key={s.label} value={s.label}>{s.label}</Tabs.Tab>)}</Tabs.List>
-                  {list.map((s) => <Tabs.Panel key={s.label} value={s.label} pt="md">{snip(s)}</Tabs.Panel>)}
-                </Tabs>
-              )}
-              <Steps items={client.steps} />
-            </>
+          {list.length === 1 ? snip(list[0]) : (
+            <Tabs key={client.id} defaultValue={list[0]?.label}>
+              <Tabs.List>{list.map((s) => <Tabs.Tab key={s.label} value={s.label}>{s.label}</Tabs.Tab>)}</Tabs.List>
+              {list.map((s) => <Tabs.Panel key={s.label} value={s.label} pt="md">{snip(s)}</Tabs.Panel>)}
+            </Tabs>
           )}
+          <Steps items={client.steps} />
         </Stack>
       </Section>
 
-      {issued && !client.keyless && (
+      {issued && (
         <Section title="Check connection" description="Test the key against the gateway.">
           <Group gap="md" align="center">
             <Button variant="default" loading={busy} onClick={() => void run()}>Check connection</Button>

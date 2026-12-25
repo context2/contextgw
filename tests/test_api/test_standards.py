@@ -43,28 +43,15 @@ def test_errors_are_problem_details(client, auth, method, path, body, status, co
     assert p["error"] == {"code": code, "message": p["detail"], "request_id": p["request_id"]}  # the earlier shape
 
 
-# RFC 6750 challenges and RFC 9728 metadata
+# RFC 6750 challenges
 
 def test_rest_401_carries_a_bearer_challenge(client):
     r = client.get("/cx/v1/spaces")
     assert r.status_code == 401
-    assert r.headers["www-authenticate"] == \
-        'Bearer resource_metadata="http://testserver/.well-known/oauth-protected-resource"'
+    assert r.headers["www-authenticate"] == "Bearer"
     r = client.get("/cx/v1/spaces", headers={"Authorization": "Bearer junk"})
-    assert r.headers["www-authenticate"].endswith(', error="invalid_token"')
-
-
-def test_protected_resource_metadata(client, cfg):
-    meta = client.get("/.well-known/oauth-protected-resource").json()
-    assert meta == {"resource": "http://testserver", "authorization_servers": ["http://testserver"],
-                    "bearer_methods_supported": ["header"], "resource_name": "Context Gateway",
-                    "resource_documentation": "http://testserver/cx/v1/docs"}
-    assert client.get("/.well-known/oauth-protected-resource/mcp").json()["resource"] == "http://testserver/mcp"
-
-
-def test_resource_can_be_pinned_behind_a_proxy(cfg):
-    with TestClient(build_app(replace(cfg, resource="https://contextgw.example.com"))) as c:
-        assert c.get("/.well-known/oauth-protected-resource/mcp").json()["resource"] == "https://contextgw.example.com/mcp"
+    assert r.headers["www-authenticate"] == 'Bearer error="invalid_token"'
+    assert client.get("/.well-known/oauth-protected-resource").status_code == 404
 
 
 def test_capabilities_advertise_every_endpoint(client, auth):

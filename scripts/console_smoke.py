@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 AXE = ROOT / "console/node_modules/axe-core/axe.min.js"
 PAGES = ["overview", "spaces", "spaces/new", "spaces/engineering", "skills", "skills/pdf-forms",
          "skills/pdf-forms?tab=files", "skills/pdf-forms?tab=security", "skills/pdf-forms?tab=versions", "skills/new",
-         "graph", "agents", "agents/claude", "connect", "apps", "search",
+         "graph", "agents", "agents/claude", "connect", "search",
          "access", "groups", "groups/new", "groups/engineering", "users", "orgs", "orgs/acme", "orgs/acme?tab=members",
          "guardrails", "guardrails/manage", "skill-security", "skill-security?tab=rules", "skill-security?tab=accepted",
          "audit", "traces", "quality", "models", "runtime", "intelligence", "marketplace",

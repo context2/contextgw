@@ -4,7 +4,7 @@ import { useId } from 'react';
 import type { IconType } from 'react-icons';
 import {
   PiAppWindow, PiCheck, PiClipboardText, PiClock, PiDatabase, PiEnvelopeSimple, PiFileText, PiFolderSimple, PiKey,
-  PiLightning, PiLink, PiMagnifyingGlass, PiPlugsConnected, PiPulse, PiRobot, PiShieldCheck, PiTray, PiUsers, PiWarning,
+  PiLightning, PiLink, PiMagnifyingGlass, PiPulse, PiRobot, PiShieldCheck, PiTray, PiUsers, PiWarning,
 } from 'react-icons/pi';
 
 // What is empty to the hub's icon and its five badges; the first badge is the filled one
@@ -12,7 +12,6 @@ const SCENES: Record<string, [IconType, IconType[]]> = {
   spaces: [PiTray, [PiMagnifyingGlass, PiFileText, PiDatabase, PiClipboardText, PiFolderSimple]],
   skills: [PiLightning, [PiRobot, PiFileText, PiShieldCheck, PiClipboardText, PiMagnifyingGlass]],
   agents: [PiRobot, [PiKey, PiClock, PiDatabase, PiMagnifyingGlass, PiLightning]],
-  apps: [PiAppWindow, [PiPlugsConnected, PiCheck, PiEnvelopeSimple, PiRobot, PiLightning]],
   traces: [PiPulse, [PiMagnifyingGlass, PiAppWindow, PiDatabase, PiFileText, PiLightning]],
   search: [PiMagnifyingGlass, [PiFileText, PiFolderSimple, PiDatabase, PiClipboardText, PiLightning]],
   invitations: [PiEnvelopeSimple, [PiUsers, PiCheck, PiClock, PiLink, PiFileText]],

@@ -26,7 +26,7 @@ from contextgw.core import plugins
 from contextgw.core.config import ORG_ID, Config, console_prefix
 from contextgw.core.model import ContextgwError, Principal, request_id
 from contextgw.extensions import console_documents as documents
-from contextgw.extensions import console_events, console_playground, oauth, skills, sso
+from contextgw.extensions import console_events, console_playground, skills, sso
 from contextgw.extensions import console_groups as org_groups
 from contextgw.extensions import console_guardrails as org_guardrails
 from contextgw.extensions import console_members as members
@@ -999,7 +999,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     console_events.mount(app, ctx, P)  # live updates: GET /cx/v1/admin/console/events
     sso.mount(app, ctx)
     people.mount(app, ctx, P)
-    oauth.mount(app, ctx, P)
     org_groups.mount(app, ctx, P)
     org_guardrails.mount(app, ctx, P)  # an organization's own limits and content chain
     org_usage.mount(app, ctx, P)
@@ -1351,14 +1350,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @api.get("/traces/{trace_id}")
     def trace(p: P, trace_id: str):
         return runtime.console_trace(ctx, p, {"trace_id": trace_id})
-
-    @api.get("/oauth/apps")
-    def oauth_apps(p: P):
-        return oauth.console_oauth_apps(ctx, p, {})
-
-    @api.delete("/oauth/apps/{app_id}")
-    def oauth_app_remove(p: P, app_id: str):
-        return oauth.console_oauth_app_remove(ctx, p, {"id": app_id})
 
     @api.get("/users")
     def users(p: P):

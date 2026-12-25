@@ -167,13 +167,11 @@ def test_a_member_cannot_widen_their_agent_through_a_regrant(cfg, dist, auth):
         assert c.put(f"{BASE}/agents/grant", json=same, headers=alice).status_code == 200
 
 
-def test_a_member_cannot_act_for_a_user_and_a_developer_sees_apps(cfg, dist, auth):
-    member, dev = auth("m-1", role="member"), auth("dev-1", role="developer")
+def test_a_member_cannot_act_for_a_user(cfg, dist, auth):
+    member = auth("m-1", role="member")
     with app_for(cfg, dist) as c:
         asked = {"subject": "bot", "groups": [], "ttl_hours": 1, "act": "alice"}
         assert c.post(f"{BASE}/tokens", json=asked, headers=member).status_code == 403
-        assert c.get(f"{BASE}/oauth/apps", headers=dev).status_code == 200
-        assert c.get(f"{BASE}/oauth/apps", headers=member).status_code == 403
 
 
 def test_the_graph_shows_only_what_the_callers_own_grants_reach(sctx):

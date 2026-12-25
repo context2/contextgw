@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
-import Authorize from './pages/Authorize';
 import Status, { statusKind } from './pages/Status';
 import { BASE, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
 import { BootLoading, Loading } from './ui/Loading';
@@ -36,7 +35,6 @@ const CommandPalette = lazy(() => import('./ui/CommandPalette').then((m) => ({ d
 const SkillSecurity = lazy(() => import('./pages/SkillSecurity'));
 const Traces = lazy(() => import('./pages/Traces'));
 const Users = lazy(() => import('./pages/Users'));
-const Apps = lazy(() => import('./pages/Apps'));
 const MyAccess = lazy(() => import('./pages/me/MyAccess'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 const GateApp = lazy(() => import('./gate/GateApp'));
@@ -60,7 +58,6 @@ const PAGES: {
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
   { id: 'orgs', label: 'Organizations', page: Organizations, group: 'security', needs: 'tokens:manage' },
-  { id: 'apps', label: 'Apps', page: Apps, group: 'agents', needs: 'apps:manage' },
   { id: 'audit', label: 'Audit log', page: Audit, group: 'observe', needs: 'audit:read' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
@@ -82,20 +79,18 @@ export default function App() {
 
 function Main() {
   const screen = statusKind(window.location.pathname);
-  const consent = new RegExp(`^${BASE}/authorize/?$`).test(window.location.pathname);
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   useEffect(() => {
-    if (screen || consent) return;
+    if (screen) return;
     void session.load().then((ok) => setState(ok ? 'in' : 'out'));
     const out = () => setState('out');
     window.addEventListener('contextgw:signout', out);
     return () => window.removeEventListener('contextgw:signout', out);
-  }, [screen, consent]);
+  }, [screen]);
   useEffect(() => {  // the provider has the sign-in page: go there, and come back to this page
-    if (state === 'out' && !screen && !consent) window.location.assign(`${consoleHref('login')}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-  }, [state, screen, consent]);
+    if (state === 'out' && !screen) window.location.assign(`${consoleHref('login')}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }, [state, screen]);
   if (screen) return <Status kind={screen} />;
-  if (consent) return <Authorize />;
   if (state !== 'in') return <BootLoading />;
   return <><Start /><Toaster /></>;
 }

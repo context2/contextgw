@@ -133,7 +133,7 @@ needs no link at all.
 
 ## Several replicas
 
-Set `identity.token_registry: postgres`. People, sessions, authorization codes and the rest then live in PostgreSQL and
+Set `identity.token_registry: postgres`. People, sessions, sign-in links and the rest then live in PostgreSQL and
 are shared. The login state travels in a signed cookie, so the callback can reach any replica.
 
 ## When it does not work

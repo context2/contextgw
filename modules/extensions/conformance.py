@@ -509,8 +509,6 @@ class Kit:
             self.check("recall matches the schema", "memory",
                        lambda: self.valid(self.rest("GET", "/memories"), 200, "Results"))
         endpoints = self.caps.get("endpoints", {})
-        if "resource_metadata" in endpoints:
-            self.check("RFC 9728 protected resource metadata", "standard", self._resource_metadata)
         if "mcp" in self.caps.get("bindings", []) and "mcp" in endpoints:
             self.check("MCP answers a missing token with HTTP 401 and a challenge", "standard", self._mcp_auth)
             self.check("MCP tools are named after the operations", "standard", self._mcp_tools)
@@ -574,11 +572,6 @@ class Kit:
         used = r.json()["usage"]["tokens_returned"] if r.status_code == 200 else None
         return None if used is not None and used <= 8 else f"tokens_returned {used} with token_budget 8"
 
-    def _resource_metadata(self) -> str | None:
-        meta = self.call("GET", self.caps["endpoints"]["resource_metadata"], None).json()
-        missing = [k for k in ("resource", "authorization_servers") if not meta.get(k)]
-        return f"missing {missing}" if missing else None
-
     def _mcp(self, method: str, token: str | None = "", **params) -> httpx.Response:
         body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         return self.call("POST", self.caps["endpoints"]["mcp"], token, json=body,
@@ -590,7 +583,7 @@ class Kit:
         challenge = r.headers.get("www-authenticate", "")
         if r.status_code != 401:
             return f"expected HTTP 401, got {r.status_code}"
-        return None if "resource_metadata=" in challenge else f"WWW-Authenticate is {challenge!r}"
+        return None if challenge.lower().startswith("bearer") else f"WWW-Authenticate is {challenge!r}"
 
     def _mcp_tools(self) -> str | None:
         r = self._mcp("tools/list")
