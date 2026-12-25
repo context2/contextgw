@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Tables show each row as a soft rounded bar, every column is left aligned, the column menu is always visible, and the column panel has a search, a list and a footer with Show/hide all and Reset.
-- The top bar search sits in the middle of the bar and the search popup in the middle of the screen; the organization switcher and the Overview show the organization's pattern icon and tier.
-- Detail rows keep the label on the left and the value on the right.
-
 ## [0.16.0] - 2026-12-25
 
 ### Changed

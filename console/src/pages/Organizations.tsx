@@ -92,7 +92,7 @@ function OrgList() {
     { key: 'role', width: '15%', title: 'Role', render: (i) => <Text size="sm" c="dimmed">{ROLE[i.role] ?? i.role}</Text> },
     { key: 'org', width: '25%', title: 'Organization', render: (i) => <Text size="sm" c="dimmed">{named(i.org)}</Text> },
     { key: 'expires', width: '18%', title: 'Expires', render: (i) => <Text size="sm" c="dimmed">{relativeTime(new Date(i.expires_at * 1000).toISOString())}</Text> },
-    { key: 'actions', width: '12%', title: <span className="sr-only">Actions</span>, render: (i) => (
+    { key: 'actions', width: '12%', align: 'right' as const, title: <span className="sr-only">Actions</span>, render: (i) => (
       <RowMenu label={i.email} actions={[{ key: 'revoke', label: 'Withdraw', icon: <Trash size={14} />, danger: true, onClick: () => revoke(i) }]} />) },
   ];
   return (

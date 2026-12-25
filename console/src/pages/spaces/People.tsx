@@ -51,7 +51,7 @@ export default function People({ spaceId }: { spaceId: string }) {
       <Select aria-label={`Access for ${label(p)}`} data={ACCESS} value={p.role} size="dense" w={180} maw="100%"
         onChange={(v) => v && void set(p.id, v as Access, 'Access changed')} />
     ) },
-    { key: 'actions', width: '16%', title: <span className="sr-only">Actions</span>, render: (p) => (
+    { key: 'actions', width: '16%', align: 'right', title: <span className="sr-only">Actions</span>, render: (p) => (
       <RowMenu label={label(p)} actions={[{ key: 'remove', label: 'Remove', icon: <Trash size={16} />, danger: true, onClick: () => void set(p.id, null, 'Access removed') }]} />
     ) },
   ];

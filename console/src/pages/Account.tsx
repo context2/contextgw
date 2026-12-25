@@ -190,7 +190,7 @@ function Invitations() {
       <div style={{ minWidth: 0 }}><Text size="sm" truncate>{inviter(i)}</Text>{i.invited_by_name && i.invited_by && <Text size="xs" c="dimmed" truncate>{i.invited_by}</Text>}</div>) },
     { key: 'received', width: '13%', title: 'Received', render: (i) => <Text size="sm" c="dimmed">{ago(i.created_at) || 'Recently'}</Text> },
     { key: 'expires', width: '15%', title: 'Expires', render: (i) => <Text size="sm" c="dimmed">{expiry(i).replace(/^Expires in /, 'In ')}</Text> },
-    { key: 'actions', width: '10%', title: <span className="sr-only">Actions</span>, render: (i) => <AnswerButtons i={i} /> },
+    { key: 'actions', width: '10%', align: 'right' as const, title: <span className="sr-only">Actions</span>, render: (i) => <AnswerButtons i={i} /> },
   ];
   return (
     <Section title="Invitations" description="Organizations that invited you.">

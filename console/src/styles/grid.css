@@ -240,6 +240,7 @@ html[data-color-scheme='dark'] { --table-head-bg: var(--surface-header, rgb(255 
 
 /* Column menus: a three-dot button in each header cell, shown on hover or focus and always on touch screens */
 .ox-table .head-cell { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+.ox-table .head-cell[data-align='right'] { flex-direction: row-reverse; }
 .ox-table .head-menu.MuiIconButton-root { width: 24px; height: 24px; margin: -4px 0; opacity: 0; color: var(--table-head-fg); transition: opacity 120ms ease; }
 .ox-table .head-menu svg { width: 16px; height: 16px; }
 .ox-table thead th:hover .head-menu, .ox-table .head-menu:focus-visible, .ox-table .head-menu[aria-expanded='true'] { opacity: 1; }
@@ -253,27 +254,3 @@ html[data-color-scheme='dark'] { --table-head-bg: var(--surface-header, rgb(255 
 .MuiDataGrid-paper, .MuiDataGrid-panel .MuiPaper-root, .MuiDataGrid-panelWrapper { border-radius: 12px; background-color: var(--surface-card-raised, var(--oxygen-palette-background-paper)) !important; background-image: none;
   border: 1px solid var(--oxygen-palette-divider); box-shadow: 0 12px 32px rgb(0 0 0 / 14%); min-width: 240px; }
 html[data-color-scheme='dark'] :is(.MuiDataGrid-paper, .MuiDataGrid-panel .MuiPaper-root, .MuiDataGrid-panelWrapper, .MuiDataGrid-menu .MuiPaper-root) { background-color: #161a2b !important; }
-
-/* Tables: bare rows on the page, each a soft rounded bar with a gap between; a quiet header with no band or rule */
-.ox-grid { --row-bar: color-mix(in srgb, var(--oxygen-palette-text-primary) 5%, transparent); --row-bar-hover: color-mix(in srgb, var(--oxygen-palette-text-primary) 8%, transparent); }
-html[data-color-scheme='dark'] .ox-grid { --row-bar: rgb(0 0 0 / 30%); --row-bar-hover: rgb(0 0 0 / 42%); }
-.ox-grid.table-wrap { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 8px; }
-.ox-grid .MuiDataGrid-root { --DataGrid-rowBorderColor: transparent; border: 0; }
-.ox-grid :is(.MuiDataGrid-topContainer, .MuiDataGrid-container--top, .MuiDataGrid-columnHeaders, .MuiDataGrid-columnHeaderRow, .MuiDataGrid-columnHeader) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-.ox-grid .MuiDataGrid-row { background: var(--row-bar) !important; border-radius: 12px !important; overflow: hidden; }
-.ox-grid .MuiDataGrid-row:hover, .ox-grid .MuiDataGrid-row.Mui-selected { background: var(--row-bar-hover) !important; }
-.ox-grid .MuiDataGrid-cell { border: 0 !important; }
-.ox-grid .MuiDataGrid-footerContainer { border: 0 !important; }
-.ox-grid .MuiDataGrid-menuIcon { visibility: visible !important; width: auto !important; opacity: 1 !important; }
-.ox-grid .MuiDataGrid-menuIconButton { color: var(--oxygen-palette-text-secondary) !important; opacity: 1 !important; }
-.ox-grid .MuiDataGrid-menuIconButton:hover { color: var(--oxygen-palette-text-primary) !important; }
-
-/* The columns panel: a search on top, the columns, then show or hide all and reset, with a hairline between each part */
-.MuiDataGrid-panel .MuiDataGrid-paper { min-width: 300px; padding: 0; border-radius: 16px; overflow: hidden; }
-.MuiDataGrid-columnsManagementHeader { padding: 12px !important; border-bottom: 1px solid var(--oxygen-palette-divider); }
-.MuiDataGrid-columnsManagementSearchInput .MuiOutlinedInput-root { border-radius: 10px; height: 44px; }
-.MuiDataGrid-columnsManagementSearchInput :is(.MuiInputBase-root, .MuiOutlinedInput-root)::before, .MuiDataGrid-columnsManagementSearchInput :is(.MuiInputBase-root, .MuiOutlinedInput-root)::after { display: none !important; }
-.MuiDataGrid-columnsManagement { padding: 8px !important; }
-.MuiDataGrid-columnsManagementRow { margin: 0 !important; padding: 0 8px; min-height: 44px; border-radius: 8px; gap: 6px; }
-.MuiDataGrid-columnsManagementRow:hover { background: var(--oxygen-palette-action-hover); }
-.MuiDataGrid-columnsManagementFooter { padding: 8px 12px !important; border-top: 1px solid var(--oxygen-palette-divider); align-items: center; justify-content: space-between; }

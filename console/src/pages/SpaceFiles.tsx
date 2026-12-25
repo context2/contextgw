@@ -108,10 +108,10 @@ export default function SpaceFiles({ space, onConnect }: { space: SpaceDetail; o
         : !f.supported ? <StatusBadge tone="neutral">Unsupported type</StatusBadge>
           : f.indexed ? <StatusBadge tone="success">Indexed</StatusBadge> : <StatusBadge tone="neutral">Indexing</StatusBadge>),
     },
-    { key: 'size', width: '12%', title: 'Size', render: (f) => <span className="tabular" style={{ whiteSpace: 'nowrap' }}>{f.kind === 'folder' ? '—' : size(f.size)}</span> },
+    { key: 'size', width: '12%', align: 'right' as const, title: 'Size', render: (f) => <span className="tabular" style={{ whiteSpace: 'nowrap' }}>{f.kind === 'folder' ? '—' : size(f.size)}</span> },
     { key: 'modified', width: '18%', title: 'Modified', render: (f) => <Text size="sm" c="dimmed" component="span"><TimeAgo iso={f.modified} /></Text> },
     {
-      key: 'actions', width: '12%', title: <span className="sr-only">Actions</span>,
+      key: 'actions', width: '12%', align: 'right' as const, title: <span className="sr-only">Actions</span>,
       render: (f) => (
         <span className="row-actions" role="presentation" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
           {f.kind === 'file' && (

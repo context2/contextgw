@@ -43,9 +43,9 @@ function AgentList() {
       <Group gap={10} wrap="nowrap"><NameAvatar name={a.agent} kind="agent" size={28} /><Text size="sm" fw={500} truncate>{a.agent}</Text></Group>
     ) },
     { key: 'permissions', title: 'Permissions', width: '24%', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
-    { key: 'requests', title: 'Requests today', sortable: true, width: '12%', render: (a) => <span className="tabular">{(a.usage.requests_today ?? 0).toLocaleString()}</span> },
-    { key: 'memories', title: 'Memories', sortable: true, width: '10%', render: (a) => <span className="tabular">{memories(a)}</span> },
-    { key: 'users', title: 'Users', sortable: true, width: '8%', render: (a) => <span className="tabular">{a.owners.length}</span> },
+    { key: 'requests', title: 'Requests today', sortable: true, align: 'right', width: '12%', render: (a) => <span className="tabular">{(a.usage.requests_today ?? 0).toLocaleString()}</span> },
+    { key: 'memories', title: 'Memories', sortable: true, align: 'right', width: '10%', render: (a) => <span className="tabular">{memories(a)}</span> },
+    { key: 'users', title: 'Users', sortable: true, align: 'right', width: '8%', render: (a) => <span className="tabular">{a.owners.length}</span> },
     {
       key: 'used', title: 'Tokens today', sortable: true, width: '18%',
       render: (a) => {
@@ -59,7 +59,7 @@ function AgentList() {
       },
     },
     {
-      key: 'actions', title: <span className="sr-only">Actions</span>, width: '8%',
+      key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', width: '8%',
       render: (a) => (
         <RowMenu label={a.agent} actions={[
           { key: 'forget', label: 'Forget all memories', icon: <Trash size={14} />, danger: true, disabled: memories(a) === 0,

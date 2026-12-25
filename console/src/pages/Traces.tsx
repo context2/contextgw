@@ -78,8 +78,8 @@ function TraceList() {
     { key: 'op', title: 'Operation', width: '20%', render: (t) => <Text size="sm">{label(t.name)}</Text> },
     { key: 'agent', title: 'Who', width: '22%', render: (t) => <Who attributes={t.attributes} /> },
     { key: 'status', title: 'Status', width: '12%', render: (t) => <StatusBadge tone={t.error ? 'danger' : 'success'}>{t.error ? 'Error' : 'OK'}</StatusBadge> },
-    { key: 'duration', title: 'Duration (ms)', sortable: true, width: '12%', render: (t) => <span className="mono">{t.duration_ms.toFixed(t.duration_ms < 10 ? 2 : 1)}</span> },
-    { key: 'spans', title: 'Spans', sortable: true, width: '10%', render: (t) => <span className="tabular">{t.spans}</span> },
+    { key: 'duration', title: 'Duration (ms)', sortable: true, align: 'right', width: '12%', render: (t) => <span className="mono">{t.duration_ms.toFixed(t.duration_ms < 10 ? 2 : 1)}</span> },
+    { key: 'spans', title: 'Spans', sortable: true, align: 'right', width: '10%', render: (t) => <span className="tabular">{t.spans}</span> },
   ];
   const filtered = ops.length + outcome.length + orgs.length > 0;
   return (
