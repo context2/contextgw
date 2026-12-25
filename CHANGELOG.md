@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
 ### Changed
 
 - Overview: one box to search spaces, skills, agents, pages and actions, or to ask a question across your spaces. An answer shows the spaces the question was routed to, the top passages and how many passages access rules held back. Below it are what you opened lately and your spaces; a new organization sees its next step instead. The organization card shows its plan.
@@ -1653,7 +1655,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/context2/contextgw/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/context2/contextgw/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/context2/contextgw/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/context2/contextgw/compare/v0.15.3...v0.16.0
