@@ -40,11 +40,6 @@ CHALLENGE = re.compile(r"[A-Za-z0-9_\-]{43,128}")
 CORS = {"Access-Control-Allow-Origin": "*"}  # browser-based MCP clients read the metadata and use these endpoints
 NO_STORE = {**CORS, "Cache-Control": "no-store"}
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
-DEVICE = "urn:ietf:params:oauth:grant-type:device_code"
-DEVICE_SECONDS = 600
-DEVICE_INTERVAL = 5
-BUILTIN = {"cx-cli": {"name": "cx command line", "redirect_uris": [], "device": True}}  # no registration needed
-LETTERS = "BCDFGHJKLMNPQRSTVWXZ"  # no vowels, so a code never spells a word
 
 
 def redirect_ok(uri: str) -> bool:
@@ -89,7 +84,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     """The authorization server's endpoints. They sit beside the console's, which signs the person in."""
     cfg = ctx.cfg
     clients, codes, refresh = table(cfg, "oauth_clients"), table(cfg, "oauth_codes"), table(cfg, "oauth_refresh")
-    users, devices = table(cfg, "users"), table(cfg, "oauth_devices")
+    users = table(cfg, "users")
     consents = table(cfg, "oauth_consents")
 
     def record(op: str, who: str | None, client: str = "", scope: list[str] | None = None, error: str | None = None,
@@ -119,7 +114,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
                 refresh.take(key)
 
     def client_of(client_id: str) -> dict | None:
-        return BUILTIN.get(client_id) or (clients.get(client_id) if client_id else None)
+        return clients.get(client_id) if client_id else None
 
     def base(r: Request) -> str:
         return (cfg.resource or str(r.base_url)).rstrip("/")
@@ -143,10 +138,9 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             "issuer": root, "authorization_endpoint": f"{root}/cx/v1/oauth/authorize",
             "token_endpoint": f"{root}/oauth/token",
             "registration_endpoint": f"{root}/oauth/register", "revocation_endpoint": f"{root}/oauth/revoke",
-            "device_authorization_endpoint": f"{root}/oauth/device_authorization",
             "jwks_uri": f"{root}/.well-known/jwks.json", "authorization_response_iss_parameter_supported": True,
             "response_types_supported": ["code"],
-            "grant_types_supported": ["authorization_code", "refresh_token", DEVICE],
+            "grant_types_supported": ["authorization_code", "refresh_token"],
             "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"],
             "scopes_supported": SCOPES}, headers=CORS)
 
@@ -154,7 +148,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
     @app.options("/oauth/register", include_in_schema=False)
     @app.options("/oauth/token", include_in_schema=False)
     @app.options("/oauth/revoke", include_in_schema=False)
-    @app.options("/oauth/device_authorization", include_in_schema=False)
     def options():
         return preflight("GET, POST, OPTIONS")
 
@@ -244,7 +237,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             return JSONResponse({"detail": "this request has expired; start again from the app"}, status_code=400)
         return {"client_name": known["name"], "redirect_host": urllib.parse.urlsplit(asked["redirect"]).netloc,
                 "scopes": asked["scope"], "person": found[1].get("email") or found[0].agent,
-                "verified": asked["client"] in BUILTIN, "registered_at": known.get("created_at")}
+                "registered_at": known.get("created_at")}
 
     @app.post("/cx/v1/console/authorize", include_in_schema=False)
     async def consent(r: Request):
@@ -302,92 +295,6 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             if entry.get("family") == family:
                 refresh.take(key)
 
-    # The device flow (RFC 8628): a command line shows a code, and the person approves it in the browser
-
-    def user_code() -> str:
-        letters = [secrets.choice(LETTERS) for _ in range(8)]
-        return "".join(letters[:4]) + "-" + "".join(letters[4:])
-
-    @app.post("/oauth/device_authorization", include_in_schema=False)
-    async def device_authorization(r: Request):
-        if limited(r, "device", 20):
-            return error("temporarily_unavailable", "too many requests from this address", 429)
-        form = await form_body(r)
-        known = client_of(form.get("client_id", ""))
-        if not known or not known.get("device"):
-            return error("invalid_client", "this client cannot use a device code", 401)
-        wanted = form.get("scope", "").split() or DEFAULT_SCOPES
-        if not set(wanted) <= set(SCOPES):
-            return error("invalid_scope", "ask for cx:search, cx:read or cx:write")
-        for key, entry in list(devices.all().items()):  # codes nobody answered are dropped as new ones are made
-            if entry["expires_at"] < time.time():
-                devices.take(key)
-        device, shown = secrets.token_urlsafe(32), user_code()
-        until = time.time() + DEVICE_SECONDS
-        devices.put(digest(device), {"client": form["client_id"], "scope": wanted, "status": "pending",
-                                     "user_code": shown, "expires_at": until, "last_poll": 0})
-        devices.put("code:" + shown.replace("-", ""), {"device": digest(device), "expires_at": until})
-        page = base(r) + console_url(cfg, "device")
-        return JSONResponse({"device_code": device, "user_code": shown, "verification_uri": page,
-                             "verification_uri_complete": f"{page}?user_code={shown}",
-                             "expires_in": DEVICE_SECONDS, "interval": DEVICE_INTERVAL},
-                            headers=NO_STORE)
-
-    def device_of(shown: str):
-        found = devices.get("code:" + shown.upper().replace("-", "").replace(" ", ""))
-        entry = devices.get(found["device"]) if found and found["expires_at"] > time.time() else None
-        return (found["device"], entry) if entry and entry["status"] == "pending" else (None, None)
-
-    @app.get("/cx/v1/console/device", include_in_schema=False)
-    def device_details(r: Request, user_code: str = ""):
-        if limited(r, "device-verify", 10):
-            return JSONResponse({"detail": "too many codes tried; wait a minute"}, status_code=429)
-        found, (_, entry) = sso.signed_in(cfg, r), device_of(user_code)
-        if not found or not entry:
-            return JSONResponse({"detail": "that code is wrong or has expired; run the command again"}, status_code=400)
-        return {"client_name": client_of(entry["client"])["name"], "scopes": entry["scope"],
-                "person": found[1].get("email") or found[0].agent}
-
-    @app.post("/cx/v1/console/device", include_in_schema=False)
-    async def device_answer(r: Request):
-        if "x-cx-console" not in r.headers:
-            return JSONResponse({"detail": "not from the console"}, status_code=403)
-        if limited(r, "device-verify", 10):
-            return JSONResponse({"detail": "too many codes tried; wait a minute"}, status_code=429)
-        body = await json_body(r)
-        found, (key, entry) = sso.signed_in(cfg, r), device_of(str(body.get("user_code", "")))
-        if not found or not entry:
-            return JSONResponse({"detail": "that code is wrong or has expired; run the command again"}, status_code=400)
-        allowed = body.get("decision") == "allow"
-        devices.update(key, status="approved" if allowed else "denied", user=found[1]["user"])
-        record("oauth_device", found[1].get("email") or found[0].agent, entry["client"], entry["scope"],
-               error=None if allowed else "denied")
-        return {"status": "approved" if allowed else "denied"}
-
-    def device_token(client_id: str, device: str):
-        key = digest(device)
-        entry = devices.get(key)
-        if not entry or entry["client"] != client_id:
-            return error("invalid_grant", "unknown device code")
-        if entry["expires_at"] < time.time():
-            devices.take(key)
-            return error("expired_token", "the code expired; run the command again")
-        now = time.time()
-        if now - entry["last_poll"] < DEVICE_INTERVAL - 0.5:
-            devices.update(key, last_poll=now)
-            return error("slow_down", "poll no faster than the interval")
-        devices.update(key, last_poll=now)
-        if entry["status"] == "pending":
-            return error("authorization_pending", "the person has not answered yet")
-        devices.take(key)  # the answer is read once
-        if entry["status"] == "denied":
-            return error("access_denied", "the person said no")
-        person = person_of(entry["user"])
-        if not person:
-            return error("invalid_grant", "this person cannot sign in")
-        return JSONResponse(tokens_for(entry["user"], person, client_id, entry["scope"], secrets.token_hex(8)),
-                            headers=NO_STORE)
-
     @app.post("/oauth/token", include_in_schema=False)
     async def token(r: Request):
         if limited(r, "token", 60):
@@ -397,8 +304,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
         known = client_of(client_id)
         if not known:
             return error("invalid_client", "unknown client", 401)
-        if client_id not in BUILTIN:
-            clients.update(client_id, last_used_at=int(time.time()))
+        clients.update(client_id, last_used_at=int(time.time()))
         if kind == "authorization_code":
             made = codes.take(digest(form.get("code", "")))  # single use: a replayed code finds nothing
             if not made or made["expires_at"] < time.time() or made["client"] != client_id \
@@ -437,9 +343,7 @@ def mount(app: FastAPI, ctx: Context, P) -> None:
             record("oauth_refresh", person.get("email") or person["sub"], client_id, narrower)
             return JSONResponse(tokens_for(held["user"], person, client_id, narrower, held["family"]),
                                 headers=NO_STORE)
-        if kind == DEVICE:
-            return device_token(client_id, form.get("device_code", ""))
-        return error("unsupported_grant_type", "use authorization_code, refresh_token or a device code")
+        return error("unsupported_grant_type", "use authorization_code or refresh_token")
 
     @app.post("/oauth/revoke", include_in_schema=False)
     async def revoke(r: Request):
@@ -518,7 +422,7 @@ def console_my_apps(ctx: Context, p, req) -> dict:
     for entry in table(ctx.cfg, "oauth_consents").all().values():
         if entry["user"] != uid or entry["expires_at"] < time.time():
             continue
-        app = clients.get(entry["client"]) or BUILTIN.get(entry["client"])
+        app = clients.get(entry["client"])
         if app:
             mine.append({"id": entry["client"], "name": app["name"], "scopes": entry["scope"],
                          "granted_at": entry["granted_at"], "expires_at": entry["expires_at"],

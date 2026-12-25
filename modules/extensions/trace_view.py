@@ -9,8 +9,8 @@ PLAIN = {
     "ask_table": "Ask a table", "ingest": "Add content", "delete_document": "Remove document", "sync": "Sync source",
     "remember": "Remember", "recall": "Recall", "forget": "Forget", "list_spaces": "List spaces",
     "capabilities": "Check capabilities", "skills_list": "List skills", "skills_search": "Find skills",
-    "skills_get": "Load skill", "skills_read_file": "Load skill file", "skills_sync": "Sync skills",
-    "skills_bundle": "Bundle skills", "guard": "Guardrail check", "guardrails": "Guardrail check",
+    "skills_get": "Load skill", "skills_read_file": "Load skill file", "guard": "Guardrail check",
+    "guardrails": "Guardrail check",
     "store.keyword": "Retrieve passages", "store.vectors": "Retrieve passages", "store.upsert": "Save passages",
     "cache.get": "Check cache", "rerank": "Order results", "embed": "Understand query", "pipeline": "Prepare content",
 }

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Agents are told which skills they may load when they connect: the MCP greeting names each one with its description (up to 50, then a pointer to `list_skills`), and the resource list shows each skill's `SKILL.md`. Both show only skills the agent's token may load.
+
+### Removed
+
+- The `cx login`, `cx logout`, `cx whoami`, `cx skills sync`, `cx versions`, `cx snapshot`, `cx rollback` and `cx resume` commands. Space versions stay in the console and the admin API. Agents load skills over MCP.
+- The device code sign-in that `cx login` used: `/oauth/device_authorization`, its console approval page, and the device grant in the OAuth metadata.
+- The skills zip at `/cx/v1/skills/bundle` and the `sync_skills` MCP tool. Skills are served only over MCP.
+
 ## [0.18.0] - 2026-12-25
 
 ### Changed

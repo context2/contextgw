@@ -1,10 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Skills over MCP: what an agent lists, searches, loads and mirrors, exactly as a gateway would serve it."""
-import io
+"""Skills over MCP: what an agent is told, lists, searches and loads, exactly as a gateway would serve it."""
 import json
-import zipfile
 
-import httpx
 import pytest
 from fastmcp.exceptions import ResourceError, ToolError
 from mcp.shared.exceptions import MCPError
@@ -18,7 +15,7 @@ from .test_mcp import mcp, serving
 
 ADMIN = Principal("ops-bot", role="admin")
 REFUSED = (MCPError, ResourceError)
-TOOLS = {"list_skills", "search_skills", "get_skill", "read_skill_file", "sync_skills"}
+TOOLS = {"list_skills", "search_skills", "get_skill", "read_skill_file"}
 
 
 @pytest.fixture
@@ -151,29 +148,30 @@ async def test_use_skill_prompt(server_url, auth):
     assert text.startswith("Follow this skill.") and "Fill each field" in text and "scripts/fill.py" in text
 
 
-async def test_sync_bundle_and_lock(server_url, auth):
+async def test_a_connecting_agent_is_told_only_the_skills_it_may_load(server_url, auth, cfg):
     async with mcp(server_url, auth("reader-bot")) as c:
-        out = (await c.call_tool("sync_skills", {})).structured_content
-    assert list(out["lock"]["skills"]) == ["pdf-forms"] and out["lock"]["version"] == 1 and out["expires_at"]
-    base = server_url.removesuffix("/mcp")
-    headers = {} if "t=" in out["download_url"] else auth("reader-bot")
-    got = httpx.get(base + out["download_url"], headers=headers)
-    assert got.status_code == 200 and got.headers["content-type"] == "application/zip"
-    z = zipfile.ZipFile(io.BytesIO(got.content))
-    lock = json.loads(z.read("skills-lock.json"))
-    assert lock["skills"]["pdf-forms"]["digest"] == out["lock"]["skills"]["pdf-forms"]["digest"]
-    assert z.read("pdf-forms/scripts/fill.py") == b"print(1)\n"
-    assert not any(n.startswith("payroll") for n in z.namelist())
-    assert httpx.get(f"{base}/cx/v1/skills/bundle").status_code == 401
-    forged = httpx.get(f"{base}/cx/v1/skills/bundle?t=abc.def")
-    assert forged.status_code == 401
-    mine = httpx.get(f"{base}/cx/v1/skills/bundle?names=payroll", headers=auth("payroll-bot"))
-    assert "payroll/SKILL.md" in zipfile.ZipFile(io.BytesIO(mine.content)).namelist()
+        told = c.initialize_result.instructions
+        listed = {str(r.uri): r for r in await c.list_resources()}
+    assert "- pdf-forms: Fill PDF forms. Use when a user sends a form." in told and "payroll" not in told
+    assert "call `get_skill`" in told and "more: call list_skills" not in told
+    mine = listed[f"skill://{cfg.default_org}/pdf-forms/SKILL.md"]
+    assert mine.description.startswith("Fill PDF forms") and not any("/payroll/" in uri for uri in listed)
+    async with mcp(server_url, auth("payroll-bot")) as c:
+        assert "- payroll: Run the payroll." in c.initialize_result.instructions
+        assert f"skill://{cfg.default_org}/payroll/SKILL.md" in {str(r.uri) for r in await c.list_resources()}
+
+
+def test_the_greeting_names_at_most_fifty_skills(ctx):
+    for n in range(skills.CATALOG_SKILLS + 1):
+        skills.console_skills_create(ctx, ADMIN, {"name": f"s{n:02d}", "skill_md": skill_md(f"s{n:02d}")})
+    text = skills.skills_catalog(ctx, ADMIN, {})["text"]
+    assert text.count("\n- ") == skills.CATALOG_SKILLS and text.endswith("more: call list_skills")
+    assert len(text) < skills.CATALOG_CHARS + 200
 
 
 def test_scope_cx_read_allows_skills():
     read, search, write = (Principal("x", scopes=(s,)) for s in ("cx:read", "cx:search", "cx:write"))
-    for op in ("skills_list", "skills_search", "skills_get", "skills_read_file", "skills_sync", "skills_bundle"):
+    for op in ("skills_list", "skills_search", "skills_get", "skills_read_file"):
         assert permits(read, op)
     assert permits(search, "skills_list") and permits(search, "skills_search") and not permits(search, "skills_get")
     assert not permits(write, "skills_get") and permits(Principal("x"), "skills_get")

@@ -12,7 +12,7 @@ import typer
 from contextgw.core import config
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
-from contextgw.extensions import key_commands, login_commands, skill_commands
+from contextgw.extensions import key_commands
 from contextgw.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
@@ -109,40 +109,6 @@ def train(base: str = "sentence-transformers/all-MiniLM-L6-v2", out: str = "mode
     print(f"to use it, set pipeline.embedder: {out}")
 
 
-def versioned(space: str, action: str, *args) -> None:
-    """Run one version action on a space through the configured store, and print its registry."""
-    if space not in state["cfg"].spaces:
-        sys.exit(f"unknown space '{space}'")
-    try:
-        print(json.dumps(getattr(opened()[0], action)(space, *args), indent=2))
-    except ContextgwError as e:
-        sys.exit(e.message)
-
-
-@app.command()
-def versions(space: str):
-    """List a space's versions and which one is active."""
-    versioned(space, "versions")
-
-
-@app.command()
-def snapshot(space: str, label: str = "snapshot"):
-    """Freeze a space's current content as a labelled version that is never pruned."""
-    versioned(space, "snapshot", label)
-
-
-@app.command()
-def rollback(space: str, to: Annotated[str, typer.Option(help="version to serve, e.g. v3")]):
-    """Serve an earlier version again; the space is pinned (syncs skip it) until `cx resume`."""
-    versioned(space, "rollback", to)
-
-
-@app.command()
-def resume(space: str):
-    """Let syncs update a rolled-back space again."""
-    versioned(space, "resume")
-
-
 @app.command()
 def token(sub: str, group: Annotated[list[str] | None, typer.Option(help="repeatable")] = None,
           act: Annotated[str | None, typer.Option(help="end user the agent acts for")] = None, ttl: int = 3600,
@@ -171,8 +137,6 @@ def link(name: Annotated[str, typer.Option(help="who it signs in, as shown in th
 
 
 app.add_typer(key_commands.build(state), name="keys")
-app.add_typer(skill_commands.build(state), name="skills")
-login_commands.register(app, state)
 
 
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)

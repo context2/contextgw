@@ -11,7 +11,7 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Header, Query
 from fastapi.responses import Response
 from pydantic import AfterValidator, Field, StringConstraints
 
@@ -22,7 +22,7 @@ from contextgw.extensions import console_spaces as spaces
 from contextgw.extensions import skills_formats as fmt
 from contextgw.extensions.skills_formats import NAME, SkillFile
 from contextgw.extensions.skills_store import SkillStore, of
-from contextgw.guardrails import audit, identity
+from contextgw.guardrails import audit
 from contextgw.guardrails.identity import has, is_admin
 from contextgw.services.context import Context, operation
 
@@ -36,11 +36,11 @@ except ImportError:
     insights = None
 
 READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}
-LOADS = ("skills_get", "skills_bundle")  # what usage counts: a skill loaded, one at a time or as a bundle
+LOADS = ("skills_get",)  # what usage counts: a skill loaded
 BLOCKED = "This version is blocked by a security check."
-LINK_SECONDS = 600
-BUNDLE = "/cx/v1/skills/bundle"
 MAX_IMPORT = 50
+CATALOG_SKILLS = 50  # the most skills a connecting agent is told about by name
+CATALOG_CHARS = 4000  # and the most characters those lines take
 RESERVED = {"usage", "import", "quality", "recommend"}  # console paths that sit beside a skill's own
 _locks: dict[str, threading.Lock] = {}
 _recent: dict[tuple, tuple[float, list]] = {}
@@ -148,10 +148,6 @@ class Load(Ref):
 class LoadFile(Load):
     path: Path
     org: str | None = None  # the organization in a skill:// address; it must be the caller's own
-
-
-class Names(rq.Request):
-    names: list[SkillName] | None = None
 
 
 # Who may do what: grants decide, a role only decides who may publish
@@ -754,42 +750,33 @@ def skills_read_file(ctx: Context, p, req: LoadFile) -> dict:
     return _content(req.path, of(ctx).blob(org, entry["sha"]), entry["digest"])
 
 
-def _latest_rows(ctx: Context, p: Principal, names: list[str] | None) -> list[tuple[dict, dict]]:
-    found = [s for s in readable_skills(ctx, p) if s.get("latest") and (names is None or s["name"] in names)]
-    pairs = [(s, of(ctx).version(s["org"], s["name"], s["latest"])) for s in found]
-    return [(s, r) for s, r in pairs if r and r["state"] == "served"]
+def skills_catalog(ctx: Context, p: Principal, req: dict) -> dict:
+    """What a connecting agent is told: each skill it may load, one line each. Listing is not a load."""
+    page = skills_list(ctx, p, {"limit": CATALOG_SKILLS})
+    lines, more = [], bool(page["next_cursor"])
+    for s in page["skills"]:
+        line = f"- {s['name']}: {' '.join(s['description'].split())[:300]}"
+        if sum(len(x) + 1 for x in lines) + len(line) > CATALOG_CHARS:
+            more = True
+            break
+        lines.append(line)
+    if not lines:
+        return {"text": ""}
+    head = "Skills you may load. Before a task one of them covers, call `get_skill` with its name and follow it:"
+    return {"text": "\n".join([head, *lines, *(["more: call list_skills"] if more else [])])}
 
 
-def _lock_of(pairs: list[tuple[dict, dict]]) -> dict:
-    return {"version": 1, "skills": {s["name"]: {"version": r["version"], "digest": r["digest"]} for s, r in pairs}}
-
-
-@operation(Names, audit=False)
-def skills_sync(ctx: Context, p, req: Names) -> dict:
-    from urllib.parse import urlencode
-
-    from contextgw.extensions import sso
-
-    pairs, link = _latest_rows(ctx, p, req.names), {}
-    expires = int(time.time()) + LINK_SECONDS
-    names = ",".join(req.names or [])
-    with suppress(OSError):  # without a signing key the same link works with the bearer token
-        link["t"] = sso.seal(ctx.cfg, {"k": "skills", "exp": expires, "names": names, "p": {
-            "agent": p.agent, "user": p.user, "groups": list(p.groups), "scopes": list(p.scopes), "role": p.role,
-            "org": p.org, "kind": p.kind}})
-    query = urlencode(({"names": names} if names else {}) | link)
-    return {"lock": _lock_of(pairs), "download_url": BUNDLE + (f"?{query}" if query else ""),
-            "expires_at": datetime.fromtimestamp(expires, UTC).strftime(ISO)}
-
-
-@operation(Names, audit=False)
-def skills_bundle(ctx: Context, p, req: Names) -> dict:
-    pairs, store = _latest_rows(ctx, p, req.names), of(ctx)
-    files = [("skills-lock.json", json.dumps(_lock_of(pairs), indent=2).encode())]
-    for skill, row in pairs:
-        files += [(f"{skill['name']}/{f['path']}", store.blob(skill["org"], f["sha"])) for f in row["files"]]
-        _record(ctx, p, "skills_bundle", skill["org"], skill["name"], row["version"])
-    return {"zip": _zip(files), "skills": len(pairs)}
+def skill_resources(ctx: Context, p: Principal, req: dict) -> dict:
+    """Each skill the caller may load, as the address of its SKILL.md, for clients that show resources."""
+    found, cursor = [], None
+    while True:
+        page = skills_list(ctx, p, {"cursor": cursor, "limit": 100})
+        found += page["skills"]
+        if not (cursor := page["next_cursor"]):
+            break
+    org = _org(ctx, ctx.tenancy.visible(p))
+    return {"resources": [{"uri": f"skill://{org}/{s['name']}/SKILL.md", "name": s["name"],
+                           "description": s["description"]} for s in found]}
 
 
 def purge_org(ctx: Context, org_id: str) -> int:
@@ -802,8 +789,41 @@ def purge_org(ctx: Context, org_id: str) -> int:
 # MCP: tools, skill:// resources and a prompt
 
 def mcp_tools(tool, call, mcp, ctx: Context) -> None:
-    """The skills tools, resources and prompt, and the zip download that `sync_skills` points to."""
-    from fastmcp.exceptions import ResourceError
+    """The skills tools, resources and prompt, and the skills a connecting agent is told it may load."""
+    import anyio
+    from fastmcp.exceptions import ResourceError, ToolError
+    from fastmcp.resources import TextResource
+    from fastmcp.server.middleware import Middleware
+
+    class Catalog(Middleware):
+        """Names the caller's skills in the greeting, and lists each one's SKILL.md, through the same grants."""
+
+        async def greet(self, result):
+            """The greeting (initialize, or server/discover) with the caller's skills added to its instructions."""
+            if result is None or isinstance(result, dict):
+                return result
+            try:
+                text = (await anyio.to_thread.run_sync(call, skills_catalog))["text"]
+            except (ToolError, RuntimeError):  # no caller or no skills scope: the greeting stays as it is
+                return result
+            return result.model_copy(update={"instructions": f"{result.instructions}\n\n{text}"}) if text else result
+
+        async def on_initialize(self, context, call_next):
+            return await self.greet(await call_next(context))
+
+        async def on_discover(self, context, call_next):
+            return await self.greet(await call_next(context))
+
+        async def on_list_resources(self, context, call_next):
+            listed = list(await call_next(context))
+            try:
+                found = (await anyio.to_thread.run_sync(call, skill_resources))["resources"]
+            except (ToolError, RuntimeError):
+                return listed
+            return listed + [TextResource(uri=r["uri"], name=r["name"], description=r["description"] or None,
+                                          mime_type="text/markdown", text="") for r in found]
+
+    mcp.add_middleware(Catalog())
 
     Version = Annotated[int | None, Field(ge=1, description="A version number; omit for the latest")]
     Name = Annotated[str, Field(description="The skill's name, as list_skills shows it")]
@@ -835,13 +855,6 @@ def mcp_tools(tool, call, mcp, ctx: Context) -> None:
                         version: Version = None) -> dict:
         return call(skills_read_file, name=name, path=path, version=version)
 
-    @tool(annotations=READ_ONLY, description=(
-        "Use to copy skills into a local skills folder: returns a lock list of versions and a link to one zip of "
-        "them. Download the link and unpack it."))
-    def sync_skills(names: Annotated[list[str] | None, Field(description="Skill names; omit for all")] = None
-                    ) -> dict:
-        return call(skills_sync, names=names)
-
     if insights is not None:
         insights.mcp_tools(tool, call)
 
@@ -862,39 +875,6 @@ def mcp_tools(tool, call, mcp, ctx: Context) -> None:
         found = call(skills_get, name=name)
         listing = "\n".join(f"- {f['path']} ({f['uri']})" for f in found["files"])
         return f"Follow this skill.\n\n{found['instructions']}\n\nFiles:\n{listing}"
-
-    async def serve(request):
-        return await bundle(ctx, request)
-
-    mcp.custom_route(BUNDLE, methods=["GET"])(serve)
-
-
-async def bundle(ctx: Context, request) -> Response:
-    """GET /cx/v1/skills/bundle: one zip of the caller's skills, with the lock, by signed link or bearer token."""
-    import anyio
-
-    from contextgw.api.openapi import problem
-    from contextgw.extensions import sso
-
-    try:
-        sealed = request.query_params.get("t")
-        if sealed:
-            found = sso.unseal(ctx.cfg, sealed)
-            if not found or found.get("k") != "skills":
-                raise ContextgwError("unauthenticated", "This link has expired; ask for a new one.")
-            who = {**found["p"], "groups": tuple(found["p"]["groups"]), "scopes": tuple(found["p"]["scopes"])}
-            p, names = Principal(**who), found.get("names", "")
-        else:
-            p = await anyio.to_thread.run_sync(identity.authenticate, request.headers.get("authorization"),
-                                               ctx.cfg, request.client and request.client.host)
-            names = request.query_params.get("names", "")
-        wanted = [n for n in names.split(",") if n] or None
-        out = await anyio.to_thread.run_sync(skills_bundle, ctx, p, {"names": wanted})
-    except ContextgwError as e:
-        return problem(request, e)
-    return Response(out["zip"], media_type="application/zip",
-                    headers={"Content-Disposition": 'attachment; filename="skills.zip"'})
-
 
 # Routes
 
@@ -962,10 +942,6 @@ def mount(app, ctx: Context, P) -> None:
                         headers={"Content-Disposition": f'attachment; filename="{name}-v{out["version"]}.zip"'})
 
     app.include_router(api)
-
-    @app.get(BUNDLE, include_in_schema=False)
-    async def serve(request: Request):
-        return await bundle(ctx, request)
 
     for module in (skill_policy, insights):
         if module is not None and hasattr(module, "start_rescans"):

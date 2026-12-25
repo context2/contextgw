@@ -2,7 +2,6 @@
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { session } from './api';
 import Authorize from './pages/Authorize';
-import Device from './pages/Device';
 import Status, { statusKind } from './pages/Status';
 import { BASE, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
 import { BootLoading, Loading } from './ui/Loading';
@@ -83,8 +82,7 @@ export default function App() {
 
 function Main() {
   const screen = statusKind(window.location.pathname);
-  const consent = new RegExp(`^${BASE}/(authorize|device)/?$`).test(window.location.pathname);
-  const device = window.location.pathname.replace(/\/$/, '') === consoleHref('device');  // a signed-in person, outside the console's chrome
+  const consent = new RegExp(`^${BASE}/authorize/?$`).test(window.location.pathname);
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   useEffect(() => {
     if (screen || consent) return;
@@ -97,7 +95,7 @@ function Main() {
     if (state === 'out' && !screen && !consent) window.location.assign(`${consoleHref('login')}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [state, screen, consent]);
   if (screen) return <Status kind={screen} />;
-  if (consent) return device ? <Device /> : <Authorize />;
+  if (consent) return <Authorize />;
   if (state !== 'in') return <BootLoading />;
   return <><Start /><Toaster /></>;
 }

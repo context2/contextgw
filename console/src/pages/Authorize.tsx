@@ -5,7 +5,7 @@ import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/Shell';
 import { useTitle } from '../ui';
 
-interface Details { client_name: string; redirect_host: string; scopes: string[]; person: string; verified: boolean; registered_at: number | null }
+interface Details { client_name: string; redirect_host: string; scopes: string[]; person: string; registered_at: number | null }
 const MARKER = { 'X-CX-Console': '1' };
 const MEANING: Record<string, string> = {
   'cx:search': 'Search what you may read', 'cx:read': 'Read documents, memories and tables you may read', 'cx:write': 'Add documents and memories as you',
@@ -55,12 +55,10 @@ export default function Authorize() {
                   This app asks to use Context Gateway as <b>{details.person}</b>. It will send you back to <b>{details.redirect_host}</b>.
                 </Text>
               </div>
-              {!details.verified && (
-                <Alert color="yellow" variant="light">
-                  Unverified app{details.registered_at ? `, first seen ${new Date(details.registered_at * 1000).toLocaleString()}` : ''}. Its name is
-                  whatever it called itself. Allow it only if you started this from an app you trust.
-                </Alert>
-              )}
+              <Alert color="yellow" variant="light">
+                Unverified app{details.registered_at ? `, first seen ${new Date(details.registered_at * 1000).toLocaleString()}` : ''}. Its name is
+                whatever it called itself. Allow it only if you started this from an app you trust.
+              </Alert>
               <Stack gap={6}>
                 {details.scopes.map((s) => (
                   <Checkbox key={s} checked={allowed.includes(s)} onChange={(e) => setAllowed(e.currentTarget.checked ? [...allowed, s] : allowed.filter((x) => x !== s))}

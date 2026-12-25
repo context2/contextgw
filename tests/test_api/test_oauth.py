@@ -5,7 +5,6 @@ import hashlib
 import json
 import time
 import urllib.parse
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -262,107 +261,6 @@ def test_the_tokens_endpoint_refuses_unknown_clients_and_grants(cfg, dist, spec)
                                  ).text)["error"] == "invalid_grant"
 
 
-DEVICE = "urn:ietf:params:oauth:grant-type:device_code"
-
-
-def start_device(c, **more):
-    return c.post("/oauth/device_authorization", data={"client_id": "cx-cli", **more})
-
-
-def poll(c, device_code, **more):
-    form = {"grant_type": DEVICE, "client_id": "cx-cli", "device_code": device_code, **more}
-    return c.post("/oauth/token", data=form)
-
-
-@pytest.fixture
-def quick(monkeypatch):
-    from contextgw.extensions import oauth
-    monkeypatch.setattr(oauth, "DEVICE_INTERVAL", 0)  # the tests do not wait out the polling interval
-
-
-def test_a_command_line_signs_in_with_a_code_the_person_approves(cfg, dist, spec, provider, quick):
-    with client(cfg, dist, spec) as c, client(cfg, dist, spec) as browser:
-        sign_in(browser, provider, **ALICE)
-        began = start_device(c).json()
-        assert began["user_code"].count("-") == 1 and began["interval"] == 0 and began["expires_in"] == 600
-        assert began["verification_uri_complete"].endswith(f"/console/device?user_code={began['user_code']}")
-        waiting = poll(c, began["device_code"])
-        assert waiting.status_code == 400 and waiting.json()["error"] == "authorization_pending"
-        seen = browser.get(f"/cx/v1/console/device?user_code={began['user_code'].lower()}").json()
-        assert seen["client_name"] == "cx command line" and seen["person"] == "alice@example.com"
-        assert browser.post("/cx/v1/console/device", json={"user_code": began["user_code"], "decision": "allow"}
-                            ).status_code == 403  # the console's header is required
-        ok = browser.post("/cx/v1/console/device", json={"user_code": began["user_code"], "decision": "allow"},
-                          headers=MARK)
-        assert ok.json()["status"] == "approved"
-        tokens = poll(c, began["device_code"]).json()
-        assert tokens["token_type"] == "Bearer" and tokens["refresh_token"]
-        assert search(c, tokens["access_token"]).status_code == 200
-        assert poll(c, began["device_code"]).json()["error"] == "invalid_grant"  # the answer is read once
-
-
-def test_a_denied_expired_or_unknown_code_gets_nothing(cfg, dist, spec, provider, quick):
-    with client(cfg, dist, spec) as c, client(cfg, dist, spec) as browser:
-        sign_in(browser, provider, **ALICE)
-        denied = start_device(c).json()
-        browser.post("/cx/v1/console/device", json={"user_code": denied["user_code"], "decision": "deny"}, headers=MARK)
-        assert poll(c, denied["device_code"]).json()["error"] == "access_denied"
-        late = start_device(c).json()
-        devices = table(replace(cfg, sso=spec), "oauth_devices")
-        key = hashlib.sha256(late["device_code"].encode()).hexdigest()
-        devices.update(key, expires_at=time.time() - 1)
-        assert poll(c, late["device_code"]).json()["error"] == "expired_token"
-        assert poll(c, "no-such-device-code").json()["error"] == "invalid_grant"
-        assert browser.get("/cx/v1/console/device?user_code=ZZZZ-ZZZZ").status_code == 400
-
-
-def test_polling_faster_than_the_interval_is_slowed_down(cfg, dist, spec):
-    with client(cfg, dist, spec) as c:
-        began = start_device(c).json()
-        poll(c, began["device_code"])
-        assert poll(c, began["device_code"]).json()["error"] == "slow_down"
-
-
-def test_only_a_person_who_is_signed_in_can_approve_and_only_known_clients_can_ask(cfg, dist, spec):
-    with client(cfg, dist, spec) as c:
-        began = start_device(c).json()
-        assert c.post("/cx/v1/console/device", json={"user_code": began["user_code"], "decision": "allow"},
-                      headers=MARK).status_code == 400  # nobody is signed in
-        assert c.post("/oauth/device_authorization", data={"client_id": "unknown"}).status_code == 401
-        registered = register(c).json()["client_id"]  # a registered app is not a device client
-        assert c.post("/oauth/device_authorization", data={"client_id": registered}).status_code == 401
-        assert start_device(c, scope="cx:admin").json()["error"] == "invalid_scope"
-        assert c.get("/.well-known/oauth-authorization-server").json()["device_authorization_endpoint"].endswith(
-            "/oauth/device_authorization")
-
-
-def test_cx_login_whoami_and_logout_against_a_gateway(cfg, dist, spec, provider, quick, tmp_path, monkeypatch):
-    from contextgw.extensions import login_commands
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-    with client(cfg, dist, spec) as cli, client(cfg, dist, spec) as browser:
-        sign_in(browser, provider, **ALICE)
-        shown = []
-
-        def approve(_seconds):  # the person opens the link while the command waits
-            code = shown[0].split(" enter ")[1]
-            browser.post("/cx/v1/console/device", json={"user_code": code, "decision": "allow"}, headers=MARK)
-
-        tokens = login_commands.sign_in(cli, "", say=shown.append, sleep=approve)
-        login_commands.keep("http://gateway", tokens)
-        stored = login_commands.credentials()
-        assert stored.stat().st_mode & 0o777 == 0o600 and "http://gateway" in json.loads(stored.read_text())
-        assert login_commands.fresh(cli, "http://gateway") == tokens["access_token"]
-        held = json.loads(stored.read_text())
-        held["http://gateway"]["expires_at"] = 0  # run out: renewed with the refresh token
-        stored.write_text(json.dumps(held))
-        renewed = login_commands.fresh(cli, "http://gateway")
-        assert renewed != tokens["access_token"] and search(cli, renewed).status_code == 200
-        assert json.loads(stored.read_text())["http://gateway"]["expires_at"] > time.time()
-        assert search(cli, tokens["access_token"]).status_code == 200  # the earlier access token lives until it expires
-        with pytest.raises(SystemExit, match="cx login"):
-            login_commands.fresh(cli, "http://elsewhere")
-
-
 def test_a_refresh_retried_at_once_is_not_a_leak_but_a_later_reuse_is(cfg, dist, spec, provider, monkeypatch):
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **ALICE)
@@ -385,7 +283,7 @@ def test_an_app_that_names_no_scope_gets_search_only_and_a_person_may_allow_fewe
         query = authorize_query(client_id, scope="")
         token, answer = consent(c, query)
         details = c.get(f"/cx/v1/console/authorize?request={urllib.parse.quote(token)}").json()
-        assert details["scopes"] == ["cx:search"] and details["verified"] is False
+        assert details["scopes"] == ["cx:search"]
         assert details["registered_at"] > 0
         first = exchange(c, client_id, code_of(answer)).json()
         assert first["scope"] == "cx:search"
@@ -441,9 +339,8 @@ def test_a_person_sees_and_revokes_the_apps_they_allowed(cfg, dist, spec, provid
 def test_a_malformed_consent_answer_is_an_error_not_a_crash(cfg, dist, spec, provider):
     with client(cfg, dist, spec) as c:
         sign_in(c, provider, **ALICE)
-        for path in ("/cx/v1/console/authorize", "/cx/v1/console/device"):
-            r = c.post(path, content=b"{not json", headers=MARK)
-            assert r.status_code == 400, (path, r.status_code)
+        r = c.post("/cx/v1/console/authorize", content=b"{not json", headers=MARK)
+        assert r.status_code == 400, r.status_code
 
 
 def test_oauth_steps_are_audited_with_the_app_and_scopes(cfg, dist, spec, provider):
