@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { NumberInput, Switch, TextInput } from '../../ui/kit';
+import { NumberInput, TextInput } from '../../ui/kit';
 import { session } from '../../api';
-import { Bare, CardGrid, Inline, Disclosure, Row, Rows, ToggleCard } from '../../ui/FormRows';
+import { Bare, CardGrid, Disclosure, Row, Rows, ToggleCard } from '../../ui/FormRows';
 import { SettingGroup } from '../../ui/SettingRow';
 import { UserPicker } from '../../ui/UserPicker';
 import { LifetimeField } from '../../ui/LifetimeField';
@@ -10,7 +10,7 @@ import { PRESETS, presetFor } from './clients';
 
 export interface Access {
   name: string; scopes: string[]; groups: string[]; act: string; hours: string;
-  tokenRate: number | ''; tokens: number | ''; rate: number | ''; discover: boolean;
+  tokenRate: number | ''; tokens: number | ''; rate: number | '';
 }
 const NAME = /^[A-Za-z0-9._@-]{1,128}$/;
 
@@ -98,9 +98,6 @@ export function KeyStep({ value, onChange, tried, onName }: { value: Access; onC
               <Row label="Agent request rate" description="Most it may call in a minute." htmlFor="key-agent-rate">
                 <NumberInput id="key-agent-rate" placeholder="Default" min={1} suffix="per min"
                   value={value.rate} onChange={(v) => set({ rate: v === '' ? '' : Number(v) })} />
-              </Row>
-              <Row label="Auto discovery" description="The gateway picks the best space.">
-                <Inline><Switch aria-label="Auto discovery" checked={value.discover} onChange={(e) => set({ discover: e.currentTarget.checked })} /></Inline>
               </Row>
             </SettingGroup>
           )}

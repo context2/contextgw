@@ -16,7 +16,7 @@ import { StepTabs } from './connect/Stepper';
 import { DiscardDialog } from '../ui/FormRows';
 
 const FIRST = PRESETS[0];
-const fresh = (name = 'my-agent'): Access => ({ name, scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '', discover: false });
+const fresh = (name = 'my-agent'): Access => ({ name, scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '' });
 
 // The flow lives in the address: ?step=3&client=cursor, so a reload or a shared link lands in the same place
 const read = () => {
@@ -98,7 +98,7 @@ export default function Connect() {
     if (out && (access.tokens !== '' || access.rate !== '')) {
       await api('/admin/console/agents/limit', 'PUT', { agent: access.name, tokens_per_day: access.tokens === '' ? null : access.tokens, rate_per_minute: access.rate === '' ? null : access.rate }).catch(() => undefined);
     }
-    if (out && access.discover) await api('/admin/console/agents/discovery', 'PUT', { agent: access.name, mode: 'auto' }).catch(() => undefined);
+    if (out) await api('/admin/console/agents/discovery', 'PUT', { agent: access.name, mode: 'auto' }).catch(() => undefined);
     setBusy(false);
     if (!out) return;
     setMade({ issued: out, access: presetFor(access.scopes)?.label ?? 'Custom' });
