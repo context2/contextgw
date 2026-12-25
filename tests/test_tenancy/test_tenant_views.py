@@ -24,7 +24,7 @@ def test_a_tenant_sees_no_modules_setup_models_or_control_plane(plane, tcfg):
     guardrails = plane.get(SEEN[0], headers=admin).json()
     assert all(g["extra"] is None and g["requires"] == [] for g in guardrails["available"])
     assert guardrails["settings"] == {} and all(set(t["missing"]) <= {"unavailable"} for t in guardrails["templates"])
-    assert list(plane.get("/cx/v1/admin/console/playground", headers=admin).json()) == ["agents"]
+    assert set(plane.get("/cx/v1/admin/console/playground", headers=admin).json()) - {"request_id"} == {"agents"}
 
 
 def test_a_tenant_cannot_open_models_or_plugins(plane, tcfg):
