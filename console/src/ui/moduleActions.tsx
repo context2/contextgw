@@ -68,7 +68,7 @@ export function ModuleNote({ x, actions }: { x: Extra; actions: ModuleActions })
   else if (phase?.kind === 'confirm') { text = `Uninstall ${x.title}? Its code and packages only it needs are removed.`; body = text; }
   else if (x.blocked) { text = `It ${x.blocked}.`; body = text; }
   else if (x.installed && x.uses.length) { text = `In use: ${x.uses.join(', ')}`; body = text; }
-  const kind = phase?.kind ?? (x.blocked ? 'error' : 'info');
+  const kind = phase?.kind ?? 'info';
   return (
     <div className="module-note" data-kind={kind} role={phase?.kind === 'error' ? 'alert' : 'status'} title={text || undefined}>
       <span>{body}</span>

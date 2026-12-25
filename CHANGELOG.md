@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Overview: one box to search spaces, skills, agents and pages, then Quick Links to what you may do next: create a space, connect an agent, publish a skill, give access, try the playground or view the audit log. The search box, the search window and the Overview's cards share the tables' surface.
 - People show with a person icon and agents with a robot icon, also where a person's own sessions are listed as an agent.
+- Plugins: a table with search and a status filter instead of cards.
 
 ### Removed
 

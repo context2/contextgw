@@ -1,17 +1,18 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Select, SimpleGrid, Stack, Tabs, Text, Tooltip } from '../ui/kit';
-import { Box, Typography } from '@wso2/oxygen-ui';
+import { Alert, Badge, Button, Select, Stack, Tabs, Text, Tooltip } from '../ui/kit';
+import { Box } from '@wso2/oxygen-ui';
 import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { Plus } from '../icons';
 import { type ReactNode, useState } from 'react';
 import { api, type Modules as View, useApi } from '../api';
 import { PLUGIN_INFO, type PluginInfo } from './pluginInfo';
-import { CodeBlock, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
+import {
+  CodeBlock, type Column, DataTable, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing,
+} from '../ui';
 import { IdChip } from '../ui/IdChip';
-import { PluginTile } from '../ui/MarketRow';
+import { ModuleName } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { displayName } from '../ui/names';
-import { StatusBadge } from '../ui/status';
 import { type Extra, ModuleButtons, ModuleNote, type ModuleActions, outdated, useModuleActions } from '../ui/moduleActions';
 import { ModulesPanel } from './Modules';
 import { Loading } from '../ui/Loading';
@@ -41,13 +42,15 @@ function usage(m: Plugin): Use {
       : { text: 'Add it to the end of the content guardrail chain. It applies to every response at once.', action: 'add-guardrail' };
   }
   if (m.kind === 'connector' && m.name === 'upload') return { text: 'Open a space, go to Files and turn on uploads.', action: 'spaces' };
-  if (m.kind === 'connector' && m.name === 'files') return { text: 'Set as a space\'s folder in values.yaml. To add files in the console, use a space\'s Files tab.' };
+  if (m.kind === 'connector' && m.name === 'files') {
+    return { text: 'Set as a space\'s folder in the gateway settings. To add files here, use a space\'s Files tab.' };
+  }
   if (m.kind === 'connector') return { text: 'Add it to a space from the space\'s Connectors tab.', action: 'spaces' };
   if (m.kind === 'chunker') return { text: 'Choose it as a space\'s chunking when you create or edit the space.', action: 'spaces' };
   if (MODEL_KINDS.includes(m.kind)) return { text: 'Choose it on the Models page. It applies to the whole gateway.', action: 'models' };
   if (m.kind === 'quality') return { text: 'A command line tool: cx eval scores retrieval, cx train fine-tunes.' };
   if (m.kind === 'conformance') return { text: 'A command line tool: run cx conformance against any context provider.' };
-  return { text: 'Chosen in values.yaml when the gateway starts.' };
+  return { text: 'Chosen in the gateway settings when it starts.' };
 }
 
 type State = 'blocked' | 'active' | 'installed' | 'needed' | 'missing';
@@ -62,15 +65,16 @@ export const STATUS_FILTER = [
 
 export function StatusChip({ active, installed, blocked }: { active: boolean; installed: boolean; blocked?: boolean }) {
   const s = statusOf({ active, installed, blocked });
+  const badge = (text: string) => <Badge color="gray" variant="outline">{text}</Badge>;
   if (s === 'blocked') {
-    return <Tooltip label="Built for another Context Gateway version, so it cannot run until updated"><span><StatusBadge tone="warning">Needs update</StatusBadge></span></Tooltip>;
+    const why = 'Built for another Context Gateway version, so it cannot run until updated';
+    return <Tooltip label={why}><span>{badge('Needs update')}</span></Tooltip>;
   }
   if (s === 'needed') {
-    return <Tooltip label="Configured but not installed, so it cannot run"><span><StatusBadge tone="warning">Needs install</StatusBadge></span></Tooltip>;
+    const why = 'Configured but not installed, so it cannot run';
+    return <Tooltip label={why}><span>{badge('Needs install')}</span></Tooltip>;
   }
-  if (s === 'active') return <StatusBadge tone="success">In use</StatusBadge>;
-  if (s === 'installed') return <StatusBadge tone="neutral">Installed</StatusBadge>;
-  return <span className="status off"><i className="dot hollow tone-neutral" aria-hidden="true" />Not installed</span>;
+  return badge(s === 'active' ? 'In use' : s === 'installed' ? 'Installed' : 'Not installed');
 }
 
 export default function Marketplace({ id }: { id?: string }) {
@@ -92,8 +96,10 @@ export default function Marketplace({ id }: { id?: string }) {
     sorts: {
       status: (m) => `${RANK[statusOf({ ...m, blocked: blocked(m) })]}${displayName(m.name).toLowerCase()}`,
       name: (m) => displayName(m.name).toLowerCase(),
+      kind: (m) => `${CATEGORIES.findIndex((c) => c.id === categoryOf(m.kind))}${m.kind}/${m.name}`,
     },
-    sort: ['name', 'asc'],  // a fixed order: a row stays where it is while it installs
+    sort: ['kind', 'asc'],  // grouped by category in a fixed order: a row stays where it is while it installs
+    pageSize: 25,
   });
 
   const chain = async (plugin: Plugin, add: boolean) => {
@@ -135,10 +141,58 @@ export default function Marketplace({ id }: { id?: string }) {
     return <Page title="Plugins" description={description} tabs={tabs}><ModulesPanel /></Page>;
   }
 
+  const columns: Column<Plugin>[] = [
+    {
+      key: 'name', title: 'Plugin', sortable: true, width: 260,
+      render: (m) => (
+        <ModuleName icon={<PluginIcon name={m.name} kind={m.kind} size={36} />} title={displayName(m.name)}
+          id={m.name} />
+      ),
+    },
+    {
+      key: 'kind', title: 'Type', sortable: true, width: 150,
+      render: (m) => <Text size="sm">{kindLabel(m.kind)}</Text>,
+    },
+    {
+      key: 'about', title: 'What it does',
+      render: (m) => {
+        const x = extraOf(m);
+        return (
+          <Stack gap={2} py={4}>
+            <Text size="sm" c="dimmed" lineClamp={2}>{info(m).summary}</Text>
+            {x && (x.blocked || actions.phases[x.name]) && <ModuleNote x={x} actions={actions} />}
+          </Stack>
+        );
+      },
+    },
+    {
+      key: 'status', title: 'Status', sortable: true, width: 160,
+      render: (m) => <StatusChip active={m.active} installed={m.installed} blocked={blocked(m)} />,
+    },
+    {
+      key: 'actions', title: <span className="sr-only">Actions</span>,
+      render: (m) => {
+        const x = extraOf(m);
+        const addable = usage(m).action === 'add-guardrail' && (m.installed || !m.extra);
+        const manage = !!x && canInstall && (!x.version || outdated(x) || !!x.blocked || x.uses.length === 0);
+        // A button acts on its own: the row's click, which opens the plugin, does not fire with it
+        return (
+          <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex' }}>
+            {manage && x ? <ModuleButtons x={x} actions={actions} canInstall={canInstall} />
+              : addable
+                ? <Button variant="default" leftSection={<Plus size={14} />} onClick={() => chain(m, true)}>Add</Button>
+                : <Button variant="default" onClick={() => go('marketplace', `${m.kind}/${m.name}`)}>View</Button>}
+          </Box>
+        );
+      },
+    },
+  ];
+
   return (
     <Page title="Plugins" description={description} tabs={tabs}>
       <ListShell state={{ loading: view.loading && !view.data, error: view.error, count: plugins.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search plugins"
+        onClear={() => { setCategory('all'); setState('all'); }}
         empty={{ art: 'marketplace', title: 'No plugins yet', description: 'The gateway reports none.',
           action: <Button variant="default" onClick={view.reload}>Refresh</Button> }}
         toolbar={
@@ -148,34 +202,9 @@ export default function Marketplace({ id }: { id?: string }) {
             <Select value={state} onChange={(v) => { if (v) { setState(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />
           </>
         }>
-        <Stack gap={32}>
-          {CATEGORIES.map((c) => {
-            const found = list.filtered.filter((m) => categoryOf(m.kind) === c.id);
-            if (!found.length) return null;
-            return (
-              <Box component="section" key={c.id} aria-labelledby={`cat-${c.id}`}>
-                <Typography id={`cat-${c.id}`} variant="h5" component="h2" sx={{ fontSize: '1.125rem', fontWeight: 600, mb: 2 }}>{c.label}</Typography>
-                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                  {found.map((m) => {
-                    const open = () => go('marketplace', `${m.kind}/${m.name}`);
-                    const x = extraOf(m);
-                    const addable = usage(m).action === 'add-guardrail' && (m.installed || !m.extra);
-                    const manage = !!x && canInstall && (!x.version || outdated(x) || !!x.blocked || x.uses.length === 0);
-                    return (
-                      <PluginTile key={`${m.kind}/${m.name}`} icon={<PluginIcon name={m.name} kind={m.kind} size={44} />}
-                        title={displayName(m.name)} id={m.name} badge={kindLabel(m.kind)} description={info(m).summary} onOpen={open}
-                        status={<StatusChip active={m.active} installed={m.installed} blocked={!!x?.blocked} />}
-                        note={x && <ModuleNote x={x} actions={actions} />}
-                        actions={manage && x ? <ModuleButtons x={x} actions={actions} canInstall={canInstall} />
-                          : addable ? <Button variant="default" leftSection={<Plus size={14} />} onClick={() => chain(m, true)}>Add</Button>
-                            : <Button variant="default" onClick={open}>View</Button>} />
-                    );
-                  })}
-                </SimpleGrid>
-              </Box>
-            );
-          })}
-        </Stack>
+        <DataTable label="Plugins" columns={columns} rows={list.rows} listing={list}
+          rowKey={(m) => `${m.kind}/${m.name}`}
+          onRowClick={(m) => go('marketplace', `${m.kind}/${m.name}`)} />
       </ListShell>
     </Page>
   );
@@ -207,7 +236,7 @@ function PluginPage(props: {
       crumbs={[{ label: 'Plugins', to: ['marketplace'] }, { label: categoryLabel(m.kind) }, { label: displayName(m.name) }]}
       actions={actions.length ? <>{actions}</> : undefined}>
       {m.active && !m.installed && (
-        <Alert color="yellow" variant="light">
+        <Alert color="gray" variant="light">
           This gateway is set to use {displayName(m.name)}, but the {m.extra} module is not installed, so it cannot run.
         </Alert>
       )}
@@ -241,7 +270,7 @@ function PluginPage(props: {
           <Text size="sm">{!usable && '2. '}{use.text}</Text>
           {about.setup && (
             <>
-              <Text size="sm" c="dimmed">Or set it in values.yaml:</Text>
+              <Text size="sm" c="dimmed">Or set it in the gateway settings:</Text>
               <CodeBlock code={about.setup} />
             </>
           )}

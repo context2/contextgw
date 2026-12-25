@@ -102,6 +102,14 @@ const ABOUT: Record<string, string> = {
   'safety-classifier': 'Flags harmful content with a safety model you host.',
   remote: 'Calls a guardrail service of your own, or an adapter to a managed one.',
 };
+// What the plugins the catalogue does not describe say about themselves
+const PLUGIN_TEXT: Record<string, string> = {
+  'connector/notion': 'Indexes the pages shared with the connected integration.',
+  'parser/pdf': 'Reads the text of PDF files, page by page, with no models.',
+  'parser/docx': 'Reads the text, headings and tables of Word files.',
+  'embedder/onnx': 'The default embedder as a small int8 model on the CPU.',
+  'reranker/onnx': 'The default reranker as a small int8 model on the CPU.',
+};
 const TEMPLATES = [
   { id: 'essentials', title: 'Essentials', best_for: 'Getting started, or a small internal team', description: 'Keeps credentials and everyday personal data out of every answer, and nothing more.', guardrails: ['secrets-redaction', 'pii-redaction'], missing: [] },
   { id: 'internal', title: 'Internal knowledge', best_for: 'Wikis, runbooks and documents your staff wrote', description: "The gateway's default: removes credentials and hidden text, and flags instructions planted in documents.", guardrails: ['secrets-redaction', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan'], missing: [] },
@@ -475,12 +483,13 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/console\/traces\/(.+)$/, (_, m) => (demoTenant() ? demoOrgSpans(AUDIT, decodeURIComponent(m[1])) : spans(decodeURIComponent(m[1])))],
   ['GET', /^\/admin\/console\/modules$/, () => ({ install_enabled: true, marketplace: 'built in', modules: ([
     ['store', 'postgres', null, true], ['connector', 'files', null, true], ['connector', 'upload', null, true],
-    ['connector', 'github', null, true], ['connector', 'notion', null, true], ['parser', 'pdf', 'documents', true],
+    ['connector', 'github', null, true], ['connector', 'notion', 'notion', true], ['parser', 'pdf', 'documents', true],
     ['parser', 'docx', 'documents', true], ['parser', 'markdown', null, true], ['chunker', 'headings', null, true],
     ['contextualizer', 'llm', null, false], ['summarizer', 'llm', null, false], ['extractor', 'llm', null, false],
-    ['guardrail', 'pii-redaction', null, true], ['guardrail', 'presidio-pii', 'presidio', false], ['embedder', 'onnx', 'onnx', true],
-    ['reranker', 'onnx', 'onnx', true], ['tokenizer', 'tiktoken', 'tiktoken', true], ['embedder', 'sentence-transformers', 'vector', false],
-  ] as const).map(([kind, name, extra, active]) => ({ module: extra ?? 'core', kind, name, description: '', extra, installed: !extra || !['notion', 'presidio', 'vector'].includes(extra), active })),
+    ['guardrail', 'pii-redaction', null, true], ['guardrail', 'secrets-redaction', null, true], ['guardrail', 'presidio-pii', 'presidio', false],
+    ['embedder', 'onnx', 'onnx', true], ['reranker', 'onnx', 'onnx', true], ['tokenizer', 'tiktoken', 'tiktoken', true],
+    ['embedder', 'sentence-transformers', 'vector', false],
+  ] as const).map(([kind, name, extra, active]) => ({ module: extra ?? 'core', kind, name, description: PLUGIN_TEXT[`${kind}/${name}`] ?? '', extra, installed: !extra || !['notion', 'presidio', 'vector'].includes(extra), active })),
     extras: [
       ['onnx', 'Small Models', 'The default embedder and reranker as int8 ONNX on the CPU.', true, '0.1.5'],
       ['documents', 'PDF and Word Text', 'Reads the text of PDF and Word files, with no models.', true, '0.1.4'],
@@ -490,7 +499,7 @@ const ROUTES: [string, RegExp, Handler][] = [
       ['notion', 'Notion', 'Pages shared with your integration.', false, null],
       ['vector', 'Vector Search', 'Sentence-transformers embeddings and a cross-encoder reranker.', false, null],
       ['multilingual', 'Multilingual Search', 'Snowball stemming, so keyword search works beyond English.', false, null],
-    ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed, code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
+    ].map(([name, title, description, installed, version]) => ({ name, title, description, installed, version, latest: version ?? '0.1.3', versions: ['0.1.5', '0.1.4', '0.1.3'], packages: [], enables: [], active: !!installed || name === 'notion', code: ['github', 'notion'].includes(name as string), uses: installed ? ['space engineering'] : [], blocked: name === 'documents' ? 'needs Context Gateway >=0.0.1,<0.3, not 0.3.1; update it' : null })) })],
   ['GET', /^\/admin\/console\/invites$/, () => ({ invites: demoTenant() ? [...SENT].sort((a, b) => b.created_at - a.created_at) : [] })],
   ['POST', /^\/admin\/console\/invites$/, (b) => {
     const email = String(b.email).toLowerCase();

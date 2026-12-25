@@ -27,10 +27,8 @@ html[data-color-scheme='dark'] .dialog-error{ color: var(--oxygen-palette-error-
 .module-note > span{ display: inline; }
 .module-note svg{ vertical-align: -2px; margin-right: 6px; }
 .module-note[data-kind='done']{ color: var(--oxygen-palette-success-main); font-weight: 600; }
-.module-note[data-kind='error']{ color: var(--oxygen-palette-error-main); }
-.module-note[data-kind='working']{ color: var(--oxygen-palette-text-primary); }
+.module-note[data-kind='error'], .module-note[data-kind='working']{ color: var(--oxygen-palette-text-primary); }
 html[data-color-scheme='dark'] .module-note[data-kind='done']{ color: var(--oxygen-palette-success-main); }
-html[data-color-scheme='dark'] .module-note[data-kind='error']{ color: var(--oxygen-palette-error-main); }
 
 /* Small loading bars inside a figure or a line: one solid tone a step off the card, breathing slowly together */
 
