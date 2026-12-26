@@ -559,7 +559,7 @@ function Picker({ multiple, data, value, onChange, placeholder, limit, nothingFo
     <div className={joined('[&>*]:w-full', f.className)} style={f.style}>
       <Combobox items={list} value={chosen} onValueChange={pick} multiple={multiple} label={label} description={description} error={error} size={f.size}
         itemToStringLabel={(o: Option) => (typeof o?.label === 'string' ? o.label : o?.value)} disabled={rest.disabled} aria-label={rest['aria-label']}>
-        {multiple ? <Combobox.TriggerMultipleWithInput placeholder={placeholder} renderItem={(o: unknown) => (o as Option).label} /> : <Combobox.TriggerInput placeholder={placeholder} />}
+        {multiple ? <Combobox.TriggerMultipleWithInput aria-label={typeof label === 'string' ? label : rest['aria-label'] ?? placeholder} placeholder={placeholder} renderItem={(o: unknown) => (o as Option).label} /> : <Combobox.TriggerInput aria-label={typeof label === 'string' ? label : rest['aria-label'] ?? placeholder} placeholder={placeholder} />}
         <Combobox.Content>
           <Combobox.Empty>{nothingFoundMessage ?? 'Nothing found'}</Combobox.Empty>
           <Combobox.List>{(o: Option) => <Combobox.Item key={o.value} value={o}>{o.label}</Combobox.Item>}</Combobox.List>
