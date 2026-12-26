@@ -44,7 +44,6 @@ def prune(root: Path, path: Path) -> None:
 def apply(root: Path, fetched: dict[str, bytes], gone: list[str], index: list[dict]) -> dict:
     """Writes what changed and removes what the gateway dropped; only files this command wrote are ever deleted."""
     lock = root / LOCK
-    have = json.loads(lock.read_text()) if lock.exists() else {}
     for uri, data in fetched.items():
         path = target(root, uri)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -78,20 +77,22 @@ def build() -> typer.Typer:
     @group.command("sync")
     def sync(url: Annotated[str, typer.Option(envvar="CONTEXTGW_URL", help="The gateway, ending in /mcp")],
              token: Annotated[str, typer.Option(envvar="CONTEXTGW_TOKEN", help="The agent's key")],
-             folder: Annotated[Path, typer.Option(help="Where the skills go")] = Path.home() / ".claude" / "skills",
+             folder: Annotated[Path | None, typer.Option(help="Where the skills go, ~/.claude/skills by default")] = None,
              watch: Annotated[bool, typer.Option(help="Stay connected and keep the folder current")] = False,
              every: Annotated[int, typer.Option(help="Seconds between checks with --watch")] = POLL):
         """Download the skills this key may load; with --watch, follow updates and deletions until stopped."""
         from fastmcp import Client
         from fastmcp.client.auth import BearerAuth
 
+        root = (folder or Path.home() / ".claude" / "skills").expanduser()
+
         async def main() -> None:
             async with Client(url, auth=BearerAuth(token)) as client:
                 while True:
-                    done = await run_once(client, folder.expanduser())
+                    done = await run_once(client, root)
                     if done["written"] or done["removed"] or not watch:
                         typer.echo(f"skills: {done['written']} written, {done['removed']} removed, "
-                                   f"{done['total']} files in {folder}")
+                                   f"{done['total']} files in {root}")
                     if not watch:
                         return
                     await asyncio.sleep(every)
