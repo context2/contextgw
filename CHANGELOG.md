@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-26
+
 ### Changed
 
 - The gateway starts listening at once. `/cx/v1/health/live` answers right away, and `/cx/v1/health/ready` reports not ready (503, `"status": "starting"`) until the gateway is built and its stores are open. Until then, other requests get 503 with `Retry-After`.
@@ -1706,7 +1708,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/context2/contextgw/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/context2/contextgw/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/context2/contextgw/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/context2/contextgw/compare/v0.17.1...v0.18.0
