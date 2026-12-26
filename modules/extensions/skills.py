@@ -868,8 +868,8 @@ def mcp_tools(tool, call, mcp, ctx: Context) -> None:
     Name = Annotated[str, Field(description="The skill's name, as list_skills shows it")]
 
     @tool(annotations=READ_ONLY, description=(
-        "Use at the start of a task to see which skills you may load: returns names and descriptions only. Then call "
-        "get_skill with one name."))
+        "Use when asked to list skills, and at the start of a task: returns the organization's skills served by "
+        "this gateway (not the skills on the user's computer), names and descriptions only. Then call get_skill."))
     def list_skills(cursor: Annotated[str | None, Field(description="next_cursor of the previous page")] = None,
                     limit: Annotated[int, Field(ge=1, le=100)] = 50) -> dict:
         return call(skills_list, cursor=cursor, limit=limit)
