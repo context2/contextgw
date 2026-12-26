@@ -390,7 +390,7 @@ CATEGORIES = {
     "Chat, forums and mail": ["discourse", "xenforo", "zulip", "discord", "teams", "outlook", "gmail", "email"],
     "Meetings and sales": ["zoom", "fireflies", "gong", "hubspot", "salesforce", "braintrust"],
     "Code": ["bitbucket"],
-    "Files and storage": ["dropbox", "box", "egnyte", "onedrive", "sharepoint", "google-drive", "google-storage", "r2",
+    "Files and storage": ["dropbox", "box", "egnyte", "onedrive", "sharepoint", "google-drive", "google-storage",
                           "oracle-storage", "s3"],
     "Web and APIs": ["web"],
 }
