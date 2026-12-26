@@ -74,8 +74,8 @@ def review_verdict(review: dict | None) -> str | None:
     """What the model alone found in a finished review; older reviews are told apart by what they raised."""
     if not review or review.get("state") != "done":
         return None
-    if review.get("model"):
-        return review["model"]
+    if review.get("own"):
+        return review["own"]
     found, static = review.get("verdict"), review.get("static_verdict")
     return found if RANK.get(found, 0) > RANK.get(static, 0) else "pass"
 

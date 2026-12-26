@@ -252,7 +252,8 @@ def _ask(ctx: Context, p: Principal, org: str, row: dict, static: str, scan: dic
     risks = [{"kind": k, "likelihood": round(v, 2), "why": RISKS[k][2]} for k, v in
              sorted(odds.items(), key=lambda kv: -kv[1]) if v >= ctx.cfg.intelligence_flag_threshold]
     body = engine._log("skill_review", p, run, model, top, "accepted", [row["name"]], None, {"risks": len(risks)})
-    return {"verdict": model, "model": model, "risks": risks, "state": "done", "decision_id": body["decision_id"]}
+    return {"verdict": max(static, model, key=lambda v: RANK.get(v, 0)), "own": model, "risks": risks, "state": "done",
+            "decision_id": body["decision_id"]}
 
 
 def after_publish(ctx: Context, p: Principal, org: str, name: str, version: int, background: bool = True) -> None:

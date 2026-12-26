@@ -88,7 +88,7 @@ def test_size_is_capped(two):
     ctx, _, ada, _, _ = two
     with pytest.raises(ContextgwError):
         make(ctx, ada, "big", users=[f"p{i}@example.com" for i in range(201)])
-    for n in range(groups.MAX_GROUPS - 5):
+    for n in range(groups.MAX_GROUPS):
         make(ctx, ada, f"x{n}")
     with pytest.raises(ContextgwError) as e:
         make(ctx, ada, "one-too-many")
@@ -99,7 +99,7 @@ def test_space_access_through_a_group(two):
     ctx, org, ada, _, _ = two
     make(ctx, ada, "core", users=["linus@example.com"])
     make(ctx, ada, "eng")
-    spaces.console_create_space(ctx, ada, {"space_id": "ada-docs", "name": "Docs", "read": ["group:eng"],
+    spaces.console_create_space(ctx, ada, {"space_id": "ada-docs", "name": "Docs", "read": ["group:eng", "group:core"],
                                            "write": ["group:core"]})
     linus = Principal("linus@example.com", org=org, kind="session")
     cal = Principal("cal", org=org)
