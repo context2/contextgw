@@ -8,6 +8,7 @@ import { api, useApi } from '../api';
 import { ErrorBlock, FormGrid, Page, Section } from '../ui';
 import { NameAvatar } from '../ui/NameAvatar';
 import { GroupsInput, useGroupChoices } from './groupPicker';
+import { extras, setExtras } from '../ui/context';
 import { useCopy } from '../ui/copy';
 import { Check, CircleCheck, CircleX, Copy, Info, Minus } from '../icons';
 
@@ -21,24 +22,17 @@ type Step = { state: 'ok' | 'no' | 'off' | 'info'; text: ReactNode };
 
 const EMPTY: Request = { kind: 'document', skill: '', version: '', space: '', document_id: '', subject: '', act: '', groups: [] };
 
-// The last request lives in the address, so a reload or a shared link checks it again
 function fromUrl(): Request {
-  const q = new URLSearchParams(window.location.search);
-  return {
-    kind: q.get('kind') === 'skill' ? 'skill' : 'document', skill: q.get('skill') ?? '', version: q.get('version') ?? '',
-    space: q.get('space') ?? '', document_id: q.get('doc') ?? '', subject: q.get('agent') ?? '', act: q.get('act') ?? '',
-    groups: (q.get('groups') ?? '').split(',').map((g) => g.trim()).filter(Boolean),
-  };
+  try {
+    return { ...EMPTY, ...JSON.parse(extras().access ?? '{}') };
+  } catch {
+    return EMPTY;
+  }
 }
 function toUrl(r: Request) {
-  const q = new URLSearchParams(window.location.search);
-  const put = (k: string, v: string) => (v ? q.set(k, v) : q.delete(k));
-  put('kind', r.kind === 'skill' ? 'skill' : '');
-  put('skill', r.kind === 'skill' ? r.skill : ''); put('version', r.kind === 'skill' ? r.version : '');
-  put('space', r.kind === 'skill' ? '' : r.space); put('doc', r.kind === 'skill' ? '' : r.document_id); put('agent', r.subject); put('act', r.act); put('groups', r.groups.join(','));
-  const s = q.toString();
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}${s ? `?${s}` : ''}`);
+  setExtras({ access: JSON.stringify(r) });
 }
+
 
 // The rules on a list that name this caller: the agent, the person it acts for, one of its groups, or everyone
 function matching(list: string[], r: Request): string[] {

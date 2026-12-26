@@ -1,6 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The shapes the skills routes answer with, and the plain words the pages use for them.
 
+import { routeHref, setExtras } from '../../ui/context';
+
 export const SKILLS = '/admin/console/skills';
 export const POLICY = '/admin/console/guardrails/org/skills';
 export const PLAN_MESSAGE = 'Skills are on the Standard plan and above.';
@@ -98,9 +100,7 @@ export const LEGACY_TAB: Record<string, string> = { scan: 'security', about: 'ov
 // Opens a file in the Files tab at a line, through the address so a reload or a shared link lands there too
 export function openFile(go: (page: string, id?: string) => void, name: string, path: string, line = 0, version?: number) {
   go('skills', name);
-  const q = new URLSearchParams({ tab: 'files', file: path });
-  if (line) q.set('line', String(line));
-  if (version) q.set('v', String(version));
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q.toString()}`);
+  window.history.replaceState(window.history.state, '', routeHref('skills', name, 'files'));
+  setExtras({ file: path, line: line ? String(line) : undefined, v: version ? String(version) : undefined });
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

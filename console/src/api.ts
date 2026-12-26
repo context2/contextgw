@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { consoleHref } from './ui/context';
+import { consoleHref, parsePath, routeHref, useOrgSource } from './ui/context';
 import { onTopic, useLive as useLiveTopics } from './live';
 import { type Topic, topicsFor } from './liveCore';
 
@@ -447,11 +447,34 @@ export async function makeDefault(org: string, name: string) {
   }
 }
 
-export async function switchTo(org: string, name: string) {
-  const { notify } = await import('./ui');
-  if (await notify(consoleCall('switch', { org_id: org }), `Working in ${name}`)) {
-    chosenOrg.set(null);
-    await session.load();
-    window.location.assign(window.location.pathname);
+useOrgSource(() => (session.saas() ? chosenOrg.get() ?? session.claims().org ?? null : null));
+
+const TRIED = 'contextgw.console.org.tried';
+
+export async function switchTo(org: string, keepPath = false) {
+  const here = parsePath();
+  try {
+    await consoleCall('switch', { org_id: org });
+  } catch (e) {
+    const { toast } = await import('./ui');
+    toast('error', (e as Error).message);
+    return;
   }
+  chosenOrg.set(null);
+  await session.load();
+  window.location.assign(keepPath ? routeHref(here.page, here.id, here.tab) : routeHref(here.page === 'invite' ? 'account' : here.page));
+}
+
+export async function alignOrg(): Promise<void> {
+  const asked = parsePath();
+  const here = chosenOrg.get() ?? session.claims().org ?? null;
+  if (!asked.org || !here || asked.page === 'account' || !session.saas()) return;
+  if (asked.org === here) { sessionStorage.removeItem(TRIED); return; }
+  if (sessionStorage.getItem(TRIED) === asked.org) return;
+  const held = session.memberships();
+  if (held.length > 0 && !held.some((m) => m.org_id === asked.org)) return;
+  sessionStorage.setItem(TRIED, asked.org);
+  if (held.length > 0) await switchTo(asked.org, true);
+  else { chosenOrg.set(asked.org); window.location.reload(); }
+  await new Promise<void>(() => undefined);
 }

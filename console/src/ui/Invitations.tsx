@@ -62,7 +62,7 @@ export async function answer(i: Invitation, verb: 'accept' | 'decline'): Promise
     return false;
   }
   if (verb === 'accept') {
-    notice({ kind: 'success', text: `You joined ${i.name}`, action: { label: `Switch to ${i.name}`, run: () => void switchTo(i.org_id, i.name) } });
+    notice({ kind: 'success', text: `You joined ${i.name}`, action: { label: `Switch to ${i.name}`, run: () => void switchTo(i.org_id) } });
   } else {
     notice({ kind: 'info', text: `Declined the invitation to ${i.name}` });
   }

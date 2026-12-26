@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Group, NumberInput, Text } from '../ui/kit';
 import { AutosaveStatus } from '../ui/FormRows';
-import { Inline, MetaChip, SettingGroup, SettingRow } from '../ui/SettingRow';
+import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RotateCcw } from '../icons';
 import { api, session, useApi } from '../api';
@@ -110,7 +110,7 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
   const row = (key: LimitKey) => {
     const l = LIMITS.find((x) => x.key === key)!;
     return (
-      <LimitRow key={key} id={`limit-${key}`} label={l.label} help={l.hint} unit={UNIT[key]} per={l.unit.replace(/^an? /, 'per ')} value={draft.limits[key]}
+      <LimitRow key={key} id={`limit-${key}`} label={l.label} help={l.hint} unit={UNIT[key]} value={draft.limits[key]}
         plan={caps[key]} disabled={!edit} error={check(key, draft.limits[key])} onChange={(v) => setLimit(key, v)} />
     );
   };
@@ -156,9 +156,11 @@ function UsageRows({ usage, data }: { usage: Usage; data: OrgGuardrails }) {
       {rows.map((f) => {
         const cap = inForce(own[f.key], f.limit);
         return (
-          <SettingRow key={f.key} title={f.label} description={f.at_limit} controlWidth="minmax(160px, 220px)" metaWidth={110}
-            meta={<LimitBadge used={f.used ?? 0} cap={cap} />}>
-            <Inline><Text size="sm" className="tabular">{(f.used ?? 0).toLocaleString()} of {cap == null ? 'unlimited' : cap.toLocaleString()}</Text></Inline>
+          <SettingRow key={f.key} title={f.label} description={f.at_limit} controlWidth="minmax(240px, 360px)">
+            <Inline>
+              <LimitBadge used={f.used ?? 0} cap={cap} />
+              <Text size="sm" className="tabular">{(f.used ?? 0).toLocaleString()} of {cap == null ? 'unlimited' : cap.toLocaleString()}</Text>
+            </Inline>
           </SettingRow>
         );
       })}
@@ -166,20 +168,13 @@ function UsageRows({ usage, data }: { usage: Usage; data: OrgGuardrails }) {
   );
 }
 
-// One row of the form: what it is, the number, and what the plan allows as a chip beside it
-function LimitRow({ id, label, help, unit, per, value, plan, disabled, error, onChange }: {
-  id: string; label: ReactNode; help?: string; unit?: string; per: string; value: number | null | undefined; plan: number | null;
+// One row of the form: what it is and the number; an empty field shows what the plan allows
+function LimitRow({ id, label, help, unit, value, plan, disabled, error, onChange }: {
+  id: string; label: ReactNode; help?: string; unit?: string; value: number | null | undefined; plan: number | null;
   disabled: boolean; error?: string; onChange: (value: number | null) => void;
 }) {
-  const custom = value != null && value !== plan;
   return (
-    <SettingRow title={label} description={help} htmlFor={id} metaWidth={172} controlWidth="minmax(160px, 220px)" meta={(
-      <>
-        <MetaChip label={plan == null ? 'Plan: none' : `Plan: ${plan.toLocaleString()}`}
-          tip={plan == null ? 'Your plan sets no limit here' : `Your plan allows up to ${plan.toLocaleString()} ${per}`} />
-        {custom && <MetaChip label="Custom" />}
-      </>
-    )}>
+    <SettingRow title={label} description={help} htmlFor={id} controlWidth="minmax(240px, 360px)">
       <NumberInput id={id} min={1} disabled={disabled} suffix={unit} placeholder={placeholderOf(plan)} value={value ?? ''}
         error={error || undefined} onChange={(v) => onChange(num(v))} />
     </SettingRow>

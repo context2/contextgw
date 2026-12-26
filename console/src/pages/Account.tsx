@@ -43,7 +43,7 @@ export default function Account() {
     { key: 'relation', title: 'You are', render: (m) => <Badge variant="light" color={m.relation === 'owner' ? 'blue' : 'teal'}>{m.relation === 'owner' ? 'Owner' : ROLE[m.role] ?? m.role}</Badge> },
     { key: 'actions', title: <span className="sr-only">Actions</span>, render: (m) => (
       <Group gap={6} justify="flex-end" wrap="nowrap">
-        {m.org_id !== claims.org && <Button size="xs" variant="default" onClick={() => switchTo(m.org_id, m.name)}>Switch</Button>}
+        {m.org_id !== claims.org && <Button size="xs" variant="default" onClick={() => switchTo(m.org_id)}>Switch</Button>}
         {m.relation === 'member' && <Button size="xs" variant="subtle" color="red" onClick={() => leave(m)}>Leave</Button>}
       </Group>) },
   ];

@@ -3,7 +3,7 @@
 import { Badge, Group, Menu, UnstyledButton } from './kit';
 import { Box, ButtonBase, Divider, IconButton, Link, Popover, Tooltip as MuiTooltip, Typography } from '@wso2/oxygen-ui';
 import { type KeyboardEvent, type MouseEvent, useContext, useEffect, useState } from 'react';
-import { Navigation } from './context';
+import { Navigation, parsePath, routeHref } from './context';
 import { api, chosenOrg, makeDefault, session, switchTo, useApi } from '../api';
 import { CheckBold, ChevronDown, Star, StarFilled } from '../icons';
 import { notify } from '../ui';
@@ -62,7 +62,7 @@ function Memberships() {
             return (
               <Box component="li" key={m.org_id} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 40px', alignItems: 'center', gap: 0.5, borderRadius: '8px',
                 bgcolor: on ? 'var(--surface-row-hover)' : undefined, '&:hover': { bgcolor: 'var(--surface-row-hover)' } }}>
-                <ButtonBase data-org-row aria-current={on || undefined} onClick={() => { if (!on) void switchTo(m.org_id, m.name); else setAnchor(null); }}
+                <ButtonBase data-org-row aria-current={on || undefined} onClick={() => { if (!on) void switchTo(m.org_id); else setAnchor(null); }}
                   sx={{ display: 'grid', gridTemplateColumns: '20px 32px minmax(0, 1fr) auto', alignItems: 'center', columnGap: 1.5, minHeight: 56, px: 1.25, textAlign: 'left',
                     borderRadius: '8px', '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
                   <Box component="span" aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', color: 'primary.main' }}>{on && <CheckBold size={14} />}</Box>
@@ -107,7 +107,7 @@ function AdminSwitcher() {
   if (!data || listed.length < 2) return null;
   const current = listed.find((o) => o.org_id === data.current) ?? listed[0];
   const home = session.claims().org ?? data.default;  // where a session works when it names none
-  const pick = (id: string) => { chosenOrg.set(id === home ? null : id); window.location.reload(); };
+  const pick = (id: string) => { chosenOrg.set(id === home ? null : id); window.location.assign(routeHref(parsePath().page)); };
   const makeDefault = async () => {
     if (await notify(api(`${ORGS_PATH}/default`, 'PUT', { org_id: current.org_id }), `${current.name} is the default`)) { chosenOrg.set(null); view.reload(); }
   };

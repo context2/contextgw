@@ -53,7 +53,7 @@ export function CommandPalette({ pages, go, onClose }: {
   const current = Math.max(0, Math.min(active, shown.length - 1));
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [current, shown.length]);
 
-  const hrefOf = (t: Target) => `${routeHref(t.page, t.id)}${t.tab ? `?tab=${encodeURIComponent(t.tab)}` : ''}`;
+  const hrefOf = (t: Target) => routeHref(t.page, t.id, t.tab);
   const choose = (s: Shown | undefined, newTab = false) => {
     if (!s) return;
     onClose();

@@ -98,7 +98,7 @@ export default function OrgView({ id }: { id: string }) {
       {tab === 'settings' && !edit.fixed && (
         <DirtyActions dirty={edit.dirty || edit.saving} saving={edit.saving} ready={!!edit.name.trim()} onSave={() => void edit.save()} onDiscard={edit.discard} />
       )}
-      {membership && id !== session.claims().org && <Button variant="default" onClick={() => void switchTo(id, d.name)}>Switch to this organization</Button>}
+      {membership && id !== session.claims().org && <Button variant="default" onClick={() => void switchTo(id)}>Switch to this organization</Button>}
       {owner && session.claims().billing_url && (
         <Button component="a" href={session.claims().billing_url ?? undefined} rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>
       )}
