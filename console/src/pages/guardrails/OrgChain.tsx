@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { ActionIcon, Badge, Button, Checkbox, DirtyActions, Group, NumberInput, SimpleGrid, Stack, Switch, TagsInput, Text } from '../../ui/kit';
 import { CheckList, CheckRow } from '../../ui/CheckRows';
-import { type DragEvent, useEffect, useState } from 'react';
+import { type ReactNode, type DragEvent, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, RotateCcw } from '../../icons';
 import { api } from '../../api';
 import { Confirm, type ConfirmState, Page, Section, notify } from '../../ui';
@@ -23,7 +23,7 @@ function problemOf(spec: Param, value: unknown): string | undefined {
 }
 
 // Which checks run on the organization's answers, in what order, and how each is set
-export function OrgChain({ data, onSaved }: { data: OrgGuardrails; onSaved: () => void }) {
+export function OrgChain({ data, onSaved, tabs }: { data: OrgGuardrails; onSaved: () => void; tabs: ReactNode }) {
   const [chain, setChain] = useState<ChainItem[]>(data.chain);
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -64,8 +64,7 @@ export function OrgChain({ data, onSaved }: { data: OrgGuardrails; onSaved: () =
   };
 
   return (
-    <Page title="Content chain" description="Choose checks for every answer, in order."
-      crumbs={[{ label: 'Guardrails', to: ['guardrails'] }, { label: 'Content chain' }]}
+    <Page title="Guardrails" description="Choose checks for every answer, in order." tabs={tabs}
       actions={edit ? (
         <Group gap="sm">
           {data.custom.chain && (

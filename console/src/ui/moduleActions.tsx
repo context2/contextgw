@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Installing, updating and removing a module, with the result shown on the module's own card or row: no popups, no dialogs.
-import { Button, Group, Loader } from './kit';
+import { InlineBone } from './Loading';
+import { Button, Group } from './kit';
 import { type ReactNode, useCallback, useState } from 'react';
 import { type Modules } from '../api';
 import { Check, X } from '../icons';
@@ -62,7 +63,7 @@ export function ModuleNote({ x, actions }: { x: Extra; actions: ModuleActions })
   const phase = actions.phases[x.name];
   let text = '';
   let body: ReactNode = null;
-  if (phase?.kind === 'working') { text = `${VERB[phase.path]} ${x.title}. This can take a few minutes.`; body = <><Loader size={12} /> {text}</>; }
+  if (phase?.kind === 'working') { text = `${VERB[phase.path]} ${x.title}`; body = <><InlineBone w={12} h={12} /> {text}</>; }
   else if (phase?.kind === 'done') { text = phase.text; body = <><Check size={13} /> {text}</>; }
   else if (phase?.kind === 'error') { text = phase.text; body = <><X size={13} /> {text}</>; }
   else if (phase?.kind === 'confirm') { text = `Uninstall ${x.title}? Its code and packages only it needs are removed.`; body = text; }

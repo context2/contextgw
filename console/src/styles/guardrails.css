@@ -1,9 +1,0 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
-/* The Guardrails page and the badge rules */
-.gr-stage{ scroll-margin-top: 16px; }
-
-/* Status labels: a dot and a word in sentence case, like the badges */
-.status{ font-size: 12.5px; font-weight: 500; }
-
-/* A file plugin's tile: its extension in mono type */
-.pi-file{ font-family: var(--mono); font-weight: 700; letter-spacing: 0.02em; color: var(--pi-ink); }

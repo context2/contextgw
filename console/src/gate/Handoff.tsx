@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A step these pages do not draw goes on at the stock sign-in page, with the same route and query.
-import { Anchor, Loader, Stack, Text } from '../ui/kit';
+import { Loading } from '../ui/Loading';
+import { Anchor, Stack } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { identity } from './flow';
 import { handoffUrl } from './logic';
@@ -15,9 +16,8 @@ export function Handoff({ search }: { search?: string }) {
     });
   }, [search]);
   return (
-    <Stack align="center" gap="sm" py="lg" role="status" aria-live="polite">
-      <Loader size="sm" />
-      <Text size="sm" c="dimmed">Opening the next step…</Text>
+    <Stack gap="sm" role="status" aria-live="polite">
+      <Loading compact />
       {target && <Anchor href={target} size="sm">Continue</Anchor>}
     </Stack>
   );

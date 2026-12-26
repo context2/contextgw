@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Select, Stack, Tabs, Text, Tooltip } from '../ui/kit';
-import { Box } from '@wso2/oxygen-ui';
+import { Alert, Badge, Box, Button, Select, Stack, Tabs, Text, Tooltip } from '../ui/kit';
 import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { Plus } from '../icons';
 import { type ReactNode, useState } from 'react';

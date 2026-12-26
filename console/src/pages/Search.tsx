@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Box, Button as MuiButton, Chip, Typography } from '@wso2/oxygen-ui';
-import { Button, Group, Select, Stack, TextInput } from '../ui/kit';
+import { Button, Select, Stack, TextInput } from '../ui/kit';
 import { Search } from '../icons';
 import { type FormEvent, useState } from 'react';
 import { session, type Status, useApi } from '../api';
@@ -57,28 +56,25 @@ export default function SearchPage() {
         <Section title="Search" description="Results the chosen identity may read.">
           <form onSubmit={search} aria-label="Search">
             <Stack gap="md">
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                <TextInput autoFocus style={{ flex: '1 1 0', minWidth: 0 }} leftSection={<Search size={16} />} value={query}
-                  placeholder="How do I roll back a deployment?" aria-label="Query" description={query.trim() ? undefined : 'Type a question'}
-                  onChange={(e) => setQuery(e.currentTarget.value)} />
-                <MuiButton type="submit" variant="contained" disabled={!query.trim()} loading={loading || undefined} startIcon={<Search size={16} />}
-                  sx={{ height: 40, px: { xs: 2, sm: 2.5 }, flex: 'none', '&.Mui-disabled': { bgcolor: 'primary.main', color: 'primary.contrastText', opacity: 0.6 } }}>
-                  Search
-                </MuiButton>
-              </Box>
+              <div className="flex items-end gap-2">
+                <TextInput autoFocus className="min-w-0 flex-1" leftSection={<Search size={16} />} value={query}
+                  placeholder="How do I roll back a deployment?" aria-label="Query" onChange={(e) => setQuery(e.currentTarget.value)} />
+                <Button type="submit" disabled={!query.trim()} loading={loading || undefined} leftSection={<Search size={16} />}>Search</Button>
+              </div>
               {results === null && !loading && !error && (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-                  <Typography component="span" sx={{ fontSize: '0.8125rem', color: 'text.secondary', mr: 0.5 }}>Try</Typography>
-                  {EXAMPLES.slice(0, 3).map((q) => (
-                    <Chip key={q} label={q} variant="outlined" clickable onClick={() => void search(undefined, q)} sx={{ maxWidth: '100%', borderColor: 'divider' }} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[0.8125rem] text-kumo-subtle">Try</span>
+                  {EXAMPLES.map((q) => (
+                    <button key={q} type="button" onClick={() => void search(undefined, q)}
+                      className="cursor-pointer rounded-full border border-kumo-hairline bg-transparent px-3 py-1 text-[0.8125rem] text-kumo-default hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-kumo-brand">{q}</button>
                   ))}
-                </Box>
+                </div>
               )}
-              <Group gap={8}>
+              <div className="flex flex-wrap items-center gap-2">
                 <Filter label="Spaces" all="All readable spaces" value={spaces} onChange={setSpaces} options={spaceList} />
-                <Select value={topK} onChange={(v) => v && setTopK(v)} aria-label="Results" size="dense" w={{ base: 'auto', sm: 130 }} flex={{ base: '1 1 120px', sm: '0 0 auto' }}
+                <Select value={topK} onChange={(v) => v && setTopK(v)} aria-label="Results" className="w-36"
                   data={TOP_K.map((n) => ({ value: n, label: `${n} results` }))} />
-              </Group>
+              </div>
             </Stack>
           </form>
         </Section>

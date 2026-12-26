@@ -1,6 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The search palette: pages, quick actions, spaces, skills and agents in one list, the recently opened first.
-import { CircularProgress, Dialog, IconButton, Tooltip, useMediaQuery } from '@wso2/oxygen-ui';
+import { Dialog } from '@cloudflare/kumo';
+import { Loading } from './Loading';
+import { ActionIcon, Tooltip, useMediaQuery } from './kit';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { KeyRound, Plus, Search, UserPlus, X } from '../icons';
 import { session } from '../api';
@@ -76,28 +78,25 @@ export function CommandPalette({ pages, go, onClose }: {
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth fullScreen={phone} aria-label="Search"
-      slotProps={{
-        paper: { className: 'cxp-paper', 'aria-label': 'Search', sx: phone ? { borderRadius: 0 } : { maxWidth: 640, width: 'calc(100% - 32px)', m: 0, borderRadius: 'var(--radius-card)', height: 'min(560px, 72vh)' } },
-        backdrop: { sx: { backdropFilter: 'blur(2px)', bgcolor: 'rgb(0 0 0 / 0.16)' } },
-      }}>
+    <Dialog.Root open onOpenChange={(o: boolean) => { if (!o) onClose(); }}>
+    <Dialog size="lg" className="cxp-paper" aria-label="Search" style={phone ? { width: '100vw', height: '100dvh', maxWidth: 'none', borderRadius: 0 } : { width: 'min(640px, calc(100% - 32px))', maxWidth: 640, height: 'min(560px, 72vh)' }}>
       <div className="cxp-input">
-        {loading && q ? <CircularProgress size={16} aria-label="Searching" /> : <Search size={18} aria-hidden="true" />}
+        <Search size={18} aria-hidden="true" />
         <input ref={input} autoFocus type="search" role="combobox" aria-expanded="true" aria-controls={`${base}-list`} aria-autocomplete="list"
           aria-activedescendant={shown[current] ? `${base}-${current}` : undefined} aria-label="Search pages, actions, spaces, skills and agents"
           placeholder="Search pages, spaces, skills and agents" value={query} enterKeyHint="go" autoComplete="off" spellCheck={false}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
         {query && (
-          <Tooltip title="Clear" arrow>
-            <IconButton size="small" aria-label="Clear search" onClick={() => { setQuery(''); setActive(0); input.current?.focus(); }}><X size={16} /></IconButton>
+          <Tooltip label="Clear">
+            <ActionIcon size="xs" aria-label="Clear search" onClick={() => { setQuery(''); setActive(0); input.current?.focus(); }}><X size={16} /></ActionIcon>
           </Tooltip>
         )}
-        {phone && <IconButton size="small" aria-label="Close search" onClick={onClose} sx={{ ml: query ? 0 : 'auto' }}><X size={18} /></IconButton>}
+        {phone && <ActionIcon size="xs" aria-label="Close search" onClick={onClose} className="ml-auto"><X size={18} /></ActionIcon>}
       </div>
       <div className="cxp-list" id={`${base}-list`} role="listbox" aria-label="Results" ref={list}>
         {shown.length === 0 && (
           <div className="cxp-empty" role="status">
-            {loading ? <p>Searching</p> : (
+            {loading ? <Loading compact /> : (
               <>
                 <h3>No results for &quot;{query.trim()}&quot;</h3>
                 <p>Try a shorter word, or the name of a page, space or agent.</p>
@@ -129,5 +128,6 @@ export function CommandPalette({ pages, go, onClose }: {
         { keys: ['ESC'], label: 'Close' }, { keys: [withMod('K'), '/'], label: 'Anywhere', or: true, end: true },
       ]} />
     </Dialog>
+    </Dialog.Root>
   );
 }

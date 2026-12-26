@@ -1,7 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Badge, Button, Text } from '../../ui/kit';
 import { Pencil } from '../../icons';
-import { Page, Section, Summary, useGo } from '../../ui';
+import type { ReactNode } from 'react';
+import { Page, Section, Summary } from '../../ui';
 import { CheckList, CheckRow, StageTitle } from '../../ui/CheckRows';
 import { PluginIcon } from '../../ui/PluginIcon';
 import { ADMIN_ONLY, type OrgGuardrails } from './org';
@@ -14,15 +15,14 @@ const ALWAYS = [
 ];
 
 // An organization's guardrails at a glance: what always runs, its limits beside the plan, and its chain
-export function OrgOverview({ data }: { data: OrgGuardrails }) {
-  const go = useGo();
+export function OrgOverview({ data, tabs, openChain }: { data: OrgGuardrails; tabs: ReactNode; openChain: () => void }) {
   const title = (id: string) => data.catalog.find((c) => c.id === id)?.title ?? id;
   const about = (id: string) => data.catalog.find((c) => c.id === id)?.description ?? '';
   const on = data.chain.filter((c) => c.on);
   const locked = data.catalog.filter((c) => c.locked);
 
   return (
-    <Page title="Guardrails" description="Checks every request passes, in order.">
+    <Page title="Guardrails" description="Checks every request passes, in order." tabs={tabs}>
       <Summary items={[
         { label: 'Checks on', info: 'Checks that run on every answer.', value: on.length },
         { label: 'Always on', info: 'Checks no one can turn off.', value: ALWAYS.length + locked.length },
@@ -37,7 +37,7 @@ export function OrgOverview({ data }: { data: OrgGuardrails }) {
         </CheckList>
       </Section>
       <Section title={<StageTitle step={2}>Content chain</StageTitle>} description="Runs on every answer, in order."
-        actions={data.can_edit && <Button leftSection={<Pencil size={14} />} onClick={() => go('guardrails', 'chain')}>Edit chain</Button>}>
+        actions={data.can_edit && <Button leftSection={<Pencil size={14} />} onClick={openChain}>Edit Chain</Button>}>
         <CheckList label="Content chain">
           {on.map((c, index) => (
             <CheckRow key={c.id} step={index + 1} icon={<PluginIcon name={c.id} size={36} />} title={title(c.id)} description={about(c.id)}

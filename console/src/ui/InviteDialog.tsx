@@ -1,9 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Inviting people into one of the tenant's organizations: they join it once they accept.
-import { Autocomplete, Box, Chip, MenuItem, TextField, Typography } from '@wso2/oxygen-ui';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
-import { Button, Select } from './kit';
+import { Button, Select, TagsInput } from './kit';
 import { CopyButton, Dialog } from '../ui';
 import { BASE, consoleHref } from './context';
 import { notice } from './notices';
@@ -28,16 +27,8 @@ export function InviteDialog({ opened, orgs, onClose, onSent }: {
   const [org, setOrg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (!opened) return; const t = window.setTimeout(() => field.current?.focus(), 120); return () => window.clearTimeout(t); }, [opened]);
   const chosen = org ?? orgs[0]?.value ?? null;
   const link = `${window.location.origin}${chosen ? `${BASE}/t/${encodeURIComponent(chosen)}/invite` : consoleHref('login')}`;
-  const add = (text: string) => {
-    const more = split(text);
-    if (!more.length) return;
-    setEmails((list) => [...new Set([...list, ...more])].slice(0, MAX));
-    setTyping('');
-  };
   const bad = emails.filter((e) => !EMAIL.test(e));
   const pending = typing.trim() ? split(typing) : [];
   const all = [...new Set([...emails, ...pending])];
@@ -68,46 +59,26 @@ export function InviteDialog({ opened, orgs, onClose, onSent }: {
     setTyping('');
     onClose();
   };
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.key === ',' || e.key === ';' || e.key === ' ') && typing.trim()) { e.preventDefault(); add(typing); }
-  };
   return (
-    <Dialog opened={opened} onClose={close} title="Invite people" busy={busy} error={error} footer={(
+    <Dialog opened={opened} onClose={close} title="Invite People" busy={busy} error={error} footer={(
       <>
         <Button variant="default" disabled={busy} onClick={close}>Cancel</Button>
-        <Button loading={busy} disabled={!ready} onClick={() => void send()}>Send invitations</Button>
+        <Button loading={busy} disabled={!ready} onClick={() => void send()}>Send Invitations</Button>
       </>
     )}>
-      <Autocomplete multiple freeSolo options={[]} value={emails} inputValue={typing} disableClearable
-        onChange={(_, v) => { setEmails([...new Set((v as string[]).flatMap(split))].slice(0, MAX)); setTyping(''); }}
-        onInputChange={(_, v, why) => { if (why === 'input') { if (/[,;\s]$/.test(v)) add(v); else setTyping(v); } }}
-        onBlur={() => add(typing)} onKeyDown={onKey}
-        renderValue={(value, getItemProps) => (value as string[]).map((email, index) => {
-          const { key, ...item } = getItemProps({ index });
-          const ok = EMAIL.test(email);
-          return <Chip key={key} {...item} size="small" label={email} color={ok ? 'default' : 'error'} variant={ok ? 'filled' : 'outlined'} aria-invalid={!ok || undefined} />;
-        })}
-        renderInput={(params) => (
-          <TextField {...params} inputRef={field} size="small" label="Emails" labelPlacement="top" placeholder={emails.length ? '' : 'name@example.com, another@example.com'}
-            error={bad.length > 0} helperText={bad.length ? `${bad.length === 1 ? 'This is' : 'These are'} not an email address: ${bad.join(', ')}` : 'Press Enter or comma after each address.'} />
-        )} />
+      <TagsInput label="Emails" value={emails} placeholder={emails.length ? '' : 'name@example.com, another@example.com'}
+        onChange={(v: string[]) => { setEmails([...new Set(v.flatMap(split))].slice(0, MAX)); setTyping(''); }}
+        error={bad.length > 0 ? `${bad.length === 1 ? 'This is' : 'These are'} not an email address: ${bad.join(', ')}` : undefined}
+        description="Press Enter or comma after each address." />
       {orgs.length > 1 && <Select label="Organization" data={orgs} value={chosen} onChange={setOrg} />}
-      <TextField select size="small" label="Role" labelPlacement="top" value={role} onChange={(e) => setRole(e.target.value)} fullWidth
-        slotProps={{ select: { renderValue: (v) => INVITE_ROLES.find((r) => r.value === v)?.label ?? String(v) } }}>
-        {INVITE_ROLES.map((r) => (
-          <MenuItem key={r.value} value={r.value} sx={{ display: 'block', py: 1 }}>
-            <Typography sx={{ fontSize: '0.875rem', fontWeight: 500 }}>{r.label}</Typography>
-            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>{r.description}</Typography>
-          </MenuItem>
-        ))}
-      </TextField>
-      <Box sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+      <Select label="Role" data={INVITE_ROLES.map((r) => ({ value: r.value, label: `${r.label}: ${r.description}` }))} value={role} onChange={(v: string | null) => v && setRole(v)} />
+      <div className="text-[0.8125rem] text-kumo-subtle">
         They have 14 days to accept. Share the sign-in link:
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-          <Box component="span" className="mono" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{link}</Box>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="mono min-w-0 flex-1 truncate">{link}</span>
           <CopyButton value={link} label="Copy link" />
-        </Box>
-      </Box>
+        </div>
+      </div>
     </Dialog>
   );
 }

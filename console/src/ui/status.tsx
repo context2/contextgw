@@ -1,22 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Badge, Group, Text } from './kit';
-import { Chip } from '@wso2/oxygen-ui';
 import type { ReactNode } from 'react';
 
 export type Tone = 'success' | 'warning' | 'danger' | 'neutral';
 
-const CHIP = { success: 'success', warning: 'warning', danger: 'error', neutral: 'default' } as const;
+const COLOR = { success: 'green', warning: 'yellow', danger: 'red', neutral: 'gray' } as const;
 
-/** A status word in sentence case, as the console writes statuses; OK stays an acronym. */
-const statusText = (v: ReactNode) => (typeof v === 'string' && v.toUpperCase() !== 'OK' ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : v);
-
-// A status as a chip
-export function StatusBadge({ tone, children: raw }: { tone: Tone; upper?: boolean; children: ReactNode }) {
-  const children = statusText(raw);
-  return (
-    <Chip className="status" size="small" variant={tone === 'neutral' ? 'filled' : 'outlined'} color={CHIP[tone]} label={children}
-      sx={tone === 'neutral' ? undefined : { bgcolor: `rgb(var(--oxygen-palette-${CHIP[tone]}-mainChannel) / 0.1)`, borderColor: `rgb(var(--oxygen-palette-${CHIP[tone]}-mainChannel) / 0.35)` }} />
-  );
+// A status as Kumo's Badge in its semantic variant, in capitals per word
+export function StatusBadge({ tone, children }: { tone: Tone; upper?: boolean; children: ReactNode }) {
+  return <Badge color={COLOR[tone]}>{children}</Badge>;
 }
 
 // What a token may do; none chosen means search, read and write, and cx:* means everything

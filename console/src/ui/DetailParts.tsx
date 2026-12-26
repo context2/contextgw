@@ -1,9 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Pieces the space, skill, agent and trace pages share: the Details list, form rows, header save actions, an overflow menu.
-import { Chip as MuiChip } from '@wso2/oxygen-ui';
 import type { ReactNode } from 'react';
 import { MoreHorizontal } from '../icons';
-import { ActionIcon, DirtyActions, Menu, Tooltip } from './kit';
+import { ActionIcon, Badge, DirtyActions, Menu, Tooltip } from './kit';
 import { SettingGroup, SettingRow } from './SettingRow';
 import { Section } from '../ui';
 
@@ -28,7 +27,7 @@ export function DetailsCard({ title = 'Details', rows, children, columns, action
 
 /** A small text chip for a version, a state or a grant; never coloured. */
 export function TextChip({ children, mono }: { children: ReactNode; mono?: boolean }) {
-  return <MuiChip size="small" label={children} className={mono ? 'text-chip mono' : 'text-chip'} sx={{ height: 22, fontWeight: 500, fontSize: '0.75rem' }} />;
+  return <Badge variant="outline" className={mono ? 'text-chip mono' : 'text-chip'}>{children}</Badge>;
 }
 
 export function Chips({ values, mono }: { values: ReactNode[]; mono?: boolean }) {

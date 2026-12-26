@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // A force-directed graph: drag nodes, drag the ground to pan, scroll or use the buttons to zoom, hover to trace neighbours.
-import { ButtonBase } from '@wso2/oxygen-ui';
-import { Tooltip } from './kit';
+import { ButtonBase, Tooltip } from './kit';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
 import { type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Fit, Minus, Plus, Search } from '../icons';
@@ -47,6 +46,7 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
   const beam = useId();
   const drag = useRef<{ id: string | null; last: Point; far: boolean } | null>(null);
 
+  const touched = useRef(false);
   const fit = () => {
     const el = box.current;
     const points = [...initial.values()];
@@ -58,14 +58,22 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
     setView({ k, x: el.clientWidth / 2 - ((left + right) / 2) * k, y: el.clientHeight / 2 - ((top + bottom) / 2) * k });
     setMoved(new Map());
   };
-  useEffect(fit, [initial]);
+  useEffect(() => {
+    fit();
+    const el = box.current;
+    if (!el) return undefined;
+    const watch = new ResizeObserver(() => { if (!touched.current) fit(); });
+    watch.observe(el);
+    return () => watch.disconnect();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fit reads the latest layout through `initial`
+  }, [initial]);
 
-  const zoom = (factor: number, cx?: number, cy?: number) => setView((v) => {
+  const zoom = (factor: number, cx?: number, cy?: number) => { touched.current = true; setView((v) => {
     const x = cx ?? (box.current?.clientWidth ?? 0) / 2;
     const y = cy ?? (box.current?.clientHeight ?? 0) / 2;
     const k = Math.min(4, Math.max(0.15, v.k * factor));
     return { k, x: x - ((x - v.x) / v.k) * k, y: y - ((y - v.y) / v.k) * k };
-  });
+  }); };
   useEffect(() => {  // React's wheel handler is passive, so the page would scroll along
     const el = box.current;
     const wheel = (e: WheelEvent) => {
@@ -114,7 +122,7 @@ export function NetworkGraph({ nodes, edges, matched, selected, onSelect }: {
 
   return (
     <div className="net">
-      <svg ref={box} role="group" aria-label="Knowledge graph" onPointerDown={start(null)} onPointerMove={move} onPointerUp={end}>
+      <svg ref={box} role="group" aria-label="Knowledge graph" onPointerDown={(e) => { touched.current = true; start(null)(e); }} onPointerMove={move} onPointerUp={end}>
         <defs>
           <Beam id={beam} x={160} y={160} seconds={4} />
           <marker id="net-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">

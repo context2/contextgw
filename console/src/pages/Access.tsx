@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // An access checker: name a document and a caller, see whether it may read it, why, and which rules matched.
-import { Box, Chip, Typography } from '@wso2/oxygen-ui';
-import { Alert, Autocomplete, Button, FormActions, Group, SegmentedControl, Select, Skeleton, Stack } from '../ui/kit';
+import { Alert, Autocomplete, Badge, Box, Button, FormActions, Group, SegmentedControl, Select, Skeleton, Stack, Typography } from '../ui/kit';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { UserPicker } from '../ui/UserPicker';
 import { api, useApi } from '../api';
@@ -87,7 +86,7 @@ function Rules({ label, rules }: { label: string; rules: string[] }) {
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>{label}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, minWidth: 0 }}>
         {rules.length
-          ? rules.map((g) => <Chip key={g} label={ruleLabel(g)} variant="outlined" />)
+          ? rules.map((g) => <Badge variant="outline" key={g}>{ruleLabel(g)}</Badge>)
           : <Typography variant="body2" sx={{ color: 'text.secondary' }}>None match</Typography>}
       </Box>
     </Box>
@@ -198,7 +197,7 @@ export default function Access() {
                     <span>{option.label}</span>
                     {option.description && <Typography component="span" sx={{ fontSize: '0.75rem', color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{option.description}</Typography>}
                   </Box>
-                  {option.latest ? <Chip label={`v${option.latest}`} variant="outlined" /> : null}
+                  {option.latest ? <Badge variant="outline">{`v${option.latest}`}</Badge> : null}
                 </Box>
               )} />
             <Select label="Version" value={form.version || 'latest'} disabled={!pickedSkill} description={pickedSkill ? 'Latest is the one agents get' : 'Pick a skill first'}

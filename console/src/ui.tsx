@@ -1,22 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+// The pages' shared pieces: the page frame, sections, the data grid card, empty and error states, dialogs and toasts.
+import { Banner, Breadcrumbs as KumoBreadcrumbs, LayerCard, Surface, Empty as KumoEmpty, Pagination, Table, Text as KumoText } from '@cloudflare/kumo';
 import {
-  ActionIcon, Badge, Button, DirtyActions, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Tooltip, useMediaQuery,
+  ActionIcon, Badge, Button, DirtyActions, Group, Modal, SimpleGrid, Stack, Text, TextInput, Tooltip, useMediaQuery,
 } from './ui/kit';
-import type { DataGrid } from '@wso2/oxygen-ui';
-type GridColDef = DataGrid.GridColDef;
-type GridRenderCellParams = DataGrid.GridRenderCellParams;
-type GridValidRowModel = DataGrid.GridValidRowModel;
-import {
-  Alert as MuiAlert, AlertTitle as MuiAlertTitle, Box, Breadcrumbs as MuiBreadcrumbs, Button as MuiButton, Card as MuiCard, IconButton, InputAdornment, Link,
-  ListingTable, PageTitle, Paper, Stack as MuiStack, TablePagination, TableSortLabel, TextField, Typography,
-} from '@wso2/oxygen-ui';
-import { type CSSProperties, Fragment, type ReactNode, isValidElement, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Copy, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { notice } from './ui/notices';
-import { EmptyArt } from './ui/EmptyArt';
-import { Loading } from './ui/Loading';
+import { EmptyIcon } from './ui/EmptyArt';
+import { InlineBone, TableRows } from './ui/Loading';
 import { shownGrants, useChoices } from './ui/principals';
 
 export const useGo = () => useContext(Navigation);
@@ -31,18 +25,32 @@ export function useTitle(title: string) {
 
 // An empty label or title is a name still loading: a placeholder holds its place, so a raw id never shows before it
 interface Crumb { label: string; to?: [string, string?] }
-const loading = (text: string, height: number, width: number) => text || <Skeleton component="span" display="inline-block" height={height} width={width} />;
+const loading = (text: string, height: number, width: number) => text || <InlineBone w={width} h={height} />;
 const href = ([page, id]: [string, string?]) => routeHref(page, id);
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   const go = useContext(Navigation);
   const trail: Crumb[] = [{ label: 'Overview', to: ['overview'] }, ...crumbs];
   return (
-    <MuiBreadcrumbs aria-label="Breadcrumb" className="ox-crumbs" sx={{ mb: 1, fontSize: '0.8125rem' }}>
-      {trail.map((c, i) => (i < trail.length - 1 && c.to
-        ? <Link key={i} underline="hover" color="text.secondary" href={href(c.to)} onClick={(e) => { e.preventDefault(); go(...c.to!); }}>{loading(c.label, 10, 80)}</Link>
-        : <Typography key={i} variant="body2" color="text.primary" aria-current="page" sx={{ fontSize: 'inherit' }}>{loading(c.label, 10, 80)}</Typography>))}
-    </MuiBreadcrumbs>
+    <div className="crumbs" role="presentation" onClick={(e) => {
+      const a = (e.target as HTMLElement).closest('a');
+      const hit = a && trail.find((c) => c.to && a.getAttribute('href') === href(c.to));
+      if (hit?.to && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); go(...hit.to); }
+    }}>
+      <KumoBreadcrumbs>
+        {trail.map((c, i) => {
+          const last = i === trail.length - 1;
+          return (
+            <Fragment key={i}>
+              {i > 0 && <KumoBreadcrumbs.Separator />}
+              {!last && c.to
+                ? <KumoBreadcrumbs.Link href={href(c.to)}>{loading(c.label, 10, 80)}</KumoBreadcrumbs.Link>
+                : <KumoBreadcrumbs.Current>{loading(c.label, 10, 80)}</KumoBreadcrumbs.Current>}
+            </Fragment>
+          );
+        })}
+      </KumoBreadcrumbs>
+    </div>
   );
 }
 
@@ -60,17 +68,19 @@ export function Page(props: {
   const section = useContext(SectionContext);
   const root = useRef<HTMLDivElement>(null);
   return (
-    <Box className="page ox-page" ref={root}>
+    <div className="page" ref={root}>
       {props.crumbs && <Breadcrumbs crumbs={props.crumbs} />}
-      <PageTitle>
-        <PageTitle.Header>{props.heading ?? (props.title || loading(props.title, 26, 220))}</PageTitle.Header>
-        {props.description && <PageTitle.SubHeader component="div">{props.description}</PageTitle.SubHeader>}
-        {(props.actions || edit) && <PageTitle.Actions><Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>{props.actions}{edit}</Box></PageTitle.Actions>}
-      </PageTitle>
+      <div className="page-head">
+        <div>
+          <KumoText as="h1" variant="heading1">{props.heading ?? (props.title || loading(props.title, 26, 220))}</KumoText>
+          {props.description && <div className="mt-1"><KumoText variant="secondary" size="base">{props.description}</KumoText></div>}
+        </div>
+        {(props.actions || edit) && <div className="page-actions">{props.actions}{edit}</div>}
+      </div>
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       {props.jump !== false && <SectionNav root={root} />}
-      <Stack gap={32}>{props.children}</Stack>
-    </Box>
+      <Stack gap={24}>{props.children}</Stack>
+    </div>
   );
 }
 
@@ -79,7 +89,7 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
   const [titles, setTitles] = useState<string[]>([]);
   const [current, setCurrent] = useState(0);
   const picked = useRef(false);  // a clicked section stays marked until you scroll yourself
-  const heads = () => [...(root.current?.querySelectorAll<HTMLElement>('.boxed > .section-head h2') ?? [])];
+  const heads = () => [...(root.current?.querySelectorAll<HTMLElement>('.section-card > .section-head h2') ?? [])];
   // Runs after every render on purpose: the section titles come from the page's DOM, which changes without any prop
   // oxlint-disable-next-line react/exhaustive-deps
   useEffect(() => {
@@ -109,39 +119,33 @@ function SectionNav({ root }: { root: RefObject<HTMLDivElement | null> }) {
   return (
     <nav className="jump" aria-label="Sections">
       {titles.map((t, i) => (
-        <MuiButton key={t} size="small" variant="outlined" color={i === current ? 'primary' : 'inherit'} aria-current={i === current || undefined}
-          sx={{ flexShrink: 0, borderColor: i === current ? undefined : 'divider' }}
-          onClick={() => { picked.current = true; heads()[i]?.closest('.boxed')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</MuiButton>
+        <Button key={t} size="xs" variant={i === current ? 'filled' : 'default'} aria-current={i === current || undefined} className="shrink-0"
+          onClick={() => { picked.current = true; heads()[i]?.closest('.section-card')?.scrollIntoView({ behavior: 'smooth' }); setCurrent(i); }}>{t}</Button>
       ))}
     </nav>
   );
 }
 
-// A section card: the title and its line in a padded head, the body below
+// A section as a settings card, Kumo's LayerCard: the title and its line in the header band, actions on the right, the body below
 export function Section({ title, description, actions, children, split, footer }: {
   title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; split?: boolean; footer?: ReactNode;
 }) {
-  const head = (title || actions) && (
-    <div className="section-head">
-      <div style={{ flex: 1, minWidth: 0 }}>
-        {title && <Typography variant="h5" component="h2">{title}</Typography>}
-        {description && <Typography variant="body2" component="p" sx={{ mt: 0.5, color: 'text.secondary' }}>{description}</Typography>}
-      </div>
-      {actions && <div className="section-actions">{actions}</div>}
-    </div>
-  );
-  // `split` joins a surrounding .split-form; a card section draws its own frame
-  if (!split) {
-    return (
-      <Paper component="section" className="boxed ox-section">
-        {head}<div className="section-body">{children}</div>{footer && <div className="section-foot">{footer}</div>}
-      </Paper>
-    );
-  }
   return (
-    <section className="split-box">
-      <div className="split">{head || <div />}<div style={{ minWidth: 0 }}>{children}</div></div>
-    </section>
+    <LayerCard className="section-card min-w-0" data-split={split || undefined}>
+      {(title || actions) && (
+        <LayerCard.Secondary className="section-head flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1 basis-64">
+            {title && <KumoText as="h2" variant="heading3">{title}</KumoText>}
+            {description && <div className="mt-0.5"><KumoText variant="secondary" size="sm">{description}</KumoText></div>}
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </LayerCard.Secondary>
+      )}
+      <LayerCard.Primary className="section-body flex min-w-0 flex-col gap-4 [&_[data-table]]:ring-0! [&_[data-table]]:border-0! [&_[data-table]]:shadow-none! [&_[data-table]]:bg-transparent!">
+        {children}
+        {footer && <div className="section-foot">{footer}</div>}
+      </LayerCard.Primary>
+    </LayerCard>
   );
 }
 
@@ -191,31 +195,25 @@ export function CodeBlock({ code, style, onCopy, copy }: { code: string; style?:
 
 interface EmptyState { icon?: ReactNode; art?: string; title: string; description?: ReactNode; action?: ReactNode }
 
-// An empty list: an outlined card, its picture, the heading, a line, the one action
+/** An empty list, Kumo's Empty: its icon, a short title, one line, the one action. */
 export function EmptyBlock({ art, title, description, action }: EmptyState) {
   return (
-    <MuiCard variant="outlined" className="ox-empty">
-      <MuiStack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 3 }}>
-        <EmptyArt art={art} />
-        <Typography variant="h5" component="h3">{title}</Typography>
-        {description && <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>{description}</Typography>}
-        {action}
-      </MuiStack>
-    </MuiCard>
+    <KumoEmpty className="empty-card" icon={<EmptyIcon art={art} />} title={title}
+      description={typeof description === 'string' ? description : undefined}
+      contents={<>{description && typeof description !== 'string' && <KumoText variant="secondary" size="sm">{description}</KumoText>}{action}</>} />
   );
 }
 
 export function ErrorBlock({ error, onRetry }: { error: string; onRetry?: () => void }) {
   return (
-    <MuiAlert severity="error" action={onRetry ? <MuiButton size="small" color="inherit" onClick={onRetry}>Try again</MuiButton> : undefined}>
-      <MuiAlertTitle>Something went wrong</MuiAlertTitle>
-      {error}
-    </MuiAlert>
+    <Banner variant="error" className="error-block" title="Something went wrong" description={error}
+      action={onRetry ? <Button size="xs" variant="default" onClick={onRetry}>Try Again</Button> : undefined} />
   );
 }
 
 interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 
+/** A list as the data grid card: the search, filters and actions in its toolbar, the grid under it. */
 export function ListShell(props: {
   state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
   toolbar?: ReactNode; children: ReactNode; onClear?: () => void; actions?: ReactNode;
@@ -223,29 +221,26 @@ export function ListShell(props: {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = <Loading />;
-  else if (count === 0) body = <EmptyBlock {...props.empty} />;
+  else if (loading) body = <TableRows columns={['avatar', 'text', 'badge', 'menu']} rows={5} />;
+  else if (count === 0) return <EmptyBlock {...props.empty} />;
   else if (filtered === 0) {
     const clear = () => { props.onSearch?.(''); props.onClear?.(); };
     body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
-      action={<MuiButton variant="outlined" onClick={clear}>Clear filters</MuiButton>} />;
+      action={<Button variant="default" onClick={clear}>Clear Filters</Button>} />;
   }
-  // Every list is one bordered card: the search, filters and actions in its toolbar, the table under it
-  const framed = !(count === 0 && !loading && !error);
   return (
-    <div className={framed ? 'list-box grid-card' : 'list-box'}>
-      {(loading || error || count > 0) && (
-        <div className="toolbar">
+    <div className="flex min-w-0 flex-col gap-3">
+      {(props.onSearch || props.toolbar || props.actions) && (
+        <div className="flex flex-wrap items-center gap-2">
           {props.onSearch && (
-            <TextField size="small" placeholder={props.placeholder} value={props.search} className="ox-search-field kit-dense"
-              onChange={(e) => props.onSearch?.(e.currentTarget.value)} sx={{ width: 320, maxWidth: '100%' }}
-              slotProps={{ htmlInput: { 'aria-label': props.placeholder }, input: { startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment> } }} />
+            <TextInput placeholder={props.placeholder} value={props.search} className="w-full max-w-80" aria-label={props.placeholder}
+              leftSection={<Search size={16} />} onChange={(e: { currentTarget: { value: string } }) => props.onSearch?.(e.currentTarget.value)} />
           )}
           {props.toolbar}
-          {props.actions && <div className="toolbar-actions">{props.actions}</div>}
+          {props.actions && <div className="flex flex-wrap items-center gap-2">{props.actions}</div>}
         </div>
       )}
-      {framed && (error || loading || filtered === 0) ? <div className="grid-card-body">{body}</div> : body}
+      {body}
     </div>
   );
 }
@@ -280,7 +275,7 @@ export function useListing<T>(items: T[], options: {
     toggleSort: (key: string) => setSort(([c, d]) => [key, c === key && d === 'asc' ? 'desc' : 'asc']),
   };
 }
-type Listing<T> = ReturnType<typeof useListing<T>>;
+export type Listing<T> = ReturnType<typeof useListing<T>>;
 
 export interface Column<T> {
   key: string; title: ReactNode; render: (row: T) => ReactNode; sortable?: boolean; width?: number | string;
@@ -292,153 +287,76 @@ const detailsId = (key: string) => `details-${key.replace(/[^\w-]/g, '_')}`;
 /** The one way into a row's details: a real button, so a keyboard and a screen reader can open it as well as the row click. */
 export function RowCaret({ rowKey, name, open, onToggle }: { rowKey: string; name: string; open: boolean; onToggle: () => void }) {
   return (
-    <IconButton size="small" className="row-caret" data-open={open || undefined} aria-expanded={open} aria-controls={open ? detailsId(rowKey) : undefined}
-      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`} onClick={(e) => { e.stopPropagation(); onToggle(); }}
-      sx={{ m: -0.5, transition: 'transform 120ms ease', transform: open ? 'rotate(90deg)' : 'none' }}>
-      <ChevronRight size={16} aria-hidden="true" />
-    </IconButton>
+    <ActionIcon size="xs" className="row-caret" data-open={open || undefined} aria-expanded={open} aria-controls={open ? detailsId(rowKey) : undefined}
+      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`} onClick={(e: Event) => { e.stopPropagation(); onToggle(); }}>
+      <ChevronRight size={16} aria-hidden="true" style={{ transition: 'transform 120ms ease', transform: open ? 'rotate(90deg)' : 'none' }} />
+    </ActionIcon>
   );
 }
 
 // The caret and the actions are narrow: they take what their buttons need and the rest goes to the data
 const controlWidth = (c: { key: string }) => (c.key === 'open' ? 56 : c.key === 'actions' ? 152 : undefined);
 
-const sortTo = <T,>(listing: Listing<T>, field: string, dir: Direction) => {
-  if (field === listing.column && dir === listing.direction) return;
-  listing.toggleSort(field);
-  if (field !== listing.column && dir === 'desc') listing.toggleSort(field);
-};
-
-// The text a cell would show, read from its element tree: how wide a column needs to be comes from the longest of these
-function textOf(node: ReactNode): string {
-  if (node === null || node === undefined || typeof node === 'boolean') return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join(' ');
-  if (isValidElement(node)) return textOf((node.props as { children?: ReactNode }).children);
-  return '';
-}
-
-// A column's share of the width and its smallest width, from the longest text in it and its header
-function sizeOf<T>(c: Column<T>, rows: T[]): { flex: number; minWidth: number } {
-  const texts = rows.slice(0, 60).map((r) => textOf(c.render(r)));
-  const header = typeof c.title === 'string' ? c.title.length + 4 : 8;
-  // A cell with no readable text (a component of its own) gets a middling share
-  const longest = Math.max(header, ...texts.map((s) => (s.trim() ? s.length * (/^[A-Z0-9 ,.:-]+$/.test(s.trim()) ? 1.15 : 1) : 18)));
-  const chars = Math.min(Math.max(longest, 6), 44);
-  return { flex: chars, minWidth: Math.min(Math.max(Math.min(chars, 26) * 7.5 + 36, 110), 200) };
-}
-
-// A list's table: the data grid in a card with its own
-// rows-per-page footer; on a phone the grid scrolls sideways inside its card.
-export function DataTable<T>({ columns: all, rows, rowKey, onRowClick, listing, label, expanded, minWidth }: {
+/** A table, Kumo's: one header style, sortable column heads and a rows per page footer past ten rows. `expanded` opens a row in place under it. */
+export function DataTable<T>({ columns: cols, rows, rowKey, onRowClick, listing, label, expanded }: {
   columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; listing?: Listing<T>;
   label: string; expanded?: (row: T) => ReactNode | null;
-  /** Width in px below which an expanding table scrolls sideways inside its card. */
+  /** Kept for the callers that set it: the table scrolls sideways inside its card when it must. */
   minWidth?: number;
 }) {
   const shown = listing ? listing.rows : rows;
   const total = listing ? listing.filtered.length : rows.length;
-  const column = listing?.column;
-  const direction = listing?.direction;
-  const sortable = all.some((c) => c.key === column && c.sortable);
-  const sortModel = useMemo(() => (sortable && column && direction ? [{ field: column, sort: direction }] : []), [sortable, column, direction]);
-  const page = listing?.page ?? 1;
-  const pageSize = listing?.pageSize ?? 100;  // a table without paging shows every row
-  const pageModel = useMemo(() => ({ page: page - 1, pageSize }), [page, pageSize]);
-  // Rows that open in place: ListingTable's own table, drawn to match the grid card; every other list is the data grid
-  if (expanded) {
-    const columns = all;
-    // The same sizing as the grid: fixed columns keep their pixels, the others share the rest by their content
-    const px = (c: Column<T>) => controlWidth(c) ?? (typeof c.width === 'number' ? c.width : undefined);
-    const weights = new Map(columns.filter((c) => px(c) === undefined && !c.width).map((c) => [c.key, sizeOf(c, shown).flex]));
-    const weightSum = [...weights.values()].reduce((n, f) => n + f, 0);
-    const widthOf = (c: Column<T>) => px(c) ?? c.width ?? `${((weights.get(c.key) ?? 0) / weightSum) * 100}%`;
-    return (
-    <ListingTable.Provider variant="table">
-      <ListingTable.Container className="table-wrap ox-table">
-        <ListingTable aria-label={label} className="table-stack ox-expand" style={minWidth ? { '--table-min': `${minWidth}px` } as CSSProperties : undefined}>
-          <ListingTable.Head>
-            <ListingTable.Row>
-              {columns.map((c) => {
+  const open = (row: T) => (e: { target: EventTarget; currentTarget: EventTarget; key: string; preventDefault: () => void }) => {
+    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick?.(row); }
+  };
+  return (
+    <Surface data-table className="min-w-0 overflow-hidden rounded-xl">
+      <div className="overflow-x-auto">
+        <Table layout="auto" aria-label={label}>
+          <Table.Header>
+            <Table.Row>
+              {cols.map((c) => {
                 const active = listing?.column === c.key;
                 const canSort = !!(c.sortable && listing);
                 return (
-                  <ListingTable.Cell key={c.key} style={{ width: widthOf(c) }} sortDirection={active ? listing!.direction : false}>
-                    <span className="head-cell">
-                      {canSort ? (
-                        <TableSortLabel className="sort-button" active={active} direction={active ? listing!.direction : 'asc'} onClick={() => listing!.toggleSort(c.key)}>
-                          {c.title}
-                        </TableSortLabel>
-                      ) : c.title}
-                    </span>
-                  </ListingTable.Cell>
+                  <Table.Head key={c.key} style={{ width: controlWidth(c) ?? c.width }} aria-sort={active ? (listing!.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    {canSort ? (
+                      <button type="button" className={`inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] ${active ? 'text-kumo-default' : 'text-inherit'}`} onClick={() => listing!.toggleSort(c.key)}>
+                        {c.title}
+                        <span aria-hidden="true" className="inline-block w-[1ch]">{active ? (listing!.direction === 'asc' ? '↑' : '↓') : ''}</span>
+                      </button>
+                    ) : c.title}
+                  </Table.Head>
                 );
               })}
-            </ListingTable.Row>
-          </ListingTable.Head>
-          <ListingTable.Body>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
             {shown.map((row) => {
-              const below = expanded ? expanded(row) : null;  // a row opened in place, below its own
+              const below = expanded?.(row) ?? null;
               return (
                 <Fragment key={rowKey(row)}>
-                  <ListingTable.Row hover={!!onRowClick} clickable={!!onRowClick} data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined}
-                    tabIndex={onRowClick ? 0 : undefined} onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    onKeyDown={onRowClick ? (e) => {
-                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
-                    } : undefined}>
-                    {columns.map((c) => (
-                      <ListingTable.Cell key={c.key} data-label={typeof c.title === 'string' ? c.title : undefined}> {c.render(row)}</ListingTable.Cell>
-                    ))}
-                  </ListingTable.Row>
-                  {below && <ListingTable.Row className="row-expanded"><ListingTable.Cell colSpan={columns.length}><div id={detailsId(rowKey(row))} role="region" aria-label="Details">{below}</div></ListingTable.Cell></ListingTable.Row>}
+                  <Table.Row className={onRowClick ? 'cursor-pointer hover:bg-kumo-tint' : undefined} data-open={below ? true : undefined} tabIndex={onRowClick ? 0 : undefined}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined} onKeyDown={onRowClick ? open(row) : undefined}>
+                    {cols.map((c) => <Table.Cell key={c.key}>{c.render(row)}</Table.Cell>)}
+                  </Table.Row>
+                  {below && <Table.Row className="row-expanded"><Table.Cell colSpan={cols.length}><div id={detailsId(rowKey(row))} role="region" aria-label="Details">{below}</div></Table.Cell></Table.Row>}
                 </Fragment>
               );
             })}
-          </ListingTable.Body>
-        </ListingTable>
-      </ListingTable.Container>
+          </Table.Body>
+        </Table>
+      </div>
       {listing && total > 10 && (
-        <TablePagination component="div" className="table-foot" count={total} page={listing.page - 1} rowsPerPage={listing.pageSize}
-          rowsPerPageOptions={[10, 25, 50]} onPageChange={(_, p) => listing.setPage(p + 1)}
-          onRowsPerPageChange={(e) => listing.setPageSize(Number(e.target.value))}
-          labelDisplayedRows={({ from, to, count }) => `${from}–${to} of ${count}`} />
+        <div className="border-t border-kumo-hairline px-4 py-3">
+          <Pagination page={listing.page} setPage={listing.setPage} perPage={listing.pageSize} totalCount={total}>
+            <Pagination.Info />
+            <Pagination.PageSize options={[10, 25, 50]} value={listing.pageSize} onChange={(n: number) => listing.setPageSize(n)} />
+            <Pagination.Controls />
+          </Pagination>
+        </div>
       )}
-    </ListingTable.Provider>
-    );
-  }
-  const grid: GridColDef[] = all.map((c) => {
-    return {
-      field: c.key, headerName: typeof c.title === 'string' ? c.title : '', renderHeader: typeof c.title === 'string' ? undefined : () => c.title,
-      sortable: !!(c.sortable && listing), align: 'left', headerAlign: 'left', disableColumnMenu: true,
-      ...(typeof c.width === 'number' ? { width: c.width } : controlWidth(c) ? { width: controlWidth(c) } : sizeOf(c, shown)),
-      renderCell: (p: GridRenderCellParams) => c.render(p.row as T),
-      valueGetter: () => null,
-    };
-  });
-  return (
-    <ListingTable.Provider variant="data-grid">
-      <ListingTable.Container disablePaper className="table-wrap ox-grid">
-        <ListingTable.DataGrid aria-label={label} rows={shown as GridValidRowModel[]} columns={grid} getRowId={(r) => rowKey(r as T)}
-          onRowClick={onRowClick ? (p) => onRowClick(p.row as T) : undefined}
-          onCellKeyDown={onRowClick ? (p, e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onRowClick(p.row as T); } : undefined}
-          getRowHeight={() => 'auto'} getRowSpacing={() => ({ top: 0, bottom: 0 })} columnHeaderHeight={48} autoHeight disableRowSelectionOnClick disableColumnFilter
-          disableColumnMenu
-          sortingMode="server" sortModel={sortModel}
-          onSortModelChange={(m) => {
-            const f = m[0];
-            if (listing && f?.sort) sortTo(listing, f.field, f.sort);
-          }}
-          paginationMode="server" rowCount={total} hideFooter={!listing || total <= 10} sortingOrder={['asc', 'desc']} pageSizeOptions={[10, 25, 50, 100]}
-          paginationModel={pageModel}
-          onPaginationModelChange={(m) => {
-            if (!listing) return;
-            if (m.pageSize !== listing.pageSize) listing.setPageSize(m.pageSize);
-            else if (m.page + 1 !== listing.page) listing.setPage(m.page + 1);
-          }}
-          slotProps={{ basePopper: { className: 'grid-popper' } } as object}
-          sx={{ '& .MuiDataGrid-row': { cursor: onRowClick ? 'pointer' : 'default' }, '& .MuiDataGrid-cell': { py: 1.25, display: 'flex', alignItems: 'center' } }} />
-      </ListingTable.Container>
-    </ListingTable.Provider>
+    </Surface>
   );
 }
 
@@ -484,7 +402,7 @@ export function Dialog(props: {
   error?: string; size?: 'sm' | 'md' | 'lg'; footer: ReactNode; children?: ReactNode;
 }) {
   const locked = !!props.busy;
-  const phone = useMediaQuery('(max-width: 599.95px)');  // full screen under the theme's sm breakpoint, as MUI dialogs on phones
+  const phone = useMediaQuery('(max-width: 599.95px)');
   return (
     <Modal opened={props.opened} fullScreen={phone} onClose={props.onClose} size={props.size ?? 'md'} withCloseButton={!locked}
       closeOnClickOutside={!locked} closeOnEscape={!locked}

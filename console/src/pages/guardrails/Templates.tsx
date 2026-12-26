@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Badge, Button, Group, List, Menu, Modal, Stack, Text, TextInput } from '../../ui/kit';
-import { Box } from '@wso2/oxygen-ui';
+import { Badge, Box, Button, Group, List, Menu, Modal, Stack, Text, TextInput } from '../../ui/kit';
 import { ChevronDown, Plus } from '../../icons';
 import { useState } from 'react';
 import { type GuardrailTemplate, api, session } from '../../api';

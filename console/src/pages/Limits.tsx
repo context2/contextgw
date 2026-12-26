@@ -4,10 +4,10 @@ import { AutosaveStatus } from '../ui/FormRows';
 import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RotateCcw } from '../icons';
-import { api, session, useApi } from '../api';
-import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, toast, useGo } from '../ui';
+import { api, session } from '../api';
+import { Confirm, type ConfirmState, Page, Section, notify, toast, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
-import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../ui/PageTabs';
+import { TabPanel, goToTab } from '../ui/PageTabs';
 import { LimitBadge } from '../ui/Stat';
 import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgGuardrails, overCeiling } from './guardrails/org';
 
@@ -20,36 +20,22 @@ const draftOf = (data: OrgGuardrails): Draft => ({ limits: { ...data.limits }, a
 const inForce = (own: number | null | undefined, plan: number | null) => own ?? plan;
 const num = (v: string | number) => (v === '' ? null : Number(v));
 const placeholderOf = (n: number | null) => (n == null ? 'No limit' : n.toLocaleString());
-const TABS: TabItem[] = [{ value: 'limits', label: 'Limits' }];
-const USAGE_TAB: TabItem = { value: 'usage', label: 'Usage' };
 // The unit each number is counted in, shown inside its field
 const UNIT: Record<string, string> = {
   requests_per_minute: 'per min', agent_requests_per_minute: 'per min', agent_tokens_per_day: 'tokens', tokens_per_response: 'tokens', searches_per_day: 'per day',
 };
 
-// Request limits on one page: the form that saves by itself, and what today used
-export default function Limits({ id }: { id?: string }) {
-  const view = useApi<OrgGuardrails>(ORG_PATH);
-  const usage = useApi<Usage>('/admin/console/usage');
+// The old address of the page: request limits are a tab of Guardrails now
+export default function Limits() {
   const go = useGo();
-  useEffect(() => { if (id) goToTab(go, 'limits', 'limits'); }, [id, go]);  // the old address of the form
-  const tabs = usage.data?.stats.length ? [...TABS, USAGE_TAB] : TABS;
-  const [tab, setTab] = useTab(tabs);
-  if (view.error) return <Page title="Request Limits"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
-  if (!view.data) return <Page title="Request Limits"><Loading /></Page>;
-  if (!view.data.enabled) {
-    return (
-      <Page title="Request Limits">
-        {/* copy-ok: a gateway without organizations sets its limits elsewhere */}
-        <EmptyBlock art="guardrails" title="Nothing to set" description="Limits apply to the whole gateway." />
-      </Page>
-    );
-  }
-  return <LimitsPage data={view.data} usage={usage.data} tabs={tabs} tab={tab} setTab={setTab} onSaved={view.reload} />;
+  useEffect(() => { goToTab(go, 'guardrails', 'limits'); }, [go]);
+  return <Page title="Guardrails"><Loading /></Page>;
 }
 
-function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
-  data: OrgGuardrails; usage?: Usage; tabs: TabItem[]; tab: string; setTab: (tab: string | null) => void; onSaved: () => void;
+export type { Usage };
+
+export function LimitsPage({ data, usage, tabs, tab, onSaved }: {
+  data: OrgGuardrails; usage?: Usage; tabs: ReactNode; tab: string; onSaved: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(data));
   const [saving, setSaving] = useState(false);
@@ -116,11 +102,10 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
   };
 
   return (
-    <Page title="Request Limits" description="How much your agents may ask for."
-      tabs={tabs.length > 1 ? <PageTabs id="limits" tabs={tabs} value={tab} onChange={setTab} /> : undefined}>
-      <TabPanel id="limits" value={tab}>
+    <Page title="Guardrails" description="How much your agents may ask for." tabs={tabs}>
+      <TabPanel id="guardrails-tabs" value={tab}>
         {tab === 'limits' && (
-          <Section title="Limits" description={edit ? 'Changes save by themselves. Empty fields use the plan value.' : ADMIN_ONLY}
+          <Section title="Request Limits" description={edit ? 'Changes save by themselves. Empty fields use the plan value.' : ADMIN_ONLY}
             actions={<Group gap="sm">{edit && <AutosaveStatus saving={saving} savedAt={savedAt} error={failed} />}{resetAction}<Upgrade usage={usage} /></Group>}>
             <SettingGroup title="Requests">{row('requests_per_minute')}{row('agent_requests_per_minute')}</SettingGroup>
             <SettingGroup title="Content">{row('agent_tokens_per_day')}{row('tokens_per_response')}</SettingGroup>
@@ -128,7 +113,7 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
           </Section>
         )}
         {tab === 'usage' && usage && (
-          <Section title="Today" description="Use so far against each limit.">
+          <Section title="Usage Today" description="Use so far against each limit.">
             <UsageRows usage={usage} data={data} />
           </Section>
         )}

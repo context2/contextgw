@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Badge, Button, Switch, TextInput, Tooltip } from '../../ui/kit';
 import { Search } from '../../icons';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { type GuardrailTemplate, type Guardrails as View, useApi, session } from '../../api';
 import { EmptyBlock, ErrorBlock, Page, Section, matches } from '../../ui';
 import { CheckList, CheckRow } from '../../ui/CheckRows';
@@ -13,7 +13,7 @@ import { LOCKED, settingLabel } from './shared';
 import { Preview, TemplateMenu } from './Templates';
 
 // Where the Content chain is managed: which guardrails run, and in what order, from a template or one by one
-export default function ManageGuardrails() {
+export default function ManageGuardrails({ tabs }: { tabs: ReactNode }) {
   const view = useApi<View>('/admin/console/guardrails');
   const [chain, setChain] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -28,7 +28,7 @@ export default function ManageGuardrails() {
   const toggle = (name: string, on: boolean) => setChain(on ? [...chain, name] : chain.filter((n) => n !== name));
 
   return (
-    <Page title="Manage guardrails" crumbs={[{ label: 'Guardrails', to: ['guardrails'] }, { label: 'Manage' }]}
+    <Page title="Guardrails" tabs={tabs}
       description="Choose checks for every answer, in order."
       actions={view.data ? <ChainSaveActions chain={chain} setChain={setChain} saved={saved} dirty={dirty} onSaved={view.reload} /> : undefined}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}

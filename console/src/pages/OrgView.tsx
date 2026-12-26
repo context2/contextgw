@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // One organization: its name, people, agents and plan, and its settings, where it is renamed, suspended or deleted.
-import { Anchor, Badge, Button, DirtyActions, Group, Menu, Text, Textarea, TextInput } from '../ui/kit';
-import { Box } from '@wso2/oxygen-ui';
+import { Anchor, Badge, Box, Button, DirtyActions, Group, Menu, Text, Textarea, TextInput } from '../ui/kit';
 import { DetailsList, Inline, Row, Rows } from '../ui/FormRows';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, makeDefault, session, switchTo, useApi } from '../api';

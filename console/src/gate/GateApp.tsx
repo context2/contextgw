@@ -1,7 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The sign-in, sign-up and password reset pages under /gate/, driving the identity service's flow API from the browser.
+import { Loading } from '../ui/Loading';
 import './gate.css';
-import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '../ui/kit';
+import { Alert, Anchor, Button, Group, Stack, Text, Title } from '../ui/kit';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTitle } from '../ui';
 import { Logo } from '../ui/Logo';
@@ -207,9 +208,7 @@ function Flow({ route }: { route: string }) {
   if (view.phase === 'handoff') return <Handoff search={view.search} />;
   if (view.phase === 'loading') {
     return (
-      <Stack align="center" py="xl" role="status" aria-live="polite">
-        <Loader size="sm" /><Text size="sm" c="dimmed">Loading…</Text>
-      </Stack>
+      <Loading compact />
     );
   }
   if (view.phase === 'done' || view.phase === 'failed') {
