@@ -786,4 +786,4 @@ button.org-card:focus-visible {outline: 2px solid var(--color-kumo-brand); outli
 .section-foot > button[disabled] { opacity: 0.5; }
 
 /* Light mode text a step darker than Kumo's defaults, so muted text and warning badges meet AA contrast */
-html[data-mode='light'] { --text-color-kumo-subtle: #52525b; --text-color-kumo-warning: #92400e; }
+html[data-mode='light'] { --text-color-kumo-subtle: #52525b; --text-color-kumo-warning: #92400e; --text-color-kumo-placeholder: #5f5f6b; }
