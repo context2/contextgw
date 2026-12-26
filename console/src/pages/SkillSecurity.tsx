@@ -26,7 +26,7 @@ const CATEGORY: Record<string, string> = {
   TLS: 'Tools', ARC: 'Uploads', PAY: 'Files', NAM: 'Names', HDR: 'Header', DEP: 'Installs', MNY: 'Money',
 };
 const categoryOf = (r: Rule) => CATEGORY[r.id.split('-')[1]] ?? 'Other';
-const TABS: TabItem[] = [{ value: 'policy', label: 'Policy' }, { value: 'rules', label: 'Rules' }, { value: 'accepted', label: 'Accepted findings' }];
+const TABS: TabItem[] = [{ value: 'policy', label: 'Policy' }, { value: 'rules', label: 'Rules' }, { value: 'accepted', label: 'Accepted Findings' }];
 
 // How strictly an organization's skills are checked; every change saves by itself
 export default function SkillSecurity({ id }: { id?: string }) {
@@ -204,7 +204,7 @@ function Accepted({ rows }: { rows: Suppression[] }) {
   ];
   return (
     <>
-      <Summary items={[{ label: 'Accepted findings', info: 'Findings an admin chose to allow.', value: rows.length }]} />
+      <Summary items={[{ label: 'Accepted Findings', info: 'Findings an admin chose to allow.', value: rows.length }]} />
       <Section title="Accepted findings" description="Findings an admin chose to allow.">
         {rows.length === 0
           // copy-ok: findings are accepted from a skill's scan results

@@ -12,7 +12,7 @@ import { type Action, type Person, iso, roleLabel, who } from './types';
 
 const when = (seconds: number | null) => (seconds ? <TimeAgo iso={iso(seconds)} /> : 'Never');
 
-const TABS: TabItem[] = [{ value: 'profile', label: 'Profile' }, { value: 'sessions', label: 'Active sessions' }];
+const TABS: TabItem[] = [{ value: 'profile', label: 'Profile' }, { value: 'sessions', label: 'Active Sessions' }];
 
 export default function UserView({ id }: { id: string }) {
   const view = useApi<{ people: Person[] }>('/admin/console/users');

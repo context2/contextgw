@@ -48,7 +48,7 @@ export default function ManageGuardrails() {
                   const blocked = !g.installed || !!g.requires?.length;
                   const locked = LOCKED.has(g.name);
                   const why = locked ? 'Always on. The gateway refuses a chain without it.'
-                    : blocked && session.saas() ? 'Not available yet'
+                    : session.saas() && (blocked || !g.installed || g.requires?.length) ? 'Not available yet'
                       : !g.installed ? `Needs the ${g.extra} module, from Plugins`
                         : g.requires?.length ? `Set ${g.requires.map(settingLabel).join(' and ')} in values.yaml first` : null;
                   return (

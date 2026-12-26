@@ -110,8 +110,8 @@ function AgentView({ id }: { id: string }) {
   const used = agent ? usedOf(agent) : 0;
   const total = agent ? memories(agent) : 0;
   const tabs: TabItem[] = [
-    { value: 'overview', label: 'Overview' }, { value: 'access', label: 'Permissions and access' },
-    { value: 'discovery', label: 'Auto discovery' },
+    { value: 'overview', label: 'Overview' }, { value: 'access', label: 'Permissions and Access' },
+    { value: 'discovery', label: 'Auto Discovery' },
     { value: 'memories', label: <>Memories<Text span c="dimmed" size="xs">{agent ? ` ${total}` : ''}</Text></> },
   ];
   const [tab, setTab] = useTab(tabs);

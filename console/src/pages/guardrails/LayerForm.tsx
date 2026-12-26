@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Badge, Button, Group, NumberInput, Switch, Text, TextInput } from '../../ui/kit';
 import { useState } from 'react';
-import { type GuardrailLayer, type SecuritySettings, api } from '../../api';
+import { type GuardrailLayer, type SecuritySettings, api, session } from '../../api';
 import { Section, notify } from '../../ui';
 import { StageTitle } from '../../ui/CheckRows';
 import { useUnsavedWarning } from '../../ui/FormRows';
@@ -64,7 +64,7 @@ export function LayerForm({ layer, step, settings, onDone }: {
         )}>
         <SettingGroup>
           {layer.id === 'authorization' && (
-            <SettingRow title="Space policy" description="Set before startup, in values.yaml and deploy/opa.">
+            <SettingRow title="Space policy" description={session.saas() ? 'Decided by your plan.' : 'Set before startup, in values.yaml and deploy/opa.'}>
               <Inline><Badge color="gray">{d.policy === 'opa' && d.opa_url ? 'Grants, then Open Policy Agent' : 'Grants'}</Badge></Inline>
             </SettingRow>
           )}
