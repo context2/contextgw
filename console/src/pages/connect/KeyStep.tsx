@@ -25,14 +25,14 @@ const GRANTS: { value: string; label: string; text: string }[] = [
 
 export function problems(a: Access) {
   return {
-    name: !NAME.test(a.name) ? 'Letters, numbers, . _ - or @, up to 128' : '',
+    name: !a.name ? 'Enter a name for the agent' : !NAME.test(a.name) ? 'Letters, numbers, . _ - or @, up to 128' : '',
     groups: a.groups.some((g) => !NAME.test(g)) ? 'Plain names, such as engineering' : '',
     act: a.act && !NAME.test(a.act) ? 'A plain user name, such as alice' : '',
   };
 }
 
 // Name the agent and pick what it may do; the rest sits under More options
-export function KeyStep({ value, onChange, tried, onName }: { value: Access; onChange: (a: Access) => void; tried: boolean; onName: () => void }) {
+export function KeyStep({ value, onChange, tried, suggest }: { value: Access; onChange: (a: Access) => void; tried: boolean; suggest: string }) {
   const choices = useGroupChoices();
   const admin = session.can('tokens:manage');  // acting for a person is an admin's; the gateway refuses it to anyone else
   const bad = problems(value);
@@ -46,8 +46,8 @@ export function KeyStep({ value, onChange, tried, onName }: { value: Access; onC
   return (
     <Rows>
       <Row label="Agent name" description="Its name, as spaces list it." htmlFor="key-name" required>
-        <TextInput id="key-name" required placeholder="support-bot" value={value.name} error={tried && bad.name}
-          onChange={(e) => { onName(); set({ name: e.currentTarget.value.trim() }); }} />
+        <TextInput id="key-name" required placeholder={suggest} value={value.name} error={tried && bad.name}
+          onChange={(e) => set({ name: e.currentTarget.value.trim() })} />
       </Row>
 
       <Row label="Access" description="What the key may do." stacked>

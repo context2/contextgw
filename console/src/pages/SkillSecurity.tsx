@@ -33,11 +33,11 @@ export default function SkillSecurity({ id }: { id?: string }) {
   const view = useApi<Policy>(POLICY);
   const [tab, setTab] = useTab(TABS);
   void id;
-  if (needsPlan(view.error)) return <Page title="Skill security"><Teaser /></Page>;
-  if (view.error) return <Page title="Skill security"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
-  if (!view.data) return <Page title="Skill security"><Loading /></Page>;
+  if (needsPlan(view.error)) return <Page title="Skill Security"><Teaser /></Page>;
+  if (view.error) return <Page title="Skill Security"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="Skill Security"><Loading /></Page>;
   return (
-    <Page title="Skill security" description="Checks every skill before agents load it."
+    <Page title="Skill Security" description="Checks every skill before agents load it."
       tabs={<PageTabs id="skill-security" tabs={TABS} value={tab} onChange={setTab} />}>
       <Editor data={view.data} tab={tab} onSaved={view.refresh} />
     </Page>

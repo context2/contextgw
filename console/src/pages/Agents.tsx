@@ -39,15 +39,14 @@ function AgentList() {
   const figure = (n: number | string) => (data ? n : view.error ? '—' : <Skeleton height={26} width={56} />);
 
   const columns: Column<Agent>[] = [
-    { key: 'agent', title: 'Agent', sortable: true, width: '20%', render: (a) => (
+    { key: 'agent', title: 'Agent', sortable: true, width: '30%', render: (a) => (
       <Group gap={10} wrap="nowrap"><NameAvatar name={a.agent} kind="agent" size={28} /><Text size="sm" fw={500} truncate>{a.agent}</Text></Group>
     ) },
-    { key: 'permissions', title: 'Permissions', width: '24%', render: (a) => <Permissions value={a.permissions} unknown="Issued elsewhere" /> },
-    { key: 'requests', title: 'Requests today', sortable: true, width: '12%', render: (a) => <span className="tabular">{(a.usage.requests_today ?? 0).toLocaleString()}</span> },
-    { key: 'memories', title: 'Memories', sortable: true, width: '10%', render: (a) => <span className="tabular">{memories(a)}</span> },
-    { key: 'users', title: 'Users', sortable: true, width: '8%', render: (a) => <span className="tabular">{a.owners.length}</span> },
+    { key: 'requests', title: 'Requests today', sortable: true, width: '16%', render: (a) => <span className="tabular">{(a.usage.requests_today ?? 0).toLocaleString()}</span> },
+    { key: 'memories', title: 'Memories', sortable: true, width: '14%', render: (a) => <span className="tabular">{memories(a)}</span> },
+    { key: 'users', title: 'Users', sortable: true, width: '12%', render: (a) => <span className="tabular">{a.owners.length}</span> },
     {
-      key: 'used', title: 'Tokens today', sortable: true, width: '18%',
+      key: 'used', title: 'Tokens today', sortable: true, width: '20%',
       render: (a) => {
         const q = a.usage.tokens_per_day;
         if (!q) return <Text size="sm" c="dimmed">No quota</Text>;

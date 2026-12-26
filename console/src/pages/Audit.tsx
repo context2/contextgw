@@ -109,7 +109,7 @@ export default function Audit({ id }: { id?: string }) {
       : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zone === 'utc' ? 'UTC' : undefined });
   };
   return (
-    <Page title="Audit log" description="Every request, without its content."
+    <Page title="Audit Log" description="Every request, without its content."
       actions={
         <Group gap={8}>
           <SegmentedControl value={zone} onChange={(v) => setZone(v as 'utc' | 'local')} aria-label="Time zone"

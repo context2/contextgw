@@ -35,11 +35,11 @@ export default function Limits({ id }: { id?: string }) {
   useEffect(() => { if (id) goToTab(go, 'limits', 'limits'); }, [id, go]);  // the old address of the form
   const tabs = usage.data?.stats.length ? [...TABS, USAGE_TAB] : TABS;
   const [tab, setTab] = useTab(tabs);
-  if (view.error) return <Page title="Request limits"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
-  if (!view.data) return <Page title="Request limits"><Loading /></Page>;
+  if (view.error) return <Page title="Request Limits"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="Request Limits"><Loading /></Page>;
   if (!view.data.enabled) {
     return (
-      <Page title="Request limits">
+      <Page title="Request Limits">
         {/* copy-ok: a gateway without organizations sets its limits elsewhere */}
         <EmptyBlock art="guardrails" title="Nothing to set" description="Limits apply to the whole gateway." />
       </Page>
@@ -116,7 +116,7 @@ function LimitsPage({ data, usage, tabs, tab, setTab, onSaved }: {
   };
 
   return (
-    <Page title="Request limits" description="How much your agents may ask for."
+    <Page title="Request Limits" description="How much your agents may ask for."
       tabs={tabs.length > 1 ? <PageTabs id="limits" tabs={tabs} value={tab} onChange={setTab} /> : undefined}>
       <TabPanel id="limits" value={tab}>
         {tab === 'limits' && (

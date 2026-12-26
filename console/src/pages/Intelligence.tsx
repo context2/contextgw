@@ -151,13 +151,13 @@ export default function IntelligencePage() {
       render: (d) => <RowCaret rowKey={d.decision_id} name={label(d.decision_type)} open={openDecisions.has(d.decision_id)} onToggle={() => toggleDecision(d)} /> },
     { key: 'at', title: 'Time', sortable: true, render: (d) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(d.at, 'local')}</span> },
     { key: 'outcome', title: 'Outcome', render: (d) => <StatusBadge upper tone={OUTCOME_TONE[d.policy.outcome] ?? 'neutral'}>{label(d.policy.outcome)}</StatusBadge> },
-    { key: 'agent', title: 'Agent', render: (d) => who(d.agent) },
+    { key: 'agent', title: 'Who', render: (d) => who(d.agent) },
     { key: 'type', title: 'Decision', render: (d) => <Text size="sm" fw={500}>{label(d.decision_type)}</Text> },
   ];
   const reviewColumns: Column<Review>[] = [
     { key: 'subject', title: 'Subject', render: (r) => <Text size="sm" fw={500}>{r.subject}</Text> },
     { key: 'type', title: 'Decision', render: (r) => label(r.decision_type) },
-    { key: 'agent', title: 'Agent', render: (r) => who(r.agent) },
+    { key: 'agent', title: 'Who', render: (r) => who(r.agent) },
     { key: 'at', width: 180, title: 'Time', render: (r) => <span style={{ whiteSpace: 'nowrap' }}>{stamp(r.at, 'local')}</span> },
     {
       key: 'actions', width: 180, title: <span className="sr-only">Actions</span>,
@@ -182,7 +182,7 @@ export default function IntelligencePage() {
     },
   ];
   const agentColumns: Column<[string, Usage['by_agent'][string]]>[] = [
-    { key: 'agent', title: 'Agent', render: ([name]) => who(name) },
+    { key: 'agent', title: 'Who', render: ([name]) => who(name) },
     { key: 'decisions', title: 'Decisions', render: ([, a]) => a.decisions.toLocaleString() },
     { key: 'tokens', title: 'Tokens', render: ([, a]) => thousands(a.tokens) },
     { key: 'fallbacks', title: 'Fallbacks', render: ([, a]) => a.fallbacks },

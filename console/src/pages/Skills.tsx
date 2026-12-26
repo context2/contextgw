@@ -2,7 +2,7 @@
 import { Alert, Anchor, Badge, Button, Group, SegmentedControl, Text } from '../ui/kit';
 import { useState } from 'react';
 import { api, session, useApi } from '../api';
-import { Info, Plus } from '../icons';
+import { Plus } from '../icons';
 import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { goConnect } from './connect/link';
@@ -38,7 +38,7 @@ function SkillsList() {
   const [tab, setTab] = useTab(TABS);
   const view = useApi<SkillList>(`${SKILLS}?state=${shown}`);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const [noted, setNoted] = useState(true);  // the MCP note closes for this visit only
+  const [noted, setNoted] = useState(true);
   const admin = isAdmin(session.claims());
   const publisher = session.can('skills:publish');
   const all = view.data?.skills ?? [];
@@ -93,11 +93,9 @@ function SkillsList() {
       {tab === 'insights' ? (view.data ? <SkillInsights on={view.data.insights} admin={admin} /> : <Loading />) : (
         <>
           {all.length > 0 && !connected && noted && (
-            <Alert variant="light" color="gray" icon={<Info size={18} />} withCloseButton closeButtonLabel="Dismiss" onClose={() => setNoted(false)}>
-              <Group gap="sm" justify="space-between" wrap="wrap">
-                <Text size="sm">Skills reach agents through MCP.</Text>
-                <Button size="compact-sm" onClick={() => goConnect(go)}>Connect an agent</Button>
-              </Group>
+            <Alert color="gray" withCloseButton closeButtonLabel="Dismiss" onClose={() => setNoted(false)}
+              action={<Button size="compact-sm" onClick={() => goConnect(go)}>Connect an agent</Button>}>
+              Connect an agent so it can load these skills.
             </Alert>
           )}
           {view.data && (
@@ -116,7 +114,7 @@ function SkillsList() {
             toolbar={<SegmentedControl value={shown} onChange={setShown} aria-label="Show"
               data={[{ value: 'active', label: 'Active' }, { value: 'deleted', label: 'Removed' }]} />}
             empty={shown === 'deleted' ? { art: 'skills', title: 'Nothing removed', description: 'Removed skills wait here.' }
-              : { art: 'skills', title: 'No skills yet', description: 'Agents load skills over MCP.',
+              : { art: 'skills', title: 'No skills yet', description: 'Publish one for your agents to load.',
                 action: publisher ? <Button leftSection={<Plus size={14} />} onClick={() => go('skills', 'new')}>New skill</Button> : undefined }}>
             <DataTable label="Skills" columns={columns} rows={all} listing={list} rowKey={(s) => s.name}
               onRowClick={(s) => go('skills', s.name)} />

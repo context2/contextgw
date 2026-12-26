@@ -228,7 +228,7 @@ def _agents(ctx: Context, p) -> dict:
         if not ctx.reaches(p, _org(owner)):
             continue  # another organization's agent and its memories
         held.setdefault((owner[0], owner[1] if len(owner) > 1 else None), []).append(chunk)
-    agents = seen | {agent for agent, _ in held}
+    agents = (seen | {agent for agent, _ in held}) - identity.people(ctx.cfg)
     if not identity.has(p, "agents:view"):
         agents &= owned_agents(ctx, p)
     out = []

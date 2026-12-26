@@ -2,7 +2,7 @@
 import { Alert, Button, Code, Group, Menu, Text } from '../ui/kit';
 import { useEffect, useRef, useState } from 'react';
 import { api, session, useApi } from '../api';
-import { Braces, ChevronDown, ExternalLink, Globe, Info } from '../icons';
+import { Braces, ChevronDown, ExternalLink, Globe } from '../icons';
 import { ErrorBlock, Page, Section, notify, useGo } from '../ui';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 import { Loading } from '../ui/Loading';
@@ -16,7 +16,7 @@ import { StepTabs } from './connect/Stepper';
 import { DiscardDialog } from '../ui/FormRows';
 
 const FIRST = PRESETS[0];
-const fresh = (name = 'my-agent'): Access => ({ name, scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '' });
+const fresh = (): Access => ({ name: '', scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '' });
 
 // The flow lives in the address: ?step=3&client=cursor, so a reload or a shared link lands in the same place
 const read = () => {
@@ -50,7 +50,6 @@ export default function Connect() {
   const origin = window.location.origin;
   const [where, move] = useWhere();
   const [access, setAccess] = useState<Access>(fresh());
-  const [named, setNamed] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
@@ -80,8 +79,6 @@ export default function Connect() {
   const leave = (action: () => void) => { if (unsaved) setLeaving(() => action); else action(); };
   const to = (n: number) => { if (n !== step) leave(() => move({ ...where, step: n })); };
   const choose = (id: string) => {
-    const c = clientById(id)!;
-    if (!named && !made) setAccess((a) => ({ ...a, name: c.suggest }));
     if (made) move({ step: 3, client: id });
     else move({ step: 1, client: id });  // this setup needs a key first
   };
@@ -106,7 +103,7 @@ export default function Connect() {
     move({ client: where.client, step: client ? 3 : 2 });
   };
   const another = () => leave(() => {
-    setMade(null); setCopied(false); setTried(false); setNamed(false);
+    setMade(null); setCopied(false); setTried(false);
     setAccess(fresh());
     move({ step: 1, client: where.client });
   });
@@ -126,7 +123,7 @@ export default function Connect() {
   const links = (
     <Menu position="bottom-end">
       <Menu.Target>
-        <Button variant="default" rightSection={<ChevronDown size={14} />}>Developer links</Button>
+        <Button variant="default" rightSection={<ChevronDown size={14} />}>Developer Links</Button>
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item component="a" href={`${origin}/cx/v1/docs`} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>API docs</Menu.Item>
@@ -146,7 +143,7 @@ export default function Connect() {
   const reach = (n: number) => n === 1 || (n === 2 && !!made) || (n === 3 && ready);
   const tabs = <StepTabs step={step} reach={reach} onGo={to} />;
   const intro = forSkills && step === 1 && (
-    <Alert variant="light" color="gray" icon={<Info size={18} />} title="Connect an agent to use your skills">
+    <Alert color="gray" title="Connect an agent to use your skills">
       Skills load through the same connection.
     </Alert>
   );
@@ -159,7 +156,7 @@ export default function Connect() {
           <Section title="Create a key" description="Name it and choose its access." footer={(
             <Button loading={busy} disabled={Number(access.hours) > MAX_HOURS} onClick={() => void issue()}>{made ? 'Create another key' : 'Create key'}</Button>
           )}>
-            <KeyStep value={access} onChange={setAccess} tried={tried} onName={() => setNamed(true)} />
+            <KeyStep value={access} onChange={setAccess} tried={tried} suggest={client?.suggest ?? 'support-bot'} />
           </Section>
         ))}
         {step === 1 && (gate || blocked) && <Section title="Create a key" description="Name it and choose its access.">{gate ?? blocked}</Section>}
