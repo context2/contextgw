@@ -10,10 +10,8 @@
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
-  -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
-  -e BLOB_URL=https://<account-id>.r2.cloudflarestorage.com/<bucket> \
-  -e BLOB_ACCESS_KEY=*** \
-  -e BLOB_SECRET_KEY=*** \
+  -e DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
+  -v contextgw-data:/data \
   ghcr.io/context2/cxt2/gateway:latest
 ```
 
@@ -24,14 +22,13 @@ The first start downloads the default models into `/data`, so the port answers a
 docker exec contextgw cx link
 ```
 
-Uploads, settings, the audit log and modules installed from the console are kept in the bucket under `contextgw/`.
-Without `BLOB_*`, mount a volume instead: `-v data:/data`.
+Uploads, settings, the audit log and modules installed from the console are kept in the `contextgw-data` volume.
 
 To use your own `values.yaml`, mount it over the image's file:
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
-  -e DB_DSN=... \
+  -e DSN=... \
   -v "$PWD/values.yaml:/app/values.yaml:ro" \
   ghcr.io/context2/cxt2/gateway:latest
 ```

@@ -221,7 +221,7 @@ def test_sigv4_matches_the_published_aws_examples():
 
 
 def test_s3_pages_the_listing_and_applies_prefix_access(monkeypatch):
-    s3 = S3Connector("docs", *AWS, prefix="kb/", endpoint="https://acct.r2.cloudflarestorage.com", region="auto",
+    s3 = S3Connector("docs", *AWS, prefix="kb/", endpoint="https://acct.s3.example.com", region="auto",
                      prefixes={"kb/finance/": {"read": ["group:finance"]}}, acl={"read": ["group:staff"]})
     ns = 'xmlns="http://s3.amazonaws.com/doc/2006-03-01/"'
     first = (f'<ListBucketResult {ns}><IsTruncated>true</IsTruncated><NextContinuationToken>n1</NextContinuationToken>'
@@ -243,7 +243,7 @@ def test_s3_pages_the_listing_and_applies_prefix_access(monkeypatch):
     assert docs["s3/docs/kb/finance/q4"].metadata["last_updated"] == "2026-11-01T10:00:00Z"
     assert docs["s3/docs/kb/guide v2"].acl == {"read": ["group:staff"]}
     assert set(docs) == {"s3/docs/kb/finance/q4", "s3/docs/kb/guide v2"}
-    assert "https://acct.r2.cloudflarestorage.com/docs/kb/guide%20v2.pdf" in seen
+    assert "https://acct.s3.example.com/docs/kb/guide%20v2.pdf" in seen
 
 
 def test_s3_encodes_a_prefix_as_it_signs_it(monkeypatch):

@@ -382,7 +382,7 @@ def resolve_env(value: Any) -> Any:
 
 
 # Environment variables that take precedence over the file.
-ENV = {"dsn": "DB_DSN", "control_issuer": "CONTROL_PLANE_ISSUER", "control_secret": "CONTROL_PLANE_SECRET"}
+ENV = {"dsn": "DSN", "control_issuer": "CONTROL_PLANE_ISSUER", "control_secret": "CONTROL_PLANE_SECRET"}
 
 # No configuration file: development sign-in (keys made on first run) and no spaces.
 DEFAULTS = {}

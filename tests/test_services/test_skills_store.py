@@ -77,7 +77,7 @@ def test_set_version_changes_a_state_only(store):
 
 def test_file_and_postgres_tables(cfg, request):
     variants = [cfg]
-    with suppress(pytest.skip.Exception):  # the PostgreSQL variant runs when DB_DSN points at a server
+    with suppress(pytest.skip.Exception):  # the PostgreSQL variant runs when DSN points at a server
         variants.append(replace(cfg, token_registry="postgres", dsn=request.getfixturevalue("pg_dsn")))
     for where in variants:
         store = SkillStore(where)

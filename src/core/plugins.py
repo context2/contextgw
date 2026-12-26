@@ -69,7 +69,7 @@ CONNECTORS: dict[str, tuple[str, str]] = {
     "braintrust": ("braintrust", "BraintrustConnector"), "web": ("web", "WebConnector"),
     "dropbox": ("dropbox", "DropboxConnector"), "box": ("box", "BoxConnector"), "egnyte": ("egnyte", "EgnyteConnector"),
     "onedrive": ("onedrive", "OneDriveConnector"), "google-storage": ("object_stores", "GoogleStorageConnector"),
-    "r2": ("object_stores", "R2Connector"), "oracle-storage": ("object_stores", "OracleStorageConnector"),
+    "oracle-storage": ("object_stores", "OracleStorageConnector"),
     "teams": ("msgraph", "TeamsConnector"), "outlook": ("msgraph", "OutlookConnector"),
     "gmail": ("gmail", "GmailConnector"), "email": ("email_imap", "ImapConnector"), "zoom": ("zoom", "ZoomConnector"),
 }

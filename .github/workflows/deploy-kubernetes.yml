@@ -97,21 +97,18 @@ jobs:
 
       - name: Secrets
         env:
-          DB_DSN: ${{ secrets.DB_DSN }}
+          DSN: ${{ secrets.DSN }}
           IDP_CLIENT_ID: ${{ secrets.IDP_CLIENT_ID }}
           IDP_CLIENT_SECRET: ${{ secrets.IDP_CLIENT_SECRET }}
-          BLOB_URL: ${{ secrets.BLOB_URL }}
-          BLOB_ACCESS_KEY: ${{ secrets.BLOB_ACCESS_KEY }}
-          BLOB_SECRET_KEY: ${{ secrets.BLOB_SECRET_KEY }}
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
           GHCR_USER: ${{ github.actor }}
         run: |
-          [ -n "$DB_DSN" ] || { echo "::error::set the DB_DSN repository secret"; exit 1; }
+          [ -n "$DSN" ] || { echo "::error::set the DSN repository secret"; exit 1; }
           kubectl create namespace contextgw --dry-run=client -o yaml | kubectl apply -f -
           # Through a file that only this user can read, so no value shows in a process list
           umask 077
           env_file=$RUNNER_TEMP/contextgw.env
-          for name in DB_DSN IDP_CLIENT_ID IDP_CLIENT_SECRET BLOB_URL BLOB_ACCESS_KEY BLOB_SECRET_KEY; do
+          for name in DSN IDP_CLIENT_ID IDP_CLIENT_SECRET; do
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
           done > "$env_file"
           kubectl -n contextgw create secret generic contextgw --from-env-file="$env_file" --dry-run=client -o yaml | kubectl apply -f -

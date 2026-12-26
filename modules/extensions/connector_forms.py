@@ -337,17 +337,6 @@ FORMS: dict[str, dict] = {
             text("prefix", "Prefix", "docs/", True),
         ],
     },
-    "r2": {
-        "label": "Cloudflare R2",
-        "description": "Objects in a bucket.",
-        "fields": [
-            text("account_id", "Account ID"),
-            text("bucket", "Bucket"),
-            secret("access_key", "Access key"),
-            secret("secret_key", "Secret key"),
-            text("prefix", "Prefix", "docs/", True),
-        ],
-    },
     "oracle-storage": {
         "label": "Oracle Cloud Storage",
         "description": "Objects in a bucket.",
@@ -401,7 +390,7 @@ CATEGORIES = {
     "Chat, forums and mail": ["discourse", "xenforo", "zulip", "discord", "teams", "outlook", "gmail", "email"],
     "Meetings and sales": ["zoom", "fireflies", "gong", "hubspot", "salesforce", "braintrust"],
     "Code": ["bitbucket"],
-    "Files and storage": ["dropbox", "box", "egnyte", "onedrive", "sharepoint", "google-drive", "google-storage", "r2",
+    "Files and storage": ["dropbox", "box", "egnyte", "onedrive", "sharepoint", "google-drive", "google-storage",
                           "oracle-storage", "s3"],
     "Web and APIs": ["web"],
 }

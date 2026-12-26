@@ -50,7 +50,7 @@ def test_the_default_gateway_serves_admins_and_agents(tmp_path, monkeypatch, nee
 def test_environment_overrides_storage_and_data_paths(tmp_path, monkeypatch):
     (tmp_path / "values.yaml").write_text("storage:\n  dsn: postgresql://file/db\n  audit: .cx/audit.jsonl\n"
                                       "console:\n  allow_install: env:ALLOW\n")
-    monkeypatch.setenv("DB_DSN", "postgresql://env/db")
+    monkeypatch.setenv("DSN", "postgresql://env/db")
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("ALLOW", "true")
     cfg = config.load(tmp_path / "values.yaml")

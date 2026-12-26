@@ -25,7 +25,7 @@ RECENT = 3  # a service is slow when the median of its last few checks is over i
 
 @dataclass
 class Probe:
-    id: str  # also picks the console's drawing: postgres, valkey, nats, blob, llm, marketplace, docling
+    id: str  # also picks the console's drawing: postgres, valkey, nats, llm, marketplace, docling
     name: str
     kind: str
     target: str | None  # host:port or a bucket; never credentials
@@ -155,14 +155,6 @@ def register(deps: Dependencies, ctx) -> None:
             client = redis.Redis.from_url(valkey.replace("valkey://", "redis://", 1), socket_timeout=TIMEOUT,
                                           socket_connect_timeout=TIMEOUT)
             deps.add(Probe("valkey", "Valkey", "Cache and limits", target(valkey), lambda: client.ping() or None, 25))
-
-    if os.environ.get("BLOB_URL") and os.environ.get("BLOB_ACCESS_KEY") and os.environ.get("BLOB_SECRET_KEY"):
-        from contextgw.providers.blob import Bucket
-
-        bucket = Bucket(os.environ["BLOB_URL"], os.environ["BLOB_ACCESS_KEY"], os.environ["BLOB_SECRET_KEY"],
-                        os.environ.get("BLOB_REGION"))
-        bucket.http.timeout = httpx.Timeout(TIMEOUT)
-        deps.add(Probe("blob", "Blob", "Bucket", bucket.bucket, bucket.ping, 500))
 
     if cfg.llm_upstream:
         def llm() -> None:  # any answer but a refused key or a server error means the provider is there

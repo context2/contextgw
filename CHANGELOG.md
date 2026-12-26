@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-26
+
+### Changed
+
+- The database address is read from `DSN`, not `DB_DSN`. Rename it in your environment, Secret or compose file.
+
+### Removed
+
+- The Cloudflare R2 connector, and keeping `/data` in a bucket (`BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY`, `BLOB_REGION`). Mount a volume on `/data`; the `s3` connector is unchanged.
+
 ## [0.23.0] - 2026-12-26
 
 ### Added
@@ -1762,7 +1772,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/context2/contextgw/compare/v0.23.0...v0.24.0
 [0.22.1]: https://github.com/context2/contextgw/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/context2/contextgw/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/context2/contextgw/compare/v0.20.2...v0.21.0

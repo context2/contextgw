@@ -1322,54 +1322,6 @@
     },
     {
       "kind": "connector",
-      "name": "r2",
-      "description": "Objects in a Cloudflare R2 bucket.",
-      "module": null,
-      "form": {
-        "label": "Cloudflare R2",
-        "description": "Objects in a bucket.",
-        "fields": [
-          {
-            "key": "account_id",
-            "label": "Account ID",
-            "kind": "text",
-            "placeholder": "",
-            "optional": false
-          },
-          {
-            "key": "bucket",
-            "label": "Bucket",
-            "kind": "text",
-            "placeholder": "",
-            "optional": false
-          },
-          {
-            "key": "access_key",
-            "label": "Access key",
-            "kind": "secret",
-            "placeholder": "env:NAME",
-            "optional": false
-          },
-          {
-            "key": "secret_key",
-            "label": "Secret key",
-            "kind": "secret",
-            "placeholder": "env:NAME",
-            "optional": false
-          },
-          {
-            "key": "prefix",
-            "label": "Prefix",
-            "kind": "text",
-            "placeholder": "docs/",
-            "optional": true
-          }
-        ],
-        "category": "Files and storage"
-      }
-    },
-    {
-      "kind": "connector",
       "name": "oracle-storage",
       "description": "Objects in an Oracle Cloud Storage bucket.",
       "module": null,

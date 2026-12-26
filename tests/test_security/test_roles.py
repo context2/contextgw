@@ -118,7 +118,7 @@ def test_the_connector_forms_are_offered_to_those_who_may_create_spaces_only(cfg
                    for role in ("admin", "developer", "member")}
     assert [answers[r].status_code for r in ("admin", "developer", "member")] == [200, 200, 403]
     found = answers["admin"].json()["types"]
-    assert {t["type"] for t in found} >= {"linear", "salesforce", "r2", "email"}
+    assert {t["type"] for t in found} >= {"linear", "salesforce", "oracle-storage", "email"}
     assert next(t for t in found if t["type"] == "linear")["fields"][0] == {
         "key": "token", "label": "API key", "kind": "secret", "placeholder": "env:NAME", "optional": False}
 

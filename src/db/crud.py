@@ -14,6 +14,6 @@ def open_store(cfg: Config, dimensions: int | None = None, replace_mismatch: boo
         from contextgw.providers.memory_store import memory_store
         return memory_store(cfg.dsn)
     if not cfg.dsn:
-        raise ValueError("set DB_DSN: the store needs PostgreSQL with pgvector")
+        raise ValueError("set DSN: the store needs PostgreSQL with pgvector")
     from contextgw.providers.sql import PostgresStore
     return PostgresStore(cfg.dsn, dimensions, replace_mismatch)
