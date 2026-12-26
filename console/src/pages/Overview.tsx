@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Overview: a greeting, the organization, one box to search everything, and quick links.
-import { Box, Typography } from '@wso2/oxygen-ui';
+import { Loading } from '../ui/Loading';
+import { Box, Typography } from '../ui/kit';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useContext, useEffect, useId, useMemo, useState } from 'react';
 import { session, useApi } from '../api';
 import { ChevronRight, Search } from '../icons';
@@ -180,9 +181,9 @@ export default function Overview() {
             <Search size={16} />
           </button>
         </div>
-        {q && rows.length === 0 && (
-          <p className="cmd-empty" role="status">{loading ? 'Searching' : `No matches for "${q}"`}</p>
-        )}
+        {q && rows.length === 0 && (loading ? <Loading compact /> : (
+          <p className="cmd-empty" role="status">{`No matches for "${q}"`}</p>
+        ))}
         <div className="cmd-list" id={`${base}-list`} role="listbox" aria-label="Results" hidden={rows.length === 0}>
           {groups.map((group) => (
             <div key={group} className="cmd-group" role="group" aria-labelledby={`${base}-g-${group}`}>

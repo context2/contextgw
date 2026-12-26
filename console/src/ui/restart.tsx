@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, Loader, Text } from './kit';
+import { Loading } from './Loading';
+import { Alert, Button, Group, Text } from './kit';
 import { useState } from 'react';
 import { api } from '../api';
 import { RefreshCw } from '../icons';
@@ -34,15 +35,13 @@ export function RestartBanner({ children, seconds = 120 }: { children: React.Rea
       <Dialog opened={state !== null} onClose={() => state === 'ask' && setState(null)} busy={state === 'waiting'}
         title={state === 'waiting' ? 'Restarting' : 'Restart the gateway?'}
         subtitle={state === 'waiting' ? 'Waiting for it to come back' : 'Agents get errors for a few seconds'}
-        footer={state === 'waiting' ? <Loader size="sm" /> : (
+        footer={state === 'waiting' ? undefined : (
           <>
             <Button variant="default" onClick={() => setState(null)}>Cancel</Button>
             <Button onClick={restart}>Restart</Button>
           </>
         )}>
-        <Text size="sm" c="dimmed">
-          {state === 'waiting' ? 'This page reloads when the gateway answers again.' : 'The gateway stops and starts again. Requests in flight fail.'}
-        </Text>
+        {state === 'waiting' ? <Loading compact /> : <Text size="sm" c="dimmed">The gateway stops and starts again. Requests in flight fail.</Text>}
       </Dialog>
     </>
   );

@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Usage as plain figures: the amount used large, its limit quiet beside it, and no bar anywhere.
-import { ButtonBase } from '@wso2/oxygen-ui';
-import { Badge, Tooltip } from './kit';
+import { Badge, ButtonBase, Tooltip } from './kit';
 import type { ReactNode } from 'react';
 import { InfoMark } from '../icons';
 
@@ -18,8 +17,8 @@ function short(n: number): string {
 // A figure at 80 percent of its limit, or at it, gets a badge beside its label; the numbers keep their colour
 export function LimitBadge({ used, cap }: { used: number | string; cap?: number | null }) {
   if (typeof used !== 'number' || !cap) return null;
-  if (used >= cap) return <Badge color="red" variant="light">Limit reached</Badge>;
-  return used >= cap * 0.8 ? <Badge color="yellow" variant="light">Near limit</Badge> : null;
+  if (used >= cap) return <Badge color="gray" variant="outline">Limit Reached</Badge>;
+  return used >= cap * 0.8 ? <Badge color="gray" variant="outline">Near Limit</Badge> : null;
 }
 
 function Figure({ used, cap, unlimited }: { used: number | string; cap?: number | null; unlimited?: boolean }) {

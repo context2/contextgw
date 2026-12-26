@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ButtonBase } from '@wso2/oxygen-ui';
-import { Anchor, Button, Group, SegmentedControl, Text } from '../ui/kit';
+import { Anchor, Button, ButtonBase, Group, SegmentedControl, Text } from '../ui/kit';
 import { useState } from 'react';
 
 import { stamp } from '../ui/stamp';

@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Picks the person an agent acts for, from the organization's people; a plain field when that list is out of reach.
-import { Loader, Select, type SelectProps, TextInput } from './kit';
+import { Select, type SelectProps, TextInput } from './kit';
 import { useMemo } from 'react';
 import { NameAvatar } from './NameAvatar';
 import { useChoices } from './principals';
@@ -39,7 +39,7 @@ export function UserPicker({ label = 'Acts for user', value, onChange, descripti
     <Select label={label} description={description} error={error}
       disabled={choices === undefined} value={value || NONE} data={data} renderOption={render}
       leftSection={current ? <NameAvatar name={current.id} size={18} /> : undefined}
-      rightSection={choices === undefined ? <Loader size={14} aria-label="Loading people" /> : undefined}
+      placeholder={choices === undefined ? 'Loading people' : undefined}
       filter={({ options, search }) => {
         const q = search.trim().toLowerCase();
         return options.filter((o: { value: string; label: string }) => 'value' in o && (!q || `${o.label} ${byId.get(o.value)?.email ?? ''}`.toLowerCase().includes(q)));

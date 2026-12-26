@@ -1,8 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text, TextInput, Tooltip } from '../ui/kit';
+import { ActionIcon, Alert, Anchor, Box, Button, Group, Stack, Text, TextInput, Tooltip } from '../ui/kit';
 import { Download, Eye, FileText, Folder, FolderPlus, Trash, Upload } from '../icons';
 import { useRef, useState } from 'react';
-import { Box } from '@wso2/oxygen-ui';
 import { api, download, type SpaceDetail, useApi, useLive } from '../api';
 import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, TimeAgo, notify, useGo } from '../ui';
 import { StatusBadge } from '../ui/status';

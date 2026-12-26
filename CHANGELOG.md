@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-26
+
+### Added
+
+- `cx skills sync`: mirrors the skills a key may load into a local folder (`~/.claude/skills` by default) over MCP. It writes only new or changed files, removes the skills the gateway no longer serves, and with `--watch` stays connected and keeps the folder current. Only files it wrote are ever removed.
+- Guardrails is one page with tabs: Overview, Content Chain, and for a hosted organization Request Limits and Usage. The old Request Limits address opens that tab.
+
+### Changed
+
+- The console is rebuilt on Kumo, with one design system for buttons, tables, dialogs, toasts, loading skeletons and the header, matching the control plane. The Oxygen UI, MUI and Stylelint dependencies are gone.
+- `list_skills` and the MCP instructions say they list the skills this gateway serves, not the ones on the user's computer, so an assistant asked to list skills answers with the gateway's.
+- Release images build each architecture on its own runner with a layer cache, so a release no longer waits on emulated arm64.
+- The page skeleton shown while a page loads has the same header and spacing as the page, so the content no longer jumps.
+
 ## [0.22.1] - 2026-12-26
 
 ### Removed

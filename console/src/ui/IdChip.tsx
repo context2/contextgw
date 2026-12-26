@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ButtonBase } from '@wso2/oxygen-ui';
-import { Tooltip } from './kit';
+import { ButtonBase, Tooltip } from './kit';
 import { Check, Copy } from '../icons';
 import { useCopy } from './copy';
 

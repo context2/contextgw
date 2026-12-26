@@ -15,7 +15,7 @@ import typer
 from contextgw.core import config
 from contextgw.core.config import Config
 from contextgw.core.model import ContextgwError
-from contextgw.extensions import key_commands
+from contextgw.extensions import key_commands, skills_sync
 from contextgw.guardrails import identity as security
 
 app = typer.Typer(help="Context Gateway", add_completion=False)
@@ -174,6 +174,7 @@ def link(name: Annotated[str, typer.Option(help="who it signs in, as shown in th
 
 
 app.add_typer(key_commands.build(state), name="keys")
+app.add_typer(skills_sync.build(), name="skills")
 
 
 module = typer.Typer(help="Marketplace modules: list, install, update and uninstall them.", no_args_is_help=True)

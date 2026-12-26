@@ -1,9 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Invitations sent to the signed-in person: the notice under the top bar, the list to review them, and the answers.
-import {
-  Alert, Box, Button, Chip, Collapse, Dialog, DialogContent, DialogTitle, IconButton, Link, Popover, Tooltip, Typography,
-} from '@wso2/oxygen-ui';
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { ActionIcon, Alert, Anchor, Badge, Button, Modal, Popover, Tooltip } from './kit';
+import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { type Invitation, consoleCall, session, switchTo, useApi } from '../api';
 import { Check, Mail, X } from '../icons';
 import { useClaims } from '../live';
@@ -73,31 +71,32 @@ export async function answer(i: Invitation, verb: 'accept' | 'decline'): Promise
 }
 
 export function RoleChip({ role }: { role: string }) {
-  return <Chip size="small" variant="outlined" label={role} sx={{ height: 22, fontSize: '0.75rem', fontWeight: 500, borderColor: 'divider', '& .MuiChip-label': { px: 1 } }} />;
+  return <Badge variant="outline">{role}</Badge>;
 }
 
 /** A decline that asks first, in a small popover by the button. */
-function DeclineConfirm({ anchor, name, onCancel, onConfirm }: { anchor: HTMLElement | null; name: string; onCancel: () => void; onConfirm: () => void }) {
+function DeclineConfirm({ open, onOpen, name, onConfirm, children }: { open: boolean; onOpen: (o: boolean) => void; name: string; onConfirm: () => void; children: ReactNode }) {
   return (
-    <Popover open={!!anchor} anchorEl={anchor} onClose={onCancel} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      slotProps={{ paper: { role: 'alertdialog', 'aria-labelledby': 'decline-title', 'aria-describedby': 'decline-body', sx: { mt: 0.75, p: 2, width: 280, maxWidth: 'calc(100vw - 24px)',
-        borderRadius: 2.5 } } as never }}>
-      <Typography id="decline-title" sx={{ fontSize: '0.875rem', fontWeight: 600 }}>Decline this invitation?</Typography>
-      <Typography id="decline-body" sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 0.5 }}>You will not join {name}. They can invite you again.</Typography>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
-        <Button size="small" variant="outlined" onClick={onCancel} autoFocus>Cancel</Button>
-        <Button size="small" variant="contained" color="error" onClick={onConfirm}>Decline</Button>
-      </Box>
+    <Popover opened={open} onChange={onOpen} width={280} position="bottom-end">
+      <Popover.Target>{children}</Popover.Target>
+      <Popover.Dropdown role="alertdialog" aria-label="Decline this invitation?" p="md">
+        <p className="m-0 text-sm font-semibold text-kumo-default">Decline this invitation?</p>
+        <p className="m-0 mt-1 text-[0.8125rem] text-kumo-subtle">You will not join {name}. They can invite you again.</p>
+        <div className="mt-3 flex justify-end gap-2">
+          <Button size="xs" variant="default" onClick={() => onOpen(false)}>Cancel</Button>
+          <Button size="xs" color="red" onClick={onConfirm}>Decline</Button>
+        </div>
+      </Popover.Dropdown>
     </Popover>
   );
 }
 
 function InvitationCard({ i }: { i: Invitation }) {
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
-  const [asking, setAsking] = useState<HTMLElement | null>(null);
+  const [asking, setAsking] = useState(false);
   const [gone, setGone] = useState(false);
   const run = async (verb: 'accept' | 'decline') => {
-    setAsking(null);
+    setAsking(false);
     setBusy(verb);
     if (await answer(i, verb)) setGone(true);
     setBusy(null);
@@ -105,30 +104,25 @@ function InvitationCard({ i }: { i: Invitation }) {
   const late = expired(i);
   const by = i.invited_by_name && i.invited_by ? `${i.invited_by_name} (${i.invited_by})` : inviter(i);
   const when = ago(i.created_at);
+  if (gone) return null;
   return (
-    <Collapse in={!gone} unmountOnExit component="li" sx={{ listStyle: 'none' }}>
-      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', p: 2, border: 1, borderColor: 'divider', borderRadius: 3, mb: 1.5,
-        flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
-        <NameAvatar name={i.name} kind="org" size={40} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <Typography component="h3" sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>{i.name}</Typography>
-            <RoleChip role={roleOf(i)} />
-          </Box>
-          <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 0.25, overflowWrap: 'anywhere' }}>
-            Invited by {by}{when ? `, ${when}` : ''}
-          </Typography>
-          <Typography sx={(t) => ({ fontSize: '0.75rem', mt: 0.5, fontWeight: soon(i) ? 500 : 400, color: soon(i) ? (t.vars ?? t).palette.warning.dark : (t.vars ?? t).palette.text.secondary,
-            ...(soon(i) ? t.applyStyles('dark', { color: (t.vars ?? t).palette.warning.light }) : {}) })}>{expiry(i)}</Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', alignSelf: { xs: 'stretch', sm: 'center' }, width: { xs: '100%', sm: 'auto' }, '& > *': { flex: { xs: 1, sm: 'none' } } }}>
-          <Button variant="outlined" size="small" disabled={!!busy} loading={busy === 'decline'} onClick={(e) => setAsking(e.currentTarget)}
-            aria-haspopup="dialog">Decline</Button>
-          <Button variant="contained" size="small" disabled={late || !!busy} loading={busy === 'accept'} onClick={() => void run('accept')}>Accept</Button>
-        </Box>
-      </Box>
-      <DeclineConfirm anchor={asking} name={i.name} onCancel={() => setAsking(null)} onConfirm={() => void run('decline')} />
-    </Collapse>
+    <li className="mb-3 flex list-none flex-wrap items-start gap-4 rounded-xl border border-kumo-hairline p-4 sm:flex-nowrap">
+      <NameAvatar name={i.name} kind="org" size={40} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="m-0 text-[0.9375rem] font-semibold text-kumo-default">{i.name}</h3>
+          <RoleChip role={roleOf(i)} />
+        </div>
+        <p className="m-0 mt-0.5 text-[0.8125rem] text-kumo-subtle [overflow-wrap:anywhere]">Invited by {by}{when ? `, ${when}` : ''}</p>
+        <p className={`m-0 mt-1 text-xs ${soon(i) ? 'font-medium text-kumo-warning' : 'text-kumo-subtle'}`}>{expiry(i)}</p>
+      </div>
+      <div className="flex w-full items-center gap-2 self-stretch sm:w-auto sm:self-center [&>*]:flex-1 sm:[&>*]:flex-none">
+        <DeclineConfirm open={asking} onOpen={setAsking} name={i.name} onConfirm={() => void run('decline')}>
+          <Button variant="default" size="xs" disabled={!!busy} loading={busy === 'decline'}>Decline</Button>
+        </DeclineConfirm>
+        <Button size="xs" disabled={late || !!busy} loading={busy === 'accept'} onClick={() => void run('accept')}>Accept</Button>
+      </div>
+    </li>
   );
 }
 
@@ -136,28 +130,17 @@ function InvitationCard({ i }: { i: Invitation }) {
 function InvitationsDialog({ open, onClose, rows }: { open: boolean; onClose: () => void; rows: Invitation[] }) {
   const ordered = [...rows].sort((a, b) => Number(expired(a)) - Number(expired(b)) || a.expires_at - b.expires_at);
   return (
-    <Dialog open={open} onClose={onClose} fullWidth aria-labelledby="invitations-title"
-      slotProps={{ paper: { sx: { maxWidth: 640, borderRadius: { xs: 0, sm: 4 }, m: { xs: 0, sm: 4 },
-        width: { xs: '100%', sm: 'calc(100% - 64px)' }, maxHeight: { xs: '100%', sm: 'calc(100% - 64px)' }, height: { xs: '100%', sm: 'auto' } } } }}>
-      <DialogTitle id="invitations-title" component="div" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pr: 1.5 }}>
-        <Typography component="h2" sx={{ fontSize: '1.125rem', fontWeight: 600 }}>Invitations</Typography>
-        <Chip size="small" label={rows.length} sx={{ height: 22, fontWeight: 500 }} aria-label={`${rows.length} invitations`} />
-        <IconButton aria-label="Close" onClick={onClose} size="small" sx={{ ml: 'auto' }}><X size={18} /></IconButton>
-      </DialogTitle>
-      <DialogContent sx={{ pb: 2 }}>
-        {ordered.length ? (
-          <Box component="ul" sx={{ m: 0, p: 0 }}>{ordered.map((i) => <InvitationCard key={i.org_id} i={i} />)}</Box>
-        ) : (
-          <Box sx={{ textAlign: 'center', py: 6 }}>
-            <Box aria-hidden="true" sx={{ width: 48, height: 48, borderRadius: '14px', display: 'grid', placeItems: 'center', bgcolor: 'action.hover', color: 'text.secondary', mx: 'auto', mb: 1.5 }}>
-              <Mail size={24} />
-            </Box>
-            <Typography component="h3" sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>No pending invitations</Typography>
-            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 0.5 }}>Invitations to organizations appear here.</Typography>
-          </Box>
-        )}
-      </DialogContent>
-    </Dialog>
+    <Modal opened={open} onClose={onClose} size="lg" title={<span className="inline-flex items-center gap-2">Invitations <Badge variant="outline">{rows.length}</Badge></span>}>
+      {ordered.length ? (
+        <ul className="m-0 p-0">{ordered.map((i) => <InvitationCard key={i.org_id} i={i} />)}</ul>
+      ) : (
+        <div className="py-12 text-center">
+          <span aria-hidden="true" className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-kumo-tint text-kumo-subtle"><Mail size={24} /></span>
+          <h3 className="m-0 text-[0.9375rem] font-semibold text-kumo-default">No pending invitations</h3>
+          <p className="m-0 mt-1 text-[0.8125rem] text-kumo-subtle">Invitations to organizations appear here.</p>
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -170,12 +153,12 @@ export function InvitationBanner() {
   const rows = list.data?.invitations ?? [];
   const open = rows.filter((i) => !expired(i));
   const [reviewing, setReviewing] = useState(false);
-  const [asking, setAsking] = useState<HTMLElement | null>(null);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
   const first = open[0];
   const run = useCallback(async (verb: 'accept' | 'decline') => {
     if (!first) return;
-    setAsking(null);
+    setAsking(false);
     setBusy(verb);
     await answer(first, verb);
     setBusy(null);
@@ -185,40 +168,35 @@ export function InvitationBanner() {
   const several = rows.length > 1;
   const text = `${first.invited_by_name ?? first.invited_by ?? first.tenant_name ?? 'Someone'} invited you to ${first.name}.`;
   return (
-    <>
-      <Alert severity="info" icon={<Mail size={20} />} className="invite-banner"
-        sx={{ mx: { xs: 2, sm: 3 }, mt: 2, alignItems: 'center', border: 0, boxShadow: 'none', borderRadius: 'var(--radius-nested, 12px)', '& .MuiAlert-message': { flex: 1, minWidth: 0, py: 0.5 } }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: { xs: 1.5, sm: 2 } }}>
-          <Box component="span" sx={{ flex: '1 1 260px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={text}>{text}</Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end', width: { xs: '100%', sm: 'auto' } }}>
-            <Link component="button" type="button" variant="body2" color="text.secondary" underline="hover" sx={{ mr: 1 }} aria-haspopup={several ? 'dialog' : undefined}
-              onClick={() => (several ? setReviewing(true) : goToTab(go, 'account', 'organizations'))}>{several ? `All invitations (${rows.length})` : 'All invitations'}</Link>
-            <Button size="small" variant="outlined" disabled={!!busy} loading={busy === 'decline'} aria-haspopup="dialog" onClick={(e) => setAsking(e.currentTarget)}>Decline</Button>
-            <Button size="small" variant="contained" disabled={!!busy} loading={busy === 'accept'} onClick={() => void run('accept')}>Accept</Button>
-          </Box>
-        </Box>
-      </Alert>
-      <DeclineConfirm anchor={asking} name={first.name} onCancel={() => setAsking(null)} onConfirm={() => void run('decline')} />
+    <div className="invite-banner mx-4 mt-4 sm:mx-6">
+      <Alert color="blue" icon={<Mail size={20} />} action={(
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          <Anchor component="button" size="sm" onClick={() => (several ? setReviewing(true) : goToTab(go, 'account', 'organizations'))}>{several ? `All Invitations (${rows.length})` : 'All Invitations'}</Anchor>
+          <DeclineConfirm open={asking} onOpen={setAsking} name={first.name} onConfirm={() => void run('decline')}>
+            <Button size="xs" variant="default" disabled={!!busy} loading={busy === 'decline'}>Decline</Button>
+          </DeclineConfirm>
+          <Button size="xs" disabled={!!busy} loading={busy === 'accept'} onClick={() => void run('accept')}>Accept</Button>
+        </span>
+      )}>{text}</Alert>
       {dialog}
-    </>
+    </div>
   );
 }
 
 /** Accept and decline as icon buttons, for a row in a table. */
 export function AnswerButtons({ i }: { i: Invitation }) {
-  const [asking, setAsking] = useState<HTMLElement | null>(null);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const late = expired(i);
-  const run = async (verb: 'accept' | 'decline') => { setAsking(null); setBusy(true); await answer(i, verb); setBusy(false); };
+  const run = async (verb: 'accept' | 'decline') => { setAsking(false); setBusy(true); await answer(i, verb); setBusy(false); };
   return (
-    <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end', width: '100%' }}>
-      <Tooltip title={late ? 'Expired' : 'Accept'} arrow>
-        <span><IconButton size="small" aria-label={`Accept the invitation to ${i.name}`} disabled={late || busy} onClick={() => void run('accept')}><Check size={16} /></IconButton></span>
+    <div className="flex w-full justify-end gap-1">
+      <Tooltip label={late ? 'Expired' : 'Accept'}>
+        <ActionIcon size="xs" aria-label={`Accept the invitation to ${i.name}`} disabled={late || busy} onClick={() => void run('accept')}><Check size={16} /></ActionIcon>
       </Tooltip>
-      <Tooltip title="Decline" arrow>
-        <span><IconButton size="small" aria-label={`Decline the invitation to ${i.name}`} aria-haspopup="dialog" disabled={busy} onClick={(e) => setAsking(e.currentTarget)}><X size={16} /></IconButton></span>
-      </Tooltip>
-      <DeclineConfirm anchor={asking} name={i.name} onCancel={() => setAsking(null)} onConfirm={() => void run('decline')} />
-    </Box>
+      <DeclineConfirm open={asking} onOpen={setAsking} name={i.name} onConfirm={() => void run('decline')}>
+        <Tooltip label="Decline"><ActionIcon size="xs" aria-label={`Decline the invitation to ${i.name}`} disabled={busy}><X size={16} /></ActionIcon></Tooltip>
+      </DeclineConfirm>
+    </div>
   );
 }

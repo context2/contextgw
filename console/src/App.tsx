@@ -3,7 +3,7 @@ import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEf
 import { alignOrg, session } from './api';
 import Status, { statusKind } from './pages/Status';
 import { BASE, Navigation, SectionContext, consoleHref, parsePath, routeHref } from './ui/context';
-import { BootLoading, Loading } from './ui/Loading';
+import { BootLoading, Loading, PageLoading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { SearchPages, rememberRoute } from './ui/searchIndex';
 import { LiveStart } from './ui/Live';
@@ -41,7 +41,7 @@ const GateApp = lazy(() => import('./gate/GateApp'));
 
 // Who sees a page: whoever holds its permission, and for the personal pages only people without the admin overview
 const PAGES: {
-  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; needs: string; unless?: string;
+  id: string; label: string; page: ComponentType<{ id?: string }>; group: string; keep?: boolean; hidden?: boolean; needs: string; unless?: string;
 }[] = [
   { id: 'mine', label: 'Profile', page: MyAccess, group: 'home', needs: 'me:view', unless: 'overview:view' },
   { id: 'overview', label: 'Overview', page: Overview, group: 'home', needs: 'overview:view' },
@@ -53,7 +53,7 @@ const PAGES: {
   { id: 'search', label: 'Playground', page: SearchPage, group: 'test', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'configure', needs: 'guardrails:view' },
   { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
-  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'org:limits' },  // hosted organizations only
+  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'org:limits', hidden: true },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
@@ -206,7 +206,7 @@ function Console() {
 
   const entry = pages.find((p) => p.id === route.page)!;
   const Current = entry.page;
-  const nav = pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />, group }));
+  const nav = pages.filter((p) => !p.hidden).map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />, group }));
   const searchPages = useMemo(() => pages.map(({ id, label, group }) => ({ id, label, icon: <RailIcon name={id} />, group: GROUPS.find((g) => g.id === group)?.label ?? '' })), [pages]);
   useEffect(() => rememberRoute(route.page, route.id), [route.page, route.id]);
   const [searching, setSearching] = useState(false);
@@ -233,7 +233,7 @@ function Console() {
         banner={<InvitationBanner />} mainRef={anchor}>
         <SectionContext.Provider value={entry.label}>
           <SearchPages.Provider value={searchPages}>
-            <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
+            <Suspense fallback={<div className="page"><PageLoading /></div>}>
               <Current key={entry.keep ? route.page : routeKey(route)} id={route.id} />
             </Suspense>
           </SearchPages.Provider>

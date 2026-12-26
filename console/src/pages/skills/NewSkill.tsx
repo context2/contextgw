@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, Select, Stack, Text, TextInput } from '../../ui/kit';
-import { Box } from '@wso2/oxygen-ui';
+import { Alert, Box, Button, Group, Select, Stack, Text, TextInput } from '../../ui/kit';
 import { FormRow, SaveActions, TextChip } from '../../ui/DetailParts';
 import { type ChangeEvent, useState } from 'react';
 import { api, ApiError } from '../../api';

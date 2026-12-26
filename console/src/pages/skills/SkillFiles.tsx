@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ButtonBase } from '@wso2/oxygen-ui';
-import { ActionIcon, Group, SegmentedControl, Select, Switch, Text, Tooltip } from '../../ui/kit';
+import { ActionIcon, ButtonBase, Group, SegmentedControl, Select, Switch, Text, Tooltip } from '../../ui/kit';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '../../api';
 import { AlertCircle, Braces, ChevronDown, ChevronRight, Download, FileText, Folder } from '../../icons';

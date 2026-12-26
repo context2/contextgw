@@ -21,7 +21,7 @@ Context Gateway (`contextgw`): permission-aware context for AI agents, served ov
 make install        # virtualenv with dev extras
 make test           # pytest, on an in-process store when PostgreSQL is down
 make check          # ruff, comment rule, version agreement, module and catalog checks
-make console-lint   # console type check, oxlint, stylelint
+make console-lint   # console type check, oxlint and unit tests
 make serve          # REST + MCP on :8080
 ```
 
