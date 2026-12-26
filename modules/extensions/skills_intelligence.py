@@ -182,17 +182,14 @@ def _state_of(ctx: Context, org: str, version: dict) -> str:
 
 def _stored(ctx: Context, org: str, name: str, n: int, version: dict, entry: dict, static: str, p: Principal) -> None:
     """Keep the review with the version; the verdict only goes up, and a new block moves the version."""
+    from contextgw.extensions import skill_policy
+
     scan = {**(version.get("scan") or {}), "static_verdict": static, "review": entry}
-    scan["verdict"] = max(static, entry["verdict"], key=lambda v: RANK.get(v, 0)) if entry["state"] == "done" \
+    scan["verdict"] = skill_policy.merged(static, scan) if entry["state"] == "done" \
         else version.get("scan", {}).get("verdict", static)
     _store(ctx).set_version(org, name, n, scan=scan)
     if scan["verdict"] == "block":
-        try:
-            from contextgw.extensions import skill_policy
-
-            skill_policy.apply_state(ctx, org, name, n, scan, p)
-        except (ImportError, AttributeError):
-            pass
+        skill_policy.apply_state(ctx, org, name, n, scan, p)
 
 
 def review(ctx: Context, p: Principal, org: str, name: str, version: int | None = None, force: bool = False) -> dict:
@@ -255,8 +252,7 @@ def _ask(ctx: Context, p: Principal, org: str, row: dict, static: str, scan: dic
     risks = [{"kind": k, "likelihood": round(v, 2), "why": RISKS[k][2]} for k, v in
              sorted(odds.items(), key=lambda kv: -kv[1]) if v >= ctx.cfg.intelligence_flag_threshold]
     body = engine._log("skill_review", p, run, model, top, "accepted", [row["name"]], None, {"risks": len(risks)})
-    return {"verdict": max(static, model, key=lambda v: RANK.get(v, 0)), "risks": risks, "state": "done",
-            "decision_id": body["decision_id"]}
+    return {"verdict": model, "model": model, "risks": risks, "state": "done", "decision_id": body["decision_id"]}
 
 
 def after_publish(ctx: Context, p: Principal, org: str, name: str, version: int, background: bool = True) -> None:
