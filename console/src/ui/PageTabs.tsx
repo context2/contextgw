@@ -40,6 +40,7 @@ export function goToTab(go: (page: string, id?: string) => void, page: string, t
 export function PageTabs({ id, tabs, value, onChange }: {
   id: string; tabs: TabItem[]; value: string; onChange: (tab: string | null) => void;
 }) {
+  // oxlint-disable-next-line jsx-a11y/control-has-associated-label
   return <Tabs variant="underline" tabs={tabs.map((t) => ({ value: t.value, label: t.label, render: <button type="button" id={`${id}-tab-${t.value}`} /> }))} value={value} onValueChange={(v: string) => onChange(v)} className="max-w-full overflow-x-auto" />;
 }
 
