@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-26
+
+### Changed
+
+- Console addresses carry the organization and the open tab in the path, as `/t/<organization>/<page>/<id>/<tab>`, and no longer show query parameters. Opening such a link works the organization in, so links can be shared, and invitation links use the same form.
+- Switching organization and saving no longer show a Working toast, and toasts no longer have an outline.
+- Request Limits fills the page width, shows no Plan badges beside the fields, and Usage fills the width too.
+
 ## [0.21.0] - 2026-12-26
 
 ### Changed
@@ -1734,7 +1742,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/context2/contextgw/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/context2/contextgw/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/context2/contextgw/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/context2/contextgw/compare/v0.20.0...v0.20.1
