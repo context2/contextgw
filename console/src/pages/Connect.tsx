@@ -126,7 +126,7 @@ export default function Connect() {
         <Button variant="default" rightSection={<ChevronDown size={14} />}>Developer Links</Button>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item component="a" href={`${origin}/cx/v1/docs`} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>API docs</Menu.Item>
+        <Menu.Item component="a" href={`${origin}/cx/v1/docs`} target="_blank" rel="noreferrer" leftSection={<ExternalLink size={14} />}>API Docs</Menu.Item>
         <Menu.Item component="a" href={`${origin}/cx/v1/openapi.json`} target="_blank" rel="noreferrer" leftSection={<Braces size={14} />}>OpenAPI</Menu.Item>
         <Menu.Item component="a" href={`${origin}/.well-known/context-provider`} target="_blank" rel="noreferrer" leftSection={<Globe size={14} />}>Discovery</Menu.Item>
       </Menu.Dropdown>

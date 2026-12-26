@@ -103,7 +103,7 @@ export default function OrgView({ id }: { id: string }) {
         <Button component="a" href={session.claims().billing_url ?? undefined} rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>
       )}
       <Menu position="bottom-end" width={220}>
-        <Menu.Target><Button variant="default" rightSection={<ChevronDown size={14} />}>Organization actions</Button></Menu.Target>
+        <Menu.Target><Button variant="default" rightSection={<ChevronDown size={14} />}>Organization Actions</Button></Menu.Target>
         <Menu.Dropdown>
           {membership && (
             <Menu.Item leftSection={isDefault ? <StarFilled size={14} /> : <Star size={14} />} disabled={isDefault} onClick={() => void makeDefault(id, d.name)}>
