@@ -240,7 +240,7 @@ def console_delete_group(ctx: Context, p, req: GroupRef) -> dict:
 
     ctx.require_admin(p)
     org = ctx.tenancy.org_of(p)
-    groups = _one(ctx, org, req.name)
+    _one(ctx, org, req.name)
     grant = f"group:{req.name}"
     named = [s for s in ctx.cfg.spaces.values() if (s.org or ctx.cfg.default_org) == org
              and grant in (*s.read, *s.write)]
