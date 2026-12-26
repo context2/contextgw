@@ -223,7 +223,8 @@ export function Anchor({ children, size: s, component, underline: _u, className,
 const BADGE: Record<string, 'error' | 'warning' | 'success' | 'info' | 'secondary'> = {
   red: 'error', yellow: 'warning', orange: 'warning', green: 'success', teal: 'success', blue: 'info', indigo: 'info', gray: 'secondary',
 };
-const titleCase = (text: string) => text.replace(/(^|\s)([a-z])/g, (_m, sp: string, ch: string) => sp + ch.toUpperCase());
+const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to']);
+const titleCase = (text: string) => text.replace(/(^|\s)([a-z]+)/g, (m, sp: string, w: string, at: number) => (at > 0 && SMALL.has(w) ? m : sp + w[0].toUpperCase() + w.slice(1)));
 /** Status words in capitals per word: "active" and "ACTIVE" read Active, "past due" reads Past Due; a version or an id is left as written. */
 const capitalize = (text: string) => text.split(' ').map((w) => {
   if (/^[A-Z_]{2,}$/.test(w)) w = w.toLowerCase();
