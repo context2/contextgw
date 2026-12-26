@@ -578,7 +578,7 @@ def console_skills_list(ctx: Context, p, req: Listing) -> dict:
     on = ctx.intelligence.engine.on
     return {"skills": [_summary(s, rows.get(s["name"], []), True, loads) for s in found], "limits": _limits(ctx, org),
             "insights": {k: on(f"skill_{f}", p) for k, f in (("review", "review"), ("recommend", "recommendation"),
-                                                            ("quality", "quality"), ("describe", "describe"))}}
+                                                            ("quality", "quality"))}}
 
 
 @operation(Ref)

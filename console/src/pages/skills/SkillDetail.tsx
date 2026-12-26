@@ -266,9 +266,8 @@ function UsageTab({ name }: { name: string }) {
 function InsightsTab({ data, on, writer }: { data: SkillDetailData; on?: Insights; writer: boolean }) {
   const name = data.skill.name;
   const [review, setReview] = useState<ReviewResult | null>(null);
-  const [suggestion, setSuggestion] = useState<{ suggestion: string; words: number } | null>(null);
   const [busy, setBusy] = useState('');
-  if (!on || !(on.review || on.describe)) return <Teaser ultimate />;
+  if (!on || !on.review) return <Teaser ultimate />;
   const run = async <T,>(kind: string, path: string, body: object, ok: string, set: (r: T) => void) => {
     setBusy(kind);
     const result = await notify(api<T>(skillPath(name, path), 'POST', body), ok);
@@ -291,18 +290,6 @@ function InsightsTab({ data, on, writer }: { data: SkillDetailData; on?: Insight
               {review.risks.map((r) => (
                 <Text key={r.kind} size="sm">{r.why} <Text span c="dimmed">{Math.round(r.likelihood * 100)}% likely</Text></Text>
               ))}
-            </Stack>
-          )}
-        </Section>
-      )}
-      {on.describe && (
-        <Section title="Description helper" description="Suggests a clearer description. Nothing is saved."
-          actions={writer ? <Button variant="default" loading={busy === 'describe'}
-            onClick={() => run<{ suggestion: string; words: number }>('describe', '/describe', {}, 'Suggestion ready', setSuggestion)}>Suggest</Button> : undefined}>
-          {!suggestion ? <Text size="sm" c="dimmed">Ask for a suggestion, then paste it into a new version.</Text> : (
-            <Stack gap="xs">
-              <Text size="sm">{suggestion.suggestion}</Text>
-              <Text size="xs" c="dimmed">{suggestion.words} words</Text>
             </Stack>
           )}
         </Section>

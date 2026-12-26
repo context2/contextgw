@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Skill insights on the Ultimate plan: a security review, suggestions, a health check and a description helper."""
+"""Skill insights on the Ultimate plan: a security review, suggestions and a health check."""
 import json
 import logging
 import re
@@ -22,7 +22,7 @@ from contextgw.services.context import Context, operation
 
 log = logging.getLogger("contextgw")
 
-FEATURES = ("skill_review", "skill_recommendation", "skill_quality", "skill_describe")
+FEATURES = ("skill_review", "skill_recommendation", "skill_quality")
 PLAN_TEXT = "Skill insights are on the Ultimate plan."
 RANK = {"pass": 0, "warn": 1, "block": 2}
 WARN_AT = 0.6  # a likelihood at or above this raises the verdict to warn
@@ -51,8 +51,6 @@ RISKS = {
                             ("SK-DEP-", "SK-OBF-", "SK-PAY-"), "Installs or runs code that is not pinned."),
 }
 WEIGHT = {"critical": 0.55, "high": 0.5, "medium": 0.35, "low": 0.15}  # below WARN_AT: the rules add nothing alone
-DESCRIBE = ("Write one or two plain sentences, under 40 words, saying what this skill does and when to use it. "
-            "Start with a verb. Reply with the sentences only.")
 _busy: set[str] = set()
 _lock = threading.Lock()
 
@@ -85,8 +83,7 @@ def insights(ctx: Context, p: Principal) -> dict:
     """Which insights this caller may use; the console shows a button only for those."""
     engine = ctx.intelligence.engine
     on = {f: engine.on(f, p) for f in FEATURES}
-    return {"review": on["skill_review"], "recommend": on["skill_recommendation"], "quality": on["skill_quality"],
-            "describe": on["skill_describe"] and bool(ctx.cfg.llm_upstream)}
+    return {"review": on["skill_review"], "recommend": on["skill_recommendation"], "quality": on["skill_quality"]}
 
 
 # Reading skills
@@ -370,31 +367,6 @@ def _conflicts(ctx: Context, p: Principal, texts: dict[str, str], pairs: list[tu
             for i, (a, b) in enumerate(pairs) if run.result.answers[f"p{i}"].value >= flag]
 
 
-# Description helper
-
-def describe(ctx: Context, p: Principal, org: str, name: str) -> dict:
-    """A suggested description for a skill, from the chat model setting; it is never saved by itself."""
-    _gate(ctx, p, "skill_describe", count=False)
-    if not ctx.cfg.llm_upstream:
-        return {"available": False, "suggestion": None, "words": 0}
-    skill, row = _latest(ctx, org, name)
-    if not _may_write(ctx, p, skill):
-        raise ContextgwError("forbidden", "You may not change this skill.")
-    _gate(ctx, p, "skill_describe")
-    from contextgw.models import llm
-
-    body = _redact(_text(ctx, org, row, "SKILL.md", ctx.cfg.intelligence_snippet_chars * 3))
-    try:
-        said = llm.chat(ctx.cfg, DESCRIBE, body, 120)
-    except ContextgwError:
-        raise ContextgwError("unavailable", "A description could not be made now. Try again later.") from None
-    suggestion = " ".join(_redact(said).split())[:1024]
-    per = max(ctx.cfg.intelligence_chars_per_token, 1)
-    if ctx.tenancy.managed:
-        ctx.intelligence.engine.spent(org, (len(DESCRIBE) + len(body) + len(suggestion)) // per)
-    return {"available": True, "suggestion": suggestion, "words": len(suggestion.split())}
-
-
 # Operations, routes and the agent tool
 
 class ReviewReq(rq.Request):
@@ -430,13 +402,6 @@ def console_skills_quality(ctx: Context, p, req) -> dict:
     return quality(ctx, p, ctx.tenancy.org_of(p))
 
 
-@operation(NameReq)
-def console_skills_describe(ctx: Context, p, req: NameReq) -> dict:
-    """A suggested description for a skill the caller may change."""
-    ctx.require(p, "skills:publish")
-    return describe(ctx, p, ctx.tenancy.org_of(p), req.name)
-
-
 @operation(RecommendReq)
 def skills_recommend(ctx: Context, p, req: RecommendReq) -> dict:
     """Skills that fit a task, among those the caller may load."""
@@ -467,9 +432,5 @@ def mount(app, ctx: Context, P) -> None:
     @api.post("/{name}/review")
     def run_review(name: str, p: P, req: dict | None = None):
         return console_skills_review(ctx, p, {"name": name, "version": (req or {}).get("version")})
-
-    @api.post("/{name}/describe")
-    def run_describe(name: str, p: P):
-        return console_skills_describe(ctx, p, {"name": name})
 
     app.include_router(api)

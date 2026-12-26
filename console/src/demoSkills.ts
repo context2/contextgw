@@ -284,7 +284,7 @@ export const skillRoutes: [string, RegExp, Handler][] = [
     const removed = /state=deleted/.test(m[1] ?? '');
     const all = variant() === 'empty' ? [] : SKILLS.filter((s) => !!s.deleted === removed);
     return {
-      skills: all.map(summary), insights: { review: ultimate(), recommend: ultimate(), quality: ultimate(), describe: ultimate() },
+      skills: all.map(summary), insights: { review: ultimate(), recommend: ultimate(), quality: ultimate() },
       limits: { skills: { used: SKILLS.filter((s) => !s.deleted).length, cap: 50 }, skill_bytes: { used: 4_200_000, cap: 200_000_000 } },
     };
   }],
@@ -319,7 +319,6 @@ export const skillRoutes: [string, RegExp, Handler][] = [
   ['POST', /^\/admin\/console\/skills\/([^/?]+)\/restore$/, (_, m) => { const s = find(m[1]); s.deleted = false; return { name: s.name, restored: true }; }],
   ['POST', /^\/admin\/console\/skills\/([^/?]+)\/review$/, (_, m) => ({ verdict: 'warn', static_verdict: find(m[1]).versions.at(-1)?.verdict ?? 'pass', state: 'done',
     risks: [{ kind: 'data_exfiltration', likelihood: 0.81, why: 'Asks the agent to upload files to an outside site.' }] })],
-  ['POST', /^\/admin\/console\/skills\/([^/?]+)\/describe$/, () => ({ suggestion: 'Fill PDF forms from JSON data. Use when a person sends a form and values.', words: 14 })],
   ['DELETE', /^\/admin\/console\/skills\/([^/?]+)$/, (_, m) => { const s = find(m[1]); s.deleted = true; return { name: s.name, deleted: true }; }],
   ['GET', /^\/admin\/console\/skills\/([^/?]+)$/, (_, m) => {
     const s = find(m[1]);
