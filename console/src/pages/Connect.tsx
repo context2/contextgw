@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, session, useApi } from '../api';
 import { Braces, ChevronDown, ExternalLink, Globe } from '../icons';
 import { ErrorBlock, Page, Section, notify, useGo } from '../ui';
+import { extras, setExtras } from '../ui/context';
 import { DEFAULT_LIFETIME, MAX_HOURS } from '../ui/lifetimes';
 import { Loading } from '../ui/Loading';
 import { SKILLS } from './skills/types';
@@ -18,10 +19,9 @@ import { DiscardDialog } from '../ui/FormRows';
 const FIRST = PRESETS[0];
 const fresh = (): Access => ({ name: '', scopes: FIRST.scopes, groups: [], act: '', hours: DEFAULT_LIFETIME, tokenRate: '', tokens: '', rate: '' });
 
-// The flow lives in the address: ?step=3&client=cursor, so a reload or a shared link lands in the same place
 const read = () => {
-  const q = new URLSearchParams(window.location.search);
-  return { step: Number(q.get('step')) || 1, client: q.get('client') ?? '' };
+  const found = extras();
+  return { step: Number(found.step) || 1, client: found.client ?? '' };
 };
 type Where = ReturnType<typeof read>;
 
@@ -33,10 +33,7 @@ function useWhere(): [Where, (next: Where, replace?: boolean) => void] {
     return () => window.removeEventListener('popstate', sync);
   }, []);
   const move = (next: Where, replace = false) => {
-    const q = new URLSearchParams(window.location.search);
-    q.set('step', String(next.step));
-    if (next.client) q.set('client', next.client); else q.delete('client');
-    window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', `${window.location.pathname}?${q}`);
+    setExtras({ step: String(next.step), client: next.client || undefined }, !replace);
     setWhere(next);
   };
   return [where, move];
@@ -46,7 +43,7 @@ export default function Connect() {
   const info = useApi<{ mint: boolean; issuer: string; audience: string }>('/admin/console/connect');
   const skills = useApi<unknown>(`${SKILLS}?state=active`);  // the list loads only where the plan has skills
   const go = useGo();
-  const forSkills = new URLSearchParams(window.location.search).get('for') === 'skills';
+  const forSkills = extras().for === 'skills';
   const origin = window.location.origin;
   const [where, move] = useWhere();
   const [access, setAccess] = useState<Access>(fresh());

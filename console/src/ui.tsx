@@ -14,7 +14,7 @@ import { type CSSProperties, Fragment, type ReactNode, isValidElement, type RefO
 import { Check, ChevronRight, Copy, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { type ToastOptions, notice, updateToast } from './ui/notices';
+import { notice } from './ui/notices';
 import { EmptyArt } from './ui/EmptyArt';
 import { Loading } from './ui/Loading';
 import { shownGrants, useChoices } from './ui/principals';
@@ -448,17 +448,14 @@ export const matches = (search: string, ...fields: (string | null | undefined)[]
 /** The console's one message for the result of an action: a toast. */
 export const toast = (kind: 'success' | 'error' | 'warning' | 'info', text: string, title?: string) => { notice({ kind, text, title }); };
 
-/** Run an action and say how it went. One that takes more than a moment shows a loading toast that turns into the result. */
-export async function notify<T>(work: Promise<T>, success: string, loadingText = 'Working\u2026'): Promise<T | undefined> {
-  let pending: string | undefined;
-  const slow = window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText }); }, 700);
-  const settle = (o: ToastOptions) => { window.clearTimeout(slow); if (pending) updateToast(pending, o); else notice(o); };
+/** Run an action and say how it went, once it is done. */
+export async function notify<T>(work: Promise<T>, success: string): Promise<T | undefined> {
   try {
     const result = await work;
-    settle({ kind: 'success', text: success });
+    notice({ kind: 'success', text: success });
     return result;
   } catch (e) {
-    settle({ kind: 'error', text: (e as Error).message });
+    notice({ kind: 'error', text: (e as Error).message });
   }
 }
 

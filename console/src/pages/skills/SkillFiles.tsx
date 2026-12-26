@@ -5,12 +5,13 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../../api';
 import { AlertCircle, Braces, ChevronDown, ChevronRight, Download, FileText, Folder } from '../../icons';
 import { CopyButton, EmptyBlock, ErrorBlock, Section } from '../../ui';
+import { extras } from '../../ui/context';
 import { Loading } from '../../ui/Loading';
 import { bodyOf } from './Editor';
 import { Markdown } from './Markdown';
 import { type Finding, type SkillDetailData, type SkillFileInfo, type SkillVersion, sizeLabel, skillPath } from './types';
 
-const query = () => new URLSearchParams(window.location.search);
+const query = () => extras();
 const BIG = 512_000;  // a file over this is not fetched; it is offered as a download
 const CODE = /\.(sh|py|js|ts|json|ya?ml|toml|rb|go|rs)$/i;
 const plural = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
@@ -71,13 +72,13 @@ function Code({ text, line, wrap, marks }: { text: string; line: number; wrap: b
 // A version's files as a tree on the left and the open file on the right
 export function SkillFiles({ data }: { data: SkillDetailData }) {
   const rows = [...data.versions].sort((a, b) => b.version - a.version);
-  const [n, setN] = useState<number>(Number(query().get('v')) || data.skill.latest || rows[0]?.version || 1);
+  const [n, setN] = useState<number>(Number(query().v) || data.skill.latest || rows[0]?.version || 1);
   const version = useApi<SkillVersion>(skillPath(data.skill.name, `/versions/${n}`));
-  const [open, setOpen] = useState<string>(query().get('file') ?? 'SKILL.md');
+  const [open, setOpen] = useState<string>(query().file ?? 'SKILL.md');
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [wrap, setWrap] = useState(false);
   const [view, setView] = useState('preview');
-  const line = Number(query().get('line')) || 0;
+  const line = Number(query().line) || 0;
   const files = useMemo(() => version.data?.files ?? [], [version.data]);
   const info = files.find((f) => f.path === open);
   const big = (info?.size ?? 0) > BIG;

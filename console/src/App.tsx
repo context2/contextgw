@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { session } from './api';
+import { alignOrg, session } from './api';
 import Status, { statusKind } from './pages/Status';
-import { BASE, Navigation, SectionContext, consoleHref, routeHref } from './ui/context';
+import { BASE, Navigation, SectionContext, consoleHref, parsePath, routeHref } from './ui/context';
 import { BootLoading, Loading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { SearchPages, rememberRoute } from './ui/searchIndex';
@@ -80,6 +80,7 @@ export default function App() {
 function Main() {
   const screen = statusKind(window.location.pathname);
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
+  const [aligned, setAligned] = useState(false);
   useEffect(() => {
     if (screen) return;
     void session.load().then((ok) => setState(ok ? 'in' : 'out'));
@@ -90,15 +91,16 @@ function Main() {
   useEffect(() => {  // the provider has the sign-in page: go there, and come back to this page
     if (state === 'out' && !screen) window.location.assign(`${consoleHref('login')}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [state, screen]);
+  useEffect(() => { if (state === 'in' && !screen) void alignOrg().then(() => setAligned(true)); }, [state, screen]);
   if (screen) return <Status kind={screen} />;
-  if (state !== 'in') return <BootLoading />;
+  if (state !== 'in' || !aligned) return <BootLoading />;
   return <><Start /><Toaster /></>;
 }
 
 // Until a person has an organization they see only onboarding, which creates the first one, and their account
 function Start() {
   const tenant = session.tenant();
-  const account = window.location.pathname.replace(/\/$/, '') === consoleHref('account');
+  const account = parsePath().page === 'account';
   const [setup, setSetup] = useState(() => !!tenant?.needs_org && !account);
   if (setup && tenant) {
     const done = (page: string) => { window.history.replaceState(null, '', routeHref(page)); setSetup(false); };
@@ -111,15 +113,27 @@ function Start() {
 type Route = { page: string; id?: string };
 const routeKey = (r: Route) => `${r.page}/${r.id ?? ''}`;
 
+const KEPT = ['step', 'client', 'for', 'file', 'line', 'v'];
+
+function tidyAddress(pages: typeof PAGES) {
+  const query = new URLSearchParams(window.location.search);
+  const asked = parsePath();
+  const route = readRoute(pages);
+  const tab = asked.tab ?? query.get('tab') ?? undefined;
+  const want = routeHref(route.page, route.id, tab);
+  if (window.location.pathname === want && !window.location.search) return;
+  const extras = Object.fromEntries(KEPT.filter((k) => query.has(k)).map((k) => [k, query.get(k)!]));
+  const state = Object.keys(extras).length ? { ...(window.history.state ?? {}), extras } : window.history.state;
+  window.history.replaceState(state, '', want);
+}
+
 function readRoute(pages: typeof PAGES): Route {
   const legacy = window.location.hash.replace(/^#\/?/, '');  // old #/page links keep working
-  const path = legacy || window.location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '');
-  const cut = path.indexOf('/');
-  const [page, id] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
+  const { page, id } = parsePath(legacy ? `${BASE}/${legacy}` : window.location.pathname);
   if (page === 'modules' && pages.some((p) => p.id === 'marketplace')) return { page: 'marketplace', id: 'modules' };
   if (page === 'settings') return { page: 'account' };  // the old address of the account page
   const known = pages.some((p) => p.id === page);
-  return { page: known ? page : pages[0].id, id: known && id ? decodeURIComponent(id) : undefined };
+  return { page: known ? page : pages[0].id, id: known && id ? id : undefined };
 }
 
 // A customer's members read its guardrails and limits, though only its admins change them
@@ -130,7 +144,7 @@ function Console() {
   const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (CONTROLS.includes(p.id) && hosted()))
     && !(p.unless && session.can(p.unless))
     && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
-  const [route, setRoute] = useState<Route>(() => readRoute(pages));
+  const [route, setRoute] = useState<Route>(() => { tidyAddress(pages); return readRoute(pages); });
   const byLink = useRef(false);
   useEffect(() => {
     const sync = () => setRoute(readRoute(pages));

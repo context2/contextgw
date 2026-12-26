@@ -8,6 +8,7 @@ import {
 } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../../ui/PageTabs';
+import { parsePath } from '../../ui/context';
 import { plainName } from '../../ui/principals';
 import { RowMenu } from '../../ui/RowMenu';
 import { stamp } from '../../ui/stamp';
@@ -40,7 +41,7 @@ export default function SkillDetail({ name }: { name: string }) {
   const admin = isAdmin(session.claims());
   // An old address (?tab=scan, about, instructions) opens the tab that holds that content now
   useEffect(() => {
-    const old = LEGACY_TAB[new URLSearchParams(window.location.search).get('tab') ?? ''];
+    const old = LEGACY_TAB[parsePath().tab ?? ''];
     if (old) goToTab(go, 'skills', old, name);
   }, [go, name]);
 
@@ -181,7 +182,7 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
   if (!rows.length) return <EmptyBlock art="skills" title="No versions" description="Publish a version to scan it." />;
   const run = async (path: string, ok: string) => {
     setBusy(path);
-    const done = await notify(api(skillPath(data.skill.name, path), 'POST', {}), ok, 'Scanning\u2026');
+    const done = await notify(api(skillPath(data.skill.name, path), 'POST', {}), ok);
     setBusy('');
     if (done !== undefined) { version.refresh(); onChanged(); }
   };

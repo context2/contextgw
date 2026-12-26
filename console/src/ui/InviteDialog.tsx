@@ -5,7 +5,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { Button, Select } from './kit';
 import { CopyButton, Dialog } from '../ui';
-import { consoleHref } from './context';
+import { BASE, consoleHref } from './context';
 import { notice } from './notices';
 
 export interface Invite { email: string; org: string; role: 'admin' | 'developer' | 'member'; invited_by: string; created_at: number; expires_at: number }
@@ -31,7 +31,7 @@ export function InviteDialog({ opened, orgs, onClose, onSent }: {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!opened) return; const t = window.setTimeout(() => field.current?.focus(), 120); return () => window.clearTimeout(t); }, [opened]);
   const chosen = org ?? orgs[0]?.value ?? null;
-  const link = `${window.location.origin}${consoleHref('login')}`;
+  const link = `${window.location.origin}${chosen ? `${BASE}/t/${encodeURIComponent(chosen)}/invite` : consoleHref('login')}`;
   const add = (text: string) => {
     const more = split(text);
     if (!more.length) return;
