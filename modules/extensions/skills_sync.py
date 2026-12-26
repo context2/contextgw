@@ -77,7 +77,7 @@ def build() -> typer.Typer:
     @group.command("sync")
     def sync(url: Annotated[str, typer.Option(envvar="CONTEXTGW_URL", help="The gateway, ending in /mcp")],
              token: Annotated[str, typer.Option(envvar="CONTEXTGW_TOKEN", help="The agent's key")],
-             folder: Annotated[Path | None, typer.Option(help="Where the skills go, ~/.claude/skills by default")] = None,
+             folder: Annotated[Path | None, typer.Option(help="Where the skills go; default ~/.claude/skills")] = None,
              watch: Annotated[bool, typer.Option(help="Stay connected and keep the folder current")] = False,
              every: Annotated[int, typer.Option(help="Seconds between checks with --watch")] = POLL):
         """Download the skills this key may load; with --watch, follow updates and deletions until stopped."""

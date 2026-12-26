@@ -311,7 +311,7 @@ export function DataTable<T>({ columns: cols, rows, rowKey, onRowClick, listing,
   };
   return (
     <Surface data-table className="min-w-0 overflow-hidden rounded-xl">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0}>
         <Table layout="auto" aria-label={label}>
           <Table.Header>
             <Table.Row>

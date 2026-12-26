@@ -408,7 +408,8 @@ export function Popover({ children, opened, onChange, width, position = 'bottom'
 }
 // The target is wrapped, so the surface always has an element to hang from
 Popover.Target = function PopoverTarget({ children }: P) {
-  return <KumoPopover.Trigger render={<span className="inline-flex" />}>{children}</KumoPopover.Trigger>;
+  if (isValidElement(children)) return <KumoPopover.Trigger render={children} />;
+  return <KumoPopover.Trigger nativeButton={false} render={<span className="inline-flex" role="button" tabIndex={0} />}>{children}</KumoPopover.Trigger>;
 };
 Popover.Dropdown = function PopoverDropdown({ children, p, className, ...rest }: P) {
   const ctx = useContext(PopCtx);

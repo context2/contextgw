@@ -37,10 +37,10 @@ export function goToTab(go: (page: string, id?: string) => void, page: string, t
 }
 
 // The tab strip under a page's title; arrow keys move between tabs
-export function PageTabs({ id: _id, tabs, value, onChange }: {
+export function PageTabs({ id, tabs, value, onChange }: {
   id: string; tabs: TabItem[]; value: string; onChange: (tab: string | null) => void;
 }) {
-  return <Tabs variant="underline" tabs={tabs.map((t) => ({ value: t.value, label: t.label }))} value={value} onValueChange={(v: string) => onChange(v)} className="max-w-full overflow-x-auto" />;
+  return <Tabs variant="underline" tabs={tabs.map((t) => ({ value: t.value, label: t.label, render: <button type="button" id={`${id}-tab-${t.value}`} /> }))} value={value} onValueChange={(v: string) => onChange(v)} className="max-w-full overflow-x-auto" />;
 }
 
 // What the open tab shows, named by its tab for screen readers
