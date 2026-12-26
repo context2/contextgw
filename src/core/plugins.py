@@ -121,14 +121,20 @@ def required(kind: str, name: str) -> list[str]:
         return []
 
 
+def entry_point(kind: str, name: str) -> str | None:
+    """`module:Class` an installed distribution registers for a plugin; each call reads every distribution's list."""
+    found = importlib.metadata.entry_points(group="contextgw.plugins", name=f"{kind}.{name}")
+    return next((e.value for e in found), None)
+
+
 def load(kind: str, spec: str | dict | None, **context: Any) -> Any:
     """Instantiate a plugin; `context` passes shared objects (e.g. config) the plugin may accept."""
     if spec is None:
         return None
     options = {"type": spec} if isinstance(spec, str) else dict(spec)
     name = options.pop("type")
-    found = importlib.metadata.entry_points(group="contextgw.plugins", name=f"{kind}.{name}")
-    target = BUILTIN[kind].get(name) or next((e.value for e in found), name)
+    # A built-in name never scans the distributions: with modules on a networked data folder, a scan takes seconds
+    target = BUILTIN[kind].get(name) or entry_point(kind, name) or name
     if ":" not in target:
         raise ValueError(f"unknown {kind} '{name}'; use one of {sorted(BUILTIN[kind])}, install a module that "
                          "provides it, or give 'module:Class'")

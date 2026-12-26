@@ -23,7 +23,7 @@ class Meter:
         self.written: dict[tuple[str, str], Counter] = {}
         self.all: dict[tuple[str, str], Counter] = {}  # every replica's counts as of the last write
         self.last = time.monotonic()
-        self._refresh(restore=True)
+        self.restored = False  # the saved counts are read on first use, so starting never waits for every day's rows
 
     def _refresh(self, restore: bool = False) -> None:
         total: dict[tuple[str, str], Counter] = {}
@@ -34,8 +34,20 @@ class Meter:
                 self.own[key], self.written[key] = Counter(entry["counts"]), Counter(entry["counts"])
         self.all = total
 
+    def _restore(self) -> None:
+        """Once, under the lock: carry on from this replica's saved counts, and learn every replica's."""
+        if not self.restored:
+            self._refresh(restore=True)
+            self.restored = True
+
+    def preload(self) -> None:
+        """Read the saved counts now, e.g. once the gateway serves, so no request waits for them."""
+        with self.lock:
+            self._restore()
+
     def add(self, org: str, **counts: int) -> None:
         with self.lock:
+            self._restore()
             self.own.setdefault((org, today()), Counter()).update({k: v for k, v in counts.items() if v})
             if time.monotonic() - self.last >= self.flush_every:
                 self._write()
@@ -44,11 +56,13 @@ class Meter:
         """Today's count: every replica as of the last write, plus what this one has not written yet."""
         key = (org, today())
         with self.lock:
+            self._restore()
             pending = self.own.get(key, Counter())[counter] - self.written.get(key, Counter())[counter]
             return self.all.get(key, Counter())[counter] + pending
 
     def flush(self) -> None:
         with self.lock:
+            self._restore()
             self._write()
 
     def _write(self) -> None:

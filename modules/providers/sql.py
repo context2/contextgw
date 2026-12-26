@@ -126,6 +126,15 @@ def engine(dsn: str) -> sa.Engine:
     return ENGINES[dsn]
 
 
+def create_missing(metadata: sa.MetaData, eng: sa.Engine) -> None:
+    """`create_all` only when a table is missing: when all exist, as at every restart, one query instead of one each."""
+    probes = ", ".join(f"to_regclass('\"{table.name}\"')" for table in metadata.sorted_tables)
+    with eng.connect() as conn:
+        if None not in conn.exec_driver_sql(f"SELECT {probes}").one():
+            return
+    metadata.create_all(eng)
+
+
 @contextmanager
 def scratch(cfg: Config):
     """A throwaway store: the configuration pointed at a new schema, dropped afterwards."""

@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import logging
 import re
 import threading
 import time
@@ -64,9 +65,21 @@ DECISIONS: ContextVar[list | None] = ContextVar("decisions", default=None)
 OVERRIDE: ContextVar[list | None] = ContextVar("override", default=None)  # an admin's own grant sets, to flag reads
 
 Hits = list[tuple[Chunk, float]]
+log = logging.getLogger("contextgw")
 
 
 # Small helpers
+
+def _laps(phase: str) -> Callable[[str], None]:
+    """A timer whose each call logs the time since the previous one, so a slow start shows which step it was."""
+    last = [time.monotonic()]
+
+    def lap(step: str) -> None:
+        now = time.monotonic()
+        log.info("startup: %s %s %.2fs", phase, step, now - last[0])
+        last[0] = now
+    return lap
+
 
 def _flag(result: dict) -> str:
     return " [flagged: possible prompt injection]" if "possible_prompt_injection" in result["flags"] else ""
@@ -192,25 +205,32 @@ LOCKED_GUARDRAILS = {"secrets-redaction"}  # no space may turn these off
 class Context:
     def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None,
                  reranker: Future | None = None):  # a reranker already loading, e.g. beside the embedder
+        lap = _laps("context")
         self.cfg = cfg
         self.store = store
         self.embedder = embedder
         self._lock = threading.Lock()
         self.pipeline = Pipeline(cfg, store, embedder)
         self.pipeline.changed = self._invalidate
+        lap("pipeline")
         self.policy = plugins.load("policy", cfg.policy, cfg=cfg)
         self.guardrails: list[Guardrail] = [plugins.load("guardrail", g) for g in cfg.guardrails]
         self._space_chains: dict[str, tuple[str, list[Guardrail]]] = {}
+        lap("policy and guardrails")
         self.tokens = optional("tokenizer", auto("tokenizer", cfg.tokenizer))
+        lap("tokenizer")
         self.reranker: Reranker | None = reranker.result() if reranker else load_reranker(cfg)
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self.memories = Memories(self)
         self._embed = lru_cache(maxsize=256)(self._embed)  # augment embeds one question for knowledge and memory
         self.tables = Tables(cfg, store)
+        lap("reranker, rewriter and memory")
         self.tenancy = Tenancy(cfg)
+        lap("tenancy")
         self.intelligence = Intelligence(self)
         self.intelligence.engine.hide = lambda: self.tenancy.managed  # a customer is never told which model decided
+        lap("intelligence")
         self.limiter = RateLimiter(cfg.rate_per_minute, cfg.rate_store, cfg.tokens_per_day, cfg.user_rate_per_minute,
                                    cfg.agent_tokens_per_day, cfg.agent_rate_per_minute, cfg.token_rate_per_minute)
         self.cache = open_cache(cfg.cache_store, cfg.cache_ttl)  # keyed by caller grants
@@ -222,6 +242,14 @@ class Context:
         self.dependencies: Dependencies | None = None  # timed checks of each service, when the console runs
         self.modes = ["keyword", "vector", "hybrid"] if embedder else ["keyword"]
         Path(cfg.audit).parent.mkdir(parents=True, exist_ok=True)  # the log itself is made by its first line
+        lap("limits, caches and audit folder")
+
+    def preload(self) -> None:
+        """Read now what construction left to first use, so the first requests after a restart never wait for it."""
+        began = time.monotonic()
+        self.intelligence.engine.store.preload()
+        self.tenancy.meter.preload()
+        log.info("startup: deferred loads %.2fs", time.monotonic() - began)
 
     # Authorisation
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The gateway reaches ready much sooner after a restart. Built-in plugins no longer search every installed package each time one is loaded, which took seconds per plugin and per space when modules are installed in the data folder.
+- Intelligence history (reviews, document fingerprints, retrieval counts, knowledge gaps, discovery settings) and the saved usage counters are read once the gateway serves, or by the first request that needs them, instead of before it starts. A request never sees them half loaded.
+- At startup, the database tables for organizations and intelligence are checked with one query. They are created only when one is missing.
+- Each step of building the gateway's core is logged with how long it took, and so is the reading of what was left for after the start.
+
 ## [0.20.1] - 2026-12-26
 
 ### Changed

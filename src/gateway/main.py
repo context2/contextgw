@@ -64,6 +64,10 @@ def build_app(cfg: Config) -> FastAPI:
         if embedder:  # the first search should not pay for loading the model
             with suppress(Exception):
                 await asyncio.to_thread(ctx._embed, "warm up", query=True)
+        try:  # a failure leaves the load to the first request that needs it, which then reports it
+            await asyncio.to_thread(ctx.preload)
+        except Exception:
+            log.exception("deferred loads failed; the first request that needs one reads it")
 
     async def resync_forever() -> None:
         if cfg.startup_sync == "background":

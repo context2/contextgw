@@ -11,6 +11,8 @@ from contextgw.core.config import Config
 from contextgw.core.model import ISO
 
 COLLECTIONS = ("POLICIES", "REVIEWS", "FINGERPRINTS", "RETRIEVALS", "GAPS", "FEATURES", "DISCOVERY")  # INTELLIGENCE_*
+DEFERRED = {"review_items": "REVIEWS", "prints": "FINGERPRINTS", "seen": "RETRIEVALS", "gap_items": "GAPS",
+            "discovery_settings": "DISCOVERY"}  # attribute -> collection, read on first use
 
 
 def now() -> str:
@@ -88,7 +90,7 @@ class SqlBackend:
         import sqlalchemy as sa
         from sqlalchemy.dialects.postgresql import JSONB, insert
 
-        from contextgw.providers.sql import engine
+        from contextgw.providers.sql import create_missing, engine
         self.sa, self.insert, self.engine = sa, insert, engine(dsn)
         meta = sa.MetaData()
         self.decisions_table = sa.Table(
@@ -104,7 +106,7 @@ class SqlBackend:
             sa.Column("ENTRY", JSONB, nullable=False, key="entry"),
             sa.Column("UPDATED_AT", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False,
                       key="updated_at")) for name in COLLECTIONS}
-        meta.create_all(self.engine)
+        create_missing(meta, self.engine)
 
     def add(self, decision: dict) -> None:
         t = self.decisions_table
@@ -155,14 +157,25 @@ class DecisionStore:
     def __init__(self, backend, keep: int = 20000, buckets: int = 5):
         self.backend, self.keep, self.buckets = backend, keep, buckets
         self.lock = threading.Lock()
+        self.loading = threading.Lock()  # one load of each deferred collection, however many callers ask at once
         self.writes = 0
         self.policies = backend.load("POLICIES")
-        self.review_items = backend.load("REVIEWS")
-        self.prints = backend.load("FINGERPRINTS")
-        self.seen = backend.load("RETRIEVALS")
-        self.gap_items = backend.load("GAPS")
         self.feature_flags = backend.load("FEATURES")
-        self.discovery_settings = backend.load("DISCOVERY")
+
+    def __getattr__(self, name: str):
+        """A deferred collection, read on its first use: they grow with every document, so starting never waits."""
+        collection = DEFERRED.get(name)
+        if collection is None or "loading" not in self.__dict__:
+            raise AttributeError(name)
+        with self.loading:
+            if name not in self.__dict__:
+                self.__dict__[name] = self.backend.load(collection)
+        return self.__dict__[name]
+
+    def preload(self) -> None:
+        """Read every deferred collection now, e.g. once the gateway serves, so no request waits for one."""
+        for name in DEFERRED:
+            getattr(self, name)
 
     @classmethod
     def open(cls, cfg: Config) -> "DecisionStore":

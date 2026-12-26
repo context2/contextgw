@@ -60,7 +60,7 @@ class SqlKeys:
         import sqlalchemy as sa
         from sqlalchemy.dialects.postgresql import JSONB, insert
 
-        from contextgw.providers.sql import engine
+        from contextgw.providers.sql import create_missing, engine
         self.sa, self.insert, self.engine = sa, insert, engine(dsn)
         meta = sa.MetaData()
         self.tables = {name: sa.Table(
@@ -68,7 +68,7 @@ class SqlKeys:
             sa.Column("ENTRY", JSONB, nullable=False, key="entry"),
             sa.Column("UPDATED_AT", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False,
                       key="updated_at")) for name in TENANCY_COLLECTIONS}
-        meta.create_all(self.engine)
+        create_missing(meta, self.engine)
 
     def load(self, name: str) -> dict[str, dict]:
         t = self.tables[name]

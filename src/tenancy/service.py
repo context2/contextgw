@@ -46,13 +46,14 @@ class Tenancy:
         sso = cfg.sso or {}
         self.tenants = bool(sso.get("enabled", True) and isinstance(sso.get("tenants"), dict)
                             and sso["tenants"].get("enabled"))  # identity.sso.tenants: a sign-in makes a tenant
-        self.connection: dict = self.keys.load("CONTROL").get("connection") or {}
+        control = self.keys.load("CONTROL")  # read once: the connection and the chosen default
+        self.connection: dict = control.get("connection") or {}
         self.meter = Meter(self.keys, cfg.control_meter_flush)
         self.minute: dict[str, deque] = {}
         self._tree: tuple[dict, dict[str, set[str]]] = ({}, {})
         self._loaded = time.monotonic()
         self.cfg.orgs = self._saved(self.cfg.orgs)
-        chosen = self.keys.load("CONTROL").get("default_org", {}).get("org_id")
+        chosen = control.get("default_org", {}).get("org_id")
         if chosen in self.cfg.orgs and self.cfg.orgs[chosen].parent is None:
             self.cfg.default_org = chosen  # the one picked in the console wins over values.yaml
         for org_id in [o for o in self.cfg.orgs if lineage(self.cfg.orgs, o) is None]:
