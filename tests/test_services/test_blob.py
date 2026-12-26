@@ -35,11 +35,11 @@ def test_requests_are_signed_as_aws_documents():
 
 
 def test_the_bucket_url_names_endpoint_bucket_and_region():
-    r2 = blob.Bucket("https://acct.r2.cloudflarestorage.com/contextgw-data", "k", "s")
-    assert (r2.endpoint, r2.bucket, r2.region) == ("https://acct.r2.cloudflarestorage.com", "contextgw-data", "auto")
+    named = blob.Bucket("https://acct.s3.example.com/contextgw-data", "k", "s")
+    assert (named.endpoint, named.bucket, named.region) == ("https://acct.s3.example.com", "contextgw-data", "auto")
     assert blob.Bucket("https://s3.ap-southeast-1.amazonaws.com/b", "k", "s").region == "ap-southeast-1"
     with pytest.raises(ValueError, match="BLOB_URL"):
-        blob.Bucket("https://acct.r2.cloudflarestorage.com", "k", "s")
+        blob.Bucket("https://acct.s3.example.com", "k", "s")
 
 
 def test_pull_fills_data_and_modules_from_the_bucket(tmp_path):
@@ -81,7 +81,7 @@ def test_a_stalled_or_failing_request_is_retried_not_fatal(monkeypatch):
             return blob.httpx.Response(503)
         return blob.httpx.Response(200, content=b"data")
 
-    bucket = blob.Bucket("https://acct.r2.cloudflarestorage.com/b", "k", "s")
+    bucket = blob.Bucket("https://acct.s3.example.com/b", "k", "s")
     bucket.http = blob.httpx.Client(transport=blob.httpx.MockTransport(handler))
     assert bucket.get("contextgw/data/a.txt") == b"data" and len(calls) == 3
 
@@ -94,7 +94,7 @@ def test_a_missing_object_is_not_retried(monkeypatch):
         calls.append(request)
         return blob.httpx.Response(404)
 
-    bucket = blob.Bucket("https://acct.r2.cloudflarestorage.com/b", "k", "s")
+    bucket = blob.Bucket("https://acct.s3.example.com/b", "k", "s")
     bucket.http = blob.httpx.Client(transport=blob.httpx.MockTransport(handler))
     with pytest.raises(blob.httpx.HTTPStatusError):
         bucket.get("contextgw/data/a.txt")

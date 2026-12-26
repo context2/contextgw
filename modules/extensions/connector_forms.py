@@ -337,17 +337,6 @@ FORMS: dict[str, dict] = {
             text("prefix", "Prefix", "docs/", True),
         ],
     },
-    "r2": {
-        "label": "Cloudflare R2",
-        "description": "Objects in a bucket.",
-        "fields": [
-            text("account_id", "Account ID"),
-            text("bucket", "Bucket"),
-            secret("access_key", "Access key"),
-            secret("secret_key", "Secret key"),
-            text("prefix", "Prefix", "docs/", True),
-        ],
-    },
     "oracle-storage": {
         "label": "Oracle Cloud Storage",
         "description": "Objects in a bucket.",

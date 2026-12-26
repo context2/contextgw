@@ -100,7 +100,6 @@ PLUGIN_INFO = {
     ("connector", "egnyte"): "Files in an Egnyte folder.",
     ("connector", "onedrive"): "Files in a OneDrive, keeping each file's permissions.",
     ("connector", "google-storage"): "Objects in a Google Cloud Storage bucket.",
-    ("connector", "r2"): "Objects in a Cloudflare R2 bucket.",
     ("connector", "oracle-storage"): "Objects in an Oracle Cloud Storage bucket.",
     ("connector", "teams"): "Channel messages of a Microsoft Teams team, one document per day.",
     ("connector", "outlook"): "Messages of an Outlook mailbox folder.",

@@ -101,7 +101,6 @@ def test_every_connector_loads_from_its_settings_and_says_what_it_lacks():
         "egnyte": {"domain": "acme", "token": "t"},
         "onedrive": {"user": "u@x.io", "token": "t"},
         "google-storage": {"bucket": "b", "access_key": "a", "secret_key": "s"},
-        "r2": {"account_id": "acc", "bucket": "b", "access_key": "a", "secret_key": "s"},
         "oracle-storage": {
             "namespace": "ns",
             "region": "eu-frankfurt-1",
@@ -583,10 +582,8 @@ def test_storage_connectors_read_only_files_the_gateway_can_index(serve):
 
 def test_s3_compatible_stores_point_at_their_own_endpoints():
     gcs = load("google-storage", bucket="b", access_key="a", secret_key="s")
-    r2 = load("r2", account_id="acc", bucket="b", access_key="a", secret_key="s")
     oracle = load("oracle-storage", namespace="ns", region="eu-frankfurt-1", bucket="b", access_key="a", secret_key="s")
     assert gcs.base == "https://storage.googleapis.com/b" and gcs.name == "google-storage"
-    assert r2.base == "https://acc.r2.cloudflarestorage.com/b" and r2.region == "auto"
     assert (
         oracle.base == "https://ns.compat.objectstorage.eu-frankfurt-1.oraclecloud.com/b"
         and oracle.region == "eu-frankfurt-1"

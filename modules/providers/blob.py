@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""The data directory kept in an S3-compatible bucket (Amazon S3, Cloudflare R2, MinIO, Google Cloud Storage)."""
+"""The data directory kept in an S3-compatible bucket (Amazon S3, MinIO, Google Cloud Storage)."""
 
 import hashlib
 import hmac
