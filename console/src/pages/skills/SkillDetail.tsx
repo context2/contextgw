@@ -8,6 +8,7 @@ import {
 } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { PageTabs, type TabItem, TabPanel, goToTab, useTab } from '../../ui/PageTabs';
+import { plainName } from '../../ui/principals';
 import { RowMenu } from '../../ui/RowMenu';
 import { stamp } from '../../ui/stamp';
 import { Grants as GrantPicker } from '../SpaceForm';
@@ -110,7 +111,7 @@ function Versions({ data, writer, onChanged, setConfirm }: {
     { key: 'v', title: 'Version', render: (v) => <Group gap={6} wrap="nowrap"><span className="mono">v{v.version}</span>{v.version === skill.latest && <Badge color="gray" variant="light">Serving</Badge>}</Group> },
     { key: 'scan', title: 'Verdict', render: (v) => <VerdictBadge verdict={v.verdict} state={v.state} /> },
     { key: 'state', title: 'State', render: (v) => <StateBadge state={v.state} /> },
-    { key: 'by', title: 'By', render: (v) => <Text size="sm">{v.published_by}</Text> },
+    { key: 'by', title: 'By', render: (v) => <Text size="sm">{plainName(v.published_by)}</Text> },
     { key: 'size', title: 'Size', render: (v) => <span className="tabular">{sizeLabel(v.size)}</span> },
     { key: 'at', title: 'Published', render: (v) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(v.published_at, 'local')}</span> },
     {

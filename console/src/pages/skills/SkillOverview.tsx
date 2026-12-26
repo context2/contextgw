@@ -6,6 +6,7 @@ import { Chips, type DetailRow, DetailsCard, TextChip } from '../../ui/DetailPar
 import { Section, useGo } from '../../ui';
 import { IdChip } from '../../ui/IdChip';
 import { goToTab } from '../../ui/PageTabs';
+import { plainName } from '../../ui/principals';
 import { stamp } from '../../ui/stamp';
 import { goConnect } from '../connect/link';
 import { Markdown } from './Markdown';
@@ -34,7 +35,7 @@ export function SkillOverview({ data, findings }: { data: SkillDetailData; findi
     ['Loads, 7 days', <span key="l" className="tabular">{skill.loads_7d.toLocaleString()}</span>],
     ['Findings', tabLink('security', String(findings), 'findings')],
     ['Published', <span key="p" className="mono">{stamp(latest.published_at, 'local')}</span>],
-    ['Published by', latest.published_by],
+    ['Published by', plainName(latest.published_by)],
     ['Source', sourceText(latest.source)],
     ['Who may use it', <Chips key="r" values={skill.read.map(label)} />],
     !!h.license && ['License', h.license],

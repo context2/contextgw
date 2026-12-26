@@ -25,6 +25,7 @@ export function useChoices(fresh = false): Choices | null | undefined {
   return found;
 }
 
+export const plainName = (who: string | null | undefined) => (who ?? '').replace(/^(agent|user):/, '');
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // A name that reads as an email belongs to a signed-in person, even where it appears as an agent
 export const looksLikeEmail = (name: string) => EMAIL.test(name);

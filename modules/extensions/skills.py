@@ -196,7 +196,9 @@ def _find(ctx: Context, p: Principal, name: str, write: bool = False, deleted: b
 
 
 def _who(p: Principal) -> str:
-    return f"user:{p.user}" if p.user else f"agent:{p.agent}"
+    if p.user:
+        return f"user:{p.user}"
+    return f"user:{p.agent}" if p.kind else f"agent:{p.agent}"
 
 
 def _lock(org: str, name: str) -> threading.Lock:
