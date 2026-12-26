@@ -53,7 +53,7 @@ export function SkillOverview({ data, findings }: { data: SkillDetailData; findi
       <div className="detail-side">
         <DetailsCard rows={rows} />
         {skill.loads_7d === 0 && (
-          <Section title="Use this skill" description="Agents load it over MCP.">
+          <Section title="Use this skill" description="Agents load it by name once connected.">
             <Text size="sm" c="dimmed">Ask a connected agent: <span className="mono">{prompt}</span></Text>
             <Group gap={8}>
               <Anchor component="button" type="button" size="sm" onClick={() => goConnect(go)}>Connect an agent</Anchor>

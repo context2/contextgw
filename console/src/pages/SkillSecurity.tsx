@@ -26,18 +26,18 @@ const CATEGORY: Record<string, string> = {
   TLS: 'Tools', ARC: 'Uploads', PAY: 'Files', NAM: 'Names', HDR: 'Header', DEP: 'Installs', MNY: 'Money',
 };
 const categoryOf = (r: Rule) => CATEGORY[r.id.split('-')[1]] ?? 'Other';
-const TABS: TabItem[] = [{ value: 'policy', label: 'Policy' }, { value: 'rules', label: 'Rules' }, { value: 'accepted', label: 'Accepted findings' }];
+const TABS: TabItem[] = [{ value: 'policy', label: 'Policy' }, { value: 'rules', label: 'Rules' }, { value: 'accepted', label: 'Accepted Findings' }];
 
 // How strictly an organization's skills are checked; every change saves by itself
 export default function SkillSecurity({ id }: { id?: string }) {
   const view = useApi<Policy>(POLICY);
   const [tab, setTab] = useTab(TABS);
   void id;
-  if (needsPlan(view.error)) return <Page title="Skill security"><Teaser /></Page>;
-  if (view.error) return <Page title="Skill security"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
-  if (!view.data) return <Page title="Skill security"><Loading /></Page>;
+  if (needsPlan(view.error)) return <Page title="Skill Security"><Teaser /></Page>;
+  if (view.error) return <Page title="Skill Security"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="Skill Security"><Loading /></Page>;
   return (
-    <Page title="Skill security" description="Checks every skill before agents load it."
+    <Page title="Skill Security" description="Checks every skill before agents load it."
       tabs={<PageTabs id="skill-security" tabs={TABS} value={tab} onChange={setTab} />}>
       <Editor data={view.data} tab={tab} onSaved={view.refresh} />
     </Page>
@@ -204,7 +204,7 @@ function Accepted({ rows }: { rows: Suppression[] }) {
   ];
   return (
     <>
-      <Summary items={[{ label: 'Accepted findings', info: 'Findings an admin chose to allow.', value: rows.length }]} />
+      <Summary items={[{ label: 'Accepted Findings', info: 'Findings an admin chose to allow.', value: rows.length }]} />
       <Section title="Accepted findings" description="Findings an admin chose to allow.">
         {rows.length === 0
           // copy-ok: findings are accepted from a skill's scan results

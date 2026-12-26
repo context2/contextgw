@@ -298,6 +298,30 @@ def test_a_review_that_raised_the_verdict_is_kept(ctx):
     assert after["static_verdict"] == "pass" and after["verdict"] == "warn" and after["review"]["state"] == "done"
 
 
+def test_a_review_that_only_repeated_a_block_does_not_hold_a_cleared_skill(ctx):
+    assert put(ctx, "risky", files=[SUDO])["state"] == "quarantined"
+    store = of(ctx)
+    row = store.version("acme", "risky", 1)
+    echoed = {"verdict": "block", "static_verdict": "block", "state": "done", "risks": []}
+    store.set_version("acme", "risky", 1, scan={**row["scan"], "review": echoed})
+    finding = next(f for f in row["scan"]["findings"] if f["rule"] == "SK-DST-002")
+    out = sp.console_skills_suppress(ctx, ACME_ADMIN, {"name": "risky", "version": 1, "reason": "needed for setup",
+                                                       "fingerprint": finding["fingerprint"]})
+    assert out["state"] == "served" and out["verdict"] == "pass" and latest(ctx, "risky") == 1
+
+
+def test_a_version_held_without_cause_is_served_again_by_the_next_rescan(ctx):
+    put(ctx, "tool")
+    store = of(ctx)
+    row = store.version("acme", "tool", 1)
+    held = {**row["scan"], "verdict": "block", "review": {"verdict": "block", "static_verdict": "block",
+                                                           "state": "done"}}
+    store.set_version("acme", "tool", 1, scan=held, state="quarantined")
+    store.set_skill("acme", "tool", latest=None)
+    assert sp.rescan_stale(ctx) == 1
+    assert state(ctx, "tool", 1) == "served" and latest(ctx, "tool") == 1
+
+
 def test_the_policy_routes_are_mounted(ctx):
     from typing import Annotated
 

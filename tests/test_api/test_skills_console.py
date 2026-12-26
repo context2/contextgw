@@ -154,9 +154,19 @@ def test_delete_restore_purge(ctx):
     refused(skills.console_skills_delete, "forbidden", ctx, DEV, {"name": "pdf-forms"})
 
 
+def test_the_access_check_says_who_may_load_a_skill_and_why(ctx):
+    make(ctx, read=["agent:reader-bot"])
+    found = skills.console_skills_check(ctx, ADMIN, {"name": "pdf-forms", "agent": "reader-bot"})
+    assert found["allowed"] and found["version"] == 1 and found["matched"] == ["agent:reader-bot"]
+    other = skills.console_skills_check(ctx, ADMIN, {"name": "pdf-forms", "agent": "stranger"})
+    assert not other["allowed"] and other["reasons"][0]["ok"] is False
+    refused(skills.console_skills_check, "not_found", ctx, ADMIN, {"name": "missing", "agent": "reader-bot"})
+    refused(skills.console_skills_check, "forbidden", ctx, MEMBER, {"name": "pdf-forms", "agent": "reader-bot"})
+
+
 def test_access_hosted_only_own_groups(hosted):
     table(hosted.cfg, "org_groups").put("acme|core", {"org": "acme", "name": "core", "users": ["ann"],
-                                                       "agents": ["cal"], "groups": []})
+                                                       "agents": ["cal"]})
     groups._forget()
     assert make(hosted, ACME_ADMIN, read=["group:core"])["state"] == "served"
     ann, cal, other = Principal("ann", org="acme"), Principal("cal", org="acme"), Principal("zed", org="acme")

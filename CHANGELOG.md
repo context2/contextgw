@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-26
+
+### Changed
+
+- Groups hold users and agents only. A group can no longer contain other groups, and the groups list shows separate Users and Agents columns. Users and agents can be added to a group at any time, and the pickers always show the latest ones.
+- Skills that pass their scan are served. A review that only repeated an earlier block no longer keeps a skill held after a finding is accepted or the policy changes, and versions held that way are served again by the next rescan.
+- Agents are no longer listed with people. A person's own sessions and memories stay out of the agents list.
+- The agents list no longer shows a permissions column; permissions stay on each agent's page.
+- A new agent starts with an empty name; the suggested name shows as a hint.
+- Navigation labels, tabs and menu triggers use title case, for example Skill Security, Request Limits, Audit Log and Developer Links.
+- Notices that carry an action are centred on their line, and the spinner in a toast turns on its own centre.
+- Hosted organizations no longer see setup wording about configuration files or plugins.
+
+### Added
+
+- The Access page checks whether an agent may load a skill, with the reason, through `POST /cx/v1/admin/console/skills/access`.
+
 ## [0.20.2] - 2026-12-26
 
 ### Changed
@@ -1717,7 +1734,8 @@ First release.
 - SQLite, PostgreSQL and Qdrant storage.
 - A web console, a Docker image, Compose stacks and Kubernetes manifests.
 
-[Unreleased]: https://github.com/context2/contextgw/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/context2/contextgw/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/context2/contextgw/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/context2/contextgw/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/context2/contextgw/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/context2/contextgw/compare/v0.19.0...v0.20.0

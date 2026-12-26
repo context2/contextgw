@@ -3,7 +3,7 @@ import { Alert, Anchor, Badge, Button, Group, Select, Stack, Switch, Text } from
 import { Play } from '../icons';
 import { StatusBadge } from '../ui/status';
 import { useState } from 'react';
-import { api, useApi } from '../api';
+import { api, session, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, Page, Section, Summary, useGo } from '../ui';
 
 interface Report {
@@ -77,7 +77,7 @@ export default function QualityPage() {
         }>
         <Stack gap="md">
           {r && !r.installed.quality && needs('Install the Retrieval Evaluation module first.', 'marketplace', 'Open modules', 'modules')}
-          {r && (!r.golden || !r.golden_exists) && <Alert color="gray" variant="light">Set <code>pipeline.golden</code> to a golden question set in values.yaml first.</Alert>}
+          {r && (!r.golden || !r.golden_exists) && <Alert color="gray" variant="light">{session.saas() ? 'Quality checks are not set up for this organization yet.' : <>Set <code>pipeline.golden</code> to a golden question set in values.yaml first.</>}</Alert>}
           {error.eval && <ErrorBlock error={error.eval} />}
           {!report && !error.eval && r?.installed.quality && r.golden_exists && <Text size="sm" c="dimmed">No run yet.</Text>}
           {report && (

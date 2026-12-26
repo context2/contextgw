@@ -70,10 +70,19 @@ def _marked(found: list[engine.Finding], policy: dict) -> list[dict]:
     return out
 
 
-def _merged(static: str, scan: dict) -> str:
+def review_verdict(review: dict | None) -> str | None:
+    """What the model alone found in a finished review; older reviews are told apart by what they raised."""
+    if not review or review.get("state") != "done":
+        return None
+    if review.get("own"):
+        return review["own"]
+    found, static = review.get("verdict"), review.get("static_verdict")
+    return found if RANK.get(found, 0) > RANK.get(static, 0) else "pass"
+
+
+def merged(static: str, scan: dict) -> str:
     """The static verdict, raised by a finished review and never lowered by it."""
-    review = scan.get("review") or {}
-    other = review.get("verdict") if review.get("state") == "done" else None
+    other = review_verdict(scan.get("review"))
     return max(static, other, key=lambda v: RANK.get(v, 0)) if other else static
 
 
@@ -85,7 +94,7 @@ def _result(found: list[engine.Finding], policy: dict, name: str, old: dict | No
             "findings": _marked(found, scoped), "policy_hash": policy_hash(policy)}
     if old and old.get("review"):
         scan["review"] = old["review"]
-    return {**scan, "verdict": _merged(static, scan)}
+    return {**scan, "verdict": merged(static, scan)}
 
 
 def check_version(ctx: Context, org: str, name: str, files, header, previous: dict | None) -> dict:
@@ -195,11 +204,22 @@ def _lease(store) -> bool:
     return jobs.put_if_absent(key, row)
 
 
+def _drifted(v: dict) -> bool:
+    """A version whose state or verdict no longer follows from its stored scan and review."""
+    scan = v.get("scan") or {}
+    static = scan.get("static_verdict")
+    if not static:
+        return False
+    verdict = merged(static, scan)
+    return verdict != scan.get("verdict") or (v.get("state") == "quarantined") != (verdict == "block")
+
+
 def rescan_stale(ctx: Context) -> int:
     """Rescan the versions last scanned with other rules, 50 at a time; how many were rescanned."""
     store = skills_store.of(ctx)
     stale = [v for v in table(ctx.cfg, skills_store.VERSIONS).all().values()
-             if v.get("state") != "withdrawn" and (v.get("scan") or {}).get("rules_version") != engine.RULES_VERSION]
+             if v.get("state") != "withdrawn"
+             and ((v.get("scan") or {}).get("rules_version") != engine.RULES_VERSION or _drifted(v))]
     if not stale or not _lease(store):
         return 0
     done = 0

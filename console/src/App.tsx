@@ -52,13 +52,13 @@ const PAGES: {
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'search', label: 'Playground', page: SearchPage, group: 'test', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'configure', needs: 'guardrails:view' },
-  { id: 'skill-security', label: 'Skill security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
-  { id: 'limits', label: 'Request limits', page: Limits, group: 'configure', needs: 'org:limits' },  // hosted organizations only
+  { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
+  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'org:limits' },  // hosted organizations only
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
   { id: 'orgs', label: 'Organizations', page: Organizations, group: 'security', needs: 'tokens:manage' },
-  { id: 'audit', label: 'Audit log', page: Audit, group: 'observe', needs: 'audit:read' },
+  { id: 'audit', label: 'Audit Log', page: Audit, group: 'observe', needs: 'audit:read' },
   { id: 'traces', label: 'Traces', page: Traces, group: 'observe', needs: 'traces:view' },
   { id: 'quality', label: 'Quality', page: Quality, group: 'observe', needs: 'quality:view' },
   { id: 'marketplace', label: 'Plugins', page: Marketplace, group: 'system', keep: true, needs: 'modules:manage' },
@@ -69,7 +69,7 @@ const PAGES: {
 ];
 // The sidebar's categories, in sentence case
 const GROUPS = [{ id: 'home', label: '' }, { id: 'resources', label: 'Resources' }, { id: 'agents', label: 'Connections' },
-  { id: 'security', label: 'Access control' }, { id: 'configure', label: 'Configure' }, { id: 'observe', label: 'Monitor' },
+  { id: 'security', label: 'Access Control' }, { id: 'configure', label: 'Configure' }, { id: 'observe', label: 'Monitor' },
   { id: 'test', label: 'Test' }, { id: 'system', label: 'System' }, { id: 'settings', label: '' }];
 
 export default function App() {

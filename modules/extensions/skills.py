@@ -109,6 +109,13 @@ class AccessIn(Ref):
     write: Mine = []
 
 
+class CheckIn(Ref):
+    agent: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+    user: Annotated[str, StringConstraints(max_length=128)] | None = None
+    groups: Annotated[list[Annotated[str, StringConstraints(min_length=1, max_length=64)]], Field(max_length=50)] = []
+    version: int | None = Field(None, ge=1)
+
+
 class VersionBody(rq.Request):
     version: int = Field(ge=1)
 
@@ -484,6 +491,36 @@ def console_skills_access(ctx: Context, p, req: AccessIn) -> dict:
     return {**_summary(skill, rows, True), "org_id": skill["org"]}
 
 
+@operation(CheckIn)
+def console_skills_check(ctx: Context, p, req: CheckIn) -> dict:
+    """Whether an agent, with its groups and the person it acts for, may load a skill, and why."""
+    ctx.require(p, "access:view")
+    org, store = _org(ctx, p), of(ctx)
+    skill = store.skill(org, req.name)
+    if skill is None or skill["state"] != "active":
+        raise ContextgwError("not_found", f"No skill named {req.name}.")
+    who = Principal(req.agent, req.user or None, tuple(f"group:{g}" for g in req.groups), org=org)
+    readers = _open(ctx, org, skill["read"])
+    writers = _open(ctx, org, skill["write"])
+    reads, writes = who.can(readers), who.can(writers)
+    matched = sorted({g for s in who.sets() for g in s} & {*readers, *writers})
+    reasons = [{"kind": "access", "ok": reads or writes,
+                "text": f"{req.agent} is on the skill's access list." if reads or writes
+                else f"{req.agent} is not on the skill's access list."}]
+    n = req.version or skill.get("latest")
+    row = store.version(org, req.name, n) if n else None
+    if n is None:
+        reasons.append({"kind": "version", "ok": False, "text": "No version of this skill can be loaded yet."})
+    elif row is None:
+        reasons.append({"kind": "version", "ok": False, "text": f"There is no version {n}."})
+    elif row["state"] == "served":
+        reasons.append({"kind": "version", "ok": True, "text": f"Version {n} can be loaded."})
+    else:
+        reasons.append({"kind": "version", "ok": False, "text": f"Version {n} is held back by Skill Security."})
+    return {"allowed": all(r["ok"] for r in reasons), "reasons": reasons, "version": n, "latest": skill.get("latest"),
+            "files": len(row["files"]) if row else 0, "matched": matched}
+
+
 @operation(Removal)
 def console_skills_delete(ctx: Context, p, req: Removal) -> dict:
     ctx.require_admin(p)
@@ -514,9 +551,9 @@ def console_skills_restore(ctx: Context, p, req: Ref) -> dict:
     for row in store.versions(org, req.name):  # each version is judged again with the policy of today
         scan = check(ctx, org, req.name, _files_of(store, org, row), row["header"], previous)
         kept = (row.get("scan") or {}).get("review")
-        if kept and kept.get("state") == "done":  # an earlier review stands: the verdict never falls below it
-            scan = {**scan, "review": kept, "verdict": max(scan["verdict"], kept["verdict"],
-                                                           key=("pass", "warn", "block").index)}
+        if kept and kept.get("state") == "done" and skill_policy is not None:
+            scan = {**scan, "review": kept, "verdict": skill_policy.merged(scan.get("static_verdict", scan["verdict"]),
+                                                                         {"review": kept})}
         store.set_version(org, req.name, row["version"], scan=scan,
                           state="quarantined" if scan["verdict"] == "block" else "served")
         previous = {"version": row["version"], "header": row["header"], "digest": row["digest"]}
@@ -885,6 +922,10 @@ def mount(app, ctx: Context, P) -> None:
     @api.get("/skills")
     def list_all(p: P, q: str = "", state: Literal["active", "deleted"] = "active"):
         return console_skills_list(ctx, p, {"q": q, "state": state})
+
+    @api.post("/skills/access")
+    def check_access(p: P, req: CheckIn):
+        return console_skills_check(ctx, p, req)
 
     @api.get("/skills/usage")
     def usage(p: P, days: Annotated[int, Query(ge=1, le=365)] = 30):

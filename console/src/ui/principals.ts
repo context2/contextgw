@@ -8,20 +8,20 @@ export const NO_CHOICES: Choices = { tenant: true, groups: [], users: [], agents
 export interface Choices { tenant: boolean; groups: string[]; users: OrgUser[]; agents: string[]; people: string[] }
 
 let loaded: Promise<Choices | null> | null = null;
-// One read per page load, shared by every picker; a change to groups asks again
+// One read per page load, shared by every picker; a change to groups or a page that edits them asks again
 export const loadChoices = (fresh = false): Promise<Choices | null> => {
   if (fresh || !loaded) loaded = session.can('access:view') ? api<Choices>('/admin/console/groups/choices').catch(() => null) : Promise.resolve(null);
   return loaded;
 };
 
 // Undefined while loading, null when this person may not see them
-export function useChoices(): Choices | null | undefined {
+export function useChoices(fresh = false): Choices | null | undefined {
   const [found, setFound] = useState<Choices | null | undefined>(undefined);
   useEffect(() => {
     let current = true;
-    void loadChoices().then((c) => { if (current) setFound(c); });
+    void loadChoices(fresh).then((c) => { if (current) setFound(c); });
     return () => { current = false; };
-  }, []);
+  }, [fresh]);
   return found;
 }
 

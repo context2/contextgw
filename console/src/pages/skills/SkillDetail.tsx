@@ -212,7 +212,7 @@ function Security({ data, admin, insights, onChanged }: { data: SkillDetailData;
               {v.scan.review && insights?.review && <Group gap={6}><Text size="sm" c="dimmed">Review</Text><VerdictBadge verdict={v.scan.review.verdict} /></Group>}
             </Group>
             <Text size="xs" c="dimmed">Scanned <span className="mono">{stamp(v.scan.scanned_at, 'local')}</span>, rules {v.scan.rules_version}.{' '}
-              <Anchor component="button" type="button" size="xs" onClick={() => go('skill-security')}>Skill security</Anchor> sets what blocks.</Text>
+              <Anchor component="button" type="button" size="xs" onClick={() => go('skill-security')}>Skill Security</Anchor> sets what blocks.</Text>
           </Stack>
         )}
       </Section>
