@@ -21,7 +21,7 @@ PAGES = ["overview", "spaces", "spaces/new", "spaces/engineering", "skills", "sk
 TENANT_PAGES = ["onboarding", "overview", "orgs", "orgs/ada-research", "spaces", "spaces/new", "skills",
                 "skills/pdf-forms", "skills/pdf-forms?tab=security", "skills/pdf-forms?tab=versions", "skills/new",
                 "skill-security", "skill-security?tab=rules", "skill-security?tab=accepted", "connect", "search",
-                "groups", "guardrails", "guardrails/chain", "limits", "limits?tab=usage",
+                "groups", "guardrails", "guardrails/chain", "guardrails?tab=limits", "guardrails?tab=usage",
                 "account", "account?tab=organizations", "account?tab=security"]  # an owner's pages
 SIZES = {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 800}}
 
