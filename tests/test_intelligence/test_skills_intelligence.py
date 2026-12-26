@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Skill insights: review, suggestions, health check and description helper, on the Ultimate plan only."""
+"""Skill insights: review, suggestions and health check, on the Ultimate plan only."""
 import json
 from dataclasses import replace
 
@@ -142,17 +142,11 @@ def test_quality_finds_duplicates_and_stale(actx):
     assert e.value.code == "forbidden"
 
 
-def test_describe_unavailable_without_upstream(actx):
-    publish(actx, "bare")
-    out = si.describe(actx, ACME_ADMIN, "acme", "bare")
-    assert out == {"available": False, "suggestion": None, "words": 0}
-
-
 def test_features_refused_on_standard(actx):
     publish(actx, "tidy")
     plan(actx, STANDARD)
     calls = (lambda: si.review(actx, ACME_ADMIN, "acme", "tidy"), lambda: si.recommend(actx, ACME, "a task"),
-             lambda: si.quality(actx, ACME_ADMIN, "acme"), lambda: si.describe(actx, ACME_ADMIN, "acme", "tidy"))
+             lambda: si.quality(actx, ACME_ADMIN, "acme"))
     for call in calls:
         with pytest.raises(ContextgwError) as e:
             call()

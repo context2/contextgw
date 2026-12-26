@@ -17,7 +17,7 @@ export interface SkillSummary {
   read: string[]; write: string[]; versions: number; state: 'active' | 'deleted'; quarantined: number; loads_7d: number;
   pinned?: boolean;
 }
-export interface Insights { review: boolean; recommend: boolean; quality: boolean; describe: boolean }
+export interface Insights { review: boolean; recommend: boolean; quality: boolean }
 interface Cap { used: number; cap: number | null }
 export interface SkillList {
   skills: SkillSummary[]; limits?: { skills?: Cap; skill_bytes?: Cap }; insights?: Insights;
