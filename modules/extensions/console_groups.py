@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Groups an organization makes: people, agents and other groups, named in space access as `group:<name>`."""
+"""Groups an organization makes: people and agents, named in space access as `group:<name>`."""
 import threading
 import time
 from typing import Annotated
@@ -16,8 +16,7 @@ from contextgw.services.context import Context, operation
 
 TABLE = "org_groups"  # entries keyed `org|name`
 NAME = r"^[A-Za-z0-9_-]{2,40}$"
-MAX_DEPTH = 5  # groups inside groups, counting the outermost
-MAX_MEMBERS = 200  # direct members of one group, of every kind
+MAX_MEMBERS = 200  # members of one group, people and agents together
 MAX_GROUPS = 50  # groups in one organization
 FRESH = 2.0  # seconds access checks reuse one read of every group; a change here clears it at once
 _cache: dict[tuple, tuple[float, dict]] = {}
@@ -35,7 +34,6 @@ class GroupSave(GroupRef):
     description: str = Field("", max_length=200)
     users: list[Member] = Field(default_factory=list, max_length=MAX_MEMBERS)
     agents: list[Member] = Field(default_factory=list, max_length=MAX_MEMBERS)
-    groups: list[GroupName] = Field(default_factory=list, max_length=MAX_MEMBERS)
 
 
 # Reading groups, for the console and for access checks
@@ -68,19 +66,12 @@ def of_org(cfg, org: str) -> dict[str, dict]:
 
 
 def resolve(groups: dict[str, dict], name: str) -> set[str]:
-    """The grants a group stands for: its people and agents, and those of its groups, cycles and depth bounded."""
-    out: set[str] = set()
-    todo, seen = [(name, 1)], set()
-    while todo:
-        current, depth = todo.pop()
-        entry = groups.get(current)
-        if entry is None or current in seen or depth > MAX_DEPTH:
-            continue
-        seen.add(current)
-        out |= {g for u in entry.get("users", []) for g in (f"user:{u}", f"agent:{u}")}  # a person's session is agent:
-        out |= {f"agent:{a}" for a in entry.get("agents", [])}
-        todo += [(child, depth + 1) for child in entry.get("groups", [])]
-    return out
+    """The grants a group stands for: its people and its agents."""
+    entry = groups.get(name)
+    if entry is None:
+        return set()
+    out = {g for u in entry.get("users", []) for g in (f"user:{u}", f"agent:{u}")}
+    return out | {f"agent:{a}" for a in entry.get("agents", [])}
 
 
 def expand(cfg, org: str, listed: list[str]) -> list[str]:
@@ -92,7 +83,7 @@ def expand(cfg, org: str, listed: list[str]) -> list[str]:
 
 
 def member_of(cfg, org: str, who: str) -> list[str]:
-    """The groups of an organization a person or agent is in, directly or through a group inside one."""
+    """The groups of an organization a person or agent is in."""
     groups = of_org(cfg, org)
     return sorted(n for n in groups if f"agent:{who}" in resolve(groups, n))
 
@@ -160,44 +151,26 @@ def check_token_groups(ctx: Context, p, names: list[str]) -> None:
         raise ContextgwError("invalid_request", f"no such group in this organization: {', '.join(bad)}")
 
 
-def _depth(groups: dict[str, dict], name: str, path: tuple[str, ...] = ()) -> int:
-    """How deep a group nests; a cycle back to one on the path is refused in plain words."""
-    if name in path:
-        raise ContextgwError("invalid_request", "a group cannot contain itself, directly or through its groups")
-    kids = [g for g in groups.get(name, {}).get("groups", []) if g in groups]
-    return 1 + max((_depth(groups, k, (*path, name)) for k in kids), default=0)
-
-
 def _validate(ctx: Context, p, org: str, req: GroupSave, groups: dict[str, dict]) -> dict:
-    users, agents, subs = (list(dict.fromkeys(x)) for x in (req.users, req.agents, req.groups))
-    if len(users) + len(agents) + len(subs) > MAX_MEMBERS:
+    users, agents = (list(dict.fromkeys(x)) for x in (req.users, req.agents))
+    if len(users) + len(agents) > MAX_MEMBERS:
         raise ContextgwError("invalid_request", f"a group holds at most {MAX_MEMBERS} members")
     people = people_of(ctx, p, org)
     if bad := sorted(set(users) - set(people)):
         raise ContextgwError("invalid_request", f"not a person of this organization: {', '.join(bad)}")
     if bad := sorted(set(agents) - agents_of(ctx, org, set(people))):
         raise ContextgwError("invalid_request", f"not an agent of this organization: {', '.join(bad)}")
-    if bad := sorted(set(subs) - set(groups)):
-        raise ContextgwError("invalid_request", f"no such group in this organization: {', '.join(bad)}")
-    entry = {**groups.get(req.name, {}), "org": org, "name": req.name, "description": req.description.strip(),
-             "users": users, "agents": agents, "groups": subs, "updated_at": int(time.time()),
-             "updated_by": p.user or p.agent}
-    proposed = {**groups, req.name: entry}
-    for name in proposed:
-        if _depth(proposed, name) > MAX_DEPTH:
-            raise ContextgwError("invalid_request", f"groups nest at most {MAX_DEPTH} deep")
-    return entry
+    kept = {k: v for k, v in groups.get(req.name, {}).items() if k != "groups"}
+    return {**kept, "org": org, "name": req.name, "description": req.description.strip(), "users": users,
+            "agents": agents, "updated_at": int(time.time()), "updated_by": p.user or p.agent}
 
 
-def _shown(ctx: Context, org: str, entry: dict, groups: dict[str, dict]) -> dict:
+def _shown(ctx: Context, org: str, entry: dict) -> dict:
     used = sorted(s.space_id for s in ctx.cfg.spaces.values() if (s.org or ctx.cfg.default_org) == org
                   and f"group:{entry['name']}" in (*s.read, *s.write))
-    reached = resolve(groups, entry["name"])
-    return {k: entry.get(k) for k in ("name", "description", "users", "agents", "groups", "created_at",
-                                      "updated_at")} | {
-        "members": len(entry.get("users", [])) + len(entry.get("agents", [])) + len(entry.get("groups", [])),
-        "reach": len({g.split(":", 1)[1] for g in reached}), "spaces": used,
-        "parents": sorted(n for n, e in groups.items() if entry["name"] in e.get("groups", []))}
+    users, agents = entry.get("users", []), entry.get("agents", [])
+    return {k: entry.get(k) for k in ("name", "description", "created_at", "updated_at")} | {
+        "users": users, "agents": agents, "members": len(users) + len(agents), "spaces": used}
 
 
 # Operations: a list for anyone who sees access, changes for an admin, inside the caller's own organization
@@ -208,7 +181,7 @@ def console_groups(ctx: Context, p, req) -> dict:
     ctx.require(p, "access:view")
     org = ctx.tenancy.org_of(p)
     groups = of_org(ctx.cfg, org)
-    return {"groups": [_shown(ctx, org, groups[n], groups) for n in sorted(groups)], "limit": MAX_GROUPS}
+    return {"groups": [_shown(ctx, org, groups[n]) for n in sorted(groups)], "limit": MAX_GROUPS}
 
 
 @operation(rq.Empty)
@@ -230,7 +203,7 @@ def console_group(ctx: Context, p, req: GroupRef) -> dict:
     ctx.require(p, "access:view")
     org = ctx.tenancy.org_of(p)
     groups = _one(ctx, org, req.name)
-    return _shown(ctx, org, groups[req.name], groups)
+    return _shown(ctx, org, groups[req.name])
 
 
 @operation(GroupSave)
@@ -262,7 +235,7 @@ def console_update_group(ctx: Context, p, req: GroupSave) -> dict:
 
 @operation(GroupRef)
 def console_delete_group(ctx: Context, p, req: GroupRef) -> dict:
-    """Delete a group: it leaves the spaces and groups that name it, unless a space would keep no reader."""
+    """Delete a group: it leaves the spaces that name it, unless a space would keep no reader."""
     from contextgw.extensions import console_spaces as spaces  # imported late: spaces checks grants here
 
     ctx.require_admin(p)
@@ -278,11 +251,7 @@ def console_delete_group(ctx: Context, p, req: GroupRef) -> dict:
         config |= {"read": [g for g in config["read"] if g != grant],
                    "write": [g for g in config.get("write", []) if g != grant]}
         spaces._update(ctx, spaces.SpaceConfig.model_validate(config))
-    tbl = table(ctx.cfg, TABLE)
-    for name, entry in groups.items():
-        if req.name in entry.get("groups", []):
-            tbl.put(f"{org}|{name}", {**entry, "groups": [g for g in entry["groups"] if g != req.name]})
-    tbl.take(f"{org}|{req.name}")
+    table(ctx.cfg, TABLE).take(f"{org}|{req.name}")
     _forget()
     return {"name": req.name, "deleted": True, "spaces": sorted(s.space_id for s in named)}
 

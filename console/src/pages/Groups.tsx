@@ -1,5 +1,4 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Groups an organization makes: users, agents and other groups, picked as one when sharing a space.
 import { ActionIcon, Button, DirtyActions, Group, Select, Stack, Tabs, Text, Textarea, TextInput, Tooltip } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, session, useApi } from '../api';
@@ -11,8 +10,7 @@ import { Row, Rows, useUnsavedWarning } from '../ui/FormRows';
 import { loadChoices, useChoices } from '../ui/principals';
 
 interface OrgGroup {
-  name: string; description: string; users: string[]; agents: string[]; groups: string[];
-  members: number; reach: number; spaces: string[]; parents: string[];
+  name: string; description: string; users: string[]; agents: string[]; members: number; spaces: string[];
 }
 const NAME = /^[A-Za-z0-9_-]{2,40}$/;
 const PATH = '/admin/console/groups';
@@ -28,18 +26,19 @@ function GroupList() {
   const groups = view.data?.groups ?? [];
   const list = useListing(groups, {
     search: (g) => [g.name, g.description],
-    sorts: { name: (g) => g.name.toLowerCase(), members: (g) => g.members, spaces: (g) => g.spaces.length },
+    sorts: { name: (g) => g.name.toLowerCase(), users: (g) => g.users.length, agents: (g) => g.agents.length, spaces: (g) => g.spaces.length },
     sort: ['name', 'asc'],
   });
   const create = admin ? <Button onClick={() => go('groups', 'new')}>Create group</Button> : undefined;
   const columns: Column<OrgGroup>[] = [
     { key: 'name', title: 'Group', sortable: true, render: (g) => (
       <div><Text size="sm" fw={600}>{g.name}</Text>{g.description && <Text size="xs" c="dimmed">{g.description}</Text>}</div>) },
-    { key: 'members', title: 'Members', sortable: true, render: (g) => <span className="tabular">{g.members}</span> },
+    { key: 'users', title: 'Users', sortable: true, render: (g) => <span className="tabular">{g.users.length}</span> },
+    { key: 'agents', title: 'Agents', sortable: true, render: (g) => <span className="tabular">{g.agents.length}</span> },
     { key: 'spaces', title: 'Spaces', sortable: true, render: (g) => <span className="tabular">{g.spaces.length}</span> },
   ];
   return (
-    <Page title="Groups" description="Users, agents and groups, shared as one." actions={groups.length > 0 && create}>
+    <Page title="Groups" description="Users and agents, shared as one." actions={groups.length > 0 && create}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       <ListShell state={{ loading: !view.data && !view.error, count: groups.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search groups"
@@ -50,13 +49,13 @@ function GroupList() {
   );
 }
 
-type Kind = 'users' | 'agents' | 'groups';
-const EMPTY = { name: '', description: '', users: [] as string[], agents: [] as string[], groups: [] as string[] };
-const formOf = (g?: OrgGroup) => (g ? { name: g.name, description: g.description ?? '', users: g.users, agents: g.agents, groups: g.groups } : EMPTY);
+type Kind = 'users' | 'agents';
+const EMPTY = { name: '', description: '', users: [] as string[], agents: [] as string[] };
+const formOf = (g?: OrgGroup) => (g ? { name: g.name, description: g.description ?? '', users: g.users, agents: g.agents } : EMPTY);
 
 function GroupEdit({ name }: { name: string | null }) {
   const go = useGo();
-  const choices = useChoices();
+  const choices = useChoices(true);
   const admin = !!session.claims().admin;
   const existing = useApi<OrgGroup>(name ? `${PATH}/${encodeURIComponent(name)}` : null);
   const [form, setForm] = useState(EMPTY);
@@ -77,7 +76,6 @@ function GroupEdit({ name }: { name: string | null }) {
   const options: Record<Kind, { value: string; label: string }[]> = {
     users: (choices?.users ?? []).map((u) => ({ value: u.subject, label: u.email || u.subject })),
     agents: (choices?.agents ?? []).map((a) => ({ value: a, label: a })),
-    groups: (choices?.groups ?? []).filter((g) => g !== form.name).map((g) => ({ value: g, label: g })),
   };
   const free = options[kind].filter((o) => !form[kind].includes(o.value));
   const add = () => { if (pick) { setForm({ ...form, [kind]: [...form[kind], pick] }); setPick(null); } };
@@ -103,8 +101,8 @@ function GroupEdit({ name }: { name: string | null }) {
       go('groups');
     },
   });
-  const LABEL: Record<Kind, string> = { users: 'Users', agents: 'Agents', groups: 'Groups' };
-  const AVATAR = { users: 'person', agents: 'agent', groups: 'group' } as const;
+  const LABEL: Record<Kind, string> = { users: 'Users', agents: 'Agents' };
+  const AVATAR = { users: 'person', agents: 'agent' } as const;
   const shown = (k: Kind, v: string) => (k === 'users' ? userLabel.get(v) ?? v : v);
   return (
     <Page title={name ?? 'New group'} crumbs={[{ label: 'Groups', to: ['groups'] }, { label: name ?? 'New group' }]}
@@ -133,7 +131,7 @@ function GroupEdit({ name }: { name: string | null }) {
           </Row>
         </Rows>
       </Section>
-      <Section title="Members" description="Users, agents and groups in this organization.">
+      <Section title="Members" description="Users and agents in this organization.">
         <Tabs value={kind} onChange={(v) => { setKind((v ?? 'users') as Kind); setPick(null); }}>
           <Tabs.List>
             {(Object.keys(LABEL) as Kind[]).map((k) => <Tabs.Tab key={k} value={k}>{LABEL[k]} <Text span c="dimmed" size="xs" ml={6}>{form[k].length}</Text></Tabs.Tab>)}

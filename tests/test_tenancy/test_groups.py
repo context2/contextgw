@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Groups an organization makes: people, agents and groups inside groups, used in space access and nowhere else."""
+"""Groups an organization makes: people and agents, used in space access and nowhere else."""
 import pytest
 
 from contextgw.core.model import ContextgwError, Principal, request_id
@@ -73,24 +73,19 @@ def test_a_name_is_checked_and_only_an_admin_changes_groups(two):
     assert e.value.code == "forbidden"
 
 
-def test_groups_nest_and_a_cycle_is_refused_in_plain_words(two):
+def test_a_group_holds_people_and_agents_and_they_can_be_added_later(two):
     ctx, _, ada, _, _ = two
-    make(ctx, ada, "core", users=["linus@example.com"])
-    make(ctx, ada, "eng", groups=["core"])
-    with pytest.raises(ContextgwError) as e:
-        groups.console_update_group(ctx, ada, {"name": "core", "groups": ["eng"]})
-    assert "cannot contain itself" in e.value.message
-    assert groups.member_of(ctx.cfg, ada.org, "linus@example.com") == ["core", "eng"]
+    make(ctx, ada, "core")
+    groups.console_update_group(ctx, ada, {"name": "core", "users": ["linus@example.com"]})
+    groups.console_update_group(ctx, ada, {"name": "core", "users": ["linus@example.com"], "agents": ["cal"]})
+    shown = groups.console_group(ctx, ada, {"name": "core"})
+    assert (shown["users"], shown["agents"], shown["members"]) == (["linus@example.com"], ["cal"], 2)
+    assert "groups" not in shown and "parents" not in shown
+    assert groups.member_of(ctx.cfg, ada.org, "linus@example.com") == ["core"]
 
 
-def test_depth_and_size_are_capped(two):
+def test_size_is_capped(two):
     ctx, _, ada, _, _ = two
-    make(ctx, ada, "g1")
-    for n in range(2, 6):
-        make(ctx, ada, f"g{n}", groups=[f"g{n - 1}"])
-    with pytest.raises(ContextgwError) as e:
-        make(ctx, ada, "g6", groups=["g5"])
-    assert "at most 5 deep" in e.value.message
     with pytest.raises(ContextgwError):
         make(ctx, ada, "big", users=[f"p{i}@example.com" for i in range(201)])
     for n in range(groups.MAX_GROUPS - 5):
@@ -100,17 +95,17 @@ def test_depth_and_size_are_capped(two):
     assert "at most 50 groups" in e.value.message
 
 
-def test_space_access_through_a_group_and_through_a_sub_group(two):
+def test_space_access_through_a_group(two):
     ctx, org, ada, _, _ = two
     make(ctx, ada, "core", users=["linus@example.com"])
-    make(ctx, ada, "eng", groups=["core"])
+    make(ctx, ada, "eng")
     spaces.console_create_space(ctx, ada, {"space_id": "ada-docs", "name": "Docs", "read": ["group:eng"],
                                            "write": ["group:core"]})
     linus = Principal("linus@example.com", org=org, kind="session")
     cal = Principal("cal", org=org)
     assert ctx.policy.allows(linus, "ada-docs", "read") and ctx.policy.allows(linus, "ada-docs", "write")
     assert not ctx.policy.allows(cal, "ada-docs", "read")
-    groups.console_update_group(ctx, ada, {"name": "eng", "groups": ["core"], "agents": ["cal"]})
+    groups.console_update_group(ctx, ada, {"name": "eng", "agents": ["cal"]})
     assert ctx.policy.allows(cal, "ada-docs", "read") and not ctx.policy.allows(cal, "ada-docs", "write")
     groups.console_update_group(ctx, ada, {"name": "core", "users": []})
     assert not ctx.policy.allows(linus, "ada-docs", "read")
@@ -152,7 +147,7 @@ def test_a_tenant_never_sees_or_uses_another_tenants_groups(two):
     with pytest.raises(ContextgwError) as e:
         groups.console_group(ctx, bob, {"name": "eng"})
     assert e.value.code == "not_found"
-    for kind, who in (("users", "linus@example.com"), ("agents", "cal"), ("groups", "eng")):
+    for kind, who in (("users", "linus@example.com"), ("agents", "cal")):
         with pytest.raises(ContextgwError):
             make(ctx, bob, "mine", **{kind: [who]})
     make(ctx, bob, "eng", agents=["dot"])  # the same name in another organization is its own group

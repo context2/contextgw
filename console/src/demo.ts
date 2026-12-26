@@ -562,10 +562,9 @@ const ROUTES: [string, RegExp, Handler][] = [
   }],
 ];
 
-// Groups an organization made, one inside another
 const GROUPS = [
-  { name: 'engineering', description: 'Builds and runs the platform', users: ['alice@example.com'], agents: ['dev-assistant'], groups: ['oncall'], members: 3, reach: 3, spaces: ['engineering'], parents: [] },
-  { name: 'oncall', description: '', users: ['bob@example.com'], agents: [], groups: [], members: 1, reach: 1, spaces: [], parents: ['engineering'] },
+  { name: 'engineering', description: 'Builds and runs the platform', users: ['alice@example.com'], agents: ['dev-assistant'], members: 2, spaces: ['engineering'] },
+  { name: 'oncall', description: '', users: ['bob@example.com'], agents: [], members: 1, spaces: [] },
 ];
 
 // A person's own view: the two organizations they created, of the three they may
