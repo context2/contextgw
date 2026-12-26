@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- The Cloudflare R2 connector, and R2 from the run command and the docs. The run command keeps data in a volume; any S3-compatible bucket still works for `BLOB_URL` and the `s3` connector.
+- The Cloudflare R2 connector, and keeping `/data` in a bucket (`BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY`, `BLOB_REGION`). Mount a volume on `/data`; the `s3` connector is unchanged.
 
 ## [0.23.0] - 2026-12-26
 

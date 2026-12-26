@@ -25,12 +25,6 @@ stop() {
   return "$code"
 }
 
-sync=""
-if [ -n "${BLOB_URL:-}" ]; then
-  python -m contextgw.providers.blob pull || exit 1
-  start python -m contextgw.providers.blob watch
-  sync=$!
-fi
 if [ -n "${TIKTOKEN_CACHE_DIR:-}" ] && [ -d /opt/models/tiktoken ]; then  # the image's encodings, on local disk
   mkdir -p "$TIKTOKEN_CACHE_DIR" && cp -n /opt/models/tiktoken/* "$TIKTOKEN_CACHE_DIR"/ 2>/dev/null
 fi
@@ -53,7 +47,7 @@ gateway=$!
 
 exited=""
 while [ -z "$stopping" ] && [ -z "$exited" ]; do
-  for pid in $gateway $services $sync; do
+  for pid in $gateway $services; do
     kill -0 "$pid" 2>/dev/null || { exited=$pid; break; }
   done
   [ -n "$exited" ] || { sleep 1 & wait $!; }  # a TERM or INT ends this wait at once
@@ -65,10 +59,10 @@ if [ -n "$exited" ] && [ "$exited" != "$gateway" ]; then
   echo "a bundled service (pid $exited) stopped; stopping the gateway" >&2
   [ "$code" -ne 0 ] || code=1
 fi
-for pid in $services $sync; do
+for pid in $services; do
   kill -TERM "$pid" 2>/dev/null  # all at once, so they stop side by side
 done
-for pid in $services $sync; do
+for pid in $services; do
   stop "$pid" 5
 done
 exit "$code"

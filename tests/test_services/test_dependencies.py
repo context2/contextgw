@@ -98,7 +98,6 @@ class Ctx:
 
 
 def test_only_configured_services_are_checked(monkeypatch):
-    monkeypatch.delenv("BLOB_URL", raising=False)
     seen = Dependencies()
     register(seen, Ctx(Cfg()))
     assert list(seen.probes) == ["postgres"]  # a local key file needs no network

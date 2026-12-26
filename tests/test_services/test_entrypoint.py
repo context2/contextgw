@@ -41,7 +41,6 @@ def fake(tmp_path):
     log = tmp_path / "log"
     log.touch()
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "LOG": str(log)}
-    env.pop("BLOB_URL", None)
     env.pop("OTLP_ENDPOINT", None)
     return env, log
 

@@ -5,11 +5,7 @@ metadata:
 type: Opaque
 stringData:
   DB_DSN: postgresql://contextgw:change-me@postgres.example.com:5432/contextgw
-  BLOB_URL: ""  # optional: an S3-compatible bucket for /data, https://<endpoint>/<bucket>; one replica per bucket
-  BLOB_ACCESS_KEY: ""
-  BLOB_SECRET_KEY: ""
 ---
-# /data holds files only, so a blob storage class suits it (e.g. azureblob-fuse-premium or an S3 Mountpoint class).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
