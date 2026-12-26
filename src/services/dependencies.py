@@ -2,7 +2,6 @@
 """The services the gateway relies on, each timed with a light check every 15 seconds, for the console."""
 
 import logging
-import os
 import statistics
 import threading
 import time
