@@ -1,12 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// A person's first screen until they have an organization: step one names and creates it, then the Overview opens.
+// A person's first screen until they have an organization: name it, create it, then the Overview opens.
 import { NameAvatar } from '../ui/NameAvatar';
-import { Alert, Button, Group, Stack, Text, TextInput, Title } from '../ui/kit';
+import { Alert, Button, Group, TextInput } from '../ui/kit';
 import { type FormEvent, useState } from 'react';
 import { consoleCall, session } from '../api';
 import { useTitle } from '../ui';
-import { Logo } from '../ui/Logo';
-import { AccountMenu, ThemeToggle } from '../ui/Shell';
+import { Screen } from '../ui/Screen';
+import { AccountMenu } from '../ui/Shell';
 
 const firstName = () => {
   const claims = session.claims();
@@ -37,30 +37,18 @@ export default function Onboarding({ onDone }: { onDone: (page: string) => void 
   };
 
   return (
-    <div className="signin">
-      <header className="signin-top">
-        <Logo size={24} />
-        <Group gap={8}><ThemeToggle /><AccountMenu compact /></Group>
-      </header>
-      <main className="signin-main">
-        <form className="signin-form" onSubmit={(e) => void save(e)} noValidate aria-busy={busy}>
-          <Stack gap="lg">
-            <div>
-              <Text size="xs" c="dimmed" fw={600} tt="uppercase">Step 1</Text>
-              <Title order={1} fz={24} fw={600} lts={-0.3} mt={4}>Create your first organization</Title>
-              <Text size="sm" c="dimmed" mt={6}>{who ? `Welcome, ${who}. ` : ''}Your spaces, agents and members live in it.</Text>
-            </div>
-            {error && <Alert color="red" variant="light" role="alert">{error}</Alert>}
-            <Group gap="md" wrap="nowrap" align="flex-end">
-              <NameAvatar kind="org" name={trimmed || who || 'Organization'} size={40} />
-              <TextInput label="Organization name" value={name} maxLength={80} required style={{ flex: 1 }}
-                placeholder="Acme Research" data-autofocus autoFocus disabled={busy} error={!trimmed && error ? ' ' : undefined}
-                onChange={(e) => { setName(e.currentTarget.value); setError(''); }} />
-            </Group>
-            <Button type="submit" fullWidth loading={busy} disabled={!trimmed}>Create organization</Button>
-          </Stack>
-        </form>
-      </main>
-    </div>
+    <Screen wide end={<AccountMenu compact />}
+      mark={<NameAvatar kind="org" name={trimmed || who || 'Organization'} size={48} />}
+      title={who ? `Welcome, ${who}` : 'Welcome'} text="Create your organization to get started.">
+      <form className="screen-form" onSubmit={(e) => void save(e)} noValidate aria-busy={busy}>
+        {error && <Alert color="red" variant="light" role="alert">{error}</Alert>}
+        <div className="w-full [&>*]:w-full [&_input]:w-full">
+          <TextInput label="Organization name" value={name} maxLength={80} required
+            placeholder="Acme Research" autoFocus disabled={busy} error={!trimmed && error ? ' ' : undefined}
+            onChange={(e) => { setName(e.currentTarget.value); setError(''); }} />
+        </div>
+        <Group justify="center"><Button type="submit" size="sm" loading={busy} disabled={!trimmed}>Create Organization</Button></Group>
+      </form>
+    </Screen>
   );
 }

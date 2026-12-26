@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-27
+
+### Changed
+- Sign-in, status and first-organization screens redrawn with illustrations, short texts and centered layout.
+
 ## [0.24.0] - 2026-12-26
 
 ### Changed

@@ -1,8 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The sign-in, sign-up and password reset pages under /gate/, driving the identity service's flow API from the browser.
 import { Loading } from '../ui/Loading';
+import { Screen } from '../ui/Screen';
 import './gate.css';
-import { Alert, Anchor, Button, Group, Stack, Text, Title } from '../ui/kit';
+import { Alert, Anchor, Button, Group, Stack } from '../ui/kit';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTitle } from '../ui';
 import { Logo } from '../ui/Logo';
@@ -212,15 +213,18 @@ function Flow({ route }: { route: string }) {
     );
   }
   if (view.phase === 'done' || view.phase === 'failed') {
-    const done = view.phase === 'done';
+    if (view.phase === 'done') {
+      return (
+        <Screen bare art="check" title={view.title} text={view.text}
+          actions={<Button component="a" href={home} size="sm">Sign In</Button>} />
+      );
+    }
+    const expired = /expired/i.test(view.text);
+    const lost = /^open sign-in/i.test(view.text);
     return (
-      <Stack gap="md">
-        <Title order={1} fz={24} fw={600} lts={-0.3}>{done ? view.title : 'Sign-in stopped'}</Title>
-        {done
-          ? <Text size="sm" c="dimmed">{view.text}</Text>
-          : <Alert color="red" variant="light" role="alert">{view.text}</Alert>}
-        <Button component="a" href={home} fullWidth>{done ? 'Sign in' : 'Start again'}</Button>
-      </Stack>
+      <Screen bare art={expired ? 'clock' : lost ? 'door' : 'alert'}
+        title={expired ? 'This page expired' : lost ? 'Start from the app' : 'Sign in failed'} text={expired ? 'Start again.' : view.text}
+        actions={<Button component="a" href={home} size="sm">{lost ? 'Go to sign in' : 'Try Again'}</Button>} />
     );
   }
   const changed = (id: string, v: string) => {

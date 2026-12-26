@@ -399,7 +399,6 @@ html[data-mode='dark'] :is(.net, .net-legend) {--space: #00fabe; --document: #59
   .table-stack tbody td:first-child::before {content: none;}
   .table-stack tbody td:last-child:not([data-label]) {justify-content: flex-end;}
 }
-.signin-form.onboarding {max-width: 640px;}
 .stat {display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left;}
 .stat-label {display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; line-height: 16px; color: var(--text-color-kumo-subtle);}
 .stat-line {display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px;}
@@ -787,3 +786,29 @@ button.org-card:focus-visible {outline: 2px solid var(--color-kumo-brand); outli
 
 /* Light mode text a step darker than Kumo's defaults, so muted text and warning badges meet AA contrast */
 html[data-mode='light'] { --text-color-kumo-subtle: #52525b; --text-color-kumo-warning: #92400e; --text-color-kumo-placeholder: #5f5f6b; }
+
+/* Whole-page messages on Kumo's Empty and Surface */
+.screen-page {min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--color-kumo-canvas);}
+.screen-top {display: flex; align-items: center; justify-content: space-between; padding: 20px 28px;}
+.screen-end {display: inline-flex; align-items: center; gap: 8px;}
+.screen-page {position: relative;}
+.screen-top {position: absolute; inset: 0 0 auto 0;}
+.screen-main {flex: 1; display: grid; place-items: center; padding: 72px 24px;}
+.screen-card {width: 100%; max-width: 480px;}
+.screen-card-wide {max-width: 560px;}
+.screen-card [data-kumo-component='Empty'], .screen-card > div {width: 100%;}
+.screen-contents {width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: left;}
+.screen-actions {display: flex !important; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: 100%;}
+.screen-form {display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 380px; margin-inline: auto; text-align: left;}
+@media (max-width: 480px) {.screen-top {padding: 16px;} .screen-main {padding: 64px 16px; place-items: center;}}
+.screen-card > div {background: transparent !important; border-color: transparent !important; box-shadow: none !important;}
+.screen-card p, .screen-card [class*='max-w'] {max-width: none !important; width: 100%; text-wrap: balance;}
+.screen-card {max-width: 560px;}
+.screen-card-wide {max-width: 600px;}
+.screen-card p {text-wrap: wrap;}
+@media (min-width: 420px) {.screen-card p {white-space: nowrap;}}
+.screen-card [class*='border-white'] {border-color: var(--color-kumo-hairline) !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; background: var(--color-kumo-recessed) !important; max-width: 100% !important; justify-content: space-between; gap: 20px; padding-inline: 14px 8px;}
+
+.screen-art-wrap {display: inline-flex;}
+.screen-art {display: block; width: 180px; height: 126px;}
+.screen-art-wrap {color: var(--color-kumo-brand);}
