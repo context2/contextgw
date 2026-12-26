@@ -181,3 +181,9 @@ def test_an_audit_record_names_the_callers_role(sctx):
     assert audit_lines(sctx)[-1]["role"] == "admin"
     sctx.search(DEV, {"query": "deploy"})
     assert audit_lines(sctx)[-1]["role"] is None
+
+
+def test_a_gateway_that_has_audited_nothing_has_no_log_yet_and_verifies(tmp_path):
+    from contextgw.guardrails.audit import verify
+
+    assert verify(str(tmp_path / "audit.jsonl")) == (0, None)

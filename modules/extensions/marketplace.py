@@ -44,7 +44,7 @@ _forgotten = [0]  # how often `forget` ran, so a listing that overlapped an inst
 
 
 def ensure_path() -> None:
-    """Make the folder modules install into exist and be searched by this process."""
+    """Make the folder modules install into exist and be searched by this process; run before each install."""
     if not (site.ENABLE_USER_SITE and os.environ.get("PYTHONUSERBASE")):  # the image installs modules for its user
         return
     folder = site.getusersitepackages()
@@ -66,10 +66,6 @@ def migrate_state() -> None:
             old.unlink() if STATE.exists() else old.replace(STATE)
     except OSError as e:
         log.warning("cannot move %s to %s: %s", old, STATE, type(e).__name__)
-
-
-ensure_path()
-migrate_state()
 
 
 def _norm(name: str) -> str:
@@ -422,7 +418,8 @@ def uninstall(cfg: Config, name: str) -> dict:
 
 def verify() -> dict[str, str]:
     """Block every installed module whose `requires_contextgw` this gateway does not meet, so its code never loads."""
-    for dist in importlib.metadata.distributions():
+    migrate_state()
+    for dist in importlib.metadata.distributions():  # the data folder is searched only when modules are installed there
         found = _norm(dist.metadata.get("Name") or "")
         if not found.startswith(PREFIX):
             continue

@@ -1,5 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """REST binding at /cx/v1: each route authenticates the caller and passes the request to `Context`."""
+import asyncio
+import time
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -7,6 +10,25 @@ from fastapi.responses import JSONResponse
 
 from contextgw.api.v1 import schemas as rq
 from contextgw.services.context import Context
+
+READY_TTL = 3.0  # seconds a readiness answer is reused: a database that goes down shows within this
+
+
+def reused(check: Callable[[], dict], ttl: float = READY_TTL) -> Callable[[], Awaitable[dict]]:
+    """`check` run in a thread at most once per `ttl`; callers that come while it runs share that one round."""
+    last: list = [0.0, None]
+    running: list = [None]
+
+    async def get() -> dict:
+        if last[1] is not None and time.monotonic() - last[0] < ttl:
+            return last[1]
+        task = running[0]
+        if task is None or task.done() or task.get_loop() is not asyncio.get_running_loop():
+            task = running[0] = asyncio.ensure_future(asyncio.to_thread(check))
+        body = await asyncio.shield(task)
+        last[:] = [time.monotonic(), body]
+        return body
+    return get
 
 
 def rest_router(ctx: Context, P) -> APIRouter:
@@ -127,11 +149,14 @@ def rest_router(ctx: Context, P) -> APIRouter:
         return ctx.health()
 
     @api.get("/health/live")
-    def live():
+    async def live():
         return {"status": "ok"}
 
-    @api.get("/health/ready", description="503 while PostgreSQL is unreachable")
-    def ready():
-        return JSONResponse(body := ctx.health(), 503 if "unavailable" in body["components"].values() else 200)
+    checked = reused(ctx.health)
+
+    @api.get("/health/ready", description="503 while PostgreSQL is unreachable; checked at most every few seconds")
+    async def ready():
+        body = await checked()
+        return JSONResponse(body, 503 if "unavailable" in body["components"].values() else 200)
 
     return api

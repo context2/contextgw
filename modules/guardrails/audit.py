@@ -91,6 +91,8 @@ def newest(path: str, block: int = 65536):
 def verify(path: str) -> tuple[int, int | None]:
     """How many lines chain correctly, and the first line number that does not (None when all do)."""
     previous, checked = None, 0
+    if not os.path.exists(path):  # nothing audited yet: the log is made by its first line
+        return 0, None
     with open(path) as f:
         for number, text in enumerate(f, 1):
             line = text.rstrip("\n")

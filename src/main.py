@@ -1,8 +1,11 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Command line: serve, reindex, eval, train, token, store checks and marketplace modules."""
 import json
+import logging
 import os
 import sys
+import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Annotated
 
@@ -20,17 +23,43 @@ state: dict[str, Config] = {}
 ConfigFile = Annotated[str | None, typer.Option("-c", "--config", envvar="GATEWAY_VALUES")]
 
 
+def running_for() -> float | None:
+    """Seconds since this process started, imports included (Linux only)."""
+    with suppress(OSError, ValueError, IndexError):
+        ticks = int(Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19])
+        return float(Path("/proc/uptime").read_text().split()[0]) - ticks / os.sysconf("SC_CLK_TCK")
+    return None
+
+
+def setup_logging() -> None:
+    """INFO and above from the gateway's own logger on stderr, timestamped, so every startup step shows in the logs."""
+    log = logging.getLogger("contextgw")
+    if not log.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        log.addHandler(handler)
+    log.setLevel(logging.INFO)
+
+
 # -c and GATEWAY_VALUES take a file or the YAML text itself; with neither, config.load reads ./values.yaml.
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, config_path: ConfigFile = None):  # none: ./values.yaml if present, else built-in defaults
+    serving = ctx.invoked_subcommand in (None, "serve")
+    if serving:  # other commands print only what they always printed
+        setup_logging()
+        if (seconds := running_for()) is not None:
+            logging.getLogger("contextgw").info("startup: process start to command line %.2fs", seconds)
     truststore.inject_into_ssl()  # every outbound TLS call trusts the OS certificate store, as company proxies need
     if ctx.invoked_subcommand == "conformance":  # checks a remote provider: no local configuration
         return
+    began = time.monotonic()
     try:
         cfg = state["cfg"] = config.load(config_path)
     except config.ConfigError as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(1) from None
+    if serving:
+        logging.getLogger("contextgw").info("startup: config load %.2fs", time.monotonic() - began)
     if cfg.jwks not in (None, "auto") and "://" not in cfg.jwks and not Path(cfg.jwks).exists():
         security.ensure_dev_keys(Path(cfg.jwks).parent)
     if ctx.invoked_subcommand is None:  # bare `cx` serves
@@ -45,11 +74,19 @@ def check():
 
 @app.command()
 def serve(host: str = os.environ.get("HOST", "0.0.0.0"), port: int = int(os.environ.get("PORT", 8080))):
-    """Run the REST + MCP server (the default)."""
+    """Run the REST + MCP server (the default). It listens at once and reports ready once the gateway is built."""
+    began = time.monotonic()
     import uvicorn
 
     from contextgw.gateway.main import build_app
-    uvicorn.run(build_app(state["cfg"]), host=host, port=port)
+    from contextgw.gateway.starting import Starting
+    logging.getLogger("contextgw").info("startup: imports %.2fs", time.monotonic() - began)
+    starting = Starting(lambda: build_app(state["cfg"]))
+    server = uvicorn.Server(uvicorn.Config(starting, host=host, port=port))
+    starting.on_failure = lambda: setattr(server, "should_exit", True)  # a gateway that cannot start exits non-zero
+    server.run()
+    if starting.failed or not server.started:
+        raise typer.Exit(1)
 
 
 def opened(embed: bool = True):

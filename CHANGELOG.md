@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The gateway starts listening at once. `/cx/v1/health/live` answers right away, and `/cx/v1/health/ready` reports not ready (503, `"status": "starting"`) until the gateway is built and its stores are open. Until then, other requests get 503 with `Retry-After`.
+- The two search models load side by side after the gateway starts listening. One that cannot load leaves keyword search, or results without reranking, and the gateway still starts.
+- Each startup step is logged with how long it took: process start, imports, configuration, module check, models, store, build and lifespan. A slow start shows where its time went.
+- The default embedding model, reranker and token encoding ship inside the image, so starting reads none of them from the data folder. Other models are still downloaded into the data folder.
+- Readiness checks are reused for 3 seconds, and concurrent probes share one round of checks. A database that goes down shows within that time.
+- The data folder is searched for installed modules only when it holds some, and the audit log file is created by its first line instead of at every start.
+- When stopped, the gateway finishes the requests in flight first (up to 25 seconds), then the bundled services stop. If any bundled process exits on its own, the container stops so it is restarted.
+
 ## [0.20.0] - 2026-12-25
 
 ### Changed

@@ -8,6 +8,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
+from concurrent.futures import Future
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from functools import lru_cache, wraps
@@ -47,7 +48,7 @@ from contextgw.services import memory
 from contextgw.services.dependencies import Dependencies
 from contextgw.services.ingest.pipeline import Pipeline
 from contextgw.services.intelligence import Intelligence
-from contextgw.services.retrieval.models import auto, optional
+from contextgw.services.retrieval.models import auto, load_reranker, optional
 from contextgw.services.retrieval.tables import Tables
 from contextgw.tenancy.service import Tenancy
 
@@ -189,7 +190,8 @@ LOCKED_GUARDRAILS = {"secrets-redaction"}  # no space may turn these off
 
 
 class Context:
-    def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None):
+    def __init__(self, cfg: Config, store: BaseStore, embedder: Embedder | None = None,
+                 reranker: Future | None = None):  # a reranker already loading, e.g. beside the embedder
         self.cfg = cfg
         self.store = store
         self.embedder = embedder
@@ -200,7 +202,7 @@ class Context:
         self.guardrails: list[Guardrail] = [plugins.load("guardrail", g) for g in cfg.guardrails]
         self._space_chains: dict[str, tuple[str, list[Guardrail]]] = {}
         self.tokens = optional("tokenizer", auto("tokenizer", cfg.tokenizer))
-        self.reranker: Reranker | None = optional("reranker", auto("reranker", cfg.reranker), soft=cfg.console_enabled)
+        self.reranker: Reranker | None = reranker.result() if reranker else load_reranker(cfg)
         self.rewriter = plugins.load("rewriter", cfg.rewriter, cfg=cfg)
         self.memory = plugins.load("memory", cfg.memory, cfg=cfg)
         self.memories = Memories(self)
@@ -219,8 +221,7 @@ class Context:
         self.components: dict[str, Callable[[], str]] = {**getattr(store, "components", {})}  # parts' states
         self.dependencies: Dependencies | None = None  # timed checks of each service, when the console runs
         self.modes = ["keyword", "vector", "hybrid"] if embedder else ["keyword"]
-        Path(cfg.audit).parent.mkdir(parents=True, exist_ok=True)
-        Path(cfg.audit).touch()
+        Path(cfg.audit).parent.mkdir(parents=True, exist_ok=True)  # the log itself is made by its first line
 
     # Authorisation
 

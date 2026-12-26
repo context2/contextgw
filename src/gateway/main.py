@@ -2,7 +2,9 @@
 """Gateway entrypoint: one `Context` behind REST (/cx/v1), MCP (/mcp), A2A (/a2a) and the chat passthrough."""
 import asyncio
 import logging
-from contextlib import asynccontextmanager, suppress
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager, contextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -18,22 +20,37 @@ from contextgw.extensions import metrics
 from contextgw.gateway.routes import gateway_router
 from contextgw.providers import keys, retention
 from contextgw.services.context import Context
-from contextgw.services.retrieval.models import load_embedder
+from contextgw.services.retrieval.models import load_embedder, load_reranker
 
 log = logging.getLogger("contextgw")
 
 
+@contextmanager
+def phase(name: str):
+    """Log how long one startup step took, so a slow start shows where its time went."""
+    began = time.monotonic()
+    yield
+    log.info("startup: %s %.2fs", name, time.monotonic() - began)
+
+
 def build_app(cfg: Config) -> FastAPI:
-    from contextgw.extensions import marketplace
-    if marketplace.verify():  # installed modules this version of contextgw does not fit are never loaded
-        marketplace.heal(cfg)  # so update them to versions that fit, before anything loads them
+    with phase("module check"):
+        from contextgw.extensions import marketplace
+        if marketplace.verify():  # installed modules this version of contextgw does not fit are never loaded
+            marketplace.heal(cfg)  # so update them to versions that fit, before anything loads them
     if cfg.console_enabled:  # settings saved in the console replace the starting ones, before anything is built
-        from contextgw.extensions import console
-        console.preload(cfg)
-    embedder = load_embedder(cfg)
-    # with the console, a new vector size rebuilds the collection, then re-embedding refills it
-    store = open_store(cfg, embedder and embedder.dimensions, replace_mismatch=cfg.console_enabled)
-    ctx = Context(cfg, store, embedder)
+        with phase("console settings"):
+            from contextgw.extensions import console
+            console.preload(cfg)
+    # both models load at once; one that fails to load leaves keyword search, or no reranking, never a failed start
+    with ThreadPoolExecutor(1, thread_name_prefix="model") as models, phase("models"):
+        reranker = models.submit(load_reranker, cfg, soft=True)
+        embedder = load_embedder(cfg, soft=True)
+        reranker.result()
+    with phase("store"):  # with the console, a new vector size rebuilds the collection, then re-embedding refills it
+        store = open_store(cfg, embedder and embedder.dimensions, replace_mismatch=cfg.console_enabled)
+    with phase("context"):
+        ctx = Context(cfg, store, embedder, reranker)
     if cfg.jwks and "://" not in cfg.jwks and Path(cfg.jwks).exists():  # the signing key's age shows in health
         ctx.components["signing key"] = lambda: keys.state(Path(cfg.jwks).parent)
     telemetry.setup(cfg.otlp_endpoint)
@@ -121,5 +138,6 @@ def build_app(cfg: Config) -> FastAPI:
     app.mount("/", at_root(root) if at_root else root)
     telemetry.propagate(app)  # W3C Trace Context: spans join the caller's trace
     if cfg.startup_sync == "wait" or not (cfg.sync_interval > 0 or cfg.console_enabled):
-        ctx.pipeline.sync()  # after the console has applied its spaces, so removed ones are not indexed again
+        with phase("startup sync"):
+            ctx.pipeline.sync()  # after the console has applied its spaces, so removed ones are not indexed again
     return app

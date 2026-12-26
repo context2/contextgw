@@ -31,6 +31,8 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY modules ./modules
 RUN pip install --no-cache-dir ".[onnx,documents,tiktoken,nats,metrics]"
+# Default models and token encoding ship in the image (60 MB, pinned, checksummed); others still go to /data/cache
+RUN --mount=type=bind,source=scripts/bake_models.py,target=/tmp/bake_models.py python /tmp/bake_models.py /opt/models
 # Nothing here builds packages, so setuptools goes, and so does pip's bundled SBOM, which scanners read as an installed setuptools 70.3.0
 RUN pip uninstall -y setuptools pkg_resources 2>/dev/null; find /usr/local/lib -name 'bom.cdx.json' -delete
 COPY --from=modules /marketplace /usr/local/share/contextgw/marketplace
@@ -46,7 +48,8 @@ RUN useradd --uid 10001 --user-group --no-create-home --home-dir /tmp contextgw 
 ENV DATA_DIR=/data \
     HOME=/tmp \
     HF_HOME=/data/cache/huggingface \
-    TIKTOKEN_CACHE_DIR=/data/cache/tiktoken \
+    MODELS_HUB_CACHE=/opt/models/huggingface \
+    TIKTOKEN_CACHE_DIR=/tmp/tiktoken \
     PYTHONUSERBASE=/data/python \
     PIP_USER=1 \
     PIP_NO_CACHE_DIR=1 \

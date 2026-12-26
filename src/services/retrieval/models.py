@@ -3,6 +3,7 @@
 
 import importlib.util
 import logging
+import time
 
 from contextgw.core import plugins
 from contextgw.core.config import Config
@@ -100,12 +101,26 @@ def optional(kind: str, spec, soft: bool = False, **kwargs):
         return plugins.load(kind, fallback, **kwargs) if fallback else None
 
 
-def load_embedder(cfg: Config) -> Embedder | None:
+def _timed(kind: str, load):
+    began = time.monotonic()
+    loaded = load()
+    log.info("startup: %s %s in %.2fs", kind, "loaded" if loaded else "not loaded", time.monotonic() - began)
+    return loaded
+
+
+def load_embedder(cfg: Config, soft: bool | None = None) -> Embedder | None:
     """`auto`: the default ONNX model when the `onnx` module is installed, else keyword-only search."""
     spec = auto_embedder() if cfg.embedder == "auto" else cfg.embedder
     if spec is None and cfg.embedder == "auto":
         log.info("embedder auto: the onnx module is not installed; using keyword search")
-    return optional("embedder", spec, soft=cfg.console_enabled, cfg=cfg)  # API-backed embedders read llm.upstream
+    soft = cfg.console_enabled if soft is None else soft  # soft: a model that fails to load means keyword search
+    return _timed("embedder", lambda: optional("embedder", spec, soft=soft, cfg=cfg))  # API embedders read llm.upstream
+
+
+def load_reranker(cfg: Config, soft: bool | None = None):
+    """`auto`: the default ONNX cross-encoder when the `onnx` module is installed, else no reranking."""
+    soft = cfg.console_enabled if soft is None else soft  # soft: a model that fails to load means no reranking
+    return _timed("reranker", lambda: optional("reranker", auto("reranker", cfg.reranker), soft=soft))
 
 
 class CharTokenizer:

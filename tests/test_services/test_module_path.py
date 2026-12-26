@@ -55,3 +55,17 @@ def test_the_record_of_installed_modules_is_written_into_a_new_folder(monkeypatc
     monkeypatch.setattr(marketplace, "STATE", tmp_path / "data" / "python" / "modules.json")
     marketplace._save({"github": {"version": "0.1.0", "lock": []}})
     assert marketplace.state()["github"]["version"] == "0.1.0"
+
+
+def test_importing_the_marketplace_touches_no_folder(fresh_volume, monkeypatch):
+    monkeypatch.setattr(marketplace, "STATE", marketplace.STATE)  # put back after the reload reads the new user base
+    importlib.reload(marketplace)  # what starting the gateway runs
+    assert not fresh_volume.exists() and site.getusersitepackages() not in sys.path
+
+
+def test_the_old_record_is_moved_when_modules_are_verified(monkeypatch, tmp_path):
+    monkeypatch.setattr(marketplace, "STATE", tmp_path / "modules.json")
+    monkeypatch.setattr(marketplace.plugins, "BLOCKED", {})
+    (tmp_path / "cx-modules.json").write_text('{"github": {"version": "0.1.0", "lock": []}}')
+    marketplace.verify()
+    assert marketplace.state()["github"]["version"] == "0.1.0" and not (tmp_path / "cx-modules.json").exists()

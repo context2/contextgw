@@ -1,6 +1,8 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Small int8 ONNX models on the CPU (`onnx` extra): an embedder and a cross-encoder reranker, with no PyTorch."""
 import math
+import os
+from contextlib import suppress
 from pathlib import Path
 
 from contextgw.core.model import Chunk
@@ -10,7 +12,18 @@ BATCH = 32
 # Commits the defaults are pinned to, so an upstream change can never silently alter vectors or scores.
 REVISIONS = {"Xenova/bge-small-en-v1.5": "ea104dacec62c0de699686887e3f920caeb4f3e3",
              "Xenova/ms-marco-MiniLM-L-6-v2": "a09144355adeed5f58c8ed011d209bf8ee5a1fec"}
+BAKED = os.environ.get("MODELS_HUB_CACHE")  # the image's own hub cache, read before the one in the data folder
 BGE_QUERY = "Represent this sentence for searching relevant passages: "  # bge's instruction for short queries
+
+
+def _download(model: str, file: str, revision: str | None) -> str:
+    """One file of a model: from the models shipped in the image when it is there, else from the hub cache."""
+    from huggingface_hub import hf_hub_download
+
+    if BAKED and revision:
+        with suppress(Exception):  # not shipped in the image: the hub cache in the data folder has or fetches it
+            return hf_hub_download(model, file, revision=revision, cache_dir=BAKED, local_files_only=True)
+    return hf_hub_download(model, file, revision=revision)
 
 
 def _files(model: str, file: str, revision: str | None) -> tuple[str, str]:
@@ -18,10 +31,8 @@ def _files(model: str, file: str, revision: str | None) -> tuple[str, str]:
     folder = Path(model)
     if folder.is_dir():
         return str(folder / file), str(folder / "tokenizer.json")
-    from huggingface_hub import hf_hub_download
-
     revision = revision or REVISIONS.get(model)
-    return hf_hub_download(model, file, revision=revision), hf_hub_download(model, "tokenizer.json", revision=revision)
+    return _download(model, file, revision), _download(model, "tokenizer.json", revision)
 
 
 class _Onnx:

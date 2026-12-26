@@ -78,3 +78,22 @@ def test_dropped_vectors_are_embedded_again_even_for_the_same_model(monkeypatch)
         pipeline = type("P", (), {"changed": lambda self: embedded.append("changed")})()
     console_models.reembed(Ctx())
     assert embedded == ["changed"]  # ran through every space, though the recorded model is the same
+
+
+def test_at_startup_models_that_cannot_load_leave_keyword_search(cfg, caplog):
+    from concurrent.futures import Future
+    from dataclasses import replace
+
+    from contextgw.db.crud import open_store
+    from contextgw.services.context import Context
+
+    caplog.set_level("INFO", logger="contextgw")
+    nowhere = {"type": "onnx", "model": "/nowhere"}
+    broken = replace(cfg, embedder=nowhere, reranker=nowhere)
+    embedder = models.load_embedder(broken, soft=True)
+    reranker: Future = Future()
+    reranker.set_result(models.load_reranker(broken, soft=True))
+    ctx = Context(broken, open_store(broken), embedder, reranker)
+    assert embedder is None and ctx.reranker is None and ctx.modes == ["keyword"]
+    assert "starting with keyword search only" in caplog.text and "starting with no reranking" in caplog.text
+    assert "startup: embedder not loaded" in caplog.text
