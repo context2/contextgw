@@ -115,7 +115,7 @@ def foreign(conn, metadata: sa.MetaData) -> None:
             have = {c["name"] for c in inspector.get_columns(table.name)} if inspector.has_table(table.name) else None
         if have is not None and not {c.name for c in table.columns} <= have:
             raise ValueError(f"the database already has a table named {table.name} that is not the gateway's: give "
-                             "the gateway a schema of its own, with ?options=-csearch_path%3Dcontextgw in DB_DSN")
+                             "the gateway a schema of its own, with ?options=-csearch_path%3Dcontextgw in DSN")
 
 
 def engine(dsn: str) -> sa.Engine:

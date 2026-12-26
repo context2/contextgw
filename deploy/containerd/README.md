@@ -59,7 +59,7 @@ sudo crictl info | jq '.status.conditions[] | select(.type == "RuntimeReady")'
 
 | Secret | Value |
 |---|---|
-| `DB_DSN` | PostgreSQL connection string, for a database with the pgvector extension |
+| `DSN` | PostgreSQL connection string, for a database with the pgvector extension |
 | `GOOGLE_CHAT_WEBHOOK` | A Google Chat webhook URL that receives the OpenObserve sign-in, optional |
 
 `/data` lives in the container and is lost when the image is updated, so mount a volume on it.

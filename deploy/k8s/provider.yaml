@@ -4,7 +4,7 @@ metadata:
   name: contextgw
 type: Opaque
 stringData:
-  DB_DSN: postgresql://contextgw:change-me@postgres.example.com:5432/contextgw
+  DSN: postgresql://contextgw:change-me@postgres.example.com:5432/contextgw
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

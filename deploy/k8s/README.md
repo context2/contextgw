@@ -9,7 +9,7 @@ NATS (events) and Open Policy Agent, the last three on `127.0.0.1` only.
 
 | Needs | How |
 |---|---|
-| PostgreSQL with the pgvector extension | `DB_DSN` in the `cx` Secret |
+| PostgreSQL with the pgvector extension | `DSN` in the `cx` Secret |
 | Files | PVC `data` on `/data`: uploads, the audit log, console settings, installed modules, model caches |
 
 The root filesystem is read-only; the gateway writes only to `/data` and `/tmp`.
@@ -20,7 +20,7 @@ Edit the Secret in `provider.yaml`, or create it yourself and delete it from the
 
 ```bash
 kubectl -n contextgw create secret generic contextgw \
-  --from-literal=DB_DSN=postgresql://contextgw:***@postgres:5432/contextgw
+  --from-literal=DSN=postgresql://contextgw:***@postgres:5432/contextgw
 ```
 
 ```bash

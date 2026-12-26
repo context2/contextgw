@@ -14,7 +14,7 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
       + 'read filters on. Keyword search uses tsvector, and semantic search uses a pgvector HNSW index, filtered by '
       + 'access before scoring, so hidden documents never affect ranking. Vectors are written in the same transaction.',
     bestFor: 'Every deployment: it is the system of record, so gateway replicas can share it.',
-    setup: 'storage:\n  dsn: env:DB_DSN  # the database needs the pgvector extension',
+    setup: 'storage:\n  dsn: env:DSN  # the database needs the pgvector extension',
   },
 
   'connector/files': {

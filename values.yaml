@@ -22,8 +22,8 @@
 #       max_orgs: 3  # organizations a person may create in their tenant; a plan's orgs limit never changes it
 #       plan: {id: free, name: Basic, limits: {spaces: 1}}  # each new organization's starter plan; left out, Basic
 
-storage:  # DB_DSN takes precedence over dsn
-  dsn: env:DB_DSN  # PostgreSQL with the pgvector extension: content, grants, versions, keyword search and the vectors
+storage:  # DSN takes precedence over dsn
+  dsn: env:DSN  # PostgreSQL with the pgvector extension: content, grants, versions, keyword search and the vectors
   audit: .cx/audit.jsonl  # one JSON record per line
   audit_retention_days: 7  # remove audit lines older than this; 0 keeps them
   retention_interval_hours: 24  # between sweeps of old audit lines and memories past memory_ttl_days

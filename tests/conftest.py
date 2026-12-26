@@ -33,7 +33,7 @@ SECURITY = Principal("sec-assistant", None, ("group:engineering", "group:securit
 OUTSIDER = Principal("random-bot")
 
 
-DSN = os.environ.get("DB_DSN", "postgresql://contextgw:contextgw@localhost:5432/contextgw")
+DSN = os.environ.get("DSN", "postgresql://contextgw:contextgw@localhost:5432/contextgw")
 
 
 def reachable(url: str, default_port: int) -> bool:
@@ -58,7 +58,7 @@ def services_up():
 def pg_dsn():
     """A throwaway schema on the PostgreSQL the tests are pointed at, for what needs PostgreSQL but no vectors."""
     if not reachable(DSN, 5432):
-        pytest.skip("needs PostgreSQL: set DB_DSN")
+        pytest.skip("needs PostgreSQL: set DSN")
     name = f"contextgw_tokens_{uuid4().hex[:12]}"
     admin = engine(DSN)
     with admin.begin() as conn:
@@ -81,7 +81,7 @@ def in_memory(services_up):
 def needs_services(in_memory):
     """For tests about PostgreSQL itself: they skip on the in-process store."""
     if in_memory:
-        pytest.skip("needs PostgreSQL with pgvector: run `make test-local`, or start it and set DB_DSN")
+        pytest.skip("needs PostgreSQL with pgvector: run `make test-local`, or start it and set DSN")
 
 
 @pytest.fixture

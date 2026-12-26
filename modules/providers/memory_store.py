@@ -7,7 +7,7 @@ from contextgw.core.model import Chunk
 from contextgw.db.models import BaseStore, Scope, bm25, index_text, terms
 from contextgw.extensions import telemetry
 
-STORES: dict[str, "MemoryStore"] = {}  # one per DB_DSN of the form memory://name, so every Context on it shares rows
+STORES: dict[str, "MemoryStore"] = {}  # one per DSN of the form memory://name, so every Context on it shares rows
 
 
 def memory_store(dsn: str) -> "MemoryStore":

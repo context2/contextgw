@@ -41,7 +41,7 @@ jobs:
         image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
         ports: ["6379:6379"]
     env:
-      DB_DSN: postgresql://contextgw:contextgw@localhost:5432/contextgw
+      DSN: postgresql://contextgw:contextgw@localhost:5432/contextgw
       NATS_URL: nats://localhost:4222
       VALKEY_URL: valkey://localhost:6379
     steps:
@@ -97,7 +97,7 @@ jobs:
           docker run --rm --entrypoint sh contextgw:local -c 'valkey-server --version && nats-server --version && opa version && otelcol --version'
           docker run --rm -e OTLP_ENDPOINT=http://collector.example:4318 --entrypoint otelcol contextgw:local validate --config /etc/contextgw/otel/collector.yaml
           set +e; timeout 120 docker run --rm contextgw:local > log 2>&1; code=$?; set -e
-          cat log; test "$code" = 1 && grep -q "set DB_DSN" log
+          cat log; test "$code" = 1 && grep -q "set DSN" log
 
   gateways:
     needs: test

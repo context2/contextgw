@@ -10,7 +10,7 @@
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
-  -e DB_DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
+  -e DSN='postgresql://contextgw:***@pg.example.com:5432/contextgw?sslmode=require' \
   -v contextgw-data:/data \
   ghcr.io/context2/cxt2/gateway:latest
 ```
@@ -28,7 +28,7 @@ To use your own `values.yaml`, mount it over the image's file:
 
 ```bash
 docker run -d --name contextgw -p 8080:8080 \
-  -e DB_DSN=... \
+  -e DSN=... \
   -v "$PWD/values.yaml:/app/values.yaml:ro" \
   ghcr.io/context2/cxt2/gateway:latest
 ```

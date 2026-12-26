@@ -206,7 +206,7 @@ def test_health_reports_the_database(store, needs_services):
 
 
 def test_the_store_needs_a_database(cfg, needs_services):
-    with pytest.raises(ValueError, match="set DB_DSN"):
+    with pytest.raises(ValueError, match="set DSN"):
         open_store(replace(cfg, dsn=None))
 
 

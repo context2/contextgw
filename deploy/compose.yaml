@@ -1,4 +1,4 @@
-# Context Gateway in one image; set DB_DSN (PostgreSQL with pgvector), or run a local database with: docker compose --profile local up.
+# Context Gateway in one image; set DSN (PostgreSQL with pgvector), or run a local database with: docker compose --profile local up.
 name: contextgw
 
 services:
@@ -8,7 +8,7 @@ services:
     ports: ["8080:8080"]
     volumes: ["data:/data"]
     environment:
-      DB_DSN: ${DB_DSN:-postgresql://contextgw:contextgw@postgres:5432/contextgw}
+      DSN: ${DSN:-postgresql://contextgw:contextgw@postgres:5432/contextgw}
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
     depends_on:
       postgres: { condition: service_healthy, required: false }

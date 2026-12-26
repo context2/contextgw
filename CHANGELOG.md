@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.24.0] - 2026-12-26
 
+### Changed
+
+- The database address is read from `DSN`, not `DB_DSN`. Rename it in your environment, Secret or compose file.
+
 ### Removed
 
 - The Cloudflare R2 connector, and keeping `/data` in a bucket (`BLOB_URL`, `BLOB_ACCESS_KEY`, `BLOB_SECRET_KEY`, `BLOB_REGION`). Mount a volume on `/data`; the `s3` connector is unchanged.
