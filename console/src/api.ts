@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { consoleHref, parsePath, routeHref, useOrgSource } from './ui/context';
+import { consoleHref, parsePath, routeHref, setOrgSource } from './ui/context';
 import { onTopic, useLive as useLiveTopics } from './live';
 import { type Topic, topicsFor } from './liveCore';
 
@@ -447,7 +447,7 @@ export async function makeDefault(org: string, name: string) {
   }
 }
 
-useOrgSource(() => (session.saas() ? chosenOrg.get() ?? session.claims().org ?? null : null));
+setOrgSource(() => (session.saas() ? chosenOrg.get() ?? session.claims().org ?? null : null));
 
 const TRIED = 'contextgw.console.org.tried';
 

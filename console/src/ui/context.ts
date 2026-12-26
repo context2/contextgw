@@ -13,7 +13,7 @@ const named = document.querySelector<HTMLMetaElement>('meta[name="console-base"]
 export const BASE = (named.startsWith('/') ? named : '/').replace(/\/$/, '');
 export const consoleHref = (path = '') => `${BASE}/${path}`;
 let orgSource: () => string | null = () => null;
-export const useOrgSource = (read: () => string | null) => { orgSource = read; };
+export const setOrgSource = (read: () => string | null) => { orgSource = read; };
 export const currentOrgSlug = () => orgSource();
 
 const IDLESS = new Set(['models', 'intelligence', 'account', 'limits', 'skill-security']);
