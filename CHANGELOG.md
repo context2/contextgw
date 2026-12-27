@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- New access tokens are `cx_` followed by 32 letters and digits, with no dashes or underscores, so a double click selects the whole token. Existing tokens keep working.
+
 ## [0.26.0] - 2026-12-27
 
 ### Added

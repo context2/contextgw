@@ -4,6 +4,7 @@
 import hashlib
 import json
 import secrets
+import string
 import time
 import urllib.parse
 import uuid
@@ -25,6 +26,7 @@ from contextgw.providers.tokens import revoke as revoke_token
 
 ALGORITHMS = ["RS256", "RS384", "RS512", "ES256", "ES384", "PS256"]  # asymmetric only: no `none`, no HMAC confusion
 PREFIX = "cx_"  # tokens issued here; anything else is a JWT from an identity provider
+ALPHABET = string.ascii_letters + string.digits  # letters and digits only: a double click selects a whole token
 PERSON_KINDS = ("session", "personal")  # tokens issued to a person, never to an agent
 USED_EVERY = 60  # seconds between writes of a token's last use
 GRANT_PREFIXES = ("group:", "role:")  # token claims may only name groups and roles, never agents, users or owners
@@ -291,7 +293,7 @@ def issue(directory: str | Path, sub: str, *, groups: list[str] = (), act: str |
     """A new token and its id: `cx_` and 32 random characters, of which only the hash is kept; `signed` makes a JWT."""
     ensure_dev_keys(directory)
     now = int(time.time())
-    token = PREFIX + secrets.token_urlsafe(24)
+    token = PREFIX + "".join(secrets.choice(ALPHABET) for _ in range(32))
     claims = {"sub": sub, "aud": aud, "iss": iss, "iat": now, "exp": now + ttl, "groups": list(groups),
               "jti": uuid.uuid4().hex}
     if act:
