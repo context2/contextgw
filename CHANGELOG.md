@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-27
+
 ### Added
 - A Profiles page under Configure: write the instructions an agent is greeted with, preview them as an AGENTS.md, and choose the agents, skills and spaces a profile covers.
 
