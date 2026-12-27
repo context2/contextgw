@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-27
+
+### Added
+- Request Limits is its own page for an organization on a plan, with a Usage tab that shows requests, searches, tokens and intelligence calls over the last 24 hours, 7 days or 30 days.
+- Usage is counted per hour as well as per day.
+
 ### Changed
 - The Basic plan holds 10 skills.
-- A plan can turn on a skill intelligence feature while its intelligence is off, so skill suggestions, health checks and descriptions work on every plan and only the security review needs Ultimate.
-- Request Limits and Usage show under Guardrails for an organization's admins.
+- A plan can turn on a skill intelligence feature while its intelligence is off, so skill suggestions, health checks and descriptions work on every plan and only skill review needs Ultimate.
+- Request Limits and Usage are visible to an organization's admins.
+- Dialogs open in the middle of the screen.
+- The organizations list no longer shows each handle under the name.
+- The invitation banner icon lines up with its text.
 
 ## [0.25.0] - 2026-12-27
 

@@ -41,7 +41,12 @@ export default function Limits() {
   if (view.error) return <Page title="Request Limits" tabs={tabs}><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
   if (!view.data) return <Page title="Request Limits" tabs={tabs}><Loading /></Page>;
   if (!view.data.enabled) {
-    return <Page title="Request Limits"><EmptyBlock art="limits" title="Not available" description="Request limits apply to organizations on a plan." /></Page>;
+    return (
+      <Page title="Request Limits">
+        {/* copy-ok: limits come with a plan, there is nothing to do here */}
+        <EmptyBlock art="limits" title="Not available" description="Request limits apply to organizations on a plan." />
+      </Page>
+    );
   }
   return <LimitsPage data={view.data} usage={usage.data} tabs={tabs} tab={tab} onSaved={view.reload} />;
 }
