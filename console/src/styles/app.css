@@ -812,3 +812,7 @@ html[data-mode='light'] { --text-color-kumo-subtle: #52525b; --text-color-kumo-w
 .screen-art-wrap {display: inline-flex;}
 .screen-art {display: block; width: 180px; height: 126px;}
 .screen-art-wrap {color: var(--color-kumo-brand);}
+
+.invite-banner > div {align-items: center;}
+.invite-banner > div > span:first-child {height: auto;}
+:root {--contextgw-chart-1: 47 85 255; --contextgw-chart-2: 47 183 232; --contextgw-chart-3: 95 242 176; --contextgw-chart-4: 168 139 250; --contextgw-chart-5: 148 163 184;}

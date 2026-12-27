@@ -1,5 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """An organization's plan and how much of it is used: for anyone who works in it, only their own organization."""
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter
 
 from contextgw.api.v1 import schemas as rq
@@ -21,6 +23,21 @@ LIMITS = (  # limit, label, what it counts, what happens at it
 )
 
 
+MONTH_COUNTS = ("requests", "searches", "context_tokens", "intelligence_calls")  # what the month's chart shows
+
+
+def month_of(ctx: Context, org: str) -> dict:
+    """This calendar month so far, day by day, with each count's total."""
+    today = datetime.now(UTC).date()
+    first = today.replace(day=1)
+    held = {r["day"]: r["counts"] for r in ctx.tenancy.meter.rows(since=first.isoformat(), org=org)}
+    days = []
+    for i in range((today - first).days + 1):
+        day = (first + timedelta(days=i)).isoformat()
+        days.append({"day": day, **{k: int(held.get(day, {}).get(k, 0)) for k in MONTH_COUNTS}})
+    return {"since": first.isoformat(), "days": days, "totals": {k: sum(d[k] for d in days) for k in MONTH_COUNTS}}
+
+
 def usage(ctx: Context, p, org: str) -> dict:
     from contextgw.tenancy.control import gauges  # imported late: it needs the API schemas
 
@@ -39,7 +56,7 @@ def usage(ctx: Context, p, org: str) -> dict:
     owner = table(ctx.cfg, "users").get(owner_uid) if owner_uid else None
     connectors = features.get("connectors", "*")
     return {"plan": TENANCY_PLANS.get(plan.get("id", ""), plan.get("name") or "Standard"), "stats": stats,
-            "memory": features.get("memory", True), "intelligence": bool(features.get("intelligence", True)),
+            "month": month_of(ctx, org), "memory": features.get("memory", True), "intelligence": bool(features.get("intelligence", True)),
             "connectors": "*" if connectors == "*" else sorted(connectors),
             "owner": bool(owner_uid) and members.uid_of(ctx, p) == owner_uid,
             "owner_name": (owner or {}).get("name") or (owner or {}).get("email")}

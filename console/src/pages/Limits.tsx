@@ -9,10 +9,12 @@ import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, noti
 import { Loading } from '../ui/Loading';
 import { PageTabs, TabPanel, type TabItem, useTab } from '../ui/PageTabs';
 import { LimitBadge } from '../ui/Stat';
+import { StackedBars } from '../ui/charts';
 import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgGuardrails, overCeiling } from './guardrails/org';
 
 interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string }
-interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null }
+interface Month { since: string; days: ({ day: string } & Record<'requests' | 'searches' | 'context_tokens' | 'intelligence_calls', number>)[]; totals: Record<'requests' | 'searches' | 'context_tokens' | 'intelligence_calls', number> }
+interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null; month?: Month }
 type Draft = { limits: Record<LimitKey, number | null>; agents: [string, AgentLimit][] };
 
 const payloadOf = (d: Draft) => JSON.stringify({ limits: d.limits, agents: Object.fromEntries(d.agents.filter(([name]) => name)) });
@@ -123,9 +125,12 @@ export function LimitsPage({ data, usage, tabs, tab, onSaved }: {
           </Section>
         )}
         {tab === 'usage' && usage && (
-          <Section title="Usage Today" description="Use so far against each limit.">
-            <UsageRows usage={usage} data={data} />
-          </Section>
+          <>
+            <Section title="Usage Today" description="Use so far against each limit.">
+              <UsageRows usage={usage} data={data} />
+            </Section>
+            {usage.month && <MonthUsage month={usage.month} />}
+          </>
         )}
       </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
@@ -139,6 +144,32 @@ function Upgrade({ usage }: { usage?: Usage }) {
   if (usage.owner && url) return <Button component="a" href={url} variant="default" rightSection={<ExternalLink size={14} />}>Upgrade plan</Button>;
   if (usage.owner) return null;
   return <Text size="sm" c="dimmed">Ask {usage.owner_name ?? 'the owner'} to upgrade.</Text>;
+}
+
+const MONTH_ROWS: { key: keyof Month['totals']; label: string; unit: string }[] = [
+  { key: 'requests', label: 'Requests', unit: 'requests' },
+  { key: 'searches', label: 'Searches', unit: 'searches' },
+  { key: 'context_tokens', label: 'Tokens', unit: 'tokens' },
+  { key: 'intelligence_calls', label: 'Intelligence calls', unit: 'calls' },
+];
+
+// The month so far: each total, then requests day by day
+function MonthUsage({ month }: { month: Month }) {
+  const name = new Date(`${month.since}T00:00:00`).toLocaleString(undefined, { month: 'long', year: 'numeric' });
+  const rows = MONTH_ROWS.filter((r) => r.key !== 'intelligence_calls' || month.totals.intelligence_calls > 0);
+  const buckets = month.days.map((d) => ({ label: new Date(`${d.day}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), tick: String(Number(d.day.slice(8))), values: [d.requests] }));
+  return (
+    <Section title="This Month" description={`${name} so far.`}>
+      <SettingGroup>
+        {rows.map((r) => (
+          <SettingRow key={r.key} title={r.label} controlWidth="minmax(160px, 240px)">
+            <Text size="sm" className="tabular">{month.totals[r.key].toLocaleString()} {r.unit}</Text>
+          </SettingRow>
+        ))}
+      </SettingGroup>
+      <StackedBars title="Requests each day this month" unit="Requests" buckets={buckets} series={[{ name: 'Requests', color: '--contextgw-chart-1' }]} height={200} />
+    </Section>
+  );
 }
 
 // Today's use against the limit in force, for the limits that are counted, as rows of figures
