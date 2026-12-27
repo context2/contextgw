@@ -275,6 +275,9 @@ def build_mcp(ctx: Context) -> FastMCP:
     if ctx.cfg.skills_enabled:  # the skills registry: tools, skill:// resources and a prompt
         from contextgw.extensions.skills import mcp_tools as skill_tools
         skill_tools(tool, call, mcp, ctx)
+    if ctx.cfg.skills_enabled:  # the profile an organization gives this agent: its instructions and its skills
+        from contextgw.extensions.profiles import mcp_tools as profile_tools
+        profile_tools(tool, call, mcp, ctx)
     if ctx.cfg.console_enabled:  # creating spaces and connecting sources, as the console does
         from contextgw.extensions.console_spaces import mcp_tools
         mcp_tools(tool, call, hosted=ctx.tenancy.tenants or ctx.tenancy.managed)

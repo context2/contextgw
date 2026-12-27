@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Agent profiles: the instructions, skills and spaces an organization gives one kind of agent. An agent calls `get_profile` over MCP, or reads `profile://<name>/AGENTS.md`, and the profile is also in the greeting it gets on connect. A profile that lists skills keeps its agents to them. Admins manage profiles at `/cx/v1/admin/console/profiles`.
+
 ## [0.27.0] - 2026-12-27
 
 ### Changed

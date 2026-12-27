@@ -184,6 +184,13 @@ def readable_skills(ctx: Context, p: Principal) -> list[dict]:
     return [s for s in of(ctx).skills(_org(ctx, p)) if s["state"] == "active" and may_read(ctx, p, s)]
 
 
+def offered(ctx: Context, p: Principal) -> list[dict]:
+    """The skills an agent is offered over MCP: those it may load, kept to its profile's list when it has one."""
+    from contextgw.extensions import profiles
+    limit = profiles.allowed_skills(ctx, p)
+    return [s for s in readable_skills(ctx, p) if limit is None or s["name"] in limit]
+
+
 def _find(ctx: Context, p: Principal, name: str, write: bool = False, deleted: bool = False) -> dict:
     """The skill, or not found: a skill the caller may not read is never revealed."""
     skill = of(ctx).skill(_org(ctx, p), name)
@@ -716,6 +723,8 @@ def _record(ctx: Context, p: Principal, op: str, org: str, name: str, version: i
 def _served(ctx: Context, p: Principal, name: str, version: int | None) -> tuple[dict, dict]:
     """A skill the caller may load and one of its versions that may be served; quarantined ones never are."""
     skill = _find(ctx, p, name)
+    if name not in {s["name"] for s in offered(ctx, p)}:
+        raise ContextgwError("not_found", f"No skill named {name} you may load.")
     n = version or skill.get("latest")
     if n is None:
         raise ContextgwError("forbidden", BLOCKED)
@@ -731,7 +740,7 @@ def _served(ctx: Context, p: Principal, name: str, version: int | None) -> tuple
 
 @operation(Loading, audit=False)
 def skills_list(ctx: Context, p, req: Loading) -> dict:
-    found = readable_skills(ctx, p)
+    found = offered(ctx, p)
     if req.index:
         files = []
         for s in found:
@@ -748,7 +757,7 @@ def skills_list(ctx: Context, p, req: Loading) -> dict:
 
 @operation(Query_, audit=False)
 def skills_search(ctx: Context, p, req: Query_) -> dict:
-    allowed = {s["name"]: s for s in readable_skills(ctx, p) if s.get("latest")}
+    allowed = {s["name"]: s for s in offered(ctx, p) if s.get("latest")}
     if not allowed:
         return {"skills": []}
     vector = ctx._embed(req.query, query=True)  # the reserved space is the organization's own; grants apply below
@@ -820,8 +829,10 @@ def skill_resources(ctx: Context, p: Principal, req: dict) -> dict:
 
 def purge_org(ctx: Context, org_id: str) -> int:
     """An organization is deleted: its skills, their files and their search entries go."""
+    from contextgw.extensions import profiles
     with ctx.pipeline.lock:
         ctx.store.drop(f"_skills:{org_id}")
+    profiles.purge_org(ctx, org_id)
     return of(ctx).purge_org(org_id)
 
 
