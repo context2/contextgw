@@ -70,7 +70,7 @@ async def test_any_other_agent_gets_the_default_profile(server_url, auth):
 
 async def test_the_greeting_carries_the_profile(server_url, auth):
     async with mcp(server_url, auth("reader-bot")) as c:
-        text = c.initialize_result.instructions
+        text = c.instructions
     assert "Your profile is support" in text and "Be brief." in text
 
 
