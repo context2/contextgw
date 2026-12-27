@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-27
+
 ### Changed
+- Tables fill their width in even columns.
+- A skill's findings are one table: severity, the finding with its reason and line, the location and an Accept button.
+- A skill's version is a small chip beside its name, and the open file in the file list is a plain highlighted row.
 - After sign-in, a page whose address has an unusual query still opens: the page is kept and only the query is dropped, instead of landing on the home page. Addresses that leave the console are still refused.
 - New access tokens are `cx_` followed by 32 letters and digits, with no dashes or underscores, so a double click selects the whole token. Existing tokens keep working.
 
