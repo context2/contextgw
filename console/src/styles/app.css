@@ -544,7 +544,8 @@ html[data-mode='dark'] [data-kind='info'] {--tone: 120, 160, 255;}
 .skill-file {display: flex; justify-content: flex-start; width: 100%; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px; border: 0; border-radius: var(--radius-control);
   background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: 13px;}
 .skill-file:hover, .skill-file:focus-visible {background: var(--btn-hover);}
-.skill-file[aria-current='true'] {background: var(--btn-hover); box-shadow: inset 2px 0 0 var(--color-kumo-brand);}
+.skill-file[aria-current='true'] {background: var(--btn-hover); color: var(--color-kumo-default);}
+.skill-file[aria-current='true'] > .mono {font-weight: 600;}
 .skill-file > .mono {min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 .skill-file.dir {color: var(--app-muted);}
 .skill-flag {display: inline-flex; color: var(--app-muted);}
@@ -632,6 +633,7 @@ body {background-color: var(--color-kumo-canvas);}
   .detail-cols {grid-template-columns: minmax(0, 1fr);}
   .detail-cols > .detail-side {position: static;}
 }
+.text-chip {font-size: 0.8125rem; line-height: 1.25; font-weight: 500; letter-spacing: 0;}
 .detail-title {display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; overflow-wrap: anywhere;}
 .held-alert {margin: -8px 0 0;}
 .list-box.grid-card > .toolbar.toolbar-sub {align-items: flex-start; background: var(--inset-bg);}
