@@ -124,7 +124,7 @@ function demoMonth() {
     const d = new Date(now.getFullYear(), now.getMonth(), i + 1);
     const requests = 300 + ((i * 97) % 340) + (d.getDay() % 6 === 0 ? -220 : 0);
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
-    return { day, requests, searches: Math.round(requests * 0.4), context_tokens: requests * 180, intelligence_calls: 0 };
+    return { day, requests, searches: Math.round(requests * 0.4), context_tokens: requests * 180, intelligence_calls: Math.round(requests * 0.05) };
   });
   const sum = (k: 'requests' | 'searches' | 'context_tokens' | 'intelligence_calls') => days.reduce((a, d) => a + d[k], 0);
   return { since: days[0].day, days, totals: { requests: sum('requests'), searches: sum('searches'), context_tokens: sum('context_tokens'), intelligence_calls: sum('intelligence_calls') } };
@@ -473,7 +473,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     known: [{ id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera' }, { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair' }, { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka' }] })],
   ['PUT', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (b) => ({ space_id: b.space_id, person: b.person, role: b.role })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)$/, (_, m) => spaceDetail(decodeURIComponent(m[1]))],
-  ['GET', /^\/admin\/console\/usage$/, () => ({ month: demoMonth(), plan: 'Standard', memory: true, intelligence: false, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
+  ['GET', /^\/admin\/console\/usage$/, () => ({ month: demoMonth(), plan: 'Standard', memory: true, intelligence: true, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
     { key: 'spaces', label: 'Spaces', used: 4, limit: 5, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
     { key: 'documents', label: 'Documents', used: 164, limit: 200, at_limit: 'New documents are refused until you upgrade.', daily: false },
     { key: 'tokens', label: 'Access tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },

@@ -14,7 +14,7 @@ import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgG
 
 interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string }
 interface Month { since: string; days: ({ day: string } & Record<'requests' | 'searches' | 'context_tokens' | 'intelligence_calls', number>)[]; totals: Record<'requests' | 'searches' | 'context_tokens' | 'intelligence_calls', number> }
-interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null; month?: Month }
+interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null; intelligence?: boolean; month?: Month }
 type Draft = { limits: Record<LimitKey, number | null>; agents: [string, AgentLimit][] };
 
 const payloadOf = (d: Draft) => JSON.stringify({ limits: d.limits, agents: Object.fromEntries(d.agents.filter(([name]) => name)) });
@@ -129,7 +129,7 @@ export function LimitsPage({ data, usage, tabs, tab, onSaved }: {
             <Section title="Usage Today" description="Use so far against each limit.">
               <UsageRows usage={usage} data={data} />
             </Section>
-            {usage.month && <MonthUsage month={usage.month} />}
+            {usage.month && <MonthUsage month={usage.month} intelligence={!!usage.intelligence} />}
           </>
         )}
       </TabPanel>
@@ -154,9 +154,9 @@ const MONTH_ROWS: { key: keyof Month['totals']; label: string; unit: string }[] 
 ];
 
 // The month so far: each total, then requests day by day
-function MonthUsage({ month }: { month: Month }) {
+function MonthUsage({ month, intelligence }: { month: Month; intelligence: boolean }) {
   const name = new Date(`${month.since}T00:00:00`).toLocaleString(undefined, { month: 'long', year: 'numeric' });
-  const rows = MONTH_ROWS.filter((r) => r.key !== 'intelligence_calls' || month.totals.intelligence_calls > 0);
+  const rows = MONTH_ROWS.filter((r) => r.key !== 'intelligence_calls' || intelligence);
   const buckets = month.days.map((d) => ({ label: new Date(`${d.day}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), tick: String(Number(d.day.slice(8))), values: [d.requests] }));
   return (
     <Section title="This Month" description={`${name} so far.`}>
