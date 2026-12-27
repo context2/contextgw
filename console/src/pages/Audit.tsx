@@ -82,8 +82,8 @@ export default function Audit({ id }: { id?: string }) {
   const columns: Column<AuditRecord>[] = [
     { key: 'open', title: <span className="sr-only">Open</span>,
       render: (r) => <RowCaret rowKey={r.request_id} name={`${r.op} by ${r.agent}`} open={open.has(r.request_id)} onToggle={() => toggle(r)} /> },
-    { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
-    { key: 'status', title: 'Status', render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
+    { key: 'when', title: 'Time', sortable: true, width: 210, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.ts)}</span> },
+    { key: 'status', title: 'Status', width: 130, render: (r) => <StatusBadge upper tone={OUTCOME_TONE[status(r)]}>{status(r)}</StatusBadge> },
     { key: 'agent', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><NameAvatar kind="agent" name={r.agent} size={22} /><Text size="sm">{r.agent}{r.user && <Text span c="dimmed" size="sm"> for {r.user}</Text>}</Text></Group> },
     { key: 'op', title: 'Operation', render: (r) => <span className="mono">{r.op}</span> },
     {

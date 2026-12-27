@@ -312,7 +312,7 @@ export function DataTable<T>({ columns: cols, rows, rowKey, onRowClick, listing,
   return (
     <Surface data-table className="min-w-0 overflow-hidden rounded-xl">
       <div className="overflow-x-auto" tabIndex={0}>
-        <Table layout="auto" aria-label={label}>
+        <Table layout="fixed" aria-label={label} style={{ minWidth: cols.reduce((n, c) => n + (controlWidth(c) ?? (typeof c.width === 'number' ? c.width : 140)), 0) }}>
           <Table.Header>
             <Table.Row>
               {cols.map((c) => {

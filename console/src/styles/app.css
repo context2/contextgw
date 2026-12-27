@@ -525,14 +525,11 @@ html[data-mode='dark'] [data-kind='info'] {--tone: 120, 160, 255;}
 @keyframes toast-timer { to { width: 1px; } }
 .skill-md {max-width: 78ch;}
 .skill-md .code {margin: 0 0 12px;}
-.finding {display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--app-border);}
-.finding:first-child {border-top: 0;}
-.finding pre {margin: 0; padding: 6px 10px; border-radius: var(--radius-control); background: var(--inset-bg); font-size: 12px;
+.finding-code {display: block; margin: 2px 0 0; padding: 6px 10px; border-radius: var(--radius-control); background: var(--inset-bg); font-size: 12px;
   font-family: var(--mono); overflow: auto; white-space: pre-wrap; word-break: break-word;}
 .skill-table {overflow-x: auto; margin: 0 0 12px;}
 .skill-table table {border-collapse: collapse; font-size: 13px;}
 .skill-table th, .skill-table td {padding: 6px 12px; border: 1px solid var(--app-border); text-align: left;}
-.finding-head {margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--app-title);}
 .skill-files {display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 20px; align-items: start;}
 .skill-select {display: none;}
 @media (max-width: 720px) {
