@@ -158,14 +158,22 @@ def unseal(cfg: Config, value: str | None) -> dict | None:
 
 
 def safe_next(target: str | None, prefix: str = "/console") -> str:
-    """Only a path inside the console (under prefix, "" at the root): never another site."""
+    """Only a path inside the console (under prefix, "" at the root): never another site.
+
+    A page whose query is not plain still opens: the page is kept and the query dropped.
+    """
     home = f"{prefix}/"
+
+    def inside(candidate: str) -> bool:
+        where = candidate.split("?", 1)[0]  # `//` and `..` in a path leave the console; in a query they are only text
+        return (bool(paths(prefix).fullmatch(candidate)) and "//" not in where and ".." not in where
+                and (bool(prefix) or not reserved(where)))
+
     target = target or home
-    if not paths(prefix).fullmatch(target) or "//" in target or ".." in target:
-        return home
-    if not prefix and reserved(target):
-        return home
-    return target
+    if inside(target):
+        return target
+    page = target.split("?", 1)[0]
+    return page if page != target and inside(page) else home
 
 
 def roles_of(claims: dict):

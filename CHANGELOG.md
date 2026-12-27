@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- After sign-in, a page whose address has an unusual query still opens: the page is kept and only the query is dropped, instead of landing on the home page. Addresses that leave the console are still refused.
 - New access tokens are `cx_` followed by 32 letters and digits, with no dashes or underscores, so a double click selects the whole token. Existing tokens keep working.
 
 ## [0.26.0] - 2026-12-27

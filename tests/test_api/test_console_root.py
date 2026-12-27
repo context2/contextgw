@@ -113,6 +113,9 @@ def test_next_at_the_root_is_a_console_page_and_never_another_site():
     for bad in ("//evil.example", "/a/../b", "https://evil.example/", "evil", "/\\evil", "/cx/v1/admin/status",
                 "/.well-known/jwks.json", "/mcp"):
         assert sso.safe_next(bad, "") == "/", bad
+    assert sso.safe_next("/spaces/new?back=https://docs.example/a") == "/spaces/new?back=https://docs.example/a"
+    assert sso.safe_next("/spaces/new?q=a b") == "/spaces/new"  # a query that is not plain is dropped, the page is kept
+    assert sso.safe_next("//evil.example?x=1", "") == "/" and sso.safe_next("/a/../b?x=1", "") == "/"
     assert sso.safe_next("/page") == "/console/"  # under /console only its own pages
     assert sso.safe_next("/console/page") == "/console/page"
 
