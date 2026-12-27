@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Skills on hosted plans: a plan with them off is refused in plain words, Basic, Standard and Ultimate are on, caps and gauges apply."""
+"""Skills on hosted plans: a plan with them off is refused in plain words, every plan is on, caps and gauges apply."""
 import pytest
 
 from contextgw.core.model import ContextgwError, Org, Principal
