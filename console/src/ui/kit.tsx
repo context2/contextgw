@@ -433,7 +433,7 @@ export function Modal({ opened, onClose, title, children, size: s = 'md', withCl
   fullScreen: _f, centered: _c, radius: _r, overlayProps: _ov, trapFocus: _t, returnFocus: _rf }: P) {
   return (
     <KumoDialog.Root open={!!opened} onOpenChange={(o: boolean) => { if (!o) onClose?.(); }}>
-      <KumoDialog size={DIALOG[s] ?? 'base'}>
+      <KumoDialog size={DIALOG[s] ?? 'base'} className="!top-1/2 -translate-y-1/2 sm:!top-1/2">
         {(title || withCloseButton) && (
           <div className="flex items-start justify-between gap-4 px-6 pt-5">
             <KumoDialog.Title render={<div className="text-lg font-semibold text-kumo-strong" />}>{title}</KumoDialog.Title>
