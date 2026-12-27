@@ -38,7 +38,7 @@ function Standalone({ id }: { id?: string }) {
 function ForOrganization({ id }: { id?: string }) {
   const view = useApi<OrgGuardrails>(ORG_PATH);
   const usage = useApi<Usage>('/admin/console/usage');
-  const hasLimits = !!view.data?.enabled && session.can('org:limits');
+  const hasLimits = !!view.data?.enabled && session.can('guardrails:view');
   const list = hasLimits ? [...BASE_TABS, ...LIMIT_TABS, ...(usage.data?.stats.length ? [USAGE_TAB] : [])] : BASE_TABS;
   const initial = CHAIN_IDS.includes(id ?? '') ? 'chain' : id === 'limits' ? 'limits' : 'overview';
   const [tab, setTab] = useTab(list, initial);

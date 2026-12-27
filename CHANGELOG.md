@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The Basic plan holds 10 skills.
+- A plan can turn on a skill intelligence feature while its intelligence is off, so skill suggestions, health checks and descriptions work on every plan and only the security review needs Ultimate.
+- Request Limits and Usage show under Guardrails for an organization's admins.
 
 ## [0.25.0] - 2026-12-27
 

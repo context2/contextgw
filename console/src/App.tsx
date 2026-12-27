@@ -53,7 +53,7 @@ const PAGES: {
   { id: 'search', label: 'Playground', page: SearchPage, group: 'test', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'configure', needs: 'guardrails:view' },
   { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
-  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'org:limits', hidden: true },
+  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'guardrails:view', hidden: true },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
