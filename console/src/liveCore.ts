@@ -1,12 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Live updates without the browser: which topics a call depends on, the event-stream parser, backoff and the debounced hub.
 
-export type Topic = 'spaces' | 'documents' | 'sync' | 'agents' | 'tokens' | 'orgs' | 'members' | 'invites' | 'groups' | 'jobs'
+export type Topic = 'spaces' | 'documents' | 'sync' | 'agents' | 'tokens' | 'orgs' | 'members' | 'invites' | 'groups' | 'profiles' | 'jobs'
   | 'modules' | 'usage' | 'plan' | 'guardrails' | 'settings' | 'users' | 'skills' | '*';
 
 const SPACES: Topic[] = ['spaces', 'documents', 'sync'];
 // Whatever a write can be: the audit log lists every one
-const ANY_WRITE: Topic[] = ['usage', 'spaces', 'documents', 'agents', 'tokens', 'orgs', 'members', 'invites', 'groups', 'guardrails', 'settings', 'users', 'skills'];
+const ANY_WRITE: Topic[] = ['usage', 'spaces', 'documents', 'agents', 'tokens', 'orgs', 'members', 'invites', 'groups', 'profiles', 'guardrails', 'settings', 'users', 'skills'];
 
 // The first match wins, so the narrower paths come first; a path that matches none never refetches by itself
 const ROUTES: [RegExp, Topic[]][] = [
@@ -21,6 +21,7 @@ const ROUTES: [RegExp, Topic[]][] = [
   [/^\/admin\/console\/usage\b/, ['usage', 'plan']],
   [/^\/admin\/console\/invites\b/, ['invites', 'members']],
   [/^\/admin\/console\/groups\b/, ['groups']],
+  [/^\/admin\/console\/profiles\b/, ['profiles']],
   [/^\/admin\/console\/(agents|tokens)\b/, ['agents', 'tokens', 'usage']],
   [/^\/admin\/console\/modules\b/, ['jobs', 'modules']],
   [/^\/admin\/console\/guardrails\b/, ['guardrails', 'modules']],

@@ -2,7 +2,7 @@
 // The sidebar's and the menus' icons: Phosphor regular, one per page, as Kumo draws its icons.
 import type { Icon } from '@phosphor-icons/react';
 import {
-  BrainIcon, BuildingsIcon, ChartLineUpIcon, ClipboardTextIcon, CpuIcon, DatabaseIcon, GaugeIcon, LightningIcon, MagnifyingGlassIcon,
+  BrainIcon, BuildingsIcon, ChartLineUpIcon, ClipboardTextIcon, CpuIcon, DatabaseIcon, GaugeIcon, IdentificationCardIcon, LightningIcon, MagnifyingGlassIcon,
   PlugsConnectedIcon, PulseIcon, RobotIcon, ShieldCheckIcon, ShieldWarningIcon, SlidersHorizontalIcon, SquaresFourIcon, StorefrontIcon,
   TreeStructureIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon,
 } from '@phosphor-icons/react';
@@ -13,7 +13,7 @@ const ART: Record<string, Icon> = {
   search: MagnifyingGlassIcon, guardrails: ShieldCheckIcon, 'skill-security': ShieldWarningIcon, limits: GaugeIcon, access: UserCircleIcon,
   audit: ClipboardTextIcon, traces: PulseIcon, quality: ChartLineUpIcon, marketplace: StorefrontIcon, models: CpuIcon, account: UserCircleIcon,
   users: UsersIcon, groups: UsersThreeIcon, orgs: BuildingsIcon, mine: UserIcon, memories: BrainIcon, intelligence: BrainIcon,
-  runtime: SlidersHorizontalIcon,
+  runtime: SlidersHorizontalIcon, profiles: IdentificationCardIcon,
 };
 
 export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {

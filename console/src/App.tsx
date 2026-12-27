@@ -15,6 +15,7 @@ import { Toaster } from './ui/Toaster';
 const Access = lazy(() => import('./pages/Access'));
 const Agents = lazy(() => import('./pages/Agents'));
 const Groups = lazy(() => import('./pages/Groups'));
+const Profiles = lazy(() => import('./pages/Profiles'));
 const Audit = lazy(() => import('./pages/Audit'));
 const Connect = lazy(() => import('./pages/Connect'));
 const GraphPage = lazy(() => import('./pages/Graph'));
@@ -52,6 +53,7 @@ const PAGES: {
   { id: 'connect', label: 'Connect', page: Connect, group: 'agents', needs: 'tokens:issue' },
   { id: 'search', label: 'Playground', page: SearchPage, group: 'test', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'configure', needs: 'guardrails:view' },
+  { id: 'profiles', label: 'Profiles', page: Profiles, group: 'configure', needs: 'guardrails:view' },
   { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
   { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'guardrails:view' },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },

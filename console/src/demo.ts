@@ -485,6 +485,16 @@ const ROUTES: [string, RegExp, Handler][] = [
     { key: 'searches_per_day', label: 'Searches today', used: 172, limit: 200, at_limit: 'Searches are refused until tomorrow or upgrade.', daily: true },
     { key: 'requests_per_minute', label: 'Requests per minute', used: 20, limit: 30, at_limit: 'Calls slow down for the rest of the minute.', daily: false },
     { key: 'context_tokens_per_day', label: 'Tokens today', used: 41200, limit: 50000, at_limit: 'Answers stop until tomorrow or an upgrade.', daily: true }] })],
+  ['GET', /^\/admin\/console\/profiles$/, () => ({ profiles: PROFILES })],
+  ['GET', /^\/admin\/console\/profiles\/([^/]+)$/, (_, m) => PROFILES.find((p) => p.name === decodeURIComponent(m[1])) ?? PROFILES[0]],
+  ['PUT', /^\/admin\/console\/profiles\/([^/]+)$/, (b, m) => {
+    const name = decodeURIComponent(m[1]);
+    const row = { ...(b as object), name, version: (PROFILES.find((p) => p.name === name)?.version ?? 0) + 1, updated_at: Math.floor(Date.now() / 1000), updated_by: 'admin' } as (typeof PROFILES)[number];
+    const at = PROFILES.findIndex((p) => p.name === name);
+    if (at < 0) PROFILES.push(row); else PROFILES[at] = row;
+    return row;
+  }],
+  ['DELETE', /^\/admin\/console\/profiles\/([^/]+)$/, (_, m) => { const at = PROFILES.findIndex((p) => p.name === decodeURIComponent(m[1])); if (at >= 0) PROFILES.splice(at, 1); return { deleted: true }; }],
   ['GET', /^\/admin\/console\/groups$/, () => ({ limit: 50, groups: GROUPS })],
   ['GET', /^\/admin\/console\/groups\/choices$/, () => ({ tenant: !!demoTenant(), groups: GROUPS.map((g) => g.name), people: ['alice@example.com', 'bob@example.com'],
     users: [{ subject: 'ada@example.com', email: 'ada@example.com', name: 'Ada Lovelace' }, { subject: 'grace@example.com', email: 'grace@example.com', name: 'Grace Hopper' }, { subject: 'alan@example.com', email: 'alan@example.com', name: 'Alan Turing' }, { subject: 'linus@example.com', email: 'linus@example.com', name: 'Linus Perera' }, { subject: 'margaret@example.com', email: 'margaret@example.com', name: 'Margaret Hamilton' }, { subject: 'alice@example.com', email: 'alice@example.com', name: 'Alice Perera' }, { subject: 'bob@example.com', email: 'bob@example.com', name: 'Bob Silva' }],
@@ -579,6 +589,10 @@ const ROUTES: [string, RegExp, Handler][] = [
   }],
 ];
 
+const PROFILES = [
+  { name: 'default', description: 'For every agent without a profile', instructions: '# Company assistant\n\nAnswer from the knowledge base and say when you are unsure.', skills: [] as string[], spaces: [] as string[], agents: [] as string[], version: 1, updated_at: 1798000000, updated_by: 'admin' },
+  { name: 'support-agent', description: 'Answers customers from the support space', instructions: '# Support agent\n\nBe brief and kind. Ask before changing anything.', skills: ['release-notes'], spaces: ['support'], agents: ['support-bot'], version: 3, updated_at: 1798100000, updated_by: 'admin' },
+];
 const GROUPS = [
   { name: 'engineering', description: 'Builds and runs the platform', users: ['alice@example.com'], agents: ['dev-assistant'], members: 2, spaces: ['engineering'] },
   { name: 'oncall', description: '', users: ['bob@example.com'], agents: [], members: 1, spaces: [] },
