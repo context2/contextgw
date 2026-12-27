@@ -158,10 +158,7 @@ def unseal(cfg: Config, value: str | None) -> dict | None:
 
 
 def safe_next(target: str | None, prefix: str = "/console") -> str:
-    """Only a path inside the console (under prefix, "" at the root): never another site.
-
-    A page whose query is not plain still opens: the page is kept and the query dropped.
-    """
+    """Only a path inside the console (under prefix, "" at the root): never another site. A bad query is dropped."""
     home = f"{prefix}/"
 
     def inside(candidate: str) -> bool:
