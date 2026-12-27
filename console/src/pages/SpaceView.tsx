@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Badge, Button, Group, Select, Skeleton, Stack, Text, Tooltip,
+  ActionIcon, Alert, Badge, Button, Group, Select, Stack, Text, Tooltip,
 } from '../ui/kit';
 import {
   Braces, Camera, Copy, ExternalLink, Pencil, Plus, RefreshCw, RotateCcw, Trash, Upload,
@@ -11,6 +11,7 @@ import { api, type SourceConfig, type SpaceDetail, useApi, useLive, session } fr
 import {
   type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, Grants, ListShell, Page,
   Section, TimeAgo, notify, useGo, useListing,
+  TabCount,
 } from '../ui';
 import { ConfigDrawer } from '../ui/Entity';
 import { DetailsCard, OverflowMenu } from '../ui/DetailParts';
@@ -25,6 +26,10 @@ import { Loading } from '../ui/Loading';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 
 type Doc = SpaceDetail['documents'][number];
+
+/** The connectors the Connectors tab lists: the ones set up in the console and the ones the original setup brought. */
+const connectorCount = (space: SpaceDetail) =>
+  space.editable_sources.filter((s) => s.type !== 'upload').length + space.inherited_sources.length;
 
 export default function SpaceView({ id, tab: opened }: { id: string; tab?: string }) {
   const view = useApi<SpaceDetail>(`/admin/console/spaces/${encodeURIComponent(id)}`);
@@ -50,15 +55,14 @@ export default function SpaceView({ id, tab: opened }: { id: string; tab?: strin
   const status = !space ? null : (space.last_sync?.failed_connectors?.length ?? 0) > missing
     ? <StatusBadge tone="danger">Last sync failed</StatusBadge> : missing ? <StatusBadge tone="warning">{session.saas() ? 'Not available yet' : 'Needs a module'}</StatusBadge> : space.pinned ? <StatusBadge tone="warning">Pinned</StatusBadge>
       : syncing ? <StatusBadge tone="neutral">Syncing</StatusBadge> : <StatusBadge tone="success">Healthy</StatusBadge>;
-  const count = (n?: number) => (n !== undefined ? `${n}` : !view.error && <Skeleton component="span" display="inline-block" height={10} width={16} ml={6} />);
 
   const name = space?.name ?? (view.error ? id : '');
   const tabs: TabItem[] = [
-    { value: 'documents', label: <>Documents<Text span c="dimmed" size="xs">{count(space?.documents.length)}</Text></> },
+    { value: 'documents', label: <>Documents<TabCount n={space?.documents.length} /></> },
     { value: 'files', label: 'Files' },
-    { value: 'sources', label: <>Connectors<Text span c="dimmed" size="xs">{count(space?.sources.filter((s) => s.type !== 'upload').length)}</Text></> },
-    { value: 'guardrails', label: <>Guardrails<Text span c="dimmed" size="xs">{space ? space.guardrails?.length ? `${space.guardrails.length}` : '' : count()}</Text></> },
-    { value: 'versions', label: <>Versions<Text span c="dimmed" size="xs">{count(space?.versions.length)}</Text></> },
+    { value: 'sources', label: <>Connectors<TabCount n={space && connectorCount(space)} /></> },
+    { value: 'guardrails', label: <>Guardrails<TabCount n={space?.guardrails?.length || undefined} /></> },
+    { value: 'versions', label: <>Versions<TabCount n={space?.versions.length} /></> },
     { value: 'people', label: 'People' },
     { value: 'access', label: 'Access' },
   ];

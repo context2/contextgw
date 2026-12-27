@@ -2,7 +2,7 @@
 import { ActionIcon, Anchor, Button, Group, Skeleton, Stack, Text, Tooltip } from '../ui/kit';
 import { Pin, PinOff, Trash } from '../icons';
 import { api, session, useApi, useLive } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, notify, relativeTime, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Meta, Page, Section, Summary, TabCount, notify, relativeTime, useGo, useListing } from '../ui';
 import { StatRow } from '../ui/Stat';
 import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { RowMenu } from '../ui/RowMenu';
@@ -112,7 +112,7 @@ function AgentView({ id }: { id: string }) {
   const tabs: TabItem[] = [
     { value: 'overview', label: 'Overview' }, { value: 'access', label: 'Permissions and Access' },
     { value: 'discovery', label: 'Auto Discovery' },
-    { value: 'memories', label: <>Memories<Text span c="dimmed" size="xs">{agent ? ` ${total}` : ''}</Text></> },
+    { value: 'memories', label: <>Memories<TabCount n={agent ? total : undefined} /></> },
   ];
   const [tab, setTab] = useTab(tabs);
   return (

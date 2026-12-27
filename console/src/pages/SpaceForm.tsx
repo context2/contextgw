@@ -490,7 +490,6 @@ export function AddSource(props: { open: boolean; onClose: () => void; onAdd: (s
                 error={(bad && 'Use env:NAME') || (badNumber && 'A number')} onChange={(e) => setDraft({ ...draft, [f.key]: e.currentTarget.value })} />
             );
           })}
-          {testing && <Skeleton height={40} />}
           {test && (test.ok ? (
             <Alert color="blue" variant="light" title={test.documents.length ? `Connected. The first ${test.documents.length} documents:` : 'Connected, with no documents yet'}>
               {test.documents.map((d) => (

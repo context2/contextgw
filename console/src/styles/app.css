@@ -195,6 +195,10 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .app-header button[data-sidebar] svg, .app-header > button svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
 /* Expanded, the icons sit on the same vertical line as the collapsed rail's and the header button */
 .app-nav[data-state='expanded'] [data-sidebar='menu'] svg { transform: translateX(-6px); }
+/* The icons keep their place while the sidebar's width animates: the padding and shifts inside it change at once, not by sliding */
+.app-nav * { transition: none !important; }
+/* A tab's count sits apart from its name */
+.tab-count { margin-left: 6px; font-size: 0.75rem; color: var(--text-color-kumo-subtle); font-variant-numeric: tabular-nums; }
 /* Page tabs: no hover or selected fill, the underline alone marks the open tab */
 .page-tabs [role='tab'], .page-tabs [role='tab']:hover, .page-tabs [role='tab'][data-active], .page-tabs [role='tab'][aria-selected='true'] { background: transparent !important; box-shadow: none; }
 

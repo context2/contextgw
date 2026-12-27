@@ -7,6 +7,7 @@ import { api, type Modules as View, useApi } from '../api';
 import { PLUGIN_INFO, type PluginInfo } from './pluginInfo';
 import {
   CodeBlock, type Column, DataTable, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing,
+  TabCount,
 } from '../ui';
 import { IdChip } from '../ui/IdChip';
 import { ModuleName } from '../ui/MarketRow';
@@ -113,8 +114,8 @@ export default function Marketplace({ id }: { id?: string }) {
   const tabs = (
     <Tabs value={showing} onChange={(v) => (v === 'modules' ? go('marketplace', 'modules') : go('marketplace'))}>
       <Tabs.List>
-        <Tabs.Tab value="plugins">Plugins<Text span c="dimmed" size="xs">{view.data ? `${plugins.length}` : ''}</Text></Tabs.Tab>
-        <Tabs.Tab value="modules">Modules<Text span c="dimmed" size="xs">{view.data ? `${view.data.extras.length}` : ''}</Text></Tabs.Tab>
+        <Tabs.Tab value="plugins">Plugins<TabCount n={view.data ? plugins.length : undefined} /></Tabs.Tab>
+        <Tabs.Tab value="modules">Modules<TabCount n={view.data ? view.data.extras.length : undefined} /></Tabs.Tab>
       </Tabs.List>
     </Tabs>
   );

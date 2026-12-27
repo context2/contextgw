@@ -277,6 +277,11 @@ export function useListing<T>(items: T[], options: {
 }
 export type Listing<T> = ReturnType<typeof useListing<T>>;
 
+/** A tab's count, set apart from its name; nothing while the count is unknown. */
+export function TabCount({ n }: { n?: number | string }) {
+  return n === undefined || n === '' ? null : <span className="tab-count">{n}</span>;
+}
+
 export interface Column<T> {
   key: string; title: ReactNode; render: (row: T) => ReactNode; sortable?: boolean; width?: number | string;
 }

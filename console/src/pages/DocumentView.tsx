@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Card, Group, Spoiler, Text, Tooltip } from '../u
 import { Download, ExternalLink, Trash } from '../icons';
 import { Fragment, type ReactNode, useState } from 'react';
 import { api, download, type DocumentDetail, useApi } from '../api';
-import { Confirm, type ConfirmState, CopyButton, ErrorBlock, Grants, Page, TimeAgo, notify, useGo } from '../ui';
+import { Confirm, type ConfirmState, CopyButton, ErrorBlock, Grants, Page, TabCount, TimeAgo, notify, useGo } from '../ui';
 import { routeHref } from '../ui/context';
 import { EntityHeader } from '../ui/Entity';
 import { IdChip } from '../ui/IdChip';
@@ -19,7 +19,7 @@ export default function DocumentView({ space, document }: { space: string; docum
   const d = view.data;
   const tabs: TabItem[] = [
     { value: 'content', label: 'Content' },
-    { value: 'chunks', label: <>Passages<Text span c="dimmed" size="xs">{d ? ` ${d.chunks.length}` : ''}</Text></> },
+    { value: 'chunks', label: <>Passages<TabCount n={d?.chunks.length} /></> },
   ];
   const [tab, setTab] = useTab(tabs);
 
