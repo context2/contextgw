@@ -93,12 +93,13 @@ TENANCY_PLANS_BEFORE = {"free": "Free", "basic": "Basic", "pro": "Pro"}  # their
 TENANCY_STARTER = {  # a new organization's plan when identity.sso.tenants names none, until a control plane sets one
     "id": "free", "name": "Basic",
     "limits": {"spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
-               "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
-    "features": {"intelligence": False, "memory": True, "skills": False, "connectors": ["files"]}}
+               "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0,
+               "skills": 10, "skill_bytes": 50_000_000},
+    "features": {"intelligence": False, "memory": True, "skills": True, "connectors": ["files"]}}
 TENANCY_FEATURES = {"intelligence": ("intelligence_",), "memory": ("remember", "recall", "forget"),
                     "skills": ("skills_", "console_skills_")}  # -> operations
-TENANCY_FEATURE_REFUSALS = {"skills": "Skills are on the Standard plan and above."}  # plain words per feature
-TENANCY_FEATURE_DEFAULTS = {"skills": ("basic", "pro")}  # plan ids with the feature on when a plan predates it
+TENANCY_FEATURE_REFUSALS = {"skills": "Skills are not on this plan."}  # plain words per feature
+TENANCY_FEATURE_DEFAULTS = {"skills": ("free", "basic", "pro")}  # plan ids with the feature on when a plan predates it
 TENANCY_COUNTERS = {  # usage counter -> the operations that add one to it; every call also counts as a request
     "searches": ("search", "augment", "ask_table", "query_table"),
     "reads": ("fetch_document", "get_related", "graph", "list_tables", "list_spaces", "recall", "skills_"),

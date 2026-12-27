@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Skills on hosted plans: Basic is refused in plain words, Standard and Ultimate are on, caps and gauges apply."""
+"""Skills on hosted plans: a plan with them off is refused in plain words, Basic, Standard and Ultimate are on, caps and gauges apply."""
 import pytest
 
 from contextgw.core.model import ContextgwError, Org, Principal
@@ -10,7 +10,7 @@ from ..skills_support import b64, files_of, skill_md
 from .conftest import ACME, ACME_ADMIN
 
 BASE = "/cx/v1/control"
-TEXT = "Skills are on the Standard plan and above."
+TEXT = "Skills are not on this plan."
 
 
 def plan(ctx, org="acme", **parts) -> None:
@@ -28,8 +28,8 @@ def refused(call, code, *args):
     return e.value
 
 
-def test_basic_refused_with_plain_message(connected):
-    plan(connected, id="free", name="Basic", limits={"spaces": 1})
+def test_plan_with_skills_off_refused_with_plain_message(connected):
+    plan(connected, id="free", name="Basic", limits={"spaces": 1}, features={"skills": False})
     asks = ((skills.console_skills_list, ACME_ADMIN, {}),
             (skills.console_skills_create, ACME_ADMIN, {"name": "a", "skill_md": skill_md("a")}),
             (skills.skills_list, ACME, {}), (skills.skills_get, ACME, {"name": "a"}),
@@ -41,7 +41,7 @@ def test_basic_refused_with_plain_message(connected):
 
 
 def test_plan_without_key_follows_plan_id(connected):
-    for plan_id, allowed in (("free", False), ("basic", True), ("pro", True)):
+    for plan_id, allowed in (("free", True), ("basic", True), ("pro", True)):
         plan(connected, id=plan_id, name=plan_id)
         if allowed:
             assert skills.console_skills_list(connected, ACME_ADMIN, {})["skills"] == []
@@ -49,8 +49,8 @@ def test_plan_without_key_follows_plan_id(connected):
             refused(skills.console_skills_list, "plan_required", connected, ACME_ADMIN, {})
     plan(connected, id="pro", name="Ultimate", features={"skills": False})
     assert refused(skills.skills_list, "plan_required", connected, ACME, {}).message == TEXT
-    plan(connected, id="free", name="Basic", features={"skills": True})
-    assert skills.skills_list(connected, ACME, {})["skills"] == []
+    plan(connected, id="free", name="Basic", features={"skills": False})
+    assert refused(skills.skills_list, "plan_required", connected, ACME, {}).message == TEXT
     plan(connected, id="custom", name="Custom")  # only the plans that predate skills and name them are on
     refused(skills.skills_list, "plan_required", connected, ACME, {})
     connected.tenancy.put(Org("acme", "Acme", managed=True))  # no plan at all: nothing to refuse
