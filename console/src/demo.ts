@@ -118,16 +118,21 @@ const TEMPLATES = [
   { id: 'regulated', title: 'Regulated', best_for: 'Finance, health and legal data', description: 'The strictest chain: model-based personal data detection on top of every pattern, and both injection checks.', guardrails: ['secrets-redaction', 'presidio-pii', 'pii-redaction', 'network-pii', 'invisible-text', 'markup-sanitizer', 'exfiltration-links', 'prompt-injection-scan', 'injection-classifier'], missing: ['presidio'] },
 ];
 
-function demoMonth() {
+function demoSeries() {
   const now = new Date();
-  const days = Array.from({ length: now.getDate() }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), i + 1);
-    const requests = 300 + ((i * 97) % 340) + (d.getDay() % 6 === 0 ? -220 : 0);
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+  const wave = (i: number) => 300 + ((i * 97) % 340);
+  const days = Array.from({ length: 30 }, (_, n) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29 + n);
+    const requests = wave(n) + (d.getDay() % 6 === 0 ? -220 : 0);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     return { day, requests, searches: Math.round(requests * 0.4), context_tokens: requests * 180, intelligence_calls: Math.round(requests * 0.05) };
   });
-  const sum = (k: 'requests' | 'searches' | 'context_tokens' | 'intelligence_calls') => days.reduce((a, d) => a + d[k], 0);
-  return { since: days[0].day, days, totals: { requests: sum('requests'), searches: sum('searches'), context_tokens: sum('context_tokens'), intelligence_calls: sum('intelligence_calls') } };
+  const hours = Array.from({ length: 24 }, (_, n) => {
+    const at = new Date(now.getTime() - (23 - n) * 3600_000);
+    const requests = Math.max(6, Math.round(30 + 26 * Math.sin(((at.getUTCHours() - 6) / 24) * Math.PI * 2) + ((n * 13) % 9)));
+    return { hour: `${at.toISOString().slice(0, 13)}:00:00Z`, requests, searches: Math.round(requests * 0.4), context_tokens: requests * 180, intelligence_calls: Math.round(requests * 0.05) };
+  });
+  return { days, hours };
 }
 
 const state = {
@@ -473,7 +478,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     known: [{ id: 'u_a1', email: 'alice@example.com', name: 'Alice Perera' }, { id: 'u_b2', email: 'bob@example.com', name: 'Bob Silva' }, { id: 'u_c3', email: 'carol@example.com', name: 'Carol Nair' }, { id: 'u_d4', email: 'dan@example.com', name: 'Dan Fonseka' }] })],
   ['PUT', /^\/admin\/console\/spaces\/([^/]+)\/people$/, (b) => ({ space_id: b.space_id, person: b.person, role: b.role })],
   ['GET', /^\/admin\/console\/spaces\/([^/]+)$/, (_, m) => spaceDetail(decodeURIComponent(m[1]))],
-  ['GET', /^\/admin\/console\/usage$/, () => ({ month: demoMonth(), plan: 'Standard', memory: true, intelligence: true, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
+  ['GET', /^\/admin\/console\/usage$/, () => ({ series: demoSeries(), plan: 'Standard', memory: true, intelligence: true, connectors: ['files', 'github'], owner: true, owner_name: 'Ada Lovelace', stats: [
     { key: 'spaces', label: 'Spaces', used: 4, limit: 5, at_limit: 'New spaces are blocked until you upgrade.', daily: false },
     { key: 'documents', label: 'Documents', used: 164, limit: 200, at_limit: 'New documents are refused until you upgrade.', daily: false },
     { key: 'tokens', label: 'Access tokens', used: 1, limit: 3, at_limit: 'New tokens are blocked until you upgrade.', daily: false },

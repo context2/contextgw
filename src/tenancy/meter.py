@@ -9,6 +9,9 @@ from datetime import UTC, datetime
 DAY = "%Y-%m-%d"
 
 
+HOURLY = ("requests", "searches", "context_tokens", "intelligence_calls")  # counted again per hour, as `name@HH`
+
+
 def today() -> str:
     return datetime.now(UTC).strftime(DAY)
 
@@ -48,7 +51,10 @@ class Meter:
     def add(self, org: str, **counts: int) -> None:
         with self.lock:
             self._restore()
-            self.own.setdefault((org, today()), Counter()).update({k: v for k, v in counts.items() if v})
+            held = self.own.setdefault((org, today()), Counter())
+            held.update({k: v for k, v in counts.items() if v})
+            hour = datetime.now(UTC).strftime("%H")
+            held.update({f"{k}@{hour}": v for k, v in counts.items() if v and k in HOURLY})
             if time.monotonic() - self.last >= self.flush_every:
                 self._write()
 

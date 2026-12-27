@@ -23,19 +23,25 @@ LIMITS = (  # limit, label, what it counts, what happens at it
 )
 
 
-MONTH_COUNTS = ("requests", "searches", "context_tokens", "intelligence_calls")  # what the month's chart shows
+SERIES_COUNTS = ("requests", "searches", "context_tokens", "intelligence_calls")  # what the usage chart shows
 
 
-def month_of(ctx: Context, org: str) -> dict:
-    """This calendar month so far, day by day, with each count's total."""
-    today = datetime.now(UTC).date()
-    first = today.replace(day=1)
+def series_of(ctx: Context, org: str) -> dict:
+    """The last 24 hours hour by hour and the last 30 days day by day, with the counts of each."""
+    now = datetime.now(UTC)
+    first = (now - timedelta(days=29)).date()
     held = {r["day"]: r["counts"] for r in ctx.tenancy.meter.rows(since=first.isoformat(), org=org)}
     days = []
-    for i in range((today - first).days + 1):
+    for i in range(30):
         day = (first + timedelta(days=i)).isoformat()
-        days.append({"day": day, **{k: int(held.get(day, {}).get(k, 0)) for k in MONTH_COUNTS}})
-    return {"since": first.isoformat(), "days": days, "totals": {k: sum(d[k] for d in days) for k in MONTH_COUNTS}}
+        days.append({"day": day, **{k: int(held.get(day, {}).get(k, 0)) for k in SERIES_COUNTS}})
+    hours = []
+    for i in range(23, -1, -1):
+        at = now - timedelta(hours=i)
+        counts = held.get(at.date().isoformat(), {})
+        hours.append({"hour": at.strftime("%Y-%m-%dT%H:00:00Z"),
+                      **{k: int(counts.get(f"{k}@{at:%H}", 0)) for k in SERIES_COUNTS}})
+    return {"days": days, "hours": hours}
 
 
 def usage(ctx: Context, p, org: str) -> dict:
@@ -56,7 +62,8 @@ def usage(ctx: Context, p, org: str) -> dict:
     owner = table(ctx.cfg, "users").get(owner_uid) if owner_uid else None
     connectors = features.get("connectors", "*")
     return {"plan": TENANCY_PLANS.get(plan.get("id", ""), plan.get("name") or "Standard"), "stats": stats,
-            "month": month_of(ctx, org), "memory": features.get("memory", True), "intelligence": bool(features.get("intelligence", True)),
+            "series": series_of(ctx, org), "memory": features.get("memory", True),
+            "intelligence": bool(features.get("intelligence", True)),
             "connectors": "*" if connectors == "*" else sorted(connectors),
             "owner": bool(owner_uid) and members.uid_of(ctx, p) == owner_uid,
             "owner_name": (owner or {}).get("name") or (owner or {}).get("email")}

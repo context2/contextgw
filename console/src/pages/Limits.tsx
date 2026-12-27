@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, NumberInput, Text } from '../ui/kit';
+import { Button, Group, NumberInput, SegmentedControl, Text } from '../ui/kit';
 import { AutosaveStatus } from '../ui/FormRows';
 import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RotateCcw } from '../icons';
 import { api, session, useApi } from '../api';
 import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, toast } from '../ui';
@@ -13,8 +13,10 @@ import { StackedBars } from '../ui/charts';
 import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgGuardrails, overCeiling } from './guardrails/org';
 
 interface Figure { key: string; label: string; used: number | null; limit: number | null; at_limit: string }
-interface Month { since: string; days: ({ day: string } & Record<'requests' | 'searches' | 'context_tokens' | 'intelligence_calls', number>)[]; totals: Record<'requests' | 'searches' | 'context_tokens' | 'intelligence_calls', number> }
-interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null; intelligence?: boolean; month?: Month }
+type Count = 'requests' | 'searches' | 'context_tokens' | 'intelligence_calls';
+type Point = Record<Count, number>;
+interface Series { days: ({ day: string } & Point)[]; hours: ({ hour: string } & Point)[] }
+interface Usage { plan: string; stats: Figure[]; owner: boolean; owner_name: string | null; intelligence?: boolean; series?: Series }
 type Draft = { limits: Record<LimitKey, number | null>; agents: [string, AgentLimit][] };
 
 const payloadOf = (d: Draft) => JSON.stringify({ limits: d.limits, agents: Object.fromEntries(d.agents.filter(([name]) => name)) });
@@ -129,7 +131,7 @@ export function LimitsPage({ data, usage, tabs, tab, onSaved }: {
             <Section title="Usage Today" description="Use so far against each limit.">
               <UsageRows usage={usage} data={data} />
             </Section>
-            {usage.month && <MonthUsage month={usage.month} intelligence={!!usage.intelligence} />}
+            {usage.series && <Activity series={usage.series} intelligence={!!usage.intelligence} />}
           </>
         )}
       </TabPanel>
@@ -146,28 +148,44 @@ function Upgrade({ usage }: { usage?: Usage }) {
   return <Text size="sm" c="dimmed">Ask {usage.owner_name ?? 'the owner'} to upgrade.</Text>;
 }
 
-const MONTH_ROWS: { key: keyof Month['totals']; label: string; unit: string }[] = [
-  { key: 'requests', label: 'Requests', unit: 'requests' },
-  { key: 'searches', label: 'Searches', unit: 'searches' },
-  { key: 'context_tokens', label: 'Tokens', unit: 'tokens' },
-  { key: 'intelligence_calls', label: 'Intelligence calls', unit: 'calls' },
+const RANGES = [{ value: '24h', label: '24h' }, { value: '7d', label: '7d' }, { value: '30d', label: '30d' }];
+const FIGURES: { key: Count; label: string }[] = [
+  { key: 'requests', label: 'Requests' },
+  { key: 'searches', label: 'Searches' },
+  { key: 'context_tokens', label: 'Tokens' },
+  { key: 'intelligence_calls', label: 'Intelligence Calls' },
 ];
 
-// The month so far: each total, then requests day by day
-function MonthUsage({ month, intelligence }: { month: Month; intelligence: boolean }) {
-  const name = new Date(`${month.since}T00:00:00`).toLocaleString(undefined, { month: 'long', year: 'numeric' });
-  const rows = MONTH_ROWS.filter((r) => r.key !== 'intelligence_calls' || intelligence);
-  const buckets = month.days.map((d) => ({ label: new Date(`${d.day}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), tick: String(Number(d.day.slice(8))), values: [d.requests] }));
+// Use over the last 24 hours, 7 days or 30 days: each total, then requests as bars
+function Activity({ series, intelligence }: { series: Series; intelligence: boolean }) {
+  const [range, setRange] = useState('7d');
+  const points: ({ label: string; tick: string } & Point)[] = range === '24h'
+    ? series.hours.map((h) => {
+      const at = new Date(h.hour);
+      return { ...h, label: at.toLocaleString(undefined, { weekday: 'short', hour: 'numeric' }), tick: at.toLocaleTimeString(undefined, { hour: 'numeric' }) };
+    })
+    : series.days.slice(range === '7d' ? -7 : -30).map((d) => {
+      const at = new Date(`${d.day}T00:00:00`);
+      return { ...d, label: at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), tick: range === '7d' ? at.toLocaleDateString(undefined, { weekday: 'short' }) : String(at.getDate()) };
+    });
+  const total = (k: Count) => points.reduce((n, p) => n + p[k], 0);
+  const figures = FIGURES.filter((f) => f.key !== 'intelligence_calls' || intelligence);
   return (
-    <Section title="This Month" description={`${name} so far.`}>
-      <SettingGroup>
-        {rows.map((r) => (
-          <SettingRow key={r.key} title={r.label} controlWidth="minmax(160px, 240px)">
-            <Text size="sm" className="tabular">{month.totals[r.key].toLocaleString()} {r.unit}</Text>
-          </SettingRow>
+    <Section title="Activity" description={`The last ${range === '24h' ? '24 hours' : range === '7d' ? '7 days' : '30 days'}.`}
+      actions={<SegmentedControl aria-label="Time range" data={RANGES} value={range} onChange={setRange} />}>
+      <dl className="m-0 grid grid-cols-2 sm:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]" style={{ '--n': figures.length } as CSSProperties}>
+        {figures.map((f) => (
+          <div key={f.key} className="flex min-w-0 flex-col gap-1 border-l border-kumo-hairline px-5 py-1 first:border-l-0 first:pl-0 max-sm:nth-[odd]:border-l-0 max-sm:nth-[odd]:pl-0">
+            <dt className="text-xs text-kumo-subtle">{f.label}</dt>
+            <dd className="m-0 text-2xl font-semibold leading-tight tabular-nums text-kumo-default">{total(f.key).toLocaleString()}</dd>
+          </div>
         ))}
-      </SettingGroup>
-      <StackedBars title="Requests each day this month" unit="Requests" buckets={buckets} series={[{ name: 'Requests', color: '--contextgw-chart-1' }]} height={200} />
+      </dl>
+      <div className="mt-6 border-t border-kumo-hairline pt-5">
+        <StackedBars title={`Requests over the last ${range}`} unit="Requests" height={220}
+          buckets={points.map((p) => ({ label: p.label, tick: p.tick, values: [p.requests] }))}
+          series={[{ name: 'Requests', color: '--contextgw-chart-1' }]} />
+      </div>
     </Section>
   );
 }
