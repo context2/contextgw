@@ -4,10 +4,10 @@ import { AutosaveStatus } from '../ui/FormRows';
 import { Inline, SettingGroup, SettingRow } from '../ui/SettingRow';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RotateCcw } from '../icons';
-import { api, session } from '../api';
-import { Confirm, type ConfirmState, Page, Section, notify, toast, useGo } from '../ui';
+import { api, session, useApi } from '../api';
+import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, Page, Section, notify, toast } from '../ui';
 import { Loading } from '../ui/Loading';
-import { TabPanel, goToTab } from '../ui/PageTabs';
+import { PageTabs, TabPanel, type TabItem, useTab } from '../ui/PageTabs';
 import { LimitBadge } from '../ui/Stat';
 import { ADMIN_ONLY, type AgentLimit, LIMITS, type LimitKey, ORG_PATH, type OrgGuardrails, overCeiling } from './guardrails/org';
 
@@ -25,11 +25,21 @@ const UNIT: Record<string, string> = {
   requests_per_minute: 'per min', agent_requests_per_minute: 'per min', agent_tokens_per_day: 'tokens', tokens_per_response: 'tokens', searches_per_day: 'per day',
 };
 
-// The old address of the page: request limits are a tab of Guardrails now
+const TABS_ID = 'limits-tabs';
+
+// An organization's own request limits and its use today, under their own page
 export default function Limits() {
-  const go = useGo();
-  useEffect(() => { goToTab(go, 'guardrails', 'limits'); }, [go]);
-  return <Page title="Guardrails"><Loading /></Page>;
+  const view = useApi<OrgGuardrails>(ORG_PATH);
+  const usage = useApi<Usage>('/admin/console/usage');
+  const list: TabItem[] = [{ value: 'limits', label: 'Limits' }, ...(usage.data?.stats.length ? [{ value: 'usage', label: 'Usage' }] : [])];
+  const [tab, setTab] = useTab(list, 'limits');
+  const tabs = <PageTabs id={TABS_ID} tabs={list} value={tab} onChange={setTab} />;
+  if (view.error) return <Page title="Request Limits" tabs={tabs}><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
+  if (!view.data) return <Page title="Request Limits" tabs={tabs}><Loading /></Page>;
+  if (!view.data.enabled) {
+    return <Page title="Request Limits"><EmptyBlock art="limits" title="Not available" description="Request limits apply to organizations on a plan." /></Page>;
+  }
+  return <LimitsPage data={view.data} usage={usage.data} tabs={tabs} tab={tab} onSaved={view.reload} />;
 }
 
 export type { Usage };
@@ -102,10 +112,10 @@ export function LimitsPage({ data, usage, tabs, tab, onSaved }: {
   };
 
   return (
-    <Page title="Guardrails" description="How much your agents may ask for." tabs={tabs}>
-      <TabPanel id="guardrails-tabs" value={tab}>
+    <Page title="Request Limits" description="How much your agents may ask for." tabs={tabs}>
+      <TabPanel id={TABS_ID} value={tab}>
         {tab === 'limits' && (
-          <Section title="Request Limits" description={edit ? 'Changes save by themselves. Empty fields use the plan value.' : ADMIN_ONLY}
+          <Section title="Limits" description={edit ? 'Changes save by themselves. Empty fields use the plan value.' : ADMIN_ONLY}
             actions={<Group gap="sm">{edit && <AutosaveStatus saving={saving} savedAt={savedAt} error={failed} />}{resetAction}<Upgrade usage={usage} /></Group>}>
             <SettingGroup title="Requests">{row('requests_per_minute')}{row('agent_requests_per_minute')}</SettingGroup>
             <SettingGroup title="Content">{row('agent_tokens_per_day')}{row('tokens_per_response')}</SettingGroup>

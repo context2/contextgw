@@ -53,7 +53,7 @@ const PAGES: {
   { id: 'search', label: 'Playground', page: SearchPage, group: 'test', needs: 'me:view' },
   { id: 'guardrails', label: 'Guardrails', page: Guardrails, group: 'configure', needs: 'guardrails:view' },
   { id: 'skill-security', label: 'Skill Security', page: SkillSecurity, group: 'configure', needs: 'guardrails:view' },
-  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'guardrails:view', hidden: true },
+  { id: 'limits', label: 'Request Limits', page: Limits, group: 'configure', needs: 'guardrails:view' },
   { id: 'access', label: 'Access', page: Access, group: 'security', needs: 'access:view' },
   { id: 'groups', label: 'Groups', page: Groups, group: 'security', needs: 'access:view' },
   { id: 'users', label: 'Users', page: Users, group: 'security', needs: 'users:view' },
@@ -142,6 +142,7 @@ const CONTROLS = ['guardrails', 'skill-security', 'limits'];
 
 function Console() {
   const pages = useMemo(() => PAGES.filter((p) => (session.can(p.needs) || (CONTROLS.includes(p.id) && hosted()))
+    && !(p.id === 'limits' && !session.saas())  // an organization's own limits
     && !(p.unless && session.can(p.unless))
     && (!session.tenant()?.needs_org || p.id === 'account')), []);  // no organization yet: only the account
   const [route, setRoute] = useState<Route>(() => { tidyAddress(pages); return readRoute(pages); });

@@ -260,7 +260,7 @@ function OrgSettings({ org, edit, canDelete, onDelete }: { org: Detail; edit: Re
         <Row label={org.plan?.name ?? 'Standard'} description={org.billing?.status && BILLING[org.billing.status] ? BILLING[org.billing.status] : 'Current plan.'}>
           <Inline>
             {(session.can('guardrails:view') || session.saas()) && (
-              <Button variant="default" rightSection={<ArrowRight size={14} />} onClick={() => goToTab(go, 'guardrails', 'usage')}>See limits and usage</Button>
+              <Button variant="default" rightSection={<ArrowRight size={14} />} onClick={() => goToTab(go, 'limits', 'usage')}>See limits and usage</Button>
             )}
           </Inline>
         </Row>

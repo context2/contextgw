@@ -11,15 +11,12 @@ import { PageTabs, type TabItem, useTab } from '../ui/PageTabs';
 import { CONTENT_DESCRIPTION, LAYER_ICONS, settingLabel } from './guardrails/shared';
 import { displayName } from '../ui/names';
 import ManageGuardrails from './guardrails/Manage';
-import { LimitsPage, type Usage } from './Limits';
 import { LayerForm } from './guardrails/LayerForm';
 import { ORG_PATH, type OrgGuardrails } from './guardrails/org';
 import { OrgOverview } from './guardrails/OrgOverview';
 import { OrgChain } from './guardrails/OrgChain';
 
 const BASE_TABS: TabItem[] = [{ value: 'overview', label: 'Overview' }, { value: 'chain', label: 'Content Chain' }];
-const LIMIT_TABS: TabItem[] = [{ value: 'limits', label: 'Request Limits' }];
-const USAGE_TAB: TabItem = { value: 'usage', label: 'Usage' };
 const TABS_ID = 'guardrails-tabs';
 const CHAIN_IDS = ['manage', 'add', 'chain'];
 
@@ -37,17 +34,12 @@ function Standalone({ id }: { id?: string }) {
 // A customer's organization sets its own limits and chain; a gateway without organizations keeps the pages below
 function ForOrganization({ id }: { id?: string }) {
   const view = useApi<OrgGuardrails>(ORG_PATH);
-  const usage = useApi<Usage>('/admin/console/usage');
-  const hasLimits = !!view.data?.enabled && session.can('guardrails:view');
-  const list = hasLimits ? [...BASE_TABS, ...LIMIT_TABS, ...(usage.data?.stats.length ? [USAGE_TAB] : [])] : BASE_TABS;
-  const initial = CHAIN_IDS.includes(id ?? '') ? 'chain' : id === 'limits' ? 'limits' : 'overview';
-  const [tab, setTab] = useTab(list, initial);
-  const tabs = <PageTabs id={TABS_ID} tabs={list} value={tab} onChange={setTab} />;
+  const [tab, setTab] = useTab(BASE_TABS, CHAIN_IDS.includes(id ?? '') ? 'chain' : 'overview');
+  const tabs = <PageTabs id={TABS_ID} tabs={BASE_TABS} value={tab} onChange={setTab} />;
   const openChain = () => setTab('chain');
   if (view.error) return <Page title="Guardrails" tabs={tabs}><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
   if (!view.data) return <Page title="Guardrails" tabs={tabs}><Loading /></Page>;
   if (!view.data.enabled) return tab === 'chain' ? <ManageGuardrails tabs={tabs} /> : <Overview id={id} tabs={tabs} openChain={openChain} />;
-  if (tab === 'limits' || tab === 'usage') return <LimitsPage data={view.data} usage={usage.data} tabs={tabs} tab={tab} onSaved={view.reload} />;
   if (tab === 'chain') return <OrgChain data={view.data} onSaved={view.reload} tabs={tabs} />;
   return <OrgOverview data={view.data} tabs={tabs} openChain={openChain} />;
 }
