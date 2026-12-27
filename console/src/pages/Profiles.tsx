@@ -44,11 +44,11 @@ function ProfileList() {
     { key: 'skills', title: 'Skills', sortable: true, render: (p) => <span className="tabular">{p.skills.length ? p.skills.length : 'All'}</span> },
   ];
   return (
-    <Page title="Profiles" description="The instructions and skills each kind of agent starts with." actions={profiles.length > 0 && create}>
+    <Page title="Profiles" description="Instructions and skills for each kind of agent." actions={profiles.length > 0 && create}>
       {view.error && <ErrorBlock error={view.error} onRetry={view.reload} />}
       <ListShell state={{ loading: !view.data && !view.error, count: profiles.length, filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search profiles"
-        empty={{ art: 'agents', title: 'No profiles yet', description: 'A profile gives an agent its instructions and the skills it may use. Agents without one get the profile named default.', action: create }}>
+        empty={{ art: 'agents', title: 'No profiles yet', description: 'Give agents their instructions and skills.', action: create }}>
         <DataTable label="Profiles" columns={columns} rows={profiles} listing={list} rowKey={(p) => p.name} onRowClick={(p) => go('profiles', p.name)} />
       </ListShell>
     </Page>
@@ -100,7 +100,7 @@ function ProfileEdit({ name }: { name: string | null }) {
   const label = (k: Kind, v: string) => options[k].find((o) => o.value === v)?.label ?? v;
   return (
     <Page title={name ?? 'New profile'} crumbs={[{ label: 'Profiles', to: ['profiles'] }, { label: name ?? 'New profile' }]}
-      description="What an agent with this profile is told and may use."
+      description="What this profile tells an agent."
       actions={admin && (name ? (
         <>
           <Button variant="default" className="btn-danger" leftSection={<Trash size={14} />} onClick={askDelete}>Delete profile</Button>
@@ -125,7 +125,7 @@ function ProfileEdit({ name }: { name: string | null }) {
           </Row>
         </Rows>
       </Section>
-      <Section title="Instructions" description="The company AGENTS.md the agent reads when it connects.">
+      <Section title="Instructions" description="The AGENTS.md an agent reads.">
         <Tabs defaultValue="write">
           <Tabs.List><Tabs.Tab value="write">Write</Tabs.Tab><Tabs.Tab value="preview">Preview</Tabs.Tab></Tabs.List>
           <Stack gap="md" mt="md">
@@ -138,7 +138,7 @@ function ProfileEdit({ name }: { name: string | null }) {
           </Stack>
         </Tabs>
       </Section>
-      <Section title="Assignment" description="Who gets this profile and what it points them at. No skills chosen means every skill the agent may read.">
+      <Section title="Assignment" description="Who gets it, and what it points at.">
         <Tabs value={kind} onChange={(v) => { setKind((v ?? 'agents') as Kind); setPick(null); }}>
           <Tabs.List>
             {(Object.keys(LABEL) as Kind[]).map((k) => <Tabs.Tab key={k} value={k}>{LABEL[k]}<TabCount n={form[k].length} /></Tabs.Tab>)}
