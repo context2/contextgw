@@ -42,7 +42,7 @@ jobs:
           outputs: type=image,name=ghcr.io/context2/cxt2/gateway,push-by-digest=true,name-canonical=true,push=true
       - run: mkdir -p /tmp/digests && touch "/tmp/digests/${DIGEST#sha256:}"
         env: { DIGEST: "${{ steps.build.outputs.digest }}" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "digest-${{ matrix.arch }}", path: /tmp/digests/*, if-no-files-found: error, retention-days: 1 }
 
   image:
